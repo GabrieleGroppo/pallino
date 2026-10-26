@@ -1,0 +1,67 @@
+package com.gabriele.taskapp.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/** The design's 24×24 stroke icons, built from the same SVG path data. Tint them with Icon(tint = …). */
+object AppIcons {
+    private fun stroke(d: String, width: Float = 2f, filled: Boolean = false): ImageVector =
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(
+                pathData = addPathNodes(d),
+                fill = if (filled) SolidColor(Color.Black) else null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = width,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            .build()
+
+    private fun circle(cx: Float, cy: Float, r: Float) =
+        "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
+
+    val Search = stroke("M16.5 10.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM15 15l5 5", 2.2f)
+    val Sliders = stroke("M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" + circle(15f, 6f, 2f) + circle(9f, 12f, 2f) + circle(17f, 18f, 2f))
+    val UpDown = stroke("M7 9l5-5 5 5M7 15l5 5 5-5", 2.4f)
+    val TaskCircle = stroke("M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM8.5 12l2.5 2.5 4.5-5", 2.2f)
+    val NoteDoc = stroke("M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5", 2.2f)
+    val Sparkle = stroke("M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z")
+    val Check = stroke("M5 12l5 5 9-10", 2.6f)
+    val CheckBold = stroke("M5 12l5 5 9-10", 3.2f)
+    val Lock = stroke("M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 8 0v4", 2.4f)
+    val ChevronUp = stroke("M6 15l6-6 6 6", 2.4f)
+    val Trash = stroke("M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3")
+    val Mic = stroke("M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3")
+    val Send = stroke("M12 19V5M6 11l6-6 6 6", 2.4f)
+    val Plus = stroke("M12 5v14M5 12h14", 2.2f)
+    val ListCheck = stroke("M10 6h10M10 12h10M10 18h10M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17", 2.2f)
+    val Back = stroke("M19 12H5M11 6l-6 6 6 6", 2.2f)
+    val Close = stroke("M6 6l12 12M18 6L6 18", 2.4f)
+    val Clock = stroke(circle(12f, 12f, 9f) + "M12 7v5l3 2")
+    val Filter = stroke("M3 6h18M6 12h12M10 18h4")
+    val CalSmall = stroke("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4", 2.2f)
+    val FlagFilled = stroke("M5 21V4M5 4h11l-2 4 2 4H5", filled = true)
+
+    // tile icons
+    val Cal = stroke("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4")
+    val Flag = stroke("M5 21V4M5 4h11l-2 4 2 4H5")
+    val Alarm = stroke("M20 13a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM12 9v4l2 2M5 3L2 6M19 3l3 3")
+    val Tag = stroke("M3 12V4h8l9 9-8 8-9-9zM7.5 8h.01")
+    val User = stroke("M13.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM3 20c0-3.5 3-6 7-6s7 2.5 7 6M19 8v6M16 11h6")
+    val Place = stroke("M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z")
+    val Todo = stroke("M4 4h6v6H4zM4 14h6v6H4zM14 7h6M14 17h6M5.5 7.2l1.3 1.3L8.8 6")
+    val Eye = stroke("M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z")
+    val Heading = stroke("M6 4v16M18 4v16M6 12h12")
+    val Bold = stroke("M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z")
+    val Italic = stroke("M19 4h-9M14 20H5M15 4L9 20")
+    val Bullets = stroke("M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01")
+    val Quote = stroke("M10 7H6a2 2 0 0 0-2 2v3h6zM10 12c0 3-1.5 5-4 6M20 7h-4a2 2 0 0 0-2 2v3h6zM20 12c0 3-1.5 5-4 6")
+    val Pin = stroke("M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z")
+    val PinSmall = stroke("M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z", 2.2f)
+    val History = stroke("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2")
+}
