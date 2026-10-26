@@ -7,7 +7,8 @@ import com.gabriele.taskapp.data.Task
 
 /**
  * The Markdown subset notes understand: # heading, - list, 1. list, - [ ] to-do, > quote,
- * **bold**, _italic_, ==highlight==, plus #tags anywhere in the title or text.
+ * **bold**, *italic*, _underline_, ==highlight==, plus #tags anywhere in the title or text.
+ * Written by hand, no library: it is small and Pallino's syntax differs from Markdown in places (_ underlines).
  */
 enum class BlockKind { H1, H2, Todo, Bullet, Numbered, Quote, Paragraph }
 
@@ -15,7 +16,19 @@ enum class BlockKind { H1, H2, Todo, Bullet, Numbered, Quote, Paragraph }
 data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false, val marker: String = "")
 
 /** Plain text of a line for a task title: no Markdown marks. */
-fun plainText(s: String) = s.replace("**", "").replace("==", "").replace(Regex("(^|\\s)_([^_]+)_"), "$1$2").trim()
+fun plainText(s: String) = s.replace("**", "").replace("==", "")
+    .replace(italicRe) { it.value.substring(1, it.value.length - 1) }
+    .replace(underlineRe) { it.value.substring(1, it.value.length - 1) }
+    .trim()
+
+/** *italic*: only around words, so "2*3*4" and "**" stay as they are. */
+internal const val ITALIC = """(?<![\p{L}\p{N}*])\*(?![\s*])[^*\n]+(?<![\s*])\*(?![\p{L}\p{N}*])"""
+
+/** _underline_: only around words, so snake_case stays as it is. */
+internal const val UNDERLINE = """(?<![\p{L}\p{N}_])_(?![\s_])[^_\n]+(?<![\s_])_(?![\p{L}\p{N}_])"""
+
+private val italicRe = Regex(ITALIC)
+private val underlineRe = Regex(UNDERLINE)
 
 /** Version 0.5 linked to-dos with a "^12" at the end of the line; this takes those markers out. */
 fun stripLinkMarkers(body: String): String = body.split('\n').joinToString("\n") { it.replace(Regex("\\s*\\^\\d+\\s*$"), "") }
@@ -102,9 +115,16 @@ class NoteStats(body: String) {
     val hasHeading = lines.any { headingRe.matches(it) }
 }
 
-data class Seg(val text: String, val bold: Boolean = false, val italic: Boolean = false, val highlight: Boolean = false, val tag: Boolean = false)
+data class Seg(
+    val text: String,
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val underline: Boolean = false,
+    val highlight: Boolean = false,
+    val tag: Boolean = false,
+)
 
-private val inlineRe = Regex("\\*\\*[^*]+\\*\\*|==[^=]+==|$TAG|_[^_]+_")
+private val inlineRe = Regex("""\*\*[^*]+\*\*|==[^=]+==|$TAG|$ITALIC|$UNDERLINE""")
 
 fun inlineSegments(s: String): List<Seg> {
     val out = mutableListOf<Seg>()
@@ -116,7 +136,8 @@ fun inlineSegments(s: String): List<Seg> {
             v.startsWith("**") -> Seg(v.substring(2, v.length - 2), bold = true)
             v.startsWith("==") -> Seg(v.substring(2, v.length - 2), highlight = true)
             v.startsWith("#") -> Seg(v, tag = true)
-            else -> Seg(v.substring(1, v.length - 1), italic = true)
+            v.startsWith("*") -> Seg(v.substring(1, v.length - 1), italic = true)
+            else -> Seg(v.substring(1, v.length - 1), underline = true)
         }
         last = m.range.last + 1
     }

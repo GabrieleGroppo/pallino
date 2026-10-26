@@ -78,7 +78,9 @@ import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
 import com.gabriele.taskapp.logic.prioMarks
 import com.gabriele.taskapp.logic.noteFileName
+import com.gabriele.taskapp.logic.NoteFormat
 import com.gabriele.taskapp.logic.noteMarkdown
+import com.gabriele.taskapp.logic.notePallino
 
 @Composable
 fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit) {
@@ -271,20 +273,31 @@ fun NoteDetailScreen(
                     })
                     DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }, containerColor = Color.White, shape = RoundedCornerShape(16.dp)) {
                         val current = { store.notes.firstOrNull { it.id == noteId } }
+                        // Markdown for other apps (clean), .pallino to keep everything (title, project, tags, tasks)
                         DropdownMenuItem(
                             text = { Text("Share as Markdown", color = Ink.Text) },
                             leadingIcon = { Icon(AppIcons.Export, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                             onClick = {
                                 exportMenu = false
-                                current()?.let { exporter.share(it.title, noteMarkdown(it, store.tasks, store.project(it.projectId)?.name)) }
+                                current()?.let { exporter.share(it.title, noteMarkdown(it)) }
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Save as .md file", color = Ink.Text) },
+                            text = { Text("Save as Markdown (.md)", color = Ink.Text) },
                             leadingIcon = { Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                             onClick = {
                                 exportMenu = false
-                                current()?.let { exporter.saveMarkdown(noteFileName(it), noteMarkdown(it, store.tasks, store.project(it.projectId)?.name)) }
+                                current()?.let { exporter.saveMarkdown(noteFileName(it, NoteFormat.Markdown), noteMarkdown(it)) }
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Save as Pallino note (.pallino)", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.Export, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                exportMenu = false
+                                current()?.let {
+                                    exporter.savePallino(noteFileName(it, NoteFormat.Pallino), notePallino(it, store.tasks, store.project(it.projectId)?.name))
+                                }
                             },
                         )
                     }

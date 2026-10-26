@@ -8,19 +8,27 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
+/** The two ways a note leaves Pallino. */
+enum class NoteFormat(val ext: String, val mime: String) {
+    /** Plain Markdown for other apps: no front matter, no Pallino-only marks. */
+    Markdown("md", "text/markdown"),
+    /** Everything: front matter with title, project, tags and tasks, and the text as written. Imports back as it was. */
+    Pallino("pallino", "application/octet-stream"),
+}
+
 /**
- * A note as a Markdown file with a front matter block:
+ * A note as a .pallino file: a front matter block, then the text exactly as written.
  *
  * ---
  * Title: Charity dinner – menu
+ * Project: Charity dinner
  * Tags: dinner, rotaract
  * Tasks: Finalize charity dinner menu, Choose the vegetarian main
  * ---
  *
- * Tasks are the ones attached to the note; the body is the note's text as written. A note in a project
- * also gets a "Project: Charity dinner" line.
+ * Tasks are the ones attached to the note; "Project" is there only for a note in a project.
  */
-fun noteMarkdown(note: Note, tasks: List<Task>, project: String? = null): String = buildString {
+fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String = buildString {
     val linked = tasks.filter { it.noteId == note.id }
     append("---\n")
     append("Title: ").append(note.title.replace('\n', ' ')).append('\n')
@@ -31,36 +39,63 @@ fun noteMarkdown(note: Note, tasks: List<Task>, project: String? = null): String
     append(note.body.trim()).append('\n')
 }
 
-/** "Charity dinner – menu" → "charity-dinner-menu.md". */
-fun noteFileName(note: Note): String {
+/** A note as plain Markdown: the title as "# Title", then the text without what only Pallino understands. */
+fun noteMarkdown(note: Note): String = "# " + note.title.replace('\n', ' ').trim() + "\n\n" + portableMarkdown(note.body.trim()) + "\n"
+
+private val highlightRe = Regex("==([^=]+)==")
+private val underlineMarkRe = Regex(UNDERLINE)
+
+/**
+ * Markdown other apps read the same way: ==highlight== and _underline_ keep only their text (elsewhere
+ * there is no highlight, and _x_ would be italic). **bold**, *italic*, lists, to-dos, quotes and headings stay.
+ */
+fun portableMarkdown(body: String): String = body
+    .replace(highlightRe) { it.groupValues[1] }
+    .replace(underlineMarkRe) { it.value.substring(1, it.value.length - 1) }
+
+/** The note in the chosen format. */
+fun noteExport(note: Note, tasks: List<Task>, project: String?, format: NoteFormat): String =
+    if (format == NoteFormat.Pallino) notePallino(note, tasks, project) else noteMarkdown(note)
+
+/** "Charity dinner – menu" → "charity-dinner-menu.md" (or .pallino). */
+fun noteFileName(note: Note, format: NoteFormat = NoteFormat.Markdown): String {
     val slug = note.title.lowercase()
         .replace(Regex("[^\\p{L}\\p{N}]+"), "-")
         .trim('-')
         .take(60)
         .ifEmpty { "note-${note.id.take(8)}" }
-    return "$slug.md"
+    return "$slug.${format.ext}"
 }
 
-/** Every note as its own .md file in one zip archive; same-name files get the note id appended. */
-fun notesZip(notes: List<Note>, tasks: List<Task>, projectName: (String?) -> String? = { null }): ByteArray {
+/** Every note as its own file in one zip archive; same-name files get the note id appended. */
+fun notesZip(
+    notes: List<Note>,
+    tasks: List<Task>,
+    format: NoteFormat = NoteFormat.Markdown,
+    projectName: (String?) -> String? = { null },
+): ByteArray {
     val out = ByteArrayOutputStream()
     ZipOutputStream(out).use { zip ->
         val used = mutableSetOf<String>()
         notes.forEach { n ->
-            var name = noteFileName(n)
-            if (name in used) name = name.removeSuffix(".md") + "-${n.id.take(8)}.md"
+            var name = noteFileName(n, format)
+            if (name in used) name = name.removeSuffix(".${format.ext}") + "-${n.id.take(8)}.${format.ext}"
             used += name
             zip.putNextEntry(ZipEntry(name))
-            zip.write(noteMarkdown(n, tasks, projectName(n.projectId)).toByteArray(Charsets.UTF_8))
+            zip.write(noteExport(n, tasks, projectName(n.projectId), format).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
         }
     }
     return out.toByteArray()
 }
 
+/** Files that hold a note: Markdown or Pallino. */
+fun isNoteFile(name: String) = listOf(".md", ".markdown", ".txt", ".pallino").any { name.endsWith(it, ignoreCase = true) }
+
 /**
- * Reads back a note written by [noteMarkdown] (or any Markdown file): the front matter gives title, tags and
- * tasks; without it the first heading, or [fallbackTitle], is the title.
+ * Reads back a note: a .pallino file (front matter with title, project, tags and tasks), or any Markdown
+ * file, where the first "# heading", or [fallbackTitle], is the title. Old .md exports had the front matter
+ * too, so it is read wherever it is there.
  */
 fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): ImportedNote {
     val lines = text.replace("\r\n", "\n").split('\n')
@@ -97,14 +132,14 @@ fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): Im
     return ImportedNote(title ?: fallbackTitle, tags, tasks, body, project)
 }
 
-/** Every .md file in a zip (like the one "Export all notes" writes). */
+/** Every note file in a zip (like the ones "Export all notes" writes). */
 fun notesFromZip(bytes: ByteArray): List<ImportedNote> {
     val out = mutableListOf<ImportedNote>()
     ZipInputStream(bytes.inputStream()).use { zip ->
         var entry = zip.nextEntry
         while (entry != null) {
-            if (!entry.isDirectory && entry.name.endsWith(".md", ignoreCase = true)) {
-                val name = entry.name.substringAfterLast('/').removeSuffix(".md").replace('-', ' ').replaceFirstChar { it.uppercase() }
+            if (!entry.isDirectory && isNoteFile(entry.name)) {
+                val name = entry.name.substringAfterLast('/').substringBeforeLast('.').replace('-', ' ').replaceFirstChar { it.uppercase() }
                 out += parseNoteMarkdown(zip.readBytes().toString(Charsets.UTF_8), name)
             }
             entry = zip.nextEntry

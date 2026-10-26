@@ -58,6 +58,7 @@ import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Palettes
 import com.gabriele.taskapp.data.Place
 import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.logic.NoteFormat
 import com.gabriele.taskapp.logic.notesZip
 import java.time.LocalDate
 
@@ -70,6 +71,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     var confirmReset by remember { mutableStateOf(false) }
     var confirmErase by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
+    var exportNotes by remember { mutableStateOf(false) }
     var pendingBackup by remember { mutableStateOf<Backup.Contents?>(null) }
     val exporter = rememberExporter(toaster)
     val open = store.tasks.count { !it.done }
@@ -211,26 +213,13 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
 
             Spacer(Modifier.height(8.dp))
             Section("Data")
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Ink.Chip)
-                    .clickable(role = Role.Button) { exporter.saveZip("pallino-notes.zip", notesZip(store.notes, store.tasks) { store.project(it)?.name }) }
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(AppIcons.Export, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Export all notes", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("A .zip with one Markdown file per note: title, tags and linked tasks on top", color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
-                }
+            ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") {
+                exportNotes = true
             }
             ActionRow(AppIcons.Export, "Export backup", "One .json file with every task, note and preference") {
                 exporter.saveJson("pallino-backup-${LocalDate.now()}.json", Backup.write(store))
             }
-            ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) replaces everything; notes (.md or .zip) are added to ${Spaces[store.space].name}") {
+            ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) replaces everything; notes (.md, .pallino or a .zip of them) are added to ${Spaces[store.space].name}") {
                 exporter.openFile { name, bytes -> importFile(store, toaster, name, bytes) { pendingBackup = it } }
             }
             ActionRow(AppIcons.Trash, "Erase all data", "Deletes everything on this phone: tasks, notes, spaces, projects, places and preferences", danger = true) {
@@ -264,7 +253,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 }
             }
             Text(
-                "Pallino · beta 0.13.2 · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
+                "Pallino · beta 0.14 · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
@@ -284,6 +273,29 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 }) { Text("Reset") }
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+        )
+    }
+
+    if (exportNotes) {
+        fun export(format: NoteFormat) {
+            exportNotes = false
+            exporter.saveZip("pallino-notes-${format.ext}.zip", notesZip(store.notes, store.tasks, format) { store.project(it)?.name })
+        }
+        AlertDialog(
+            onDismissRequest = { exportNotes = false },
+            title = { Text("Export all notes") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FormatChoice("Markdown (.md)", "For other apps: the title and the text, without Pallino's extras (highlight, underline, tags, project).") {
+                        export(NoteFormat.Markdown)
+                    }
+                    FormatChoice("Pallino (.pallino)", "Everything, to import back: title, project, tags, linked tasks and the text as written.") {
+                        export(NoteFormat.Pallino)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { exportNotes = false }) { Text("Cancel") } },
         )
     }
 
@@ -401,6 +413,21 @@ private fun KnownLocations(store: AppStore, toaster: Toaster) {
             },
             dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
         )
+    }
+}
+
+@Composable
+private fun FormatChoice(title: String, sub: String, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(Ink.Chip)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(title, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Text(sub, color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 

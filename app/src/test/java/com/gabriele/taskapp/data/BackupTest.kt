@@ -2,7 +2,7 @@ package com.gabriele.taskapp.data
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.gabriele.taskapp.logic.noteMarkdown
+import com.gabriele.taskapp.logic.notePallino
 import com.gabriele.taskapp.logic.notesFromZip
 import com.gabriele.taskapp.logic.notesZip
 import com.gabriele.taskapp.logic.parseNoteMarkdown
@@ -85,13 +85,13 @@ class BackupTest {
         val store = AppStore()
         val source = store.notes.first { store.tasksForNote(it.id).isNotEmpty() }
         val linked = store.tasksForNote(source.id).map { it.title }
-        val parsed = parseNoteMarkdown(noteMarkdown(source, store.tasks))
+        val parsed = parseNoteMarkdown(notePallino(source, store.tasks))
         assertEquals(source.title, parsed.title)
         assertEquals(source.tags, parsed.tags)
         assertEquals(linked, parsed.tasks)
         assertEquals(source.body.trim(), parsed.body)
         assertEquals(null, parsed.project)
-        assertEquals("Thesis", parseNoteMarkdown(noteMarkdown(source, store.tasks, "Thesis")).project)
+        assertEquals("Thesis", parseNoteMarkdown(notePallino(source, store.tasks, "Thesis")).project)
 
         val fromZip = notesFromZip(notesZip(store.notes, store.tasks))
         assertEquals(store.notes.size, fromZip.size)

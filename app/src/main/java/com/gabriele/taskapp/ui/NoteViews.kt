@@ -54,13 +54,14 @@ val HighlightBg = Color(0xFFFFE27A)
 /** Behind #tags: a translucent shade, so they read on a space colour and on a light card alike. */
 val TagBg = Color.Black.copy(alpha = 0.12f)
 
-/** Inline Markdown (**bold**, _italic_, ==highlight==, #tag) as styled text. */
+/** Inline Markdown (**bold**, *italic*, _underline_, ==highlight==, #tag) as styled text. */
 fun markdownText(s: String): AnnotatedString = buildAnnotatedString {
     inlineSegments(s).forEach { seg ->
         withStyle(
             SpanStyle(
                 fontWeight = if (seg.bold || seg.tag) FontWeight.Bold else null,
                 fontStyle = if (seg.italic) FontStyle.Italic else null,
+                textDecoration = if (seg.underline) TextDecoration.Underline else null,
                 background = when {
                     seg.highlight -> HighlightBg
                     seg.tag -> TagBg

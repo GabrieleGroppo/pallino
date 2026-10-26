@@ -15,6 +15,8 @@ class Exporter(
     val saveMarkdown: (fileName: String, text: String) -> Unit,
     val saveZip: (fileName: String, bytes: ByteArray) -> Unit,
     val saveJson: (fileName: String, text: String) -> Unit,
+    /** A .pallino note, or a zip of them goes through [saveZip]. */
+    val savePallino: (fileName: String, text: String) -> Unit,
     /** Lets the user pick a file; calls back with its name and contents. */
     val openFile: (onPicked: (name: String, bytes: ByteArray) -> Unit) -> Unit,
 )
@@ -52,6 +54,8 @@ fun rememberExporter(toaster: Toaster): Exporter {
     val md = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { write(it) }
     val zip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { write(it) }
     val json = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { write(it) }
+    // no registered type for .pallino: a generic one keeps the name as given
+    val pallino = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { write(it) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { read(it) }
 
     return remember(context) {
@@ -74,6 +78,10 @@ fun rememberExporter(toaster: Toaster): Exporter {
             saveJson = { name, text ->
                 pending[0] = text.toByteArray(Charsets.UTF_8)
                 json.launch(name)
+            },
+            savePallino = { name, text ->
+                pending[0] = text.toByteArray(Charsets.UTF_8)
+                pallino.launch(name)
             },
             openFile = { onPicked ->
                 picked[0] = onPicked

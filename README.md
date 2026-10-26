@@ -22,7 +22,7 @@ nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa 
   vibrazione a ogni cambio.
 - Swipe verso destra (o tap sulla barra di ricerca) per aprire Search.
 - Note in Markdown, scritte direttamente: `# titolo`, `- elenco`, `1. elenco`, `- [ ] to-do`, `> citazione`,
-  `**grassetto**`, `_corsivo_`, `==evidenziato==`, e `#tag` ovunque nel testo (filtrabili in Notes). Con Invio su un elemento di lista non vuoto
+  `**grassetto**`, `*corsivo*`, `_sottolineato_`, `==evidenziato==`, e `#tag` ovunque nel testo (filtrabili in Notes). Con Invio su un elemento di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
   L'unico controllo è **Preview** (to-do spuntabili).
 - Solo due tile, **Preview** e **Project**, sotto il testo e nella riga sopra la tastiera (il resto si
@@ -68,17 +68,24 @@ spazio, data, ora, scadenza, priorità, assegnatario, tag e luogo.
 **Tag delle note**: `#tag` scritti nel testo vengono spostati, al salvataggio, nella sezione *Tags*
 sotto la nota.
 
-**Export Markdown**: dalla nota (condividi o salva `.md`) e "Export all notes" (zip) dal Profilo:
+**Export**: dalla nota (condividi, salva `.md`, salva `.pallino`) e "Export all notes" (zip, si sceglie il
+formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta.
+
+- **`.md`**, per le altre app: `# Titolo` e il testo, senza ciò che solo Pallino capisce (`==evidenziato==` e
+  `_sottolineato_` tengono solo il testo; tag, progetto e task collegate restano fuori).
+- **`.pallino`**, per non perdere nulla e reimportare: in alto titolo, progetto, tag e task collegate, poi il
+  testo così com'è.
 
 ```
 ---
 Title: Charity dinner – menu
+Project: Charity dinner
 Tags: dinner
 Tasks: Finalize charity dinner menu
 ---
 
 - [x] Taste the starters with the caterer
-- [ ] Choose the vegetarian main
+- [ ] Choose the ==vegetarian== main
 ```
 
 **Notes**: griglia delle note per spazio, fissate in cima. Il dettaglio permette di spuntare i to-do,
@@ -113,9 +120,9 @@ nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristin
 spazio, **Known locations** (luoghi riconosciuti dopo `at`), interruttori per i quick toggles, **Labs**
 (Pallino Cloud simulato) e **Load sample data**.
 Sezione **Data**:
-- *Export all notes*: zip di file Markdown;
+- *Export all notes*: zip di file `.md` o `.pallino`;
 - *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;
-- *Import*: un backup `.json` sostituisce tutto (dopo conferma); un `.md` o uno zip di note vengono aggiunti allo spazio corrente;
+- *Import*: un backup `.json` sostituisce tutto (dopo conferma); un `.md`, un `.pallino` o uno zip di note vengono aggiunti allo spazio corrente;
 - *Erase all data*: cancella task, note e preferenze e riporta alla schermata di benvenuto.
 
 Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting) sono salvate nel database.

@@ -27,11 +27,23 @@ class NoteLanguageTest {
         assertTrue(segs[1].bold)
         assertTrue(segs[5].highlight)
     }
+
+    @Test
+    fun starIsItalicAndUnderscoreUnderlines() {
+        val segs = inlineSegments("A *soft* and _firm_ **bold** word")
+        assertEquals(listOf("A ", "soft", " and ", "firm", " ", "bold", " word"), segs.map { it.text })
+        assertTrue(segs[1].italic && !segs[1].underline)
+        assertTrue(segs[3].underline && !segs[3].italic)
+        assertTrue(segs[5].bold)
+        // not inside words or numbers
+        assertEquals(listOf("snake_case_name and 2*3*4"), inlineSegments("snake_case_name and 2*3*4").map { it.text })
+        assertEquals("Call Luca about the menu", plainText("Call *Luca* about _the_ **menu**"))
+    }
 }
 
 class ExportTest {
     @Test
-    fun markdownHasFrontMatterWithAttachedTasks() {
+    fun pallinoHasFrontMatterWithAttachedTasks() {
         val note = com.gabriele.taskapp.data.Note(
             "n-1", 2, "Charity dinner – menu", "- [x] Taste the starters\n- [ ] Choose the vegetarian main",
             tags = listOf("dinner", "rotaract"),
@@ -53,9 +65,40 @@ class ExportTest {
             - [ ] Choose the vegetarian main
 
             """.trimIndent(),
-            noteMarkdown(note, tasks),
+            notePallino(note, tasks),
         )
         assertEquals("charity-dinner-menu.md", noteFileName(note))
+        assertEquals("charity-dinner-menu.pallino", noteFileName(note, NoteFormat.Pallino))
+    }
+
+    @Test
+    fun markdownIsCleanForOtherApps() {
+        val note = com.gabriele.taskapp.data.Note(
+            "n-2", 0, "Thesis ideas", "- Privacy ==trade-offs==\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays",
+            tags = listOf("thesis"),
+        )
+        val md = noteMarkdown(note)
+        assertEquals("# Thesis ideas\n\n- Privacy trade-offs\n- [ ] Ask Rossi about **datasets**, *soon*\nsnake_case stays\n", md)
+        assertFalse("---" in md)
+        // read back: the heading is the title
+        val back = parseNoteMarkdown(md)
+        assertEquals("Thesis ideas", back.title)
+        assertTrue(back.tags.isEmpty())
+    }
+
+    @Test
+    fun pallinoKeepsEverything() {
+        val note = com.gabriele.taskapp.data.Note("n-3", 0, "Reading", "Read _this_ and ==that==", tags = listOf("thesis"))
+        val tasks = listOf(com.gabriele.taskapp.data.Task(1, 0, "Order the books", noteId = "n-3"))
+        val back = parseNoteMarkdown(notePallino(note, tasks, "Thesis"))
+        assertEquals("Reading", back.title)
+        assertEquals("Thesis", back.project)
+        assertEquals(listOf("thesis"), back.tags)
+        assertEquals(listOf("Order the books"), back.tasks)
+        assertEquals("Read _this_ and ==that==", back.body)
+        // both zips read back
+        assertEquals(1, notesFromZip(notesZip(listOf(note), tasks, NoteFormat.Pallino)).single().tags.size)
+        assertEquals("Reading", notesFromZip(notesZip(listOf(note), tasks, NoteFormat.Markdown)).single().title)
     }
 
     @Test

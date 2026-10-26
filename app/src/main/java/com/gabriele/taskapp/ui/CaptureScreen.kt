@@ -626,7 +626,7 @@ fun CaptureScreen(
                                     Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.padding(top = 2.dp).size(16.dp))
                                     Text(
                                         when {
-                                            isNote -> "Markdown works: # heading, - list, - [ ] to-do. #tag and &project too."
+                                            isNote -> "Markdown works: # heading, - list, - [ ] to-do, **bold**, *italic*, _underline_, ==highlight==. #tag and &project too."
                                             taskPreview -> "Preview: this is how the task will be saved in ${cur.name}. Tap it to keep writing."
                                             else -> "Write it or say it: tomorrow 5pm, !!!, #tag, &project. Swipe up or down to change space."
                                         },
