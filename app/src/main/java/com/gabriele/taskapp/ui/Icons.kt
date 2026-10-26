@@ -63,5 +63,8 @@ object AppIcons {
     val Quote = stroke("M10 7H6a2 2 0 0 0-2 2v3h6zM10 12c0 3-1.5 5-4 6M20 7h-4a2 2 0 0 0-2 2v3h6zM20 12c0 3-1.5 5-4 6")
     val Pin = stroke("M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z")
     val PinSmall = stroke("M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z", 2.2f)
+    val Edit = stroke("M4 20h4L19 9l-4-4L4 16zM14 6l4 4")
+    val Stop = stroke("M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", 2.2f, filled = true)
+    val Users = stroke("M12 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM3 20c0-3 2.7-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M18 15c2 .6 3 2.3 3 5")
     val History = stroke("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2")
 }

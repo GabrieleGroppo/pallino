@@ -97,25 +97,24 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Space
 import com.gabriele.taskapp.data.Spaces
-import com.gabriele.taskapp.logic.BlockKind
 import com.gabriele.taskapp.logic.NoteStats
 import com.gabriele.taskapp.logic.TaskParse
 import com.gabriele.taskapp.logic.buildNote
-import com.gabriele.taskapp.logic.inlineSegments
-import com.gabriele.taskapp.logic.insertLinePrefix
-import com.gabriele.taskapp.logic.parseBlocks
+import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.toggleTodoLine
-import com.gabriele.taskapp.logic.wrapSelection
 import kotlin.math.abs
 
 /** What is being written on Capture; kept above the screen so it survives a trip to Search or Tasks. */
 class CaptureState {
     var isNote by mutableStateOf(false)
+    /** Meeting mode (AI): listens to a meeting and pulls out tasks and minutes. */
+    var meeting by mutableStateOf(false)
+    var meetingTasks by mutableStateOf(true)
+    var meetingMinutes by mutableStateOf(true)
     var text by mutableStateOf(TextFieldValue(""))
     var title by mutableStateOf(TextFieldValue(""))
     var body by mutableStateOf(TextFieldValue(""))
     var preview by mutableStateOf(false)
-    var pinned by mutableStateOf(false)
     var listening by mutableStateOf(false)
     var locked by mutableStateOf(false)
     var holding by mutableStateOf(false)
@@ -150,7 +149,8 @@ fun CaptureScreen(
     state: CaptureState,
     toaster: Toaster,
     onOpenSearch: () -> Unit,
-    onOpenTasks: () -> Unit,
+    onNav: (NavTab) -> Unit,
+    onStartMeeting: () -> Unit,
 ) {
     val idx = store.space
     val cur = Spaces[idx]
@@ -164,15 +164,17 @@ fun CaptureScreen(
     var showSettings by remember { mutableStateOf(false) }
     val coords = remember { Coords() }
 
-    val isNote = state.isNote
+    val meeting = state.meeting
+    val isNote = state.isNote && !meeting
     val text = state.text.text
     val title = state.title.text
     val body = state.body.text
     val listening = state.listening
     val locked = state.locked
 
-    val showKb = WindowInsets.isImeVisible && (taskFocused || titleFocused || bodyFocused) && !listening
-    val showTop = showKb && store.toolbarTop
+    val showKb = WindowInsets.isImeVisible && (taskFocused || titleFocused || bodyFocused) && !listening && !meeting
+    // Variant B (tiles on top) only matters for tasks: notes just get the Preview switch.
+    val showTop = showKb && store.toolbarTop && !isNote
 
     val parse = remember(isNote, text, title, body) { TaskParse(if (isNote) "$title $body" else text) }
     val stats = remember(body) { NoteStats(body) }
@@ -197,13 +199,12 @@ fun CaptureScreen(
         }
     }
 
-    fun editBody(edit: (TextFieldValue, Boolean) -> TextFieldValue) {
-        state.body = edit(state.body, bodyFocused)
-        state.preview = false
-        state.isNote = true
-    }
-
     fun setMode(note: Boolean) {
+        if (state.meeting) {
+            state.meeting = false
+            state.isNote = note
+            return
+        }
         if (note == state.isNote) return
         clearFocus()
         if (note) {
@@ -221,22 +222,28 @@ fun CaptureScreen(
         }
     }
 
+    fun setMeeting() {
+        clearFocus()
+        state.listening = false
+        state.meeting = true
+    }
+
     fun toggleMode() {
+        if (state.meeting) return
         val wasNote = state.isNote
         setMode(!wasNote)
         toaster.show(if (wasNote) "Writing a task" else "Writing a note")
     }
 
-    val canAdd = if (isNote) title.isNotBlank() || body.isNotBlank() else text.isNotBlank()
+    val canAdd = !meeting && if (isNote) title.isNotBlank() || body.isNotBlank() else text.isNotBlank()
 
     fun add() {
         if (!canAdd) return
-        if (isNote) store.addNote(buildNote(idx, title, body, state.pinned)) else store.addTask(parse.toTask(idx))
+        if (isNote) store.addNote(buildNote(idx, title, body)) else store.addTask(parse.toTask(idx))
         state.text = TextFieldValue("")
         state.title = TextFieldValue("")
         state.body = TextFieldValue("")
         state.preview = false
-        state.pinned = false
         clearFocus()
         toaster.show((if (isNote) "Note saved to " else "Task added to ") + cur.name)
     }
@@ -268,23 +275,26 @@ fun CaptureScreen(
         }
     }
 
+    fun togglePreview() {
+        clearFocus()
+        state.preview = !state.preview
+    }
+
     // ---------- tiles ----------
     val noop = {}
-    val tiles: List<Tile> = if (isNote) {
-        listOf(
-            Tile("Checklist", AppIcons.Todo, stats.todos > 0, big = true,
-                sub = if (stats.todos > 0) "${stats.todosOpen} of ${stats.todos} open" else "Add a to-do") { editBody { v, f -> insertLinePrefix(v, "- [ ] ", f) } },
-            Tile("Preview", AppIcons.Eye, state.preview, big = true, sub = if (state.preview) "On" else "Off") {
-                clearFocus()
-                state.preview = !state.preview
+    val previewTile = Tile("Preview", AppIcons.Eye, state.preview, big = true, sub = if (state.preview) "On" else "Off") { togglePreview() }
+    val tiles: List<Tile> = when {
+        meeting -> listOf(
+            Tile("Tasks", AppIcons.TaskCircle, state.meetingTasks, big = true, sub = if (state.meetingTasks) "Automatic" else "Off") {
+                state.meetingTasks = !state.meetingTasks
             },
-            Tile("Heading", AppIcons.Heading, stats.hasHeading) { editBody { v, f -> insertLinePrefix(v, "# ", f) } },
-            Tile("Bold", AppIcons.Bold, stats.hasBold) { editBody { v, f -> wrapSelection(v, "**", f) } },
-            Tile("Bulleted list", AppIcons.Bullets, stats.hasList) { editBody { v, f -> insertLinePrefix(v, "- ", f) } },
-            Tile(if (state.pinned) "Pinned" else "Pin", AppIcons.Pin, state.pinned) { state.pinned = !state.pinned },
+            Tile("Minutes", AppIcons.NoteDoc, state.meetingMinutes, big = true, sub = if (state.meetingMinutes) "Automatic" else "Off") {
+                state.meetingMinutes = !state.meetingMinutes
+            },
         )
-    } else {
-        listOf(
+        // Notes: Markdown is typed directly, so the only control is the Preview switch.
+        isNote -> listOf(previewTile)
+        else -> listOf(
             Tile("Date", AppIcons.Cal, parse.dateSet, big = true, sub = if (parse.dateSet) parse.dateVal else "No date",
                 onClick = if (parse.dateSet) noop else ({ appendToken("today") })),
             Tile("Priority", AppIcons.Flag, parse.prio != null, big = true, sub = if (parse.prio != null) parse.prioVal else "None",
@@ -302,15 +312,9 @@ fun CaptureScreen(
 
     // Variant A: one scrollable row above the keyboard (set items first for tasks).
     val pills: List<Tile> = if (isNote) {
-        listOf(
-            Tile("Checklist", AppIcons.Todo, stats.todos > 0) { editBody { v, f -> insertLinePrefix(v, "- [ ] ", f) } },
-            Tile("Heading", AppIcons.Heading, stats.hasHeading) { editBody { v, f -> insertLinePrefix(v, "# ", f) } },
-            Tile("Bold", AppIcons.Bold, stats.hasBold) { editBody { v, f -> wrapSelection(v, "**", f) } },
-            Tile("Italic", AppIcons.Italic, stats.hasItalic) { editBody { v, f -> wrapSelection(v, "_", f) } },
-            Tile("List", AppIcons.Bullets, stats.hasList) { editBody { v, f -> insertLinePrefix(v, "- ", f) } },
-            Tile("Quote", AppIcons.Quote, stats.hasQuote) { editBody { v, f -> insertLinePrefix(v, "> ", f) } },
-            Tile(if (state.pinned) "Pinned" else "Pin", AppIcons.Pin, state.pinned) { state.pinned = !state.pinned },
-        )
+        listOf(Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() })
+    } else if (meeting) {
+        emptyList()
     } else {
         val raw = listOf(
             Tile(if (parse.dateSet) parse.dateVal else "Date", AppIcons.Cal, parse.dateSet, onClick = tiles[0].onClick),
@@ -324,16 +328,17 @@ fun CaptureScreen(
     }
 
     // ---------- feedback row ----------
-    val chips: List<String> = if (isNote) {
-        buildList {
+    val chips: List<String> = when {
+        meeting -> emptyList()
+        isNote -> buildList {
             if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
             if (stats.hasHeading) add("Headings")
-            if (state.pinned) add("Pinned")
         }
-    } else parse.chips
+        else -> parse.chips
+    }
 
     val suggest: Pair<String, () -> Unit>? = when {
-        listening -> null
+        listening || meeting -> null
         !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(true) }
         isNote && parse.dateSet && !body.contains('\n') && (title + body).length < 90 -> "Looks like a task · switch" to { setMode(false) }
         else -> null
@@ -343,12 +348,14 @@ fun CaptureScreen(
     val hasText = if (isNote) title.isNotEmpty() || body.isNotEmpty() else text.isNotEmpty()
     val latestHasText by rememberUpdatedState(hasText)
     val latestCanAdd by rememberUpdatedState(canAdd)
+    val latestMeeting by rememberUpdatedState(meeting)
     val onSwipeRight by rememberUpdatedState({ clearFocus(); stopListening(); onOpenSearch() })
     val onSwipeVertical by rememberUpdatedState({ d: Int -> go(d) })
     val onDoubleTap by rememberUpdatedState({ toggleMode() })
     val onAddAction by rememberUpdatedState({ add() })
     val onStartListening by rememberUpdatedState({ startListening() })
     val onFinishListening by rememberUpdatedState({ finishListening() })
+    val onMeetingStart by rememberUpdatedState(onStartMeeting)
 
     Column(
         Modifier
@@ -455,8 +462,9 @@ fun CaptureScreen(
                             .background(OnColorFill)
                             .padding(2.dp),
                     ) {
-                        Segment("Task", AppIcons.TaskCircle, !isNote, cur) { setMode(false) }
+                        Segment("Task", AppIcons.TaskCircle, !isNote && !meeting, cur) { setMode(false) }
                         Segment("Note", AppIcons.NoteDoc, isNote, cur) { setMode(true) }
+                        Segment("Meeting", AppIcons.Sparkle, meeting, cur) { setMeeting() }
                     }
                 }
 
@@ -472,6 +480,7 @@ fun CaptureScreen(
                 ) {
                     val endPad = if (showTop) 0.dp else 28.dp
                     when {
+                        meeting -> MeetingIntro(cur, state.meetingTasks, state.meetingMinutes)
                         listening -> ListeningView(isNote, locked)
                         !isNote -> BasicTextField(
                             value = state.text,
@@ -517,7 +526,7 @@ fun CaptureScreen(
                             if (!state.preview) {
                                 BasicTextField(
                                     value = state.body,
-                                    onValueChange = { state.body = it },
+                                    onValueChange = { state.body = continueLists(state.body, it) },
                                     textStyle = TextStyle(color = Color.White, fontSize = 17.sp, lineHeight = 25.sp),
                                     cursorBrush = SolidColor(Color.White),
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -535,7 +544,9 @@ fun CaptureScreen(
                                     },
                                 )
                             } else {
-                                NotePreview(body, cur, Modifier.weight(1f)) { line -> state.body = state.body.withText(toggleTodoLine(state.body.text, line)) }
+                                NotePreview(body, cur.main, Modifier.weight(1f).padding(top = 10.dp)) { line ->
+                                    state.body = state.body.withText(toggleTodoLine(state.body.text, line))
+                                }
                             }
                         }
                     }
@@ -562,7 +573,7 @@ fun CaptureScreen(
                                     }
                                 }
                             }
-                            if (!listening && !showKb && chips.isEmpty() && suggest == null) {
+                            if (!listening && !showKb && !meeting && chips.isEmpty() && suggest == null) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.padding(top = 2.dp).size(16.dp))
                                     Text(
@@ -583,6 +594,7 @@ fun CaptureScreen(
                         // Mic when empty (hold to talk, slide up to lock, tap for hands-free), send when there is text.
                         val holdScale by animateFloatAsState(if (state.holding && !locked) 1.18f else 1f, label = "hold")
                         val aria = when {
+                            meeting -> "Start meeting"
                             listening -> if (locked) "Done" else "Release to finish"
                             canAdd -> if (isNote) "Save note" else "Add task"
                             else -> "Hold to talk, tap for hands-free"
@@ -604,6 +616,9 @@ fun CaptureScreen(
                                         val down = awaitFirstDown()
                                         down.consume()
                                         when {
+                                            latestMeeting -> {
+                                                if (waitForUpOrCancellation() != null) onMeetingStart()
+                                            }
                                             state.listening && state.locked -> {
                                                 if (waitForUpOrCancellation() != null) onFinishListening()
                                             }
@@ -690,15 +705,14 @@ fun CaptureScreen(
             ) {
                 TileGrid(tiles, cur, onColor = false)
                 BottomNav(
-                    onAddScreen = true,
+                    selected = NavTab.Add,
                     activeBg = cur.container,
                     activeFg = cur.dark,
-                    onAdd = {},
-                    onTasks = { clearFocus(); stopListening(); onOpenTasks() },
+                    onSelect = { tab -> if (tab != NavTab.Add) { clearFocus(); stopListening(); onNav(tab) } },
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 )
             }
-        } else if (!store.toolbarTop) {
+        } else if (!store.toolbarTop || isNote) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -719,11 +733,7 @@ fun CaptureScreen(
                 }
             }
         } else {
-            val parts = if (isNote) {
-                listOf("Markdown: " to false, "# heading" to true, " · " to false, "**bold**" to true, " · " to false, "- list" to true, " · " to false, "- [ ] to-do" to true, " · " to false, "> quote" to true)
-            } else {
-                listOf("Shortcuts: " to false, "tomorrow 5pm" to true, " · " to false, "by fri" to true, " · " to false, "p1" to true, " · " to false, "#tag" to true, " · " to false, "@name" to true, " · " to false, "at place" to true)
-            }
+            val parts = listOf("Shortcuts: " to false, "tomorrow 5pm" to true, " · " to false, "by fri" to true, " · " to false, "p1" to true, " · " to false, "#tag" to true, " · " to false, "@name" to true, " · " to false, "at place" to true)
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -751,7 +761,7 @@ fun CaptureScreen(
             title = { Text("Prototype settings") },
             text = {
                 Column {
-                    Text("Toolbar while typing", fontWeight = FontWeight.Medium, color = Ink.Text)
+                    Text("Toolbar while typing a task", fontWeight = FontWeight.Medium, color = Ink.Text)
                     Spacer(Modifier.height(8.dp))
                     listOf(false to "A: one scrollable row above the keyboard", true to "B: tiles on top + shortcut hints").forEach { (top, label) ->
                         Row(
@@ -774,11 +784,12 @@ fun CaptureScreen(
 
 @Composable
 private fun Segment(label: String, icon: ImageVector, on: Boolean, cur: Space, onClick: () -> Unit) {
-    Pill(onClick = onClick, background = if (on) Color.White else Color.Transparent, height = 40.dp, startPad = 12.dp, endPad = 14.dp,
+    Pill(onClick = onClick, background = if (on) Color.White else Color.Transparent, height = 40.dp, startPad = 12.dp, endPad = if (on) 14.dp else 12.dp,
         modifier = Modifier.semantics { contentDescription = if (on) "$label, selected" else label }) {
         val fg = if (on) cur.dark else Color.White
         Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
-        Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        // only the selected mode shows its name, so three modes fit next to the space switcher
+        if (on) Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -786,11 +797,13 @@ private fun Segment(label: String, icon: ImageVector, on: Boolean, cur: Space, o
 @Composable
 private fun TileGrid(tiles: List<Tile>, cur: Space, onColor: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            tiles.filter { it.big }.forEach { BigTile(it, cur, onColor, Modifier.weight(1f)) }
+        val bigs = tiles.filter { it.big }
+        val smalls = tiles.filter { !it.big }
+        if (bigs.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            bigs.forEach { BigTile(it, cur, onColor, Modifier.weight(1f)) }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            tiles.filter { !it.big }.forEach { SmallTile(it, cur, onColor, Modifier.weight(1f)) }
+        if (smalls.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            smalls.forEach { SmallTile(it, cur, onColor, Modifier.weight(1f)) }
         }
     }
 }
@@ -934,67 +947,39 @@ private fun LockPill(cur: Space, modifier: Modifier) {
     }
 }
 
-/** Rendered Markdown with tappable to-dos. */
+/** Meeting mode, before starting: what the AI will do. */
 @Composable
-private fun NotePreview(body: String, cur: Space, modifier: Modifier, onToggle: (Int) -> Unit) {
-    val blocks = remember(body) { parseBlocks(body) }
+private fun MeetingIntro(cur: Space, tasks: Boolean, minutes: Boolean) {
     Column(
-        modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier
+            .fillMaxSize()
+            .padding(top = 4.dp, end = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (blocks.isEmpty()) Text("Nothing to preview yet.", color = Color.White, fontSize = 17.sp)
-        blocks.forEach { b ->
-            Row(
-                Modifier.padding(top = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2) 8.dp else 0.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (b.kind == BlockKind.Todo) {
-                    Box(
-                        Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Checkbox) { onToggle(b.line) }
-                            .semantics { contentDescription = (if (b.done) "Mark as not done: " else "Mark as done: ") + b.text },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(20.dp)
-                                .background(if (b.done) Color.White else Color.Transparent, RoundedCornerShape(6.dp))
-                                .border(2.dp, Color.White, RoundedCornerShape(6.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (b.done) Icon(AppIcons.CheckBold, null, tint = cur.main, modifier = Modifier.size(14.dp))
-                        }
-                    }
-                }
-                if (b.kind == BlockKind.Bullet) {
-                    Box(Modifier.padding(top = 10.dp).size(6.dp).background(Color.White, CircleShape))
-                }
-                val (size, weight, lh) = when (b.kind) {
-                    BlockKind.H1 -> Triple(24.sp, FontWeight.Bold, 30.sp)
-                    BlockKind.H2 -> Triple(20.sp, FontWeight.Bold, 26.sp)
-                    else -> Triple(17.sp, FontWeight.Normal, 25.sp)
-                }
-                val raw = if (b.kind == BlockKind.Quote) "“${b.text}”" else b.text
-                Text(
-                    buildAnnotatedString {
-                        inlineSegments(raw).forEach { s ->
-                            withStyle(SpanStyle(fontWeight = if (s.bold) FontWeight.Bold else null, fontStyle = if (s.italic) FontStyle.Italic else null)) { append(s.text) }
-                        }
-                    },
-                    modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
-                    color = Color.White.copy(alpha = if (b.done) 0.8f else if (b.kind == BlockKind.Quote) 0.92f else 1f),
-                    fontSize = size,
-                    fontWeight = weight,
-                    lineHeight = lh,
-                    fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
-                    textDecoration = if (b.done) TextDecoration.LineThrough else null,
-                )
+        Text("Meeting", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
+        Text(
+            "Put the phone on the table and tap the button. I’ll listen, " + when {
+                tasks && minutes -> "pull out the tasks and write the minutes on my own."
+                tasks -> "and pull out the tasks on my own."
+                minutes -> "and write the minutes on my own."
+                else -> "and keep a transcript."
+            },
+            color = Color.White, fontSize = 17.sp, lineHeight = 25.sp,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tasks) Pill(onClick = null, background = OnColorFill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
+                Icon(AppIcons.TaskCircle, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                Text("Tasks", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            }
+            if (minutes) Pill(onClick = null, background = OnColorFill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
+                Icon(AppIcons.NoteDoc, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                Text("Minutes", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
+        Spacer(Modifier.weight(1f))
+        Text(
+            "Prototype: plays a sample ${cur.name} meeting.",
+            color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp,
+        )
     }
 }

@@ -77,7 +77,8 @@ class TaskParse(src: String) {
         id = 0,
         space = space,
         title = cleanTitle.ifBlank { "Untitled task" },
-        day = dateWord?.let(::dayOffset) ?: 0,
+        // with only a deadline, the task shows up on its deadline day
+        day = dateWord?.let(::dayOffset) ?: deadlineWord?.let(::dayOffset) ?: 0,
         time = time?.let(::formatTime) ?: "",
         deadline = deadlineWord?.let(::dayOffset),
         prio = prio ?: 4,

@@ -2,18 +2,21 @@ package com.gabriele.taskapp.logic
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.gabriele.taskapp.data.LineKind
 import com.gabriele.taskapp.data.Note
-import com.gabriele.taskapp.data.NoteLine
 
-/** The small Markdown subset notes understand: # heading, - list, - [ ] to-do, > quote, **bold**, _italic_. */
-enum class BlockKind { H1, H2, Todo, Bullet, Quote, Paragraph }
+/**
+ * The Markdown subset notes understand: # heading, - list, 1. list, - [ ] to-do, > quote,
+ * **bold**, _italic_, ==highlight==.
+ */
+enum class BlockKind { H1, H2, Todo, Bullet, Numbered, Quote, Paragraph }
 
-data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false)
+/** [marker] is the number for a numbered item ("3."). */
+data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false, val marker: String = "")
 
 private val todoRe = Regex("^\\s*[-*] \\[( |x|X)]\\s?(.*)$")
 private val headingRe = Regex("^(#{1,3})\\s+(.*)$")
 private val bulletRe = Regex("^\\s*[-*]\\s+(.*)$")
+private val numberedRe = Regex("^\\s*(\\d+)\\.\\s+(.*)$")
 private val quoteRe = Regex("^>\\s?(.*)$")
 
 fun parseBlocks(body: String): List<Block> = body.split('\n').mapIndexedNotNull { i, l ->
@@ -25,31 +28,36 @@ fun parseBlocks(body: String): List<Block> = body.split('\n').mapIndexedNotNull 
         return@mapIndexedNotNull Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x")
     }
     bulletRe.matchEntire(l)?.let { return@mapIndexedNotNull Block(BlockKind.Bullet, it.groupValues[1], i) }
+    numberedRe.matchEntire(l)?.let {
+        return@mapIndexedNotNull Block(BlockKind.Numbered, it.groupValues[2], i, marker = it.groupValues[1] + ".")
+    }
     quoteRe.matchEntire(l)?.let { return@mapIndexedNotNull Block(BlockKind.Quote, it.groupValues[1], i) }
     Block(BlockKind.Paragraph, l, i)
 }
 
-/** What the note uses, to light up the tiles. */
+/** What the note uses, for the feedback chips. */
 class NoteStats(body: String) {
     private val lines = body.split('\n')
     val todos = lines.count { todoRe.matches(it) }
     val todosOpen = lines.count { todoRe.matches(it) && it.contains("[ ]") }
-    val hasHeading = lines.any { Regex("^#{1,3}\\s").containsMatchIn(it) }
-    val hasBold = Regex("\\*\\*[^*]+\\*\\*").containsMatchIn(body)
-    val hasItalic = Regex("(^|[^\\w*])_[^_]+_").containsMatchIn(body)
-    val hasList = lines.any { bulletRe.matches(it) && !todoRe.matches(it) }
-    val hasQuote = lines.any { quoteRe.matches(it) }
+    val hasHeading = lines.any { headingRe.matches(it) }
 }
 
-data class Seg(val text: String, val bold: Boolean = false, val italic: Boolean = false)
+data class Seg(val text: String, val bold: Boolean = false, val italic: Boolean = false, val highlight: Boolean = false)
+
+private val inlineRe = Regex("\\*\\*[^*]+\\*\\*|==[^=]+==|_[^_]+_")
 
 fun inlineSegments(s: String): List<Seg> {
     val out = mutableListOf<Seg>()
     var last = 0
-    Regex("\\*\\*[^*]+\\*\\*|_[^_]+_").findAll(s).forEach { m ->
+    inlineRe.findAll(s).forEach { m ->
         if (m.range.first > last) out += Seg(s.substring(last, m.range.first))
         val v = m.value
-        out += if (v.startsWith("**")) Seg(v.substring(2, v.length - 2), bold = true) else Seg(v.substring(1, v.length - 1), italic = true)
+        out += when {
+            v.startsWith("**") -> Seg(v.substring(2, v.length - 2), bold = true)
+            v.startsWith("==") -> Seg(v.substring(2, v.length - 2), highlight = true)
+            else -> Seg(v.substring(1, v.length - 1), italic = true)
+        }
         last = m.range.last + 1
     }
     if (last < s.length) out += Seg(s.substring(last))
@@ -65,39 +73,37 @@ fun toggleTodoLine(body: String, line: Int): String {
     return ls.joinToString("\n")
 }
 
-/** Inserts a line prefix at the start of the line holding the cursor (or a new last line when unfocused). */
-fun insertLinePrefix(v: TextFieldValue, prefix: String, focused: Boolean): TextFieldValue {
-    val b = v.text
-    return if (focused) {
-        val cursor = v.selection.start
-        val lineStart = if (cursor == 0) 0 else b.lastIndexOf('\n', cursor - 1) + 1
-        val nb = b.substring(0, lineStart) + prefix + b.substring(lineStart)
-        TextFieldValue(nb, TextRange(cursor + prefix.length))
-    } else {
-        val nb = b + (if (b.isNotEmpty() && !b.endsWith('\n')) "\n" else "") + prefix
-        TextFieldValue(nb, TextRange(nb.length))
-    }
-}
+private val todoPrefixRe = Regex("^(\\s*)([-*]) \\[[ xX]]\\s?(.*)$")
+private val bulletPrefixRe = Regex("^(\\s*)([-*]) (.*)$")
+private val numberPrefixRe = Regex("^(\\s*)(\\d+)\\. (.*)$")
 
-/** Wraps the selection (or the word "text") with a Markdown symbol. */
-fun wrapSelection(v: TextFieldValue, sym: String, focused: Boolean): TextFieldValue {
-    val b = v.text
-    val s = if (focused) v.selection.min else b.length
-    val e = if (focused) v.selection.max else b.length
-    val sel = b.substring(s, e).ifEmpty { "text" }
-    val nb = b.substring(0, s) + sym + sel + sym + b.substring(e)
-    return TextFieldValue(nb, TextRange(s + sym.length, s + sym.length + sel.length))
+/**
+ * Keeps lists going: when Enter is pressed at the end of a to-do, bullet or numbered line that has
+ * text, the new line starts with the same marker. Enter on an empty item removes the marker and ends the list.
+ */
+fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
+    val o = old.text
+    val n = new.text
+    if (n.length != o.length + 1 || !new.selection.collapsed) return new
+    val c = new.selection.start
+    if (c == 0 || n[c - 1] != '\n' || n.removeRange(c - 1, c) != o) return new
+    val lineStart = if (c < 2) 0 else n.lastIndexOf('\n', c - 2) + 1
+    val line = n.substring(lineStart, c - 1)
+    val (prefix, content) = todoPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2]} [ ] " to it.groupValues[3] }
+        ?: bulletPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2]} " to it.groupValues[3] }
+        ?: numberPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2].toInt() + 1}. " to it.groupValues[3] }
+        ?: return new
+    return if (content.isBlank()) {
+        val out = n.substring(0, lineStart) + n.substring(c)
+        TextFieldValue(out, TextRange(lineStart))
+    } else {
+        val out = n.substring(0, c) + prefix + n.substring(c)
+        TextFieldValue(out, TextRange(c + prefix.length))
+    }
 }
 
 /** Turns what was written in the note fields into a saved note. */
-fun buildNote(space: Int, title: String, body: String, pinned: Boolean): Note {
-    val lines = parseBlocks(body).map { b ->
-        when (b.kind) {
-            BlockKind.Todo -> NoteLine(LineKind.Todo, b.text, b.done)
-            BlockKind.Bullet -> NoteLine(LineKind.Bullet, b.text)
-            else -> NoteLine(LineKind.Paragraph, b.text.replace("**", "").replace("_", ""))
-        }
-    }
-    val t = title.trim().ifEmpty { lines.firstOrNull()?.text ?: "Untitled note" }
-    return Note(0, space, t, lines, pinned)
+fun buildNote(space: Int, title: String, body: String): Note {
+    val t = title.trim().ifEmpty { parseBlocks(body).firstOrNull()?.text ?: "Untitled note" }
+    return Note(0, space, t, body.trimEnd())
 }

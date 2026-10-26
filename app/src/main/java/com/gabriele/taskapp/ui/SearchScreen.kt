@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
-import com.gabriele.taskapp.data.LineKind
 import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
@@ -99,7 +98,7 @@ private class SearchResult(query: String, typeChoice: String, spaceChoice: Int, 
         (space < 0 || t.space == space) && (pred?.invoke(t) ?: true) && hit(t.title + " " + t.desc + " " + t.tags.joinToString(" "))
     }
     val noteMatches = if (type == "tasks" || pred != null) emptyList() else notes.filter { n ->
-        (space < 0 || n.space == space) && hit(n.title + " " + n.lines.joinToString(" ") { it.text })
+        (space < 0 || n.space == space) && hit(n.title + " " + n.body)
     }.sortedByDescending { it.pinned }
 
     val noQuery = q.isEmpty()
@@ -116,7 +115,7 @@ private class SearchResult(query: String, typeChoice: String, spaceChoice: Int, 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SearchScreen(store: AppStore, onClose: () -> Unit) {
+fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Unit) {
     var query by remember { mutableStateOf("") }
     var typeChoice by remember { mutableStateOf("all") }
     var spaceChoice by remember { mutableIntStateOf(-1) }
@@ -301,14 +300,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit) {
                 Column {
                     SectionTitle(if (r.noQuery) "Notes" else "Notes · ${r.noteMatches.size}")
                     Spacer(Modifier.height(10.dp))
-                    // two-column masonry
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(0, 1).forEach { col ->
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                r.noteMatches.filterIndexed { i, _ -> i % 2 == col }.forEach { NoteCard(it) }
-                            }
-                        }
-                    }
+                    NoteGrid(r.noteMatches, onOpenNote)
                 }
             }
 
@@ -340,48 +332,5 @@ private fun FilterChip(name: String, on: Boolean, onBg: Color?, dot: Color? = nu
     ) {
         if (dot != null) Box(Modifier.size(10.dp).background(dot, CircleShape))
         Text(name, color = if (on) Color.White else Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
-private fun NoteCard(n: Note) {
-    val c = Spaces[n.space]
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .background(c.container, RoundedCornerShape(18.dp))
-            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
-    ) {
-        Column {
-            Text(n.title, color = c.dark, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(end = 18.dp))
-            Spacer(Modifier.height(6.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                n.lines.forEach { l ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        when (l.kind) {
-                            LineKind.Todo -> Box(
-                                Modifier
-                                    .padding(top = 3.dp)
-                                    .size(12.dp)
-                                    .background(if (l.done) c.dark else Color.Transparent, RoundedCornerShape(3.dp))
-                                    .border(1.5.dp, c.dark, RoundedCornerShape(3.dp)),
-                            )
-                            LineKind.Bullet -> Text("•", color = c.dark, fontSize = 13.sp)
-                            LineKind.Paragraph -> {}
-                        }
-                        Text(l.text, color = c.dark, fontSize = 13.sp, lineHeight = 18.sp,
-                            textDecoration = if (l.done) TextDecoration.LineThrough else null)
-                    }
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(8.dp).background(c.main, CircleShape))
-                Text(c.name, color = c.dark, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-            }
-        }
-        if (n.pinned) {
-            Icon(AppIcons.PinSmall, "Pinned", tint = c.dark, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
-        }
     }
 }

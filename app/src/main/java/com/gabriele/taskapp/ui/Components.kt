@@ -81,23 +81,25 @@ fun Pill(
     )
 }
 
-/** Bottom navigation: Add (Capture) and Tasks. */
+enum class NavTab { Add, Tasks, Notes }
+
+/** Bottom navigation: Add (Capture), Tasks and Notes. */
 @Composable
 fun BottomNav(
-    onAddScreen: Boolean,
+    selected: NavTab,
     activeBg: Color,
     activeFg: Color,
-    onAdd: () -> Unit,
-    onTasks: () -> Unit,
+    onSelect: (NavTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier,
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NavItem("Add", AppIcons.Plus, onAddScreen, activeBg, activeFg, onAdd)
-        NavItem("Tasks", AppIcons.ListCheck, !onAddScreen, activeBg, activeFg, onTasks)
+        NavItem("Add", AppIcons.Plus, selected == NavTab.Add, activeBg, activeFg) { onSelect(NavTab.Add) }
+        NavItem("Tasks", AppIcons.ListCheck, selected == NavTab.Tasks, activeBg, activeFg) { onSelect(NavTab.Tasks) }
+        NavItem("Notes", AppIcons.NoteDoc, selected == NavTab.Notes, activeBg, activeFg) { onSelect(NavTab.Notes) }
     }
 }
 

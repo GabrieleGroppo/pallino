@@ -44,7 +44,7 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
 import kotlinx.coroutines.delay
 
-enum class Screen { Capture, Search, Tasks }
+enum class Screen { Capture, Search, Tasks, Notes, Note, Meeting }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast. */
 class Toaster {
@@ -69,6 +69,28 @@ fun TaskApp() {
     val capture = remember { CaptureState() }
     val toaster = remember { Toaster() }
     var screen by remember { mutableStateOf(Screen.Capture) }
+    var openNote by remember { mutableIntStateOf(-1) }
+    var noteBack by remember { mutableStateOf(Screen.Notes) }
+
+    fun nav(tab: NavTab) {
+        screen = when (tab) {
+            NavTab.Add -> Screen.Capture
+            NavTab.Tasks -> Screen.Tasks
+            NavTab.Notes -> Screen.Notes
+        }
+    }
+
+    fun openNoteFrom(from: Screen, id: Int) {
+        openNote = id
+        noteBack = from
+        screen = Screen.Note
+    }
+
+    fun endMeeting() {
+        capture.meeting = false
+        capture.isNote = false
+        screen = Screen.Capture
+    }
 
     // Dark status-bar icons only on the light Search screen.
     val view = LocalView.current
@@ -79,7 +101,13 @@ fun TaskApp() {
         }
     }
 
-    BackHandler(enabled = screen != Screen.Capture) { screen = Screen.Capture }
+    BackHandler(enabled = screen != Screen.Capture) {
+        when (screen) {
+            Screen.Note -> screen = noteBack
+            Screen.Meeting -> endMeeting()
+            else -> screen = Screen.Capture
+        }
+    }
 
     LaunchedEffect(toaster.key) {
         if (toaster.message != null) {
@@ -108,10 +136,25 @@ fun TaskApp() {
                     state = capture,
                     toaster = toaster,
                     onOpenSearch = { screen = Screen.Search },
-                    onOpenTasks = { screen = Screen.Tasks },
+                    onNav = ::nav,
+                    onStartMeeting = { screen = Screen.Meeting },
                 )
-                Screen.Search -> SearchScreen(store = store, onClose = { screen = Screen.Capture })
-                Screen.Tasks -> TasksScreen(store = store, onAdd = { screen = Screen.Capture })
+                Screen.Search -> SearchScreen(
+                    store = store,
+                    onClose = { screen = Screen.Capture },
+                    onOpenNote = { openNoteFrom(Screen.Search, it.id) },
+                )
+                Screen.Tasks -> TasksScreen(store = store, onNav = ::nav)
+                Screen.Notes -> NotesScreen(store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) })
+                Screen.Note -> NoteDetailScreen(store = store, noteId = openNote, toaster = toaster, onBack = { screen = noteBack })
+                Screen.Meeting -> MeetingScreen(
+                    store = store,
+                    space = store.space,
+                    pullTasks = capture.meetingTasks,
+                    writeMinutes = capture.meetingMinutes,
+                    toaster = toaster,
+                    onDone = ::endMeeting,
+                )
             }
         }
 

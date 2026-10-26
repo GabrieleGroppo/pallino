@@ -66,7 +66,7 @@ import com.gabriele.taskapp.data.dayLabel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TasksScreen(store: AppStore, onAdd: () -> Unit) {
+fun TasksScreen(store: AppStore, onNav: (NavTab) -> Unit) {
     var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
     var prio by remember { mutableIntStateOf(0) }
     var mine by remember { mutableStateOf(false) }
@@ -161,11 +161,10 @@ fun TasksScreen(store: AppStore, onAdd: () -> Unit) {
 
             // navigation
             BottomNav(
-                onAddScreen = false,
+                selected = NavTab.Tasks,
                 activeBg = sp?.container ?: Ink.NeutralContainer,
                 activeFg = sp?.dark ?: Ink.Text,
-                onAdd = onAdd,
-                onTasks = {},
+                onSelect = onNav,
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color.White)
@@ -254,7 +253,7 @@ fun TasksScreen(store: AppStore, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun ScopeChip(name: String, on: Boolean, dot: Color?, onFg: Color, onClick: () -> Unit) {
+fun ScopeChip(name: String, on: Boolean, dot: Color?, onFg: Color, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier

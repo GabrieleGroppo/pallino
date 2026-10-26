@@ -55,15 +55,12 @@ data class Task(
     val done: Boolean = false,
 )
 
-enum class LineKind { Paragraph, Bullet, Todo }
-
-data class NoteLine(val kind: LineKind, val text: String, val done: Boolean = false)
-
+/** A note is a title plus a Markdown body. */
 data class Note(
     val id: Int,
     val space: Int,
     val title: String,
-    val lines: List<NoteLine>,
+    val body: String,
     val pinned: Boolean = false,
 )
 
@@ -94,39 +91,18 @@ class AppStore {
     )
 
     val notes = mutableStateListOf(
-        Note(1, 0, "Thesis ideas", listOf(
-            NoteLine(LineKind.Bullet, "Federated learning on edge devices"),
-            NoteLine(LineKind.Bullet, "Privacy budget trade-offs"),
-            NoteLine(LineKind.Todo, "Ask Prof. Rossi about datasets"),
-        ), pinned = true),
-        Note(2, 2, "Charity dinner – menu", listOf(
-            NoteLine(LineKind.Todo, "Starter: bruschetta", done = true),
-            NoteLine(LineKind.Todo, "Vegetarian main"),
-            NoteLine(LineKind.Todo, "Dessert"),
-        ), pinned = true),
-        Note(3, 1, "Passport renewal", listOf(
-            NoteLine(LineKind.Paragraph, "Book the slot online. Bring two photos and the old passport."),
-        )),
-        Note(4, 0, "Algorithms – midterm topics", listOf(
-            NoteLine(LineKind.Bullet, "Greedy and dynamic programming"),
-            NoteLine(LineKind.Bullet, "Shortest paths"),
-            NoteLine(LineKind.Bullet, "Max flow"),
-        )),
-        Note(5, 2, "Sponsors to contact", listOf(
-            NoteLine(LineKind.Bullet, "Bakery near the station"),
-            NoteLine(LineKind.Bullet, "Bookshop on the main square"),
-            NoteLine(LineKind.Bullet, "University bar"),
-        )),
-        Note(6, 1, "Gift ideas for Marta", listOf(
-            NoteLine(LineKind.Bullet, "Film camera"),
-            NoteLine(LineKind.Bullet, "Cooking class"),
-        )),
+        Note(1, 0, "Thesis ideas", "- Federated learning on edge devices\n- Privacy budget ==trade-offs==\n- [ ] Ask Prof. Rossi about datasets", pinned = true),
+        Note(2, 2, "Charity dinner – menu", "- [x] Starter: **bruschetta**\n- [ ] Vegetarian main\n- [ ] Dessert", pinned = true),
+        Note(3, 1, "Passport renewal", "Book the slot online. Bring ==two photos== and the old passport."),
+        Note(4, 0, "Algorithms – midterm topics", "1. Greedy and dynamic programming\n2. Shortest paths\n3. Max flow"),
+        Note(5, 2, "Sponsors to contact", "- Bakery near the station\n- Bookshop on the main square\n- University bar"),
+        Note(6, 1, "Gift ideas for Marta", "- Film camera\n- Cooking class"),
     )
 
     /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
     var space by mutableIntStateOf(0)
 
-    /** Keyboard toolbar variant: A = one scrollable row, B = tiles on top. */
+    /** Keyboard toolbar variant for tasks: A = one scrollable row, B = tiles on top. */
     var toolbarTop by mutableStateOf(false)
 
     private var nextId = 100
@@ -137,6 +113,15 @@ class AppStore {
 
     fun addNote(note: Note) {
         notes.add(0, note.copy(id = nextId++))
+    }
+
+    fun updateNote(note: Note) {
+        val i = notes.indexOfFirst { it.id == note.id }
+        if (i >= 0) notes[i] = note
+    }
+
+    fun deleteNote(id: Int) {
+        notes.removeAll { it.id == id }
     }
 
     fun toggleTask(id: Int) {

@@ -1,0 +1,186 @@
+package com.gabriele.taskapp.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gabriele.taskapp.data.Ink
+import com.gabriele.taskapp.data.Note
+import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.logic.BlockKind
+import com.gabriele.taskapp.logic.inlineSegments
+import com.gabriele.taskapp.logic.parseBlocks
+
+/** Marker colour for ==highlight==; text on it is always dark so it reads on any background. */
+val HighlightBg = Color(0xFFFFE27A)
+
+/** Inline Markdown (**bold**, _italic_, ==highlight==) as styled text. */
+fun markdownText(s: String): AnnotatedString = buildAnnotatedString {
+    inlineSegments(s).forEach { seg ->
+        withStyle(
+            SpanStyle(
+                fontWeight = if (seg.bold) FontWeight.Bold else null,
+                fontStyle = if (seg.italic) FontStyle.Italic else null,
+                background = if (seg.highlight) HighlightBg else Color.Unspecified,
+                color = if (seg.highlight) Ink.Text else Color.Unspecified,
+            ),
+        ) { append(seg.text) }
+    }
+}
+
+/** A note rendered on a space colour, with tappable to-dos. */
+@Composable
+fun NotePreview(body: String, ink: Color, modifier: Modifier = Modifier, onToggle: (Int) -> Unit) {
+    val blocks = remember(body) { parseBlocks(body) }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (blocks.isEmpty()) Text("Nothing to preview yet.", color = Color.White, fontSize = 17.sp)
+        blocks.forEach { b ->
+            Row(
+                Modifier.padding(top = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2) 8.dp else 0.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                when (b.kind) {
+                    BlockKind.Todo -> Box(
+                        Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Checkbox) { onToggle(b.line) }
+                            .semantics { contentDescription = (if (b.done) "Mark as not done: " else "Mark as done: ") + b.text },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(20.dp)
+                                .background(if (b.done) Color.White else Color.Transparent, RoundedCornerShape(6.dp))
+                                .border(2.dp, Color.White, RoundedCornerShape(6.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (b.done) Icon(AppIcons.CheckBold, null, tint = ink, modifier = Modifier.size(14.dp))
+                        }
+                    }
+                    BlockKind.Bullet -> Box(Modifier.padding(top = 10.dp).size(6.dp).background(Color.White, CircleShape))
+                    BlockKind.Numbered -> Text(b.marker, color = Color.White, fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium)
+                    else -> {}
+                }
+                val (size, weight, lh) = when (b.kind) {
+                    BlockKind.H1 -> Triple(24.sp, FontWeight.Bold, 30.sp)
+                    BlockKind.H2 -> Triple(20.sp, FontWeight.Bold, 26.sp)
+                    else -> Triple(17.sp, FontWeight.Normal, 25.sp)
+                }
+                Text(
+                    markdownText(if (b.kind == BlockKind.Quote) "“${b.text}”" else b.text),
+                    modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
+                    color = Color.White.copy(alpha = if (b.done) 0.8f else if (b.kind == BlockKind.Quote) 0.92f else 1f),
+                    fontSize = size,
+                    fontWeight = weight,
+                    lineHeight = lh,
+                    fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
+                    textDecoration = if (b.done) TextDecoration.LineThrough else null,
+                )
+            }
+        }
+    }
+}
+
+/** Compact card used in the Notes grid and in Search results. */
+@Composable
+fun NoteCard(n: Note, onClick: () -> Unit) {
+    val c = Spaces[n.space]
+    val blocks = remember(n.body) { parseBlocks(n.body).take(6) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(c.container)
+            .clickable(onClickLabel = "Open note", onClick = onClick)
+            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
+    ) {
+        Column {
+            Text(n.title, color = c.dark, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(end = 18.dp))
+            Spacer(Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                blocks.forEach { b ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        when (b.kind) {
+                            BlockKind.Todo -> Box(
+                                Modifier
+                                    .padding(top = 3.dp)
+                                    .size(12.dp)
+                                    .background(if (b.done) c.dark else Color.Transparent, RoundedCornerShape(3.dp))
+                                    .border(1.5.dp, c.dark, RoundedCornerShape(3.dp)),
+                            )
+                            BlockKind.Bullet -> Text("•", color = c.dark, fontSize = 13.sp)
+                            BlockKind.Numbered -> Text(b.marker, color = c.dark, fontSize = 13.sp)
+                            else -> {}
+                        }
+                        Text(
+                            markdownText(b.text), color = c.dark, fontSize = 13.sp, lineHeight = 18.sp,
+                            fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2) FontWeight.Bold else null,
+                            fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
+                            textDecoration = if (b.done) TextDecoration.LineThrough else null,
+                            maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(8.dp).background(c.main, CircleShape))
+                Text(c.name, color = c.dark, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+        if (n.pinned) {
+            Icon(AppIcons.PinSmall, "Pinned", tint = c.dark, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
+        }
+    }
+}
+
+/** Two-column masonry of note cards. */
+@Composable
+fun NoteGrid(notes: List<Note>, onOpen: (Note) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(0, 1).forEach { col ->
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                notes.filterIndexed { i, _ -> i % 2 == col }.forEach { n -> NoteCard(n) { onOpen(n) } }
+            }
+        }
+    }
+}

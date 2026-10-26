@@ -13,22 +13,31 @@ sono in memoria e si azzerano quando l'app viene chiusa.
 - Doppio tap per passare da task a nota; anche i pulsanti Task / Note.
 - Swipe verticale per cambiare spazio (University / Personal / Rotaract), il colore cambia.
 - Swipe verso destra (o tap sulla barra di ricerca) per aprire Search.
-- Note in Markdown: `# titolo`, `- elenco`, `- [ ] to-do`, `> citazione`, `**grassetto**`, `_corsivo_`;
-  tile Checklist / Heading / Bold / List / Pin e anteprima con to-do spuntabili.
-- Barra sopra la tastiera durante la scrittura, in due varianti (A: riga scorrevole,
-  B: tile in alto + suggerimenti). Si cambia dal pulsante **G** → Prototype settings.
+- Note in Markdown, scritte direttamente: `# titolo`, `- elenco`, `1. elenco`, `- [ ] to-do`, `> citazione`,
+  `**grassetto**`, `_corsivo_`, `==evidenziato==`. Con Invio su un elemento di lista non vuoto
+  la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
+  L'unico controllo è **Preview** (to-do spuntabili).
+- Barra sopra la tastiera per i task, in due varianti (A: riga scorrevole, B: tile in alto +
+  suggerimenti). Si cambia dal pulsante **G** → Prototype settings.
+
+**Riunione (AI, simulata)**: terza modalità accanto a Task e Note. Mostra la trascrizione dal vivo e
+intanto estrae da sola task e punti del verbale; alla fine si rivede il riepilogo (task da includere o
+escludere, verbale) e si salva: i task vanno in Tasks, il verbale in Notes. Ogni spazio ha un copione d'esempio.
+
+**Notes**: griglia delle note per spazio, fissate in cima. Il dettaglio permette di spuntare i to-do,
+modificare (Edit ↔ Preview), fissare ed eliminare.
 
 **Voce (simulata)**: tieni premuto il microfono e rilascia, oppure scorri in su per
 bloccarlo, o tocca una volta per la modalità mani libere. Viene inserita una frase di esempio.
 
-**Search**: ricerca testuale su task e note, filtri Tutti/Task/Note e per spazio,
+**Search**: ricerca testuale su task e note (tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
 Swipe a sinistra o il tasto indietro per tornare.
 
 **Tasks**: elenco raggruppato per giorno, filtro per spazio, task spuntabili,
 foglio Filtri (priorità, "Assigned to me", "Hide completed").
 
-**Non implementato**: impostazioni spazio, profilo, riconoscimento vocale reale, persistenza.
+**Non implementato**: impostazioni spazio, profilo, riconoscimento vocale e AI reali, persistenza.
 
 ## Compilare l'APK
 
@@ -46,8 +55,8 @@ compila l'APK e lo pubblica come artifact `taskapp-prototype-apk` della run.
 
 Rese con Compose Desktop, quindi il font differisce leggermente da quello di Android.
 
-| Capture | Task riconosciuto | Nota |
+| Nota | Preview | Riunione |
 |---|---|---|
-| ![](docs/preview/1_capture.png) | ![](docs/preview/2_capture_text.png) | ![](docs/preview/3_note_preview.png) |
-| **Ascolto** | **Search** | **Tasks** |
-| ![](docs/preview/4_listening.png) | ![](docs/preview/5_search.png) | ![](docs/preview/6_tasks.png) |
+| ![](docs/preview/1_note_writing.png) | ![](docs/preview/2_note_preview.png) | ![](docs/preview/3_meeting_mode.png) |
+| **Riunione in corso** | **Riepilogo** | **Notes** |
+| ![](docs/preview/4_meeting_live.png) | ![](docs/preview/5_meeting_recap.png) | ![](docs/preview/6_notes.png) |
