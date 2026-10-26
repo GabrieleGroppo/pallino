@@ -1,5 +1,22 @@
 package com.gabriele.taskapp.ui
 
+import android.Manifest
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.toggleable
+import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.core.content.ContextCompat
+import com.gabriele.taskapp.logic.appendSpoken
+import com.gabriele.taskapp.logic.spokenTasks
+import com.gabriele.taskapp.voice.VoiceInput
+import kotlinx.coroutines.delay
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
@@ -142,6 +159,10 @@ class CaptureState {
     var listening by mutableStateOf(false)
     var locked by mutableStateOf(false)
     var holding by mutableStateOf(false)
+    /** What the microphone has heard so far, while listening. */
+    var heard by mutableStateOf("")
+    /** Listening is over, and the last words are being recognised. */
+    var transcribing by mutableStateOf(false)
     /** Project for what is being written; ignored if it isn't in the current space. */
     var projectId by mutableStateOf<String?>(null)
 }
@@ -169,8 +190,6 @@ private class Coords {
     var dots: LayoutCoordinates? = null
 }
 
-private const val VOICE_TASK = "Call the notary tomorrow at 5pm by friday !!! #docs"
-private const val VOICE_NOTE = "- [ ] Ask Luca about the venue\n- [ ] Check the budget per person\n- [ ] Send the menu to the caterer"
 
 private fun TextFieldValue.withText(s: String) = TextFieldValue(s, TextRange(s.length))
 
@@ -212,6 +231,9 @@ fun CaptureScreen(
     val haptic = LocalHapticFeedback.current
 
     val placeNames = store.placeNames
+    val context = LocalContext.current
+    // several tasks heard at once: picked on a sheet before they're added
+    var heardTasks by remember { mutableStateOf<List<String>?>(null) }
     val parse = remember(isNote, text, title, body, placeNames) { TaskParse(if (isNote) "$title $body" else text, placeNames) }
     val projectsHere = store.projectsIn(idx)
     // notes can also take a project from the tile; tasks keep it in the text (&project)
@@ -255,9 +277,87 @@ fun CaptureScreen(
         }
     }
 
+    // ---------- voice: Android's speech recognizer, taken literally for now (the AI will read it better) ----------
+    // what was said, once it has all been heard: into the note, into the task field, or several tasks to pick from
+    val onHeard by rememberUpdatedState { said: String ->
+        state.transcribing = false
+        if (state.isNote) {
+            val b = state.body.text.trimEnd()
+            state.body = state.body.withText(if (b.isEmpty()) said.trim() else b + "\n" + said.trim())
+            state.preview = false
+        } else {
+            val tasks = spokenTasks(said)
+            when {
+                tasks.isEmpty() -> toaster.show("Didn’t catch that")
+                tasks.size == 1 -> state.text = state.text.withText(appendSpoken(state.text.text, tasks.single()))
+                else -> heardTasks = tasks
+            }
+        }
+    }
+    val onVoiceFailed by rememberUpdatedState { why: String ->
+        state.transcribing = false
+        state.listening = false
+        toaster.show(why)
+    }
+    val voice = remember {
+        VoiceInput(context, onText = { state.heard = it }, onDone = { onHeard(it) }, onFailed = { onVoiceFailed(it) })
+    }
+    DisposableEffect(Unit) { onDispose { voice.destroy() } }
+    val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        toaster.show(if (granted) "Microphone on: hold to talk, or tap for hands-free" else "Pallino needs the microphone to hear you")
+    }
+    // the last words should come within a few seconds; if they don't, what was heard is kept
+    LaunchedEffect(state.transcribing) {
+        if (state.transcribing) {
+            delay(6000)
+            if (state.transcribing) {
+                voice.cancel()
+                if (state.heard.isBlank()) onVoiceFailed("Didn’t catch that") else onHeard(state.heard)
+            }
+        }
+    }
+
+    fun startListening() {
+        clearFocus()
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            askMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        if (!voice.available()) {
+            toaster.show("This phone has no speech recognition")
+            return
+        }
+        state.heard = ""
+        state.listening = true
+        state.locked = false
+        state.holding = true
+        voice.start()
+    }
+
+    /** Stops listening and throws away what was heard (Cancel, or leaving Add). */
+    fun cancelListening() {
+        if (state.listening || state.transcribing) voice.cancel()
+        state.listening = false
+        state.locked = false
+        state.holding = false
+        state.transcribing = false
+    }
+
+    /** Done talking: the last words are recognised, then what was said is used. */
+    fun finishListening() {
+        val was = state.listening
+        state.listening = false
+        state.locked = false
+        state.holding = false
+        if (was) {
+            state.transcribing = true
+            voice.finish()
+        }
+    }
+
     fun setMeeting() {
         clearFocus()
-        state.listening = false
+        cancelListening()
         state.meeting = true
     }
 
@@ -278,33 +378,6 @@ fun CaptureScreen(
         state.preview = false
         clearFocus()
         toaster.show((if (isNote) "Note saved to " else "Task added to ") + cur.name)
-    }
-
-    // Voice is simulated: the prototype "hears" a sample sentence.
-    fun startListening() {
-        clearFocus()
-        state.listening = true
-        state.locked = false
-        state.holding = true
-    }
-
-    fun stopListening() {
-        state.listening = false
-        state.locked = false
-        state.holding = false
-    }
-
-    fun finishListening() {
-        stopListening()
-        if (state.isNote) {
-            val b = state.body.text.trim()
-            if (state.title.text.isEmpty()) state.title = state.title.withText("Charity dinner ideas")
-            state.body = state.body.withText((if (b.isNotEmpty()) b + "\n" else "") + VOICE_NOTE)
-            state.preview = false
-        } else {
-            val t = state.text.text.trim()
-            state.text = state.text.withText((if (t.isNotEmpty()) "$t " else "") + VOICE_TASK)
-        }
     }
 
     fun togglePreview() {
@@ -439,13 +512,14 @@ fun CaptureScreen(
     val latestHasText by rememberUpdatedState(hasText)
     val latestCanAdd by rememberUpdatedState(canAdd)
     val latestMeeting by rememberUpdatedState(meeting)
-    val onSwipeRight by rememberUpdatedState({ clearFocus(); stopListening(); onOpenSearch() })
+    val onSwipeRight by rememberUpdatedState({ clearFocus(); cancelListening(); onOpenSearch() })
     val onSwipeVertical by rememberUpdatedState({ d: Int -> go(d) })
     val onAddAction by rememberUpdatedState({ add() })
     val onStartListening by rememberUpdatedState({ startListening() })
     val onFinishListening by rememberUpdatedState({ finishListening() })
     val onMeetingStart by rememberUpdatedState(onStartMeeting)
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier
             .fillMaxSize()
@@ -548,7 +622,7 @@ fun CaptureScreen(
                     val endPad = 36.dp
                     when {
                         meeting -> MeetingIntro(cur, h, store.meetingTasks, store.meetingMinutes)
-                        listening -> ListeningView(isNote, locked, h)
+                        listening || state.transcribing -> ListeningView(isNote, locked, state.transcribing, state.heard, h)
                         !isNote && state.preview -> TaskPreview(
                             parse.toTask(idx), projectNow?.name, h,
                             Modifier.fillMaxSize().padding(top = 4.dp, end = endPad),
@@ -659,7 +733,7 @@ fun CaptureScreen(
                                 }
                             }
                             if (locked) {
-                                Pill(onClick = { stopListening() }, background = h.fill, startPad = 12.dp, endPad = 16.dp) {
+                                Pill(onClick = { cancelListening() }, background = h.fill, startPad = 12.dp, endPad = 16.dp) {
                                     Icon(AppIcons.Trash, null, tint = h.fg, modifier = Modifier.size(20.dp))
                                     Text("Cancel", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                 }
@@ -786,7 +860,7 @@ fun CaptureScreen(
                     selected = NavTab.Add,
                     activeBg = cur.container,
                     activeFg = cur.ink,
-                    onSelect = { tab -> if (tab != NavTab.Add) { clearFocus(); stopListening(); onNav(tab) } },
+                    onSelect = { tab -> if (tab != NavTab.Add) { clearFocus(); cancelListening(); onNav(tab) } },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -899,6 +973,25 @@ fun CaptureScreen(
                 }
             }
         }
+    }
+
+    heardTasks?.let { tasks ->
+        HeardTasksSheet(
+            tasks = tasks,
+            cur = cur,
+            places = placeNames,
+            onDismiss = { heardTasks = null },
+            onKeepOne = {
+                heardTasks = null
+                state.text = state.text.withText(appendSpoken(state.text.text, tasks.joinToString(" ")))
+            },
+            onAdd = { picked ->
+                heardTasks = null
+                picked.forEach { t -> store.addTask(TaskParse(t, placeNames).toTask(idx).copy(projectId = TaskParse(t).projectToken?.let { store.resolveProject(idx, it).id })) }
+                toaster.show("${picked.size} " + (if (picked.size == 1) "task" else "tasks") + " added to ${cur.name}")
+            },
+        )
+    }
     }
 }
 
@@ -1115,7 +1208,7 @@ private fun BigTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) =
 }
 
 @Composable
-private fun ListeningView(isNote: Boolean, locked: Boolean, h: Header) {
+private fun ListeningView(isNote: Boolean, locked: Boolean, finishing: Boolean, heard: String, h: Header) {
     Column(
         Modifier
             .fillMaxSize()
@@ -1123,7 +1216,7 @@ private fun ListeningView(isNote: Boolean, locked: Boolean, h: Header) {
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
     ) {
         val transition = rememberInfiniteTransition(label = "wave")
-        Row(Modifier.height(96.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(if (heard.isEmpty()) 96.dp else 48.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
             repeat(22) { i ->
                 val s by transition.animateFloat(
                     initialValue = 0.2f,
@@ -1139,13 +1232,20 @@ private fun ListeningView(isNote: Boolean, locked: Boolean, h: Header) {
                     Modifier
                         .width(6.dp)
                         .fillMaxHeight()
-                        .graphicsLayer { scaleY = s }
+                        .graphicsLayer { scaleY = if (finishing) 0.2f else s }
                         .background(h.fg, RoundedCornerShape(3.dp)),
                 )
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (isNote) "Ramble away…" else "Listening…", color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
+            Text(
+                when {
+                    finishing -> "Writing it down…"
+                    isNote -> "Ramble away…"
+                    else -> "Listening…"
+                },
+                color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp,
+            )
             if (locked) {
                 Pill(onClick = null, background = h.fill, height = 28.dp, startPad = 8.dp, endPad = 10.dp) {
                     Icon(AppIcons.Lock, null, tint = h.fg, modifier = Modifier.size(14.dp))
@@ -1153,11 +1253,106 @@ private fun ListeningView(isNote: Boolean, locked: Boolean, h: Header) {
                 }
             }
         }
-        Text(
-            (if (locked) "Hands-free. Tap done when you’re finished, or cancel." else "Release to finish. Slide up to lock and talk hands-free.") +
-                if (isNote) " I’ll turn it into a tidy note." else "",
-            color = h.fg, fontSize = 15.sp, lineHeight = 22.sp,
+        // what has been heard so far, as it comes
+        if (heard.isNotEmpty()) {
+            Text(
+                heard,
+                color = h.fg, fontSize = 20.sp, lineHeight = 27.sp,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        } else if (!finishing) {
+            Text(
+                (if (locked) "Hands-free: pauses are fine. Tap done when you’re finished, or cancel." else "Release to finish. Slide up to lock and talk hands-free.") +
+                    if (isNote) " It goes into the note as you say it." else " Say “then” between tasks.",
+                color = h.fg, fontSize = 15.sp, lineHeight = 22.sp,
+            )
+        }
+    }
+}
+
+/** Several tasks heard at once: each read like typed text, ticked to be added. */
+@Composable
+private fun HeardTasksSheet(
+    tasks: List<String>,
+    cur: Space,
+    places: List<String>,
+    onDismiss: () -> Unit,
+    onKeepOne: () -> Unit,
+    onAdd: (List<String>) -> Unit,
+) {
+    var skipped by remember(tasks) { mutableStateOf(setOf<Int>()) }
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0x7314141B))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(Ink.Elevated)
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
+            Text("${tasks.size} tasks heard", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            Text(
+                "One per sentence, or after “then”. Read word for word for now; the AI will understand them better.",
+                color = Ink.Muted, fontSize = 14.sp, lineHeight = 19.sp,
+            )
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tasks.forEachIndexed { i, said ->
+                    val on = i !in skipped
+                    val t = remember(said, places) { TaskParse(said, places) }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (on) cur.bg else Ink.Chip)
+                            .toggleable(value = on, role = Role.Checkbox) { skipped = if (it) skipped - i else skipped + i }
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(22.dp)
+                                .background(if (on) cur.main else Color.Transparent, RoundedCornerShape(6.dp))
+                                .border(2.dp, if (on) cur.main else Ink.Faint, RoundedCornerShape(6.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (on) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(t.toTask(0).title, color = if (on) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            if (t.chips.isNotEmpty()) Text(t.chips.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+            val n = tasks.size - skipped.size
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Pill(onClick = onKeepOne, background = Ink.Chip, height = 52.dp, modifier = Modifier.weight(1f)) {
+                    Spacer(Modifier.weight(1f))
+                    Text("Keep as one", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                }
+                if (n > 0) {
+                    Pill(
+                        onClick = { onAdd(tasks.filterIndexed { i, _ -> i !in skipped }) },
+                        background = cur.main, height = 52.dp, modifier = Modifier.weight(1.4f),
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        Text("Add $n " + (if (n == 1) "task" else "tasks"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
     }
 }
 
