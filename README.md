@@ -27,7 +27,8 @@ in un database SQLite locale sul telefono e restano anche chiudendo l'app.
   suggerimenti). Si cambia dal pulsante **G** → Prototype settings.
 
 **Riunione** (richiede Pallino Cloud, simulato): il telefono fa solo la trascrizione (Whisper, simulata);
-a fine riunione il testo va all'AI remota che, in modo asincrono, estrae task e verbale. Quando sono
+a fine riunione il testo va all'AI remota che, in modo asincrono, estrae task e verbale (il verbale
+non ripete le task: stanno nella loro sezione). Quando sono
 pronti compare una scheda in **Focus** per rivederli e salvarli: il verbale diventa una nota e le
 task vengono attaccate a quella nota. Con il cloud spento (Profilo) l'app è solo offline e il
 pulsante Meeting sparisce.
@@ -43,6 +44,14 @@ nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazi
 Dalla nota: **Extract tasks** propone le task dalle to-do aperte e dalle righe con una data o una
 priorità ("call Luca tomorrow p1"), da scegliere prima di crearle; il pulsante **N tasks** apre Tasks
 filtrata su quella nota. Le to-do della nota restano testo: non si sincronizzano con le task.
+
+**Note simili e unione**: nella pagina della nota, *Similar notes* elenca le note dello stesso spazio
+che si somigliano (coseno tra vettori di parole + tag in comune: un sostituto offline degli
+embedding). *Open* la apre, *Merge* chiede quale tenere, mostra l'anteprima e unisce: le righe già
+presenti non si ripetono, i tag si sommano, le task della nota assorbita passano a quella tenuta.
+
+**Modifica delle task**: dalla pagina della task, *Edit* apre il modulo con titolo, descrizione,
+spazio, data, ora, scadenza, priorità, assegnatario, tag e luogo.
 
 **Tag delle note**: `#tag` scritti nel testo vengono spostati, al salvataggio, nella sezione *Tags*
 sotto la nota.

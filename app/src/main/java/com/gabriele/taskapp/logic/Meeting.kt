@@ -79,8 +79,8 @@ fun taskMeta(t: Task): String = listOfNotNull(
     t.deadline?.let { "by " + dateLabel(it) } ?: dayLabel(t.day).let { if (t.time.isNotEmpty()) "$it, ${t.time}" else it },
 ).joinToString(" · ")
 
-/** The minutes the meeting mode writes, as a Markdown note body. */
-fun minutesMarkdown(script: MeetingScript, heard: List<MeetingLine>, tasks: List<Task>): String = buildString {
+/** The minutes the meeting mode writes, as a Markdown note body. Tasks aren't repeated here: they are saved as tasks attached to it. */
+fun minutesMarkdown(script: MeetingScript, heard: List<MeetingLine>): String = buildString {
     append("**Participants:** ").append(script.participants.joinToString(", ")).append('\n')
     val decisions = heard.mapNotNull { it.decision }
     val notes = heard.mapNotNull { it.note }
@@ -91,10 +91,5 @@ fun minutesMarkdown(script: MeetingScript, heard: List<MeetingLine>, tasks: List
     if (notes.isNotEmpty()) {
         append("\n## Notes\n")
         notes.forEach { append("- ").append(it).append('\n') }
-    }
-    if (tasks.isNotEmpty()) {
-        append("\n## Action items\n")
-        // the saved tasks are attached to this note; who and when live on the task
-        tasks.forEach { append("- [ ] ").append(it.title).append('\n') }
     }
 }.trimEnd()

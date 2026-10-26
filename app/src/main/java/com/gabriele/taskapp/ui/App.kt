@@ -210,6 +210,7 @@ fun TaskApp() {
                         tasksNoteFilter = id
                         screen = Screen.Tasks
                     },
+                    onOpenNote = { id -> openNote = id },
                 )
                 Screen.MeetingReview -> MeetingReviewScreen(store = store, jobId = openMeeting, toaster = toaster, onDone = { screen = Screen.Focus })
                 Screen.Meeting -> MeetingScreen(

@@ -113,6 +113,7 @@ const val NOTE_PASSPORT = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a03"
 const val NOTE_ALGO = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a04"
 const val NOTE_SPONSORS = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a05"
 const val NOTE_GIFTS = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a06"
+const val NOTE_DINNER_IDEAS = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a07"
 
 fun demoTasks() = listOf(
     Task(1, 0, "Submit Machine Learning assignment", "Report + notebook, PDF only", 0, "9:00 PM", deadline = 2, prio = 1, tags = listOf("ml")),
@@ -136,6 +137,8 @@ fun demoNotes() = listOf(
     Note(NOTE_ALGO, 0, "Algorithms – midterm topics", "1. Greedy and dynamic programming\n2. Shortest paths\n3. Max flow", tags = listOf("exam")),
     Note(NOTE_SPONSORS, 2, "Sponsors to contact", "- Bakery near the station\n- Bookshop on the main square\n- University bar", tags = listOf("sponsors", "dinner")),
     Note(NOTE_GIFTS, 1, "Gift ideas for Marta", "- Film camera\n- Cooking class"),
+    // close to "Charity dinner – menu", to show merging similar notes
+    Note(NOTE_DINNER_IDEAS, 2, "Dinner menu ideas", "- Vegetarian main: mushroom risotto\n- [ ] Choose the vegetarian main\n- Dessert: tiramisù\n- Ask the caterer for a tasting", tags = listOf("dinner")),
 )
 
 fun newNoteId(): String = UUID.randomUUID().toString()
@@ -245,6 +248,21 @@ class AppStore(private val persistence: Persistence? = null) {
         notes.add(0, n)
         commitNote(n.id)
         return notes.first { it.id == n.id }
+    }
+
+    /**
+     * Folds note [otherId] into [keepId] (see [mergeNotes]); the other note's tasks move to the kept one and the
+     * other note is removed. Returns the kept note.
+     */
+    fun mergeNotes(keepId: String, otherId: String): Note? {
+        val keep = note(keepId) ?: return null
+        val other = note(otherId) ?: return null
+        updateNote(com.gabriele.taskapp.logic.mergeNotes(keep, other))
+        tasks.forEachIndexed { i, t -> if (t.noteId == otherId) tasks[i] = t.copy(noteId = keepId) }
+        saveTasks()
+        notes.removeAll { it.id == otherId }
+        saveNotes()
+        return note(keepId)
     }
 
     /** Settles a note after it has been written or edited: #tags in the title or text move to [Note.tags]. */

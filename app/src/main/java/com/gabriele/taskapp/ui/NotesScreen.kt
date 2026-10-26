@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -68,6 +69,8 @@ import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.dayLabel
 import com.gabriele.taskapp.logic.extractTasks
+import com.gabriele.taskapp.logic.mergeNotes
+import com.gabriele.taskapp.logic.similarNotes
 import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
 import com.gabriele.taskapp.logic.noteFileName
@@ -179,7 +182,14 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NoteDetailScreen(store: AppStore, noteId: String, toaster: Toaster, onBack: () -> Unit, onOpenTasksForNote: (String) -> Unit = {}) {
+fun NoteDetailScreen(
+    store: AppStore,
+    noteId: String,
+    toaster: Toaster,
+    onBack: () -> Unit,
+    onOpenTasksForNote: (String) -> Unit = {},
+    onOpenNote: (String) -> Unit = {},
+) {
     val note = store.notes.firstOrNull { it.id == noteId }
     if (note == null) {
         LaunchedEffect(Unit) { onBack() }
@@ -192,6 +202,8 @@ fun NoteDetailScreen(store: AppStore, noteId: String, toaster: Toaster, onBack: 
     // tasks proposed by "Extract tasks", while the sheet is open
     var candidates by remember { mutableStateOf<List<Task>?>(null) }
     val linkedCount = store.tasks.count { it.noteId == noteId }
+    // the note to merge with, while the merge sheet is open
+    var merging by remember { mutableStateOf<Note?>(null) }
     var title by remember(noteId) { mutableStateOf(TextFieldValue(note.title, TextRange(note.title.length))) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
 
@@ -300,6 +312,38 @@ fun NoteDetailScreen(store: AppStore, noteId: String, toaster: Toaster, onBack: 
                 NotePreview(note.body, c.main, Modifier.weight(1f)) { line -> store.toggleTodo(noteId, line) }
             }
 
+            // notes in the same space that look like this one, to open or merge
+            if (!editing) {
+                val similar = similarNotes(note, store.notes)
+                if (similar.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Similar notes", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        similar.forEach { (other, score) ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(OnColorFill)
+                                    .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(other.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                                    Text("${(score * 100).toInt()}% similar", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                                }
+                                Pill(onClick = { onOpenNote(other.id) }, background = Color.Transparent, height = 40.dp, startPad = 10.dp, endPad = 10.dp) {
+                                    Text("Open", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                }
+                                Pill(onClick = { merging = other }, background = Color.White, height = 40.dp, startPad = 14.dp, endPad = 14.dp) {
+                                    Text("Merge", color = c.dark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // the note's tags live here, apart from the text
             val pendingTags = if (editing) noteTags(title.text + " " + body.text) else emptyList()
             val shownTags = (note.tags + pendingTags).distinctBy { it.lowercase() }
@@ -366,6 +410,20 @@ fun NoteDetailScreen(store: AppStore, noteId: String, toaster: Toaster, onBack: 
             }
         }
 
+        merging?.let { other ->
+            MergeSheet(
+                current = note,
+                other = other,
+                onDismiss = { merging = null },
+                onMerge = { keepCurrent ->
+                    merging = null
+                    val kept = if (keepCurrent) store.mergeNotes(note.id, other.id) else store.mergeNotes(other.id, note.id)
+                    toaster.show("Merged into “${kept?.title}”")
+                    // keeping the other note: this one is gone, go to the one that stays
+                    if (!keepCurrent && kept != null) onOpenNote(kept.id)
+                },
+            )
+        }
         candidates?.let { list ->
             ExtractSheet(
                 note = note,
@@ -377,6 +435,84 @@ fun NoteDetailScreen(store: AppStore, noteId: String, toaster: Toaster, onBack: 
                     toaster.show("${picked.size} " + (if (picked.size == 1) "task" else "tasks") + " attached to this note")
                 },
             )
+        }
+    }
+}
+
+/** Choose which of two similar notes stays, see the result, merge. */
+@Composable
+private fun MergeSheet(current: Note, other: Note, onDismiss: () -> Unit, onMerge: (keepCurrent: Boolean) -> Unit) {
+    var keepCurrent by remember(other.id) { mutableStateOf(true) }
+    val keep = if (keepCurrent) current else other
+    val merged = mergeNotes(keep, if (keepCurrent) other else current)
+    val c = Spaces[current.space]
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0x7314141B))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(Color.White)
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Color(0xFFC9C9D1), RoundedCornerShape(2.dp)))
+            Text("Merge notes", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            Text("Which one stays? The other one is folded into it and removed; its tasks move over.", color = Ink.Muted, fontSize = 14.sp, lineHeight = 19.sp)
+            listOf(true to current, false to other).forEach { (isCurrent, n) ->
+                val on = keepCurrent == isCurrent
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (on) c.container else Ink.Chip)
+                        .clickable(role = Role.RadioButton) { keepCurrent = isCurrent }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        Modifier.size(20.dp).border(2.dp, if (on) c.main else Ink.Faint, CircleShape).padding(4.dp)
+                            .background(if (on) c.main else Color.Transparent, CircleShape),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text("Keep “${n.title}”", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text(if (isCurrent) "This note" else "The similar note", color = Ink.Muted, fontSize = 13.sp)
+                    }
+                }
+            }
+            Text("Result", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 260.dp)
+                    .background(c.main, RoundedCornerShape(18.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(merged.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                NotePreview(merged.body, c.main, Modifier.heightIn(max = 200.dp)) {}
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Pill(onClick = onDismiss, background = Ink.Chip, height = 52.dp, modifier = Modifier.weight(1f)) {
+                    Spacer(Modifier.weight(1f))
+                    Text("Cancel", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                }
+                Pill(onClick = { onMerge(keepCurrent) }, background = c.main, height = 52.dp, modifier = Modifier.weight(1.4f)) {
+                    Spacer(Modifier.weight(1f))
+                    Text("Merge", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }

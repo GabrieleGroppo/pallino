@@ -68,6 +68,7 @@ fun TaskScreen(store: AppStore, taskId: Int, toaster: Toaster, onBack: () -> Uni
     val c = Spaces[t.space]
     val note = store.noteForTask(t.id)
     var picking by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
     val reasons = rank(t).reasons
 
     Box(Modifier.fillMaxSize()) {
@@ -85,6 +86,7 @@ fun TaskScreen(store: AppStore, taskId: Int, toaster: Toaster, onBack: () -> Uni
                     Text(c.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.weight(1f))
+                RoundIconButton(AppIcons.Edit, "Edit task", { editing = true })
                 RoundIconButton(AppIcons.Trash, "Delete task", {
                     store.removeTask(t.id)
                     toaster.show("Task deleted")
@@ -219,6 +221,17 @@ fun TaskScreen(store: AppStore, taskId: Int, toaster: Toaster, onBack: () -> Uni
                 }
             }
         }
+    }
+    if (editing) {
+        TaskEditor(
+            task = t,
+            onSave = {
+                store.updateTask(it)
+                editing = false
+                toaster.show("Task saved")
+            },
+            onCancel = { editing = false },
+        )
     }
     if (picking) {
         NotePicker(

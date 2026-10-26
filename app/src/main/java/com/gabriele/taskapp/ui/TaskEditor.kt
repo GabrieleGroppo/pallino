@@ -1,0 +1,273 @@
+package com.gabriele.taskapp.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gabriele.taskapp.data.Ink
+import com.gabriele.taskapp.data.People
+import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.data.Task
+import com.gabriele.taskapp.data.dateLabel
+import com.gabriele.taskapp.logic.TaskParse
+import com.gabriele.taskapp.logic.dayOffset
+import com.gabriele.taskapp.logic.formatTime
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/** Full-screen form to change every field of a task; nothing is saved until "Save". */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+fun TaskEditor(task: Task, onSave: (Task) -> Unit, onCancel: () -> Unit) {
+    var title by remember { mutableStateOf(task.title) }
+    var desc by remember { mutableStateOf(task.desc) }
+    var space by remember { mutableIntStateOf(task.space) }
+    var day by remember { mutableIntStateOf(task.day) }
+    var time by remember { mutableStateOf(task.time) }
+    var deadline by remember { mutableStateOf(task.deadline) }
+    var prio by remember { mutableIntStateOf(task.prio) }
+    var who by remember { mutableStateOf(task.who) }
+    var tags by remember { mutableStateOf(task.tags.joinToString(" ") { "#$it" }) }
+    var location by remember { mutableStateOf(task.location) }
+    // which picker dialog is open: "day", "deadline" or "time"
+    var picker by remember { mutableStateOf<String?>(null) }
+    val c = Spaces[space]
+
+    fun save() {
+        onSave(
+            task.copy(
+                title = title.trim().ifEmpty { task.title },
+                desc = desc.trim(),
+                space = space,
+                day = day,
+                time = time,
+                deadline = deadline,
+                prio = prio,
+                who = who,
+                tags = Regex("[\\p{L}\\p{N}_-]+").findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList(),
+                location = location.trim(),
+                // a task moved to another space can't keep a note from the old one
+                noteId = if (space == task.space) task.noteId else null,
+            ),
+        )
+    }
+
+    BackHandler(onBack = onCancel)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Color.White)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
+    ) {
+        Row(
+            Modifier.padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            RoundIconButton(AppIcons.Close, "Cancel", onCancel, background = Color.Transparent, tint = Ink.Text)
+            Text("Edit task", color = Ink.Text, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Pill(onClick = { save() }, background = c.main, height = 44.dp, startPad = 20.dp, endPad = 20.dp) {
+                Text("Save", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            val fieldColors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.main, focusedLabelColor = c.main, cursorColor = c.main)
+            OutlinedTextField(
+                value = title, onValueChange = { title = it }, label = { Text("Title") },
+                colors = fieldColors, modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+            OutlinedTextField(
+                value = desc, onValueChange = { desc = it }, label = { Text("Description") },
+                colors = fieldColors, modifier = Modifier.fillMaxWidth(), minLines = 2,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+
+            Field("Space") {
+                Spaces.forEachIndexed { i, s ->
+                    Choice(s.name, space == i, s.main, dot = s.main) { space = i }
+                }
+            }
+
+            Field("When") {
+                val weekend = dayOffset("sat")
+                Choice("Today", day == 0, c.main) { day = 0 }
+                Choice("Tomorrow", day == 1, c.main) { day = 1 }
+                Choice("This weekend", day == weekend && weekend > 1, c.main) { day = weekend }
+                Choice("Next week", day == 7, c.main) { day = 7 }
+                val custom = day !in setOf(0, 1, 7, weekend)
+                Choice(if (custom) dateLabel(day) else "Pick a date…", custom, c.main, icon = AppIcons.CalSmall) { picker = "day" }
+            }
+
+            Field("Time") {
+                Choice("None", time.isEmpty(), c.main) { time = "" }
+                listOf("9:00 AM", "2:00 PM", "7:00 PM").forEach { t -> Choice(t, time == t, c.main) { time = t } }
+                val custom = time.isNotEmpty() && time !in setOf("9:00 AM", "2:00 PM", "7:00 PM")
+                Choice(if (custom) time else "Pick a time…", custom, c.main, icon = AppIcons.Clock) { picker = "time" }
+            }
+
+            Field("Deadline") {
+                Choice("None", deadline == null, c.main) { deadline = null }
+                Choice(deadline?.let { "By " + dateLabel(it) } ?: "Pick a date…", deadline != null, c.main, icon = AppIcons.Alarm) { picker = "deadline" }
+            }
+
+            Field("Priority") {
+                (1..4).forEach { p ->
+                    Choice(if (p == 4) "None" else "P$p · ${TaskParse.PRIO_NAMES[p]}", prio == p, c.main, icon = if (p < 4) AppIcons.FlagFilled else null) { prio = p }
+                }
+            }
+
+            Field("Assigned to") {
+                Choice("Nobody", who.isEmpty(), c.main) { who = "" }
+                People.forEach { (code, name) ->
+                    Choice(if (code == "G") "You" else name, who == code, c.main, icon = AppIcons.User) { who = code }
+                }
+            }
+
+            OutlinedTextField(
+                value = tags, onValueChange = { tags = it }, label = { Text("Tags") }, placeholder = { Text("#exam #thesis") },
+                colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            )
+            OutlinedTextField(
+                value = location, onValueChange = { location = it }, label = { Text("Location") },
+                colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+            )
+        }
+    }
+
+    when (picker) {
+        "day", "deadline" -> {
+            val start = if (picker == "day") day else (deadline ?: day)
+            val state = rememberDatePickerState(
+                initialSelectedDateMillis = LocalDate.now().plusDays(start.toLong()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            )
+            DatePickerDialog(
+                onDismissRequest = { picker = null },
+                confirmButton = {
+                    TextButton(onClick = {
+                        state.selectedDateMillis?.let { ms ->
+                            val offset = (Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay() - LocalDate.now().toEpochDay()).toInt()
+                            if (picker == "day") day = offset else deadline = offset
+                        }
+                        picker = null
+                    }) { Text("Set") }
+                },
+                dismissButton = { TextButton(onClick = { picker = null }) { Text("Cancel") } },
+            ) {
+                DatePicker(state = state)
+            }
+        }
+        "time" -> {
+            val state = rememberTimePickerState(initialHour = 9, initialMinute = 0)
+            AlertDialog(
+                onDismissRequest = { picker = null },
+                confirmButton = {
+                    TextButton(onClick = {
+                        time = formatTime("%d:%02d".format(state.hour, state.minute))
+                        picker = null
+                    }) { Text("Set") }
+                },
+                dismissButton = { TextButton(onClick = { picker = null }) { Text("Cancel") } },
+                text = { TimePicker(state = state) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Field(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    }
+}
+
+@Composable
+private fun Choice(
+    label: String,
+    on: Boolean,
+    accent: Color,
+    dot: Color? = null,
+    icon: ImageVector? = null,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(if (on) accent else Color.Transparent)
+            .border(1.dp, if (on) accent else Color(0xFFC9C9D1), shape)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = if (on) "$label, selected" else label }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val fg = if (on) Color.White else Ink.Text
+        if (dot != null) Box(Modifier.size(10.dp).background(if (on) Color.White else dot, CircleShape))
+        if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
+        Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
+}
