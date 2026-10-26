@@ -174,10 +174,10 @@ data class Task(
     val space: Int,
     val title: String,
     val desc: String = "",
-    /** Days from today, or null when the task has no date (it sits in the Inbox). */
+    /** Days from today (the store's, see [AppStore.keepDates]), or null when the task has no date (it sits in the Inbox). */
     val day: Int? = null,
     val time: String = "",
-    /** Days from today, or null when there is no deadline. */
+    /** Days from today, like [day], or null when there is no deadline. */
     val deadline: Int? = null,
     /** 1 (urgent) to 4 (none). */
     val prio: Int = 4,
@@ -333,6 +333,9 @@ class AppStore(private val persistence: Persistence? = null) {
 
     /** Meetings sent to the remote AI (simulated in the prototype); kept in memory only. */
     val meetingJobs = mutableStateListOf<MeetingJob>()
+
+    /** The day [Task.day] and [Task.deadline] count from: the day the tasks were loaded (see [keepDates]). */
+    private var today: LocalDate = LocalDate.now()
 
     private var spaceState by mutableIntStateOf(0)
     private var keyboardBarState by mutableStateOf(true)
@@ -584,6 +587,8 @@ class AppStore(private val persistence: Persistence? = null) {
         places.clear()
         places.addAll(newPlaces)
         savePlaces()
+        // a backup's days count from the day it was read
+        today = LocalDate.now()
         tasks.clear()
         tasks.addAll(newTasks)
         notes.clear()
@@ -621,7 +626,25 @@ class AppStore(private val persistence: Persistence? = null) {
         return imported.size
     }
 
-    private fun saveTasks() = persistence?.saveTasks(tasks.toList())
+    private fun saveTasks() {
+        keepDates()
+        persistence?.saveTasks(tasks.toList())
+    }
+
+    /**
+     * Task days count from the day the tasks were loaded. When the date has changed since (the app stayed open
+     * past midnight, or a reminder woke it up the next day), they move back by the days gone, so they keep meaning
+     * the same dates. Done before saving, where stale days would push every date one day later, and when the app
+     * comes back to the screen, so "Today" is today.
+     */
+    fun keepDates(now: LocalDate = LocalDate.now()) {
+        val gone = (now.toEpochDay() - today.toEpochDay()).toInt()
+        if (gone == 0) return
+        today = now
+        tasks.forEachIndexed { i, t ->
+            if (t.day != null || t.deadline != null) tasks[i] = t.copy(day = t.day?.minus(gone), deadline = t.deadline?.minus(gone))
+        }
+    }
     private fun saveNotes() = persistence?.saveNotes(notes.toList())
     private fun saveSpaces() = persistence?.saveSpaces(Spaces.toList())
     private fun saveProjects() = persistence?.saveProjects(projects.toList())
@@ -656,6 +679,7 @@ class AppStore(private val persistence: Persistence? = null) {
 
     /** Loads the sample data (spaces and projects too), replacing what is there. */
     fun resetDemo() {
+        today = LocalDate.now()
         tasks.clear()
         tasks.addAll(demoTasks())
         notes.clear()

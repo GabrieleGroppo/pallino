@@ -63,6 +63,7 @@ menu vanno provati sul dispositivo.
 | # | Bug | Dove | Note |
 |---|-----|------|------|
 | B1 | Si possono dare a due spazi lo stesso nome (anche con maiuscole diverse). | Pagina dello spazio (nome), *New space* nel Profilo | **Risolto.** Un nome già usato (confronto senza maiuscole e spazi ai lati) viene rifiutato: la pagina dello spazio lo dice mentre si scrive e, a fine modifica, torna al nome salvato con un avviso. Il nome si salva a fine modifica, non a ogni lettera (prima, scrivendo "Personal" restava salvato "Persona"). *New space* prende un nome libero ("New space 2"); spazi con lo stesso nome già nel database o in un backup vengono numerati all'apertura. |
+| B2 | Con l'app aperta oltre la mezzanotte, il primo salvataggio spostava tutte le date un giorno avanti. | Ovunque si salvi una task | **Risolto.** Le date in memoria sono "giorni da oggi" contati dal giorno del caricamento, ma il database le riconverte con la data del salvataggio. Ora lo store sposta i giorni quando la data cambia (`AppStore.keepDates`), prima di salvare e quando l'app torna sullo schermo. Era necessario per le notifiche, che tengono vivo il processo e salvano anche il giorno dopo. |
 
 ## Giro di controllo (0.13)
 

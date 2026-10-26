@@ -42,9 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.PallinoApp
 import com.gabriele.taskapp.data.Appearance
-import com.gabriele.taskapp.data.SqlitePersistence
 import com.gabriele.taskapp.data.Ink
 import kotlinx.coroutines.delay
 
@@ -70,7 +69,7 @@ class Toaster {
 @Composable
 fun TaskApp() {
     val context = LocalContext.current
-    val store = remember { AppStore(SqlitePersistence(context.applicationContext)) }
+    val store = remember { (context.applicationContext as PallinoApp).store }
     val capture = remember { CaptureState() }
     val toaster = remember { Toaster() }
     var screen by remember { mutableStateOf(Screen.Capture) }

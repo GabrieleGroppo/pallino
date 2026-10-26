@@ -26,4 +26,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        // back after midnight: "Today" is the new day
+        (application as PallinoApp).store.keepDates()
+    }
 }
