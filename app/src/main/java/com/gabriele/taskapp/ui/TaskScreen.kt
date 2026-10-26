@@ -90,7 +90,8 @@ fun TaskScreen(
     var confirmComplete by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var newSub by remember(taskId) { mutableStateOf("") }
-    val reasons = rank(t).reasons
+    val reasons = rank(t, store.focusContext()).reasons
+    val project = store.project(t.projectId)
     val subtasks = store.children(t.id)
     val openBelow = store.descendants(t.id).count { !it.done }
     val path = store.ancestors(t.id)
@@ -117,11 +118,16 @@ fun TaskScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RoundIconButton(AppIcons.Back, "Back", onBack)
-                Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                    Box(Modifier.size(8.dp).background(Color.White, CircleShape))
-                    Text(c.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                // space · project; a long name is cut short rather than pushing the buttons off
+                Box(Modifier.weight(1f)) {
+                    Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                        Box(Modifier.size(8.dp).background(Color.White, CircleShape))
+                        Text(
+                            c.name + (project?.let { " · ${it.name}" } ?: ""), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                Spacer(Modifier.weight(1f))
                 RoundIconButton(AppIcons.Edit, "Edit task", { editing = true })
                 RoundIconButton(AppIcons.Trash, "Delete task", {
                     if (subtasks.isNotEmpty()) {
@@ -190,106 +196,109 @@ fun TaskScreen(
             Detail(AppIcons.Cal, "When", dayLabel(t.day).let { d -> if (t.day > 1 || t.day < 0) "$d · ${dateLabel(t.day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
             t.deadline?.let { Detail(AppIcons.Alarm, "Deadline", dateLabel(it)) }
             if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", "P${t.prio} · ${TaskParse.PRIO_NAMES[t.prio]}")
+            project?.let { Detail(AppIcons.Folder, "Project", it.name) }
             if (t.tags.isNotEmpty()) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
             if (t.who.isNotEmpty()) Detail(AppIcons.User, "Assigned to", People[t.who] ?: t.who)
             if (t.location.isNotEmpty()) Detail(AppIcons.Place, "Location", t.location)
             if (reasons.isNotEmpty()) Detail(AppIcons.Sparkle, "Why it ranks where it does", reasons.joinToString(" · "))
 
-            // subtasks: the direct ones, each opening its own page (and its own subtasks)
-            Spacer(Modifier.height(12.dp))
-            val (doneBelow, totalBelow) = store.progress(t.id)
-            Text(
-                if (totalBelow > 0) "Subtasks · $doneBelow/$totalBelow" else "Subtasks",
-                color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            if (totalBelow > 0 && openBelow == 0 && !t.done) {
+            if (store.canHaveSubtasks(t.id)) {
+                // subtasks: the direct ones, each opening its own page. Only top-level tasks have them (two levels).
+                Spacer(Modifier.height(12.dp))
+                val (doneBelow, totalBelow) = store.progress(t.id)
+                Text(
+                    if (totalBelow > 0) "Subtasks · $doneBelow/$totalBelow" else "Subtasks",
+                    color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                if (totalBelow > 0 && openBelow == 0 && !t.done) {
+                    Row(
+                        Modifier
+                            .padding(top = 4.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(c.container)
+                            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("All subtasks are done", color = c.dark, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        Pill(onClick = { store.toggleTask(t.id) }, background = c.main, height = 40.dp, startPad = 14.dp, endPad = 14.dp) {
+                            Text("Complete it", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                subtasks.forEach { sub ->
+                    val (sd, st) = store.progress(sub.id)
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClickLabel = "Open subtask") { onOpenTask(sub.id) }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .clickable(role = Role.Checkbox) {
+                                    if (!sub.done && store.descendants(sub.id).any { !it.done }) store.completeTree(sub.id) else store.toggleTask(sub.id)
+                                }
+                                .semantics { contentDescription = (if (sub.done) "Mark as not done: " else "Complete: ") + sub.title },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier.size(22.dp).background(if (sub.done) c.main else c.container, CircleShape).border(2.dp, c.main, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (sub.done) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                            }
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                sub.title, color = if (sub.done) Ink.Faint else Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                                textDecoration = if (sub.done) TextDecoration.LineThrough else null,
+                            )
+                            val meta = listOfNotNull(
+                                if (sub.day != t.day) dayLabel(sub.day) else null,
+                                sub.time.ifEmpty { null },
+                                if (sub.prio < 4) "P${sub.prio}" else null,
+                                if (st > 0) "$sd/$st subtasks" else null,
+                            )
+                            if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
+                        }
+                        Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
+                    }
+                }
+                // add a subtask, in the task language ("tomorrow p2"); it takes this task's tags
                 Row(
                     Modifier
                         .padding(top = 4.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(c.container)
-                        .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                        .background(Ink.Chip)
+                        .padding(start = 14.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("All subtasks are done", color = c.dark, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Pill(onClick = { store.toggleTask(t.id) }, background = c.main, height = 40.dp, startPad = 14.dp, endPad = 14.dp) {
-                        Text("Complete it", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-            subtasks.forEach { sub ->
-                val (sd, st) = store.progress(sub.id)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable(onClickLabel = "Open subtask") { onOpenTask(sub.id) }
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .clickable(role = Role.Checkbox) {
-                                if (!sub.done && store.descendants(sub.id).any { !it.done }) store.completeTree(sub.id) else store.toggleTask(sub.id)
+                    Icon(AppIcons.Subtask, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
+                    BasicTextField(
+                        value = newSub,
+                        onValueChange = { newSub = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Ink.Text, fontSize = 15.sp),
+                        cursorBrush = SolidColor(c.main),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { addSub() }),
+                        modifier = Modifier.weight(1f).padding(vertical = 14.dp).semantics { contentDescription = "New subtask" },
+                        decorationBox = { inner ->
+                            Box {
+                                if (newSub.isEmpty()) Text("Add subtask", color = Ink.Faint, fontSize = 15.sp)
+                                inner()
                             }
-                            .semantics { contentDescription = (if (sub.done) "Mark as not done: " else "Complete: ") + sub.title },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            Modifier.size(22.dp).background(if (sub.done) c.main else c.container, CircleShape).border(2.dp, c.main, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (sub.done) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                        }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            sub.title, color = if (sub.done) Ink.Faint else Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                            textDecoration = if (sub.done) TextDecoration.LineThrough else null,
-                        )
-                        val meta = listOfNotNull(
-                            if (sub.day != t.day) dayLabel(sub.day) else null,
-                            sub.time.ifEmpty { null },
-                            if (sub.prio < 4) "P${sub.prio}" else null,
-                            if (st > 0) "$sd/$st subtasks" else null,
-                        )
-                        if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
-                    }
-                    Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
+                        },
+                    )
+                    if (newSub.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add subtask", { addSub() }, size = 40.dp, iconSize = 18.dp, background = c.main)
                 }
-            }
-            // add a subtask, in the task language ("tomorrow p2"); it takes this task's tags
-            Row(
-                Modifier
-                    .padding(top = 4.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Ink.Chip)
-                    .padding(start = 14.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(AppIcons.Subtask, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
-                BasicTextField(
-                    value = newSub,
-                    onValueChange = { newSub = it },
-                    singleLine = true,
-                    textStyle = TextStyle(color = Ink.Text, fontSize = 15.sp),
-                    cursorBrush = SolidColor(c.main),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { addSub() }),
-                    modifier = Modifier.weight(1f).padding(vertical = 14.dp).semantics { contentDescription = "New subtask" },
-                    decorationBox = { inner ->
-                        Box {
-                            if (newSub.isEmpty()) Text("Add subtask", color = Ink.Faint, fontSize = 15.sp)
-                            inner()
-                        }
-                    },
-                )
-                if (newSub.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add subtask", { addSub() }, size = 40.dp, iconSize = 18.dp, background = c.main)
             }
 
             // the note this task belongs to: the link lives on the task only
@@ -414,6 +423,7 @@ fun TaskScreen(
     if (editing) {
         TaskEditor(
             task = t,
+            projects = store.projects,
             onSave = {
                 store.updateTask(it)
                 editing = false

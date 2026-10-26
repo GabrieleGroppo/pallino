@@ -39,10 +39,11 @@ ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Nel
 in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scarta, in su = domani
 (o i tre pulsanti), con Annulla per l'ultima scelta.
 
-**Subtask** (ricorsive): nella lista Tasks stanno rientrate sotto il genitore, che mostra "2/3" e si
-può chiudere. Nella pagina della task: il percorso dei genitori in alto, la sezione *Subtasks* con
-*Add subtask* (capisce "tomorrow p1") e l'avviso quando sono tutte fatte. Ereditano solo i tag (lo
-spazio parte da quello del genitore). Completare un genitore con subtask aperte chiede se completarle
+**Subtask** (due livelli: task e subtask, una subtask non ha subtask): nella lista Tasks stanno rientrate
+sotto il genitore, che mostra "2/3" e si può chiudere. Nella pagina della task: il genitore in alto, la
+sezione *Subtasks* con *Add subtask* (capisce "tomorrow p1") e l'avviso quando sono tutte fatte. Ereditano
+i tag; spazio e progetto partono da quelli del genitore. Alberi più profondi delle versioni precedenti
+vengono appiattiti sotto la task principale. Completare un genitore con subtask aperte chiede se completarle
 tutte; eliminarlo chiede se eliminarle o tenerle un livello sopra. Focus propone le subtask al posto
 del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventano subtask.
 
@@ -79,6 +80,21 @@ Tasks: Finalize charity dinner menu
 **Notes**: griglia delle note per spazio, fissate in cima. Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare.
 
+**Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space*. Per ogni spazio:
+nome, colore (8 palette), **prompt** e progetti. Uno spazio vuoto si può eliminare.
+
+**Prompt dello spazio**: si scrive cosa conta e cosa può aspettare ("The thesis comes first. Reading
+groups can wait."). La schermata mostra cosa ha capito Pallino (parole "first" e "can wait") e le prime
+task di Focus per quello spazio. Focus alza le task che parlano di ciò che conta (titolo, descrizione, tag,
+progetto) e abbassa quelle che possono aspettare, spiegando il motivo. Nel prototipo è un confronto di
+parole sul telefono (inglese e italiano); con Pallino Cloud il prompt andrà all'AI così com'è.
+
+**Progetti**: dentro uno spazio, senza sottoprogetti. Task e note ne hanno al più uno: si sceglie
+nell'editor della task, nella pagina della nota e su Add (tile *Project*, solo se lo spazio ha
+progetti). Tasks e Notes hanno il filtro per progetto quando è scelto uno spazio. Spostare una task o una
+nota in un altro spazio toglie il progetto; eliminare un progetto lascia task e note nello spazio.
+L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
+
 **Benvenuto**: al primo avvio (o dopo *Erase all data*), se nel database non c'è un utente, l'app chiede
 nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristinare un backup.
 
@@ -86,7 +102,7 @@ nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristin
 spazio, interruttore per nascondere i tile sotto il campo task, scelta della barra A/B e **Reset demo data** per rimettere i dati d'esempio prima di una demo.
 Sezione **Data**:
 - *Export all notes*: zip di file Markdown;
-- *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note e le preferenze;
+- *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;
 - *Import*: un backup `.json` sostituisce tutto (dopo conferma); un `.md` o uno zip di note vengono aggiunti allo spazio corrente;
 - *Erase all data*: cancella task, note e preferenze e riporta alla schermata di benvenuto.
 

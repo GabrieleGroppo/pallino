@@ -57,6 +57,7 @@ import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.People
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
+import com.gabriele.taskapp.data.Project
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.logic.TaskParse
 import com.gabriele.taskapp.logic.dayOffset
@@ -68,10 +69,11 @@ import java.time.ZoneOffset
 /** Full-screen form to change every field of a task; nothing is saved until "Save". */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun TaskEditor(task: Task, onSave: (Task) -> Unit, onCancel: () -> Unit) {
+fun TaskEditor(task: Task, projects: List<Project>, onSave: (Task) -> Unit, onCancel: () -> Unit) {
     var title by remember { mutableStateOf(task.title) }
     var desc by remember { mutableStateOf(task.desc) }
     var space by remember { mutableIntStateOf(task.space) }
+    var projectId by remember { mutableStateOf(task.projectId) }
     var day by remember { mutableIntStateOf(task.day) }
     var time by remember { mutableStateOf(task.time) }
     var deadline by remember { mutableStateOf(task.deadline) }
@@ -96,8 +98,9 @@ fun TaskEditor(task: Task, onSave: (Task) -> Unit, onCancel: () -> Unit) {
                 who = who,
                 tags = Regex("[\\p{L}\\p{N}_-]+").findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList(),
                 location = location.trim(),
-                // a task moved to another space can't keep a note from the old one
+                // a task moved to another space can't keep a note or project from the old one
                 noteId = if (space == task.space) task.noteId else null,
+                projectId = projectId?.takeIf { id -> projects.any { it.id == id && it.space == space } },
             ),
         )
     }
@@ -144,7 +147,20 @@ fun TaskEditor(task: Task, onSave: (Task) -> Unit, onCancel: () -> Unit) {
 
             Field("Space") {
                 Spaces.forEachIndexed { i, s ->
-                    Choice(s.name, space == i, s.main, dot = s.main) { space = i }
+                    Choice(s.name, space == i, s.main, dot = s.main) {
+                        if (space != i) projectId = null
+                        space = i
+                    }
+                }
+            }
+
+            val inSpace = projects.filter { it.space == space }
+            if (inSpace.isNotEmpty()) {
+                Field("Project") {
+                    Choice("None", projectId == null, c.main) { projectId = null }
+                    inSpace.forEach { p ->
+                        Choice(p.name, projectId == p.id, c.main, icon = AppIcons.Folder) { projectId = p.id }
+                    }
                 }
             }
 

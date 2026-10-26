@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
@@ -75,6 +76,7 @@ fun TasksScreen(
     onClearNoteFilter: () -> Unit = {},
 ) {
     var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
+    var projectFilter by remember { mutableStateOf<String?>(null) }
     var prio by remember { mutableIntStateOf(0) }
     var mine by remember { mutableStateOf(false) }
     var hideDone by remember { mutableStateOf(false) }
@@ -86,8 +88,9 @@ fun TasksScreen(
     val filterNote = store.note(noteFilter)
     val visible = store.tasks.filter { t ->
         (scope < 0 || t.space == scope) && (prio == 0 || t.prio == prio) && (!mine || t.who == "G") && (!hideDone || !t.done) &&
-            (filterNote == null || t.noteId == filterNote.id)
+            (filterNote == null || t.noteId == filterNote.id) && (projectFilter == null || t.projectId == projectFilter)
     }
+    val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
     val openCount = visible.count { !it.done }
     // subtasks sit indented under their parent; one whose parent is filtered out shows at the top level
     val visibleIds = visible.map { it.id }.toSet()
@@ -154,12 +157,26 @@ fun TasksScreen(
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
+                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (spaceProjects.isEmpty()) 24.dp else 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ScopeChip("All", scope == -1, null, Ink.Neutral) { scope = -1 }
+                    ScopeChip("All", scope == -1, null, Ink.Neutral) { scope = -1; projectFilter = null }
                     Spaces.forEachIndexed { i, s ->
-                        ScopeChip(s.name, scope == i, if (scope == i) s.main else s.container, s.dark) { scope = i }
+                        ScopeChip(s.name, scope == i, if (scope == i) s.main else s.container, s.dark) { scope = i; projectFilter = null }
+                    }
+                }
+                // the projects of the chosen space
+                if (spaceProjects.isNotEmpty() && sp != null) {
+                    Row(
+                        Modifier
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ScopeChip("All projects", projectFilter == null, null, sp.dark, height = 36.dp) { projectFilter = null }
+                        spaceProjects.forEach { p ->
+                            ScopeChip(p.name, projectFilter == p.id, null, sp.dark, height = 36.dp) { projectFilter = p.id }
+                        }
                     }
                 }
             }
@@ -191,9 +208,12 @@ fun TasksScreen(
                     }
                     items(tasks.flatMap { tree(it, 0) }, key = { it.first.id }) { (t, level) ->
                         val (subDone, subTotal) = store.progress(t.id)
+                        // a subtask under its parent only says where it is when that differs from the parent
+                        val parent = if (level > 0) store.task(t.parentId) else null
                         TaskRow(
                             t,
-                            showSpace = scope < 0,
+                            showSpace = scope < 0 && parent?.space != t.space,
+                            project = if (projectFilter == null && (parent == null || parent.projectId != t.projectId)) store.project(t.projectId)?.name else null,
                             level = level,
                             parentTitle = if (level == 0) store.task(t.parentId)?.title else null,
                             showDay = level > 0 && t.day != day,
@@ -305,11 +325,11 @@ fun TasksScreen(
 }
 
 @Composable
-fun ScopeChip(name: String, on: Boolean, dot: Color?, onFg: Color, onClick: () -> Unit) {
+fun ScopeChip(name: String, on: Boolean, dot: Color?, onFg: Color, height: Dp = 44.dp, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier
-            .height(44.dp)
+            .height(height)
             .clip(shape)
             .background(if (on) Color.White else Color.Transparent)
             .border(1.dp, if (on) Color.White else Color.White.copy(alpha = 0.7f), shape)
@@ -329,6 +349,7 @@ fun ScopeChip(name: String, on: Boolean, dot: Color?, onFg: Color, onClick: () -
 private fun TaskRow(
     t: Task,
     showSpace: Boolean,
+    project: String?,
     level: Int,
     parentTitle: String?,
     showDay: Boolean,
@@ -388,6 +409,10 @@ private fun TaskRow(
                                 Box(Modifier.size(8.dp).background(c.main, CircleShape))
                                 Text(c.name, color = c.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             }
+                        }
+                        if (project != null) Meta {
+                            Icon(AppIcons.Folder, null, tint = c.dark, modifier = Modifier.size(14.dp))
+                            Text(project, color = c.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         }
                         if (showDay) Meta {
                             Icon(AppIcons.CalSmall, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))

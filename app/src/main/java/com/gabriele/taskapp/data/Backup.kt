@@ -16,20 +16,23 @@ object Backup {
         val today = LocalDate.now().toEpochDay()
         val root = JSONObject()
         root.put("format", FORMAT)
-        root.put("version", 1)
+        root.put("version", 2)
         root.put("exportedAt", Instant.now().toString())
         root.put("settings", JSONObject(store.settingsSnapshot()))
+        root.put("spaces", JSONArray(Spaces.map { s -> JSONObject().put("name", s.name).put("palette", s.palette).put("prompt", s.prompt) }))
+        root.put("projects", JSONArray(store.projects.map { p -> JSONObject().put("id", p.id).put("space", p.space).put("name", p.name) }))
         root.put("tasks", JSONArray(store.tasks.map { t ->
             JSONObject()
                 .put("id", t.id).put("space", t.space).put("title", t.title).put("desc", t.desc)
                 .put("due", today + t.day).put("time", t.time).put("deadline", t.deadline?.let { today + it } ?: JSONObject.NULL)
                 .put("prio", t.prio).put("tags", JSONArray(t.tags)).put("who", t.who).put("location", t.location)
                 .put("done", t.done).put("noteId", t.noteId ?: JSONObject.NULL).put("parentId", t.parentId ?: JSONObject.NULL)
+                .put("projectId", t.projectId ?: JSONObject.NULL)
         }))
         root.put("notes", JSONArray(store.notes.map { n ->
             JSONObject()
                 .put("id", n.id).put("space", n.space).put("title", n.title).put("body", n.body)
-                .put("pinned", n.pinned).put("tags", JSONArray(n.tags))
+                .put("pinned", n.pinned).put("tags", JSONArray(n.tags)).put("projectId", n.projectId ?: JSONObject.NULL)
         }))
         return root.toString(2)
     }
@@ -37,13 +40,22 @@ object Backup {
     fun isBackup(text: String): Boolean =
         text.trimStart().startsWith("{") && runCatching { JSONObject(text).optString("format") == FORMAT }.getOrDefault(false)
 
-    class Contents(val tasks: List<Task>, val notes: List<Note>, val settings: Map<String, String>, val exportedAt: String)
+    /** [spaces] is null for backups made before spaces could be created (version 1). */
+    class Contents(
+        val tasks: List<Task>,
+        val notes: List<Note>,
+        val settings: Map<String, String>,
+        val exportedAt: String,
+        val spaces: List<Space>? = null,
+        val projects: List<Project> = emptyList(),
+    )
 
     fun read(text: String): Contents {
         val today = LocalDate.now().toEpochDay()
         val root = JSONObject(text)
         require(root.optString("format") == FORMAT) { "Not a Pallino backup" }
         fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
+        fun JSONObject.stringOrNull(key: String) = if (isNull(key)) null else getString(key)
         val tasks = root.getJSONArray("tasks").let { a ->
             (0 until a.length()).map { i ->
                 val o = a.getJSONObject(i)
@@ -62,16 +74,26 @@ object Backup {
                     done = o.optBoolean("done"),
                     noteId = if (o.isNull("noteId")) null else o.getString("noteId"),
                     parentId = if (o.isNull("parentId")) null else o.getInt("parentId"),
+                    projectId = o.stringOrNull("projectId"),
                 )
             }
         }
         val notes = root.getJSONArray("notes").let { a ->
             (0 until a.length()).map { i ->
                 val o = a.getJSONObject(i)
-                Note(o.getString("id"), o.getInt("space"), o.getString("title"), o.getString("body"), o.optBoolean("pinned"), strings(o.optJSONArray("tags")))
+                Note(
+                    o.getString("id"), o.getInt("space"), o.getString("title"), o.getString("body"), o.optBoolean("pinned"),
+                    strings(o.optJSONArray("tags")), o.stringOrNull("projectId"),
+                )
             }
         }
         val settings = root.optJSONObject("settings")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } } ?: emptyMap()
-        return Contents(tasks, notes, settings, root.optString("exportedAt"))
+        val spaces = root.optJSONArray("spaces")?.let { a ->
+            (0 until a.length()).map { i -> a.getJSONObject(i).let { Space(it.getString("name"), it.optInt("palette"), it.optString("prompt")) } }
+        }
+        val projects = root.optJSONArray("projects")?.let { a ->
+            (0 until a.length()).map { i -> a.getJSONObject(i).let { Project(it.getString("id"), it.getInt("space"), it.getString("name")) } }
+        }.orEmpty()
+        return Contents(tasks, notes, settings, root.optString("exportedAt"), spaces, projects)
     }
 }

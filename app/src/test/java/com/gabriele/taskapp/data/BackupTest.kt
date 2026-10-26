@@ -53,13 +53,16 @@ class BackupTest {
         val a = AppStore(db())
         a.completeOnboarding("Ada", "Lovelace", withDemo = true)
         a.toolbarTop = true
+        val work = a.addSpace("Work", 5)
+        a.updateSpace(work, Spaces[work].copy(prompt = "Clients first"))
+        val clients = a.addProject(work, "Clients")
         val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(0, 0, "Child", day = 0))!!
         val text = Backup.write(a)
         assertTrue(Backup.isBackup(text))
 
         a.eraseAll()
         val b = Backup.read(text)
-        a.replaceAll(b.tasks, b.notes, b.settings)
+        a.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects)
         assertEquals("Lovelace", a.lastName)
         assertTrue(a.toolbarTop)
         val reopened = AppStore(db())
@@ -68,6 +71,10 @@ class BackupTest {
         assertEquals(demoNotes().map { it.id }.toSet(), reopened.notes.map { it.id }.toSet())
         assertEquals(a.tasks.map { it.noteId }, reopened.tasks.map { it.noteId })
         assertTrue(reopened.toolbarTop)
+        assertEquals("Clients first", Spaces[work].prompt)
+        assertEquals(clients, reopened.project(clients.id))
+        assertEquals(PROJECT_EXAMS, reopened.task(4)!!.projectId)
+        assertEquals(PROJECT_THESIS, reopened.note(NOTE_THESIS)!!.projectId)
     }
 
     @Test
@@ -80,6 +87,8 @@ class BackupTest {
         assertEquals(source.tags, parsed.tags)
         assertEquals(linked, parsed.tasks)
         assertEquals(source.body.trim(), parsed.body)
+        assertEquals(null, parsed.project)
+        assertEquals("Thesis", parseNoteMarkdown(noteMarkdown(source, store.tasks, "Thesis")).project)
 
         val fromZip = notesFromZip(notesZip(store.notes, store.tasks))
         assertEquals(store.notes.size, fromZip.size)

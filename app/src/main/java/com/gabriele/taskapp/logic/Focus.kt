@@ -4,8 +4,8 @@ import com.gabriele.taskapp.data.Task
 
 /**
  * The "AI" ranking behind the Focus page. In the prototype it is a transparent score built from
- * priority, due day, deadline and who the task is assigned to; every point it adds comes with the
- * reason shown to the user.
+ * priority, due day, deadline, who the task is assigned to and what each space's prompt asks for;
+ * every point it adds comes with the reason shown to the user.
  */
 enum class Bucket(val title: String, val hint: String) {
     Now("Do now", "Urgent or due today"),
@@ -15,7 +15,65 @@ enum class Bucket(val title: String, val hint: String) {
 
 data class Ranked(val task: Task, val score: Int, val reasons: List<String>, val bucket: Bucket)
 
-fun rank(t: Task): Ranked {
+/**
+ * What a space's prompt asks for, as the rule-based stand-in for the AI reads it: the words of sentences
+ * that put something first, and of the ones that say something can wait.
+ */
+data class SpaceGuide(
+    /** Word stem → the word as written, for what comes first. */
+    val focus: Map<String, String> = emptyMap(),
+    /** The same, for what can wait. */
+    val later: Map<String, String> = emptyMap(),
+) {
+    val isEmpty get() = focus.isEmpty() && later.isEmpty()
+}
+
+/** Everything [rank] looks at beyond the task itself. */
+data class FocusContext(
+    val guides: List<SpaceGuide> = emptyList(),
+    val projectNames: Map<String, String> = emptyMap(),
+    val spaceNames: List<String> = emptyList(),
+)
+
+private val laterMarkers = listOf(
+    "can wait", "later", "not urgent", "low priority", "less important", "ignore", "no rush",
+    "può aspettare", "possono aspettare", "dopo", "non urgent", "meno important", "ignora", "con calma",
+)
+
+private val stopWords = setOf(
+    // English
+    "the", "and", "for", "with", "that", "this", "these", "those", "them", "they", "then", "than", "come", "comes",
+    "first", "matter", "matters", "priority", "important", "most", "more", "month", "week", "weeks", "before",
+    "after", "later", "wait", "urgent", "deadline", "deadlines", "always", "only", "when", "from", "into", "about",
+    "less", "rush", "ignore", "should", "must", "want", "need", "things", "stuff", "anything", "everything",
+    // Italian
+    "della", "delle", "degli", "dello", "nella", "nelle", "sono", "viene", "vengono", "prima", "dopo", "questo",
+    "questa", "questi", "queste", "mese", "settimana", "settimane", "priorità", "importante", "importanti",
+    "aspettare", "possono", "può", "urgente", "urgenti", "scadenza", "scadenze", "sempre", "solo", "quando",
+    "meno", "calma", "ignora", "tutto", "tutte", "tutti", "cose",
+)
+
+/** "exams" and "exam", "esami" and "esame" count as the same word. */
+fun stem(word: String): String {
+    val w = word.lowercase()
+    return if (w.length >= 5 && w.last() in "saeiou") w.dropLast(1) else w
+}
+
+private fun words(text: String) = Regex("[\\p{L}\\p{N}]+").findAll(text.lowercase()).map { it.value }
+
+/** Reads a space prompt like "The thesis comes first. Reading groups can wait." */
+fun spaceGuide(prompt: String): SpaceGuide {
+    val focus = linkedMapOf<String, String>()
+    val later = linkedMapOf<String, String>()
+    prompt.split(Regex("[.!?;\\n]+")).forEach { sentence ->
+        val s = sentence.lowercase()
+        val target = if (laterMarkers.any { it in s }) later else focus
+        words(s).filter { it.length >= 4 && it !in stopWords }.forEach { target.putIfAbsent(stem(it), it) }
+    }
+    return SpaceGuide(focus, later - focus.keys)
+}
+
+fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
     var score = 0
     val reasons = mutableListOf<String>()
     when (t.prio) {
@@ -41,6 +99,17 @@ fun rank(t: Task): Ranked {
         "" -> {}
         else -> score -= 5 // someone else owns it
     }
+    context.guides.getOrNull(t.space)?.takeUnless { it.isEmpty }?.let { g ->
+        val space = context.spaceNames.getOrNull(t.space) ?: "this space"
+        val text = (words(t.title + " " + t.desc + " " + t.tags.joinToString(" ") + " " + context.projectNames[t.projectId].orEmpty()))
+            .map(::stem).toSet()
+        val hit = g.focus.entries.firstOrNull { it.key in text }?.value
+        val wait = g.later.entries.firstOrNull { it.key in text }?.value
+        when {
+            hit != null -> { score += 15; reasons += "$space prompt: $hit first" }
+            wait != null -> { score -= 15; reasons += "$space prompt: $wait can wait" }
+        }
+    }
     return Ranked(t, score, reasons, bucketFor(score))
 }
 
@@ -54,15 +123,15 @@ private fun bucketFor(score: Int) = when {
  * Open tasks you can actually do, most important first. A task whose subtasks are still open is left out:
  * its subtasks show up instead, each saying which task it belongs to.
  */
-fun rankAll(tasks: List<Task>): List<Ranked> {
+fun rankAll(tasks: List<Task>, context: FocusContext = FocusContext()): List<Ranked> {
     val byId = tasks.associateBy { it.id }
     val hasOpenSubtasks = tasks.filter { !it.done }.mapNotNull { it.parentId }.toSet()
     return tasks.filter { !it.done && it.id !in hasOpenSubtasks }
         .map { t ->
-            val r = rank(t)
+            val r = rank(t, context)
             val parent = t.parentId?.let(byId::get) ?: return@map r
             // a step of something important is nearly as important (ranking only: the subtask's own data is untouched)
-            val score = maxOf(r.score, rank(parent).score - 5)
+            val score = maxOf(r.score, rank(parent, context).score - 5)
             r.copy(score = score, reasons = listOf("Part of “${parent.title}”") + r.reasons, bucket = bucketFor(score))
         }
         .sortedWith(compareByDescending<Ranked> { it.score }.thenBy { it.task.day })

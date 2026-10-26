@@ -82,7 +82,9 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
     val sp = if (scope >= 0) Spaces[scope] else null
     val main by animateColorAsState(sp?.main ?: Ink.Neutral, tween(300), label = "scope")
     var tag by remember { mutableStateOf<String?>(null) }
-    val inScope = store.notes.filter { scope < 0 || it.space == scope }
+    var projectFilter by remember { mutableStateOf<String?>(null) }
+    val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
+    val inScope = store.notes.filter { (scope < 0 || it.space == scope) && (projectFilter == null || it.projectId == projectFilter) }
     // tags used in this space, most used first
     val tagsHere = inScope.flatMap { (it.tags + noteTags(it.title + " " + it.body)).map(String::lowercase) }
         .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
@@ -103,12 +105,25 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
             Row(
                 Modifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (tagsHere.isEmpty()) 24.dp else 10.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ScopeChip("All", scope == -1, null, Ink.Neutral) { scope = -1 }
+                ScopeChip("All", scope == -1, null, Ink.Neutral) { scope = -1; projectFilter = null }
                 Spaces.forEachIndexed { i, s ->
-                    ScopeChip(s.name, scope == i, if (scope == i) s.main else s.container, s.dark) { scope = i }
+                    ScopeChip(s.name, scope == i, if (scope == i) s.main else s.container, s.dark) { scope = i; projectFilter = null }
+                }
+            }
+            if (spaceProjects.isNotEmpty() && sp != null) {
+                Row(
+                    Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 24.dp, end = 24.dp, bottom = if (tagsHere.isEmpty()) 24.dp else 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ScopeChip("All projects", projectFilter == null, null, sp.dark, height = 36.dp) { projectFilter = null }
+                    spaceProjects.forEach { p ->
+                        ScopeChip(p.name, projectFilter == p.id, null, sp.dark, height = 36.dp) { projectFilter = p.id }
+                    }
                 }
             }
             if (tagsHere.isNotEmpty()) {
@@ -256,7 +271,7 @@ fun NoteDetailScreen(
                             leadingIcon = { Icon(AppIcons.Export, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                             onClick = {
                                 exportMenu = false
-                                current()?.let { exporter.share(it.title, noteMarkdown(it, store.tasks)) }
+                                current()?.let { exporter.share(it.title, noteMarkdown(it, store.tasks, store.project(it.projectId)?.name)) }
                             },
                         )
                         DropdownMenuItem(
@@ -264,7 +279,7 @@ fun NoteDetailScreen(
                             leadingIcon = { Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                             onClick = {
                                 exportMenu = false
-                                current()?.let { exporter.saveMarkdown(noteFileName(it), noteMarkdown(it, store.tasks)) }
+                                current()?.let { exporter.saveMarkdown(noteFileName(it), noteMarkdown(it, store.tasks, store.project(it.projectId)?.name)) }
                             },
                         )
                     }
@@ -338,6 +353,30 @@ fun NoteDetailScreen(
                                 Pill(onClick = { merging = other }, background = Color.White, height = 40.dp, startPad = 14.dp, endPad = 14.dp) {
                                     Text("Merge", color = c.dark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // the project, if the space has any
+            val notesProjects = store.projectsIn(note.space)
+            if (notesProjects.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Project", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (listOf(null) + notesProjects).forEach { p ->
+                            val on = note.projectId == p?.id
+                            Pill(
+                                onClick = { store.updateNote(note.copy(projectId = p?.id)) },
+                                background = if (on) Color.White else OnColorFill,
+                                height = 34.dp,
+                                startPad = 12.dp,
+                                endPad = 12.dp,
+                                modifier = Modifier.semantics { contentDescription = (p?.name ?: "No project") + if (on) ", selected" else "" },
+                            ) {
+                                if (p != null) Icon(AppIcons.Folder, null, tint = if (on) c.dark else Color.White, modifier = Modifier.size(14.dp))
+                                Text(p?.name ?: "None", color = if (on) c.dark else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -430,7 +469,8 @@ fun NoteDetailScreen(
                 candidates = list,
                 onDismiss = { candidates = null },
                 onCreate = { picked ->
-                    picked.forEach { store.addTask(it) }
+                    // tasks made from a note go in the note's project too
+                    picked.forEach { store.addTask(it.copy(projectId = note.projectId)) }
                     candidates = null
                     toaster.show("${picked.size} " + (if (picked.size == 1) "task" else "tasks") + " attached to this note")
                 },

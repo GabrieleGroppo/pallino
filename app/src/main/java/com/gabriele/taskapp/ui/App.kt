@@ -47,7 +47,7 @@ import com.gabriele.taskapp.data.SqlitePersistence
 import com.gabriele.taskapp.data.Ink
 import kotlinx.coroutines.delay
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Task, Meeting, MeetingReview, Profile }
+enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Task, Meeting, MeetingReview, Profile, Space }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast. */
 class Toaster {
@@ -86,6 +86,7 @@ fun TaskApp() {
     }
 
     var openMeeting by remember { mutableStateOf("") }
+    var openSpace by remember { mutableIntStateOf(0) }
 
     fun nav(tab: NavTab) {
         tasksNoteFilter = null
@@ -142,6 +143,7 @@ fun TaskApp() {
             Screen.Task -> taskBackStep()
             Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
             Screen.MeetingReview -> screen = Screen.Focus
+            Screen.Space -> screen = Screen.Profile
             Screen.Meeting -> endMeeting()
             else -> screen = Screen.Capture
         }
@@ -212,7 +214,16 @@ fun TaskApp() {
                         openTask = id
                     },
                 )
-                Screen.Profile -> ProfileScreen(store = store, toaster = toaster, onBack = { screen = Screen.Capture })
+                Screen.Profile -> ProfileScreen(
+                    store = store,
+                    toaster = toaster,
+                    onBack = { screen = Screen.Capture },
+                    onOpenSpace = {
+                        openSpace = it
+                        screen = Screen.Space
+                    },
+                )
+                Screen.Space -> SpaceScreen(store = store, index = openSpace, toaster = toaster, onBack = { screen = Screen.Profile })
                 Screen.Focus -> FocusScreen(
                     store = store,
                     toaster = toaster,

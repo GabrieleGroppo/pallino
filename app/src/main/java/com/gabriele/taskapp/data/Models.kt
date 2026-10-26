@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.gabriele.taskapp.logic.FocusContext
 import com.gabriele.taskapp.logic.noteTags
+import com.gabriele.taskapp.logic.spaceGuide
 import com.gabriele.taskapp.logic.stripTags
 import com.gabriele.taskapp.logic.toggleTodoLine
 import java.time.LocalDate
@@ -14,19 +16,48 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 
-data class Space(
-    val name: String,
-    val main: Color,
-    val container: Color,
-    val bg: Color,
-    val dark: Color,
+/** The four tones a space is drawn with. */
+data class Palette(val main: Color, val container: Color, val bg: Color, val dark: Color)
+
+val Palettes = listOf(
+    Palette(Color(0xFF2F5FD0), Color(0xFFDCE6FB), Color(0xFFF4F7FE), Color(0xFF14307A)), // blue
+    Palette(Color(0xFFB25400), Color(0xFFFDE5CF), Color(0xFFFFF8F2), Color(0xFF5E2C00)), // orange
+    Palette(Color(0xFFB3135F), Color(0xFFFADCEA), Color(0xFFFEF6FA), Color(0xFF670A37)), // magenta
+    Palette(Color(0xFF1B7F3B), Color(0xFFD5F0DC), Color(0xFFF3FBF5), Color(0xFF0B4220)), // green
+    Palette(Color(0xFF6A3FC8), Color(0xFFE6DDFA), Color(0xFFF8F5FE), Color(0xFF341A73)), // purple
+    Palette(Color(0xFF00787A), Color(0xFFCDEFEF), Color(0xFFF1FAFA), Color(0xFF003F40)), // teal
+    Palette(Color(0xFFC62828), Color(0xFFFADBD8), Color(0xFFFEF5F4), Color(0xFF6B1010)), // red
+    Palette(Color(0xFF505866), Color(0xFFE2E5EA), Color(0xFFF6F7F9), Color(0xFF262B33)), // slate
 )
 
-val Spaces = listOf(
-    Space("University", Color(0xFF2F5FD0), Color(0xFFDCE6FB), Color(0xFFF4F7FE), Color(0xFF14307A)),
-    Space("Personal", Color(0xFFB25400), Color(0xFFFDE5CF), Color(0xFFFFF8F2), Color(0xFF5E2C00)),
-    Space("Rotaract", Color(0xFFB3135F), Color(0xFFFADCEA), Color(0xFFFEF6FA), Color(0xFF670A37)),
+/**
+ * A space (University, Personal…). Spaces are referred to by their position in [Spaces].
+ * [prompt] tells the AI what matters in this space; Focus ranks with it.
+ */
+data class Space(val name: String, val palette: Int = 0, val prompt: String = "") {
+    private val tones get() = Palettes[palette.coerceIn(0, Palettes.lastIndex)]
+    val main get() = tones.main
+    val container get() = tones.container
+    val bg get() = tones.bg
+    val dark get() = tones.dark
+}
+
+fun defaultSpaces() = listOf(Space("University", 0), Space("Personal", 1), Space("Rotaract", 2))
+
+fun demoSpaces() = listOf(
+    Space("University", 0, "The thesis comes first. Exams matter in the weeks before them. Reading groups can wait."),
+    Space("Personal", 1, "Health and paperwork with a deadline first. Shopping can wait."),
+    Space("Rotaract", 2, "The charity dinner is the priority this month. Club meetings can wait."),
 )
+
+/**
+ * The spaces, shared by the whole UI and kept in step with the database by [AppStore]. They are only
+ * added at the end or removed through [AppStore.deleteSpace], which renumbers what comes after.
+ */
+val Spaces = mutableStateListOf<Space>().apply { addAll(defaultSpaces()) }
+
+/** A project inside a space (no subprojects). Tasks and notes can belong to one. [id] is a UUID. */
+data class Project(val id: String, val space: Int, val name: String)
 
 object Ink {
     val Text = Color(0xFF1B1B21)
@@ -60,9 +91,14 @@ data class Task(
     val done: Boolean = false,
     /** The note this task belongs to. The link goes one way: the note's text knows nothing about it. */
     val noteId: String? = null,
-    /** The task this is a subtask of; subtasks can have subtasks. A missing parent just makes it top-level. */
+    /** The task this is a subtask of. Two levels only: a subtask has no subtasks ([MAX_TASK_LEVELS]). */
     val parentId: Int? = null,
+    /** The project in its space, if any. */
+    val projectId: String? = null,
 )
+
+/** A task and its subtasks; subtasks can't have their own. */
+const val MAX_TASK_LEVELS = 2
 
 /** A note: a title, a Markdown body and its tags (kept apart from the text). [id] is a UUID. */
 data class Note(
@@ -72,10 +108,11 @@ data class Note(
     val body: String,
     val pinned: Boolean = false,
     val tags: List<String> = emptyList(),
+    val projectId: String? = null,
 )
 
 /** A note read back from an exported Markdown file. */
-data class ImportedNote(val title: String, val tags: List<String>, val tasks: List<String>, val body: String)
+data class ImportedNote(val title: String, val tags: List<String>, val tasks: List<String>, val body: String, val project: String? = null)
 
 /** A recorded meeting waiting for the remote AI to pull out its tasks and minutes. */
 data class MeetingJob(
@@ -114,6 +151,10 @@ interface Persistence {
     fun allSettings(): Map<String, String>
     /** Forgets every preference (and the user), for "Erase data". */
     fun clearSettings()
+    fun loadSpaces(): List<Space>?
+    fun saveSpaces(spaces: List<Space>)
+    fun loadProjects(): List<Project>?
+    fun saveProjects(projects: List<Project>)
 }
 
 // Fixed ids for the demo notes, so demo tasks can point at them.
@@ -125,37 +166,50 @@ const val NOTE_SPONSORS = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a05"
 const val NOTE_GIFTS = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a06"
 const val NOTE_DINNER_IDEAS = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a07"
 
+const val PROJECT_THESIS = "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01"
+const val PROJECT_EXAMS = "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02"
+const val PROJECT_PAPERWORK = "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03"
+const val PROJECT_DINNER = "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04"
+
+fun demoProjects() = listOf(
+    Project(PROJECT_THESIS, 0, "Thesis"),
+    Project(PROJECT_EXAMS, 0, "Exams"),
+    Project(PROJECT_PAPERWORK, 1, "Paperwork"),
+    Project(PROJECT_DINNER, 2, "Charity dinner"),
+)
+
 fun demoTasks() = listOf(
-    Task(1, 0, "Submit Machine Learning assignment", "Report + notebook, PDF only", 0, "9:00 PM", deadline = 2, prio = 1, tags = listOf("ml")),
-    Task(2, 2, "Finalize charity dinner menu", "Confirm vegetarian options with the caterer", 0, "6:00 PM", prio = 1, tags = listOf("dinner"), who = "L", noteId = NOTE_DINNER),
+    Task(1, 0, "Submit Machine Learning assignment", "Report + notebook, PDF only", 0, "9:00 PM", deadline = 2, prio = 1, tags = listOf("ml"), projectId = PROJECT_EXAMS),
+    Task(2, 2, "Finalize charity dinner menu", "Confirm vegetarian options with the caterer", 0, "6:00 PM", prio = 1, tags = listOf("dinner"), who = "L", noteId = NOTE_DINNER, projectId = PROJECT_DINNER),
     Task(3, 1, "Call the dentist", day = 0, time = "5:30 PM", prio = 3),
-    Task(4, 0, "Study for Algorithms midterm", "Chapters 4–7 and past papers", 1, "10:00 AM", deadline = 3, prio = 2, tags = listOf("exam"), noteId = NOTE_ALGO),
-    Task(5, 2, "Send sponsor reminder emails", day = 1, prio = 2, tags = listOf("sponsors"), who = "G", noteId = NOTE_SPONSORS),
-    Task(6, 1, "Renew passport", "Book a slot online, bring two photos", 4, prio = 2, tags = listOf("admin"), noteId = NOTE_PASSPORT),
-    Task(7, 0, "Email Prof. Rossi about thesis topic", day = 4, prio = 3, tags = listOf("thesis"), noteId = NOTE_THESIS),
+    Task(4, 0, "Study for Algorithms midterm", "Chapters 4–7 and past papers", 1, "10:00 AM", deadline = 3, prio = 2, tags = listOf("exam"), noteId = NOTE_ALGO, projectId = PROJECT_EXAMS),
+    Task(5, 2, "Send sponsor reminder emails", day = 1, prio = 2, tags = listOf("sponsors"), who = "G", noteId = NOTE_SPONSORS, projectId = PROJECT_DINNER),
+    Task(6, 1, "Renew passport", "Book a slot online, bring two photos", 4, prio = 2, tags = listOf("admin"), noteId = NOTE_PASSPORT, projectId = PROJECT_PAPERWORK),
+    Task(7, 0, "Email Prof. Rossi about thesis topic", day = 4, prio = 3, tags = listOf("thesis"), noteId = NOTE_THESIS, projectId = PROJECT_THESIS),
     Task(8, 1, "Buy a birthday gift for Marta", day = 5, noteId = NOTE_GIFTS),
     Task(9, 2, "Book venue for club meeting", day = 7, tags = listOf("meetings"), who = "M"),
-    Task(10, 0, "Ask Prof. Rossi about datasets", day = 2, prio = 3, noteId = NOTE_THESIS),
-    // subtasks: they take the parent's tags; one goes a level deeper
-    Task(11, 0, "Chapters 4–5", day = 0, tags = listOf("exam"), done = true, parentId = 4),
-    Task(12, 0, "Chapters 6–7", day = 0, tags = listOf("exam"), parentId = 4),
-    Task(13, 0, "Past papers 2022–2024", day = 1, prio = 2, tags = listOf("exam"), parentId = 4),
-    Task(14, 2, "Choose the vegetarian main", day = 0, tags = listOf("dinner"), parentId = 2),
-    Task(15, 2, "Confirm the dessert", day = 0, tags = listOf("dinner"), parentId = 2),
-    Task(16, 2, "Ask Luca for the tiramisù recipe", day = 0, tags = listOf("dinner"), who = "L", parentId = 15),
+    Task(17, 0, "Prepare slides for the reading group", day = 3, tags = listOf("reading")),
+    Task(10, 0, "Ask Prof. Rossi about datasets", day = 2, prio = 3, noteId = NOTE_THESIS, projectId = PROJECT_THESIS),
+    // subtasks (one level only): they take the parent's tags and project
+    Task(11, 0, "Chapters 4–5", day = 0, tags = listOf("exam"), done = true, parentId = 4, projectId = PROJECT_EXAMS),
+    Task(12, 0, "Chapters 6–7", day = 0, tags = listOf("exam"), parentId = 4, projectId = PROJECT_EXAMS),
+    Task(13, 0, "Past papers 2022–2024", day = 1, prio = 2, tags = listOf("exam"), parentId = 4, projectId = PROJECT_EXAMS),
+    Task(14, 2, "Choose the vegetarian main", day = 0, tags = listOf("dinner"), parentId = 2, projectId = PROJECT_DINNER),
+    Task(15, 2, "Confirm the dessert", day = 0, tags = listOf("dinner"), parentId = 2, projectId = PROJECT_DINNER),
+    Task(16, 2, "Ask Luca for the tiramisù recipe", day = 0, tags = listOf("dinner"), who = "L", parentId = 2, projectId = PROJECT_DINNER),
 )
 
 fun demoNotes() = listOf(
     Note(NOTE_THESIS, 0, "Thesis ideas", "- Federated learning on edge devices\n- Privacy budget ==trade-offs==\n- [ ] Ask Prof. Rossi about datasets",
-        pinned = true, tags = listOf("thesis", "research")),
+        pinned = true, tags = listOf("thesis", "research"), projectId = PROJECT_THESIS),
     Note(NOTE_DINNER, 2, "Charity dinner – menu", "- [x] Taste the starters with the caterer\n- [ ] Choose the vegetarian main\n\nDessert: **tiramisù** or fruit",
-        pinned = true, tags = listOf("dinner")),
-    Note(NOTE_PASSPORT, 1, "Passport renewal", "Book the slot online. Bring ==two photos== and the old passport."),
-    Note(NOTE_ALGO, 0, "Algorithms – midterm topics", "1. Greedy and dynamic programming\n2. Shortest paths\n3. Max flow", tags = listOf("exam")),
-    Note(NOTE_SPONSORS, 2, "Sponsors to contact", "- Bakery near the station\n- Bookshop on the main square\n- University bar", tags = listOf("sponsors", "dinner")),
+        pinned = true, tags = listOf("dinner"), projectId = PROJECT_DINNER),
+    Note(NOTE_PASSPORT, 1, "Passport renewal", "Book the slot online. Bring ==two photos== and the old passport.", projectId = PROJECT_PAPERWORK),
+    Note(NOTE_ALGO, 0, "Algorithms – midterm topics", "1. Greedy and dynamic programming\n2. Shortest paths\n3. Max flow", tags = listOf("exam"), projectId = PROJECT_EXAMS),
+    Note(NOTE_SPONSORS, 2, "Sponsors to contact", "- Bakery near the station\n- Bookshop on the main square\n- University bar", tags = listOf("sponsors", "dinner"), projectId = PROJECT_DINNER),
     Note(NOTE_GIFTS, 1, "Gift ideas for Marta", "- Film camera\n- Cooking class"),
     // close to "Charity dinner – menu", to show merging similar notes
-    Note(NOTE_DINNER_IDEAS, 2, "Dinner menu ideas", "- Vegetarian main: mushroom risotto\n- [ ] Choose the vegetarian main\n- Dessert: tiramisù\n- Ask the caterer for a tasting", tags = listOf("dinner")),
+    Note(NOTE_DINNER_IDEAS, 2, "Dinner menu ideas", "- Vegetarian main: mushroom risotto\n- [ ] Choose the vegetarian main\n- Dessert: tiramisù\n- Ask the caterer for a tasting", tags = listOf("dinner"), projectId = PROJECT_DINNER),
 )
 
 fun newNoteId(): String = UUID.randomUUID().toString()
@@ -167,6 +221,7 @@ fun newNoteId(): String = UUID.randomUUID().toString()
 class AppStore(private val persistence: Persistence? = null) {
     val tasks = mutableStateListOf<Task>()
     val notes = mutableStateListOf<Note>()
+    val projects = mutableStateListOf<Project>()
 
     /** Meetings sent to the remote AI (simulated in the prototype); kept in memory only. */
     val meetingJobs = mutableStateListOf<MeetingJob>()
@@ -270,8 +325,42 @@ class AppStore(private val persistence: Persistence? = null) {
         notes.addAll(savedNotes ?: demoNotes())
         if (savedTasks == null) saveTasks()
         if (savedNotes == null) saveNotes()
+        val savedSpaces = persistence?.loadSpaces()
+        setSpaces(savedSpaces ?: if (startedFromDemo) demoSpaces() else defaultSpaces())
+        if (savedSpaces == null) saveSpaces()
+        val savedProjects = persistence?.loadProjects()
+        projects.addAll(savedProjects ?: if (startedFromDemo) demoProjects() else emptyList())
+        if (savedProjects == null) saveProjects()
+        if (flattenSubtasks()) saveTasks()
         loadSettings()
         nextId = maxOf(100, (tasks.maxOfOrNull { it.id } ?: 0) + 1)
+    }
+
+    /** Puts [list] in [Spaces], with enough spaces for every task and note to have one. */
+    private fun setSpaces(list: List<Space>) {
+        val all = list.toMutableList()
+        val needed = maxOf(tasks.maxOfOrNull { it.space } ?: 0, notes.maxOfOrNull { it.space } ?: 0, projects.maxOfOrNull { it.space } ?: 0) + 1
+        while (all.size < maxOf(needed, 1)) all += Space("Space ${all.size + 1}", all.size % Palettes.size)
+        Spaces.clear()
+        Spaces.addAll(all)
+    }
+
+    /**
+     * Subtasks of subtasks (possible before tasks were limited to two levels) move up under their top-level
+     * task. Returns whether anything changed.
+     */
+    private fun flattenSubtasks(): Boolean {
+        var changed = false
+        tasks.toList().forEach { t ->
+            if (t.parentId != null && task(t.parentId)?.parentId != null) {
+                val top = ancestors(t.id).firstOrNull()
+                val i = tasks.indexOfFirst { it.id == t.id }
+                // a loop in the data has no top: the task just becomes top-level
+                tasks[i] = t.copy(parentId = top?.takeIf { it.parentId == null }?.id)
+                changed = true
+            }
+        }
+        return changed
     }
 
     /** Reads every preference from the database (defaults where none is saved). */
@@ -296,9 +385,13 @@ class AppStore(private val persistence: Persistence? = null) {
             false -> {
                 tasks.clear()
                 notes.clear()
+                projects.clear()
                 meetingJobs.clear()
+                setSpaces(defaultSpaces())
                 saveTasks()
                 saveNotes()
+                saveSpaces()
+                saveProjects()
                 nextId = 100
             }
             null -> Unit
@@ -308,13 +401,17 @@ class AppStore(private val persistence: Persistence? = null) {
         lastName = last.trim()
     }
 
-    /** Deletes every task, note and preference on this phone; the welcome screen comes back. */
+    /** Deletes every task, note, project and preference on this phone; the welcome screen comes back. */
     fun eraseAll() {
         tasks.clear()
         notes.clear()
+        projects.clear()
         meetingJobs.clear()
+        setSpaces(defaultSpaces())
         saveTasks()
         saveNotes()
+        saveSpaces()
+        saveProjects()
         persistence?.clearSettings()
         loadSettings { null }
         startedFromDemo = false
@@ -333,15 +430,27 @@ class AppStore(private val persistence: Persistence? = null) {
         put("meetingMinutes", meetingMinutesState.toString())
     }
 
-    /** Replaces everything with a backup. */
-    fun replaceAll(newTasks: List<Task>, newNotes: List<Note>, settings: Map<String, String>) {
+    /** Replaces everything with a backup. Backups older than 0.10 have no spaces: the default ones are used. */
+    fun replaceAll(
+        newTasks: List<Task>,
+        newNotes: List<Note>,
+        settings: Map<String, String>,
+        newSpaces: List<Space>? = null,
+        newProjects: List<Project> = emptyList(),
+    ) {
         tasks.clear()
         tasks.addAll(newTasks)
         notes.clear()
         notes.addAll(newNotes)
+        projects.clear()
+        projects.addAll(newProjects)
         meetingJobs.clear()
+        setSpaces(newSpaces ?: defaultSpaces())
+        flattenSubtasks()
         saveTasks()
         saveNotes()
+        saveSpaces()
+        saveProjects()
         persistence?.clearSettings()
         settings.forEach { (k, v) -> persistence?.setSetting(k, v) }
         loadSettings { settings[it] }
@@ -355,10 +464,11 @@ class AppStore(private val persistence: Persistence? = null) {
      */
     fun importNotes(imported: List<ImportedNote>, space: Int): Int {
         imported.forEach { m ->
-            val n = addNote(Note("", space, m.title, m.body, tags = m.tags))
+            val project = m.project?.let { name -> projectsIn(space).firstOrNull { it.name.equals(name, true) } ?: addProject(space, name) }
+            val n = addNote(Note("", space, m.title, m.body, tags = m.tags, projectId = project?.id))
             m.tasks.forEach { title ->
                 val i = tasks.indexOfFirst { it.space == space && it.title.equals(title, true) && it.noteId == null }
-                if (i >= 0) tasks[i] = tasks[i].copy(noteId = n.id) else tasks.add(0, Task(nextId++, space, title, day = 0, noteId = n.id))
+                if (i >= 0) tasks[i] = tasks[i].copy(noteId = n.id) else tasks.add(0, Task(nextId++, space, title, day = 0, noteId = n.id, projectId = project?.id))
             }
         }
         saveTasks()
@@ -367,22 +477,106 @@ class AppStore(private val persistence: Persistence? = null) {
 
     private fun saveTasks() = persistence?.saveTasks(tasks.toList())
     private fun saveNotes() = persistence?.saveNotes(notes.toList())
+    private fun saveSpaces() = persistence?.saveSpaces(Spaces.toList())
+    private fun saveProjects() = persistence?.saveProjects(projects.toList())
 
-    /** Puts the demo data back, for showing the prototype to someone new. */
+    /** Puts the demo data back (spaces and projects too), for showing the prototype to someone new. */
     fun resetDemo() {
         tasks.clear()
         tasks.addAll(demoTasks())
         notes.clear()
         notes.addAll(demoNotes())
+        projects.clear()
+        projects.addAll(demoProjects())
         meetingJobs.clear()
+        setSpaces(demoSpaces())
+        if (spaceState !in Spaces.indices) space = 0
         saveTasks()
         saveNotes()
+        saveSpaces()
+        saveProjects()
         nextId = 100
     }
 
+    // ---------------------------------------------------------------- spaces and projects
+
+    /** Adds a space at the end and returns its index. */
+    fun addSpace(name: String, palette: Int): Int {
+        Spaces.add(Space(name.trim(), palette))
+        saveSpaces()
+        return Spaces.lastIndex
+    }
+
+    fun updateSpace(index: Int, space: Space) {
+        if (index !in Spaces.indices) return
+        Spaces[index] = space.copy(name = space.name.trim().ifEmpty { Spaces[index].name })
+        saveSpaces()
+    }
+
+    fun spaceIsEmpty(index: Int) = tasks.none { it.space == index } && notes.none { it.space == index }
+
+    /**
+     * Removes an empty space (and its projects). The spaces after it move down one place, and so does
+     * everything in them. The last space can't be removed.
+     */
+    fun deleteSpace(index: Int): Boolean {
+        if (Spaces.size <= 1 || index !in Spaces.indices || !spaceIsEmpty(index)) return false
+        fun shift(s: Int) = if (s > index) s - 1 else s
+        projects.removeAll { it.space == index }
+        tasks.forEachIndexed { i, t -> if (t.space > index) tasks[i] = t.copy(space = shift(t.space)) }
+        notes.forEachIndexed { i, n -> if (n.space > index) notes[i] = n.copy(space = shift(n.space)) }
+        projects.forEachIndexed { i, p -> if (p.space > index) projects[i] = p.copy(space = shift(p.space)) }
+        meetingJobs.removeAll { it.space == index }
+        meetingJobs.forEachIndexed { i, j -> if (j.space > index) meetingJobs[i] = j.copy(space = shift(j.space)) }
+        Spaces.removeAt(index)
+        space = if (spaceState == index) 0 else shift(spaceState)
+        saveTasks()
+        saveNotes()
+        saveProjects()
+        saveSpaces()
+        return true
+    }
+
+    fun projectsIn(space: Int): List<Project> = projects.filter { it.space == space }
+
+    fun project(id: String?): Project? = id?.let { pid -> projects.firstOrNull { it.id == pid } }
+
+    fun addProject(space: Int, name: String): Project {
+        val p = Project(UUID.randomUUID().toString(), space, name.trim())
+        projects.add(p)
+        saveProjects()
+        return p
+    }
+
+    fun renameProject(id: String, name: String) {
+        val i = projects.indexOfFirst { it.id == id }
+        if (i < 0 || name.isBlank()) return
+        projects[i] = projects[i].copy(name = name.trim())
+        saveProjects()
+    }
+
+    /** Deletes a project; its tasks and notes stay in the space, without a project. */
+    fun deleteProject(id: String) {
+        projects.removeAll { it.id == id }
+        tasks.forEachIndexed { i, t -> if (t.projectId == id) tasks[i] = t.copy(projectId = null) }
+        notes.forEachIndexed { i, n -> if (n.projectId == id) notes[i] = n.copy(projectId = null) }
+        saveProjects()
+        saveTasks()
+        saveNotes()
+    }
+
+    /** A project belongs to one space: a task or note moved elsewhere leaves it. */
+    private fun fit(t: Task) = if (t.projectId == null || project(t.projectId)?.space == t.space) t else t.copy(projectId = null)
+    private fun fit(n: Note) = if (n.projectId == null || project(n.projectId)?.space == n.space) n else n.copy(projectId = null)
+
+    /** What Focus ranks with: each space's prompt and the project names. */
+    fun focusContext() = FocusContext(Spaces.map { spaceGuide(it.prompt) }, projects.associate { it.id to it.name }, Spaces.map { it.name })
+
+    // ---------------------------------------------------------------- tasks and notes
+
     /** Adds a task and returns it with its new id. */
     fun addTask(task: Task): Task {
-        val t = task.copy(id = nextId++)
+        val t = fit(task.copy(id = nextId++))
         tasks.add(0, t)
         saveTasks()
         return t
@@ -390,7 +584,7 @@ class AppStore(private val persistence: Persistence? = null) {
 
     /** Adds a note (with a fresh UUID) and moves its #tags under it. */
     fun addNote(note: Note): Note {
-        val n = note.copy(id = newNoteId())
+        val n = fit(note.copy(id = newNoteId()))
         notes.add(0, n)
         commitNote(n.id)
         return notes.first { it.id == n.id }
@@ -445,7 +639,7 @@ class AppStore(private val persistence: Persistence? = null) {
 
     fun updateNote(note: Note) {
         val i = notes.indexOfFirst { it.id == note.id }
-        if (i >= 0) notes[i] = note
+        if (i >= 0) notes[i] = fit(note)
         saveNotes()
     }
 
@@ -465,7 +659,7 @@ class AppStore(private val persistence: Persistence? = null) {
 
     fun updateTask(task: Task) {
         val i = tasks.indexOfFirst { it.id == task.id }
-        if (i >= 0) tasks[i] = task
+        if (i >= 0) tasks[i] = fit(task)
         saveTasks()
     }
 
@@ -524,13 +718,22 @@ class AppStore(private val persistence: Persistence? = null) {
         return out
     }
 
+    /** Whether [id] can take subtasks: only top-level tasks can ([MAX_TASK_LEVELS]). */
+    fun canHaveSubtasks(id: Int): Boolean = task(id)?.parentId == null
+
     /**
-     * Adds [sub] under [parentId]. The only thing it inherits is the parent's tags (on top of its own);
-     * its space starts as the parent's because a task has to live somewhere.
+     * Adds [sub] under [parentId], which must be a top-level task. It inherits the parent's tags (on top of
+     * its own); space and project start as the parent's, and can be changed later.
      */
     fun addSubtask(parentId: Int, sub: Task): Task? {
         val parent = task(parentId) ?: return null
-        return addTask(sub.copy(parentId = parentId, space = parent.space, tags = (parent.tags + sub.tags).distinctBy { it.lowercase() }))
+        if (parent.parentId != null) return null
+        return addTask(
+            sub.copy(
+                parentId = parentId, space = parent.space, projectId = parent.projectId,
+                tags = (parent.tags + sub.tags).distinctBy { it.lowercase() },
+            ),
+        )
     }
 
     /** Ticks a task and everything below it. */

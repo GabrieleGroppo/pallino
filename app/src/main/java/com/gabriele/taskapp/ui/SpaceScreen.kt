@@ -1,0 +1,367 @@
+package com.gabriele.taskapp.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.data.Ink
+import com.gabriele.taskapp.data.Palettes
+import com.gabriele.taskapp.data.Project
+import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.logic.rankAll
+import com.gabriele.taskapp.logic.spaceGuide
+
+/**
+ * One space's settings: name, colour, the prompt that tells the AI what matters here, and its projects.
+ * Everything is saved as it is changed.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Unit) {
+    val space = Spaces.getOrNull(index)
+    if (space == null) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
+    val focus = LocalFocusManager.current
+    var name by remember(index) { mutableStateOf(space.name) }
+    var prompt by remember(index) { mutableStateOf(space.prompt) }
+    var newProject by remember(index) { mutableStateOf("") }
+    var renaming by remember { mutableStateOf<Project?>(null) }
+    var removing by remember { mutableStateOf<Project?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val projects = store.projectsIn(index)
+    val tasks = store.tasks.count { it.space == index && !it.done }
+    val notes = store.notes.count { it.space == index }
+
+    fun addProject() {
+        val n = newProject.trim()
+        if (n.isEmpty()) return
+        if (projects.any { it.name.equals(n, true) }) {
+            toaster.show("“$n” is already a project here")
+            return
+        }
+        store.addProject(index, n)
+        newProject = ""
+    }
+
+    Column(Modifier.fillMaxSize().background(space.main)) {
+        Column(
+            Modifier
+                .statusBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            RoundIconButton(AppIcons.Back, "Back", onBack)
+            BasicTextField(
+                value = name,
+                onValueChange = {
+                    name = it
+                    store.updateSpace(index, space.copy(name = it))
+                },
+                singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+                cursorBrush = SolidColor(Color.White),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Space name" },
+                decorationBox = { inner ->
+                    Box {
+                        if (name.isEmpty()) Text("Space name", color = Color.White.copy(alpha = 0.6f), fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                        inner()
+                    }
+                },
+            )
+            Text(
+                "$tasks open tasks · $notes " + (if (notes == 1) "note" else "notes") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
+                color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
+            )
+        }
+
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                .background(Color.White)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SectionTitle("Colour")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Palettes.forEachIndexed { i, p ->
+                    val on = space.palette == i
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(p.main)
+                            .border(if (on) 3.dp else 0.dp, if (on) p.container else Color.Transparent, CircleShape)
+                            .clickable(role = Role.RadioButton) { store.updateSpace(index, space.copy(palette = i)) }
+                            .semantics { contentDescription = if (on) "Colour ${i + 1}, selected" else "Colour ${i + 1}" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (on) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            SectionTitle("Prompt")
+            Text(
+                "Tell Pallino what matters in ${space.name}: what comes first and what can wait. Focus ranks this space's tasks with it.",
+                color = Ink.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            OutlinedTextField(
+                value = prompt,
+                onValueChange = {
+                    prompt = it
+                    store.updateSpace(index, space.copy(prompt = it))
+                },
+                placeholder = { Text("e.g. The thesis comes first. Reading groups can wait.") },
+                minLines = 3,
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = space.main, cursorColor = space.main),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            // what the (rule-based, for now) AI understood
+            val guide = spaceGuide(prompt)
+            if (guide.isEmpty) {
+                Text(
+                    if (prompt.isBlank()) "No prompt: Focus uses only dates, priority and who it's for." else "Nothing to go on yet: name the things that matter, like a project or a #tag.",
+                    color = Ink.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            } else {
+                Text("Pallino picked up", color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    guide.focus.values.forEach { WordChip(it, "first", filled = true, color = space.main) }
+                    guide.later.values.forEach { WordChip(it, "can wait", filled = false, color = space.dark) }
+                }
+                val top = rankAll(store.tasks.filter { it.space == index }, store.focusContext()).take(3)
+                if (top.isNotEmpty()) {
+                    Text("Top of Focus in ${space.name} now", color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+                    top.forEachIndexed { i, r ->
+                        Row(
+                            Modifier.fillMaxWidth().background(space.bg, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text("${i + 1}", color = space.main, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Column(Modifier.weight(1f)) {
+                                Text(r.task.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                r.reasons.firstOrNull { "prompt" in it }?.let { Text(it, color = Ink.Muted, fontSize = 12.sp) }
+                            }
+                        }
+                    }
+                }
+            }
+            Text(
+                "Prototype: the prompt is read on the phone by simple word matching. With Pallino Cloud it goes to the AI as written.",
+                color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp),
+            )
+
+            Spacer(Modifier.height(8.dp))
+            SectionTitle("Projects")
+            if (projects.isEmpty()) {
+                Text("Group tasks and notes of this space. A project has no subprojects.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
+            }
+            projects.forEach { p ->
+                val pt = store.tasks.count { it.projectId == p.id && !it.done }
+                val pn = store.notes.count { it.projectId == p.id }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Ink.Chip)
+                        .clickable(onClickLabel = "Rename project") { renaming = p }
+                        .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(AppIcons.Folder, null, tint = space.main, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(p.name, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text("$pt open tasks · $pn " + if (pn == 1) "note" else "notes", color = Ink.Muted, fontSize = 13.sp)
+                    }
+                    RoundIconButton(AppIcons.Trash, "Delete project ${p.name}", { removing = p }, background = Color.Transparent, tint = Ink.Muted)
+                }
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
+                    .padding(start = 14.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(AppIcons.Plus, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
+                BasicTextField(
+                    value = newProject,
+                    onValueChange = { newProject = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = Ink.Text, fontSize = 16.sp),
+                    cursorBrush = SolidColor(space.main),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { addProject() }),
+                    modifier = Modifier.weight(1f).padding(vertical = 16.dp).semantics { contentDescription = "New project" },
+                    decorationBox = { inner ->
+                        Box {
+                            if (newProject.isEmpty()) Text("New project", color = Ink.Faint, fontSize = 16.sp)
+                            inner()
+                        }
+                    },
+                )
+                if (newProject.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add project", { addProject() }, size = 40.dp, iconSize = 18.dp, background = space.main)
+            }
+
+            Spacer(Modifier.height(8.dp))
+            val canDelete = Spaces.size > 1 && store.spaceIsEmpty(index)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Ink.Chip)
+                    .clickable(enabled = canDelete, role = Role.Button) { confirmDelete = true }
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val col = if (canDelete) Ink.Danger else Ink.Faint
+                Icon(AppIcons.Trash, null, tint = col, modifier = Modifier.size(20.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Delete space", color = col, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        when {
+                            Spaces.size <= 1 -> "You need at least one space"
+                            !canDelete -> "Move or delete its tasks and notes first"
+                            else -> "It's empty: its projects go with it"
+                        },
+                        color = Ink.Muted, fontSize = 13.sp,
+                    )
+                }
+            }
+        }
+    }
+
+    renaming?.let { p ->
+        var text by remember(p.id) { mutableStateOf(p.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename project") },
+            text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.renameProject(p.id, text)
+                    renaming = null
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
+        )
+    }
+    removing?.let { p ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Delete “${p.name}”?") },
+            text = { Text("Its tasks and notes stay in ${space.name}, without a project.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.deleteProject(p.id)
+                    removing = null
+                    toaster.show("Project deleted")
+                }) { Text("Delete", color = Ink.Danger) }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+        )
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete ${space.name}?") },
+            text = { Text("The space and its projects are removed.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    val gone = space.name
+                    if (store.deleteSpace(index)) {
+                        toaster.show("$gone deleted")
+                        onBack()
+                    }
+                }) { Text("Delete", color = Ink.Danger) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+}
+
+@Composable
+private fun WordChip(word: String, label: String, filled: Boolean, color: Color) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (filled) color else Color.Transparent)
+            .border(1.dp, color, RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(word, color = if (filled) Color.White else color, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = if (filled) Color.White.copy(alpha = 0.85f) else color.copy(alpha = 0.8f), fontSize = 12.sp)
+    }
+}

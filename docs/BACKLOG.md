@@ -16,7 +16,8 @@ Things agreed on but not built yet. Newest requests first.
 
 ## AI and Focus
 
-- A prompt per space ("what matters in Rotaract") and an AI section in Profile (on/off, local or cloud).
+- Send each space's prompt to the real AI (now matched by words on the phone), and an AI section in
+  Profile (on/off, local or cloud).
 - An AI-centric Focus: an on-device ranking model instead of rules, with a short reason per task.
 - Semantic Ask: search by meaning (embeddings) for tasks and notes, not just words.
 - Habits: recurring tasks with streaks.
@@ -32,7 +33,8 @@ Things agreed on but not built yet. Newest requests first.
 - UUIDs for tasks too, as notes already have.
 - Sync foundations: `updatedAt`/`deletedAt` per row, an outbox of changes, and per-row writes instead of
   rewriting whole tables.
-- Spaces as real entities (name, colour, members) instead of the three fixed ones.
+- Space ids and members (spaces are still referred to by position), for sync and shared spaces.
+- Reordering spaces and projects; archiving a space instead of deleting it.
 - Meeting jobs saved to the database, since they are lost if the app is killed.
 
 ## Backend (Pallino Cloud)

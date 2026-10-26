@@ -11,13 +11,14 @@ class SubtaskTest {
     private fun store() = AppStore()
 
     @Test
-    fun subtasksOnlyInheritTags() {
+    fun subtasksInheritTagsAndProjectOnly() {
         val s = store()
-        val parent = s.task(2)!! // Rotaract, P1, today 6 PM, #dinner, assigned to Luca, linked to a note
+        val parent = s.task(2)!! // Rotaract, Charity dinner, P1, today 6 PM, #dinner, assigned to Luca, linked to a note
         val sub = s.addSubtask(2, Task(0, 0, "Print the menus", day = 3, tags = listOf("print")))!!
         assertEquals(2, sub.parentId)
         assertEquals(listOf("dinner", "print"), sub.tags)
         assertEquals(parent.space, sub.space)
+        assertEquals(PROJECT_DINNER, sub.projectId)
         assertEquals(4, sub.prio)
         assertEquals(3, sub.day)
         assertEquals("", sub.who)
@@ -25,28 +26,37 @@ class SubtaskTest {
     }
 
     @Test
-    fun treesAtAnyDepth() {
+    fun twoLevelsOnly() {
         val s = store()
-        // demo: 2 → 14, 15 → 16
-        assertEquals(listOf(14, 15), s.children(2).map { it.id })
-        assertEquals(setOf(14, 15, 16), s.descendants(2).map { it.id }.toSet())
-        assertEquals(listOf(2, 15), s.ancestors(16).map { it.id })
+        // demo: 2 → 14, 15, 16
+        assertEquals(listOf(14, 15, 16), s.children(2).map { it.id })
+        assertEquals(listOf(2), s.ancestors(16).map { it.id })
         assertEquals(0 to 3, s.progress(2))
         s.toggleTask(16)
         assertEquals(1 to 3, s.progress(2))
-        assertEquals(1 to 1, s.progress(15))
+        // a subtask can't have subtasks
+        assertFalse(s.canHaveSubtasks(16))
+        assertNull(s.addSubtask(16, Task(0, 0, "Too deep", day = 0)))
+        assertTrue(s.children(16).isEmpty())
+    }
+
+    @Test
+    fun deeperTreesFromOldDataAreFlattened() {
+        val old = demoTasks().map { if (it.id == 16) it.copy(parentId = 15) else it }
+        val s = AppStore(MemoryPersistence(tasks = old))
+        assertEquals(2, s.task(16)!!.parentId)
+        assertTrue(s.tasks.all { t -> t.parentId == null || s.task(t.parentId)?.parentId == null })
     }
 
     @Test
     fun completeAndDeleteTrees() {
         val s = store()
-        s.completeTree(15)
-        assertTrue(s.task(15)!!.done && s.task(16)!!.done)
-        assertFalse(s.task(2)!!.done)
+        s.completeTree(2)
+        assertTrue(listOf(2, 14, 15, 16).all { s.task(it)!!.done })
 
-        s.deleteKeepingSubtasks(15)
-        assertNull(s.task(15))
-        assertEquals(2, s.task(16)!!.parentId) // moved up one level
+        s.deleteKeepingSubtasks(4)
+        assertNull(s.task(4))
+        assertNull(s.task(11)!!.parentId) // now top-level
 
         s.deleteTree(2)
         assertNull(s.task(2))
@@ -57,9 +67,9 @@ class SubtaskTest {
     @Test
     fun loopsInTheDataDontHang() {
         val s = store()
-        s.updateTask(s.task(2)!!.copy(parentId = 16)) // 2 → 15 → 16 → 2
-        assertEquals(setOf(14, 15, 16), s.descendants(2).map { it.id }.toSet())
-        assertTrue(s.ancestors(16).size <= 3)
+        s.updateTask(s.task(2)!!.copy(parentId = 16)) // 2 → 16 → 2
+        assertTrue(s.descendants(2).size <= 3)
+        assertTrue(s.ancestors(16).size <= 2)
     }
 
     @Test
@@ -72,7 +82,29 @@ class SubtaskTest {
         assertEquals("Part of “Finalize charity dinner menu”", step.reasons.first())
         assertTrue(step.score >= 55)
         // once all its subtasks are done, the parent comes back
-        s.completeTree(15); s.toggleTask(14)
+        listOf(14, 15, 16).forEach(s::toggleTask)
         assertTrue(rankAll(s.tasks).any { it.task.id == 2 })
     }
+}
+
+/** Persistence in memory, to start a store from given data. */
+class MemoryPersistence(
+    var tasks: List<Task>? = null,
+    var notes: List<Note>? = null,
+    var spaces: List<Space>? = null,
+    var projects: List<Project>? = null,
+) : Persistence {
+    private val settings = mutableMapOf<String, String>()
+    override fun loadTasks() = tasks
+    override fun loadNotes() = notes
+    override fun saveTasks(tasks: List<Task>) { this.tasks = tasks }
+    override fun saveNotes(notes: List<Note>) { this.notes = notes }
+    override fun getSetting(key: String) = settings[key]
+    override fun setSetting(key: String, value: String) { settings[key] = value }
+    override fun allSettings() = settings.toMap()
+    override fun clearSettings() = settings.clear()
+    override fun loadSpaces() = spaces
+    override fun saveSpaces(spaces: List<Space>) { this.spaces = spaces }
+    override fun loadProjects() = projects
+    override fun saveProjects(projects: List<Project>) { this.projects = projects }
 }

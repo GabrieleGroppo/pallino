@@ -1,6 +1,7 @@
 package com.gabriele.taskapp.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,13 +55,14 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Backup
 import com.gabriele.taskapp.data.Ink
+import com.gabriele.taskapp.data.Palettes
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.logic.notesZip
 import java.time.LocalDate
 
 /** A simple profile: name, a few numbers, the spaces, and the prototype's settings. */
 @Composable
-fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
+fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (Int) -> Unit = {}) {
     val focus = LocalFocusManager.current
     var first by remember { mutableStateOf(store.firstName) }
     var last by remember { mutableStateOf(store.lastName) }
@@ -122,18 +124,49 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
             Spaces.forEachIndexed { i, s ->
                 val tasks = store.tasks.count { it.space == i && !it.done }
                 val notes = store.notes.count { it.space == i }
+                val projects = store.projectsIn(i).size
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(s.bg, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(s.bg)
+                        .clickable(onClickLabel = "Open ${s.name} settings") { onOpenSpace(i) }
+                        .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Box(Modifier.size(14.dp).background(s.main, CircleShape))
-                    Text(s.name, color = s.dark, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Text("$tasks tasks · $notes notes", color = Ink.Muted, fontSize = 13.sp)
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(s.name, color = s.dark, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            Text("$tasks tasks · $notes notes" + if (projects > 0) " · $projects proj." else "", color = Ink.Muted, fontSize = 13.sp)
+                        }
+                        Text(
+                            s.prompt.ifBlank { "No prompt yet" },
+                            color = if (s.prompt.isBlank()) Ink.Faint else Ink.Muted, fontSize = 13.sp, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
                 }
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
+                    .clickable(role = Role.Button) {
+                        // the first colour no space uses yet
+                        val used = Spaces.map { it.palette }.toSet()
+                        val palette = Palettes.indices.firstOrNull { it !in used } ?: (Spaces.size % Palettes.size)
+                        onOpenSpace(store.addSpace("New space", palette))
+                    }
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(AppIcons.Plus, null, tint = Ink.Text, modifier = Modifier.size(18.dp))
+                Text("New space", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
 
             Spacer(Modifier.height(8.dp))
@@ -212,7 +245,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(Ink.Chip)
-                    .clickable(role = Role.Button) { exporter.saveZip("pallino-notes.zip", notesZip(store.notes, store.tasks)) }
+                    .clickable(role = Role.Button) { exporter.saveZip("pallino-notes.zip", notesZip(store.notes, store.tasks) { store.project(it)?.name }) }
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -248,11 +281,11 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
                 Icon(AppIcons.Undo, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Reset demo data", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("Puts back the sample tasks and notes", color = Ink.Muted, fontSize = 13.sp)
+                    Text("Puts back the sample spaces, projects, tasks and notes", color = Ink.Muted, fontSize = 13.sp)
                 }
             }
             Text(
-                "Pallino · prototype 0.9.1\nEverything is saved on this phone (SQLite). Pallino Cloud is simulated.",
+                "Pallino · prototype 0.10\nEverything is saved on this phone (SQLite). Pallino Cloud is simulated.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
@@ -263,7 +296,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Reset demo data?") },
-            text = { Text("Your tasks and notes are replaced with the sample ones.") },
+            text = { Text("Your spaces, projects, tasks and notes are replaced with the sample ones.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmReset = false
@@ -303,7 +336,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     pendingBackup = null
-                    store.replaceAll(b.tasks, b.notes, b.settings)
+                    store.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects)
                     first = store.firstName
                     last = store.lastName
                     toaster.show("Backup restored")

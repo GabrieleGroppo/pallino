@@ -13,7 +13,7 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 4), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 5), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -21,10 +21,17 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 id INTEGER PRIMARY KEY, pos INTEGER NOT NULL, space INTEGER NOT NULL, title TEXT NOT NULL,
                 descr TEXT NOT NULL, due INTEGER NOT NULL, time TEXT NOT NULL, deadline INTEGER,
                 prio INTEGER NOT NULL, tags TEXT NOT NULL, who TEXT NOT NULL, location TEXT NOT NULL, done INTEGER NOT NULL,
-                note_id TEXT, parent_id INTEGER)""",
+                note_id TEXT, parent_id INTEGER, project_id TEXT)""",
         )
         createNotes(db, "notes")
+        db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        createSpacesAndProjects(db)
+    }
+
+    private fun createSpacesAndProjects(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE spaces (pos INTEGER PRIMARY KEY, name TEXT NOT NULL, palette INTEGER NOT NULL, prompt TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE projects (id TEXT PRIMARY KEY, pos INTEGER NOT NULL, space INTEGER NOT NULL, name TEXT NOT NULL)")
     }
 
     private fun createNotes(db: SQLiteDatabase, name: String) {
@@ -73,6 +80,12 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
             // subtasks
             db.execSQL("ALTER TABLE tasks ADD COLUMN parent_id INTEGER")
         }
+        if (oldVersion < 5) {
+            // spaces you can create, each with its prompt; projects for tasks and notes
+            db.execSQL("ALTER TABLE tasks ADD COLUMN project_id TEXT")
+            db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
+            createSpacesAndProjects(db)
+        }
     }
 
     private fun today() = LocalDate.now().toEpochDay()
@@ -89,6 +102,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                     val deadlineCol = c.getColumnIndexOrThrow("deadline")
                     val noteCol = c.getColumnIndexOrThrow("note_id")
                     val parentCol = c.getColumnIndexOrThrow("parent_id")
+                    val projectCol = c.getColumnIndexOrThrow("project_id")
                     add(
                         Task(
                             id = c.getInt(c.getColumnIndexOrThrow("id")),
@@ -105,6 +119,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             done = c.getInt(c.getColumnIndexOrThrow("done")) == 1,
                             noteId = if (c.isNull(noteCol)) null else c.getString(noteCol),
                             parentId = if (c.isNull(parentCol)) null else c.getInt(parentCol),
+                            projectId = if (c.isNull(projectCol)) null else c.getString(projectCol),
                         ),
                     )
                 }
@@ -116,6 +131,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         if (!saved("notes")) return null
         return readableDatabase.rawQuery("SELECT * FROM notes ORDER BY pos", null).use { c ->
             buildList {
+                val projectCol = c.getColumnIndexOrThrow("project_id")
                 while (c.moveToNext()) {
                     add(
                         Note(
@@ -125,11 +141,48 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             body = c.getString(c.getColumnIndexOrThrow("body")),
                             pinned = c.getInt(c.getColumnIndexOrThrow("pinned")) == 1,
                             tags = c.getString(c.getColumnIndexOrThrow("tags")).split(',').filter { it.isNotBlank() },
+                            projectId = if (c.isNull(projectCol)) null else c.getString(projectCol),
                         ),
                     )
                 }
             }
         }
+    }
+
+    override fun loadSpaces(): List<Space>? {
+        if (!saved("spaces")) return null
+        return readableDatabase.rawQuery("SELECT name, palette, prompt FROM spaces ORDER BY pos", null).use { c ->
+            buildList { while (c.moveToNext()) add(Space(c.getString(0), c.getInt(1), c.getString(2))) }
+        }
+    }
+
+    override fun saveSpaces(spaces: List<Space>) {
+        rewrite("spaces", "spaces", spaces.mapIndexed { i, s ->
+            ContentValues().apply {
+                put("pos", i)
+                put("name", s.name)
+                put("palette", s.palette)
+                put("prompt", s.prompt)
+            }
+        })
+    }
+
+    override fun loadProjects(): List<Project>? {
+        if (!saved("projects")) return null
+        return readableDatabase.rawQuery("SELECT id, space, name FROM projects ORDER BY pos", null).use { c ->
+            buildList { while (c.moveToNext()) add(Project(c.getString(0), c.getInt(1), c.getString(2))) }
+        }
+    }
+
+    override fun saveProjects(projects: List<Project>) {
+        rewrite("projects", "projects", projects.mapIndexed { i, p ->
+            ContentValues().apply {
+                put("id", p.id)
+                put("pos", i)
+                put("space", p.space)
+                put("name", p.name)
+            }
+        })
     }
 
     override fun saveTasks(tasks: List<Task>) {
@@ -151,6 +204,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("done", if (t.done) 1 else 0)
                 if (t.noteId != null) put("note_id", t.noteId) else putNull("note_id")
                 if (t.parentId != null) put("parent_id", t.parentId) else putNull("parent_id")
+                if (t.projectId != null) put("project_id", t.projectId) else putNull("project_id")
             }
         })
     }
@@ -165,6 +219,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("body", n.body)
                 put("pinned", if (n.pinned) 1 else 0)
                 put("tags", n.tags.joinToString(","))
+                if (n.projectId != null) put("project_id", n.projectId) else putNull("project_id")
             }
         })
     }

@@ -146,5 +146,29 @@ class PersistenceTest {
         assertEquals(listOf("dinner"), note.tags)
         assertEquals(setOf(11, 12), s.tasksForNote(note.id).map { it.id }.toSet())
         assertNull(s.tasks.first { it.id == 13 }.noteId)
+        // and on to v5: the usual three spaces with no prompt, no projects yet
+        assertEquals(listOf("University", "Personal", "Rotaract"), Spaces.map { it.name })
+        assertTrue(Spaces.all { it.prompt.isEmpty() })
+        assertTrue(s.projects.isEmpty())
+        assertTrue(s.tasks.all { it.projectId == null })
+    }
+
+    @Test
+    fun spacesAndProjectsSurviveARestart() {
+        val a = AppStore(db())
+        val i = a.addSpace("Work", 3)
+        a.updateSpace(i, Spaces[i].copy(prompt = "Clients first. Admin can wait."))
+        val launch = a.addProject(i, "Launch")
+        val t = a.addTask(Task(0, i, "Write the press release", day = 1, projectId = launch.id))
+        val n = a.addNote(Note("", i, "Launch plan", "Dates", projectId = launch.id))
+
+        val b = AppStore(db())
+        assertEquals("Work", Spaces[i].name)
+        assertEquals(3, Spaces[i].palette)
+        assertEquals("Clients first. Admin can wait.", Spaces[i].prompt)
+        assertEquals(launch, b.project(launch.id))
+        assertEquals(launch.id, b.task(t.id)!!.projectId)
+        assertEquals(launch.id, b.note(n.id)!!.projectId)
+        assertEquals(PROJECT_DINNER, b.task(2)!!.projectId)
     }
 }

@@ -124,6 +124,8 @@ class CaptureState {
     var listening by mutableStateOf(false)
     var locked by mutableStateOf(false)
     var holding by mutableStateOf(false)
+    /** Project for what is being written; ignored if it isn't in the current space. */
+    var projectId by mutableStateOf<String?>(null)
 }
 
 private class Tile(
@@ -257,7 +259,9 @@ fun CaptureScreen(
 
     fun add() {
         if (!canAdd) return
-        if (isNote) store.addNote(buildNote(idx, title, body)) else store.addTask(parse.toTask(idx))
+        val project = store.project(state.projectId)?.takeIf { it.space == idx }?.id
+        if (isNote) store.addNote(buildNote(idx, title, body).copy(projectId = project)) else store.addTask(parse.toTask(idx).copy(projectId = project))
+        state.projectId = null
         state.text = TextFieldValue("")
         state.title = TextFieldValue("")
         state.body = TextFieldValue("")
@@ -333,8 +337,24 @@ fun CaptureScreen(
         }
     }
 
+    val projectsHere = store.projectsIn(idx)
+    val projectNow = projectsHere.firstOrNull { it.id == state.projectId }
+    val projectMenu = buildList {
+        add(MenuEntry.Header("Project in ${cur.name}"))
+        projectsHere.forEach { p ->
+            add(MenuEntry.Item(p.name, AppIcons.Folder, selected = projectNow?.id == p.id) { state.projectId = p.id })
+        }
+        if (projectNow != null) {
+            add(MenuEntry.Divider)
+            add(MenuEntry.Item("No project", AppIcons.Close) { state.projectId = null })
+        }
+    }
+
     // ---------- tiles ----------
     val noop = {}
+    // only when the space has projects
+    val projectTile = if (projectsHere.isEmpty()) null else
+        Tile(projectNow?.let { "Project: ${it.name}" } ?: "Project", AppIcons.Folder, projectNow != null, menu = projectMenu, onClick = noop)
     val previewTile = Tile("Preview", AppIcons.Eye, state.preview, big = true, sub = if (state.preview) "On" else "Off") { togglePreview() }
     val tiles: List<Tile> = when {
         meeting -> listOf(
@@ -345,8 +365,11 @@ fun CaptureScreen(
                 store.meetingMinutes = !store.meetingMinutes
             },
         )
-        // Notes: Markdown is typed directly, so the only control is the Preview switch.
-        isNote -> listOf(previewTile)
+        // Notes: Markdown is typed directly, so the controls are the Preview switch and the project.
+        isNote -> listOfNotNull(
+            previewTile,
+            projectTile?.let { Tile("Project", it.icon, it.set, big = true, sub = projectNow?.name ?: "None", menu = projectMenu, onClick = noop) },
+        )
         else -> listOf(
             Tile("Date", AppIcons.Cal, parse.dateSet, big = true, sub = if (parse.dateSet) parse.dateVal else "No date", menu = dateMenu, onClick = noop),
             Tile("Priority", AppIcons.Flag, parse.prio != null, big = true, sub = if (parse.prio != null) parse.prioVal else "None", menu = prioMenu, onClick = noop),
@@ -358,12 +381,13 @@ fun CaptureScreen(
                 onClick = if (parse.who != null) noop else ({ appendToken("@") })),
             Tile(if (parse.location != null) "Location: ${parse.locVal}" else "Location", AppIcons.Place, parse.location != null,
                 onClick = if (parse.location != null) noop else ({ appendToken("at ") })),
-        )
+        ) + listOfNotNull(projectTile)
     }
 
     // Variant A: one scrollable row above the keyboard (set items first for tasks).
+    val projectPill = projectTile?.let { Tile(projectNow?.name ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) }
     val pills: List<Tile> = if (isNote) {
-        listOf(Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() })
+        listOfNotNull(Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() }, projectPill)
     } else if (meeting) {
         emptyList()
     } else {
@@ -374,7 +398,7 @@ fun CaptureScreen(
             Tile(if (parse.tags.isNotEmpty()) parse.tagVal else "Tags", AppIcons.Tag, parse.tags.isNotEmpty(), onClick = tiles[3].onClick),
             Tile(if (parse.who != null) parse.whoVal else "Assign", AppIcons.User, parse.who != null, onClick = tiles[4].onClick),
             Tile(if (parse.location != null) parse.locVal else "Location", AppIcons.Place, parse.location != null, onClick = tiles[5].onClick),
-        )
+        ) + listOfNotNull(projectPill)
         raw.filter { it.set } + raw.filter { !it.set }
     }
 
@@ -947,16 +971,17 @@ private fun BigTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) =
 }
 
 @Composable
-private fun SmallTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) {
+private fun SmallTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) = WithMenu(t, modifier) { tap ->
     val (bg, fg) = tileColors(t.set, cur, onColor)
     val shape = RoundedCornerShape(if (onColor) 16.dp else 18.dp)
     val tileBg by animateColorAsState(bg, label = "tile")
     Box(
-        modifier
+        Modifier
+            .fillMaxWidth()
             .height(if (onColor) 44.dp else 52.dp)
             .clip(shape)
             .background(tileBg)
-            .clickable(role = Role.Button, onClick = t.onClick)
+            .clickable(role = Role.Button, onClick = tap)
             .semantics { contentDescription = t.label },
         contentAlignment = Alignment.Center,
     ) {

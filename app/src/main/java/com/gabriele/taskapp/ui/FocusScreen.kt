@@ -90,12 +90,12 @@ fun FocusScreen(
     }
 }
 
-private fun todayQueue(tasks: List<Task>) = rankAll(tasks).filter { it.task.day <= 0 }
+private fun todayQueue(store: AppStore) = rankAll(store.tasks, store.focusContext()).filter { it.task.day <= 0 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit, onOpenMeeting: (String) -> Unit) {
-    val ranked = rankAll(store.tasks)
+    val ranked = rankAll(store.tasks, store.focusContext())
     val today = ranked.count { it.task.day <= 0 }
 
     Column(Modifier.fillMaxSize().background(Ink.Neutral)) {
@@ -209,7 +209,7 @@ private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> 
                 }
             }
             Text(
-                "Prototype: the ranking weighs priority, due dates, deadlines and who the task is assigned to.",
+                "Prototype: the ranking weighs priority, due dates, deadlines, who the task is assigned to and each space's prompt (Profile → a space).",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 24.dp),
             )
@@ -283,7 +283,7 @@ private class Undo(val decision: Decision, val before: Task, val removedAt: Int)
 @Composable
 private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
     // Fixed when the review starts, so the order doesn't reshuffle under the user's thumb.
-    val queue = remember { todayQueue(store.tasks).map { it.task.id } }
+    val queue = remember { todayQueue(store).map { it.task.id } }
     var index by remember { mutableIntStateOf(0) }
     val history = remember { mutableStateListOf<Undo>() }
     var busy by remember { mutableStateOf(false) }
@@ -368,7 +368,7 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
                 // the next card waits underneath
                 if (next != null) {
                     TaskCard(
-                        next, rank(next), index + 2, queue.size,
+                        next, rank(next, store.focusContext()), index + 2, queue.size,
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer {
@@ -381,7 +381,7 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
                     )
                 }
                 TaskCard(
-                    current, rank(current), index + 1, queue.size,
+                    current, rank(current, store.focusContext()), index + 1, queue.size,
                     Modifier
                         .fillMaxSize()
                         .padding(bottom = 16.dp)
