@@ -181,6 +181,15 @@ class PersistenceTest {
     }
 
     @Test
+    fun spacesSavedWithTheSameNameAreNumberedAtLaunch() {
+        AppStore(db())
+        db().saveSpaces(listOf(Space("University", 0), Space("Personal", 1), Space("university", 2)))
+        AppStore(db())
+        assertEquals(listOf("University", "Personal", "university 2"), Spaces.map { it.name })
+        assertEquals(listOf("University", "Personal", "university 2"), db().loadSpaces()!!.map { it.name }) // and saved
+    }
+
+    @Test
     fun knownLocationsSurviveARestart() {
         val a = AppStore(db())
         assertEquals(demoPlaces().map { it.name }, a.placeNames)

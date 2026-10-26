@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,11 +41,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +66,7 @@ import com.gabriele.taskapp.logic.spaceGuide
 
 /**
  * One space's settings: name, colour, the prompt that tells the AI what matters here, and its projects.
- * Everything is saved as it is changed.
+ * Everything is saved as it is changed; the name when you finish editing it, and only if no other space has it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -79,9 +83,23 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
     var renaming by remember { mutableStateOf<Project?>(null) }
     var removing by remember { mutableStateOf<Project?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var deleted by remember { mutableStateOf(false) }
     val projects = store.projectsIn(index)
     val tasks = store.tasks.count { it.space == index && !it.done }
     val notes = store.notes.count { it.space == index }
+    val nameTaken = store.spaceNameTaken(name, except = index)
+
+    // The name is saved when editing ends (Done, leaving the field or the page), not letter by letter: on the way
+    // to "Personal" the space would otherwise be left called "Persona". A name in use goes back to the saved one.
+    fun saveName() {
+        val saved = Spaces.getOrNull(index)?.name ?: return
+        if (deleted || name == saved) return
+        if (!store.updateSpace(index, Spaces[index].copy(name = name)) && name.isNotBlank()) {
+            toaster.show("“${name.trim()}” is already a space")
+        }
+        name = Spaces[index].name
+    }
+    DisposableEffect(index) { onDispose { saveName() } }
 
     fun addProject() {
         val n = newProject.trim()
@@ -104,16 +122,16 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
             RoundIconButton(AppIcons.Back, "Back", onBack)
             BasicTextField(
                 value = name,
-                onValueChange = {
-                    name = it
-                    store.updateSpace(index, space.copy(name = it))
-                },
+                onValueChange = { name = it },
                 singleLine = true,
                 textStyle = TextStyle(color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
                 cursorBrush = SolidColor(Color.White),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Space name" },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { if (!it.isFocused) saveName() }
+                    .semantics { contentDescription = "Space name" },
                 decorationBox = { inner ->
                     Box {
                         if (name.isEmpty()) Text("Space name", color = Color.White.copy(alpha = 0.6f), fontSize = 36.sp, fontWeight = FontWeight.Bold)
@@ -121,10 +139,18 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                     }
                 },
             )
-            Text(
-                "$tasks open tasks · $notes " + (if (notes == 1) "note" else "notes") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
-                color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
-            )
+            if (nameTaken) {
+                Text(
+                    "“${name.trim()}” is already a space: pick another name",
+                    color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            } else {
+                Text(
+                    "$tasks open tasks · $notes " + (if (notes == 1) "note" else "notes") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
+                    color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
+                )
+            }
         }
 
         Column(
@@ -334,6 +360,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
             confirmDelete = false
             val gone = space.name
             if (store.deleteSpace(index, target)) {
+                deleted = true
                 toaster.show(if (target == null || empty) "$gone deleted" else "$gone deleted, everything moved to ${Spaces[if (target > index) target - 1 else target].name}")
                 onBack()
             }

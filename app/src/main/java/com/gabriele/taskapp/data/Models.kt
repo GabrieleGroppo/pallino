@@ -46,6 +46,16 @@ data class Space(val name: String, val palette: Int = 0, val prompt: String = ""
     val dark get() = tones.dark
 }
 
+/** Two space names are the same one when they differ only in case or in the spaces around them. */
+fun sameSpaceName(a: String, b: String) = a.trim().equals(b.trim(), ignoreCase = true)
+
+/** [name] if none of [taken] is the same name, else "[name] 2", "[name] 3"… whichever is free first. */
+fun freeSpaceName(name: String, taken: List<String>): String {
+    val base = name.trim()
+    if (taken.none { sameSpaceName(it, base) }) return base
+    return generateSequence(2) { it + 1 }.map { "$base $it" }.first { n -> taken.none { sameSpaceName(it, n) } }
+}
+
 fun defaultSpaces() = listOf(Space("University", 0), Space("Personal", 1), Space("Rotaract", 2))
 
 fun demoSpaces() = listOf(
@@ -352,7 +362,8 @@ class AppStore(private val persistence: Persistence? = null) {
         if (savedNotes == null) saveNotes()
         val savedSpaces = persistence?.loadSpaces()
         setSpaces(savedSpaces ?: if (startedFromDemo) demoSpaces() else defaultSpaces())
-        if (savedSpaces == null) saveSpaces()
+        // also when a duplicate name was numbered, or a missing space added
+        if (savedSpaces != Spaces.toList()) saveSpaces()
         val savedProjects = persistence?.loadProjects()
         projects.addAll(savedProjects ?: if (startedFromDemo) demoProjects() else emptyList())
         if (savedProjects == null) saveProjects()
@@ -364,11 +375,15 @@ class AppStore(private val persistence: Persistence? = null) {
         nextId = maxOf(100, (tasks.maxOfOrNull { it.id } ?: 0) + 1)
     }
 
-    /** Puts [list] in [Spaces], with enough spaces for every task and note to have one. */
+    /**
+     * Puts [list] in [Spaces], with enough spaces for every task and note to have one. Names are made unique:
+     * data from before 0.14 (or an old backup) can have two spaces with the same name, and the second gets a number.
+     */
     private fun setSpaces(list: List<Space>) {
-        val all = list.toMutableList()
+        val all = mutableListOf<Space>()
+        list.forEach { s -> all += s.copy(name = freeSpaceName(s.name.ifBlank { "Space ${all.size + 1}" }, all.map { it.name })) }
         val needed = maxOf(tasks.maxOfOrNull { it.space } ?: 0, notes.maxOfOrNull { it.space } ?: 0, projects.maxOfOrNull { it.space } ?: 0) + 1
-        while (all.size < maxOf(needed, 1)) all += Space("Space ${all.size + 1}", all.size % Palettes.size)
+        while (all.size < maxOf(needed, 1)) all += Space(freeSpaceName("Space ${all.size + 1}", all.map { it.name }), all.size % Palettes.size)
         Spaces.clear()
         Spaces.addAll(all)
     }
@@ -568,17 +583,28 @@ class AppStore(private val persistence: Persistence? = null) {
 
     // ---------------------------------------------------------------- spaces and projects
 
-    /** Adds a space at the end and returns its index. */
+    /** Whether a space other than [except] is already called [name] (ignoring case and the spaces around it). */
+    fun spaceNameTaken(name: String, except: Int? = null): Boolean =
+        Spaces.withIndex().any { (i, s) -> i != except && sameSpaceName(s.name, name) }
+
+    /** Adds a space at the end and returns its index. A name already in use gets a number: "New space 2". */
     fun addSpace(name: String, palette: Int): Int {
-        Spaces.add(Space(name.trim(), palette))
+        Spaces.add(Space(freeSpaceName(name, Spaces.map { it.name }), palette))
         saveSpaces()
         return Spaces.lastIndex
     }
 
-    fun updateSpace(index: Int, space: Space) {
-        if (index !in Spaces.indices) return
-        Spaces[index] = space.copy(name = space.name.trim().ifEmpty { Spaces[index].name })
+    /**
+     * Saves a change to a space. Its name must be free: an empty name, or one another space already has, is not
+     * taken (the old name stays) and the result is false.
+     */
+    fun updateSpace(index: Int, space: Space): Boolean {
+        if (index !in Spaces.indices) return false
+        val name = space.name.trim()
+        val ok = name.isNotEmpty() && !spaceNameTaken(name, except = index)
+        Spaces[index] = space.copy(name = if (ok) name else Spaces[index].name)
         saveSpaces()
+        return ok
     }
 
     /**

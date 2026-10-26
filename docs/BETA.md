@@ -62,7 +62,7 @@ menu vanno provati sul dispositivo.
 
 | # | Bug | Dove | Note |
 |---|-----|------|------|
-| B1 | Si possono dare a due spazi lo stesso nome (anche con maiuscole diverse). | Pagina dello spazio (nome), *New space* nel Profilo | `AppStore.updateSpace` / `addSpace` non controllano i duplicati. Con due nomi uguali la ricerca ("Rotaract tasks") e i selettori diventano ambigui. Rimedio previsto: rifiutare il nome già usato (confronto senza maiuscole e spazi ai lati) con un avviso, e dare a *New space* un nome libero ("New space 2"). |
+| B1 | Si possono dare a due spazi lo stesso nome (anche con maiuscole diverse). | Pagina dello spazio (nome), *New space* nel Profilo | **Risolto.** Un nome già usato (confronto senza maiuscole e spazi ai lati) viene rifiutato: la pagina dello spazio lo dice mentre si scrive e, a fine modifica, torna al nome salvato con un avviso. Il nome si salva a fine modifica, non a ogni lettera (prima, scrivendo "Personal" restava salvato "Persona"). *New space* prende un nome libero ("New space 2"); spazi con lo stesso nome già nel database o in un backup vengono numerati all'apertura. |
 
 ## Giro di controllo (0.13)
 

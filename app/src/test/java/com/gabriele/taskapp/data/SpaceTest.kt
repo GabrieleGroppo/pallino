@@ -103,6 +103,35 @@ class SpaceTest {
     }
 
     @Test
+    fun twoSpacesCantShareAName() {
+        val s = AppStore()
+        assertTrue(s.spaceNameTaken(" personal ")) // case and spaces around don't count
+        assertFalse(s.spaceNameTaken("Personal", except = 1)) // its own name
+        // B1: renaming to a name in use is refused and the old name stays
+        assertFalse(s.updateSpace(0, Spaces[0].copy(name = "PERSONAL", prompt = "New prompt")))
+        assertEquals("University", Spaces[0].name)
+        assertEquals("New prompt", Spaces[0].prompt) // the rest of the change is kept
+        assertFalse(s.updateSpace(0, Spaces[0].copy(name = "  ")))
+        assertEquals("University", Spaces[0].name)
+        // only the case of its own name changes, or a free name: fine
+        assertTrue(s.updateSpace(0, Spaces[0].copy(name = "university ")))
+        assertEquals("university", Spaces[0].name)
+        assertTrue(s.updateSpace(0, Spaces[0].copy(name = "Uni")))
+        // New space, twice: the second gets a number
+        assertEquals("New space", Spaces[s.addSpace("New space", 3)].name)
+        assertEquals("New space 2", Spaces[s.addSpace("New space", 4)].name)
+        assertEquals("Personal 2", Spaces[s.addSpace("Personal", 5)].name)
+    }
+
+    @Test
+    fun aBackupWithTwoSpacesOfTheSameNameIsNumbered() {
+        val s = AppStore()
+        s.replaceAll(demoTasks(), demoNotes(), emptyMap(), listOf(Space("Work", 0), Space("work ", 1), Space("Work", 2)))
+        assertEquals(listOf("Work", "work 2", "Work 3"), Spaces.map { it.name })
+        assertEquals("Name", freeSpaceName(" Name ", listOf("Other")))
+    }
+
+    @Test
     fun thePromptSaysWhatComesFirstAndWhatCanWait() {
         val g = spaceGuide("The thesis comes first. Exams matter in the weeks before them. Reading groups can wait.")
         assertEquals(listOf("thesis", "exams"), g.focus.values.toList())
