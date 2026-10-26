@@ -58,6 +58,12 @@ menu vanno provati sul dispositivo.
 - UUID per le task, `updatedAt`/`deletedAt`, outbox: le basi per la sync.
 - Export giornaliero su Google Drive.
 
+## Bug segnalati
+
+| # | Bug | Dove | Note |
+|---|-----|------|------|
+| B1 | Si possono dare a due spazi lo stesso nome (anche con maiuscole diverse). | Pagina dello spazio (nome), *New space* nel Profilo | `AppStore.updateSpace` / `addSpace` non controllano i duplicati. Con due nomi uguali la ricerca ("Rotaract tasks") e i selettori diventano ambigui. Rimedio previsto: rifiutare il nome già usato (confronto senza maiuscole e spazi ai lati) con un avviso, e dare a *New space* un nome libero ("New space 2"). |
+
 ## Giro di controllo (0.13)
 
 Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 avvisi), test.
