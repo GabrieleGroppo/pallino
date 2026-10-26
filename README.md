@@ -2,31 +2,35 @@
 
 A good looking task app.
 
-## Prototipo Android (Kotlin + Jetpack Compose)
+## Beta offline per Android (Kotlin + Jetpack Compose)
 
-Prototipo nativo del design "Task app – Capture & Tasks". Nessun backend: i dati sono salvati
-in un database SQLite locale sul telefono e restano anche chiudendo l'app.
+App nativa nata dal design "Task app – Capture & Tasks", ora in **beta offline**: nessun backend e
+nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa manca per la beta è in
+[docs/BETA.md](docs/BETA.md).
 
 ### Cosa funziona
 
 **Capture**
 - Campo task con riconoscimento del linguaggio naturale (in inglese, come nel design):
-  `tomorrow 5pm`, `by friday`, `p1`…`p4`, `#tag`, `@nome`, `at luogo`.
-  I chip sotto il campo e i tile si accendono man mano che scrivi.
+  `tomorrow 5pm`, `by friday`, `!!!` / `!!` / `!` (urgente / alta / media, da soli), `#tag`,
+  `&progetto`, `@nome`, `at luogo`. I chip sotto il campo e i tile si accendono man mano che scrivi.
+- Scrivendo `&` la barra sopra la tastiera suggerisce i progetti dello spazio (o "New …"); un `&nome`
+  che non esiste ancora crea il progetto al salvataggio. Vale anche nelle note.
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
 - **Date** e **Priority** aprono un menu: Today / Tomorrow / This weekend / Next week /
-  Pick a date… (calendario), orari rapidi, P1–P4, e la rimozione. Il testo della task si aggiorna.
-- Doppio tap per passare da task a nota; anche i pulsanti Task / Note.
-- Swipe verticale per cambiare spazio (University / Personal / Rotaract), il colore cambia.
+  Pick a date… (calendario), orari rapidi, `!!!`…`!`, e la rimozione. Il testo della task si aggiorna.
+- Task / Note si sceglie con i pulsanti in alto (niente più doppio tap).
+- Swipe verticale per cambiare spazio, oppure tap o trascinamento sui pallini a destra, con una
+  vibrazione a ogni cambio.
 - Swipe verso destra (o tap sulla barra di ricerca) per aprire Search.
 - Note in Markdown, scritte direttamente: `# titolo`, `- elenco`, `1. elenco`, `- [ ] to-do`, `> citazione`,
   `**grassetto**`, `_corsivo_`, `==evidenziato==`, e `#tag` ovunque nel testo (filtrabili in Notes). Con Invio su un elemento di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
   L'unico controllo è **Preview** (to-do spuntabili).
-- Barra sopra la tastiera per i task, in due varianti (A: riga scorrevole, B: tile in alto +
-  suggerimenti). Si cambia dal pulsante **G** → Prototype settings.
+- Quick toggles: tile sotto il campo e una riga sopra la tastiera. I menu aperti dalla riga non
+  chiudono la tastiera. Si possono spegnere dal Profilo (sotto la task, sotto la nota, sopra la tastiera).
 
-**Riunione** (richiede Pallino Cloud, simulato): il telefono fa solo la trascrizione (Whisper, simulata);
+**Riunione** (Labs, fuori dalla beta: richiede Pallino Cloud, simulato e spento di default): il telefono fa solo la trascrizione (Whisper, simulata);
 a fine riunione il testo va all'AI remota che, in modo asincrono, estrae task e verbale (il verbale
 non ripete le task: stanno nella loro sezione). Quando sono
 pronti compare una scheda in **Focus** per rivederli e salvarli: il verbale diventa una nota e le
@@ -40,9 +44,9 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 (o i tre pulsanti), con Annulla per l'ultima scelta.
 
 **Subtask** (due livelli: task e subtask, una subtask non ha subtask): nella lista Tasks stanno rientrate
-sotto il genitore, che mostra "2/3" e si può chiudere. Nella pagina della task: il genitore in alto, la
-sezione *Subtasks* con *Add subtask* (capisce "tomorrow p1") e l'avviso quando sono tutte fatte. Ereditano
-i tag; spazio e progetto partono da quelli del genitore. Alberi più profondi delle versioni precedenti
+sotto il genitore, che mostra "2/3" e si può chiudere. Le subtask si fanno **per associazione**: si scrive
+la task come sempre, poi nella sua pagina *Make it a subtask of…* (o, dal genitore, *Attach a task as
+subtask*). *Parent task* mostra il genitore con *Change* e *Remove*. Una subtask prende i tag del genitore. Alberi più profondi delle versioni precedenti
 vengono appiattiti sotto la task principale. Completare un genitore con subtask aperte chiede se completarle
 tutte; eliminarlo chiede se eliminarle o tenerle un livello sopra. Focus propone le subtask al posto
 del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventano subtask.
@@ -50,7 +54,7 @@ del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventa
 **Note ↔ task** (collegamento a senso unico): ogni nota ha un UUID e una task può appartenere a una
 nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
 Dalla nota: **Extract tasks** propone le task dalle to-do aperte e dalle righe con una data o una
-priorità ("call Luca tomorrow p1"), da scegliere prima di crearle; il pulsante **N tasks** apre Tasks
+priorità ("call Luca tomorrow !!!"), da scegliere prima di crearle; il pulsante **N tasks** apre Tasks
 filtrata su quella nota. Le to-do della nota restano testo: non si sincronizzano con le task.
 
 **Note simili e unione**: nella pagina della nota, *Similar notes* elenca le note dello stesso spazio
@@ -81,7 +85,8 @@ Tasks: Finalize charity dinner menu
 modificare (Edit ↔ Preview), fissare ed eliminare.
 
 **Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space*. Per ogni spazio:
-nome, colore (8 palette), **prompt** e progetti. Uno spazio vuoto si può eliminare.
+nome, colore (8 palette), **prompt** e progetti. Eliminando uno spazio si sceglie se spostarne task, note e
+progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
 
 **Prompt dello spazio**: si scrive cosa conta e cosa può aspettare ("The thesis comes first. Reading
 groups can wait."). La schermata mostra cosa ha capito Pallino (parole "first" e "can wait") e le prime
@@ -104,14 +109,14 @@ L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
 nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristinare un backup.
 
 **Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
-spazio, interruttori per nascondere i tile di task e note, scelta della barra A/B e **Reset demo data** per rimettere i dati d'esempio prima di una demo.
+spazio, interruttori per i quick toggles, **Labs** (Pallino Cloud simulato) e **Load sample data**.
 Sezione **Data**:
 - *Export all notes*: zip di file Markdown;
 - *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;
 - *Import*: un backup `.json` sostituisce tutto (dopo conferma); un `.md` o uno zip di note vengono aggiunti allo spazio corrente;
 - *Erase all data*: cancella task, note e preferenze e riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, cloud, tile, barra, opzioni del meeting) sono salvate nel database.
+Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting) sono salvate nel database.
 
 **Voce (simulata)**: tieni premuto il microfono e rilascia, oppure scorri in su per
 bloccarlo, o tocca una volta per la modalità mani libere. Viene inserita una frase di esempio.

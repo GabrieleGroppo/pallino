@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -60,7 +59,7 @@ import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.logic.notesZip
 import java.time.LocalDate
 
-/** A simple profile: name, a few numbers, the spaces, and the prototype's settings. */
+/** The profile: name, a few numbers, the spaces, the settings and the data on this phone. */
 @Composable
 fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (Int) -> Unit = {}) {
     val focus = LocalFocusManager.current
@@ -170,59 +169,18 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             }
 
             Spacer(Modifier.height(8.dp))
-            Section("Pallino Cloud")
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Ink.Chip)
-                    .toggleable(value = store.cloudConnected, role = Role.Switch) { store.cloudConnected = it }
-                    .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Connected (demo)", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        "Meetings send their transcript to the remote AI for tasks and minutes. Off: the app stays fully offline and Meeting is hidden.",
-                        color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp,
-                    )
-                }
-                Switch(
-                    checked = store.cloudConnected,
-                    onCheckedChange = null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = Ink.Neutral, checkedThumbColor = Color.White),
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-            Section("Add screen")
+            Section("Quick toggles on Add")
             SettingSwitch(
-                "Tiles under the task",
-                "Date, Priority, Project, Preview, Deadline, Tags… Typing the shortcuts still works when off.",
+                "Under the task",
+                "Date, Priority, Project, Preview, Deadline, Tags… Typing still works when off: tomorrow 5pm, !!!, #tag, &project.",
                 store.showTaskTiles,
             ) { store.showTaskTiles = it }
-            SettingSwitch("Tiles under the note", "Preview and Project. Both stay in the bar above the keyboard.", store.showNoteTiles) { store.showNoteTiles = it }
-
-            Spacer(Modifier.height(8.dp))
-            Section("Toolbar while typing a task")
-            Row(Modifier.fillMaxWidth().background(Ink.Chip, RoundedCornerShape(16.dp)).padding(4.dp)) {
-                listOf(false to "A · scrolling row", true to "B · tiles on top").forEach { (top, label) ->
-                    val on = store.toolbarTop == top
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (on) Color.White else Color.Transparent)
-                            .clickable(role = Role.RadioButton) { store.toolbarTop = top }
-                            .semantics { contentDescription = if (on) "$label, selected" else label },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(label, color = Ink.Text, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
-                    }
-                }
-            }
+            SettingSwitch("Under the note", "Preview and Project.", store.showNoteTiles) { store.showNoteTiles = it }
+            SettingSwitch(
+                "Above the keyboard",
+                "The same toggles in one row while you type. Project suggestions for & show up anyway.",
+                store.showKeyboardBar,
+            ) { store.showKeyboardBar = it }
 
             Spacer(Modifier.height(8.dp))
             Section("Data")
@@ -253,7 +211,15 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             }
 
             Spacer(Modifier.height(8.dp))
-            Section("Demo")
+            Section("Labs")
+            SettingSwitch(
+                "Pallino Cloud (simulated)",
+                "Not part of the offline beta. Turns on Meeting on Add, with a recorded sample instead of real transcription and AI.",
+                store.cloudConnected,
+            ) { store.cloudConnected = it }
+
+            Spacer(Modifier.height(8.dp))
+            Section("Sample data")
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -266,12 +232,12 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             ) {
                 Icon(AppIcons.Undo, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Reset demo data", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("Puts back the sample spaces, projects, tasks and notes", color = Ink.Muted, fontSize = 13.sp)
+                    Text("Load sample data", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("Replaces your spaces, projects, tasks and notes with sample ones", color = Ink.Muted, fontSize = 13.sp)
                 }
             }
             Text(
-                "Pallino · prototype 0.11\nEverything is saved on this phone (SQLite). Pallino Cloud is simulated.",
+                "Pallino · beta 0.12 · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
@@ -281,13 +247,13 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("Reset demo data?") },
+            title = { Text("Load sample data?") },
             text = { Text("Your spaces, projects, tasks and notes are replaced with the sample ones.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmReset = false
                     store.resetDemo()
-                    toaster.show("Demo data restored")
+                    toaster.show("Sample data loaded")
                 }) { Text("Reset") }
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },

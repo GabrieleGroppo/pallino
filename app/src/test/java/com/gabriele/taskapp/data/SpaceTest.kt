@@ -36,9 +36,37 @@ class SpaceTest {
     }
 
     @Test
+    fun deletingASpaceMovesOrDeletesWhatIsInIt() {
+        val s = AppStore()
+        val personal = s.tasks.filter { it.space == 1 }.map { it.id }
+        assertTrue(s.deleteSpace(1, moveTo = 2)) // Personal → Rotaract
+        assertEquals(listOf("University", "Rotaract"), Spaces.map { it.name })
+        assertTrue(personal.all { s.task(it)!!.space == 1 }) // Rotaract is now at 1
+        assertEquals(1, s.project(PROJECT_PAPERWORK)!!.space)
+
+        val t = AppStore()
+        val gone = t.tasks.filter { it.space == 2 }.map { it.id }
+        assertTrue(t.deleteSpace(2))
+        assertTrue(gone.none { t.task(it) != null })
+        assertTrue(t.notes.none { it.space == 2 })
+        assertNull(t.project(PROJECT_DINNER))
+        assertFalse(AppStore().also { a -> while (Spaces.size > 1) a.deleteSpace(0) }.deleteSpace(0)) // one is always left
+    }
+
+    @Test
+    fun notesTakeTheirProjectFromAmpersand() {
+        val s = AppStore()
+        val n = s.addNote(Note("", 0, "Reading list &thesis", "Papers to read\n&new-one"))
+        assertEquals(PROJECT_THESIS, n.projectId) // the first & wins
+        assertEquals("Reading list", n.title)
+        assertFalse("&" in n.body)
+        val m = s.addNote(Note("", 0, "Lab", "Plan &Lab-work"))
+        assertEquals("Lab work", s.project(m.projectId)!!.name)
+    }
+
+    @Test
     fun onlyEmptySpacesCanBeDeletedAndTheRestMoveDown() {
         val s = AppStore()
-        assertFalse(s.deleteSpace(1)) // Personal has tasks
         val work = s.addSpace("Work", 3)
         val hobby = s.addSpace("Hobby", 4)
         s.addProject(work, "Clients")
@@ -46,7 +74,7 @@ class SpaceTest {
         val t = s.addTask(Task(0, hobby, "Restring the guitar", day = 2, projectId = guitar.id))
         s.space = hobby
 
-        assertTrue(s.deleteSpace(work))
+        assertTrue(s.deleteSpace(work)) // empty but for a project
         assertEquals(listOf("University", "Personal", "Rotaract", "Hobby"), Spaces.map { it.name })
         assertEquals(3, s.task(t.id)!!.space)
         assertEquals(3, s.project(guitar.id)!!.space)

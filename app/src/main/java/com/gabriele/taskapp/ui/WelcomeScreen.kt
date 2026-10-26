@@ -50,7 +50,7 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
     val exporter = rememberExporter(toaster)
     var first by remember { mutableStateOf(store.legacyName.orEmpty()) }
     var last by remember { mutableStateOf("") }
-    var demo by remember { mutableStateOf(true) }
+    var demo by remember { mutableStateOf(false) }
     val brand = Spaces[0]
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = Color.White, unfocusedTextColor = Color.White,
@@ -139,6 +139,6 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
             Text("Restore a backup", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
         }
-        Text("Prototype · nothing leaves the phone unless you export it.", color = Ink.NeutralContainer.copy(alpha = 0.8f), fontSize = 12.sp)
+        Text("Offline beta · nothing leaves the phone unless you export it.", color = Ink.NeutralContainer.copy(alpha = 0.8f), fontSize = 12.sp)
     }
 }

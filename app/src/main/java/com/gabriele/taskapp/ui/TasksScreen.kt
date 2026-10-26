@@ -64,6 +64,7 @@ import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.dayLabel
+import com.gabriele.taskapp.logic.prioMarks
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -275,7 +276,7 @@ fun TasksScreen(
                     Text("Priority", color = Ink.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(8.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Any" to 0, "P1" to 1, "P2" to 2, "P3" to 3).forEach { (n, v) ->
+                        listOf("Any" to 0, "!!! Urgent" to 1, "!! High" to 2, "! Medium" to 3).forEach { (n, v) ->
                             val on = prio == v
                             Box(
                                 Modifier
@@ -431,7 +432,7 @@ private fun TaskRow(
                         if (t.prio < 4) Meta {
                             val col = if (t.prio == 1) Ink.Text else Ink.Muted
                             Icon(AppIcons.FlagFilled, null, tint = col, modifier = Modifier.size(14.dp))
-                            Text("P${t.prio}", color = col, fontSize = 13.sp, fontWeight = if (t.prio == 1) FontWeight.Bold else FontWeight.Medium)
+                            Text(prioMarks(t.prio), color = col, fontSize = 13.sp, fontWeight = if (t.prio == 1) FontWeight.Bold else FontWeight.Medium)
                         }
                         if (t.location.isNotEmpty()) Meta {
                             Icon(AppIcons.Place, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))

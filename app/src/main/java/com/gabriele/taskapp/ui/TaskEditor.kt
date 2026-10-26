@@ -60,6 +60,7 @@ import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.Project
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.logic.TaskParse
+import com.gabriele.taskapp.logic.prioLabel
 import com.gabriele.taskapp.logic.dayOffset
 import com.gabriele.taskapp.logic.formatTime
 import java.time.Instant
@@ -188,7 +189,7 @@ fun TaskEditor(task: Task, projects: List<Project>, onSave: (Task) -> Unit, onCa
 
             Field("Priority") {
                 (1..4).forEach { p ->
-                    Choice(if (p == 4) "None" else "P$p · ${TaskParse.PRIO_NAMES[p]}", prio == p, c.main, icon = if (p < 4) AppIcons.FlagFilled else null) { prio = p }
+                    Choice(if (p == 4) "None" else prioLabel(p), prio == p, c.main, icon = if (p < 4) AppIcons.FlagFilled else null) { prio = p }
                 }
             }
 

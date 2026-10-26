@@ -7,7 +7,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.gabriele.taskapp.logic.FocusContext
+import com.gabriele.taskapp.logic.noteProjectToken
 import com.gabriele.taskapp.logic.noteTags
+import com.gabriele.taskapp.logic.projectKey
+import com.gabriele.taskapp.logic.projectNameFrom
+import com.gabriele.taskapp.logic.stripProjects
 import com.gabriele.taskapp.logic.spaceGuide
 import com.gabriele.taskapp.logic.stripTags
 import com.gabriele.taskapp.logic.toggleTodoLine
@@ -227,12 +231,12 @@ class AppStore(private val persistence: Persistence? = null) {
     val meetingJobs = mutableStateListOf<MeetingJob>()
 
     private var spaceState by mutableIntStateOf(0)
-    private var toolbarTopState by mutableStateOf(false)
+    private var keyboardBarState by mutableStateOf(true)
     private var firstNameState by mutableStateOf("")
     private var lastNameState by mutableStateOf("")
     private var showTaskTilesState by mutableStateOf(true)
     private var showNoteTilesState by mutableStateOf(true)
-    private var cloudState by mutableStateOf(true)
+    private var cloudState by mutableStateOf(false)
     private var meetingTasksState by mutableStateOf(true)
     private var meetingMinutesState by mutableStateOf(true)
 
@@ -245,11 +249,12 @@ class AppStore(private val persistence: Persistence? = null) {
         }
 
     /** Keyboard toolbar variant for tasks: A = one scrollable row, B = tiles on top. */
-    var toolbarTop: Boolean
-        get() = toolbarTopState
+    /** The quick toggles in the bar above the keyboard on Add. */
+    var showKeyboardBar: Boolean
+        get() = keyboardBarState
         set(v) {
-            toolbarTopState = v
-            persistence?.setSetting("toolbarTop", v.toString())
+            keyboardBarState = v
+            persistence?.setSetting("keyboardBar", v.toString())
         }
 
     /** The Date / Priority / Deadline… tiles under the task field on Add. */
@@ -375,12 +380,13 @@ class AppStore(private val persistence: Persistence? = null) {
     /** Reads every preference from the database (defaults where none is saved). */
     private fun loadSettings(get: (String) -> String? = { persistence?.getSetting(it) }) {
         spaceState = get("space")?.toIntOrNull()?.takeIf { it in Spaces.indices } ?: 0
-        toolbarTopState = get("toolbarTop") == "true"
+        keyboardBarState = get("keyboardBar") != "false"
         firstNameState = get("user_first").orEmpty()
         lastNameState = get("user_last").orEmpty()
         showTaskTilesState = get("taskTiles") != "false"
         showNoteTilesState = get("noteTiles") != "false"
-        cloudState = get("cloud") != "false"
+        // the beta is offline: the simulated cloud is off unless turned on
+        cloudState = get("cloud") == "true"
         meetingTasksState = get("meetingTasks") != "false"
         meetingMinutesState = get("meetingMinutes") != "false"
     }
@@ -431,7 +437,7 @@ class AppStore(private val persistence: Persistence? = null) {
     /** Every preference, for a backup. */
     fun settingsSnapshot(): Map<String, String> = persistence?.allSettings() ?: buildMap {
         put("space", spaceState.toString())
-        put("toolbarTop", toolbarTopState.toString())
+        put("keyboardBar", keyboardBarState.toString())
         put("user_first", firstNameState)
         put("user_last", lastNameState)
         put("taskTiles", showTaskTilesState.toString())
@@ -491,7 +497,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private fun saveSpaces() = persistence?.saveSpaces(Spaces.toList())
     private fun saveProjects() = persistence?.saveProjects(projects.toList())
 
-    /** Puts the demo data back (spaces and projects too), for showing the prototype to someone new. */
+    /** Loads the sample data (spaces and projects too), replacing what is there. */
     fun resetDemo() {
         tasks.clear()
         tasks.addAll(demoTasks())
@@ -527,11 +533,26 @@ class AppStore(private val persistence: Persistence? = null) {
     fun spaceIsEmpty(index: Int) = tasks.none { it.space == index } && notes.none { it.space == index }
 
     /**
-     * Removes an empty space (and its projects). The spaces after it move down one place, and so does
-     * everything in them. The last space can't be removed.
+     * Removes a space. Its tasks, notes and projects move to space [moveTo], or are deleted with it when
+     * [moveTo] is null. The spaces after it move down one place, and so does everything in them. The last
+     * space can't be removed.
      */
-    fun deleteSpace(index: Int): Boolean {
-        if (Spaces.size <= 1 || index !in Spaces.indices || !spaceIsEmpty(index)) return false
+    fun deleteSpace(index: Int, moveTo: Int? = null): Boolean {
+        if (Spaces.size <= 1 || index !in Spaces.indices || moveTo == index || (moveTo != null && moveTo !in Spaces.indices)) return false
+        if (moveTo != null) {
+            tasks.forEachIndexed { i, t -> if (t.space == index) tasks[i] = t.copy(space = moveTo) }
+            notes.forEachIndexed { i, n -> if (n.space == index) notes[i] = n.copy(space = moveTo) }
+            projects.forEachIndexed { i, p -> if (p.space == index) projects[i] = p.copy(space = moveTo) }
+            meetingJobs.forEachIndexed { i, j -> if (j.space == index) meetingJobs[i] = j.copy(space = moveTo) }
+        } else {
+            val gone = tasks.filter { it.space == index }.map { it.id }.toSet()
+            tasks.removeAll { it.id in gone }
+            // subtasks left behind in other spaces become top-level
+            tasks.forEachIndexed { i, t -> if (t.parentId in gone) tasks[i] = t.copy(parentId = null) }
+            val goneNotes = notes.filter { it.space == index }.map { it.id }.toSet()
+            notes.removeAll { it.id in goneNotes }
+            tasks.forEachIndexed { i, t -> if (t.noteId in goneNotes) tasks[i] = t.copy(noteId = null) }
+        }
         fun shift(s: Int) = if (s > index) s - 1 else s
         projects.removeAll { it.space == index }
         tasks.forEachIndexed { i, t -> if (t.space > index) tasks[i] = t.copy(space = shift(t.space)) }
@@ -540,7 +561,7 @@ class AppStore(private val persistence: Persistence? = null) {
         meetingJobs.removeAll { it.space == index }
         meetingJobs.forEachIndexed { i, j -> if (j.space > index) meetingJobs[i] = j.copy(space = shift(j.space)) }
         Spaces.removeAt(index)
-        space = if (spaceState == index) 0 else shift(spaceState)
+        space = if (spaceState == index) shift(moveTo ?: 0) else shift(spaceState)
         saveTasks()
         saveNotes()
         saveProjects()
@@ -565,6 +586,10 @@ class AppStore(private val persistence: Persistence? = null) {
         projects[i] = projects[i].copy(name = name.trim())
         saveProjects()
     }
+
+    /** The project of [space] that "&[token]" names, made if there is none. */
+    fun resolveProject(space: Int, token: String): Project =
+        projectsIn(space).firstOrNull { projectKey(it.name) == projectKey(token) } ?: addProject(space, projectNameFrom(token))
 
     /** Deletes a project; its tasks and notes stay in the space, without a project. */
     fun deleteProject(id: String) {
@@ -616,14 +641,18 @@ class AppStore(private val persistence: Persistence? = null) {
         return note(keepId)
     }
 
-    /** Settles a note after it has been written or edited: #tags in the title or text move to [Note.tags]. */
+    /**
+     * Settles a note after it has been written or edited: #tags in the title or text move to [Note.tags], and
+     * an &project puts the note in that project (made if the space doesn't have it yet).
+     */
     fun commitNote(id: String) {
         val i = notes.indexOfFirst { it.id == id }
         if (i < 0) return
         val n = notes[i]
         val tags = (n.tags + noteTags(n.title + " " + n.body)).distinctBy { it.lowercase() }
-        val title = stripTags(n.title).ifBlank { n.title.trim() }
-        notes[i] = n.copy(title = title, body = stripTags(n.body), tags = tags)
+        val projectId = noteProjectToken(n.title + "\n" + n.body)?.let { resolveProject(n.space, it).id } ?: n.projectId
+        val title = stripProjects(stripTags(n.title)).ifBlank { n.title.trim() }
+        notes[i] = fit(n.copy(title = title, body = stripProjects(stripTags(n.body)), tags = tags, projectId = projectId))
         saveNotes()
     }
 
@@ -731,6 +760,42 @@ class AppStore(private val persistence: Persistence? = null) {
 
     /** Whether [id] can take subtasks: only top-level tasks can ([MAX_TASK_LEVELS]). */
     fun canHaveSubtasks(id: Int): Boolean = task(id)?.parentId == null
+
+    /** Tasks that [childId] could be put under: top-level, in its space, not itself. Empty if it has subtasks. */
+    fun parentCandidates(childId: Int): List<Task> {
+        val child = task(childId) ?: return emptyList()
+        if (children(childId).isNotEmpty()) return emptyList()
+        return tasks.filter { it.id != childId && it.parentId == null && it.space == child.space && !it.done }
+    }
+
+    /** Tasks that could become subtasks of [parentId]: top-level, without subtasks, in its space. */
+    fun subtaskCandidates(parentId: Int): List<Task> {
+        val parent = task(parentId) ?: return emptyList()
+        if (parent.parentId != null) return emptyList()
+        val withChildren = tasks.mapNotNull { it.parentId }.toSet()
+        return tasks.filter { it.id != parentId && it.parentId == null && it.id !in withChildren && it.space == parent.space && !it.done }
+    }
+
+    /**
+     * Puts task [childId] under [parentId], or makes it top-level again with null. Subtasks are made by
+     * association: a task is written as usual, then attached. It takes the parent's tags on top of its own.
+     * Returns false when that would break the two levels.
+     */
+    fun setParent(childId: Int, parentId: Int?): Boolean {
+        val i = tasks.indexOfFirst { it.id == childId }
+        if (i < 0) return false
+        val child = tasks[i]
+        if (parentId == null) {
+            tasks[i] = child.copy(parentId = null)
+            saveTasks()
+            return true
+        }
+        val parent = task(parentId) ?: return false
+        if (parentId == childId || parent.parentId != null || children(childId).isNotEmpty()) return false
+        tasks[i] = child.copy(parentId = parentId, tags = (parent.tags + child.tags).distinctBy { it.lowercase() })
+        saveTasks()
+        return true
+    }
 
     /**
      * Adds [sub] under [parentId], which must be a top-level task. It inherits the parent's tags (on top of

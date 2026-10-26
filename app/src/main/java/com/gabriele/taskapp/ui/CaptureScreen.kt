@@ -99,6 +99,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.logic.projectTokenAtCursor
+import com.gabriele.taskapp.logic.projectSlug
+import com.gabriele.taskapp.logic.projectNameFrom
+import com.gabriele.taskapp.logic.projectKey
+import com.gabriele.taskapp.data.Project
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Space
 import com.gabriele.taskapp.data.Spaces
@@ -108,6 +116,7 @@ import com.gabriele.taskapp.data.People
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.logic.NoteStats
 import com.gabriele.taskapp.logic.TaskParse
+import com.gabriele.taskapp.logic.prioLabel
 import com.gabriele.taskapp.logic.buildNote
 import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
@@ -155,9 +164,10 @@ private val PrioColors = mapOf(1 to Color(0xFFC62A3D), 2 to Color(0xFFC25E00), 3
 private class Coords {
     var area: LayoutCoordinates? = null
     var writing: LayoutCoordinates? = null
+    var dots: LayoutCoordinates? = null
 }
 
-private const val VOICE_TASK = "Call the notary tomorrow at 5pm by friday p1 #docs"
+private const val VOICE_TASK = "Call the notary tomorrow at 5pm by friday !!! #docs"
 private const val VOICE_NOTE = "- [ ] Ask Luca about the venue\n- [ ] Check the budget per person\n- [ ] Send the menu to the caterer"
 
 private fun TextFieldValue.withText(s: String) = TextFieldValue(s, TextRange(s.length))
@@ -197,14 +207,17 @@ fun CaptureScreen(
     val locked = state.locked
 
     val showKb = WindowInsets.isImeVisible && (taskFocused || titleFocused || bodyFocused) && !listening && !meeting
-    // Variant B (tiles on top) only matters for tasks: notes just get the Preview switch.
-    val showTop = showKb && store.toolbarTop && !isNote && store.showTaskTiles
+    val haptic = LocalHapticFeedback.current
 
     val parse = remember(isNote, text, title, body) { TaskParse(if (isNote) "$title $body" else text) }
+    val projectsHere = store.projectsIn(idx)
+    // notes can also take a project from the tile; tasks keep it in the text (&project)
+    val chosenProject = if (isNote) projectsHere.firstOrNull { it.id == state.projectId } else null
     val stats = remember(body) { NoteStats(body) }
 
     fun go(d: Int) {
         store.space = (idx + d + Spaces.size) % Spaces.size
+        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
 
     fun clearFocus() {
@@ -253,19 +266,16 @@ fun CaptureScreen(
         state.meeting = true
     }
 
-    fun toggleMode() {
-        if (state.meeting) return
-        val wasNote = state.isNote
-        setMode(!wasNote)
-        toaster.show(if (wasNote) "Writing a task" else "Writing a note")
-    }
-
     val canAdd = !meeting && if (isNote) title.isNotBlank() || body.isNotBlank() else text.isNotBlank()
 
     fun add() {
         if (!canAdd) return
-        val project = store.project(state.projectId)?.takeIf { it.space == idx }?.id
-        if (isNote) store.addNote(buildNote(idx, title, body).copy(projectId = project)) else store.addTask(parse.toTask(idx).copy(projectId = project))
+        if (isNote) {
+            // an &project written in the note wins over the one picked from the tile (see AppStore.commitNote)
+            store.addNote(buildNote(idx, title, body).copy(projectId = chosenProject?.id))
+        } else {
+            store.addTask(parse.toTask(idx).copy(projectId = parse.projectToken?.let { store.resolveProject(idx, it).id }))
+        }
         state.projectId = null
         state.text = TextFieldValue("")
         state.title = TextFieldValue("")
@@ -332,7 +342,7 @@ fun CaptureScreen(
     }
     val prioMenu = buildList {
         (1..4).forEach { p ->
-            add(MenuEntry.Item("P$p · ${TaskParse.PRIO_NAMES[p]}", AppIcons.FlagFilled, PrioColors[p], selected = parse.prio == p) {
+            add(MenuEntry.Item(prioLabel(p), AppIcons.FlagFilled, PrioColors[p], selected = parse.prio == p) {
                 setText(parse.withPrio(p))
             })
         }
@@ -342,24 +352,54 @@ fun CaptureScreen(
         }
     }
 
-    val projectsHere = store.projectsIn(idx)
-    val projectNow = projectsHere.firstOrNull { it.id == state.projectId }
+    // ---------- project: &word in the text, or (notes) picked from the tile ----------
+    val typedProject = parse.projectToken?.let { tok -> projectsHere.firstOrNull { projectKey(it.name) == projectKey(tok) } }
+    val projectNow = typedProject ?: chosenProject
+    // an &word that isn't a project yet becomes one when the task or note is saved
+    val projectLabel = projectNow?.name ?: parse.projectToken?.let { "New: " + projectNameFrom(it) }
+    fun pickProject(p: Project?) {
+        if (isNote) state.projectId = p?.id else setText(parse.withProject(p?.let { projectSlug(it.name) }))
+    }
     val projectMenu = buildList {
         add(MenuEntry.Header("Project in ${cur.name}"))
         projectsHere.forEach { p ->
-            add(MenuEntry.Item(p.name, AppIcons.Folder, selected = projectNow?.id == p.id) { state.projectId = p.id })
+            add(MenuEntry.Item(p.name, AppIcons.Folder, selected = projectNow?.id == p.id) { pickProject(p) })
         }
-        if (projectNow != null) {
+        if (projectLabel != null) {
             add(MenuEntry.Divider)
-            add(MenuEntry.Item("No project", AppIcons.Close) { state.projectId = null })
+            add(MenuEntry.Item("No project", AppIcons.Close) { pickProject(null) })
+        }
+    }
+
+    // the &word being typed, for suggestions above the keyboard
+    val activeField: TextFieldValue? = when {
+        !showKb -> null
+        !isNote && taskFocused -> state.text
+        isNote && titleFocused -> state.title
+        isNote && bodyFocused -> state.body
+        else -> null
+    }
+    val typingProject = activeField?.let { projectTokenAtCursor(it.text, it.selection.end) }
+    val projectSuggestions = typingProject?.let { part -> projectsHere.filter { projectKey(it.name).startsWith(projectKey(part)) } }.orEmpty()
+    fun completeProject(name: String) {
+        val f = activeField ?: return
+        val part = typingProject ?: return
+        val cut = f.selection.end
+        val before = f.text.substring(0, cut).dropLast(part.length) + projectSlug(name) + " "
+        val after = f.text.substring(cut).trimStart()
+        val v = TextFieldValue(before + after, TextRange(before.length))
+        when {
+            !isNote -> state.text = v
+            titleFocused -> state.title = v
+            else -> state.body = v
         }
     }
 
     // ---------- tiles ----------
     val noop = {}
     // only when the space has projects
-    val projectTile = if (projectsHere.isEmpty()) null else
-        Tile("Project", AppIcons.Folder, projectNow != null, big = true, sub = projectNow?.name ?: "None", menu = projectMenu, onClick = noop)
+    val projectTile = if (projectsHere.isEmpty() && projectLabel == null) null else
+        Tile("Project", AppIcons.Folder, projectLabel != null, big = true, sub = projectLabel ?: "None", menu = projectMenu, onClick = noop)
     val previewTile = Tile("Preview", AppIcons.Eye, state.preview, big = true, sub = if (state.preview) "On" else "Off") { togglePreview() }
     val tiles: List<Tile> = when {
         meeting -> listOf(
@@ -387,7 +427,7 @@ fun CaptureScreen(
     }
 
     // Variant A: one scrollable row above the keyboard (set items first for tasks).
-    val projectPill = projectTile?.let { Tile(projectNow?.name ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) }
+    val projectPill = projectTile?.let { Tile(projectLabel ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) }
     val previewPill = Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() }
     val pills: List<Tile> = if (isNote) {
         listOfNotNull(previewPill, projectPill)
@@ -433,7 +473,6 @@ fun CaptureScreen(
     val latestMeeting by rememberUpdatedState(meeting)
     val onSwipeRight by rememberUpdatedState({ clearFocus(); stopListening(); onOpenSearch() })
     val onSwipeVertical by rememberUpdatedState({ d: Int -> go(d) })
-    val onDoubleTap by rememberUpdatedState({ toggleMode() })
     val onAddAction by rememberUpdatedState({ add() })
     val onStartListening by rememberUpdatedState({ startListening() })
     val onFinishListening by rememberUpdatedState({ finishListening() })
@@ -445,7 +484,7 @@ fun CaptureScreen(
             .background(main)
             .imePadding(),
     ) {
-        // ---------- the coloured area: swipe for spaces/search, double-tap for task ↔ note ----------
+        // ---------- the coloured area: swipe up/down for spaces, right for search ----------
         Box(
             Modifier
                 .weight(1f)
@@ -454,8 +493,6 @@ fun CaptureScreen(
                 .pointerInput(Unit) {
                     val swipeX = 60.dp.toPx()
                     val swipeY = 40.dp.toPx()
-                    val slop = 10.dp.toPx()
-                    var lastTap = 0L
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         val start = down.position
@@ -471,34 +508,16 @@ fun CaptureScreen(
                             }
                         }
                         val area = coords.area
-                        val writing = coords.writing
-                        val inWriting = area != null && writing != null && area.isAttached && writing.isAttached &&
-                            area.localBoundingBoxOf(writing).contains(start)
-                        val fieldBlocks = inWriting && latestHasText
+                        fun inside(c: LayoutCoordinates?) = area != null && c != null && area.isAttached && c.isAttached &&
+                            area.localBoundingBoxOf(c).contains(start)
+                        // the side dots handle their own drags; a field with text keeps its own gestures
+                        val blocked = inside(coords.dots) || (inside(coords.writing) && latestHasText) || consumed
                         val dx = end.x - start.x
                         val dy = end.y - start.y
                         when {
-                            !fieldBlocks && abs(dx) > swipeX && abs(dx) > abs(dy) -> {
-                                lastTap = 0
-                                if (dx > 0) onSwipeRight()
-                            }
-                            !fieldBlocks && abs(dy) > swipeY && abs(dy) > abs(dx) -> {
-                                lastTap = 0
-                                onSwipeVertical(if (dy < 0) 1 else -1)
-                            }
-                            abs(dx) < slop && abs(dy) < slop -> {
-                                if (fieldBlocks || (consumed && !inWriting)) {
-                                    lastTap = 0
-                                } else {
-                                    val now = down.uptimeMillis
-                                    if (now - lastTap < 320) {
-                                        lastTap = 0
-                                        onDoubleTap()
-                                    } else {
-                                        lastTap = now
-                                    }
-                                }
-                            }
+                            blocked -> Unit
+                            abs(dx) > swipeX && abs(dx) > abs(dy) -> if (dx > 0) onSwipeRight()
+                            abs(dy) > swipeY && abs(dy) > abs(dx) -> onSwipeVertical(if (dy < 0) 1 else -1)
                         }
                     }
                 },
@@ -516,7 +535,6 @@ fun CaptureScreen(
                         Icon(AppIcons.Search, null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Text("Search notes & tasks", color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    RoundIconButton(AppIcons.Sliders, "Space settings", { toaster.show("Space settings: not in this prototype") })
                     Box(
                         Modifier
                             .size(44.dp)
@@ -551,9 +569,6 @@ fun CaptureScreen(
                     }
                 }
 
-                // Variant B: tiles on top while typing
-                if (showTop) TileGrid(tiles, cur, onColor = true)
-
                 // writing / listening area
                 Box(
                     Modifier
@@ -561,7 +576,7 @@ fun CaptureScreen(
                         .fillMaxWidth()
                         .onGloballyPositioned { coords.writing = it },
                 ) {
-                    val endPad = if (showTop) 0.dp else 28.dp
+                    val endPad = 36.dp
                     when {
                         meeting -> MeetingIntro(cur, store.meetingTasks, store.meetingMinutes)
                         listening -> ListeningView(isNote, locked)
@@ -665,9 +680,9 @@ fun CaptureScreen(
                                     Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.padding(top = 2.dp).size(16.dp))
                                     Text(
                                         when {
-                                            isNote -> "Markdown works: # heading, - list, - [ ] to-do. Double-tap for a task."
+                                            isNote -> "Markdown works: # heading, - list, - [ ] to-do. #tag and &project too."
                                             taskPreview -> "Preview: this is how the task will be saved in ${cur.name}. Tap it to keep writing."
-                                            else -> "Write it or say it. Double-tap anywhere to write a note instead."
+                                            else -> "Write it or say it: tomorrow 5pm, !!!, #tag, &project. Swipe up or down to change space."
                                         },
                                         color = Color.White, fontSize = 14.sp, lineHeight = 20.sp,
                                     )
@@ -761,26 +776,20 @@ fun CaptureScreen(
                 }
             }
 
-            if (!showTop) {
-                Column(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(top = 150.dp, end = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Spaces.indices.forEach { i ->
-                        val h by animateDpAsState(if (i == idx) 24.dp else 8.dp, label = "dot")
-                        Box(
-                            Modifier
-                                .width(8.dp)
-                                .height(h)
-                                .background(if (i == idx) Color.White else Color.White.copy(alpha = 0.6f), RoundedCornerShape(4.dp)),
-                        )
-                    }
-                }
-            }
+            SpaceDots(
+                count = Spaces.size,
+                current = idx,
+                names = Spaces.map { it.name },
+                onPick = { i ->
+                    store.space = i
+                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 140.dp, end = 8.dp)
+                    .onGloballyPositioned { coords.dots = it },
+            )
         }
 
         // ---------- below: quick-settings tiles + navigation, or the bar above the keyboard ----------
@@ -806,7 +815,40 @@ fun CaptureScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-        } else if (!showTop) {
+        } else if (typingProject != null) {
+            // writing "&…": the space's projects that match, or a new one
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .background(Color.White, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("Project", color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                projectSuggestions.forEach { p ->
+                    Pill(onClick = { completeProject(p.name) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
+                        modifier = Modifier.semantics { contentDescription = "Project ${p.name}" }) {
+                        Icon(AppIcons.Folder, null, tint = cur.dark, modifier = Modifier.size(18.dp))
+                        Text(p.name, color = cur.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                }
+                val exact = projectsHere.any { projectKey(it.name) == projectKey(typingProject) }
+                if (typingProject.isNotEmpty() && !exact) {
+                    val name = projectNameFrom(typingProject)
+                    Pill(onClick = { completeProject(name) }, background = Ink.Chip, startPad = 12.dp, endPad = 14.dp,
+                        modifier = Modifier.semantics { contentDescription = "New project $name" }) {
+                        Icon(AppIcons.Plus, null, tint = Ink.Text, modifier = Modifier.size(18.dp))
+                        Text("New “$name”", color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                }
+                if (projectSuggestions.isEmpty() && typingProject.isEmpty()) {
+                    Text("Type a name: a new project is made when you save", color = Ink.Faint, fontSize = 13.sp)
+                }
+            }
+        } else if (store.showKeyboardBar) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -818,7 +860,8 @@ fun CaptureScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 pills.forEach { p ->
-                    WithMenu(p, Modifier) { tap ->
+                    // keepKeyboard: a menu opened from here must not close the keyboard (and this bar with it)
+                    WithMenu(p, Modifier, keepKeyboard = true) { tap ->
                         Pill(onClick = tap, background = if (p.set) cur.main else Ink.Chip, startPad = 12.dp, endPad = 14.dp,
                             modifier = Modifier.semantics { contentDescription = p.label }) {
                             val fg = if (p.set) Color.White else Ink.Text
@@ -827,25 +870,6 @@ fun CaptureScreen(
                         }
                     }
                 }
-            }
-        } else {
-            val parts = listOf("Shortcuts: " to false, "tomorrow 5pm" to true, " · " to false, "by fri" to true, " · " to false, "p1" to true, " · " to false, "#tag" to true, " · " to false, "@name" to true, " · " to false, "at place" to true)
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-                    .background(Color.White, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    buildAnnotatedString {
-                        parts.forEach { (t, strong) ->
-                            if (strong) withStyle(SpanStyle(color = Ink.Text, fontWeight = FontWeight.Medium)) { append(t) } else append(t)
-                        }
-                    },
-                    color = Ink.Muted, fontSize = 12.sp, lineHeight = 17.sp,
-                )
             }
         }
     }
@@ -881,9 +905,62 @@ private fun Segment(label: String, icon: ImageVector, on: Boolean, cur: Space, o
     }
 }
 
+/**
+ * The dots on the right, one per space. Tap one, or slide along them, to change space; each change ticks.
+ */
+@Composable
+private fun SpaceDots(count: Int, current: Int, names: List<String>, onPick: (Int) -> Unit, modifier: Modifier) {
+    val slot = 24.dp
+    val gap = 6.dp
+    val latestCurrent by rememberUpdatedState(current)
+    val latestPick by rememberUpdatedState(onPick)
+    Column(
+        modifier
+            .width(36.dp)
+            .pointerInput(count) {
+                val step = (slot + gap).toPx()
+                fun at(y: Float) = (y / step).toInt().coerceIn(0, count - 1)
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    var shown = latestCurrent
+                    fun pick(y: Float) {
+                        val i = at(y)
+                        if (i != shown) {
+                            shown = i
+                            latestPick(i)
+                        }
+                    }
+                    pick(down.position.y)
+                    while (true) {
+                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        pick(c.position.y)
+                        c.consume()
+                        if (!c.pressed) break
+                    }
+                }
+            }
+            .semantics { contentDescription = "Space: ${names.getOrNull(current)}, ${current + 1} of $count. Tap or slide to change." },
+        verticalArrangement = Arrangement.spacedBy(gap),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        repeat(count) { i ->
+            Box(Modifier.height(slot).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val h by animateDpAsState(if (i == current) 24.dp else 8.dp, label = "dot")
+                Box(
+                    Modifier
+                        .width(8.dp)
+                        .height(h)
+                        .background(if (i == current) Color.White else Color.White.copy(alpha = 0.6f), RoundedCornerShape(4.dp)),
+                )
+            }
+        }
+    }
+}
+
 /** Runs the tile's action on tap, or opens its context menu when it has one. */
 @Composable
-private fun WithMenu(t: Tile, modifier: Modifier, content: @Composable (tap: () -> Unit) -> Unit) {
+private fun WithMenu(t: Tile, modifier: Modifier, keepKeyboard: Boolean = false, content: @Composable (tap: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         content { if (t.menu != null) open = true else t.onClick() }
@@ -891,6 +968,9 @@ private fun WithMenu(t: Tile, modifier: Modifier, content: @Composable (tap: () 
             DropdownMenu(
                 expanded = open,
                 onDismissRequest = { open = false },
+                // a focusable popup takes the focus from the text field, the keyboard goes down and the bar it
+                // was opened from disappears under it
+                properties = PopupProperties(focusable = !keepKeyboard),
                 shape = RoundedCornerShape(16.dp),
                 containerColor = Color.White,
             ) {
@@ -939,7 +1019,7 @@ private fun TaskPreview(task: Task, project: String?, modifier: Modifier, onEdit
         val facts = buildList {
             add(AppIcons.Cal to (dayLabel(task.day) + if (task.time.isNotEmpty()) " · ${task.time}" else ""))
             task.deadline?.let { add(AppIcons.Alarm to "Deadline ${dateLabel(it)}") }
-            if (task.prio < 4) add(AppIcons.FlagFilled to "P${task.prio} · ${TaskParse.PRIO_NAMES[task.prio]}")
+            if (task.prio < 4) add(AppIcons.FlagFilled to prioLabel(task.prio))
             project?.let { add(AppIcons.Folder to it) }
             task.tags.forEach { add(AppIcons.Tag to "#$it") }
             if (task.who.isNotEmpty()) add(AppIcons.User to (People[task.who] ?: task.who))

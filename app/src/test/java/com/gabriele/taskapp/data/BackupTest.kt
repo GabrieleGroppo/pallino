@@ -38,11 +38,11 @@ class BackupTest {
     fun eraseDeletesEverythingAndForgetsTheUser() {
         val store = AppStore(db())
         store.completeOnboarding("Ada", "", withDemo = true)
-        store.cloudConnected = false
+        store.cloudConnected = true
         store.eraseAll()
         assertFalse(store.hasUser)
         assertTrue(store.tasks.isEmpty() && store.notes.isEmpty())
-        assertTrue(store.cloudConnected)
+        assertFalse(store.cloudConnected) // back to the default: offline
         val again = AppStore(db())
         assertFalse(again.hasUser)
         assertTrue(again.tasks.isEmpty() && again.notes.isEmpty())
@@ -52,7 +52,7 @@ class BackupTest {
     fun backupRoundTripsTasksNotesAndPreferences() {
         val a = AppStore(db())
         a.completeOnboarding("Ada", "Lovelace", withDemo = true)
-        a.toolbarTop = true
+        a.showKeyboardBar = false
         val work = a.addSpace("Work", 5)
         a.updateSpace(work, Spaces[work].copy(prompt = "Clients first"))
         val clients = a.addProject(work, "Clients")
@@ -64,13 +64,13 @@ class BackupTest {
         val b = Backup.read(text)
         a.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects)
         assertEquals("Lovelace", a.lastName)
-        assertTrue(a.toolbarTop)
+        assertFalse(a.showKeyboardBar)
         val reopened = AppStore(db())
         assertEquals(demoTasks().size + 1, reopened.tasks.size)
         assertEquals(sub.parentId, reopened.task(sub.id)?.parentId)
         assertEquals(demoNotes().map { it.id }.toSet(), reopened.notes.map { it.id }.toSet())
         assertEquals(a.tasks.map { it.noteId }, reopened.tasks.map { it.noteId })
-        assertTrue(reopened.toolbarTop)
+        assertFalse(reopened.showKeyboardBar)
         assertEquals("Clients first", Spaces[work].prompt)
         assertEquals(clients, reopened.project(clients.id))
         assertEquals(PROJECT_EXAMS, reopened.task(4)!!.projectId)

@@ -6,8 +6,10 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 /**
- * Natural-language pick-up for the task field, ported from the design:
- * "Call the notary tomorrow at 5pm by friday p1 #docs @luca at the office".
+ * Natural-language pick-up for the task field:
+ * "Call the notary tomorrow at 5pm by friday !!! #docs @luca &paperwork at the office".
+ * Priority is one to three exclamation marks on their own (!!! urgent, !! high, ! medium); &word is the
+ * project, matched against the space's projects by [projectKey].
  */
 class TaskParse(private val src: String) {
     private val low = src.lowercase()
@@ -16,7 +18,8 @@ class TaskParse(private val src: String) {
     private val lowNoDeadline = deadlineMatch?.let { low.replaceRange(it.range, " ".repeat(it.value.length)) } ?: low
     private val dateMatch = Regex("\\b($DW|\\d{1,2}/\\d{1,2})\\b").find(lowNoDeadline)
     private val timeMatch = Regex("\\b(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2})\\b").find(lowNoDeadline)
-    private val prioMatch = Regex("\\bp([1-4])\\b").find(low)
+    private val prioMatch = Regex("(?<!\\S)(!{1,3})(?!\\S)").find(low)
+    private val projectMatch = Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)").find(src)
     private val tagMatches = Regex("#([\\w-]+)").findAll(src).toList()
     private val whoMatch = Regex("@(\\w+)").find(src)
     private val locMatch = Regex(
@@ -29,8 +32,11 @@ class TaskParse(private val src: String) {
     val time: String? = timeMatch?.groupValues?.get(1)
     val dateVal: String = if (dateSet) listOfNotNull(dateWord?.let(::dateWordLabel) ?: "Today", time).joinToString(" · ") else ""
 
-    val prio: Int? = prioMatch?.groupValues?.get(1)?.toInt()
-    val prioVal: String = prio?.let { "P$it · ${PRIO_NAMES[it]}" } ?: ""
+    val prio: Int? = prioMatch?.groupValues?.get(1)?.let { 4 - it.length }
+    val prioVal: String = prio?.let(::prioLabel) ?: ""
+
+    /** The word after &, as typed; the store turns it into a project of the space. */
+    val projectToken: String? = projectMatch?.groupValues?.get(1)
 
     val tags: List<String> = tagMatches.map { it.groupValues[1] }.filter { it.isNotEmpty() }
     val tagVal: String = if (tags.isEmpty()) "" else "#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else ""
@@ -49,6 +55,7 @@ class TaskParse(private val src: String) {
         if (dateSet) add(dateVal)
         if (deadlineWord != null) add("Deadline $deadlineVal")
         if (prio != null) add(prioVal)
+        if (projectToken != null) add("&$projectToken")
         if (tags.isNotEmpty()) add(tagVal)
         if (who != null) add(whoVal)
         if (location != null) add(locVal)
@@ -78,11 +85,14 @@ class TaskParse(private val src: String) {
     fun withoutDate(): String = without(listOf(dateMatch?.range, timeRange))
 
     /** The text with the priority replaced (null removes it), for the Priority menu. */
-    fun withPrio(p: Int?): String = append(without(listOf(prioMatch?.range)), p?.let { "p$it" })
+    fun withPrio(p: Int?): String = append(without(listOf(prioMatch?.range)), p?.takeIf { it in 1..3 }?.let(::prioMarks))
+
+    /** The text with the &project replaced (null removes it), for the Project menu. */
+    fun withProject(slug: String?): String = append(without(listOf(projectMatch?.range)), slug?.let { "&$it" })
 
     /** The text with every recognised token removed, used as the saved task's title. */
     private val cleanTitle: String =
-        without(listOf(deadlineMatch?.range, dateMatch?.range, timeRange, prioMatch?.range, whoMatch?.range, locMatch?.range) + tagMatches.map { it.range })
+        without(listOf(deadlineMatch?.range, dateMatch?.range, timeRange, prioMatch?.range, whoMatch?.range, locMatch?.range, projectMatch?.range) + tagMatches.map { it.range })
             .trimEnd(',', '.', ';').cap()
 
     fun toTask(space: Int): Task = Task(
@@ -105,9 +115,28 @@ class TaskParse(private val src: String) {
 
     companion object {
         const val DW = "today|tonight|tomorrow|next week|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?"
-        val PRIO_NAMES = mapOf(1 to "Urgent", 2 to "High", 3 to "Medium", 4 to "Low")
+        val PRIO_NAMES = mapOf(1 to "Urgent", 2 to "High", 3 to "Medium", 4 to "None")
     }
 }
+
+/** 1 → "!!!", 2 → "!!", 3 → "!", 4 (none) → "". */
+fun prioMarks(p: Int): String = if (p in 1..3) "!".repeat(4 - p) else ""
+
+/** "!!! Urgent", or "No priority". */
+fun prioLabel(p: Int): String = if (p in 1..3) "${prioMarks(p)} ${TaskParse.PRIO_NAMES[p]}" else "No priority"
+
+/** "Charity dinner", "&charity-dinner" and "CharityDinner" are the same project. */
+fun projectKey(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
+
+/** "Charity dinner" → "Charity-dinner", to write after &. */
+fun projectSlug(name: String): String = name.trim().replace(Regex("\\s+"), "-")
+
+/** A project name from what was typed after &: "charity-dinner" → "Charity dinner". */
+fun projectNameFrom(token: String): String = token.replace('-', ' ').replace('_', ' ').trim().cap()
+
+/** An & word being typed right before the cursor: what follows & so far, or null. */
+fun projectTokenAtCursor(text: String, cursor: Int): String? =
+    Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}_-]*)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
 fun String.cap(): String = replaceFirstChar { it.uppercase() }
 

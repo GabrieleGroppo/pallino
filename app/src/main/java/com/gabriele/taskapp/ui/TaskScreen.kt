@@ -63,6 +63,8 @@ import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.dayLabel
 import com.gabriele.taskapp.logic.TaskParse
+import com.gabriele.taskapp.logic.prioLabel
+import com.gabriele.taskapp.logic.prioMarks
 import com.gabriele.taskapp.logic.parseBlocks
 import com.gabriele.taskapp.logic.plainText
 import com.gabriele.taskapp.logic.rank
@@ -89,7 +91,8 @@ fun TaskScreen(
     var editing by remember { mutableStateOf(false) }
     var confirmComplete by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var newSub by remember(taskId) { mutableStateOf("") }
+    // "parent": choose the task this goes under; "sub": choose a task to put under this one
+    var taskPicker by remember(taskId) { mutableStateOf<String?>(null) }
     val reasons = rank(t, store.focusContext()).reasons
     val project = store.project(t.projectId)
     val subtasks = store.children(t.id)
@@ -99,13 +102,6 @@ fun TaskScreen(
     // ticking a task with open subtasks asks first
     fun toggleDone() {
         if (!t.done && openBelow > 0) confirmComplete = true else store.toggleTask(t.id)
-    }
-
-    fun addSub() {
-        val text = newSub.trim()
-        if (text.isEmpty()) return
-        store.addSubtask(t.id, TaskParse(text).toTask(t.space))
-        newSub = ""
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -195,7 +191,7 @@ fun TaskScreen(
         ) {
             Detail(AppIcons.Cal, "When", dayLabel(t.day).let { d -> if (t.day > 1 || t.day < 0) "$d · ${dateLabel(t.day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
             t.deadline?.let { Detail(AppIcons.Alarm, "Deadline", dateLabel(it)) }
-            if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", "P${t.prio} · ${TaskParse.PRIO_NAMES[t.prio]}")
+            if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", prioLabel(t.prio))
             project?.let { Detail(AppIcons.Folder, "Project", it.name) }
             if (t.tags.isNotEmpty()) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
             if (t.who.isNotEmpty()) Detail(AppIcons.User, "Assigned to", People[t.who] ?: t.who)
@@ -261,7 +257,7 @@ fun TaskScreen(
                             val meta = listOfNotNull(
                                 if (sub.day != t.day) dayLabel(sub.day) else null,
                                 sub.time.ifEmpty { null },
-                                if (sub.prio < 4) "P${sub.prio}" else null,
+                                if (sub.prio < 4) prioMarks(sub.prio) else null,
                                 if (st > 0) "$sd/$st subtasks" else null,
                             )
                             if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
@@ -269,36 +265,48 @@ fun TaskScreen(
                         Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
                     }
                 }
-                // add a subtask, in the task language ("tomorrow p2"); it takes this task's tags
-                Row(
+                // subtasks are made by association: write the task as usual, then attach it here
+                LinkRow(AppIcons.Subtask, "Attach a task as subtask", c.dark) { taskPicker = "sub" }
+            }
+
+            // the task above this one, if any: set it, change it or take it away
+            Spacer(Modifier.height(12.dp))
+            Text("Parent task", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+            val parent = store.task(t.parentId)
+            when {
+                parent != null -> Row(
                     Modifier
                         .padding(top = 4.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(Ink.Chip)
-                        .padding(start = 14.dp, end = 4.dp),
+                        .clickable(onClickLabel = "Open parent task") { onOpenTask(parent.id) }
+                        .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(AppIcons.Subtask, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
-                    BasicTextField(
-                        value = newSub,
-                        onValueChange = { newSub = it },
-                        singleLine = true,
-                        textStyle = TextStyle(color = Ink.Text, fontSize = 15.sp),
-                        cursorBrush = SolidColor(c.main),
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { addSub() }),
-                        modifier = Modifier.weight(1f).padding(vertical = 14.dp).semantics { contentDescription = "New subtask" },
-                        decorationBox = { inner ->
-                            Box {
-                                if (newSub.isEmpty()) Text("Add subtask", color = Ink.Faint, fontSize = 15.sp)
-                                inner()
-                            }
-                        },
+                    Icon(AppIcons.Subtask, null, tint = c.dark, modifier = Modifier.size(18.dp))
+                    Text(parent.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text(
+                        "Change", color = c.dark, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { taskPicker = "parent" }.padding(8.dp),
                     )
-                    if (newSub.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add subtask", { addSub() }, size = 40.dp, iconSize = 18.dp, background = c.main)
+                    Text(
+                        "Remove", color = c.dark, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) {
+                                store.setParent(t.id, null)
+                                toaster.show("Now a task on its own")
+                            }
+                            .padding(8.dp),
+                    )
                 }
+                subtasks.isEmpty() -> LinkRow(AppIcons.Subtask, "Make it a subtask of…", c.dark) { taskPicker = "parent" }
+                else -> Text(
+                    "It has subtasks, so it can't be a subtask itself (two levels only).",
+                    color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                )
             }
 
             // the note this task belongs to: the link lives on the task only
@@ -432,6 +440,22 @@ fun TaskScreen(
             onCancel = { editing = false },
         )
     }
+    taskPicker?.let { mode ->
+        val asParent = mode == "parent"
+        TaskPicker(
+            title = if (asParent) "Make it a subtask of…" else "Attach a task as subtask",
+            subtitle = if (asParent) "Top-level tasks in ${c.name}" else "Tasks in ${c.name} without subtasks of their own",
+            tasks = if (asParent) store.parentCandidates(t.id) else store.subtaskCandidates(t.id),
+            current = if (asParent) t.parentId else null,
+            space = t.space,
+            onPick = { id ->
+                taskPicker = null
+                val ok = if (asParent) store.setParent(t.id, id) else store.setParent(id, t.id)
+                toaster.show(if (ok) (if (asParent) "Now a subtask" else "Subtask attached") else "Can't nest it: two levels only")
+            },
+            onDismiss = { taskPicker = null },
+        )
+    }
     if (picking) {
         NotePicker(
             store = store,
@@ -505,6 +529,80 @@ private fun NotePicker(store: AppStore, space: Int, current: String?, onPick: (S
                             Text(n.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             val first = parseBlocks(n.body).firstOrNull()?.text?.let(::plainText)
                             if (first != null) Text(first, color = Ink.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (on) Icon(AppIcons.Check, null, tint = c.dark, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A row that starts an action: "Attach a task as subtask". */
+@Composable
+private fun LinkRow(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .padding(top = 4.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Ink.Chip)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Text(label, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** Bottom sheet to choose a task, for parent ↔ subtask links. */
+@Composable
+private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, current: Int?, space: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val c = Spaces[space]
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0x7314141B))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(Color.White)
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Color(0xFFC9C9D1), RoundedCornerShape(2.dp)))
+            Text(title, color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = Ink.Muted, fontSize = 14.sp)
+            if (tasks.isEmpty()) Text("No task fits here yet.", color = Ink.Text, fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp))
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tasks.forEach { task ->
+                    val on = task.id == current
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (on) c.container else Ink.Chip)
+                            .clickable(role = Role.RadioButton) { onPick(task.id) }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(AppIcons.TaskCircle, null, tint = c.dark, modifier = Modifier.size(20.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(task.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                listOfNotNull(dayLabel(task.day), task.time.ifEmpty { null }, prioMarks(task.prio).ifEmpty { null }).joinToString(" · "),
+                                color = Ink.Muted, fontSize = 13.sp,
+                            )
                         }
                         if (on) Icon(AppIcons.Check, null, tint = c.dark, modifier = Modifier.size(18.dp))
                     }

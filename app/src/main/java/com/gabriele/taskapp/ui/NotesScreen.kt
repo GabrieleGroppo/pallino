@@ -32,10 +32,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +75,7 @@ import com.gabriele.taskapp.logic.mergeNotes
 import com.gabriele.taskapp.logic.similarNotes
 import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
+import com.gabriele.taskapp.logic.prioMarks
 import com.gabriele.taskapp.logic.noteFileName
 import com.gabriele.taskapp.logic.noteMarkdown
 
@@ -219,6 +222,7 @@ fun NoteDetailScreen(
     val linkedCount = store.tasks.count { it.noteId == noteId }
     // the note to merge with, while the merge sheet is open
     var merging by remember { mutableStateOf<Note?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
     var title by remember(noteId) { mutableStateOf(TextFieldValue(note.title, TextRange(note.title.length))) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
 
@@ -291,11 +295,7 @@ fun NoteDetailScreen(
                     background = if (note.pinned) Color.White else OnColorFill,
                     tint = if (note.pinned) c.dark else Color.White,
                 )
-                RoundIconButton(AppIcons.Trash, "Delete note", {
-                    store.deleteNote(note.id)
-                    toaster.show("Note deleted")
-                    onBack()
-                })
+                RoundIconButton(AppIcons.Trash, "Delete note", { confirmDelete = true })
             }
 
             if (editing) {
@@ -449,6 +449,27 @@ fun NoteDetailScreen(
             }
         }
 
+        if (confirmDelete) {
+            AlertDialog(
+                onDismissRequest = { confirmDelete = false },
+                title = { Text("Delete “${note.title}”?") },
+                text = {
+                    Text(
+                        if (linkedCount > 0) "Its $linkedCount " + (if (linkedCount == 1) "task stays" else "tasks stay") + ", without the link to the note."
+                        else "The note is removed from this phone.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDelete = false
+                        store.deleteNote(note.id)
+                        toaster.show("Note deleted")
+                        onBack()
+                    }) { Text("Delete", color = Ink.Danger) }
+                },
+                dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            )
+        }
         merging?.let { other ->
             MergeSheet(
                 current = note,
@@ -618,7 +639,7 @@ private fun ExtractSheet(note: Note, candidates: List<Task>, onDismiss: () -> Un
                             val meta = listOfNotNull(
                                 dayLabel(t.day) + if (t.time.isNotEmpty()) ", ${t.time}" else "",
                                 t.deadline?.let { "by " + dateLabel(it) },
-                                if (t.prio < 4) "P${t.prio}" else null,
+                                if (t.prio < 4) prioMarks(t.prio) else null,
                             )
                             Text(meta.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
                         }

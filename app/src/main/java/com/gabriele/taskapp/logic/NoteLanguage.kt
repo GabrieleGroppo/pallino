@@ -22,7 +22,7 @@ fun stripLinkMarkers(body: String): String = body.split('\n').joinToString("\n")
 
 /**
  * Tasks the note suggests, for "Extract tasks": every open to-do, plus list items and lines that mention
- * a date or a priority ("Call Luca tomorrow", "- book the room p2"). Runs on the phone with the task
+ * a date or a priority ("Call Luca tomorrow", "- book the room !!"). Runs on the phone with the task
  * language; the remote AI can do a smarter job later behind the same button.
  */
 fun extractTasks(note: Note, existing: List<Task>): List<Task> {
@@ -73,6 +73,16 @@ private val tagOnlyLineRe = Regex("^\\s*($TAG\\s*)+$")
 /** "#thesis #research" → [thesis, research]; "# Heading" is not a tag. */
 fun noteTags(text: String): List<String> =
     tagRe.findAll(text).map { it.value.drop(1) }.distinctBy { it.lowercase() }.toList()
+
+private val projectRe = Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)")
+
+/** The first &project written in a note ("&thesis"), as typed. */
+fun noteProjectToken(text: String): String? = projectRe.find(text)?.groupValues?.get(1)
+
+/** The text with its &project words taken out, once the note has moved into the project. */
+fun stripProjects(text: String): String = text.split('\n')
+    .joinToString("\n") { projectRe.replace(it, "").replace(Regex("[ \\t]{2,}"), " ").trimEnd() }
+    .trim()
 
 /** A line made only of tags, which cards show as chips instead of text. */
 fun isTagLine(line: String) = tagOnlyLineRe.matches(line)

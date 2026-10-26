@@ -37,11 +37,11 @@ class PersistenceTest {
         val groceries = a.addNote(Note("", 1, "Groceries", "- [ ] milk\n- ==eggs== #shopping", pinned = true))
         a.deleteNote(NOTE_PASSPORT)
         a.space = 2
-        a.toolbarTop = true
+        a.showKeyboardBar = false
         a.firstName = "Ada"
         a.lastName = "Lovelace"
         a.meetingMinutes = false
-        a.cloudConnected = false
+        a.cloudConnected = true
         a.showNoteTiles = false
 
         val b = AppStore(db()) // "reopen the app"
@@ -56,11 +56,11 @@ class PersistenceTest {
         // the passport task stays, without its note
         assertNull(b.tasks.first { it.id == 6 }.noteId)
         assertEquals(2, b.space)
-        assertTrue(b.toolbarTop)
+        assertFalse(b.showKeyboardBar)
         assertEquals("Ada", b.firstName)
         assertEquals("AL", b.initials)
         assertEquals(false, b.meetingMinutes)
-        assertFalse(b.cloudConnected)
+        assertTrue(b.cloudConnected)
         assertFalse(b.showNoteTiles)
         assertTrue(b.showTaskTiles)
         // notes get UUIDs; tags move out of the text; to-dos stay text and make no tasks
@@ -78,7 +78,7 @@ class PersistenceTest {
     @Test
     fun tasksPointToNotesOneWay() {
         val s = AppStore(db())
-        val n = s.addNote(Note("", 2, "Dinner", "- [ ] Call the caterer tomorrow p1\n- [x] Book the room\nAsk Luca about the projector by friday\nJust a thought"))
+        val n = s.addNote(Note("", 2, "Dinner", "- [ ] Call the caterer tomorrow !!!\n- [x] Book the room\nAsk Luca about the projector by friday\nJust a thought"))
         val extracted = extractTasks(n, s.tasks)
         assertEquals(listOf("Call the caterer", "Ask Luca about the projector"), extracted.map { it.title })
         assertTrue(extracted.all { it.noteId == n.id && it.space == 2 })

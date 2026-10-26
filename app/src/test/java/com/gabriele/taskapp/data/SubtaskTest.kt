@@ -13,7 +13,7 @@ class SubtaskTest {
     @Test
     fun subtasksInheritTagsAndProjectOnly() {
         val s = store()
-        val parent = s.task(2)!! // Rotaract, Charity dinner, P1, today 6 PM, #dinner, assigned to Luca, linked to a note
+        val parent = s.task(2)!! // Rotaract, Charity dinner, !!!, today 6 PM, #dinner, assigned to Luca, linked to a note
         val sub = s.addSubtask(2, Task(0, 0, "Print the menus", day = 3, tags = listOf("print")))!!
         assertEquals(2, sub.parentId)
         assertEquals(listOf("dinner", "print"), sub.tags)
@@ -46,6 +46,26 @@ class SubtaskTest {
         val s = AppStore(MemoryPersistence(tasks = old))
         assertEquals(2, s.task(16)!!.parentId)
         assertTrue(s.tasks.all { t -> t.parentId == null || s.task(t.parentId)?.parentId == null })
+    }
+
+    @Test
+    fun subtasksAreMadeByAssociation() {
+        val s = store()
+        val call = s.task(3)!! // Personal, "Call the dentist"
+        val passport = s.task(6)!! // Personal, Paperwork, #admin
+        assertTrue(s.parentCandidates(call.id).any { it.id == passport.id })
+        assertTrue(s.setParent(call.id, passport.id))
+        assertEquals(passport.id, s.task(call.id)!!.parentId)
+        assertEquals(listOf("admin"), s.task(call.id)!!.tags) // takes the parent's tags
+        // two levels only: no subtask under a subtask, no parent for a task that has subtasks
+        val gift = s.task(8)!!
+        assertFalse(s.setParent(gift.id, call.id))
+        assertFalse(s.setParent(passport.id, gift.id))
+        assertTrue(s.parentCandidates(passport.id).isEmpty())
+        assertFalse(s.subtaskCandidates(passport.id).any { it.id == passport.id })
+        // and back to a task of its own
+        assertTrue(s.setParent(call.id, null))
+        assertNull(s.task(call.id)!!.parentId)
     }
 
     @Test

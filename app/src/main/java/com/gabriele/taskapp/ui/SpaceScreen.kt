@@ -207,7 +207,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                 }
             }
             Text(
-                "Prototype: the prompt is read on the phone by simple word matching. With Pallino Cloud it goes to the AI as written.",
+                "For now the prompt is read on the phone, by matching words. A future AI will read it as written.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp),
             )
 
@@ -267,7 +267,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
             }
 
             Spacer(Modifier.height(8.dp))
-            val canDelete = Spaces.size > 1 && store.spaceIsEmpty(index)
+            val canDelete = Spaces.size > 1
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -284,9 +284,9 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                     Text("Delete space", color = col, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Text(
                         when {
-                            Spaces.size <= 1 -> "You need at least one space"
-                            !canDelete -> "Move or delete its tasks and notes first"
-                            else -> "It's empty: its projects go with it"
+                            !canDelete -> "You need at least one space"
+                            store.spaceIsEmpty(index) -> "It's empty: its projects go with it"
+                            else -> "Move what's in it to another space, or delete it all"
                         },
                         color = Ink.Muted, fontSize = 13.sp,
                     )
@@ -326,19 +326,57 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
         )
     }
     if (confirmDelete) {
+        val empty = store.spaceIsEmpty(index)
+        val others = Spaces.indices.filter { it != index }
+        // where its tasks, notes and projects go; null deletes them with the space
+        var moveTo by remember(index) { mutableStateOf<Int?>(others.firstOrNull()) }
+        fun delete(target: Int?) {
+            confirmDelete = false
+            val gone = space.name
+            if (store.deleteSpace(index, target)) {
+                toaster.show(if (target == null || empty) "$gone deleted" else "$gone deleted, everything moved to ${Spaces[if (target > index) target - 1 else target].name}")
+                onBack()
+            }
+        }
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete ${space.name}?") },
-            text = { Text("The space and its projects are removed.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    val gone = space.name
-                    if (store.deleteSpace(index)) {
-                        toaster.show("$gone deleted")
-                        onBack()
+            text = {
+                if (empty) {
+                    Text("The space and its projects are removed.")
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("It has $tasks open tasks, $notes " + (if (notes == 1) "note" else "notes") + " and ${projects.size} " + (if (projects.size == 1) "project" else "projects") + ". Move them to:")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            others.forEach { i ->
+                                val s = Spaces[i]
+                                val on = moveTo == i
+                                Row(
+                                    Modifier
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(if (on) s.main else s.container)
+                                        .clickable(role = Role.RadioButton) { moveTo = i }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(Modifier.size(8.dp).background(if (on) Color.White else s.main, CircleShape))
+                                    Text(s.name, color = if (on) Color.White else s.dark, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
+                        Text(
+                            "Delete everything instead",
+                            color = Ink.Danger, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { delete(null) }.padding(vertical = 8.dp),
+                        )
                     }
-                }) { Text("Delete", color = Ink.Danger) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { delete(if (empty) null else moveTo) }) {
+                    Text(if (empty) "Delete" else "Move and delete", color = Ink.Danger)
+                }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )

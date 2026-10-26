@@ -77,9 +77,9 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
     var score = 0
     val reasons = mutableListOf<String>()
     when (t.prio) {
-        1 -> { score += 40; reasons += "P1 · urgent" }
-        2 -> { score += 25; reasons += "P2 · high" }
-        3 -> { score += 12; reasons += "P3" }
+        1 -> { score += 40; reasons += "!!! Urgent" }
+        2 -> { score += 25; reasons += "!! High" }
+        3 -> { score += 12; reasons += "! Medium" }
     }
     when {
         t.day < 0 -> { score += 35; reasons += "Overdue" }

@@ -67,6 +67,7 @@ import com.gabriele.taskapp.logic.Bucket
 import com.gabriele.taskapp.logic.MeetingScripts
 import com.gabriele.taskapp.logic.Ranked
 import com.gabriele.taskapp.logic.rank
+import com.gabriele.taskapp.logic.prioMarks
 import com.gabriele.taskapp.logic.rankAll
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -209,7 +210,7 @@ private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> 
                 }
             }
             Text(
-                "Prototype: the ranking weighs priority, due dates, deadlines, who the task is assigned to and each space's prompt (Profile → a space).",
+                "The ranking weighs priority, due dates, deadlines, who the task is assigned to and each space's prompt (Profile → a space).",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 24.dp),
             )
@@ -459,7 +460,7 @@ private fun TaskCard(t: Task, r: Ranked, position: Int, total: Int, modifier: Mo
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, t.time)
                 t.deadline?.let { CardMeta(AppIcons.CalSmall, "Deadline " + dateLabel(it)) }
-                if (t.prio < 4) CardMeta(AppIcons.FlagFilled, "P${t.prio}")
+                if (t.prio < 4) CardMeta(AppIcons.FlagFilled, prioMarks(t.prio))
                 t.tags.forEach { Text("#$it", color = Color.White, fontSize = 14.sp) }
             }
             Spacer(Modifier.weight(1f))
