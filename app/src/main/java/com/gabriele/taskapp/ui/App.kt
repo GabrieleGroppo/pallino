@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -77,6 +78,12 @@ fun TaskApp() {
     var noteBack by remember { mutableStateOf(Screen.Notes) }
     var openTask by remember { mutableIntStateOf(-1) }
     var taskBack by remember { mutableStateOf(Screen.Tasks) }
+    // task pages opened from task pages (parent ↔ subtask), so Back walks the same way
+    val taskTrail = remember { mutableStateListOf<Int>() }
+
+    fun taskBackStep() {
+        if (taskTrail.isNotEmpty()) openTask = taskTrail.removeAt(taskTrail.lastIndex) else screen = taskBack
+    }
 
     var openMeeting by remember { mutableStateOf("") }
 
@@ -97,6 +104,7 @@ fun TaskApp() {
     }
 
     fun openTaskFrom(from: Screen, id: Int) {
+        taskTrail.clear()
         openTask = id
         taskBack = from
         screen = Screen.Task
@@ -120,7 +128,7 @@ fun TaskApp() {
     BackHandler(enabled = screen != Screen.Capture) {
         when (screen) {
             Screen.Note -> screen = noteBack
-            Screen.Task -> screen = taskBack
+            Screen.Task -> taskBackStep()
             Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
             Screen.MeetingReview -> screen = Screen.Focus
             Screen.Meeting -> endMeeting()
@@ -186,8 +194,12 @@ fun TaskApp() {
                     store = store,
                     taskId = openTask,
                     toaster = toaster,
-                    onBack = { screen = taskBack },
+                    onBack = ::taskBackStep,
                     onOpenNote = { openNoteFrom(Screen.Task, it) },
+                    onOpenTask = { id ->
+                        taskTrail.add(openTask)
+                        openTask = id
+                    },
                 )
                 Screen.Profile -> ProfileScreen(store = store, toaster = toaster, onBack = { screen = Screen.Capture })
                 Screen.Focus -> FocusScreen(

@@ -5,6 +5,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +27,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,12 +41,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +59,7 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.People
 import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.dayLabel
 import com.gabriele.taskapp.logic.TaskParse
@@ -57,9 +68,16 @@ import com.gabriele.taskapp.logic.plainText
 import com.gabriele.taskapp.logic.rank
 import kotlin.math.max
 
-/** Overview of one task. When it came from a to-do in a note, this is where the link shows. */
+/** Overview of one task: its details, its subtasks (with the path up to the top-level task) and its note. */
 @Composable
-fun TaskScreen(store: AppStore, taskId: Int, toaster: Toaster, onBack: () -> Unit, onOpenNote: (String) -> Unit) {
+fun TaskScreen(
+    store: AppStore,
+    taskId: Int,
+    toaster: Toaster,
+    onBack: () -> Unit,
+    onOpenNote: (String) -> Unit,
+    onOpenTask: (Int) -> Unit = {},
+) {
     val t = store.tasks.firstOrNull { it.id == taskId }
     if (t == null) {
         LaunchedEffect(Unit) { onBack() }
@@ -69,7 +87,25 @@ fun TaskScreen(store: AppStore, taskId: Int, toaster: Toaster, onBack: () -> Uni
     val note = store.noteForTask(t.id)
     var picking by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
+    var confirmComplete by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var newSub by remember(taskId) { mutableStateOf("") }
     val reasons = rank(t).reasons
+    val subtasks = store.children(t.id)
+    val openBelow = store.descendants(t.id).count { !it.done }
+    val path = store.ancestors(t.id)
+
+    // ticking a task with open subtasks asks first
+    fun toggleDone() {
+        if (!t.done && openBelow > 0) confirmComplete = true else store.toggleTask(t.id)
+    }
+
+    fun addSub() {
+        val text = newSub.trim()
+        if (text.isEmpty()) return
+        store.addSubtask(t.id, TaskParse(text).toTask(t.space))
+        newSub = ""
+    }
 
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(c.main)) {
@@ -88,10 +124,34 @@ fun TaskScreen(store: AppStore, taskId: Int, toaster: Toaster, onBack: () -> Uni
                 Spacer(Modifier.weight(1f))
                 RoundIconButton(AppIcons.Edit, "Edit task", { editing = true })
                 RoundIconButton(AppIcons.Trash, "Delete task", {
-                    store.removeTask(t.id)
-                    toaster.show("Task deleted")
-                    onBack()
+                    if (subtasks.isNotEmpty()) {
+                        confirmDelete = true
+                    } else {
+                        store.removeTask(t.id)
+                        toaster.show("Task deleted")
+                        onBack()
+                    }
                 })
+            }
+            // where this subtask sits: tap a step to go up
+            if (path.isNotEmpty()) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    path.forEach { p ->
+                        Text(
+                            p.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(OnColorFill)
+                                .clickable(onClickLabel = "Open parent task") { onOpenTask(p.id) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                        Icon(AppIcons.ChevronRight, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                    }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                 Box(
@@ -101,7 +161,7 @@ fun TaskScreen(store: AppStore, taskId: Int, toaster: Toaster, onBack: () -> Uni
                         .clip(CircleShape)
                         .background(if (t.done) Color.White else Color.Transparent)
                         .border(2.5.dp, Color.White, CircleShape)
-                        .clickable(role = Role.Checkbox) { store.toggleTask(t.id) }
+                        .clickable(role = Role.Checkbox) { toggleDone() }
                         .semantics { contentDescription = if (t.done) "Mark as not done" else "Mark as done" },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -134,6 +194,103 @@ fun TaskScreen(store: AppStore, taskId: Int, toaster: Toaster, onBack: () -> Uni
             if (t.who.isNotEmpty()) Detail(AppIcons.User, "Assigned to", People[t.who] ?: t.who)
             if (t.location.isNotEmpty()) Detail(AppIcons.Place, "Location", t.location)
             if (reasons.isNotEmpty()) Detail(AppIcons.Sparkle, "Why it ranks where it does", reasons.joinToString(" · "))
+
+            // subtasks: the direct ones, each opening its own page (and its own subtasks)
+            Spacer(Modifier.height(12.dp))
+            val (doneBelow, totalBelow) = store.progress(t.id)
+            Text(
+                if (totalBelow > 0) "Subtasks · $doneBelow/$totalBelow" else "Subtasks",
+                color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            if (totalBelow > 0 && openBelow == 0 && !t.done) {
+                Row(
+                    Modifier
+                        .padding(top = 4.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(c.container)
+                        .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("All subtasks are done", color = c.dark, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Pill(onClick = { store.toggleTask(t.id) }, background = c.main, height = 40.dp, startPad = 14.dp, endPad = 14.dp) {
+                        Text("Complete it", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            subtasks.forEach { sub ->
+                val (sd, st) = store.progress(sub.id)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable(onClickLabel = "Open subtask") { onOpenTask(sub.id) }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Checkbox) {
+                                if (!sub.done && store.descendants(sub.id).any { !it.done }) store.completeTree(sub.id) else store.toggleTask(sub.id)
+                            }
+                            .semantics { contentDescription = (if (sub.done) "Mark as not done: " else "Complete: ") + sub.title },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(22.dp).background(if (sub.done) c.main else c.container, CircleShape).border(2.dp, c.main, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (sub.done) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            sub.title, color = if (sub.done) Ink.Faint else Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                            textDecoration = if (sub.done) TextDecoration.LineThrough else null,
+                        )
+                        val meta = listOfNotNull(
+                            if (sub.day != t.day) dayLabel(sub.day) else null,
+                            sub.time.ifEmpty { null },
+                            if (sub.prio < 4) "P${sub.prio}" else null,
+                            if (st > 0) "$sd/$st subtasks" else null,
+                        )
+                        if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
+                    }
+                    Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
+                }
+            }
+            // add a subtask, in the task language ("tomorrow p2"); it takes this task's tags
+            Row(
+                Modifier
+                    .padding(top = 4.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Ink.Chip)
+                    .padding(start = 14.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(AppIcons.Subtask, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
+                BasicTextField(
+                    value = newSub,
+                    onValueChange = { newSub = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = Ink.Text, fontSize = 15.sp),
+                    cursorBrush = SolidColor(c.main),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { addSub() }),
+                    modifier = Modifier.weight(1f).padding(vertical = 14.dp).semantics { contentDescription = "New subtask" },
+                    decorationBox = { inner ->
+                        Box {
+                            if (newSub.isEmpty()) Text("Add subtask", color = Ink.Faint, fontSize = 15.sp)
+                            inner()
+                        }
+                    },
+                )
+                if (newSub.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add subtask", { addSub() }, size = 40.dp, iconSize = 18.dp, background = c.main)
+            }
 
             // the note this task belongs to: the link lives on the task only
             Spacer(Modifier.height(12.dp))
@@ -193,7 +350,7 @@ fun TaskScreen(store: AppStore, taskId: Int, toaster: Toaster, onBack: () -> Uni
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Pill(
-                    onClick = { store.toggleTask(t.id) },
+                    onClick = { toggleDone() },
                     background = c.main,
                     height = 52.dp,
                     modifier = Modifier.weight(1f),
@@ -222,6 +379,38 @@ fun TaskScreen(store: AppStore, taskId: Int, toaster: Toaster, onBack: () -> Uni
             }
         }
     }
+    if (confirmComplete) {
+        CompleteParentDialog(
+            t, openBelow,
+            onAll = { store.completeTree(t.id); confirmComplete = false },
+            onOnlyThis = { store.toggleTask(t.id); confirmComplete = false },
+            onDismiss = { confirmComplete = false },
+        )
+    }
+    if (confirmDelete) {
+        val n = store.descendants(t.id).size
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete “${t.title}”?") },
+            text = { Text("It has $n " + (if (n == 1) "subtask" else "subtasks") + ". Delete them too, or keep them one level up?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    store.deleteTree(t.id)
+                    toaster.show("Deleted with its subtasks")
+                    onBack()
+                }) { Text("Delete all") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    store.deleteKeepingSubtasks(t.id)
+                    toaster.show("Deleted; subtasks kept")
+                    onBack()
+                }) { Text("Keep subtasks") }
+            },
+        )
+    }
     if (editing) {
         TaskEditor(
             task = t,
@@ -247,6 +436,18 @@ fun TaskScreen(store: AppStore, taskId: Int, toaster: Toaster, onBack: () -> Uni
         )
     }
     }
+}
+
+/** Ticking a task that still has open subtasks: all of them too, or just this one? */
+@Composable
+fun CompleteParentDialog(t: Task, openSubtasks: Int, onAll: () -> Unit, onOnlyThis: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Complete “${t.title}”?") },
+        text = { Text("$openSubtasks " + (if (openSubtasks == 1) "subtask is" else "subtasks are") + " still open.") },
+        confirmButton = { TextButton(onClick = onAll) { Text("Complete all") } },
+        dismissButton = { TextButton(onClick = onOnlyThis) { Text("Only this") } },
+    )
 }
 
 /** The notes of the task's space, to attach the task to one. */

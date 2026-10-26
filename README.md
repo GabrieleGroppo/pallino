@@ -39,6 +39,13 @@ ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Nel
 in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scarta, in su = domani
 (o i tre pulsanti), con Annulla per l'ultima scelta.
 
+**Subtask** (ricorsive): nella lista Tasks stanno rientrate sotto il genitore, che mostra "2/3" e si
+può chiudere. Nella pagina della task: il percorso dei genitori in alto, la sezione *Subtasks* con
+*Add subtask* (capisce "tomorrow p1") e l'avviso quando sono tutte fatte. Ereditano solo i tag (lo
+spazio parte da quello del genitore). Completare un genitore con subtask aperte chiede se completarle
+tutte; eliminarlo chiede se eliminarle o tenerle un livello sopra. Focus propone le subtask al posto
+del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventano subtask.
+
 **Note ↔ task** (collegamento a senso unico): ogni nota ha un UUID e una task può appartenere a una
 nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
 Dalla nota: **Extract tasks** propone le task dalle to-do aperte e dalle righe con una data o una

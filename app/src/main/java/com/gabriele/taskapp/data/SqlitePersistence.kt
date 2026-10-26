@@ -13,7 +13,7 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 3), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 4), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -21,7 +21,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 id INTEGER PRIMARY KEY, pos INTEGER NOT NULL, space INTEGER NOT NULL, title TEXT NOT NULL,
                 descr TEXT NOT NULL, due INTEGER NOT NULL, time TEXT NOT NULL, deadline INTEGER,
                 prio INTEGER NOT NULL, tags TEXT NOT NULL, who TEXT NOT NULL, location TEXT NOT NULL, done INTEGER NOT NULL,
-                note_id TEXT)""",
+                note_id TEXT, parent_id INTEGER)""",
         )
         createNotes(db, "notes")
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
@@ -69,6 +69,10 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
             db.execSQL("DROP TABLE notes")
             db.execSQL("ALTER TABLE notes_v3 RENAME TO notes")
         }
+        if (oldVersion < 4) {
+            // subtasks
+            db.execSQL("ALTER TABLE tasks ADD COLUMN parent_id INTEGER")
+        }
     }
 
     private fun today() = LocalDate.now().toEpochDay()
@@ -84,6 +88,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 while (c.moveToNext()) {
                     val deadlineCol = c.getColumnIndexOrThrow("deadline")
                     val noteCol = c.getColumnIndexOrThrow("note_id")
+                    val parentCol = c.getColumnIndexOrThrow("parent_id")
                     add(
                         Task(
                             id = c.getInt(c.getColumnIndexOrThrow("id")),
@@ -99,6 +104,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             location = c.getString(c.getColumnIndexOrThrow("location")),
                             done = c.getInt(c.getColumnIndexOrThrow("done")) == 1,
                             noteId = if (c.isNull(noteCol)) null else c.getString(noteCol),
+                            parentId = if (c.isNull(parentCol)) null else c.getInt(parentCol),
                         ),
                     )
                 }
@@ -144,6 +150,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("location", t.location)
                 put("done", if (t.done) 1 else 0)
                 if (t.noteId != null) put("note_id", t.noteId) else putNull("note_id")
+                if (t.parentId != null) put("parent_id", t.parentId) else putNull("parent_id")
             }
         })
     }

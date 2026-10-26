@@ -59,6 +59,8 @@ data class Task(
     val done: Boolean = false,
     /** The note this task belongs to. The link goes one way: the note's text knows nothing about it. */
     val noteId: String? = null,
+    /** The task this is a subtask of; subtasks can have subtasks. A missing parent just makes it top-level. */
+    val parentId: Int? = null,
 )
 
 /** A note: a title, a Markdown body and its tags (kept apart from the text). [id] is a UUID. */
@@ -126,6 +128,13 @@ fun demoTasks() = listOf(
     Task(8, 1, "Buy a birthday gift for Marta", day = 5, noteId = NOTE_GIFTS),
     Task(9, 2, "Book venue for club meeting", day = 7, tags = listOf("meetings"), who = "M"),
     Task(10, 0, "Ask Prof. Rossi about datasets", day = 2, prio = 3, noteId = NOTE_THESIS),
+    // subtasks: they take the parent's tags; one goes a level deeper
+    Task(11, 0, "Chapters 4–5", day = 0, tags = listOf("exam"), done = true, parentId = 4),
+    Task(12, 0, "Chapters 6–7", day = 0, tags = listOf("exam"), parentId = 4),
+    Task(13, 0, "Past papers 2022–2024", day = 1, prio = 2, tags = listOf("exam"), parentId = 4),
+    Task(14, 2, "Choose the vegetarian main", day = 0, tags = listOf("dinner"), parentId = 2),
+    Task(15, 2, "Confirm the dessert", day = 0, tags = listOf("dinner"), parentId = 2),
+    Task(16, 2, "Ask Luca for the tiramisù recipe", day = 0, tags = listOf("dinner"), who = "L", parentId = 15),
 )
 
 fun demoNotes() = listOf(
@@ -340,6 +349,72 @@ class AppStore(private val persistence: Persistence? = null) {
         val i = tasks.indexOfFirst { it.id == id }
         if (i < 0) return
         tasks[i] = tasks[i].copy(done = !tasks[i].done)
+        saveTasks()
+    }
+
+    // ---------------------------------------------------------------- subtasks
+
+    fun task(id: Int?): Task? = id?.let { tid -> tasks.firstOrNull { it.id == tid } }
+
+    /** Direct subtasks, in list order. */
+    fun children(id: Int): List<Task> = tasks.filter { it.parentId == id }
+
+    /** Every task below [id], at any depth (safe against loops in the data). */
+    fun descendants(id: Int): List<Task> {
+        val out = mutableListOf<Task>()
+        val seen = mutableSetOf(id)
+        var level = children(id)
+        while (level.isNotEmpty()) {
+            val fresh = level.filter { seen.add(it.id) }
+            out += fresh
+            level = fresh.flatMap { children(it.id) }
+        }
+        return out
+    }
+
+    /** (done, total) over all the subtasks below [id]. */
+    fun progress(id: Int): Pair<Int, Int> = descendants(id).let { d -> d.count { it.done } to d.size }
+
+    /** The parents of [id], top-level first. */
+    fun ancestors(id: Int): List<Task> {
+        val out = mutableListOf<Task>()
+        val seen = mutableSetOf(id)
+        var p = task(task(id)?.parentId)
+        while (p != null && seen.add(p.id)) {
+            out.add(0, p)
+            p = task(p.parentId)
+        }
+        return out
+    }
+
+    /**
+     * Adds [sub] under [parentId]. The only thing it inherits is the parent's tags (on top of its own);
+     * its space starts as the parent's because a task has to live somewhere.
+     */
+    fun addSubtask(parentId: Int, sub: Task): Task? {
+        val parent = task(parentId) ?: return null
+        return addTask(sub.copy(parentId = parentId, space = parent.space, tags = (parent.tags + sub.tags).distinctBy { it.lowercase() }))
+    }
+
+    /** Ticks a task and everything below it. */
+    fun completeTree(id: Int) {
+        val ids = (descendants(id).map { it.id } + id).toSet()
+        tasks.forEachIndexed { i, t -> if (t.id in ids && !t.done) tasks[i] = t.copy(done = true) }
+        saveTasks()
+    }
+
+    /** Deletes a task with all its subtasks. */
+    fun deleteTree(id: Int) {
+        val ids = (descendants(id).map { it.id } + id).toSet()
+        tasks.removeAll { it.id in ids }
+        saveTasks()
+    }
+
+    /** Deletes a task but keeps its subtasks, moving them up one level. */
+    fun deleteKeepingSubtasks(id: Int) {
+        val t = task(id) ?: return
+        tasks.forEachIndexed { i, c -> if (c.parentId == id) tasks[i] = c.copy(parentId = t.parentId) }
+        tasks.removeAll { it.id == id }
         saveTasks()
     }
 

@@ -89,7 +89,20 @@ fun TasksScreen(
             (filterNote == null || t.noteId == filterNote.id)
     }
     val openCount = visible.count { !it.done }
-    val groups = visible.groupBy { it.day }.toSortedMap()
+    // subtasks sit indented under their parent; one whose parent is filtered out shows at the top level
+    val visibleIds = visible.map { it.id }.toSet()
+    val roots = visible.filter { it.parentId == null || it.parentId !in visibleIds }
+    val groups = roots.groupBy { it.day }.toSortedMap()
+    var collapsed by remember { mutableStateOf(setOf<Int>()) }
+    var confirmComplete by remember { mutableStateOf<Task?>(null) }
+    fun tree(t: Task, level: Int, seen: MutableSet<Int> = mutableSetOf()): List<Pair<Task, Int>> {
+        if (!seen.add(t.id)) return emptyList()
+        val kids = if (t.id in collapsed) emptyList() else visible.filter { it.parentId == t.id }
+        return listOf(t to level) + kids.flatMap { tree(it, level + 1, seen) }
+    }
+    fun toggle(t: Task) {
+        if (!t.done && store.descendants(t.id).any { !it.done }) confirmComplete = t else store.toggleTask(t.id)
+    }
     val filtersOn = prio != 0 || mine || hideDone
 
     Box(Modifier.fillMaxSize().background(main)) {
@@ -176,8 +189,19 @@ fun TasksScreen(
                             if (day <= 1) Text(dateLabel(day), color = Ink.Muted, fontSize = 14.sp)
                         }
                     }
-                    items(tasks, key = { it.id }) { t ->
-                        TaskRow(t, showSpace = scope < 0, onOpen = { onOpenTask(t.id) }) { store.toggleTask(t.id) }
+                    items(tasks.flatMap { tree(it, 0) }, key = { it.first.id }) { (t, level) ->
+                        val (subDone, subTotal) = store.progress(t.id)
+                        TaskRow(
+                            t,
+                            showSpace = scope < 0,
+                            level = level,
+                            parentTitle = if (level == 0) store.task(t.parentId)?.title else null,
+                            showDay = level > 0 && t.day != day,
+                            progress = if (subTotal > 0) subDone to subTotal else null,
+                            expanded = t.id !in collapsed,
+                            onExpand = { collapsed = if (t.id in collapsed) collapsed - t.id else collapsed + t.id },
+                            onOpen = { onOpenTask(t.id) },
+                        ) { toggle(t) }
                     }
                 }
             }
@@ -269,6 +293,15 @@ fun TasksScreen(
     }
 
     BackHandler(enabled = sheet) { sheet = false }
+
+    confirmComplete?.let { t ->
+        CompleteParentDialog(
+            t, store.descendants(t.id).count { !it.done },
+            onAll = { store.completeTree(t.id); confirmComplete = null },
+            onOnlyThis = { store.toggleTask(t.id); confirmComplete = null },
+            onDismiss = { confirmComplete = null },
+        )
+    }
 }
 
 @Composable
@@ -293,9 +326,24 @@ fun ScopeChip(name: String, on: Boolean, dot: Color?, onFg: Color, onClick: () -
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskRow(t: Task, showSpace: Boolean, onOpen: () -> Unit, onToggle: () -> Unit) {
+private fun TaskRow(
+    t: Task,
+    showSpace: Boolean,
+    level: Int,
+    parentTitle: String?,
+    showDay: Boolean,
+    progress: Pair<Int, Int>?,
+    expanded: Boolean,
+    onExpand: () -> Unit,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+) {
     val c = Spaces[t.space]
-    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(
+        Modifier.padding(start = (minOf(level, 4) * 24).dp),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         Box(
             Modifier
                 .padding(top = 2.dp)
@@ -328,6 +376,7 @@ private fun TaskRow(t: Task, showSpace: Boolean, onOpen: () -> Unit, onToggle: (
                         fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium,
                         textDecoration = if (t.done) TextDecoration.LineThrough else null,
                     )
+                    if (parentTitle != null) Text("Subtask of “$parentTitle”", color = Ink.Muted, fontSize = 13.sp)
                     if (t.desc.isNotEmpty()) Text(t.desc, color = Ink.Muted, fontSize = 14.sp, lineHeight = 19.sp)
                     FlowRow(
                         Modifier.padding(top = 3.dp),
@@ -339,6 +388,10 @@ private fun TaskRow(t: Task, showSpace: Boolean, onOpen: () -> Unit, onToggle: (
                                 Box(Modifier.size(8.dp).background(c.main, CircleShape))
                                 Text(c.name, color = c.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             }
+                        }
+                        if (showDay) Meta {
+                            Icon(AppIcons.CalSmall, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
+                            Text(dayLabel(t.day), color = Ink.Muted, fontSize = 13.sp)
                         }
                         if (t.time.isNotEmpty()) Meta {
                             Icon(AppIcons.Clock, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
@@ -360,6 +413,21 @@ private fun TaskRow(t: Task, showSpace: Boolean, onOpen: () -> Unit, onToggle: (
                             Text(t.location, color = Ink.Muted, fontSize = 13.sp)
                         }
                         t.tags.forEach { tag -> Text("#$tag", color = Ink.Muted, fontSize = 13.sp) }
+                    }
+                }
+                if (progress != null) {
+                    // "2/3" and a chevron to fold the subtasks away
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (progress.first == progress.second) c.container else Ink.Chip)
+                            .clickable(onClickLabel = if (expanded) "Hide subtasks" else "Show subtasks", onClick = onExpand)
+                            .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text("${progress.first}/${progress.second}", color = c.dark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Icon(if (expanded) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = c.dark, modifier = Modifier.size(18.dp))
                     }
                 }
                 if (t.who.isNotEmpty()) {

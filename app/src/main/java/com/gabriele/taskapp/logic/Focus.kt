@@ -41,14 +41,29 @@ fun rank(t: Task): Ranked {
         "" -> {}
         else -> score -= 5 // someone else owns it
     }
-    val bucket = when {
-        score >= 55 -> Bucket.Now
-        score >= 25 -> Bucket.Next
-        else -> Bucket.Later
-    }
-    return Ranked(t, score, reasons, bucket)
+    return Ranked(t, score, reasons, bucketFor(score))
 }
 
-/** Open tasks, most important first. */
-fun rankAll(tasks: List<Task>): List<Ranked> =
-    tasks.filter { !it.done }.map(::rank).sortedWith(compareByDescending<Ranked> { it.score }.thenBy { it.task.day })
+private fun bucketFor(score: Int) = when {
+    score >= 55 -> Bucket.Now
+    score >= 25 -> Bucket.Next
+    else -> Bucket.Later
+}
+
+/**
+ * Open tasks you can actually do, most important first. A task whose subtasks are still open is left out:
+ * its subtasks show up instead, each saying which task it belongs to.
+ */
+fun rankAll(tasks: List<Task>): List<Ranked> {
+    val byId = tasks.associateBy { it.id }
+    val hasOpenSubtasks = tasks.filter { !it.done }.mapNotNull { it.parentId }.toSet()
+    return tasks.filter { !it.done && it.id !in hasOpenSubtasks }
+        .map { t ->
+            val r = rank(t)
+            val parent = t.parentId?.let(byId::get) ?: return@map r
+            // a step of something important is nearly as important (ranking only: the subtask's own data is untouched)
+            val score = maxOf(r.score, rank(parent).score - 5)
+            r.copy(score = score, reasons = listOf("Part of “${parent.title}”") + r.reasons, bucket = bucketFor(score))
+        }
+        .sortedWith(compareByDescending<Ranked> { it.score }.thenBy { it.task.day })
+}
