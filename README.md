@@ -79,8 +79,18 @@ Tasks: Finalize charity dinner menu
 **Notes**: griglia delle note per spazio, fissate in cima. Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare.
 
-**Profilo** (pulsante con l'iniziale): nome modificabile, numeri di task e note, riepilogo per
+**Benvenuto**: al primo avvio (o dopo *Erase all data*), se nel database non c'è un utente, l'app chiede
+nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristinare un backup.
+
+**Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
 spazio, interruttore per nascondere i tile sotto il campo task, scelta della barra A/B e **Reset demo data** per rimettere i dati d'esempio prima di una demo.
+Sezione **Data**:
+- *Export all notes*: zip di file Markdown;
+- *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note e le preferenze;
+- *Import*: un backup `.json` sostituisce tutto (dopo conferma); un `.md` o uno zip di note vengono aggiunti allo spazio corrente;
+- *Erase all data*: cancella task, note e preferenze e riporta alla schermata di benvenuto.
+
+Tutte le preferenze (utente, spazio, cloud, tile, barra, opzioni del meeting) sono salvate nel database.
 
 **Voce (simulata)**: tieni premuto il microfono e rilascia, oppure scorri in su per
 bloccarlo, o tocca una volta per la modalità mani libere. Viene inserita una frase di esempio.
@@ -93,6 +103,7 @@ Swipe a sinistra o il tasto indietro per tornare.
 foglio Filtri (priorità, "Assigned to me", "Hide completed").
 
 **Non implementato**: impostazioni spazio, account e sync, riconoscimento vocale e AI reali.
+Quello che manca è in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ### Compilare l'APK
 

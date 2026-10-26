@@ -52,16 +52,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.data.Backup
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.logic.notesZip
+import java.time.LocalDate
 
 /** A simple profile: name, a few numbers, the spaces, and the prototype's settings. */
 @Composable
 fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
     val focus = LocalFocusManager.current
-    var name by remember { mutableStateOf(store.profileName) }
+    var first by remember { mutableStateOf(store.firstName) }
+    var last by remember { mutableStateOf(store.lastName) }
     var confirmReset by remember { mutableStateOf(false) }
+    var confirmErase by remember { mutableStateOf(false) }
+    var pendingBackup by remember { mutableStateOf<Backup.Contents?>(null) }
     val exporter = rememberExporter(toaster)
     val open = store.tasks.count { !it.done }
     val done = store.tasks.count { it.done }
@@ -80,31 +85,18 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
             RoundIconButton(AppIcons.Back, "Back", onBack, background = Color.White.copy(alpha = 0.12f))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.size(72.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                    Text(name.trim().take(1).uppercase().ifEmpty { "?" }, color = Ink.Neutral, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                    Text(store.initials, color = Ink.Neutral, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.weight(1f)) {
-                    BasicTextField(
-                        value = name,
-                        onValueChange = {
-                            name = it
-                            if (it.isNotBlank()) store.profileName = it.trim()
-                        },
-                        singleLine = true,
-                        textStyle = TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold),
-                        cursorBrush = SolidColor(Color.White),
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .semantics { contentDescription = "Your name" },
-                        decorationBox = { inner ->
-                            Box {
-                                if (name.isEmpty()) Text("Your name", color = Color.White.copy(alpha = 0.6f), fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                                inner()
-                            }
-                        },
-                    )
-                    Text("Tap your name to change it", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+                    NameField(first, "First name", 28.sp, ImeAction.Next, { focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }) {
+                        first = it
+                        if (it.isNotBlank()) store.firstName = it.trim()
+                    }
+                    NameField(last, "Last name", 22.sp, ImeAction.Done, { focus.clearFocus() }) {
+                        last = it
+                        store.lastName = it.trim()
+                    }
+                    Text("Tap your name to edit it", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -214,7 +206,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(8.dp))
-            Section("Export")
+            Section("Data")
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -230,6 +222,15 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
                     Text("Export all notes", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Text("A .zip with one Markdown file per note: title, tags and linked tasks on top", color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
                 }
+            }
+            ActionRow(AppIcons.Export, "Export backup", "One .json file with every task, note and preference") {
+                exporter.saveJson("pallino-backup-${LocalDate.now()}.json", Backup.write(store))
+            }
+            ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) replaces everything; notes (.md or .zip) are added to ${Spaces[store.space].name}") {
+                exporter.openFile { name, bytes -> importFile(store, toaster, name, bytes) { pendingBackup = it } }
+            }
+            ActionRow(AppIcons.Trash, "Erase all data", "Deletes tasks, notes and preferences from this phone", danger = true) {
+                confirmErase = true
             }
 
             Spacer(Modifier.height(8.dp))
@@ -251,7 +252,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
                 }
             }
             Text(
-                "Pallino · prototype 0.8\nEverything is saved on this phone (SQLite). Pallino Cloud is simulated.",
+                "Pallino · prototype 0.9\nEverything is saved on this phone (SQLite). Pallino Cloud is simulated.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
@@ -272,6 +273,87 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
         )
+    }
+
+    if (confirmErase) {
+        AlertDialog(
+            onDismissRequest = { confirmErase = false },
+            title = { Text("Erase all data?") },
+            text = { Text("Every task, note and preference on this phone is deleted. Export a backup first if you want to keep them.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmErase = false
+                    store.eraseAll()
+                }) { Text("Erase", color = Ink.Danger) }
+            },
+            dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("Cancel") } },
+        )
+    }
+
+    pendingBackup?.let { b ->
+        AlertDialog(
+            onDismissRequest = { pendingBackup = null },
+            title = { Text("Restore this backup?") },
+            text = {
+                Text(
+                    "${b.tasks.size} tasks and ${b.notes.size} notes" + (b.exportedAt.take(10).takeIf { it.isNotEmpty() }?.let { " from $it" } ?: "") +
+                        ". What's on this phone now is replaced.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingBackup = null
+                    store.replaceAll(b.tasks, b.notes, b.settings)
+                    first = store.firstName
+                    last = store.lastName
+                    toaster.show("Backup restored")
+                }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun NameField(value: String, hint: String, size: androidx.compose.ui.unit.TextUnit, ime: ImeAction, onIme: () -> Unit, onChange: (String) -> Unit) {
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = TextStyle(color = Color.White, fontSize = size, fontWeight = FontWeight.Bold),
+        cursorBrush = SolidColor(Color.White),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ime),
+        keyboardActions = KeyboardActions(onNext = { onIme() }, onDone = { onIme() }),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = hint },
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) Text(hint, color = Color.White.copy(alpha = 0.6f), fontSize = size, fontWeight = FontWeight.Bold)
+                inner()
+            }
+        },
+    )
+}
+
+@Composable
+private fun ActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, danger: Boolean = false, onClick: () -> Unit) {
+    val color = if (danger) Ink.Danger else Ink.Text
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Ink.Chip)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = color, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(sub, color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
     }
 }
 

@@ -38,7 +38,9 @@ class PersistenceTest {
         a.deleteNote(NOTE_PASSPORT)
         a.space = 2
         a.toolbarTop = true
-        a.profileName = "Ada"
+        a.firstName = "Ada"
+        a.lastName = "Lovelace"
+        a.meetingMinutes = false
         a.cloudConnected = false
 
         val b = AppStore(db()) // "reopen the app"
@@ -54,7 +56,9 @@ class PersistenceTest {
         assertNull(b.tasks.first { it.id == 6 }.noteId)
         assertEquals(2, b.space)
         assertTrue(b.toolbarTop)
-        assertEquals("Ada", b.profileName)
+        assertEquals("Ada", b.firstName)
+        assertEquals("AL", b.initials)
+        assertEquals(false, b.meetingMinutes)
         assertFalse(b.cloudConnected)
         // notes get UUIDs; tags move out of the text; to-dos stay text and make no tasks
         val g = b.notes.first { it.title == "Groceries" }

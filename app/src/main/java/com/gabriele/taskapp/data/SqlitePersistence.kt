@@ -189,6 +189,16 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
 
     override fun setSetting(key: String, value: String) = putSetting(writableDatabase, key, value)
 
+    // "saved_*" are bookkeeping flags (see [saved]), not preferences
+    override fun allSettings(): Map<String, String> =
+        readableDatabase.rawQuery("SELECT key, value FROM settings WHERE key NOT LIKE 'saved_%'", null).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), c.getString(1)) }
+        }
+
+    override fun clearSettings() {
+        writableDatabase.delete("settings", "key NOT LIKE 'saved_%'", null)
+    }
+
     private fun putSetting(db: SQLiteDatabase, key: String, value: String) {
         db.insertWithOnConflict(
             "settings", null,

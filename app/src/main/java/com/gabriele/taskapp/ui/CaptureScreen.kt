@@ -117,8 +117,6 @@ class CaptureState {
     var isNote by mutableStateOf(false)
     /** Meeting mode (AI): listens to a meeting and pulls out tasks and minutes. */
     var meeting by mutableStateOf(false)
-    var meetingTasks by mutableStateOf(true)
-    var meetingMinutes by mutableStateOf(true)
     var text by mutableStateOf(TextFieldValue(""))
     var title by mutableStateOf(TextFieldValue(""))
     var body by mutableStateOf(TextFieldValue(""))
@@ -340,11 +338,11 @@ fun CaptureScreen(
     val previewTile = Tile("Preview", AppIcons.Eye, state.preview, big = true, sub = if (state.preview) "On" else "Off") { togglePreview() }
     val tiles: List<Tile> = when {
         meeting -> listOf(
-            Tile("Tasks", AppIcons.TaskCircle, state.meetingTasks, big = true, sub = if (state.meetingTasks) "Automatic" else "Off") {
-                state.meetingTasks = !state.meetingTasks
+            Tile("Tasks", AppIcons.TaskCircle, store.meetingTasks, big = true, sub = if (store.meetingTasks) "Automatic" else "Off") {
+                store.meetingTasks = !store.meetingTasks
             },
-            Tile("Minutes", AppIcons.NoteDoc, state.meetingMinutes, big = true, sub = if (state.meetingMinutes) "Automatic" else "Off") {
-                state.meetingMinutes = !state.meetingMinutes
+            Tile("Minutes", AppIcons.NoteDoc, store.meetingMinutes, big = true, sub = if (store.meetingMinutes) "Automatic" else "Off") {
+                store.meetingMinutes = !store.meetingMinutes
             },
         )
         // Notes: Markdown is typed directly, so the only control is the Preview switch.
@@ -499,7 +497,7 @@ fun CaptureScreen(
                             .semantics { contentDescription = "Profile and settings" },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(store.profileName.take(1).uppercase().ifEmpty { "?" }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Text(store.initials, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     }
                 }
 
@@ -536,7 +534,7 @@ fun CaptureScreen(
                 ) {
                     val endPad = if (showTop) 0.dp else 28.dp
                     when {
-                        meeting -> MeetingIntro(cur, state.meetingTasks, state.meetingMinutes)
+                        meeting -> MeetingIntro(cur, store.meetingTasks, store.meetingMinutes)
                         listening -> ListeningView(isNote, locked)
                         !isNote -> BasicTextField(
                             value = state.text,

@@ -38,6 +38,7 @@ object Ink {
     val NeutralContainer = Color(0xFFE6E6EC)
     val SearchBg = Color(0xFFF6F6F9)
     val Toast = Color(0xFF141418)
+    val Danger = Color(0xFFB3261E)
 }
 
 data class Task(
@@ -73,6 +74,9 @@ data class Note(
     val tags: List<String> = emptyList(),
 )
 
+/** A note read back from an exported Markdown file. */
+data class ImportedNote(val title: String, val tags: List<String>, val tasks: List<String>, val body: String)
+
 /** A recorded meeting waiting for the remote AI to pull out its tasks and minutes. */
 data class MeetingJob(
     val id: String,
@@ -106,6 +110,10 @@ interface Persistence {
     fun saveNotes(notes: List<Note>)
     fun getSetting(key: String): String?
     fun setSetting(key: String, value: String)
+    /** Every saved preference, for backups. */
+    fun allSettings(): Map<String, String>
+    /** Forgets every preference (and the user), for "Erase data". */
+    fun clearSettings()
 }
 
 // Fixed ids for the demo notes, so demo tasks can point at them.
@@ -165,9 +173,12 @@ class AppStore(private val persistence: Persistence? = null) {
 
     private var spaceState by mutableIntStateOf(0)
     private var toolbarTopState by mutableStateOf(false)
-    private var profileNameState by mutableStateOf("Gabriele")
+    private var firstNameState by mutableStateOf("")
+    private var lastNameState by mutableStateOf("")
     private var showTaskTilesState by mutableStateOf(true)
     private var cloudState by mutableStateOf(true)
+    private var meetingTasksState by mutableStateOf(true)
+    private var meetingMinutesState by mutableStateOf(true)
 
     /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
     var space: Int
@@ -193,11 +204,42 @@ class AppStore(private val persistence: Persistence? = null) {
             persistence?.setSetting("taskTiles", v.toString())
         }
 
-    var profileName: String
-        get() = profileNameState
+    var firstName: String
+        get() = firstNameState
         set(v) {
-            profileNameState = v
-            persistence?.setSetting("profileName", v)
+            firstNameState = v
+            persistence?.setSetting("user_first", v)
+        }
+
+    var lastName: String
+        get() = lastNameState
+        set(v) {
+            lastNameState = v
+            persistence?.setSetting("user_last", v)
+        }
+
+    /** The user is set up once they have a name; until then the app shows the welcome screen. */
+    val hasUser: Boolean get() = firstNameState.isNotBlank()
+
+    /** "G" for Gabriele: the avatar on Capture and in Profile. */
+    val initials: String get() = (firstNameState.take(1) + lastNameState.take(1)).uppercase().ifEmpty { "?" }
+
+    /** A name typed before 0.9 (one field), offered on the welcome screen. */
+    val legacyName: String? get() = persistence?.getSetting("profileName")
+
+    /** Meeting mode options: pull out tasks, write the minutes. */
+    var meetingTasks: Boolean
+        get() = meetingTasksState
+        set(v) {
+            meetingTasksState = v
+            persistence?.setSetting("meetingTasks", v.toString())
+        }
+
+    var meetingMinutes: Boolean
+        get() = meetingMinutesState
+        set(v) {
+            meetingMinutesState = v
+            persistence?.setSetting("meetingMinutes", v.toString())
         }
 
     /**
@@ -213,19 +255,114 @@ class AppStore(private val persistence: Persistence? = null) {
 
     private var nextId = 100
 
+    /**
+     * Tasks or notes the user made before having a name (an install older than 0.9): the welcome screen keeps
+     * them instead of offering the sample data.
+     */
+    val hasOwnData: Boolean get() = !startedFromDemo && (tasks.isNotEmpty() || notes.isNotEmpty())
+    private var startedFromDemo = false
+
     init {
         val savedTasks = persistence?.loadTasks()
         val savedNotes = persistence?.loadNotes()
+        startedFromDemo = savedTasks == null && savedNotes == null
         tasks.addAll(savedTasks ?: demoTasks())
         notes.addAll(savedNotes ?: demoNotes())
         if (savedTasks == null) saveTasks()
         if (savedNotes == null) saveNotes()
-        persistence?.getSetting("space")?.toIntOrNull()?.let { if (it in Spaces.indices) spaceState = it }
-        persistence?.getSetting("toolbarTop")?.let { toolbarTopState = it == "true" }
-        persistence?.getSetting("profileName")?.let { profileNameState = it }
-        persistence?.getSetting("taskTiles")?.let { showTaskTilesState = it == "true" }
-        persistence?.getSetting("cloud")?.let { cloudState = it == "true" }
+        loadSettings()
         nextId = maxOf(100, (tasks.maxOfOrNull { it.id } ?: 0) + 1)
+    }
+
+    /** Reads every preference from the database (defaults where none is saved). */
+    private fun loadSettings(get: (String) -> String? = { persistence?.getSetting(it) }) {
+        spaceState = get("space")?.toIntOrNull()?.takeIf { it in Spaces.indices } ?: 0
+        toolbarTopState = get("toolbarTop") == "true"
+        firstNameState = get("user_first").orEmpty()
+        lastNameState = get("user_last").orEmpty()
+        showTaskTilesState = get("taskTiles") != "false"
+        cloudState = get("cloud") != "false"
+        meetingTasksState = get("meetingTasks") != "false"
+        meetingMinutesState = get("meetingMinutes") != "false"
+    }
+
+    /**
+     * First launch (or after Erase data): who the user is, and what to start with — the sample data, nothing,
+     * or (null) whatever is already there.
+     */
+    fun completeOnboarding(first: String, last: String, withDemo: Boolean?) {
+        when (withDemo) {
+            true -> resetDemo()
+            false -> {
+                tasks.clear()
+                notes.clear()
+                meetingJobs.clear()
+                saveTasks()
+                saveNotes()
+                nextId = 100
+            }
+            null -> Unit
+        }
+        startedFromDemo = false
+        firstName = first.trim()
+        lastName = last.trim()
+    }
+
+    /** Deletes every task, note and preference on this phone; the welcome screen comes back. */
+    fun eraseAll() {
+        tasks.clear()
+        notes.clear()
+        meetingJobs.clear()
+        saveTasks()
+        saveNotes()
+        persistence?.clearSettings()
+        loadSettings { null }
+        startedFromDemo = false
+        nextId = 100
+    }
+
+    /** Every preference, for a backup. */
+    fun settingsSnapshot(): Map<String, String> = persistence?.allSettings() ?: buildMap {
+        put("space", spaceState.toString())
+        put("toolbarTop", toolbarTopState.toString())
+        put("user_first", firstNameState)
+        put("user_last", lastNameState)
+        put("taskTiles", showTaskTilesState.toString())
+        put("cloud", cloudState.toString())
+        put("meetingTasks", meetingTasksState.toString())
+        put("meetingMinutes", meetingMinutesState.toString())
+    }
+
+    /** Replaces everything with a backup. */
+    fun replaceAll(newTasks: List<Task>, newNotes: List<Note>, settings: Map<String, String>) {
+        tasks.clear()
+        tasks.addAll(newTasks)
+        notes.clear()
+        notes.addAll(newNotes)
+        meetingJobs.clear()
+        saveTasks()
+        saveNotes()
+        persistence?.clearSettings()
+        settings.forEach { (k, v) -> persistence?.setSetting(k, v) }
+        loadSettings { settings[it] }
+        startedFromDemo = false
+        nextId = maxOf(100, (tasks.maxOfOrNull { it.id } ?: 0) + 1)
+    }
+
+    /**
+     * Adds notes read from Markdown files to [space] (the files don't say which space they're from). The tasks
+     * listed in their front matter are linked when a task with that title exists in the space, otherwise created.
+     */
+    fun importNotes(imported: List<ImportedNote>, space: Int): Int {
+        imported.forEach { m ->
+            val n = addNote(Note("", space, m.title, m.body, tags = m.tags))
+            m.tasks.forEach { title ->
+                val i = tasks.indexOfFirst { it.space == space && it.title.equals(title, true) && it.noteId == null }
+                if (i >= 0) tasks[i] = tasks[i].copy(noteId = n.id) else tasks.add(0, Task(nextId++, space, title, day = 0, noteId = n.id))
+            }
+        }
+        saveTasks()
+        return imported.size
     }
 
     private fun saveTasks() = persistence?.saveTasks(tasks.toList())

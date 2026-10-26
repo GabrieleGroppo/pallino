@@ -1,0 +1,101 @@
+package com.gabriele.taskapp.data
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.gabriele.taskapp.logic.noteMarkdown
+import com.gabriele.taskapp.logic.notesFromZip
+import com.gabriele.taskapp.logic.notesZip
+import com.gabriele.taskapp.logic.parseNoteMarkdown
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class BackupTest {
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private fun db() = SqlitePersistence(context)
+
+    @Test
+    fun newPhoneAsksForTheNameFirst() {
+        val store = AppStore(db())
+        assertFalse(store.hasUser)
+        assertFalse(store.hasOwnData)
+        store.completeOnboarding(" Ada ", "Lovelace", withDemo = false)
+        assertTrue(store.hasUser)
+        assertTrue(store.tasks.isEmpty())
+        val again = AppStore(db())
+        assertTrue(again.hasUser)
+        assertEquals("Ada", again.firstName)
+        assertTrue(again.tasks.isEmpty())
+    }
+
+    @Test
+    fun eraseDeletesEverythingAndForgetsTheUser() {
+        val store = AppStore(db())
+        store.completeOnboarding("Ada", "", withDemo = true)
+        store.cloudConnected = false
+        store.eraseAll()
+        assertFalse(store.hasUser)
+        assertTrue(store.tasks.isEmpty() && store.notes.isEmpty())
+        assertTrue(store.cloudConnected)
+        val again = AppStore(db())
+        assertFalse(again.hasUser)
+        assertTrue(again.tasks.isEmpty() && again.notes.isEmpty())
+    }
+
+    @Test
+    fun backupRoundTripsTasksNotesAndPreferences() {
+        val a = AppStore(db())
+        a.completeOnboarding("Ada", "Lovelace", withDemo = true)
+        a.toolbarTop = true
+        val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(0, 0, "Child", day = 0))!!
+        val text = Backup.write(a)
+        assertTrue(Backup.isBackup(text))
+
+        a.eraseAll()
+        val b = Backup.read(text)
+        a.replaceAll(b.tasks, b.notes, b.settings)
+        assertEquals("Lovelace", a.lastName)
+        assertTrue(a.toolbarTop)
+        val reopened = AppStore(db())
+        assertEquals(demoTasks().size + 1, reopened.tasks.size)
+        assertEquals(sub.parentId, reopened.task(sub.id)?.parentId)
+        assertEquals(demoNotes().map { it.id }.toSet(), reopened.notes.map { it.id }.toSet())
+        assertEquals(a.tasks.map { it.noteId }, reopened.tasks.map { it.noteId })
+        assertTrue(reopened.toolbarTop)
+    }
+
+    @Test
+    fun markdownNotesImportIntoTheCurrentSpace() {
+        val store = AppStore()
+        val source = store.notes.first { store.tasksForNote(it.id).isNotEmpty() }
+        val linked = store.tasksForNote(source.id).map { it.title }
+        val parsed = parseNoteMarkdown(noteMarkdown(source, store.tasks))
+        assertEquals(source.title, parsed.title)
+        assertEquals(source.tags, parsed.tags)
+        assertEquals(linked, parsed.tasks)
+        assertEquals(source.body.trim(), parsed.body)
+
+        val fromZip = notesFromZip(notesZip(store.notes, store.tasks))
+        assertEquals(store.notes.size, fromZip.size)
+
+        val before = store.tasks.size
+        store.importNotes(listOf(parsed.copy(tasks = parsed.tasks + "Brand new task")), space = 2)
+        val note = store.notes.first { it.title == source.title && it.space == 2 }
+        // the linked tasks live in another space, so they are created in space 2 too
+        assertEquals(before + linked.size + 1, store.tasks.size)
+        assertTrue(store.tasksForNote(note.id).any { it.title == "Brand new task" && it.space == 2 })
+    }
+
+    @Test
+    fun plainMarkdownUsesTheHeadingAsTitle() {
+        val n = parseNoteMarkdown("# Groceries\n\n- [ ] milk", "fallback")
+        assertEquals("Groceries", n.title)
+        assertEquals("- [ ] milk", n.body)
+    }
+}

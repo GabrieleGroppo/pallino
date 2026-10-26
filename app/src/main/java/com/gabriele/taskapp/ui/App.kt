@@ -125,7 +125,18 @@ fun TaskApp() {
         }
     }
 
-    BackHandler(enabled = screen != Screen.Capture) {
+    // No name saved (first launch, or after Erase data): start over from the welcome screen.
+    LaunchedEffect(store.hasUser) {
+        if (!store.hasUser) {
+            screen = Screen.Capture
+            tasksNoteFilter = null
+            taskTrail.clear()
+            capture.meeting = false
+            capture.isNote = false
+        }
+    }
+
+    BackHandler(enabled = store.hasUser && screen != Screen.Capture) {
         when (screen) {
             Screen.Note -> screen = noteBack
             Screen.Task -> taskBackStep()
@@ -154,7 +165,7 @@ fun TaskApp() {
     }
 
     Box(Modifier.fillMaxSize().background(Color.White)) {
-        AnimatedContent(
+        if (!store.hasUser) WelcomeScreen(store, toaster) else AnimatedContent(
             targetState = screen,
             transitionSpec = {
                 when {
@@ -228,8 +239,8 @@ fun TaskApp() {
                 Screen.Meeting -> MeetingScreen(
                     store = store,
                     space = store.space,
-                    pullTasks = capture.meetingTasks,
-                    writeMinutes = capture.meetingMinutes,
+                    pullTasks = store.meetingTasks,
+                    writeMinutes = store.meetingMinutes,
                     toaster = toaster,
                     onDone = ::endMeeting,
                 )
