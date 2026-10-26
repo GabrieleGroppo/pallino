@@ -25,7 +25,7 @@ class BackupTest {
         val store = AppStore(db())
         assertFalse(store.hasUser)
         assertFalse(store.hasOwnData)
-        store.completeOnboarding(" Ada ", "Lovelace", withDemo = false)
+        store.completeOnboarding(" Ada ", "Lovelace")
         assertTrue(store.hasUser)
         assertTrue(store.tasks.isEmpty())
         // no sample data: only Personal, no projects
@@ -41,8 +41,8 @@ class BackupTest {
 
     @Test
     fun eraseDeletesEverythingAndForgetsTheUser() {
-        val store = AppStore(db())
-        store.completeOnboarding("Ada", "", withDemo = true)
+        val store = demoStore(db())
+        store.completeOnboarding("Ada", "")
         store.cloudConnected = true
         store.eraseAll()
         assertFalse(store.hasUser)
@@ -57,8 +57,8 @@ class BackupTest {
 
     @Test
     fun backupRoundTripsTasksNotesAndPreferences() {
-        val a = AppStore(db())
-        a.completeOnboarding("Ada", "Lovelace", withDemo = true)
+        val a = demoStore(db())
+        a.completeOnboarding("Ada", "Lovelace")
         a.showKeyboardBar = false
         val work = a.addSpace("Work", 5)
         a.updateSpace(work, Spaces[work].copy(prompt = "Clients first"))
@@ -90,7 +90,7 @@ class BackupTest {
 
     @Test
     fun markdownNotesImportIntoTheCurrentSpace() {
-        val store = AppStore()
+        val store = demoStore()
         val source = store.notes.first { store.tasksForNote(it.id).isNotEmpty() }
         val linked = store.tasksForNote(source.id).map { it.title }
         val parsed = parseNoteMarkdown(notePallino(source, store.tasks))

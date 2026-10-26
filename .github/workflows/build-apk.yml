@@ -72,12 +72,12 @@ jobs:
           {
             echo "Pallino $VERSION, build ${{ github.run_number }} (${GITHUB_SHA::7})."
             echo
-            echo "Install the APK over the previous build: it keeps your data."
+            echo "Install the APK over the previous build: it keeps your data. pallino-demo.json is the demo, to import from Profile."
             echo
             echo "Changes:"
             if [ -n "$previous" ]; then git log --no-merges --pretty='- %s' "$previous..HEAD"; else git log --no-merges --pretty='- %s' -n 20; fi
           } > notes.md
-          gh release create "build-${{ github.run_number }}" "$APK" \
+          gh release create "build-${{ github.run_number }}" "$APK" demo/pallino-demo.json \
             --target "$GITHUB_SHA" \
             --title "Pallino $VERSION · build ${{ github.run_number }}" \
             --notes-file notes.md \

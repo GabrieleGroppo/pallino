@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubtaskTest {
-    private fun store() = AppStore()
+    private fun store() = demoStore()
 
     @Test
     fun subtasksInheritTagsAndProjectOnly() {

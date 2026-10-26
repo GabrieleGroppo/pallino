@@ -8,17 +8,25 @@ import java.time.LocalDate
 /**
  * A full backup as JSON: every task (with subtasks and note links), every note and every preference.
  * Dates are absolute (epoch days), like in the database, so a backup restored later keeps its real dates.
+ * The demo (demo/pallino-demo.json) is a backup too, written with [write]'s relativeDates and without settings.
  */
 object Backup {
     private const val FORMAT = "pallino-backup"
 
-    fun write(store: AppStore): String {
-        val today = LocalDate.now().toEpochDay()
+    /**
+     * [relativeDates]: days counted from the day the file is imported instead of real dates, so a demo's "today"
+     * is always today. Without [withSettings] the preferences (and the user) are left out, and importing the
+     * file keeps the phone's.
+     */
+    fun write(store: AppStore, relativeDates: Boolean = false, withSettings: Boolean = true): String {
+        store.keepDates()
+        val today = if (relativeDates) 0L else store.today.toEpochDay()
         val root = JSONObject()
         root.put("format", FORMAT)
-        root.put("version", 2)
+        root.put("version", 3)
         root.put("exportedAt", Instant.now().toString())
-        root.put("settings", JSONObject(store.settingsSnapshot()))
+        if (relativeDates) root.put("relativeDates", true)
+        if (withSettings) root.put("settings", JSONObject(store.settingsSnapshot()))
         root.put("spaces", JSONArray(Spaces.map { s -> JSONObject().put("name", s.name).put("palette", s.palette).put("prompt", s.prompt) }))
         root.put("projects", JSONArray(store.projects.map { p -> JSONObject().put("id", p.id).put("space", p.space).put("name", p.name) }))
         root.put("places", JSONArray(store.places.map { p -> JSONObject().put("id", p.id).put("name", p.name) }))
@@ -42,11 +50,14 @@ object Backup {
     fun isBackup(text: String): Boolean =
         text.trimStart().startsWith("{") && runCatching { JSONObject(text).optString("format") == FORMAT }.getOrDefault(false)
 
-    /** [spaces] is null for backups made before spaces could be created (version 1). */
+    /**
+     * [spaces] is null for backups made before spaces could be created (version 1); [settings] for a file without
+     * preferences (the demo), whose import keeps the phone's.
+     */
     class Contents(
         val tasks: List<Task>,
         val notes: List<Note>,
-        val settings: Map<String, String>,
+        val settings: Map<String, String>?,
         val exportedAt: String,
         val spaces: List<Space>? = null,
         val projects: List<Project> = emptyList(),
@@ -54,9 +65,10 @@ object Backup {
     )
 
     fun read(text: String): Contents {
-        val today = LocalDate.now().toEpochDay()
         val root = JSONObject(text)
         require(root.optString("format") == FORMAT) { "Not a Pallino backup" }
+        // relative dates count from today, as they're read
+        val today = if (root.optBoolean("relativeDates")) 0L else LocalDate.now().toEpochDay()
         fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
         fun JSONObject.stringOrNull(key: String) = if (isNull(key)) null else getString(key)
         val tasks = root.getJSONArray("tasks").let { a ->
@@ -91,7 +103,7 @@ object Backup {
                 )
             }
         }
-        val settings = root.optJSONObject("settings")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } } ?: emptyMap()
+        val settings = root.optJSONObject("settings")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } }
         val spaces = root.optJSONArray("spaces")?.let { a ->
             (0 until a.length()).map { i -> a.getJSONObject(i).let { Space(it.getString("name"), it.optInt("palette"), it.optString("prompt")) } }
         }

@@ -5,6 +5,7 @@ import com.gabriele.taskapp.data.NOTE_DINNER
 import com.gabriele.taskapp.data.NOTE_DINNER_IDEAS
 import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.demoNotes
+import com.gabriele.taskapp.data.demoStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -47,7 +48,7 @@ class SimilarityTest {
 
     @Test
     fun storeMergeMovesTasksAndRemovesTheOtherNote() {
-        val s = AppStore()
+        val s = demoStore()
         val t = s.addTask(com.gabriele.taskapp.data.Task(0, 2, "Book a tasting", day = 1, noteId = NOTE_DINNER_IDEAS))
         val kept = s.mergeNotes(NOTE_DINNER, NOTE_DINNER_IDEAS)!!
         assertEquals(NOTE_DINNER, kept.id)

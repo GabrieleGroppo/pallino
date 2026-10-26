@@ -11,7 +11,7 @@ import org.junit.Test
 class SpaceTest {
     @Test
     fun projectsBelongToOneSpace() {
-        val s = AppStore()
+        val s = demoStore()
         val t = s.task(7)!! // University, Thesis
         s.updateTask(t.copy(space = 1))
         assertNull(s.task(7)!!.projectId) // moved to Personal: no longer in Thesis
@@ -25,7 +25,7 @@ class SpaceTest {
 
     @Test
     fun deletingAProjectKeepsItsTasksAndNotes() {
-        val s = AppStore()
+        val s = demoStore()
         val tasks = s.tasks.count { it.projectId == PROJECT_DINNER }
         s.deleteProject(PROJECT_DINNER)
         assertNull(s.project(PROJECT_DINNER))
@@ -37,25 +37,25 @@ class SpaceTest {
 
     @Test
     fun deletingASpaceMovesOrDeletesWhatIsInIt() {
-        val s = AppStore()
+        val s = demoStore()
         val personal = s.tasks.filter { it.space == 1 }.map { it.id }
         assertTrue(s.deleteSpace(1, moveTo = 2)) // Personal → Rotaract
         assertEquals(listOf("University", "Rotaract"), Spaces.map { it.name })
         assertTrue(personal.all { s.task(it)!!.space == 1 }) // Rotaract is now at 1
         assertEquals(1, s.project(PROJECT_PAPERWORK)!!.space)
 
-        val t = AppStore()
+        val t = demoStore()
         val gone = t.tasks.filter { it.space == 2 }.map { it.id }
         assertTrue(t.deleteSpace(2))
         assertTrue(gone.none { t.task(it) != null })
         assertTrue(t.notes.none { it.space == 2 })
         assertNull(t.project(PROJECT_DINNER))
-        assertFalse(AppStore().also { a -> while (Spaces.size > 1) a.deleteSpace(0) }.deleteSpace(0)) // one is always left
+        assertFalse(demoStore().also { a -> while (Spaces.size > 1) a.deleteSpace(0) }.deleteSpace(0)) // one is always left
     }
 
     @Test
     fun reorderingSpacesKeepsEverythingInItsSpace() {
-        val s = AppStore()
+        val s = demoStore()
         val rotaract = s.tasks.filter { it.space == 2 }.map { it.id }
         val university = s.tasks.filter { it.space == 0 }.map { it.id }
         s.space = 2
@@ -74,7 +74,7 @@ class SpaceTest {
 
     @Test
     fun notesTakeTheirProjectFromAmpersand() {
-        val s = AppStore()
+        val s = demoStore()
         val n = s.addNote(Note("", 0, "Reading list &thesis", "Papers to read\n&new-one"))
         assertEquals(PROJECT_THESIS, n.projectId) // the first & wins
         assertEquals("Reading list", n.title)
@@ -85,7 +85,7 @@ class SpaceTest {
 
     @Test
     fun onlyEmptySpacesCanBeDeletedAndTheRestMoveDown() {
-        val s = AppStore()
+        val s = demoStore()
         val work = s.addSpace("Work", 3)
         val hobby = s.addSpace("Hobby", 4)
         s.addProject(work, "Clients")
@@ -104,7 +104,7 @@ class SpaceTest {
 
     @Test
     fun aBackupFromBeforeSpacesGetsTheThreeOfThen() {
-        val s = AppStore()
+        val s = demoStore()
         s.replaceAll(listOf(Task(1, 2, "Book the venue")), emptyList(), emptyMap(), newSpaces = null)
         assertEquals(legacySpaces(), Spaces.toList())
         assertEquals(listOf("Personal"), defaultSpaces().map { it.name })
@@ -112,7 +112,7 @@ class SpaceTest {
 
     @Test
     fun twoSpacesCantShareAName() {
-        val s = AppStore()
+        val s = demoStore()
         assertTrue(s.spaceNameTaken(" personal ")) // case and spaces around don't count
         assertFalse(s.spaceNameTaken("Personal", except = 1)) // its own name
         // B1: renaming to a name in use is refused and the old name stays
@@ -133,7 +133,7 @@ class SpaceTest {
 
     @Test
     fun aBackupWithTwoSpacesOfTheSameNameIsNumbered() {
-        val s = AppStore()
+        val s = demoStore()
         s.replaceAll(demoTasks(), demoNotes(), emptyMap(), listOf(Space("Work", 0), Space("work ", 1), Space("Work", 2)))
         assertEquals(listOf("Work", "work 2", "Work 3"), Spaces.map { it.name })
         assertEquals("Name", freeSpaceName(" Name ", listOf("Other")))
@@ -151,7 +151,7 @@ class SpaceTest {
 
     @Test
     fun focusRanksWithThePrompt() {
-        val s = AppStore()
+        val s = demoStore()
         val ctx = s.focusContext()
         val slides = s.task(17)!! // "Prepare slides for the reading group"
         val thesis = s.task(7)!! // in the Thesis project

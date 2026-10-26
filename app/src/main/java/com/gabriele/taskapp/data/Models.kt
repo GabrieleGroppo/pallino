@@ -83,12 +83,6 @@ fun defaultSpaces() = listOf(Space("Personal", 1))
 /** The three fixed spaces before spaces could be made (before 0.10): data from then counts on them by position. */
 fun legacySpaces() = listOf(Space("University", 0), Space("Personal", 1), Space("Rotaract", 2))
 
-fun demoSpaces() = listOf(
-    Space("University", 0, "The thesis comes first. Exams matter in the weeks before them. Reading groups can wait."),
-    Space("Personal", 1, "Health and paperwork with a deadline first. Shopping can wait."),
-    Space("Rotaract", 2, "The charity dinner is the priority this month. Club meetings can wait."),
-)
-
 /**
  * The spaces, shared by the whole UI and kept in step with the database by [AppStore]. They are only
  * added at the end or removed through [AppStore.deleteSpace], which renumbers what comes after.
@@ -97,12 +91,6 @@ val Spaces = mutableStateListOf<Space>().apply { addAll(defaultSpaces()) }
 
 /** A place the user goes often ("Home", "Main library"). Tasks name it with "at …". [id] is a UUID. */
 data class Place(val id: String, val name: String)
-
-fun demoPlaces() = listOf(
-    Place("9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c01", "Home"),
-    Place("9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c02", "Campus"),
-    Place("9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c03", "Main library"),
-)
 
 /** A project inside a space (no subprojects). Tasks and notes can belong to one. [id] is a UUID. */
 data class Project(val id: String, val space: Int, val name: String)
@@ -252,7 +240,7 @@ fun whenLabel(t: Task): String? = when {
 
 /** Where the store keeps its data between launches (SQLite on the phone, nothing in previews). */
 interface Persistence {
-    /** null until something has been saved, so first launch knows to seed the demo data. */
+    /** null until something has been saved, so first launch knows it is a new start (Personal alone). */
     fun loadTasks(): List<Task>?
     fun loadNotes(): List<Note>?
     fun saveTasks(tasks: List<Task>)
@@ -270,61 +258,6 @@ interface Persistence {
     fun loadPlaces(): List<Place>?
     fun savePlaces(places: List<Place>)
 }
-
-// Fixed ids for the demo notes, so demo tasks can point at them.
-const val NOTE_THESIS = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a01"
-const val NOTE_DINNER = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a02"
-const val NOTE_PASSPORT = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a03"
-const val NOTE_ALGO = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a04"
-const val NOTE_SPONSORS = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a05"
-const val NOTE_GIFTS = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a06"
-const val NOTE_DINNER_IDEAS = "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a07"
-
-const val PROJECT_THESIS = "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01"
-const val PROJECT_EXAMS = "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02"
-const val PROJECT_PAPERWORK = "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03"
-const val PROJECT_DINNER = "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04"
-
-fun demoProjects() = listOf(
-    Project(PROJECT_THESIS, 0, "Thesis"),
-    Project(PROJECT_EXAMS, 0, "Exams"),
-    Project(PROJECT_PAPERWORK, 1, "Paperwork"),
-    Project(PROJECT_DINNER, 2, "Charity dinner"),
-)
-
-fun demoTasks() = listOf(
-    Task(1, 0, "Submit Machine Learning assignment", "Report + notebook, PDF only", 0, "9:00 PM", deadline = 2, prio = 1, tags = listOf("ml"), projectId = PROJECT_EXAMS),
-    Task(2, 2, "Finalize charity dinner menu", "Confirm vegetarian options with the caterer", 0, "6:00 PM", prio = 1, tags = listOf("dinner"), who = "L", noteId = NOTE_DINNER, projectId = PROJECT_DINNER),
-    Task(3, 1, "Call the dentist", day = 0, time = "5:30 PM", prio = 3),
-    Task(4, 0, "Study for Algorithms midterm", "Chapters 4–7 and past papers", 1, "10:00 AM", deadline = 3, prio = 2, tags = listOf("exam"), noteId = NOTE_ALGO, projectId = PROJECT_EXAMS),
-    Task(5, 2, "Send sponsor reminder emails", day = 1, prio = 2, tags = listOf("sponsors"), who = "G", noteId = NOTE_SPONSORS, projectId = PROJECT_DINNER),
-    Task(6, 1, "Renew passport", "Book a slot online, bring two photos", 4, prio = 2, tags = listOf("admin"), noteId = NOTE_PASSPORT, projectId = PROJECT_PAPERWORK),
-    Task(7, 0, "Email Prof. Rossi about thesis topic", day = 4, prio = 3, tags = listOf("thesis"), noteId = NOTE_THESIS, projectId = PROJECT_THESIS),
-    Task(8, 1, "Buy a birthday gift for Marta", noteId = NOTE_GIFTS),
-    Task(9, 2, "Book venue for club meeting", tags = listOf("meetings"), who = "M"),
-    Task(17, 0, "Prepare slides for the reading group", day = 3, tags = listOf("reading")),
-    Task(10, 0, "Ask Prof. Rossi about datasets", day = 2, prio = 3, noteId = NOTE_THESIS, projectId = PROJECT_THESIS),
-    // subtasks (one level only): they take the parent's tags and project
-    Task(11, 0, "Chapters 4–5", day = 0, tags = listOf("exam"), done = true, parentId = 4, projectId = PROJECT_EXAMS),
-    Task(12, 0, "Chapters 6–7", day = 0, tags = listOf("exam"), parentId = 4, projectId = PROJECT_EXAMS),
-    Task(13, 0, "Past papers 2022–2024", day = 1, prio = 2, tags = listOf("exam"), parentId = 4, projectId = PROJECT_EXAMS),
-    Task(14, 2, "Choose the vegetarian main", day = 0, tags = listOf("dinner"), parentId = 2, projectId = PROJECT_DINNER),
-    Task(15, 2, "Confirm the dessert", day = 0, tags = listOf("dinner"), parentId = 2, projectId = PROJECT_DINNER),
-    Task(16, 2, "Ask Luca for the tiramisù recipe", day = 0, tags = listOf("dinner"), who = "L", parentId = 2, projectId = PROJECT_DINNER),
-)
-
-fun demoNotes() = listOf(
-    Note(NOTE_THESIS, 0, "Thesis ideas", "- Federated learning on edge devices\n- Privacy budget ==trade-offs==\n- [ ] Ask Prof. Rossi about datasets",
-        pinned = true, tags = listOf("thesis", "research"), projectId = PROJECT_THESIS),
-    Note(NOTE_DINNER, 2, "Charity dinner – menu", "- [x] Taste the starters with the caterer\n- [ ] Choose the vegetarian main\n\nDessert: **tiramisù** or fruit",
-        pinned = true, tags = listOf("dinner"), projectId = PROJECT_DINNER),
-    Note(NOTE_PASSPORT, 1, "Passport renewal", "Book the slot online. Bring ==two photos== and the old passport.", projectId = PROJECT_PAPERWORK),
-    Note(NOTE_ALGO, 0, "Algorithms – midterm topics", "1. Greedy and dynamic programming\n2. Shortest paths\n3. Max flow", tags = listOf("exam"), projectId = PROJECT_EXAMS),
-    Note(NOTE_SPONSORS, 2, "Sponsors to contact", "- Bakery near the station\n- Bookshop on the main square\n- University bar", tags = listOf("sponsors", "dinner"), projectId = PROJECT_DINNER),
-    Note(NOTE_GIFTS, 1, "Gift ideas for Marta", "- Film camera\n- Cooking class"),
-    // close to "Charity dinner – menu", to show merging similar notes
-    Note(NOTE_DINNER_IDEAS, 2, "Dinner menu ideas", "- Vegetarian main: mushroom risotto\n- [ ] Choose the vegetarian main\n- Dessert: tiramisù\n- Ask the caterer for a tasting", tags = listOf("dinner"), projectId = PROJECT_DINNER),
-)
 
 fun newNoteId(): String = UUID.randomUUID().toString()
 
@@ -474,30 +407,29 @@ class AppStore(private val persistence: Persistence? = null) {
     private var nextId = 100
 
     /**
-     * Tasks or notes the user made before having a name (an install older than 0.9): the welcome screen keeps
-     * them instead of offering the sample data.
+     * Tasks or notes already here before the user has a name (an install older than 0.9, or a backup restored on
+     * the welcome screen): the welcome screen says they stay.
      */
-    val hasOwnData: Boolean get() = !startedFromDemo && (tasks.isNotEmpty() || notes.isNotEmpty())
-    private var startedFromDemo = false
+    val hasOwnData: Boolean get() = tasks.isNotEmpty() || notes.isNotEmpty()
 
     init {
         val savedTasks = persistence?.loadTasks()
         val savedNotes = persistence?.loadNotes()
-        startedFromDemo = savedTasks == null && savedNotes == null
-        tasks.addAll(savedTasks ?: demoTasks())
-        notes.addAll(savedNotes ?: demoNotes())
+        val newStart = savedTasks == null && savedNotes == null
+        tasks.addAll(savedTasks.orEmpty())
+        notes.addAll(savedNotes.orEmpty())
         if (savedTasks == null) saveTasks()
         if (savedNotes == null) saveNotes()
         val savedSpaces = persistence?.loadSpaces()
         // tasks with no saved spaces are from before 0.10, when the three spaces were fixed
-        setSpaces(savedSpaces ?: if (startedFromDemo) demoSpaces() else legacySpaces())
+        setSpaces(savedSpaces ?: if (newStart) defaultSpaces() else legacySpaces())
         // also when a duplicate name was numbered, or a missing space added
         if (savedSpaces != Spaces.toList()) saveSpaces()
         val savedProjects = persistence?.loadProjects()
-        projects.addAll(savedProjects ?: if (startedFromDemo) demoProjects() else emptyList())
+        projects.addAll(savedProjects.orEmpty())
         if (savedProjects == null) saveProjects()
         val savedPlaces = persistence?.loadPlaces()
-        places.addAll(savedPlaces ?: if (startedFromDemo) demoPlaces() else emptyList())
+        places.addAll(savedPlaces.orEmpty())
         if (savedPlaces == null) savePlaces()
         if (flattenSubtasks()) saveTasks()
         loadSettings()
@@ -553,30 +485,11 @@ class AppStore(private val persistence: Persistence? = null) {
     }
 
     /**
-     * First launch (or after Erase data): who the user is, and what to start with — the sample data, nothing,
-     * or (null) whatever is already there.
+     * First launch (or after Erase data): who the user is. What is here stays: nothing (Personal alone), the data of
+     * an old install, or a backup restored from the welcome screen. The sample data is a file to import
+     * (demo/pallino-demo.json).
      */
-    fun completeOnboarding(first: String, last: String, withDemo: Boolean?) {
-        when (withDemo) {
-            true -> resetDemo()
-            false -> {
-                tasks.clear()
-                notes.clear()
-                projects.clear()
-                places.clear()
-                savePlaces()
-                meetingJobs.clear()
-                setSpaces(defaultSpaces())
-                space = 0
-                saveTasks()
-                saveNotes()
-                saveSpaces()
-                saveProjects()
-                nextId = 100
-            }
-            null -> Unit
-        }
-        startedFromDemo = false
+    fun completeOnboarding(first: String, last: String) {
         firstName = first.trim()
         lastName = last.trim()
     }
@@ -596,7 +509,6 @@ class AppStore(private val persistence: Persistence? = null) {
         saveProjects()
         persistence?.clearSettings()
         loadSettings { null }
-        startedFromDemo = false
         nextId = 100
     }
 
@@ -616,11 +528,14 @@ class AppStore(private val persistence: Persistence? = null) {
         put("summary", summaryAtState?.toString() ?: "off")
     }
 
-    /** Replaces everything with a backup. Backups older than 0.10 have no spaces: the three fixed ones of then are used. */
+    /**
+     * Replaces everything with a backup. Backups older than 0.10 have no spaces: the three fixed ones of then are used.
+     * With no [settings] (the demo) the preferences, and the user, stay as they are.
+     */
     fun replaceAll(
         newTasks: List<Task>,
         newNotes: List<Note>,
-        settings: Map<String, String>,
+        settings: Map<String, String>?,
         newSpaces: List<Space>? = null,
         newProjects: List<Project> = emptyList(),
         newPlaces: List<Place> = emptyList(),
@@ -643,10 +558,12 @@ class AppStore(private val persistence: Persistence? = null) {
         saveNotes()
         saveSpaces()
         saveProjects()
-        persistence?.clearSettings()
-        settings.forEach { (k, v) -> persistence?.setSetting(k, v) }
-        loadSettings { settings[it] }
-        startedFromDemo = false
+        if (settings != null) {
+            persistence?.clearSettings()
+            settings.forEach { (k, v) -> persistence?.setSetting(k, v) }
+            loadSettings { settings[it] }
+        }
+        if (spaceState !in Spaces.indices) space = 0
         nextId = maxOf(100, (tasks.maxOfOrNull { it.id } ?: 0) + 1)
     }
 
@@ -717,28 +634,6 @@ class AppStore(private val persistence: Persistence? = null) {
     fun deletePlace(id: String) {
         places.removeAll { it.id == id }
         savePlaces()
-    }
-
-    /** Loads the sample data (spaces and projects too), replacing what is there. */
-    fun resetDemo() {
-        today = LocalDate.now()
-        tasks.clear()
-        tasks.addAll(demoTasks())
-        notes.clear()
-        notes.addAll(demoNotes())
-        projects.clear()
-        projects.addAll(demoProjects())
-        places.clear()
-        places.addAll(demoPlaces())
-        savePlaces()
-        meetingJobs.clear()
-        setSpaces(demoSpaces())
-        if (spaceState !in Spaces.indices) space = 0
-        saveTasks()
-        saveNotes()
-        saveSpaces()
-        saveProjects()
-        nextId = 100
     }
 
     // ---------------------------------------------------------------- spaces and projects

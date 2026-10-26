@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,26 +14,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -52,7 +45,6 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
     val exporter = rememberExporter(toaster)
     var first by remember { mutableStateOf(store.legacyName.orEmpty()) }
     var last by remember { mutableStateOf("") }
-    var demo by remember { mutableStateOf(false) }
     // the app's own colours: dark brown on beige, like the icon; in the dark theme the other way round
     val dark = Appearance.dark
     val page = if (dark) Brand.Brown else Brand.Beige
@@ -93,38 +85,18 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
             colors = fieldColors, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         )
-        val own = remember { store.hasOwnData }
-        if (own) {
+        // tasks of an old install, or a backup (or the demo) just restored: they stay
+        if (store.hasOwnData) {
             Text(
                 "Your ${store.tasks.size} tasks and ${store.notes.size} notes are already here and stay as they are.",
                 color = ink, fontSize = 15.sp, lineHeight = 21.sp,
                 modifier = Modifier.fillMaxWidth().background(fill, RoundedCornerShape(16.dp)).padding(16.dp),
             )
-        } else Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(fill)
-                .toggleable(value = demo, role = Role.Switch) { demo = it }
-                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Start with sample data", color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text("A few tasks and notes to try things out. You can erase them later.", color = ink.copy(alpha = 0.8f), fontSize = 13.sp, lineHeight = 18.sp)
-            }
-            Switch(
-                checked = demo, onCheckedChange = null,
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = ink, checkedThumbColor = page,
-                    uncheckedTrackColor = Color.Transparent, uncheckedThumbColor = ink.copy(alpha = 0.7f), uncheckedBorderColor = ink.copy(alpha = 0.7f),
-                ),
-            )
         }
         Spacer(Modifier.height(8.dp))
         val ready = first.isNotBlank()
         Pill(
-            onClick = if (ready) ({ store.completeOnboarding(first, last, if (own) null else demo) }) else null,
+            onClick = if (ready) ({ store.completeOnboarding(first, last) }) else null,
             background = if (ready) ink else ink.copy(alpha = 0.15f),
             height = 56.dp,
             modifier = Modifier.fillMaxWidth(),
@@ -138,7 +110,7 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
                 exporter.openFile { name, bytes ->
                     importFile(store, toaster, name, bytes) { backup ->
                         store.replaceAll(backup.tasks, backup.notes, backup.settings, backup.spaces, backup.projects, backup.places)
-                        toaster.show("Backup restored")
+                        toaster.show(if (backup.settings == null) "Imported" else "Backup restored")
                     }
                 }
             },
@@ -147,7 +119,8 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Spacer(Modifier.weight(1f))
-            Text("Restore a backup", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            // the demo (pallino-demo.json, with each release) is a backup too
+            Text("Restore a backup or the demo", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
         }
         Text("Offline beta · nothing leaves the phone unless you export it.", color = ink.copy(alpha = 0.75f), fontSize = 12.sp)

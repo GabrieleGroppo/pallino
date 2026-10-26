@@ -122,9 +122,16 @@ nota in un altro spazio toglie il progetto; eliminare un progetto lascia task e 
 L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
 
 **Benvenuto**: al primo avvio (o dopo *Erase all data*), se nel database non c'è un utente, l'app chiede
-nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristinare un backup. Senza dati d'esempio
-si parte con il solo spazio *Personal*, senza progetti, task o note (gli altri spazi si creano dal Profilo); lo stesso
-dopo *Erase all data*.
+nome e cognome; si parte con il solo spazio *Personal*, senza progetti, task o note (gli altri spazi si creano dal
+Profilo). Da lì si può anche ripristinare un backup o la demo.
+
+**Demo**: i dati d'esempio non sono più dentro l'app ma in un file, `demo/pallino-demo.json`, allegato anche a ogni
+Release. Si importa da Profilo → *Import* (o dal benvenuto, *Restore a backup or the demo*): tre spazi con i loro
+prompt (University, Personal, Rotaract), quattro progetti, tre luoghi noti, 17 task con subtask e note collegate,
+7 note. È un backup con due differenze: le date contano dal giorno dell'import (quello che è "oggi" nella demo è
+oggi), e non ha preferenze, quindi importarlo tiene il tuo nome e le tue impostazioni. Sostituisce task, note,
+spazi e progetti che ci sono. Nei test è lo stesso contenuto (`DemoData.kt`); `DemoFileTest` controlla che file e
+test coincidano, e lo riscrive con `WRITE_DEMO=1`.
 
 **Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o
 **Dark**. Al buio diventano scuri pagine, fogli, menu e schede; le intestazioni restano del colore dello spazio
@@ -157,7 +164,7 @@ Se non c'è niente da dire non arriva.
 
 **Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
 spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance** (tema e Low colour), interruttori per i quick toggles, **Labs**
-(Pallino Cloud simulato) e **Load sample data**.
+(Pallino Cloud simulato), e in fondo la versione installata ("0.14-beta (build N)").
 Sezione **Data**:
 - *Export all notes*: zip di file `.md` o `.pallino`;
 - *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;

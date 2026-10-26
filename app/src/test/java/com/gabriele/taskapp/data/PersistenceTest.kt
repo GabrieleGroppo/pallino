@@ -22,16 +22,19 @@ class PersistenceTest {
     private fun db() = SqlitePersistence(context)
 
     @Test
-    fun firstLaunchSeedsDemoDataAndSavesIt() {
+    fun firstLaunchIsANewStartWithPersonalAlone() {
         val store = AppStore(db())
-        assertEquals(demoTasks().size, store.tasks.size)
-        assertEquals(demoTasks().size, db().loadTasks()!!.size)
-        assertEquals(demoNotes().size, db().loadNotes()!!.size)
+        assertTrue(store.tasks.isEmpty() && store.notes.isEmpty() && store.projects.isEmpty() && store.places.isEmpty())
+        assertEquals(listOf("Personal"), Spaces.map { it.name })
+        assertFalse(store.hasOwnData)
+        // saved as empty, so the next launch knows it isn't new
+        assertTrue(db().loadTasks()!!.isEmpty())
+        assertEquals(listOf("Personal"), db().loadSpaces()!!.map { it.name })
     }
 
     @Test
     fun changesSurviveARestart() {
-        val a = AppStore(db())
+        val a = demoStore(db())
         a.addTask(Task(0, 2, "Buy flowers", day = 1, time = "6:00 PM", deadline = 3, prio = 2, tags = listOf("a", "b"), who = "L", location = "Market"))
         a.addTask(Task(0, 1, "Someday: learn the guitar"))
         a.toggleTask(1)
@@ -78,7 +81,7 @@ class PersistenceTest {
 
     @Test
     fun tasksPointToNotesOneWay() {
-        val s = AppStore(db())
+        val s = demoStore(db())
         val n = s.addNote(Note("", 2, "Dinner", "- [ ] Call the caterer tomorrow !!!\n- [x] Book the room\nAsk Luca about the projector by friday\nJust a thought"))
         val extracted = extractTasks(n, s.tasks)
         assertEquals(listOf("Call the caterer", "Ask Luca about the projector"), extracted.map { it.title })
@@ -103,12 +106,13 @@ class PersistenceTest {
     }
 
     @Test
-    fun emptyListsStayEmptyAndResetRestoresDemo() {
-        val a = AppStore(db())
+    fun emptyListsStayEmpty() {
+        val a = demoStore(db())
         a.tasks.map { it.id }.forEach { a.removeTask(it) }
-        assertTrue(AppStore(db()).tasks.isEmpty()) // not re-seeded
-        a.resetDemo()
-        assertEquals(demoTasks().size, AppStore(db()).tasks.size)
+        val b = AppStore(db())
+        assertTrue(b.tasks.isEmpty())
+        assertEquals(demoNotes().size, b.notes.size)
+        assertEquals(3, Spaces.size) // the demo's spaces stay: nothing is reset
     }
 
     /** A phone on 0.5 (database v2, numeric note ids, "^12" links in to-dos) upgrades to v3. */
@@ -180,7 +184,7 @@ class PersistenceTest {
 
     @Test
     fun spacesAndProjectsSurviveARestart() {
-        val a = AppStore(db())
+        val a = demoStore(db())
         val i = a.addSpace("Work", 3)
         a.updateSpace(i, Spaces[i].copy(prompt = "Clients first. Admin can wait."))
         val launch = a.addProject(i, "Launch")
@@ -231,7 +235,7 @@ class PersistenceTest {
 
     @Test
     fun knownLocationsSurviveARestart() {
-        val a = AppStore(db())
+        val a = demoStore(db())
         assertEquals(demoPlaces().map { it.name }, a.placeNames)
         assertTrue(a.addPlace("Gym"))
         assertFalse(a.addPlace("gym")) // already there

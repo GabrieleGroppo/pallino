@@ -38,10 +38,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,7 +81,6 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     val focus = LocalFocusManager.current
     var first by remember { mutableStateOf(store.firstName) }
     var last by remember { mutableStateOf(store.lastName) }
-    var confirmReset by remember { mutableStateOf(false) }
     var confirmErase by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
@@ -89,8 +88,10 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     val exporter = rememberExporter(toaster)
     val open = store.tasks.count { !it.done }
     val done = store.tasks.count { it.done }
-    // the phone's settings can change these while the app is away: read them again when it comes back
+    // "0.14-beta (build 23)": which APK this is
     val context = LocalContext.current
+    val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
+    // the phone's settings can change these while the app is away: read them again when it comes back
     var permissionsSeen by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         permissionsSeen++
@@ -296,46 +297,12 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 store.cloudConnected,
             ) { store.cloudConnected = it }
 
-            Spacer(Modifier.height(8.dp))
-            Section("Sample data")
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Ink.Chip)
-                    .clickable(role = Role.Button) { confirmReset = true }
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(AppIcons.Undo, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Load sample data", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("Replaces your spaces, projects, tasks and notes with sample ones", color = Ink.Muted, fontSize = 13.sp)
-                }
-            }
             Text(
-                "Pallino · beta 0.14 · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
+                "Pallino $version · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
         }
-    }
-
-    if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text("Load sample data?") },
-            text = { Text("Your spaces, projects, tasks and notes are replaced with the sample ones.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmReset = false
-                    store.resetDemo()
-                    toaster.show("Sample data loaded")
-                }) { Text("Reset") }
-            },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
-        )
     }
 
     if (exportNotes) {
@@ -379,11 +346,13 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     pendingBackup?.let { b ->
         AlertDialog(
             onDismissRequest = { pendingBackup = null },
-            title = { Text("Restore this backup?") },
+            // the demo has no preferences: the phone's (and you) stay
+            title = { Text(if (b.settings == null) "Import these tasks and notes?" else "Restore this backup?") },
             text = {
                 Text(
-                    "${b.tasks.size} tasks and ${b.notes.size} notes" + (b.exportedAt.take(10).takeIf { it.isNotEmpty() }?.let { " from $it" } ?: "") +
-                        ". What's on this phone now is replaced.",
+                    "${b.tasks.size} tasks and ${b.notes.size} notes" + (b.exportedAt.take(10).takeIf { it.isNotEmpty() && b.settings != null }?.let { " from $it" } ?: "") +
+                        ", with their spaces and projects. What's on this phone now is replaced" +
+                        (if (b.settings == null) "; your preferences stay." else ", preferences too."),
                 )
             },
             confirmButton = {
@@ -392,8 +361,8 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                     store.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
                     first = store.firstName
                     last = store.lastName
-                    toaster.show("Backup restored")
-                }) { Text("Restore") }
+                    toaster.show(if (b.settings == null) "Imported" else "Backup restored")
+                }) { Text(if (b.settings == null) "Import" else "Restore") }
             },
             dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } },
         )
