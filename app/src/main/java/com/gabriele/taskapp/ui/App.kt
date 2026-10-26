@@ -117,12 +117,12 @@ fun TaskApp() {
         screen = Screen.Capture
     }
 
-    // Dark status-bar icons only on the light Search screen.
+    // Dark status-bar icons only on the light screens: Search, and the beige welcome.
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = screen == Screen.Search
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !store.hasUser || screen == Screen.Search
         }
     }
 

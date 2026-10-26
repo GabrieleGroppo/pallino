@@ -477,6 +477,7 @@ fun CaptureScreen(
             ) {
                 // top bar
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PallinoLogo()
                     Pill(onClick = { clearFocus(); onOpenSearch() }, background = OnColorFill, modifier = Modifier.weight(1f)) {
                         Icon(AppIcons.Search, null, tint = Color.White, modifier = Modifier.size(18.dp))
                         Text("Search notes & tasks", color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

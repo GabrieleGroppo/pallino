@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gabriele.taskapp.data.Brand
 import com.gabriele.taskapp.data.Ink
 
 /** Translucent black used for controls drawn on a space colour. */
@@ -55,6 +56,21 @@ fun RoundIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(iconSize))
+    }
+}
+
+/** The logo: the app icon's white dot, with its beige around it. */
+@Composable
+fun PallinoLogo(modifier: Modifier = Modifier, size: Dp = 40.dp) {
+    Box(
+        modifier
+            .size(size)
+            .background(Brand.Beige, CircleShape)
+            .semantics { contentDescription = "Pallino" },
+        contentAlignment = Alignment.Center,
+    ) {
+        // the icon's proportions: a 44dp dot in the 72dp the launcher shows
+        Box(Modifier.size(size * 0.6f).background(Brand.Dot, CircleShape))
     }
 }
 

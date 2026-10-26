@@ -4,6 +4,9 @@ Things agreed on but not built yet. Newest requests first.
 
 ## Next up
 
+- **Your own pallino.** Let each user pick the colour of the dot and of the beige around it, for the logo
+  and the app icon. In the app it is just `Brand`; the launcher icon can't be recoloured at run time, so it
+  needs a few ready-made icons switched with `activity-alias` entries.
 - **Daily automatic export to Google Drive.** Once a day, upload a backup (the same `.json` as
   *Export backup*) to a Drive folder chosen by the user. WorkManager, only on Wi-Fi and while charging,
   keeping the last N copies.

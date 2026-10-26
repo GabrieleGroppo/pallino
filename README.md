@@ -116,6 +116,10 @@ L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
 **Benvenuto**: al primo avvio (o dopo *Erase all data*), se nel database non c'è un utente, l'app chiede
 nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristinare un backup.
 
+**Logo e colore dell'app**: il pallino bianco su beige (marrone chiaro, `#CBAE8B`), come l'icona. Il logo sta
+in alto a sinistra su Add; il beige è anche il colore del benvenuto e della schermata d'avvio. I colori sono
+in `Brand` (codice) e `@color/brand` (icona).
+
 **Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
 spazio, **Known locations** (luoghi riconosciuti dopo `at`), interruttori per i quick toggles, **Labs**
 (Pallino Cloud simulato) e **Load sample data**.

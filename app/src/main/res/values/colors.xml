@@ -1,4 +1,5 @@
 <resources>
-    <color name="brand">#2F5FD0</color>
+    <!-- light brown, beige: the app icon around the white dot, and the launch screen (Brand.Beige in the code) -->
+    <color name="brand">#CBAE8B</color>
     <color name="white">#FFFFFF</color>
 </resources>

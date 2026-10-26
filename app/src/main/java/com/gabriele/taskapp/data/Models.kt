@@ -95,6 +95,20 @@ object Ink {
     val Danger = Color(0xFFB3261E)
 }
 
+/**
+ * Pallino's own colours, apart from the spaces': the logo (a white dot on beige, like the app icon) and the
+ * welcome screen. Kept in one place so that the dot and the icon can later become the user's choice.
+ * The icon's background is `@color/brand` in the resources: keep it equal to [Beige].
+ */
+object Brand {
+    /** Light brown, beige: around the dot, and the colour of the app. */
+    val Beige = Color(0xFFCBAE8B)
+    /** The dot. */
+    val Dot = Color.White
+    /** Dark brown, for text and buttons on [Beige] (7.5:1). */
+    val Brown = Color(0xFF2E2014)
+}
+
 data class Task(
     val id: Int,
     val space: Int,
