@@ -36,6 +36,28 @@ ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Nel
 in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scarta, in su = domani
 (o i tre pulsanti), con Annulla per l'ultima scelta.
 
+**Note ↔ task**: ogni to-do di una nota diventa una task (nello spazio della nota, col linguaggio
+delle task: `- [ ] Call the caterer tomorrow p1`). Alla riga si aggiunge il riferimento `^id`, es.
+`- [ ] Call the caterer ^12`. Le spunte restano in sincronia nei due sensi; il legame è anche nei
+metadati della nota, quindi resiste se la riga viene tolta dal Markdown. Nella nota le task non
+compaiono: il collegamento è mostrato nella pagina della singola task ("Linked note").
+
+**Tag delle note**: `#tag` scritti nel testo vengono spostati, al salvataggio, nella sezione *Tags*
+sotto la nota.
+
+**Export Markdown**: dalla nota (condividi o salva `.md`) e "Export all notes" (zip) dal Profilo:
+
+```
+---
+Title: Charity dinner – menu
+Tags: dinner
+Tasks: Taste the starters with the caterer ^12, Choose the vegetarian main ^11
+---
+
+- [x] Taste the starters with the caterer ^12
+- [ ] Choose the vegetarian main ^11
+```
+
 **Notes**: griglia delle note per spazio, fissate in cima. Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare.
 

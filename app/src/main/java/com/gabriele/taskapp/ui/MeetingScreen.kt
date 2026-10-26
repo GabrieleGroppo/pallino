@@ -145,9 +145,11 @@ fun MeetingScreen(
                 modifier = Modifier.weight(1f),
                 onSave = {
                     val keep = tasks.filterIndexed { i, _ -> i !in skipped }
-                    keep.forEach { store.addTask(it) }
+                    val saved = keep.map { store.addTask(it) }
                     if (writeMinutes) {
-                        store.addNote(Note(0, space, "${script.title} – ${dateLabel(0)}", minutesMarkdown(script, heard, keep)))
+                        store.addNote(
+                            Note(0, space, "${script.title} – ${dateLabel(0)}", minutesMarkdown(script, heard, saved), taskIds = saved.map { it.id }),
+                        )
                     }
                     toaster.show(
                         "Saved " + keep.size + (if (keep.size == 1) " task" else " tasks") + if (writeMinutes) " + minutes" else "",

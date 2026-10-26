@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.logic.notesZip
 
 /** A simple profile: name, a few numbers, the spaces, and the prototype's settings. */
 @Composable
@@ -61,6 +62,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
     val focus = LocalFocusManager.current
     var name by remember { mutableStateOf(store.profileName) }
     var confirmReset by remember { mutableStateOf(false) }
+    val exporter = rememberExporter(toaster)
     val open = store.tasks.count { !it.done }
     val done = store.tasks.count { it.done }
 
@@ -186,6 +188,25 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(8.dp))
+            Section("Export")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Ink.Chip)
+                    .clickable(role = Role.Button) { exporter.saveZip("pallino-notes.zip", notesZip(store.notes, store.tasks)) }
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(AppIcons.Export, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Export all notes", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("A .zip with one Markdown file per note: title, tags and linked tasks on top", color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
             Section("Demo")
             Row(
                 Modifier
@@ -204,7 +225,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
                 }
             }
             Text(
-                "Pallino · prototype 0.4\nEverything is saved on this phone (SQLite). No account, no cloud.",
+                "Pallino · prototype 0.5\nEverything is saved on this phone (SQLite). No account, no cloud.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )

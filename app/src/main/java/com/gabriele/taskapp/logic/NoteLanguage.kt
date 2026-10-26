@@ -10,8 +10,47 @@ import com.gabriele.taskapp.data.Note
  */
 enum class BlockKind { H1, H2, Todo, Bullet, Numbered, Quote, Paragraph }
 
-/** [marker] is the number for a numbered item ("3."). */
-data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false, val marker: String = "")
+/** [marker] is the number for a numbered item ("3."); [taskId] is the task a to-do is linked to (its "^12"). */
+data class Block(
+    val kind: BlockKind,
+    val text: String,
+    val line: Int,
+    val done: Boolean = false,
+    val marker: String = "",
+    val taskId: Int? = null,
+)
+
+/** A to-do linked to a task ends with "^" and the task's id: "- [ ] Call the caterer ^12". */
+private val linkRe = Regex("\\s*\\^(\\d+)\\s*$")
+
+/** Splits "Call the caterer ^12" into ("Call the caterer", 12). */
+fun splitLink(text: String): Pair<String, Int?> {
+    val m = linkRe.find(text) ?: return text to null
+    return text.substring(0, m.range.first) to m.groupValues[1].toInt()
+}
+
+/** Ids of the tasks the note's to-dos point to, in order. */
+fun linkedTaskIds(body: String): List<Int> =
+    body.split('\n').mapNotNull { l -> if (todoRe.matches(l)) splitLink(l).second else null }
+
+/** Ticks or unticks the to-do line linked to [taskId]; the body is unchanged if there is none. */
+fun setLinkedTodo(body: String, taskId: Int, done: Boolean): String =
+    body.split('\n').joinToString("\n") { l ->
+        if (todoRe.matches(l) && splitLink(l).second == taskId) l.replaceFirst(Regex("\\[( |x|X)]"), if (done) "[x]" else "[ ]") else l
+    }
+
+/** A to-do written in a note, ready to become a task: its line, text and tick. */
+data class TodoLine(val line: Int, val text: String, val done: Boolean, val taskId: Int?)
+
+fun todoLines(body: String): List<TodoLine> = body.split('\n').mapIndexedNotNull { i, l ->
+    todoRe.matchEntire(l)?.let { m ->
+        val (text, id) = splitLink(m.groupValues[2])
+        TodoLine(i, text, m.groupValues[1].lowercase() == "x", id)
+    }
+}
+
+/** Plain text of a to-do for the task title: no Markdown marks. */
+fun plainText(s: String) = s.replace("**", "").replace("==", "").replace(Regex("(^|\\s)_([^_]+)_"), "$1$2").trim()
 
 private val todoRe = Regex("^\\s*[-*] \\[( |x|X)]\\s?(.*)$")
 private val headingRe = Regex("^(#{1,3})\\s+(.*)$")
@@ -19,13 +58,14 @@ private val bulletRe = Regex("^\\s*[-*]\\s+(.*)$")
 private val numberedRe = Regex("^\\s*(\\d+)\\.\\s+(.*)$")
 private val quoteRe = Regex("^>\\s?(.*)$")
 
-fun parseBlocks(body: String): List<Block> = body.split('\n').mapIndexedNotNull { i, l ->
-    if (l.isBlank()) return@mapIndexedNotNull null
+fun parseBlocks(body: String): List<Block> = body.split('\n').mapIndexedNotNull { i, raw ->
+    if (raw.isBlank()) return@mapIndexedNotNull null
+    val (l, taskId) = splitLink(raw)
     headingRe.matchEntire(l)?.let {
         return@mapIndexedNotNull Block(if (it.groupValues[1].length == 1) BlockKind.H1 else BlockKind.H2, it.groupValues[2], i)
     }
     todoRe.matchEntire(l)?.let {
-        return@mapIndexedNotNull Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x")
+        return@mapIndexedNotNull Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x", taskId = taskId)
     }
     bulletRe.matchEntire(l)?.let { return@mapIndexedNotNull Block(BlockKind.Bullet, it.groupValues[1], i) }
     numberedRe.matchEntire(l)?.let {
@@ -45,6 +85,13 @@ fun noteTags(text: String): List<String> =
 
 /** A line made only of tags, which cards show as chips instead of text. */
 fun isTagLine(line: String) = tagOnlyLineRe.matches(line)
+
+/** The text with its #tags taken out (lines that were only tags disappear), for moving tags under the note. */
+fun stripTags(text: String): String = text.split('\n')
+    .filterNot { isTagLine(it) }
+    .joinToString("\n") { tagRe.replace(it, "").replace(Regex("[ \\t]{2,}"), " ").trimEnd() }
+    .replace(Regex("\n{3,}"), "\n\n")
+    .trim()
 
 /** What the note uses, for the feedback chips. */
 class NoteStats(body: String) {
@@ -114,8 +161,8 @@ fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
     }
 }
 
-/** Turns what was written in the note fields into a saved note. */
+/** Turns what was written in the note fields into a note; the store moves its tags and links its to-dos when it is added. */
 fun buildNote(space: Int, title: String, body: String): Note {
-    val t = title.trim().ifEmpty { parseBlocks(body).firstOrNull()?.text ?: "Untitled note" }
+    val t = title.trim().ifEmpty { parseBlocks(stripTags(body)).firstOrNull()?.text?.let(::plainText) ?: "Untitled note" }
     return Note(0, space, t, body.trimEnd())
 }

@@ -98,7 +98,7 @@ private class SearchResult(query: String, typeChoice: String, spaceChoice: Int, 
         (space < 0 || t.space == space) && (pred?.invoke(t) ?: true) && hit(t.title + " " + t.desc + " " + t.tags.joinToString(" ") { "#$it" })
     }
     val noteMatches = if (type == "tasks" || pred != null) emptyList() else notes.filter { n ->
-        (space < 0 || n.space == space) && hit(n.title + " " + n.body)
+        (space < 0 || n.space == space) && hit(n.title + " " + n.body + " " + n.tags.joinToString(" ") { "#$it" })
     }.sortedByDescending { it.pinned }
 
     val noQuery = q.isEmpty()
@@ -115,7 +115,7 @@ private class SearchResult(query: String, typeChoice: String, spaceChoice: Int, 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Unit) {
+fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (Int) -> Unit = {}) {
     var query by remember { mutableStateOf("") }
     var typeChoice by remember { mutableStateOf("all") }
     var spaceChoice by remember { mutableIntStateOf(-1) }
@@ -272,7 +272,10 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                     ) {
                         r.taskMatches.forEachIndexed { i, t ->
                             val c = Spaces[t.space]
-                            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth().clickable(onClickLabel = "Open task") { onOpenTask(t.id) }.padding(vertical = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
                                 Box(
                                     Modifier
                                         .padding(top = 1.dp)

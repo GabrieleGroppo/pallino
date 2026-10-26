@@ -46,7 +46,7 @@ import com.gabriele.taskapp.data.SqlitePersistence
 import com.gabriele.taskapp.data.Ink
 import kotlinx.coroutines.delay
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Meeting, Profile }
+enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Task, Meeting, Profile }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast. */
 class Toaster {
@@ -74,6 +74,8 @@ fun TaskApp() {
     var screen by remember { mutableStateOf(Screen.Capture) }
     var openNote by remember { mutableIntStateOf(-1) }
     var noteBack by remember { mutableStateOf(Screen.Notes) }
+    var openTask by remember { mutableIntStateOf(-1) }
+    var taskBack by remember { mutableStateOf(Screen.Tasks) }
 
     fun nav(tab: NavTab) {
         screen = when (tab) {
@@ -88,6 +90,12 @@ fun TaskApp() {
         openNote = id
         noteBack = from
         screen = Screen.Note
+    }
+
+    fun openTaskFrom(from: Screen, id: Int) {
+        openTask = id
+        taskBack = from
+        screen = Screen.Task
     }
 
     fun endMeeting() {
@@ -108,6 +116,7 @@ fun TaskApp() {
     BackHandler(enabled = screen != Screen.Capture) {
         when (screen) {
             Screen.Note -> screen = noteBack
+            Screen.Task -> screen = taskBack
             Screen.Meeting -> endMeeting()
             else -> screen = Screen.Capture
         }
@@ -148,10 +157,18 @@ fun TaskApp() {
                     store = store,
                     onClose = { screen = Screen.Capture },
                     onOpenNote = { openNoteFrom(Screen.Search, it.id) },
+                    onOpenTask = { openTaskFrom(Screen.Search, it) },
                 )
-                Screen.Tasks -> TasksScreen(store = store, onNav = ::nav)
+                Screen.Tasks -> TasksScreen(store = store, onNav = ::nav, onOpenTask = { openTaskFrom(Screen.Tasks, it) })
+                Screen.Task -> TaskScreen(
+                    store = store,
+                    taskId = openTask,
+                    toaster = toaster,
+                    onBack = { screen = taskBack },
+                    onOpenNote = { openNoteFrom(Screen.Task, it) },
+                )
                 Screen.Profile -> ProfileScreen(store = store, toaster = toaster, onBack = { screen = Screen.Capture })
-                Screen.Focus -> FocusScreen(store = store, toaster = toaster, onNav = ::nav)
+                Screen.Focus -> FocusScreen(store = store, toaster = toaster, onNav = ::nav, onOpenTask = { openTaskFrom(Screen.Focus, it) })
                 Screen.Notes -> NotesScreen(store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) })
                 Screen.Note -> NoteDetailScreen(store = store, noteId = openNote, toaster = toaster, onBack = { screen = noteBack })
                 Screen.Meeting -> MeetingScreen(

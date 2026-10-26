@@ -66,7 +66,7 @@ import com.gabriele.taskapp.data.dayLabel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TasksScreen(store: AppStore, onNav: (NavTab) -> Unit) {
+fun TasksScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit = {}) {
     var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
     var prio by remember { mutableIntStateOf(0) }
     var mine by remember { mutableStateOf(false) }
@@ -154,7 +154,7 @@ fun TasksScreen(store: AppStore, onNav: (NavTab) -> Unit) {
                         }
                     }
                     items(tasks, key = { it.id }) { t ->
-                        TaskRow(t, showSpace = scope < 0) { store.toggleTask(t.id) }
+                        TaskRow(t, showSpace = scope < 0, onOpen = { onOpenTask(t.id) }) { store.toggleTask(t.id) }
                     }
                 }
             }
@@ -270,7 +270,7 @@ fun ScopeChip(name: String, on: Boolean, dot: Color?, onFg: Color, onClick: () -
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskRow(t: Task, showSpace: Boolean, onToggle: () -> Unit) {
+private fun TaskRow(t: Task, showSpace: Boolean, onOpen: () -> Unit, onToggle: () -> Unit) {
     val c = Spaces[t.space]
     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Box(
@@ -293,7 +293,7 @@ private fun TaskRow(t: Task, showSpace: Boolean, onToggle: () -> Unit) {
                 if (t.done) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(14.dp))
             }
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).clickable(onClickLabel = "Open task", onClick = onOpen)) {
             Row(
                 Modifier.padding(top = 11.dp, end = 8.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

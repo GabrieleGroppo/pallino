@@ -7,6 +7,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,10 +24,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +58,8 @@ import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
-import com.gabriele.taskapp.logic.toggleTodoLine
+import com.gabriele.taskapp.logic.noteFileName
+import com.gabriele.taskapp.logic.noteMarkdown
 
 @Composable
 fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit) {
@@ -62,10 +69,10 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
     var tag by remember { mutableStateOf<String?>(null) }
     val inScope = store.notes.filter { scope < 0 || it.space == scope }
     // tags used in this space, most used first
-    val tagsHere = inScope.flatMap { noteTags(it.title + " " + it.body).map(String::lowercase) }
+    val tagsHere = inScope.flatMap { (it.tags + noteTags(it.title + " " + it.body)).map(String::lowercase) }
         .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
     val activeTag = tag?.takeIf { it in tagsHere }
-    val visible = inScope.filter { n -> activeTag == null || noteTags(n.title + " " + n.body).any { it.equals(activeTag, true) } }
+    val visible = inScope.filter { n -> activeTag == null || (n.tags + noteTags(n.title + " " + n.body)).any { it.equals(activeTag, true) } }
     val pinned = visible.filter { it.pinned }
     val others = visible.filter { !it.pinned }
 
@@ -153,7 +160,12 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
     }
 }
 
-/** One note on its space colour: read with tappable to-dos, or edit the Markdown. */
+/**
+ * One note on its space colour: read with tappable to-dos, or edit the Markdown. Leaving the editor settles the
+ * note: #tags move to the Tags section underneath and new to-dos become linked tasks. Linked tasks are not listed
+ * here; the task's own page says which note it came from.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NoteDetailScreen(store: AppStore, noteId: Int, toaster: Toaster, onBack: () -> Unit) {
     val note = store.notes.firstOrNull { it.id == noteId }
@@ -162,13 +174,33 @@ fun NoteDetailScreen(store: AppStore, noteId: Int, toaster: Toaster, onBack: () 
         return
     }
     val c = Spaces[note.space]
+    val exporter = rememberExporter(toaster)
     var editing by remember { mutableStateOf(false) }
+    var exportMenu by remember { mutableStateOf(false) }
     var title by remember(noteId) { mutableStateOf(TextFieldValue(note.title, TextRange(note.title.length))) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
 
     fun save(t: String = title.text, b: String = body.text) {
         store.updateNote(note.copy(title = t.ifBlank { "Untitled note" }, body = b))
     }
+
+    fun startEditing() {
+        title = TextFieldValue(note.title, TextRange(note.title.length))
+        body = TextFieldValue(note.body, TextRange(note.body.length))
+        editing = true
+    }
+
+    fun finishEditing() {
+        editing = false
+        val before = store.tasks.size
+        store.commitNote(noteId)
+        val added = store.tasks.size - before
+        if (added > 0) toaster.show("$added " + (if (added == 1) "to-do is now a task" else "to-dos are now tasks"))
+    }
+
+    // leaving the page while editing settles the note too
+    val stillEditing by rememberUpdatedState(editing)
+    DisposableEffect(noteId) { onDispose { if (stillEditing) store.commitNote(noteId) } }
 
     Column(
         Modifier
@@ -187,6 +219,31 @@ fun NoteDetailScreen(store: AppStore, noteId: Int, toaster: Toaster, onBack: () 
                 Text(c.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.weight(1f))
+            Box {
+                RoundIconButton(AppIcons.Export, "Export", {
+                    if (editing) finishEditing()
+                    exportMenu = true
+                })
+                DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }, containerColor = Color.White, shape = RoundedCornerShape(16.dp)) {
+                    val current = { store.notes.firstOrNull { it.id == noteId } }
+                    DropdownMenuItem(
+                        text = { Text("Share as Markdown", color = Ink.Text) },
+                        leadingIcon = { Icon(AppIcons.Export, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                        onClick = {
+                            exportMenu = false
+                            current()?.let { exporter.share(it.title, noteMarkdown(it, store.tasks)) }
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Save as .md file", color = Ink.Text) },
+                        leadingIcon = { Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                        onClick = {
+                            exportMenu = false
+                            current()?.let { exporter.saveMarkdown(noteFileName(it), noteMarkdown(it, store.tasks)) }
+                        },
+                    )
+                }
+            }
             RoundIconButton(
                 AppIcons.Pin,
                 if (note.pinned) "Unpin" else "Pin",
@@ -227,10 +284,33 @@ fun NoteDetailScreen(store: AppStore, noteId: Int, toaster: Toaster, onBack: () 
             )
         } else {
             Text(note.title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
-            NotePreview(note.body, c.main, Modifier.weight(1f)) { line ->
-                val nb = toggleTodoLine(note.body, line)
-                body = TextFieldValue(nb, TextRange(nb.length))
-                save(t = note.title, b = nb)
+            NotePreview(note.body, c.main, Modifier.weight(1f)) { line -> store.toggleTodo(noteId, line) }
+        }
+
+        // the note's tags live here, apart from the text
+        val pendingTags = if (editing) noteTags(title.text + " " + body.text) else emptyList()
+        val shownTags = (note.tags + pendingTags).distinctBy { it.lowercase() }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Tags", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (shownTags.isEmpty()) {
+                Text("Write #tag anywhere in the note: it moves here.", color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp)
+            } else {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    shownTags.forEach { t ->
+                        val saved = note.tags.any { it.equals(t, true) }
+                        Pill(
+                            onClick = if (saved) ({ store.updateNote(note.copy(tags = note.tags.filterNot { it.equals(t, true) })) }) else null,
+                            background = if (saved) OnColorFill else Color.White.copy(alpha = 0.12f),
+                            height = 34.dp,
+                            startPad = 12.dp,
+                            endPad = if (saved) 8.dp else 12.dp,
+                            modifier = Modifier.semantics { contentDescription = if (saved) "Remove tag $t" else "Tag $t, added when you finish editing" },
+                        ) {
+                            Text("#$t", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            if (saved) Icon(AppIcons.Close, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
             }
         }
 
@@ -238,7 +318,7 @@ fun NoteDetailScreen(store: AppStore, noteId: Int, toaster: Toaster, onBack: () 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
             Pill(
-                onClick = { editing = !editing },
+                onClick = { if (editing) finishEditing() else startEditing() },
                 background = Color.White,
                 height = 52.dp,
                 startPad = 16.dp,

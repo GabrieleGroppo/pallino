@@ -94,6 +94,7 @@ fun minutesMarkdown(script: MeetingScript, heard: List<MeetingLine>, tasks: List
     }
     if (tasks.isNotEmpty()) {
         append("\n## Action items\n")
-        tasks.forEach { append("- [ ] ").append(it.title).append(" _(").append(taskMeta(it)).append(")_\n") }
+        // once saved, each action item is linked to its task ("^id"); who and when live on the task
+        tasks.forEach { append("- [ ] ").append(it.title).append(if (it.id > 0) " ^${it.id}" else "").append('\n') }
     }
 }.trimEnd()

@@ -11,7 +11,7 @@ import java.time.LocalDate
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 1), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 2), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -23,12 +23,18 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         db.execSQL(
             """CREATE TABLE notes (
                 id INTEGER PRIMARY KEY, pos INTEGER NOT NULL, space INTEGER NOT NULL, title TEXT NOT NULL,
-                body TEXT NOT NULL, pinned INTEGER NOT NULL)""",
+                body TEXT NOT NULL, pinned INTEGER NOT NULL, tags TEXT NOT NULL DEFAULT '', tasks TEXT NOT NULL DEFAULT '')""",
         )
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            // notes gained their own tags and linked tasks
+            db.execSQL("ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE notes ADD COLUMN tasks TEXT NOT NULL DEFAULT ''")
+        }
+    }
 
     private fun today() = LocalDate.now().toEpochDay()
 
@@ -75,6 +81,8 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             title = c.getString(c.getColumnIndexOrThrow("title")),
                             body = c.getString(c.getColumnIndexOrThrow("body")),
                             pinned = c.getInt(c.getColumnIndexOrThrow("pinned")) == 1,
+                            tags = c.getString(c.getColumnIndexOrThrow("tags")).split(',').filter { it.isNotBlank() },
+                            taskIds = c.getString(c.getColumnIndexOrThrow("tasks")).split(',').mapNotNull { it.trim().toIntOrNull() },
                         ),
                     )
                 }
@@ -112,6 +120,8 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("title", n.title)
                 put("body", n.body)
                 put("pinned", if (n.pinned) 1 else 0)
+                put("tags", n.tags.joinToString(","))
+                put("tasks", n.taskIds.joinToString(","))
             }
         })
     }

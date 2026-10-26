@@ -138,7 +138,7 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
     val c = Spaces[n.space]
     // tag-only lines become chips at the bottom instead of text
     val blocks = remember(n.body) { parseBlocks(n.body).filterNot { isTagLine(it.text) }.take(6) }
-    val tags = remember(n.title, n.body) { noteTags(n.title + " " + n.body) }
+    val tags = remember(n.tags, n.title, n.body) { (n.tags + noteTags(n.title + " " + n.body)).distinctBy { it.lowercase() } }
     Box(
         Modifier
             .fillMaxWidth()

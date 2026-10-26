@@ -72,13 +72,13 @@ import kotlin.math.max
 
 /** Focus: open tasks grouped by the AI's sense of importance, plus a swipe review of today's tasks. */
 @Composable
-fun FocusScreen(store: AppStore, toaster: Toaster, onNav: (NavTab) -> Unit) {
+fun FocusScreen(store: AppStore, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit = {}) {
     var reviewing by remember { mutableStateOf(false) }
     BackHandler(enabled = reviewing) { reviewing = false }
     if (reviewing) {
         ReviewDeck(store, toaster, onExit = { reviewing = false })
     } else {
-        FocusList(store, onReview = { reviewing = true }, onNav = onNav)
+        FocusList(store, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask)
     }
 }
 
@@ -86,7 +86,7 @@ private fun todayQueue(tasks: List<Task>) = rankAll(tasks).filter { it.task.day 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> Unit) {
+private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit) {
     val ranked = rankAll(store.tasks)
     val today = ranked.count { it.task.day <= 0 }
 
@@ -161,7 +161,7 @@ private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> 
                     }
                     items.forEach { r ->
                         n++
-                        FocusRow(n, r) { store.toggleTask(r.task.id) }
+                        FocusRow(n, r, onOpen = { onOpenTask(r.task.id) }) { store.toggleTask(r.task.id) }
                     }
                 }
             }
@@ -184,7 +184,7 @@ private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusRow(n: Int, r: Ranked, onToggle: () -> Unit) {
+private fun FocusRow(n: Int, r: Ranked, onOpen: () -> Unit, onToggle: () -> Unit) {
     val t = r.task
     val c = Spaces[t.space]
     Row(verticalAlignment = Alignment.Top) {
@@ -203,7 +203,10 @@ private fun FocusRow(n: Int, r: Ranked, onToggle: () -> Unit) {
         ) {
             Box(Modifier.size(24.dp).background(c.container, CircleShape).border(2.dp, c.main, CircleShape))
         }
-        Column(Modifier.weight(1f).padding(top = 11.dp, end = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(
+            Modifier.weight(1f).clickable(onClickLabel = "Open task", onClick = onOpen).padding(top = 11.dp, end = 8.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             Text(t.title, color = Ink.Text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
