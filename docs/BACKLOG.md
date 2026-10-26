@@ -40,7 +40,3 @@ Things agreed on but not built yet. Newest requests first.
 - Accounts, sync between devices, and shared spaces with other people.
 - An async queue for meetings (transcript → tasks and minutes), push when ready, and cron jobs.
 - An AI gateway that picks the model server-side (Ollama/llama or Claude).
-
-## Small things
-
-- Rename the launcher label from "Capture" to "Pallino".

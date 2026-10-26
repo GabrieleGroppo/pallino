@@ -252,7 +252,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
                 }
             }
             Text(
-                "Pallino · prototype 0.9\nEverything is saved on this phone (SQLite). Pallino Cloud is simulated.",
+                "Pallino · prototype 0.9.1\nEverything is saved on this phone (SQLite). Pallino Cloud is simulated.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
