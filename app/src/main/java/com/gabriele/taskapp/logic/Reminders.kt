@@ -7,6 +7,7 @@ import com.gabriele.taskapp.data.dayLabel
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 
 /** A reminder with a day and no time goes off in the morning; so does one relative to a task with no time. */
 val MORNING: LocalTime = LocalTime.of(9, 0)
@@ -49,7 +50,9 @@ fun parseReminder(expr: String, now: LocalDateTime = LocalDateTime.now()): Remin
     val dateWord = Regex("^(?:${TaskParse.DW}|\\d{1,2}/\\d{1,2})").find(e)?.value
     val rest = e.removePrefix(dateWord.orEmpty())
     val part = Regex("\\b($PART)\\b").find(rest)?.value
-    val time = Regex("(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)?\\s*$").find(rest.replace(Regex("\\b($PART|at)\\b"), "").trim())?.let { m ->
+    // what is left once the day, the part of the day and "at" are out: nothing, or exactly a time
+    val left = rest.replace(Regex("\\b($PART|at)\\b"), "").trim()
+    val time = if (left.isEmpty()) null else (Regex("(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)?").matchEntire(left) ?: return null).let { m ->
         var h = m.groupValues[1].toInt()
         val min = m.groupValues[2].ifEmpty { "0" }.toInt()
         when (m.groupValues[3]) {
@@ -104,6 +107,10 @@ fun reminderLabel(r: Reminder, today: LocalDate = LocalDate.now()): String = whe
     is Reminder.Before -> if (r.minutes == 0) "At its time" else durationLabel(r.minutes) + " before"
 }
 
+/** The reminder that [token], typed right after ";", already is as a whole (";22:0" isn't one yet), or null. */
+fun reminderTyped(token: String, now: LocalDateTime = LocalDateTime.now()): Reminder? =
+    Regex(REMINDER_RE).matchEntire(";" + token.lowercase())?.let { parseReminder(it.groupValues[1], now) }
+
 /** A reminder being typed after ";" right before the cursor: what follows ";" so far, or null. */
 fun reminderTokenAtCursor(text: String, cursor: Int): String? =
     Regex("(?<!\\S);([\\p{L}\\p{N}:]*)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
@@ -126,3 +133,16 @@ fun reminderSuggestions(typed: String, hasDate: Boolean, now: LocalTime = LocalT
     if (typed.isEmpty()) return all
     return all.filter { (label, token) -> token.startsWith(typed, true) || label.split(' ').any { it.startsWith(typed, true) } }
 }
+
+/** Something to go off: a task's reminder. */
+data class Alarm(val taskId: Int, val at: LocalDateTime)
+
+/**
+ * Every reminder of the open tasks, in time order: the ones set on each task, and for a task with a day and a time
+ * the one [lead] minutes before it (null: none). To the minute; the same minute twice for a task counts once.
+ */
+fun alarms(tasks: List<Task>, today: LocalDate, lead: Int?): List<Alarm> =
+    tasks.filter { !it.done }.flatMap { t ->
+        val atItsTime = if (lead != null && t.time.isNotEmpty()) listOf(Reminder.Before(lead)) else emptyList()
+        (t.reminders + atItsTime).mapNotNull { reminderTime(it, t, today)?.truncatedTo(ChronoUnit.MINUTES) }.distinct().map { Alarm(t.id, it) }
+    }.sortedBy { it.at }

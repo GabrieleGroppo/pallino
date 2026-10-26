@@ -1,7 +1,14 @@
 package com.gabriele.taskapp.ui
 
+import android.Manifest
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -21,8 +28,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -45,7 +54,11 @@ import androidx.core.view.WindowCompat
 import com.gabriele.taskapp.PallinoApp
 import com.gabriele.taskapp.data.Appearance
 import com.gabriele.taskapp.data.Ink
+import com.gabriele.taskapp.logic.alarms
+import com.gabriele.taskapp.notify.Notifier
+import com.gabriele.taskapp.notify.ReminderAlarms
 import kotlinx.coroutines.delay
+import java.time.LocalDateTime
 
 enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Task, Meeting, MeetingReview, Profile, Space }
 
@@ -66,8 +79,9 @@ class Toaster {
     }
 }
 
+/** The app's screens. [openTask] is a task to show (from a reminder); [onTaskOpened] says it has been. */
 @Composable
-fun TaskApp() {
+fun TaskApp(openTask: Int? = null, onTaskOpened: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { (context.applicationContext as PallinoApp).store }
     val capture = remember { CaptureState() }
@@ -129,6 +143,52 @@ fun TaskApp() {
             bars.isAppearanceLightStatusBars = !dark && lightTop
             bars.isAppearanceLightNavigationBars = !dark
         }
+    }
+
+    // a reminder's notification was tapped: its task's page, with Back going to Add
+    LaunchedEffect(openTask, store.hasUser) {
+        if (openTask != null && store.hasUser) {
+            if (store.task(openTask) != null) openTaskFrom(Screen.Capture, openTask)
+            onTaskOpened()
+        }
+    }
+
+    // Reminders need notifications: the first time one is set (a task with a time, or ";…"), the app asks.
+    // Then, once, exact alarms: without them Android can show a reminder some minutes late.
+    var offerExact by remember { mutableStateOf(false) }
+    fun maybeOfferExact() {
+        if (Notifier.canNotify(context) && !ReminderAlarms.exact(context) && !ReminderAlarms.askedForExact(context)) {
+            ReminderAlarms.markAskedExact(context)
+            offerExact = true
+        }
+    }
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) maybeOfferExact() else toaster.show("Reminders are off: you can allow notifications in Profile")
+    }
+    val needsNotifications = store.hasUser &&
+        alarms(store.tasks, store.today, store.reminderLead).any { it.at.isAfter(LocalDateTime.now()) }
+    LaunchedEffect(needsNotifications) {
+        if (!needsNotifications) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= 33 && !Notifier.canNotify(context) && !ReminderAlarms.askedForPermission(context)) {
+            ReminderAlarms.markAsked(context)
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            maybeOfferExact()
+        }
+    }
+    if (offerExact && Build.VERSION.SDK_INT >= 31) {
+        AlertDialog(
+            onDismissRequest = { offerExact = false },
+            title = { Text("Reminders on the minute") },
+            text = { Text("Android may show a reminder up to 10 minutes late unless Pallino can use exact alarms. You can change this later in Profile.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    offerExact = false
+                    context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
+                }) { Text("Allow") }
+            },
+            dismissButton = { TextButton(onClick = { offerExact = false }) { Text("Not now") } },
+        )
     }
 
     // No name saved (first launch, or after Erase data): start over from the welcome screen.

@@ -17,6 +17,7 @@ import com.gabriele.taskapp.logic.spaceGuide
 import com.gabriele.taskapp.logic.stripTags
 import com.gabriele.taskapp.logic.toggleTodoLine
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
@@ -337,7 +338,11 @@ class AppStore(private val persistence: Persistence? = null) {
     val meetingJobs = mutableStateListOf<MeetingJob>()
 
     /** The day [Task.day] and [Task.deadline] count from: the day the tasks were loaded (see [keepDates]). */
-    private var today: LocalDate = LocalDate.now()
+    var today: LocalDate = LocalDate.now()
+        private set
+
+    /** Called after tasks or reminder settings change, so the next alarm can be set (the app wires it up). */
+    var onRemindersChanged: () -> Unit = {}
 
     private var spaceState by mutableIntStateOf(0)
     private var keyboardBarState by mutableStateOf(true)
@@ -347,6 +352,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private var cloudState by mutableStateOf(false)
     private var meetingTasksState by mutableStateOf(true)
     private var meetingMinutesState by mutableStateOf(true)
+    private var reminderLeadState by mutableStateOf<Int?>(0)
 
     /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
     var space: Int
@@ -417,6 +423,18 @@ class AppStore(private val persistence: Persistence? = null) {
         set(v) {
             Appearance.lowColour = v
             persistence?.setSetting("lowColour", v.toString())
+        }
+
+    /**
+     * The reminder every task with a day and a time gets without asking: this many minutes before it (0, the default,
+     * at its time), or null for none.
+     */
+    var reminderLead: Int?
+        get() = reminderLeadState
+        set(v) {
+            reminderLeadState = v
+            persistence?.setSetting("reminderLead", v?.toString() ?: "off")
+            onRemindersChanged()
         }
 
     /** Light, dark or as the phone (the default). [Appearance] holds it, so every screen follows. */
@@ -514,6 +532,7 @@ class AppStore(private val persistence: Persistence? = null) {
         meetingMinutesState = get("meetingMinutes") != "false"
         Appearance.theme = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         Appearance.lowColour = get("lowColour") == "true"
+        reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
     }
 
     /**
@@ -575,6 +594,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("meetingMinutes", meetingMinutesState.toString())
         put("theme", Appearance.theme.name.lowercase())
         put("lowColour", Appearance.lowColour.toString())
+        put("reminderLead", reminderLeadState?.toString() ?: "off")
     }
 
     /** Replaces everything with a backup. Backups older than 0.10 have no spaces: the default ones are used. */
@@ -631,6 +651,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private fun saveTasks() {
         keepDates()
         persistence?.saveTasks(tasks.toList())
+        onRemindersChanged()
     }
 
     /**
@@ -941,6 +962,43 @@ class AppStore(private val persistence: Persistence? = null) {
         if (i < 0) return
         tasks[i] = tasks[i].copy(done = !tasks[i].done)
         saveTasks()
+    }
+
+    /** Marks a task done (from a notification: only this one, its subtasks stay as they are). */
+    fun setDone(id: Int) {
+        val i = tasks.indexOfFirst { it.id == id }
+        if (i < 0 || tasks[i].done) return
+        tasks[i] = tasks[i].copy(done = true)
+        saveTasks()
+    }
+
+    /** Moves a task to tomorrow: the day after its own, or after today when it was overdue or had no date. */
+    fun moveToTomorrow(id: Int) {
+        val i = tasks.indexOfFirst { it.id == id }
+        if (i < 0) return
+        tasks[i] = tasks[i].copy(day = maxOf(tasks[i].day ?: 0, 0) + 1)
+        saveTasks()
+    }
+
+    /** Adds a reminder at [at] to a task ("In 1 h" on a notification). */
+    fun remindAgain(id: Int, at: LocalDateTime) {
+        val i = tasks.indexOfFirst { it.id == id }
+        if (i < 0) return
+        tasks[i] = tasks[i].copy(reminders = tasks[i].reminders + Reminder.At(at))
+        saveTasks()
+    }
+
+    /** Takes off the reminders set at a moment that has come: they have gone off. Ones before the task stay. */
+    fun dropPastReminders(now: LocalDateTime) {
+        var changed = false
+        tasks.forEachIndexed { i, t ->
+            val left = t.reminders.filterNot { it is Reminder.At && !it.time.isAfter(now) }
+            if (left.size != t.reminders.size) {
+                tasks[i] = t.copy(reminders = left)
+                changed = true
+            }
+        }
+        if (changed) saveTasks()
     }
 
     // ---------------------------------------------------------------- subtasks

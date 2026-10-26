@@ -45,6 +45,12 @@ class ReminderTest {
         assertEquals(Reminder.Before(60), parseReminder("1h", now))
         assertEquals(Reminder.Before(2 * 24 * 60), parseReminder("2d", now))
         assertNull(parseReminder("soon", now))
+        assertNull(parseReminder("tomorrow soon", now)) // something left that isn't a time
+
+        // typed after ";", as a whole: a time only once it's complete
+        assertEquals(at(today, 22, 5), reminderTyped("22:05", now))
+        assertNull(reminderTyped("22:0", now))
+        assertEquals(Reminder.Before(30), reminderTyped("30m", now))
     }
 
     @Test
@@ -107,5 +113,21 @@ class ReminderTest {
         // "at" right after ";fri" is the reminder's time, not a place
         assertTrue(inReminderAtCursor("Call Luca ;fri at ", 18))
         assertTrue(!inReminderAtCursor("Call ;tomorrow about the dinner at ", 35))
+    }
+
+    @Test
+    fun whatGoesOffAndWhen() {
+        val dinner = Task(1, 0, "Dinner", day = 1, time = "8:00 PM", reminders = listOf(Reminder.Before(60)))
+        val gift = Task(2, 0, "Gift", reminders = listOf(at(today, 18))) // no date: only its own reminder
+        val call = Task(3, 0, "Call", day = 0, time = "5:00 PM", reminders = listOf(Reminder.Before(0))) // the same as at its time
+        val done = Task(4, 0, "Done", day = 0, time = "6:00 PM", done = true)
+        val list = alarms(listOf(dinner, gift, call, done), today, lead = 0)
+        assertEquals(
+            listOf(Alarm(3, today.atTime(17, 0)), Alarm(2, today.atTime(18, 0)), Alarm(1, today.plusDays(1).atTime(19, 0)), Alarm(1, today.plusDays(1).atTime(20, 0))),
+            list,
+        )
+        // 10 min before instead of at the time; or none
+        assertEquals(today.atTime(16, 50), alarms(listOf(call.copy(reminders = emptyList())), today, lead = 10).single().at)
+        assertTrue(alarms(listOf(call.copy(reminders = emptyList())), today, lead = null).isEmpty())
     }
 }

@@ -140,8 +140,17 @@ stanno in un posto solo.
 in alto a sinistra su Add; il beige è anche il colore del benvenuto e della schermata d'avvio. I colori sono
 in `Brand` (codice) e `@color/brand` (icona).
 
+**Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:
+Off, On time, 10 o 30 min prima); gli altri promemoria si scrivono con `;` o si mettono dall'editor. La notifica
+(con il colore dello spazio) ha **Done**, **In 1 h** e **Tomorrow**; toccandola si apre la task. Il permesso per le
+notifiche si chiede la prima volta che serve; subito dopo, una volta, l'app propone gli **allarmi esatti** (senza,
+Android può mostrare un promemoria fino a 10 minuti dopo; il Profilo lo ricorda finché non sono permessi). Si
+imposta solo il prossimo allarme e lo si ricalcola a ogni modifica, dopo un riavvio, un aggiornamento o un cambio
+d'ora o di fuso; i promemoria persi a telefono spento compaiono alla riaccensione se hanno meno di un giorno. Tutto
+locale: nessun server, nessun permesso di rete.
+
 **Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
-spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Appearance** (tema e Low colour), interruttori per i quick toggles, **Labs**
+spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance** (tema e Low colour), interruttori per i quick toggles, **Labs**
 (Pallino Cloud simulato) e **Load sample data**.
 Sezione **Data**:
 - *Export all notes*: zip di file `.md` o `.pallino`;

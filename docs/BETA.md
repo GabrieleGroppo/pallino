@@ -19,6 +19,8 @@ menu vanno provati sul dispositivo.
   estrazione di task, export `.md` / `.zip`.
 - **Spazi**: creazione, colore, prompt, progetti, eliminazione (con spostamento o cancellazione del contenuto).
 - **Focus**: classifica a regole (priorità, date, scadenze, prompt dello spazio) e Review today.
+- **Promemoria e notifiche**: `;` per scriverli, uno all'ora della task di default, notifiche con Fatta / Tra 1 h / Domani,
+  allarmi esatti (se permessi) ripristinati dopo riavvio, aggiornamento, cambio d'ora o fuso.
 - **Aspetto**: tema scuro (System / Light / Dark nel Profilo), modalità Low colour, logo e colore beige dell'app.
 - **Dati**: backup `.json` completo, import di backup / `.md` / `.zip`, Erase all data, preferenze nel DB,
   migrazioni del database testate da v2 a v6.
@@ -31,7 +33,7 @@ menu vanno provati sul dispositivo.
 | 1 | **Firma di release vera** | Oggi la release è firmata con la chiave di debug: chi installa la beta non potrà aggiornare a una build firmata bene senza disinstallare (e perdere i dati). | Creare un keystore, tenerlo fuori dal repo, usare i secret di GitHub nella CI. |
 | 2 | **Voce reale o niente microfono** | Il microfono oggi inserisce una frase d'esempio: in una beta è un comportamento falso. | `SpeechRecognizer` di Android con `EXTRA_PREFER_OFFLINE` (sul Pixel funziona sul telefono), permesso `RECORD_AUDIO`. In alternativa nascondere il pulsante. |
 | 3 | **Assegnatari veri** | "Luca" e "Marta" sono persone d'esempio fisse nel codice (`People`); `@nome` salva solo l'iniziale. | In una beta per una persona sola: togliere l'assegnazione o renderla testo libero (`@Luca` → "Luca"). |
-| 4 | **Notifiche locali** per orari e scadenze | Un'app di task senza promemoria non è usabile ogni giorno. | WorkManager/AlarmManager, canali separati, permesso `POST_NOTIFICATIONS` (Android 13+), impostazioni nel Profilo. Già nel backlog, con le notifiche a tutto schermo. |
+| 4 | ~~**Notifiche locali** per orari e scadenze~~ | | **Fatto** per i promemoria (vedi sotto); manca il riepilogo del mattino con le scadenze e restano le notifiche a tutto schermo nel backlog. |
 | 5 | **Lingua** | L'interfaccia è in inglese e il parser capisce solo l'inglese (`tomorrow`, `fri`). | Spostare i testi in `strings.xml` (oggi sono nel codice), aggiungere l'italiano e le parole italiane al parser (`domani`, `venerdì`, `entro`). |
 | 6 | **Backup automatico locale** | Oggi il backup è solo manuale: un telefono perso o un errore ed è tutto perso. | Un backup `.json` giornaliero in una cartella scelta dall'utente (Storage Access Framework), gli ultimi N. È il primo passo verso l'export su Drive del backlog. Attenzione: `android:allowBackup="true"` fa già il backup automatico di Android su Google, da decidere se tenerlo e dichiararlo. |
 | 7 | **Annulla per le azioni distruttive** | Unire due note cancella quella assorbita senza ritorno; anche eliminare una nota o uno spazio è definitivo. | Un cestino (archivio) per note e spazi, con "Annulla" nel toast. |

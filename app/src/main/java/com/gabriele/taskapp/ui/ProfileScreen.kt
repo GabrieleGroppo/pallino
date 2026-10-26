@@ -1,5 +1,9 @@
 package com.gabriele.taskapp.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +60,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.gabriele.taskapp.notify.Notifier
+import com.gabriele.taskapp.notify.ReminderAlarms
 import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Backup
 import com.gabriele.taskapp.data.Ink
@@ -79,6 +88,15 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     val exporter = rememberExporter(toaster)
     val open = store.tasks.count { !it.done }
     val done = store.tasks.count { it.done }
+    // the phone's settings can change these while the app is away: read them again when it comes back
+    val context = LocalContext.current
+    var permissionsSeen by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        permissionsSeen++
+        onPauseOrDispose {}
+    }
+    val notificationsOn = remember(permissionsSeen) { Notifier.canNotify(context) }
+    val exactOn = remember(permissionsSeen) { ReminderAlarms.exact(context) }
 
     val h = NeutralHeader
     Column(
@@ -203,8 +221,32 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             KnownLocations(store, toaster)
 
             Spacer(Modifier.height(8.dp))
+            Section("Reminders")
+            if (!notificationsOn) {
+                ActionRow(AppIcons.Bell, "Notifications are off", "Reminders can't show. Tap to allow them in the phone's settings") {
+                    context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                }
+            }
+            OptionsCard(
+                "At a task's time",
+                "A task with a day and a time reminds you, unless this is off. Others with ; when you write: ;30m, ;tomorrow 9am.",
+                listOf(null to "Off", 0 to "On time", 10 to "10 min", 30 to "30 min"),
+                store.reminderLead,
+            ) { store.reminderLead = it }
+            if (!exactOn && Build.VERSION.SDK_INT >= 31) {
+                ActionRow(AppIcons.Clock, "Allow exact time", "Without it Android may show a reminder up to 10 minutes late") {
+                    context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
             Section("Appearance")
-            ThemeChoice(store.theme) { store.theme = it }
+            OptionsCard(
+                "Theme",
+                "Light or dark lists, sheets and menus; headers keep their space's colour. System follows the phone.",
+                listOf(ThemeMode.System to "System", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark"),
+                store.theme,
+            ) { store.theme = it }
             SettingSwitch(
                 "Low colour",
                 "Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.",
@@ -444,9 +486,9 @@ private fun FormatChoice(title: String, sub: String, onClick: () -> Unit) {
     }
 }
 
-/** Light, dark, or as the phone: three options side by side. */
+/** A setting with a few options side by side, the chosen one filled. */
 @Composable
-private fun ThemeChoice(current: ThemeMode, onPick: (ThemeMode) -> Unit) {
+private fun <T> OptionsCard(title: String, sub: String, options: List<Pair<T, String>>, current: T, onPick: (T) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -456,25 +498,22 @@ private fun ThemeChoice(current: ThemeMode, onPick: (ThemeMode) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column {
-            Text("Theme", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(
-                "Light or dark lists, sheets and menus; headers keep their space's colour. System follows the phone.",
-                color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp,
-            )
+            Text(title, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(sub, color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
         }
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(ThemeMode.System to "System", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark").forEach { (mode, label) ->
-                val on = current == mode
+            options.forEach { (value, label) ->
+                val on = current == value
                 Box(
                     Modifier
                         .weight(1f)
                         .height(44.dp)
                         .clip(RoundedCornerShape(22.dp))
                         .background(if (on) Ink.Accent else Ink.Surface)
-                        .selectable(selected = on, role = Role.RadioButton) { onPick(mode) },
+                        .selectable(selected = on, role = Role.RadioButton) { onPick(value) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, color = if (on) Ink.OnAccent else Ink.Text, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+                    Text(label, color = if (on) Ink.OnAccent else Ink.Text, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                 }
             }
         }

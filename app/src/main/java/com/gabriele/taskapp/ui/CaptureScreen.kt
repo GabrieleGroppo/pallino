@@ -106,6 +106,7 @@ import com.gabriele.taskapp.logic.inReminderAtCursor
 import com.gabriele.taskapp.logic.reminderLabel
 import com.gabriele.taskapp.logic.reminderSuggestions
 import com.gabriele.taskapp.logic.reminderTokenAtCursor
+import com.gabriele.taskapp.logic.reminderTyped
 import com.gabriele.taskapp.logic.projectKey
 import com.gabriele.taskapp.data.Project
 import androidx.compose.ui.window.PopupProperties
@@ -363,6 +364,8 @@ fun CaptureScreen(
     // ";…" being typed in a task: reminders to pick from
     val typingReminder = if (isNote || typingProject != null) null else activeField?.let { reminderTokenAtCursor(it.text, it.selection.end) }
     val reminderOptions = typingReminder?.let { reminderSuggestions(it, hasDate = parse.dateSet || parse.deadlineWord != null) }.orEmpty()
+    // what is typed after ";" may be a whole reminder already: say when it goes off
+    val typedReminder = typingReminder?.let { reminderTyped(it) }
     fun completeReminder(token: String) {
         val f = activeField ?: return
         val part = typingReminder ?: return
@@ -854,6 +857,13 @@ fun CaptureScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text("Remind", color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                typedReminder?.let { r ->
+                    Pill(onClick = { completeReminder(typingReminder) }, background = cur.main, startPad = 12.dp, endPad = 14.dp,
+                        modifier = Modifier.semantics { contentDescription = "Remind ${reminderLabel(r)}" }) {
+                        Icon(AppIcons.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        Text(reminderLabel(r), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                }
                 reminderOptions.forEach { (label, token) ->
                     Pill(onClick = { completeReminder(token) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
                         modifier = Modifier.semantics { contentDescription = "Remind $label" }) {
@@ -861,7 +871,7 @@ fun CaptureScreen(
                         Text(label, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
-                if (reminderOptions.isEmpty()) {
+                if (reminderOptions.isEmpty() && typedReminder == null) {
                     Text("Like tomorrow 9am, fri evening or 30m (before the task)", color = Ink.Faint, fontSize = 13.sp)
                 }
             }
