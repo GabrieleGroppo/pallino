@@ -95,7 +95,7 @@ private class SearchResult(query: String, typeChoice: String, spaceChoice: Int, 
     private fun hit(hay: String) = words.all { hay.lowercase().contains(it) }
 
     val taskMatches = if (type == "notes") emptyList() else tasks.filter { t ->
-        (space < 0 || t.space == space) && (pred?.invoke(t) ?: true) && hit(t.title + " " + t.desc + " " + t.tags.joinToString(" "))
+        (space < 0 || t.space == space) && (pred?.invoke(t) ?: true) && hit(t.title + " " + t.desc + " " + t.tags.joinToString(" ") { "#$it" })
     }
     val noteMatches = if (type == "tasks" || pred != null) emptyList() else notes.filter { n ->
         (space < 0 || n.space == space) && hit(n.title + " " + n.body)

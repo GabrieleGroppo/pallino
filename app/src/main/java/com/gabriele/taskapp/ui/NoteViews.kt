@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,19 +44,28 @@ import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.logic.BlockKind
 import com.gabriele.taskapp.logic.inlineSegments
+import com.gabriele.taskapp.logic.isTagLine
+import com.gabriele.taskapp.logic.noteTags
 import com.gabriele.taskapp.logic.parseBlocks
 
 /** Marker colour for ==highlight==; text on it is always dark so it reads on any background. */
 val HighlightBg = Color(0xFFFFE27A)
 
-/** Inline Markdown (**bold**, _italic_, ==highlight==) as styled text. */
+/** Behind #tags: a translucent shade, so they read on a space colour and on a light card alike. */
+val TagBg = Color.Black.copy(alpha = 0.12f)
+
+/** Inline Markdown (**bold**, _italic_, ==highlight==, #tag) as styled text. */
 fun markdownText(s: String): AnnotatedString = buildAnnotatedString {
     inlineSegments(s).forEach { seg ->
         withStyle(
             SpanStyle(
-                fontWeight = if (seg.bold) FontWeight.Bold else null,
+                fontWeight = if (seg.bold || seg.tag) FontWeight.Bold else null,
                 fontStyle = if (seg.italic) FontStyle.Italic else null,
-                background = if (seg.highlight) HighlightBg else Color.Unspecified,
+                background = when {
+                    seg.highlight -> HighlightBg
+                    seg.tag -> TagBg
+                    else -> Color.Unspecified
+                },
                 color = if (seg.highlight) Ink.Text else Color.Unspecified,
             ),
         ) { append(seg.text) }
@@ -121,10 +132,13 @@ fun NotePreview(body: String, ink: Color, modifier: Modifier = Modifier, onToggl
 }
 
 /** Compact card used in the Notes grid and in Search results. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NoteCard(n: Note, onClick: () -> Unit) {
     val c = Spaces[n.space]
-    val blocks = remember(n.body) { parseBlocks(n.body).take(6) }
+    // tag-only lines become chips at the bottom instead of text
+    val blocks = remember(n.body) { parseBlocks(n.body).filterNot { isTagLine(it.text) }.take(6) }
+    val tags = remember(n.title, n.body) { noteTags(n.title + " " + n.body) }
     Box(
         Modifier
             .fillMaxWidth()
@@ -157,6 +171,17 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
                             fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
                             textDecoration = if (b.done) TextDecoration.LineThrough else null,
                             maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            if (tags.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    tags.forEach { t ->
+                        Text(
+                            "#$t", color = c.dark, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.background(Color.White.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
                 }

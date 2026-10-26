@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -83,7 +86,7 @@ fun Pill(
 
 enum class NavTab { Add, Focus, Tasks, Notes }
 
-/** Bottom navigation: Add (Capture), Focus, Tasks and Notes. Only the current tab shows its name. */
+/** Material 3 navigation bar: Add (Capture), Focus, Tasks and Notes, labels under the icons. It pads for the system bar itself. */
 @Composable
 fun BottomNav(
     selected: NavTab,
@@ -92,29 +95,27 @@ fun BottomNav(
     onSelect: (NavTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NavItem("Add", AppIcons.Plus, selected == NavTab.Add, activeBg, activeFg) { onSelect(NavTab.Add) }
-        NavItem("Focus", AppIcons.Star, selected == NavTab.Focus, activeBg, activeFg) { onSelect(NavTab.Focus) }
-        NavItem("Tasks", AppIcons.ListCheck, selected == NavTab.Tasks, activeBg, activeFg) { onSelect(NavTab.Tasks) }
-        NavItem("Notes", AppIcons.NoteDoc, selected == NavTab.Notes, activeBg, activeFg) { onSelect(NavTab.Notes) }
-    }
-}
-
-@Composable
-private fun NavItem(label: String, icon: ImageVector, on: Boolean, activeBg: Color, activeFg: Color, onClick: () -> Unit) {
-    Pill(
-        onClick = onClick,
-        background = if (on) activeBg else Color.Transparent,
-        startPad = if (on) 18.dp else 14.dp,
-        endPad = if (on) 18.dp else 14.dp,
-        modifier = Modifier.semantics { contentDescription = if (on) "$label, selected" else label },
-    ) {
-        val fg = if (on) activeFg else Ink.Muted
-        Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
-        if (on) Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    NavigationBar(modifier = modifier, containerColor = Color.White, tonalElevation = 0.dp) {
+        listOf(
+            Triple(NavTab.Add, "Add", AppIcons.Plus),
+            Triple(NavTab.Focus, "Focus", if (selected == NavTab.Focus) AppIcons.StarFilled else AppIcons.Star),
+            Triple(NavTab.Tasks, "Tasks", AppIcons.ListCheck),
+            Triple(NavTab.Notes, "Notes", AppIcons.NoteDoc),
+        ).forEach { (tab, label, icon) ->
+            NavigationBarItem(
+                selected = selected == tab,
+                onClick = { if (selected != tab) onSelect(tab) },
+                icon = { Icon(icon, null, modifier = Modifier.size(24.dp)) },
+                label = { Text(label, fontSize = 12.sp, fontWeight = if (selected == tab) FontWeight.Bold else FontWeight.Medium) },
+                alwaysShowLabel = true,
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = activeFg,
+                    selectedTextColor = Ink.Text,
+                    indicatorColor = activeBg,
+                    unselectedIconColor = Ink.Muted,
+                    unselectedTextColor = Ink.Muted,
+                ),
+            )
+        }
     }
 }

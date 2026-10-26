@@ -101,11 +101,11 @@ fun demoTasks() = listOf(
 )
 
 fun demoNotes() = listOf(
-    Note(1, 0, "Thesis ideas", "- Federated learning on edge devices\n- Privacy budget ==trade-offs==\n- [ ] Ask Prof. Rossi about datasets", pinned = true),
-    Note(2, 2, "Charity dinner – menu", "- [x] Starter: **bruschetta**\n- [ ] Vegetarian main\n- [ ] Dessert", pinned = true),
+    Note(1, 0, "Thesis ideas", "- Federated learning on edge devices\n- Privacy budget ==trade-offs==\n- [ ] Ask Prof. Rossi about datasets\n\n#thesis #research", pinned = true),
+    Note(2, 2, "Charity dinner – menu", "- [x] Starter: **bruschetta**\n- [ ] Vegetarian main\n- [ ] Dessert\n\n#dinner", pinned = true),
     Note(3, 1, "Passport renewal", "Book the slot online. Bring ==two photos== and the old passport."),
-    Note(4, 0, "Algorithms – midterm topics", "1. Greedy and dynamic programming\n2. Shortest paths\n3. Max flow"),
-    Note(5, 2, "Sponsors to contact", "- Bakery near the station\n- Bookshop on the main square\n- University bar"),
+    Note(4, 0, "Algorithms – midterm topics", "1. Greedy and dynamic programming\n2. Shortest paths\n3. Max flow\n\n#exam"),
+    Note(5, 2, "Sponsors to contact", "- Bakery near the station\n- Bookshop on the main square\n- University bar\n\n#sponsors #dinner"),
     Note(6, 1, "Gift ideas for Marta", "- Film camera\n- Cooking class"),
 )
 
@@ -120,6 +120,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private var spaceState by mutableIntStateOf(0)
     private var toolbarTopState by mutableStateOf(false)
     private var profileNameState by mutableStateOf("Gabriele")
+    private var showTaskTilesState by mutableStateOf(true)
 
     /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
     var space: Int
@@ -135,6 +136,14 @@ class AppStore(private val persistence: Persistence? = null) {
         set(v) {
             toolbarTopState = v
             persistence?.setSetting("toolbarTop", v.toString())
+        }
+
+    /** The Date / Priority / Deadline… tiles under the task field on Add. */
+    var showTaskTiles: Boolean
+        get() = showTaskTilesState
+        set(v) {
+            showTaskTilesState = v
+            persistence?.setSetting("taskTiles", v.toString())
         }
 
     var profileName: String
@@ -156,6 +165,7 @@ class AppStore(private val persistence: Persistence? = null) {
         persistence?.getSetting("space")?.toIntOrNull()?.let { if (it in Spaces.indices) spaceState = it }
         persistence?.getSetting("toolbarTop")?.let { toolbarTopState = it == "true" }
         persistence?.getSetting("profileName")?.let { profileNameState = it }
+        persistence?.getSetting("taskTiles")?.let { showTaskTilesState = it == "true" }
         nextId = maxOf(100, (tasks.map { it.id } + notes.map { it.id }).maxOrNull()?.plus(1) ?: 0)
     }
 

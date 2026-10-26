@@ -6,7 +6,7 @@ import com.gabriele.taskapp.data.Note
 
 /**
  * The Markdown subset notes understand: # heading, - list, 1. list, - [ ] to-do, > quote,
- * **bold**, _italic_, ==highlight==.
+ * **bold**, _italic_, ==highlight==, plus #tags anywhere in the title or text.
  */
 enum class BlockKind { H1, H2, Todo, Bullet, Numbered, Quote, Paragraph }
 
@@ -35,6 +35,17 @@ fun parseBlocks(body: String): List<Block> = body.split('\n').mapIndexedNotNull 
     Block(BlockKind.Paragraph, l, i)
 }
 
+private const val TAG = "(?<![\\w#&/])#[\\p{L}\\p{N}_-]+"
+private val tagRe = Regex(TAG)
+private val tagOnlyLineRe = Regex("^\\s*($TAG\\s*)+$")
+
+/** "#thesis #research" → [thesis, research]; "# Heading" is not a tag. */
+fun noteTags(text: String): List<String> =
+    tagRe.findAll(text).map { it.value.drop(1) }.distinctBy { it.lowercase() }.toList()
+
+/** A line made only of tags, which cards show as chips instead of text. */
+fun isTagLine(line: String) = tagOnlyLineRe.matches(line)
+
 /** What the note uses, for the feedback chips. */
 class NoteStats(body: String) {
     private val lines = body.split('\n')
@@ -43,9 +54,9 @@ class NoteStats(body: String) {
     val hasHeading = lines.any { headingRe.matches(it) }
 }
 
-data class Seg(val text: String, val bold: Boolean = false, val italic: Boolean = false, val highlight: Boolean = false)
+data class Seg(val text: String, val bold: Boolean = false, val italic: Boolean = false, val highlight: Boolean = false, val tag: Boolean = false)
 
-private val inlineRe = Regex("\\*\\*[^*]+\\*\\*|==[^=]+==|_[^_]+_")
+private val inlineRe = Regex("\\*\\*[^*]+\\*\\*|==[^=]+==|$TAG|_[^_]+_")
 
 fun inlineSegments(s: String): List<Seg> {
     val out = mutableListOf<Seg>()
@@ -56,6 +67,7 @@ fun inlineSegments(s: String): List<Seg> {
         out += when {
             v.startsWith("**") -> Seg(v.substring(2, v.length - 2), bold = true)
             v.startsWith("==") -> Seg(v.substring(2, v.length - 2), highlight = true)
+            v.startsWith("#") -> Seg(v, tag = true)
             else -> Seg(v.substring(1, v.length - 1), italic = true)
         }
         last = m.range.last + 1

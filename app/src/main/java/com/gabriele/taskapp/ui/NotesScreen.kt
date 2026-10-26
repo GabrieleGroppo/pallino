@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +51,7 @@ import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.logic.continueLists
+import com.gabriele.taskapp.logic.noteTags
 import com.gabriele.taskapp.logic.toggleTodoLine
 
 @Composable
@@ -56,7 +59,13 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
     var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
     val sp = if (scope >= 0) Spaces[scope] else null
     val main by animateColorAsState(sp?.main ?: Ink.Neutral, tween(300), label = "scope")
-    val visible = store.notes.filter { scope < 0 || it.space == scope }
+    var tag by remember { mutableStateOf<String?>(null) }
+    val inScope = store.notes.filter { scope < 0 || it.space == scope }
+    // tags used in this space, most used first
+    val tagsHere = inScope.flatMap { noteTags(it.title + " " + it.body).map(String::lowercase) }
+        .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+    val activeTag = tag?.takeIf { it in tagsHere }
+    val visible = inScope.filter { n -> activeTag == null || noteTags(n.title + " " + n.body).any { it.equals(activeTag, true) } }
     val pinned = visible.filter { it.pinned }
     val others = visible.filter { !it.pinned }
 
@@ -64,17 +73,42 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
         Column(Modifier.statusBarsPadding()) {
             Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp)) {
                 Text(sp?.name ?: "All notes", color = Color.White, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                Text("${visible.size} " + if (visible.size == 1) "note" else "notes", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                Text(
+                    "${visible.size} " + (if (visible.size == 1) "note" else "notes") + (activeTag?.let { " tagged #$it" } ?: ""),
+                    color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
+                )
             }
             Row(
                 Modifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (tagsHere.isEmpty()) 24.dp else 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ScopeChip("All", scope == -1, null, Ink.Neutral) { scope = -1 }
                 Spaces.forEachIndexed { i, s ->
                     ScopeChip(s.name, scope == i, if (scope == i) s.main else s.container, s.dark) { scope = i }
+                }
+            }
+            if (tagsHere.isNotEmpty()) {
+                Row(
+                    Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tagsHere.forEach { t ->
+                        val on = activeTag == t
+                        Pill(
+                            onClick = { tag = if (on) null else t },
+                            background = if (on) Color.White else OnColorFill,
+                            height = 36.dp,
+                            startPad = 12.dp,
+                            endPad = 12.dp,
+                            modifier = Modifier.semantics { contentDescription = if (on) "#$t, selected" else "Filter by #$t" },
+                        ) {
+                            Text("#$t", color = if (on) (sp?.dark ?: Ink.Text) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
@@ -114,11 +148,7 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
             activeBg = sp?.container ?: Ink.NeutralContainer,
             activeFg = sp?.dark ?: Ink.Text,
             onSelect = onNav,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.White)
-                .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

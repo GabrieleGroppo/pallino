@@ -2,6 +2,7 @@ package com.gabriele.taskapp.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -140,6 +143,29 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(8.dp))
+            Section("Add screen")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Ink.Chip)
+                    .toggleable(value = store.showTaskTiles, role = Role.Switch) { store.showTaskTiles = it }
+                    .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Quick options under the task field", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("Date, Priority, Deadline, Tags… Typing them still works when off.", color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+                Switch(
+                    checked = store.showTaskTiles,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(checkedTrackColor = Ink.Neutral, checkedThumbColor = Color.White),
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
             Section("Toolbar while typing a task")
             Row(Modifier.fillMaxWidth().background(Ink.Chip, RoundedCornerShape(16.dp)).padding(4.dp)) {
                 listOf(false to "A · scrolling row", true to "B · tiles on top").forEach { (top, label) ->
@@ -178,7 +204,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
                 }
             }
             Text(
-                "Pallino · prototype 0.3\nEverything is saved on this phone (SQLite). No account, no cloud.",
+                "Pallino · prototype 0.4\nEverything is saved on this phone (SQLite). No account, no cloud.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )

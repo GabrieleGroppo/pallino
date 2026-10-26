@@ -106,6 +106,7 @@ import com.gabriele.taskapp.logic.NoteStats
 import com.gabriele.taskapp.logic.TaskParse
 import com.gabriele.taskapp.logic.buildNote
 import com.gabriele.taskapp.logic.continueLists
+import com.gabriele.taskapp.logic.noteTags
 import com.gabriele.taskapp.logic.toggleTodoLine
 import java.time.Instant
 import java.time.ZoneOffset
@@ -385,6 +386,8 @@ fun CaptureScreen(
         isNote -> buildList {
             if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
             if (stats.hasHeading) add("Headings")
+            val tags = noteTags("$title $body")
+            if (tags.isNotEmpty()) add("#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else "")
         }
         else -> parse.chips
     }
@@ -750,18 +753,21 @@ fun CaptureScreen(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Color.White, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                    .navigationBarsPadding()
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .background(Color.White),
             ) {
-                TileGrid(tiles, cur, onColor = false)
+                // the quick options for tasks can be turned off in Profile
+                if (isNote || meeting || store.showTaskTiles) {
+                    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+                        TileGrid(tiles, cur, onColor = false)
+                    }
+                }
                 BottomNav(
                     selected = NavTab.Add,
                     activeBg = cur.container,
                     activeFg = cur.dark,
                     onSelect = { tab -> if (tab != NavTab.Add) { clearFocus(); stopListening(); onNav(tab) } },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         } else if (!store.toolbarTop || isNote) {

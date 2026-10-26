@@ -165,11 +165,7 @@ fun TasksScreen(store: AppStore, onNav: (NavTab) -> Unit) {
                 activeBg = sp?.container ?: Ink.NeutralContainer,
                 activeFg = sp?.dark ?: Ink.Text,
                 onSelect = onNav,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color.White)
-                    .navigationBarsPadding()
-                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 

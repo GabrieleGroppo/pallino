@@ -177,11 +177,7 @@ private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> 
             activeBg = Ink.NeutralContainer,
             activeFg = Ink.Text,
             onSelect = onNav,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.White)
-                .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

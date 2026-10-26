@@ -20,7 +20,7 @@ in un database SQLite locale sul telefono e restano anche chiudendo l'app.
 - Swipe verticale per cambiare spazio (University / Personal / Rotaract), il colore cambia.
 - Swipe verso destra (o tap sulla barra di ricerca) per aprire Search.
 - Note in Markdown, scritte direttamente: `# titolo`, `- elenco`, `1. elenco`, `- [ ] to-do`, `> citazione`,
-  `**grassetto**`, `_corsivo_`, `==evidenziato==`. Con Invio su un elemento di lista non vuoto
+  `**grassetto**`, `_corsivo_`, `==evidenziato==`, e `#tag` ovunque nel testo (filtrabili in Notes). Con Invio su un elemento di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
   L'unico controllo è **Preview** (to-do spuntabili).
 - Barra sopra la tastiera per i task, in due varianti (A: riga scorrevole, B: tile in alto +
@@ -40,7 +40,7 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 modificare (Edit ↔ Preview), fissare ed eliminare.
 
 **Profilo** (pulsante con l'iniziale): nome modificabile, numeri di task e note, riepilogo per
-spazio, scelta della barra A/B e **Reset demo data** per rimettere i dati d'esempio prima di una demo.
+spazio, interruttore per nascondere i tile sotto il campo task, scelta della barra A/B e **Reset demo data** per rimettere i dati d'esempio prima di una demo.
 
 **Voce (simulata)**: tieni premuto il microfono e rilascia, oppure scorri in su per
 bloccarlo, o tocca una volta per la modalità mani libere. Viene inserita una frase di esempio.
