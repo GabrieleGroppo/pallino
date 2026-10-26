@@ -1,0 +1,399 @@
+package com.gabriele.taskapp.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.data.Ink
+import com.gabriele.taskapp.data.People
+import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.data.Task
+import com.gabriele.taskapp.data.dateLabel
+import com.gabriele.taskapp.data.dayLabel
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TasksScreen(store: AppStore, onNav: (NavTab) -> Unit) {
+    var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
+    var prio by remember { mutableIntStateOf(0) }
+    var mine by remember { mutableStateOf(false) }
+    var hideDone by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf(false) }
+
+    val sp = if (scope >= 0) Spaces[scope] else null
+    val main by animateColorAsState(sp?.main ?: Ink.Neutral, tween(300), label = "scope")
+
+    val visible = store.tasks.filter { t ->
+        (scope < 0 || t.space == scope) && (prio == 0 || t.prio == prio) && (!mine || t.who == "G") && (!hideDone || !t.done)
+    }
+    val openCount = visible.count { !it.done }
+    val groups = visible.groupBy { it.day }.toSortedMap()
+    val filtersOn = prio != 0 || mine || hideDone
+
+    Box(Modifier.fillMaxSize().background(main)) {
+        Column(Modifier.fillMaxSize()) {
+            // header
+            Column(Modifier.statusBarsPadding()) {
+                Row(
+                    Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(sp?.name ?: "All tasks", color = Color.White, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+                        Text("$openCount open", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                    }
+                    Box {
+                        RoundIconButton(
+                            AppIcons.Filter,
+                            if (filtersOn) "Filters (active)" else "Filters",
+                            { sheet = true },
+                            iconSize = 24.dp,
+                            background = Color.White.copy(alpha = 0.2f),
+                        )
+                        if (filtersOn) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = (-8).dp, y = 8.dp)
+                                    .size(10.dp)
+                                    .background(Color.White, CircleShape)
+                                    .border(2.dp, Color.Black.copy(alpha = 0.35f), CircleShape),
+                            )
+                        }
+                    }
+                }
+                Row(
+                    Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ScopeChip("All", scope == -1, null, Ink.Neutral) { scope = -1 }
+                    Spaces.forEachIndexed { i, s ->
+                        ScopeChip(s.name, scope == i, if (scope == i) s.main else s.container, s.dark) { scope = i }
+                    }
+                }
+            }
+
+            // task list
+            LazyColumn(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(Color.White, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
+            ) {
+                if (groups.isEmpty()) {
+                    item {
+                        Text(
+                            "Nothing here. Try changing the filters.",
+                            color = Ink.Muted, fontSize = 16.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp, horizontal = 24.dp),
+                        )
+                    }
+                }
+                groups.forEach { (day, tasks) ->
+                    item(key = "h$day") {
+                        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(dayLabel(day), color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            if (day <= 1) Text(dateLabel(day), color = Ink.Muted, fontSize = 14.sp)
+                        }
+                    }
+                    items(tasks, key = { it.id }) { t ->
+                        TaskRow(t, showSpace = scope < 0) { store.toggleTask(t.id) }
+                    }
+                }
+            }
+
+            // navigation
+            BottomNav(
+                selected = NavTab.Tasks,
+                activeBg = sp?.container ?: Ink.NeutralContainer,
+                activeFg = sp?.dark ?: Ink.Text,
+                onSelect = onNav,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .navigationBarsPadding()
+                    .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+            )
+        }
+
+        // filter sheet
+        AnimatedVisibility(sheet, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0x7314141B))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = "Close filters",
+                    ) { sheet = false },
+            )
+        }
+        AnimatedVisibility(
+            sheet,
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Color.White, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .navigationBarsPadding()
+                    .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Color(0xFFC9C9D1), RoundedCornerShape(2.dp)))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Filters", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Pill(onClick = { prio = 0; mine = false; hideDone = false }, background = Color.Transparent, startPad = 8.dp, endPad = 8.dp) {
+                        Text("Reset", color = main, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+                Column {
+                    Text("Priority", color = Ink.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Any" to 0, "P1" to 1, "P2" to 2, "P3" to 3).forEach { (n, v) ->
+                            val on = prio == v
+                            Box(
+                                Modifier
+                                    .height(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (on) main else Color.Transparent)
+                                    .border(1.dp, if (on) main else Color(0xFF8A8A96), RoundedCornerShape(12.dp))
+                                    .clickable(role = Role.Button) { prio = v }
+                                    .semantics { contentDescription = if (on) "$n, selected" else n }
+                                    .padding(horizontal = 18.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(n, color = if (on) Color.White else Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
+                Column {
+                    SwitchRow("Assigned to me", mine, main) { mine = !mine }
+                    SwitchRow("Hide completed", hideDone, main) { hideDone = !hideDone }
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(main)
+                        .clickable(role = Role.Button) { sheet = false },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Show ${visible.size} tasks", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+
+    BackHandler(enabled = sheet) { sheet = false }
+}
+
+@Composable
+fun ScopeChip(name: String, on: Boolean, dot: Color?, onFg: Color, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier
+            .height(44.dp)
+            .clip(shape)
+            .background(if (on) Color.White else Color.Transparent)
+            .border(1.dp, if (on) Color.White else Color.White.copy(alpha = 0.7f), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = if (on) "$name, selected" else name }
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (dot != null) Box(Modifier.size(10.dp).background(dot, CircleShape))
+        Text(name, color = if (on) onFg else Color.White, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TaskRow(t: Task, showSpace: Boolean, onToggle: () -> Unit) {
+    val c = Spaces[t.space]
+    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Box(
+            Modifier
+                .padding(top = 2.dp)
+                .size(44.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Checkbox, onClick = onToggle)
+                .semantics { contentDescription = (if (t.done) "Mark as not done: " else "Complete: ") + t.title },
+            contentAlignment = Alignment.Center,
+        ) {
+            val ring by animateColorAsState(if (t.done) c.main else c.container, label = "ring")
+            Box(
+                Modifier
+                    .size(24.dp)
+                    .background(ring, CircleShape)
+                    .border(2.dp, c.main, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (t.done) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(14.dp))
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Row(
+                Modifier.padding(top = 11.dp, end = 8.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        t.title,
+                        color = if (t.done) Ink.Faint else Ink.Text,
+                        fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium,
+                        textDecoration = if (t.done) TextDecoration.LineThrough else null,
+                    )
+                    if (t.desc.isNotEmpty()) Text(t.desc, color = Ink.Muted, fontSize = 14.sp, lineHeight = 19.sp)
+                    FlowRow(
+                        Modifier.padding(top = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (showSpace) {
+                            Meta {
+                                Box(Modifier.size(8.dp).background(c.main, CircleShape))
+                                Text(c.name, color = c.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                        if (t.time.isNotEmpty()) Meta {
+                            Icon(AppIcons.Clock, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
+                            Text(t.time, color = Ink.Muted, fontSize = 13.sp)
+                        }
+                        t.deadline?.let { d ->
+                            Meta {
+                                Icon(AppIcons.CalSmall, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
+                                Text("Deadline ${dateLabel(d)}", color = Ink.Muted, fontSize = 13.sp)
+                            }
+                        }
+                        if (t.prio < 4) Meta {
+                            val col = if (t.prio == 1) Ink.Text else Ink.Muted
+                            Icon(AppIcons.FlagFilled, null, tint = col, modifier = Modifier.size(14.dp))
+                            Text("P${t.prio}", color = col, fontSize = 13.sp, fontWeight = if (t.prio == 1) FontWeight.Bold else FontWeight.Medium)
+                        }
+                        if (t.location.isNotEmpty()) Meta {
+                            Icon(AppIcons.Place, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
+                            Text(t.location, color = Ink.Muted, fontSize = 13.sp)
+                        }
+                        t.tags.forEach { tag -> Text("#$tag", color = Ink.Muted, fontSize = 13.sp) }
+                    }
+                }
+                if (t.who.isNotEmpty()) {
+                    val you = t.who == "G"
+                    Box(
+                        Modifier
+                            .padding(top = 1.dp)
+                            .size(28.dp)
+                            .background(if (you) Ink.Neutral else Ink.NeutralContainer, CircleShape)
+                            .semantics { contentDescription = "Assigned to " + (People[t.who] ?: t.who) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(t.who, color = if (you) Color.White else Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.Line))
+        }
+    }
+}
+
+@Composable
+private fun Meta(content: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+}
+
+@Composable
+private fun SwitchRow(label: String, on: Boolean, accent: Color, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Switch, onClick = onToggle)
+            .semantics { contentDescription = label + if (on) ", on" else ", off" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Ink.Text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        val knob by animateDpAsState(if (on) 24.dp else 16.dp, label = "knob")
+        val x by animateDpAsState(if (on) 24.dp else 6.dp, label = "knobX")
+        Box(
+            Modifier
+                .size(width = 52.dp, height = 32.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (on) accent else Ink.NeutralContainer)
+                .then(if (on) Modifier else Modifier.border(2.dp, Ink.Faint, RoundedCornerShape(16.dp))),
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = x)
+                    .size(knob)
+                    .background(if (on) Color.White else Ink.Faint, CircleShape),
+            )
+        }
+    }
+}

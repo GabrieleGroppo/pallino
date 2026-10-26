@@ -1,2 +1,66 @@
 # pallino
-A good looking task app
+
+A good looking task app.
+
+## Prototipo Android (Kotlin + Jetpack Compose)
+
+Prototipo nativo del design "Task app – Capture & Tasks". Nessun backend: i dati
+sono in memoria e si azzerano quando l'app viene chiusa.
+
+### Cosa funziona
+
+**Capture**
+- Campo task con riconoscimento del linguaggio naturale (in inglese, come nel design):
+  `tomorrow 5pm`, `by friday`, `p1`…`p4`, `#tag`, `@nome`, `at luogo`.
+  I chip sotto il campo e i tile si accendono man mano che scrivi.
+- Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
+- Doppio tap per passare da task a nota; anche i pulsanti Task / Note.
+- Swipe verticale per cambiare spazio (University / Personal / Rotaract), il colore cambia.
+- Swipe verso destra (o tap sulla barra di ricerca) per aprire Search.
+- Note in Markdown, scritte direttamente: `# titolo`, `- elenco`, `1. elenco`, `- [ ] to-do`, `> citazione`,
+  `**grassetto**`, `_corsivo_`, `==evidenziato==`. Con Invio su un elemento di lista non vuoto
+  la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
+  L'unico controllo è **Preview** (to-do spuntabili).
+- Barra sopra la tastiera per i task, in due varianti (A: riga scorrevole, B: tile in alto +
+  suggerimenti). Si cambia dal pulsante **G** → Prototype settings.
+
+**Riunione (AI, simulata)**: terza modalità accanto a Task e Note. Mostra la trascrizione dal vivo e
+intanto estrae da sola task e punti del verbale; alla fine si rivede il riepilogo (task da includere o
+escludere, verbale) e si salva: i task vanno in Tasks, il verbale in Notes. Ogni spazio ha un copione d'esempio.
+
+**Notes**: griglia delle note per spazio, fissate in cima. Il dettaglio permette di spuntare i to-do,
+modificare (Edit ↔ Preview), fissare ed eliminare.
+
+**Voce (simulata)**: tieni premuto il microfono e rilascia, oppure scorri in su per
+bloccarlo, o tocca una volta per la modalità mani libere. Viene inserita una frase di esempio.
+
+**Search**: ricerca testuale su task e note (tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
+domande tipo "What's due this week?", "Rotaract tasks assigned to me".
+Swipe a sinistra o il tasto indietro per tornare.
+
+**Tasks**: elenco raggruppato per giorno, filtro per spazio, task spuntabili,
+foglio Filtri (priorità, "Assigned to me", "Hide completed").
+
+**Non implementato**: impostazioni spazio, profilo, riconoscimento vocale e AI reali, persistenza.
+
+### Compilare l'APK
+
+Serve JDK 17+ e l'Android SDK (API 35).
+
+```bash
+./gradlew assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+Oppure, fai push del repository su GitHub: il workflow `.github/workflows/build-apk.yml`
+compila l'APK e lo pubblica come artifact `taskapp-prototype-apk` della run.
+
+### Anteprime
+
+Rese con Compose Desktop, quindi il font differisce leggermente da quello di Android.
+
+| Nota | Preview | Riunione |
+|---|---|---|
+| ![](docs/preview/1_note_writing.png) | ![](docs/preview/2_note_preview.png) | ![](docs/preview/3_meeting_mode.png) |
+| **Riunione in corso** | **Riepilogo** | **Notes** |
+| ![](docs/preview/4_meeting_live.png) | ![](docs/preview/5_meeting_recap.png) | ![](docs/preview/6_notes.png) |
