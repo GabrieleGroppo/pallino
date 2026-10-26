@@ -88,7 +88,8 @@ Tasks: Finalize charity dinner menu
 - [ ] Choose the ==vegetarian== main
 ```
 
-**Notes**: griglia delle note per spazio, fissate in cima. Il dettaglio permette di spuntare i to-do,
+**Notes**: griglia delle note per spazio, fissate in cima. Una linea sotto il titolo lo separa dal Markdown (su Add,
+nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare.
 
 **Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space*. Con *Reorder* si

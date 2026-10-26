@@ -324,6 +324,7 @@ fun NoteDetailScreen(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                TitleRule(h.fg.copy(alpha = 0.28f))
                 BasicTextField(
                     value = body,
                     onValueChange = { body = continueLists(body, it); save(b = body.text) },
@@ -340,6 +341,7 @@ fun NoteDetailScreen(
                 )
             } else {
                 Text(note.title, color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
+                TitleRule(h.fg.copy(alpha = 0.28f))
                 NotePreview(note.body, h, Modifier.weight(1f)) { line -> store.toggleTodo(noteId, line) }
             }
 
@@ -576,6 +578,7 @@ private fun MergeSheet(current: Note, other: Note, onDismiss: () -> Unit, onMerg
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(merged.title, color = c.header.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                TitleRule(c.header.fg.copy(alpha = 0.28f))
                 NotePreview(merged.body, c.header, Modifier.heightIn(max = 200.dp)) {}
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

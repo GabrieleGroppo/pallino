@@ -56,6 +56,12 @@ val HighlightInk = Color(0xFF1B1B21)
 /** Behind #tags: a translucent shade, so they read on a space colour and on a card alike (lighter on dark cards). */
 val TagBg get() = if (Appearance.dark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.12f)
 
+/** The line under a note's title, that sets it apart from the Markdown below. */
+@Composable
+fun TitleRule(color: Color, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(color))
+}
+
 /** Inline Markdown (**bold**, *italic*, _underline_, ==highlight==, #tag) as styled text. */
 fun markdownText(s: String): AnnotatedString = buildAnnotatedString {
     inlineSegments(s).forEach { seg ->
@@ -152,7 +158,7 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
     ) {
         Column {
             Text(n.title, color = c.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(end = 18.dp))
-            Spacer(Modifier.height(6.dp))
+            TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 blocks.forEach { b ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

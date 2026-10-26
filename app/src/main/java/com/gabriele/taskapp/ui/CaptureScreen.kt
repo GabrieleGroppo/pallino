@@ -574,6 +574,7 @@ fun CaptureScreen(
                                     }
                                 },
                             )
+                            TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(top = 8.dp))
                             if (!state.preview) {
                                 BasicTextField(
                                     value = state.body,
