@@ -118,15 +118,16 @@ fun TaskApp() {
         screen = Screen.Capture
     }
 
-    // Dark status-bar icons only on the light screens: Search, and the beige welcome (in the light theme); the
-    // navigation bar sits on the page, so it follows the theme.
+    // Dark status-bar icons only on the light screens (in the light theme): Search, the beige welcome, and every
+    // header in low colour; the navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
     val dark = Appearance.dark
+    val lightTop = Appearance.lowColour || !store.hasUser || screen == Screen.Search
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
             val bars = WindowCompat.getInsetsController(window, view)
-            bars.isAppearanceLightStatusBars = !dark && (!store.hasUser || screen == Screen.Search)
+            bars.isAppearanceLightStatusBars = !dark && lightTop
             bars.isAppearanceLightNavigationBars = !dark
         }
     }

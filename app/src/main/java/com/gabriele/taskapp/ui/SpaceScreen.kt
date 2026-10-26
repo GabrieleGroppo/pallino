@@ -112,20 +112,21 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
         newProject = ""
     }
 
-    Column(Modifier.fillMaxSize().background(space.main)) {
+    val h = space.header
+    Column(Modifier.fillMaxSize().background(h.bg)) {
         Column(
             Modifier
                 .statusBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            RoundIconButton(AppIcons.Back, "Back", onBack)
+            RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
             BasicTextField(
                 value = name,
                 onValueChange = { name = it },
                 singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-                cursorBrush = SolidColor(Color.White),
+                textStyle = TextStyle(color = h.title, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+                cursorBrush = SolidColor(h.title),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
                 modifier = Modifier
@@ -134,7 +135,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                     .semantics { contentDescription = "Space name" },
                 decorationBox = { inner ->
                     Box {
-                        if (name.isEmpty()) Text("Space name", color = Color.White.copy(alpha = 0.6f), fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                        if (name.isEmpty()) Text("Space name", color = h.title.copy(alpha = 0.6f), fontSize = 36.sp, fontWeight = FontWeight.Bold)
                         inner()
                     }
                 },
@@ -142,13 +143,13 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
             if (nameTaken) {
                 Text(
                     "“${name.trim()}” is already a space: pick another name",
-                    color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             } else {
                 Text(
                     "$tasks open tasks · $notes " + (if (notes == 1) "note" else "notes") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
-                    color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp,
+                    color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp,
                 )
             }
         }
@@ -220,7 +221,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                     Text("Top of Focus in ${space.name} now", color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
                     top.forEachIndexed { i, r ->
                         Row(
-                            Modifier.fillMaxWidth().background(space.bg, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+                            Modifier.fillMaxWidth().background(space.rowBg, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text("${i + 1}", color = space.main, fontSize = 15.sp, fontWeight = FontWeight.Bold)

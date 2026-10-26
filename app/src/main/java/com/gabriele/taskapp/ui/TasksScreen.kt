@@ -61,6 +61,7 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Appearance
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.People
+import com.gabriele.taskapp.data.Space
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
@@ -85,7 +86,8 @@ fun TasksScreen(
     var sheet by remember { mutableStateOf(false) }
 
     val sp = if (scope >= 0) Spaces[scope] else null
-    val main by animateColorAsState(sp?.main ?: Ink.Neutral, tween(300), label = "scope")
+    val h = sp?.header ?: NeutralHeader
+    val main by animateColorAsState(h.bg, tween(300), label = "scope")
 
     val filterNote = store.note(noteFilter)
     val visible = store.tasks.filter { t ->
@@ -120,8 +122,8 @@ fun TasksScreen(
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(sp?.name ?: "All tasks", color = Color.White, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                        Text("$openCount open", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                        Text(sp?.name ?: "All tasks", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+                        Text("$openCount open", color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
                         if (filterNote != null) {
                             Pill(
                                 onClick = onClearNoteFilter,
@@ -143,7 +145,9 @@ fun TasksScreen(
                             if (filtersOn) "Filters (active)" else "Filters",
                             { sheet = true },
                             iconSize = 24.dp,
-                            background = Color.White.copy(alpha = 0.2f),
+                            // a little lighter than the other buttons on a header, as before low colour
+                            background = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f),
+                            tint = h.fg,
                         )
                         if (filtersOn) {
                             Box(
@@ -151,8 +155,8 @@ fun TasksScreen(
                                     .align(Alignment.TopEnd)
                                     .offset(x = (-8).dp, y = 8.dp)
                                     .size(10.dp)
-                                    .background(Color.White, CircleShape)
-                                    .border(2.dp, Color.Black.copy(alpha = 0.35f), CircleShape),
+                                    .background(h.accent, CircleShape)
+                                    .border(2.dp, if (Appearance.lowColour) h.bg else Color.Black.copy(alpha = 0.35f), CircleShape),
                             )
                         }
                     }
@@ -163,9 +167,9 @@ fun TasksScreen(
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (spaceProjects.isEmpty()) 24.dp else 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ScopeChip("All", scope == -1, null, Ink.Neutral) { scope = -1; projectFilter = null }
+                    ScopeChip("All", scope == -1, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { scope = -1; projectFilter = null }
                     Spaces.forEachIndexed { i, s ->
-                        ScopeChip(s.name, scope == i, if (scope == i) s.main else s.pale, s.dark) { scope = i; projectFilter = null }
+                        SpaceScopeChip(s, scope == i, h) { scope = i; projectFilter = null }
                     }
                 }
                 // the projects of the chosen space
@@ -176,9 +180,9 @@ fun TasksScreen(
                             .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ScopeChip("All projects", projectFilter == null, null, sp.dark, height = 36.dp) { projectFilter = null }
+                        ScopeChip("All projects", projectFilter == null, null, h.strong, h.onStrong, h, height = 36.dp) { projectFilter = null }
                         spaceProjects.forEach { p ->
-                            ScopeChip(p.name, projectFilter == p.id, null, sp.dark, height = 36.dp) { projectFilter = p.id }
+                            ScopeChip(p.name, projectFilter == p.id, null, h.strong, h.onStrong, h, height = 36.dp) { projectFilter = p.id }
                         }
                     }
                 }
@@ -332,14 +336,14 @@ fun TasksScreen(
 }
 
 @Composable
-fun ScopeChip(name: String, on: Boolean, dot: Color?, onFg: Color, height: Dp = 44.dp, onClick: () -> Unit) {
+fun ScopeChip(name: String, on: Boolean, dot: Color?, strong: Color, onStrong: Color, h: Header, height: Dp = 44.dp, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier
             .height(height)
             .clip(shape)
-            .background(if (on) Color.White else Color.Transparent)
-            .border(1.dp, if (on) Color.White else Color.White.copy(alpha = 0.7f), shape)
+            .background(if (on) strong else Color.Transparent)
+            .border(1.dp, if (on) strong else h.line, shape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = if (on) "$name, selected" else name }
             .padding(horizontal = 18.dp),
@@ -347,8 +351,19 @@ fun ScopeChip(name: String, on: Boolean, dot: Color?, onFg: Color, height: Dp = 
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (dot != null) Box(Modifier.size(10.dp).background(dot, CircleShape))
-        Text(name, color = if (on) onFg else Color.White, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+        Text(name, color = if (on) onStrong else h.fg, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
     }
+}
+
+/** A space's chip on header [h]: chosen, it takes the space's own colours, so it shows them on any header. */
+@Composable
+fun SpaceScopeChip(s: Space, on: Boolean, h: Header, onClick: () -> Unit) {
+    val dot = when {
+        !Appearance.lowColour -> if (on) s.main else s.pale
+        on -> Color.White
+        else -> s.main
+    }
+    ScopeChip(s.name, on, dot, s.header.strong, s.header.onStrong, h, onClick = onClick)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

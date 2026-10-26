@@ -74,6 +74,7 @@ fun MeetingScreen(
     onDone: () -> Unit,
 ) {
     val c = Spaces[space]
+    val h = c.header
     val script = MeetingScripts[space]
     var heardCount by remember { mutableIntStateOf(0) }
     var seconds by remember { mutableIntStateOf(0) }
@@ -95,7 +96,7 @@ fun MeetingScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.main)
+            .background(h.bg)
             .statusBarsPadding(),
     ) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -103,19 +104,19 @@ fun MeetingScreen(
                 RoundIconButton(AppIcons.Close, "Stop and discard", {
                     toaster.show("Meeting discarded")
                     onDone()
-                })
-                Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                    Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Text("Meeting · ${c.name}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }, background = h.fill, tint = h.fg)
+                Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                    Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                    Text("Meeting · ${c.name}", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.weight(1f))
-                RecTimer(seconds)
+                RecTimer(seconds, h)
             }
-            Text(script.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
-            Text("Transcribing on this phone.", color = Color.White, fontSize = 15.sp, lineHeight = 21.sp)
+            Text(script.title, color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
+            Text("Transcribing on this phone.", color = h.fg, fontSize = 15.sp, lineHeight = 21.sp)
         }
 
-        Transcript(script.lines.take(heardCount).map { it.speaker to it.text }, more = heardCount < script.lines.size, modifier = Modifier.weight(1f))
+        Transcript(script.lines.take(heardCount).map { it.speaker to it.text }, more = heardCount < script.lines.size, h = h, modifier = Modifier.weight(1f))
 
         Column(
             Modifier
@@ -164,6 +165,7 @@ fun MeetingReviewScreen(store: AppStore, jobId: String, toaster: Toaster, onDone
         return
     }
     val c = Spaces[job.space]
+    val h = c.header
     val script = MeetingScripts[job.space]
     val heard = script.lines.take(job.heard)
     val tasks = remember(job.id) { if (job.pullTasks) heard.mapNotNull { it.task }.map { TaskParse(it).toTask(job.space) } else emptyList() }
@@ -172,7 +174,7 @@ fun MeetingReviewScreen(store: AppStore, jobId: String, toaster: Toaster, onDone
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.main)
+            .background(h.bg)
             .statusBarsPadding(),
     ) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -181,16 +183,16 @@ fun MeetingReviewScreen(store: AppStore, jobId: String, toaster: Toaster, onDone
                     store.dismissMeeting(job.id)
                     toaster.show("Meeting discarded")
                     onDone()
-                })
-                Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                    Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Text("Meeting · ${c.name}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }, background = h.fill, tint = h.fg)
+                Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                    Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                    Text("Meeting · ${c.name}", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
-            Text(script.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
+            Text(script.title, color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
             Text(
                 "${tasks.size} " + (if (tasks.size == 1) "task" else "tasks") + (if (job.writeMinutes) " and the minutes, ready to save." else ", ready to save."),
-                color = Color.White, fontSize = 15.sp, lineHeight = 21.sp,
+                color = h.fg, fontSize = 15.sp, lineHeight = 21.sp,
             )
         }
         RecapSheet(
@@ -213,16 +215,16 @@ fun MeetingReviewScreen(store: AppStore, jobId: String, toaster: Toaster, onDone
 }
 
 @Composable
-private fun RecTimer(seconds: Int) {
+private fun RecTimer(seconds: Int, h: Header) {
     val pulse by rememberInfiniteTransition(label = "rec").animateFloat(1f, 0.3f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "recDot")
-    Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+    Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
         Box(Modifier.size(10.dp).alpha(pulse).background(Color(0xFFFF5A5A), CircleShape))
-        Text("%d:%02d".format(seconds / 60, seconds % 60), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text("%d:%02d".format(seconds / 60, seconds % 60), color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
-private fun Transcript(lines: List<Pair<String, String>>, more: Boolean, modifier: Modifier) {
+private fun Transcript(lines: List<Pair<String, String>>, more: Boolean, h: Header, modifier: Modifier) {
     val scroll = rememberScrollState()
     // follow the conversation: stay at the bottom as new lines arrive
     LaunchedEffect(Unit) { snapshotFlow { scroll.maxValue }.collect { scroll.animateScrollTo(it) } }
@@ -237,25 +239,25 @@ private fun Transcript(lines: List<Pair<String, String>>, more: Boolean, modifie
             val latest = i == lines.size - 1
             Row(Modifier.alpha(if (latest) 1f else 0.72f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
-                    Modifier.size(32.dp).background(Color.White.copy(alpha = 0.22f), CircleShape),
+                    Modifier.size(32.dp).background(h.fg.copy(alpha = 0.22f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(initial(who), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(initial(who), color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(who, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    Text(text, color = Color.White, fontSize = 17.sp, lineHeight = 24.sp)
+                    Text(who, color = h.fg.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(text, color = h.fg, fontSize = 17.sp, lineHeight = 24.sp)
                 }
             }
         }
-        if (more) TypingDots()
+        if (more) TypingDots(h)
     }
 }
 
 private fun initial(name: String) = name.removePrefix("Prof. ").first().uppercase()
 
 @Composable
-private fun TypingDots() {
+private fun TypingDots(h: Header) {
     val t = rememberInfiniteTransition(label = "dots")
     Row(Modifier.padding(start = 42.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(3) { i ->
@@ -264,7 +266,7 @@ private fun TypingDots() {
                 infiniteRepeatable(tween(500, delayMillis = i * 150), RepeatMode.Reverse),
                 label = "dot$i",
             )
-            Box(Modifier.size(8.dp).alpha(a).background(Color.White, CircleShape))
+            Box(Modifier.size(8.dp).alpha(a).background(h.fg, CircleShape))
         }
     }
 }
@@ -330,10 +332,10 @@ private fun RecapSheet(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .background(c.main, RoundedCornerShape(20.dp))
+                        .background(c.header.bg, RoundedCornerShape(20.dp))
                         .padding(16.dp),
                 ) {
-                    NotePreview(minutes, c.main, Modifier.heightIn(max = 2000.dp)) {}
+                    NotePreview(minutes, c.header, Modifier.heightIn(max = 2000.dp)) {}
                 }
             }
         }

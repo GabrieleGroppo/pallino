@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.data.Appearance
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
@@ -102,7 +103,8 @@ private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> 
     val ranked = rankAll(store.tasks, store.focusContext())
     val today = ranked.count { dueByToday(it.task) }
 
-    Column(Modifier.fillMaxSize().background(Ink.Neutral)) {
+    val h = NeutralHeader
+    Column(Modifier.fillMaxSize().background(h.bg)) {
         Column(
             Modifier
                 .statusBarsPadding()
@@ -110,42 +112,43 @@ private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> 
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Column {
-                Text("Focus", color = Color.White, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+                Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
-                    Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                    Text("${ranked.size} open, ranked by importance", color = Color.White, fontSize = 14.sp)
+                    Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                    Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
                 }
             }
             // meetings coming back from the remote AI
             store.meetingJobs.forEach { job ->
                 val title = MeetingScripts[job.space].title
+                val jh = Spaces[job.space].header
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Spaces[job.space].main)
+                        .background(if (Appearance.lowColour) h.fill else jh.bg)
                         .clickable(enabled = job.ready, role = Role.Button) { onOpenMeeting(job.id) }
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Box(Modifier.size(48.dp).background(Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(48.dp).background(jh.fg.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
                         if (job.ready) {
-                            Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                            Icon(AppIcons.Sparkle, null, tint = jh.fg, modifier = Modifier.size(24.dp))
                         } else {
-                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
+                            CircularProgressIndicator(color = jh.fg, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
                         }
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(title, color = jh.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(
                             if (job.ready) "Tasks and minutes are ready to review" else "Pallino Cloud is pulling out tasks and minutes…",
-                            color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 19.sp,
+                            color = jh.fg.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 19.sp,
                         )
                     }
                     if (job.ready) {
-                        Pill(onClick = { onOpenMeeting(job.id) }, background = Color.White, height = 40.dp, startPad = 16.dp, endPad = 16.dp) {
-                            Text("Review", color = Spaces[job.space].dark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Pill(onClick = { onOpenMeeting(job.id) }, background = jh.strong, height = 40.dp, startPad = 16.dp, endPad = 16.dp) {
+                            Text("Review", color = jh.onStrong, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -156,26 +159,26 @@ private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> 
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color.White.copy(alpha = 0.12f))
+                    .background(h.fill)
                     .clickable(enabled = today > 0, role = Role.Button, onClick = onReview)
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Box(Modifier.size(48.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(AppIcons.StarFilled, null, tint = Ink.Neutral, modifier = Modifier.size(24.dp))
+                Box(Modifier.size(48.dp).background(h.strong, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.StarFilled, null, tint = h.onStrong, modifier = Modifier.size(24.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("Review today", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Review today", color = h.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(
                         if (today > 0) "$today " + (if (today == 1) "task" else "tasks") + ", most important first. Swipe through them."
                         else "Nothing left for today.",
-                        color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, lineHeight = 19.sp,
+                        color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp, lineHeight = 19.sp,
                     )
                 }
                 if (today > 0) {
-                    Pill(onClick = onReview, background = Color.White, height = 40.dp, startPad = 16.dp, endPad = 16.dp) {
-                        Text("Start", color = Ink.Neutral, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Pill(onClick = onReview, background = h.strong, height = 40.dp, startPad = 16.dp, endPad = 16.dp) {
+                        Text("Start", color = h.onStrong, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -318,34 +321,35 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
         toaster.show("Undone")
     }
 
+    val h = NeutralHeader
     Column(
         Modifier
             .fillMaxSize()
-            .background(Ink.Neutral)
+            .background(h.bg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RoundIconButton(AppIcons.Close, "Close review", onExit, background = Color.White.copy(alpha = 0.12f))
+            RoundIconButton(AppIcons.Close, "Close review", onExit, background = h.fill, tint = h.fg)
             Column(Modifier.weight(1f)) {
-                Text("Today", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Most important first", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                Text("Today", color = h.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Most important first", color = h.fg.copy(alpha = 0.8f), fontSize = 13.sp)
             }
             if (history.isNotEmpty()) {
-                Pill(onClick = { undo() }, background = Color.White.copy(alpha = 0.12f), height = 40.dp, startPad = 12.dp, endPad = 14.dp) {
-                    Icon(AppIcons.Undo, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    Text("Undo", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Pill(onClick = { undo() }, background = h.fill, height = 40.dp, startPad = 12.dp, endPad = 14.dp) {
+                    Icon(AppIcons.Undo, null, tint = h.fg, modifier = Modifier.size(18.dp))
+                    Text("Undo", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
 
         if (current == null) {
-            ReviewDone(history, Modifier.weight(1f), onExit)
+            ReviewDone(history, h, Modifier.weight(1f), onExit)
         } else {
             val w = deckSize.width.toFloat()
-            val h = deckSize.height.toFloat()
+            val deckH = deckSize.height.toFloat()
             val threshold = w * 0.28f
 
             fun fling(d: Decision) {
@@ -355,7 +359,7 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
                     val target = when (d) {
                         Decision.Done -> Offset(w * 1.4f, offset.value.y)
                         Decision.Discard -> Offset(-w * 1.4f, offset.value.y)
-                        Decision.Snooze -> Offset(offset.value.x, -h * 1.2f)
+                        Decision.Snooze -> Offset(offset.value.x, -deckH * 1.2f)
                     }
                     offset.animateTo(target, tween(220))
                     decide(d)
@@ -426,10 +430,11 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
                 onSnooze = { fling(Decision.Snooze) },
                 onDone = { fling(Decision.Done) },
                 doneColor = Spaces[current.space].main,
+                h = h,
             )
             Text(
                 "Swipe right when done, left to discard, up for tomorrow.",
-                color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, textAlign = TextAlign.Center,
+                color = h.fg.copy(alpha = 0.7f), fontSize = 13.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -442,89 +447,93 @@ private class Stamp(val label: String, val icon: ImageVector, val strength: Floa
 @Composable
 private fun TaskCard(t: Task, r: Ranked, position: Int, total: Int, modifier: Modifier, stamp: Stamp? = null) {
     val c = Spaces[t.space]
+    val h = c.header
     Box(
         modifier
             .shadow(16.dp, RoundedCornerShape(32.dp))
-            .background(c.main, RoundedCornerShape(32.dp))
+            .background(if (Appearance.lowColour) Ink.Elevated else h.bg, RoundedCornerShape(32.dp))
             .padding(24.dp),
     ) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Pill(onClick = null, background = OnColorFill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
-                    Box(Modifier.size(8.dp).background(Color.White, CircleShape))
-                    Text(c.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Pill(onClick = null, background = h.fill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
+                    Box(Modifier.size(8.dp).background(h.accent, CircleShape))
+                    Text(c.name, color = h.title, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("$position of $total", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text("$position of $total", color = h.fg.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(8.dp))
-            Text(t.title, color = Color.White, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
-            if (t.desc.isNotEmpty()) Text(t.desc, color = Color.White.copy(alpha = 0.9f), fontSize = 16.sp, lineHeight = 22.sp)
+            Text(t.title, color = h.fg, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
+            if (t.desc.isNotEmpty()) Text(t.desc, color = h.fg.copy(alpha = 0.9f), fontSize = 16.sp, lineHeight = 22.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, t.time)
-                t.deadline?.let { CardMeta(AppIcons.CalSmall, "Deadline " + dateLabel(it)) }
-                if (t.prio < 4) CardMeta(AppIcons.FlagFilled, prioMarks(t.prio))
-                t.tags.forEach { Text("#$it", color = Color.White, fontSize = 14.sp) }
+                if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, t.time, h)
+                t.deadline?.let { CardMeta(AppIcons.CalSmall, "Deadline " + dateLabel(it), h) }
+                if (t.prio < 4) CardMeta(AppIcons.FlagFilled, prioMarks(t.prio), h)
+                t.tags.forEach { Text("#$it", color = h.fg, fontSize = 14.sp) }
             }
             Spacer(Modifier.weight(1f))
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(OnColorFill, RoundedCornerShape(18.dp))
+                    .background(h.fill, RoundedCornerShape(18.dp))
                     .padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+                Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.padding(top = 2.dp).size(16.dp))
                 Column {
-                    Text("Why it’s #$position", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text(r.reasons.ifEmpty { listOf("Planned for today") }.joinToString(" · "), color = Color.White, fontSize = 14.sp, lineHeight = 20.sp)
+                    Text("Why it’s #$position", color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(r.reasons.ifEmpty { listOf("Planned for today") }.joinToString(" · "), color = h.fg, fontSize = 14.sp, lineHeight = 20.sp)
                 }
             }
         }
         if (stamp != null) {
             Pill(
                 onClick = null,
-                background = Color.White,
+                background = h.strong,
                 height = 44.dp,
                 startPad = 14.dp,
                 endPad = 18.dp,
                 modifier = Modifier.align(stamp.where).alpha(stamp.strength),
             ) {
-                Icon(stamp.icon, null, tint = c.dark, modifier = Modifier.size(20.dp))
-                Text(stamp.label, color = c.dark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Icon(stamp.icon, null, tint = h.onStrong, modifier = Modifier.size(20.dp))
+                Text(stamp.label, color = h.onStrong, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
 }
 
 @Composable
-private fun CardMeta(icon: ImageVector, text: String) {
+private fun CardMeta(icon: ImageVector, text: String, h: Header) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(15.dp))
-        Text(text, color = Color.White, fontSize = 14.sp)
+        Icon(icon, null, tint = h.fg, modifier = Modifier.size(15.dp))
+        Text(text, color = h.fg, fontSize = 14.sp)
     }
 }
 
 /** Discard · Tomorrow · Done, under the card. */
 @Composable
-private fun DeckButtons(onDiscard: () -> Unit, onSnooze: () -> Unit, onDone: () -> Unit, doneColor: Color) {
+private fun DeckButtons(onDiscard: () -> Unit, onSnooze: () -> Unit, onDone: () -> Unit, doneColor: Color, h: Header) {
+    // white on the charcoal; raised cards on the grey of low colour
+    val bg = if (Appearance.lowColour) Ink.Elevated else Color.White
+    val fg = if (Appearance.lowColour) Ink.Text else Ink.Neutral
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
-        DeckButton(AppIcons.Close, "Discard", 60.dp, Color.White, Ink.Neutral, onDiscard)
-        DeckButton(AppIcons.Snooze, "Tomorrow", 52.dp, Color.White, Ink.Neutral, onSnooze)
-        DeckButton(AppIcons.Check, "Done", 68.dp, doneColor, Color.White, onDone)
+        DeckButton(AppIcons.Close, "Discard", 60.dp, bg, fg, h, onDiscard)
+        DeckButton(AppIcons.Snooze, "Tomorrow", 52.dp, bg, fg, h, onSnooze)
+        DeckButton(AppIcons.Check, "Done", 68.dp, doneColor, Color.White, h, onDone)
     }
 }
 
 @Composable
-private fun DeckButton(icon: ImageVector, label: String, size: Dp, bg: Color, fg: Color, onClick: () -> Unit) {
+private fun DeckButton(icon: ImageVector, label: String, size: Dp, bg: Color, fg: Color, h: Header, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         RoundIconButton(icon, label, onClick, size = size, iconSize = 26.dp, background = bg, tint = fg)
-        Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
-private fun ReviewDone(history: List<Undo>, modifier: Modifier, onExit: () -> Unit) {
+private fun ReviewDone(history: List<Undo>, h: Header, modifier: Modifier, onExit: () -> Unit) {
     val done = history.count { it.decision == Decision.Done }
     val snoozed = history.count { it.decision == Decision.Snooze }
     val discarded = history.count { it.decision == Decision.Discard }
@@ -533,17 +542,17 @@ private fun ReviewDone(history: List<Undo>, modifier: Modifier, onExit: () -> Un
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
     ) {
-        Box(Modifier.size(88.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(AppIcons.StarFilled, null, tint = Ink.Neutral, modifier = Modifier.size(44.dp))
+        Box(Modifier.size(88.dp).background(h.strong, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(AppIcons.StarFilled, null, tint = h.onStrong, modifier = Modifier.size(44.dp))
         }
-        Text("All clear for today", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+        Text("All clear for today", color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium)
         Text(
             "$done done · $snoozed moved to tomorrow · $discarded discarded",
-            color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, textAlign = TextAlign.Center,
+            color = h.fg.copy(alpha = 0.85f), fontSize = 15.sp, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
-        Pill(onClick = onExit, background = Color.White, height = 52.dp, startPad = 24.dp, endPad = 24.dp) {
-            Text("Back to Focus", color = Ink.Neutral, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Pill(onClick = onExit, background = h.strong, height = 52.dp, startPad = 24.dp, endPad = 24.dp) {
+            Text("Back to Focus", color = h.onStrong, fontSize = 16.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

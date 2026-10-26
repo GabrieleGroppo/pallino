@@ -80,10 +80,11 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     val open = store.tasks.count { !it.done }
     val done = store.tasks.count { it.done }
 
+    val h = NeutralHeader
     Column(
         Modifier
             .fillMaxSize()
-            .background(Ink.Neutral),
+            .background(h.bg),
     ) {
         Column(
             Modifier
@@ -91,27 +92,27 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            RoundIconButton(AppIcons.Back, "Back", onBack, background = Color.White.copy(alpha = 0.12f))
+            RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.size(72.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                    Text(store.initials, color = Ink.Neutral, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Box(Modifier.size(72.dp).background(h.strong, CircleShape), contentAlignment = Alignment.Center) {
+                    Text(store.initials, color = h.onStrong, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
                 Column(Modifier.weight(1f)) {
-                    NameField(first, "First name", 28.sp, ImeAction.Next, { focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }) {
+                    NameField(first, "First name", h, 28.sp, ImeAction.Next, { focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }) {
                         first = it
                         if (it.isNotBlank()) store.firstName = it.trim()
                     }
-                    NameField(last, "Last name", 22.sp, ImeAction.Done, { focus.clearFocus() }) {
+                    NameField(last, "Last name", h, 22.sp, ImeAction.Done, { focus.clearFocus() }) {
                         last = it
                         store.lastName = it.trim()
                     }
-                    Text("Tap your name to edit it", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+                    Text("Tap your name to edit it", color = h.fg.copy(alpha = 0.7f), fontSize = 13.sp)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Stat("$open", "open", Modifier.weight(1f))
-                Stat("$done", "done", Modifier.weight(1f))
-                Stat("${store.notes.size}", "notes", Modifier.weight(1f))
+                Stat("$open", "open", h, Modifier.weight(1f))
+                Stat("$done", "done", h, Modifier.weight(1f))
+                Stat("${store.notes.size}", "notes", h, Modifier.weight(1f))
             }
         }
 
@@ -145,7 +146,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(s.bg)
+                        .background(s.rowBg)
                         .clickable(enabled = !reordering, onClickLabel = "Open ${s.name} settings") { onOpenSpace(i) }
                         .padding(start = 14.dp, end = if (reordering) 4.dp else 10.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -204,6 +205,11 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             Spacer(Modifier.height(8.dp))
             Section("Appearance")
             ThemeChoice(store.theme) { store.theme = it }
+            SettingSwitch(
+                "Low colour",
+                "Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.",
+                store.lowColour,
+            ) { store.lowColour = it }
 
             Spacer(Modifier.height(8.dp))
             Section("Quick toggles on Add")
@@ -500,13 +506,13 @@ private fun SettingSwitch(title: String, sub: String, on: Boolean, onChange: (Bo
 }
 
 @Composable
-private fun NameField(value: String, hint: String, size: androidx.compose.ui.unit.TextUnit, ime: ImeAction, onIme: () -> Unit, onChange: (String) -> Unit) {
+private fun NameField(value: String, hint: String, h: Header, size: androidx.compose.ui.unit.TextUnit, ime: ImeAction, onIme: () -> Unit, onChange: (String) -> Unit) {
     BasicTextField(
         value = value,
         onValueChange = onChange,
         singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = size, fontWeight = FontWeight.Bold),
-        cursorBrush = SolidColor(Color.White),
+        textStyle = TextStyle(color = h.fg, fontSize = size, fontWeight = FontWeight.Bold),
+        cursorBrush = SolidColor(h.fg),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ime),
         keyboardActions = KeyboardActions(onNext = { onIme() }, onDone = { onIme() }),
         modifier = Modifier
@@ -514,7 +520,7 @@ private fun NameField(value: String, hint: String, size: androidx.compose.ui.uni
             .semantics { contentDescription = hint },
         decorationBox = { inner ->
             Box {
-                if (value.isEmpty()) Text(hint, color = Color.White.copy(alpha = 0.6f), fontSize = size, fontWeight = FontWeight.Bold)
+                if (value.isEmpty()) Text(hint, color = h.fg.copy(alpha = 0.6f), fontSize = size, fontWeight = FontWeight.Bold)
                 inner()
             }
         },
@@ -543,14 +549,14 @@ private fun ActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
 }
 
 @Composable
-private fun Stat(value: String, label: String, modifier: Modifier) {
+private fun Stat(value: String, label: String, h: Header, modifier: Modifier) {
     Column(
         modifier
-            .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(18.dp))
+            .background(h.fill, RoundedCornerShape(18.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Text(value, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text(label, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+        Text(value, color = h.fg, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = h.fg.copy(alpha = 0.8f), fontSize = 13.sp)
     }
 }
 

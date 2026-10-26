@@ -75,9 +75,9 @@ fun markdownText(s: String): AnnotatedString = buildAnnotatedString {
     }
 }
 
-/** A note rendered on a space colour, with tappable to-dos. */
+/** A note rendered on a header ([h]: a space colour, or grey in low colour), with tappable to-dos. */
 @Composable
-fun NotePreview(body: String, ink: Color, modifier: Modifier = Modifier, onToggle: (Int) -> Unit) {
+fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, onToggle: (Int) -> Unit) {
     val blocks = remember(body) { parseBlocks(body) }
     Column(
         modifier
@@ -85,7 +85,7 @@ fun NotePreview(body: String, ink: Color, modifier: Modifier = Modifier, onToggl
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (blocks.isEmpty()) Text("Nothing to preview yet.", color = Color.White, fontSize = 17.sp)
+        if (blocks.isEmpty()) Text("Nothing to preview yet.", color = h.fg, fontSize = 17.sp)
         blocks.forEach { b ->
             Row(
                 Modifier.padding(top = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2) 8.dp else 0.dp),
@@ -103,15 +103,15 @@ fun NotePreview(body: String, ink: Color, modifier: Modifier = Modifier, onToggl
                         Box(
                             Modifier
                                 .size(20.dp)
-                                .background(if (b.done) Color.White else Color.Transparent, RoundedCornerShape(6.dp))
-                                .border(2.dp, Color.White, RoundedCornerShape(6.dp)),
+                                .background(if (b.done) h.fg else Color.Transparent, RoundedCornerShape(6.dp))
+                                .border(2.dp, h.fg, RoundedCornerShape(6.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (b.done) Icon(AppIcons.CheckBold, null, tint = ink, modifier = Modifier.size(14.dp))
+                            if (b.done) Icon(AppIcons.CheckBold, null, tint = h.bg, modifier = Modifier.size(14.dp))
                         }
                     }
-                    BlockKind.Bullet -> Box(Modifier.padding(top = 10.dp).size(6.dp).background(Color.White, CircleShape))
-                    BlockKind.Numbered -> Text(b.marker, color = Color.White, fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium)
+                    BlockKind.Bullet -> Box(Modifier.padding(top = 10.dp).size(6.dp).background(h.fg, CircleShape))
+                    BlockKind.Numbered -> Text(b.marker, color = h.fg, fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium)
                     else -> {}
                 }
                 val (size, weight, lh) = when (b.kind) {
@@ -122,7 +122,7 @@ fun NotePreview(body: String, ink: Color, modifier: Modifier = Modifier, onToggl
                 Text(
                     markdownText(if (b.kind == BlockKind.Quote) "“${b.text}”" else b.text),
                     modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
-                    color = Color.White.copy(alpha = if (b.done) 0.8f else if (b.kind == BlockKind.Quote) 0.92f else 1f),
+                    color = h.fg.copy(alpha = if (b.done) 0.8f else if (b.kind == BlockKind.Quote) 0.92f else 1f),
                     fontSize = size,
                     fontWeight = weight,
                     lineHeight = lh,
@@ -146,12 +146,12 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(c.container)
+            .background(c.cardBg)
             .clickable(onClickLabel = "Open note", onClick = onClick)
             .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
     ) {
         Column {
-            Text(n.title, color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(end = 18.dp))
+            Text(n.title, color = c.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(end = 18.dp))
             Spacer(Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 blocks.forEach { b ->
@@ -161,15 +161,15 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
                                 Modifier
                                     .padding(top = 3.dp)
                                     .size(12.dp)
-                                    .background(if (b.done) c.ink else Color.Transparent, RoundedCornerShape(3.dp))
-                                    .border(1.5.dp, c.ink, RoundedCornerShape(3.dp)),
+                                    .background(if (b.done) c.onCard else Color.Transparent, RoundedCornerShape(3.dp))
+                                    .border(1.5.dp, c.onCard, RoundedCornerShape(3.dp)),
                             )
-                            BlockKind.Bullet -> Text("•", color = c.ink, fontSize = 13.sp)
-                            BlockKind.Numbered -> Text(b.marker, color = c.ink, fontSize = 13.sp)
+                            BlockKind.Bullet -> Text("•", color = c.onCard, fontSize = 13.sp)
+                            BlockKind.Numbered -> Text(b.marker, color = c.onCard, fontSize = 13.sp)
                             else -> {}
                         }
                         Text(
-                            markdownText(b.text), color = c.ink, fontSize = 13.sp, lineHeight = 18.sp,
+                            markdownText(b.text), color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp,
                             fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2) FontWeight.Bold else null,
                             fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
                             textDecoration = if (b.done) TextDecoration.LineThrough else null,
@@ -183,7 +183,7 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     tags.forEach { t ->
                         Text(
-                            "#$t", color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            "#$t", color = c.onCard, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.background(Ink.Surface.copy(alpha = 0.6f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
@@ -196,7 +196,7 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
             }
         }
         if (n.pinned) {
-            Icon(AppIcons.PinSmall, "Pinned", tint = c.ink, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
+            Icon(AppIcons.PinSmall, "Pinned", tint = c.onCard, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
         }
     }
 }

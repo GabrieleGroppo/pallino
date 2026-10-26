@@ -129,7 +129,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
     Column(
         Modifier
             .fillMaxSize()
-            .background(Ink.SearchBg)
+            .background(Ink.Backdrop)
             .pointerInput(Unit) {
                 // swipe left to go back to Capture
                 val dist = 60.dp.toPx()

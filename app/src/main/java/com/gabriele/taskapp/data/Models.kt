@@ -111,6 +111,8 @@ enum class ThemeMode { System, Light, Dark }
 object Appearance {
     var theme by mutableStateOf(ThemeMode.System)
     var systemDark by mutableStateOf(false)
+    /** Low colour: headers become neutral, and a space's colour is kept for its name, dots and main buttons. */
+    var lowColour by mutableStateOf(false)
     val dark: Boolean
         get() = when (theme) {
             ThemeMode.System -> systemDark
@@ -147,7 +149,8 @@ object Ink {
     val Accent get() = if (dark) Color(0xFFE2E2E8) else Neutral
     /** …and what is written on them. */
     val OnAccent get() = if (dark) Color(0xFF1B1B21) else Color.White
-    val SearchBg get() = if (dark) Color(0xFF0D0D10) else Color(0xFFF6F6F9)
+    /** The grey behind cards and sheets: Search, and the headers in low colour. */
+    val Backdrop get() = if (dark) Color(0xFF0D0D10) else Color(0xFFF6F6F9)
     val Toast get() = if (dark) Color(0xFF3A3A44) else Color(0xFF141418)
     val Danger get() = if (dark) Color(0xFFFF8A80) else Color(0xFFB3261E)
 }
@@ -403,6 +406,14 @@ class AppStore(private val persistence: Persistence? = null) {
             persistence?.setSetting("meetingMinutes", v.toString())
         }
 
+    /** Neutral headers instead of space colours ([Appearance.lowColour]). */
+    var lowColour: Boolean
+        get() = Appearance.lowColour
+        set(v) {
+            Appearance.lowColour = v
+            persistence?.setSetting("lowColour", v.toString())
+        }
+
     /** Light, dark or as the phone (the default). [Appearance] holds it, so every screen follows. */
     var theme: ThemeMode
         get() = Appearance.theme
@@ -497,6 +508,7 @@ class AppStore(private val persistence: Persistence? = null) {
         meetingTasksState = get("meetingTasks") != "false"
         meetingMinutesState = get("meetingMinutes") != "false"
         Appearance.theme = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
+        Appearance.lowColour = get("lowColour") == "true"
     }
 
     /**
@@ -557,6 +569,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("meetingTasks", meetingTasksState.toString())
         put("meetingMinutes", meetingMinutesState.toString())
         put("theme", Appearance.theme.name.lowercase())
+        put("lowColour", Appearance.lowColour.toString())
     }
 
     /** Replaces everything with a backup. Backups older than 0.10 have no spaces: the default ones are used. */

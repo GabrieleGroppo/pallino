@@ -190,19 +190,25 @@ class PersistenceTest {
     }
 
     @Test
-    fun theThemeSurvivesARestartAndEraseForgetsIt() {
+    fun theAppearanceSurvivesARestartAndEraseForgetsIt() {
         try {
             val a = AppStore(db())
             assertEquals(ThemeMode.System, a.theme)
             a.theme = ThemeMode.Dark
+            a.lowColour = true
             Appearance.theme = ThemeMode.System // as if the app had been closed
+            Appearance.lowColour = false
             val b = AppStore(db())
             assertEquals(ThemeMode.Dark, b.theme)
+            assertTrue(b.lowColour)
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
+            assertEquals("true", b.settingsSnapshot()["lowColour"])
             b.eraseAll()
             assertEquals(ThemeMode.System, b.theme)
+            assertFalse(b.lowColour)
         } finally {
             Appearance.theme = ThemeMode.System
+            Appearance.lowColour = false
         }
     }
 

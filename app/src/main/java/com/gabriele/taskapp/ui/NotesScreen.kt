@@ -86,7 +86,8 @@ import com.gabriele.taskapp.logic.notePallino
 fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit) {
     var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
     val sp = if (scope >= 0) Spaces[scope] else null
-    val main by animateColorAsState(sp?.main ?: Ink.Neutral, tween(300), label = "scope")
+    val h = sp?.header ?: NeutralHeader
+    val main by animateColorAsState(h.bg, tween(300), label = "scope")
     var tag by remember { mutableStateOf<String?>(null) }
     var projectFilter by remember { mutableStateOf<String?>(null) }
     val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
@@ -102,10 +103,10 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
     Column(Modifier.fillMaxSize().background(main)) {
         Column(Modifier.statusBarsPadding()) {
             Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp)) {
-                Text(sp?.name ?: "All notes", color = Color.White, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+                Text(sp?.name ?: "All notes", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
                 Text(
                     "${visible.size} " + (if (visible.size == 1) "note" else "notes") + (activeTag?.let { " tagged #$it" } ?: ""),
-                    color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
+                    color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
                 )
             }
             Row(
@@ -114,9 +115,9 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
                     .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ScopeChip("All", scope == -1, null, Ink.Neutral) { scope = -1; projectFilter = null }
+                ScopeChip("All", scope == -1, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { scope = -1; projectFilter = null }
                 Spaces.forEachIndexed { i, s ->
-                    ScopeChip(s.name, scope == i, if (scope == i) s.main else s.pale, s.dark) { scope = i; projectFilter = null }
+                    SpaceScopeChip(s, scope == i, h) { scope = i; projectFilter = null }
                 }
             }
             if (spaceProjects.isNotEmpty() && sp != null) {
@@ -126,9 +127,9 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
                         .padding(start = 24.dp, end = 24.dp, bottom = if (tagsHere.isEmpty()) 24.dp else 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ScopeChip("All projects", projectFilter == null, null, sp.dark, height = 36.dp) { projectFilter = null }
+                    ScopeChip("All projects", projectFilter == null, null, h.strong, h.onStrong, h, height = 36.dp) { projectFilter = null }
                     spaceProjects.forEach { p ->
-                        ScopeChip(p.name, projectFilter == p.id, null, sp.dark, height = 36.dp) { projectFilter = p.id }
+                        ScopeChip(p.name, projectFilter == p.id, null, h.strong, h.onStrong, h, height = 36.dp) { projectFilter = p.id }
                     }
                 }
             }
@@ -143,13 +144,13 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
                         val on = activeTag == t
                         Pill(
                             onClick = { tag = if (on) null else t },
-                            background = if (on) Color.White else OnColorFill,
+                            background = if (on) h.strong else h.fill,
                             height = 36.dp,
                             startPad = 12.dp,
                             endPad = 12.dp,
                             modifier = Modifier.semantics { contentDescription = if (on) "#$t, selected" else "Filter by #$t" },
                         ) {
-                            Text("#$t", color = if (on) (sp?.dark ?: Ink.Text) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("#$t", color = if (on) h.onStrong else h.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -248,11 +249,12 @@ fun NoteDetailScreen(
     val stillEditing by rememberUpdatedState(editing)
     DisposableEffect(noteId) { onDispose { if (stillEditing) store.commitNote(noteId) } }
 
+    val h = c.header
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
-                .background(c.main)
+                .background(h.bg)
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .imePadding()
@@ -260,17 +262,17 @@ fun NoteDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoundIconButton(AppIcons.Back, "Back", onBack)
-                Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                    Box(Modifier.size(8.dp).background(Color.White, RoundedCornerShape(4.dp)))
-                    Text(c.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
+                Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                    Box(Modifier.size(8.dp).background(h.accent, RoundedCornerShape(4.dp)))
+                    Text(c.name, color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.weight(1f))
                 Box {
                     RoundIconButton(AppIcons.Export, "Export", {
                         if (editing) finishEditing()
                         exportMenu = true
-                    })
+                    }, background = h.fill, tint = h.fg)
                     DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                         val current = { store.notes.firstOrNull { it.id == noteId } }
                         // Markdown for other apps (clean), .pallino to keep everything (title, project, tags, tasks)
@@ -306,10 +308,10 @@ fun NoteDetailScreen(
                     AppIcons.Pin,
                     if (note.pinned) "Unpin" else "Pin",
                     { store.updateNote(note.copy(pinned = !note.pinned)) },
-                    background = if (note.pinned) Color.White else OnColorFill,
-                    tint = if (note.pinned) c.dark else Color.White,
+                    background = if (note.pinned) h.strong else h.fill,
+                    tint = if (note.pinned) h.onStrong else h.fg,
                 )
-                RoundIconButton(AppIcons.Trash, "Delete note", { confirmDelete = true })
+                RoundIconButton(AppIcons.Trash, "Delete note", { confirmDelete = true }, background = h.fill, tint = h.fg)
             }
 
             if (editing) {
@@ -317,28 +319,28 @@ fun NoteDetailScreen(
                     value = title,
                     onValueChange = { title = it; save(t = it.text) },
                     singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp),
-                    cursorBrush = SolidColor(Color.White),
+                    textStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp),
+                    cursorBrush = SolidColor(h.fg),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 BasicTextField(
                     value = body,
                     onValueChange = { body = continueLists(body, it); save(b = body.text) },
-                    textStyle = TextStyle(color = Color.White, fontSize = 17.sp, lineHeight = 25.sp),
-                    cursorBrush = SolidColor(Color.White),
+                    textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
+                    cursorBrush = SolidColor(h.fg),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     decorationBox = { inner ->
                         Box {
-                            if (body.text.isEmpty()) Text("Write freely. Markdown works here.", color = Color.White.copy(alpha = 0.8f), fontSize = 17.sp)
+                            if (body.text.isEmpty()) Text("Write freely. Markdown works here.", color = h.fg.copy(alpha = 0.8f), fontSize = 17.sp)
                             inner()
                         }
                     },
                 )
             } else {
-                Text(note.title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
-                NotePreview(note.body, c.main, Modifier.weight(1f)) { line -> store.toggleTodo(noteId, line) }
+                Text(note.title, color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
+                NotePreview(note.body, h, Modifier.weight(1f)) { line -> store.toggleTodo(noteId, line) }
             }
 
             // notes in the same space that look like this one, to open or merge
@@ -346,26 +348,26 @@ fun NoteDetailScreen(
                 val similar = similarNotes(note, store.notes)
                 if (similar.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Similar notes", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Similar notes", color = h.fg.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         similar.forEach { (other, score) ->
                             Row(
                                 Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(OnColorFill)
+                                    .background(h.fill)
                                     .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    Text(other.title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                                    Text("${(score * 100).toInt()}% similar", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                                    Text(other.title, color = h.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                                    Text("${(score * 100).toInt()}% similar", color = h.fg.copy(alpha = 0.8f), fontSize = 12.sp)
                                 }
                                 Pill(onClick = { onOpenNote(other.id) }, background = Color.Transparent, height = 40.dp, startPad = 10.dp, endPad = 10.dp) {
-                                    Text("Open", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                    Text("Open", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                 }
-                                Pill(onClick = { merging = other }, background = Color.White, height = 40.dp, startPad = 14.dp, endPad = 14.dp) {
-                                    Text("Merge", color = c.dark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Pill(onClick = { merging = other }, background = h.strong, height = 40.dp, startPad = 14.dp, endPad = 14.dp) {
+                                    Text("Merge", color = h.onStrong, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -377,20 +379,20 @@ fun NoteDetailScreen(
             val notesProjects = store.projectsIn(note.space)
             if (notesProjects.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Project", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Project", color = h.fg.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         (listOf(null) + notesProjects).forEach { p ->
                             val on = note.projectId == p?.id
                             Pill(
                                 onClick = { store.updateNote(note.copy(projectId = p?.id)) },
-                                background = if (on) Color.White else OnColorFill,
+                                background = if (on) h.strong else h.fill,
                                 height = 34.dp,
                                 startPad = 12.dp,
                                 endPad = 12.dp,
                                 modifier = Modifier.semantics { contentDescription = (p?.name ?: "No project") + if (on) ", selected" else "" },
                             ) {
-                                if (p != null) Icon(AppIcons.Folder, null, tint = if (on) c.dark else Color.White, modifier = Modifier.size(14.dp))
-                                Text(p?.name ?: "None", color = if (on) c.dark else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                if (p != null) Icon(AppIcons.Folder, null, tint = if (on) h.onStrong else h.fg, modifier = Modifier.size(14.dp))
+                                Text(p?.name ?: "None", color = if (on) h.onStrong else h.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -401,23 +403,23 @@ fun NoteDetailScreen(
             val pendingTags = if (editing) noteTags(title.text + " " + body.text) else emptyList()
             val shownTags = (note.tags + pendingTags).distinctBy { it.lowercase() }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tags", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text("Tags", color = h.fg.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 if (shownTags.isEmpty()) {
-                    Text("Write #tag anywhere in the note: it moves here.", color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp)
+                    Text("Write #tag anywhere in the note: it moves here.", color = h.fg.copy(alpha = 0.75f), fontSize = 14.sp)
                 } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         shownTags.forEach { t ->
                             val saved = note.tags.any { it.equals(t, true) }
                             Pill(
                                 onClick = if (saved) ({ store.updateNote(note.copy(tags = note.tags.filterNot { it.equals(t, true) })) }) else null,
-                                background = if (saved) OnColorFill else Color.White.copy(alpha = 0.12f),
+                                background = if (saved) h.fill else h.fg.copy(alpha = 0.12f),
                                 height = 34.dp,
                                 startPad = 12.dp,
                                 endPad = if (saved) 8.dp else 12.dp,
                                 modifier = Modifier.semantics { contentDescription = if (saved) "Remove tag $t" else "Tag $t, added when you finish editing" },
                             ) {
-                                Text("#$t", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                if (saved) Icon(AppIcons.Close, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+                                Text("#$t", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                if (saved) Icon(AppIcons.Close, null, tint = h.fg.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
                             }
                         }
                     }
@@ -431,18 +433,18 @@ fun NoteDetailScreen(
                         if (editing) finishEditing()
                         candidates = store.note(noteId)?.let { extractTasks(it, store.tasks, store.placeNames) }
                     },
-                    background = OnColorFill,
+                    background = h.fill,
                     height = 40.dp,
                     startPad = 12.dp,
                     endPad = 14.dp,
                 ) {
-                    Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Text("Extract tasks", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                    Text("Extract tasks", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 if (linkedCount > 0) {
-                    Pill(onClick = { onOpenTasksForNote(noteId) }, background = OnColorFill, height = 40.dp, startPad = 12.dp, endPad = 14.dp) {
-                        Icon(AppIcons.ListCheck, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Text("$linkedCount " + (if (linkedCount == 1) "task" else "tasks"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Pill(onClick = { onOpenTasksForNote(noteId) }, background = h.fill, height = 40.dp, startPad = 12.dp, endPad = 14.dp) {
+                        Icon(AppIcons.ListCheck, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                        Text("$linkedCount " + (if (linkedCount == 1) "task" else "tasks"), color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -452,13 +454,13 @@ fun NoteDetailScreen(
                 Spacer(Modifier.weight(1f))
                 Pill(
                     onClick = { if (editing) finishEditing() else startEditing() },
-                    background = Color.White,
+                    background = h.strong,
                     height = 52.dp,
                     startPad = 16.dp,
                     endPad = 20.dp,
                 ) {
-                    Icon(if (editing) AppIcons.Eye else AppIcons.Edit, null, tint = c.dark, modifier = Modifier.size(20.dp))
-                    Text(if (editing) "Preview" else "Edit", color = c.dark, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Icon(if (editing) AppIcons.Eye else AppIcons.Edit, null, tint = h.onStrong, modifier = Modifier.size(20.dp))
+                    Text(if (editing) "Preview" else "Edit", color = h.onStrong, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -569,12 +571,12 @@ private fun MergeSheet(current: Note, other: Note, onDismiss: () -> Unit, onMerg
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 260.dp)
-                    .background(c.main, RoundedCornerShape(18.dp))
+                    .background(c.header.bg, RoundedCornerShape(18.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(merged.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                NotePreview(merged.body, c.main, Modifier.heightIn(max = 200.dp)) {}
+                Text(merged.title, color = c.header.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                NotePreview(merged.body, c.header, Modifier.heightIn(max = 200.dp)) {}
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Pill(onClick = onDismiss, background = Ink.Chip, height = 52.dp, modifier = Modifier.weight(1f)) {

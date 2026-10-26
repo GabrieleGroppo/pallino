@@ -19,7 +19,7 @@ menu vanno provati sul dispositivo.
   estrazione di task, export `.md` / `.zip`.
 - **Spazi**: creazione, colore, prompt, progetti, eliminazione (con spostamento o cancellazione del contenuto).
 - **Focus**: classifica a regole (priorità, date, scadenze, prompt dello spazio) e Review today.
-- **Aspetto**: tema scuro (System / Light / Dark nel Profilo), logo e colore beige dell'app.
+- **Aspetto**: tema scuro (System / Light / Dark nel Profilo), modalità Low colour, logo e colore beige dell'app.
 - **Dati**: backup `.json` completo, import di backup / `.md` / `.zip`, Erase all data, preferenze nel DB,
   migrazioni del database testate da v2 a v6.
 - **Test**: 42 test JVM/Robolectric (parser, database, backup, spazi, subtask); CI su GitHub che fa build e test.

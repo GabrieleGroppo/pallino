@@ -97,6 +97,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.data.Appearance
 import com.gabriele.taskapp.logic.projectTokenAtCursor
 import com.gabriele.taskapp.logic.projectSlug
 import com.gabriele.taskapp.logic.projectNameFrom
@@ -184,7 +185,8 @@ fun CaptureScreen(
 ) {
     val idx = store.space
     val cur = Spaces[idx]
-    val main by animateColorAsState(cur.main, tween(300), label = "space")
+    val h = cur.header
+    val main by animateColorAsState(h.bg, tween(300), label = "space")
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val taskFocus = remember { FocusRequester() }
@@ -478,41 +480,41 @@ fun CaptureScreen(
                 // top bar
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PallinoLogo()
-                    Pill(onClick = { clearFocus(); onOpenSearch() }, background = OnColorFill, modifier = Modifier.weight(1f)) {
-                        Icon(AppIcons.Search, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Text("Search notes & tasks", color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Pill(onClick = { clearFocus(); onOpenSearch() }, background = h.fill, modifier = Modifier.weight(1f)) {
+                        Icon(AppIcons.Search, null, tint = h.fg, modifier = Modifier.size(18.dp))
+                        Text("Search notes & tasks", color = h.fg, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Box(
                         Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(OnColorFill)
+                            .background(h.fill)
                             .clickable(role = Role.Button) { clearFocus(); onOpenProfile() }
                             .semantics { contentDescription = "Profile and settings" },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(store.initials, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text(store.initials, color = h.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     }
                 }
 
                 // space switcher + task/note toggle
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pill(onClick = { go(1) }, background = OnColorFill, startPad = 18.dp, endPad = 14.dp,
+                    Pill(onClick = { go(1) }, background = h.fill, startPad = 18.dp, endPad = 14.dp,
                         modifier = Modifier.semantics { contentDescription = "Switch space. Current: ${cur.name}" }) {
-                        Text(cur.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Icon(AppIcons.UpDown, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Text(cur.name, color = h.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Icon(AppIcons.UpDown, null, tint = h.title, modifier = Modifier.size(16.dp))
                     }
                     Spacer(Modifier.weight(1f))
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(24.dp))
-                            .background(OnColorFill)
+                            .background(h.fill)
                             .padding(2.dp),
                     ) {
-                        Segment("Task", AppIcons.TaskCircle, !isNote && !meeting, cur) { setMode(false) }
-                        Segment("Note", AppIcons.NoteDoc, isNote, cur) { setMode(true) }
+                        Segment("Task", AppIcons.TaskCircle, !isNote && !meeting, h) { setMode(false) }
+                        Segment("Note", AppIcons.NoteDoc, isNote, h) { setMode(true) }
                         // meetings need the remote AI: without a cloud account the app is offline-only and hides them
-                        if (store.cloudConnected) Segment("Meeting", AppIcons.Sparkle, meeting, cur) { setMeeting() }
+                        if (store.cloudConnected) Segment("Meeting", AppIcons.Sparkle, meeting, h) { setMeeting() }
                     }
                 }
 
@@ -525,17 +527,17 @@ fun CaptureScreen(
                 ) {
                     val endPad = 36.dp
                     when {
-                        meeting -> MeetingIntro(cur, store.meetingTasks, store.meetingMinutes)
-                        listening -> ListeningView(isNote, locked)
+                        meeting -> MeetingIntro(cur, h, store.meetingTasks, store.meetingMinutes)
+                        listening -> ListeningView(isNote, locked, h)
                         !isNote && state.preview -> TaskPreview(
-                            parse.toTask(idx), projectNow?.name,
+                            parse.toTask(idx), projectNow?.name, h,
                             Modifier.fillMaxSize().padding(top = 4.dp, end = endPad),
                         ) { state.preview = false }
                         !isNote -> BasicTextField(
                             value = state.text,
                             onValueChange = { state.text = it },
-                            textStyle = TextStyle(color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp),
-                            cursorBrush = SolidColor(Color.White),
+                            textStyle = TextStyle(color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp),
+                            cursorBrush = SolidColor(h.fg),
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                             modifier = Modifier
                                 .fillMaxSize()
@@ -545,7 +547,7 @@ fun CaptureScreen(
                             decorationBox = { inner ->
                                 Box {
                                     if (state.text.text.isEmpty()) {
-                                        Text("What needs doing?", color = Color.White.copy(alpha = 0.8f), fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp)
+                                        Text("What needs doing?", color = h.fg.copy(alpha = 0.8f), fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp)
                                     }
                                     inner()
                                 }
@@ -557,8 +559,8 @@ fun CaptureScreen(
                                 value = state.title,
                                 onValueChange = { state.title = it },
                                 singleLine = true,
-                                textStyle = TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp),
-                                cursorBrush = SolidColor(Color.White),
+                                textStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp),
+                                cursorBrush = SolidColor(h.fg),
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                                 keyboardActions = KeyboardActions(onNext = { state.preview = false; runCatching { bodyFocus.requestFocus() } }),
                                 modifier = Modifier
@@ -567,7 +569,7 @@ fun CaptureScreen(
                                     .onFocusChanged { titleFocused = it.isFocused },
                                 decorationBox = { inner ->
                                     Box {
-                                        if (state.title.text.isEmpty()) Text("Title", color = Color.White.copy(alpha = 0.8f), fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                                        if (state.title.text.isEmpty()) Text("Title", color = h.fg.copy(alpha = 0.8f), fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
                                         inner()
                                     }
                                 },
@@ -576,8 +578,8 @@ fun CaptureScreen(
                                 BasicTextField(
                                     value = state.body,
                                     onValueChange = { state.body = continueLists(state.body, it) },
-                                    textStyle = TextStyle(color = Color.White, fontSize = 17.sp, lineHeight = 25.sp),
-                                    cursorBrush = SolidColor(Color.White),
+                                    textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
+                                    cursorBrush = SolidColor(h.fg),
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -587,13 +589,13 @@ fun CaptureScreen(
                                         .onFocusChanged { bodyFocused = it.isFocused },
                                     decorationBox = { inner ->
                                         Box {
-                                            if (state.body.text.isEmpty()) Text("Write freely. Markdown works here.", color = Color.White.copy(alpha = 0.8f), fontSize = 17.sp, lineHeight = 25.sp)
+                                            if (state.body.text.isEmpty()) Text("Write freely. Markdown works here.", color = h.fg.copy(alpha = 0.8f), fontSize = 17.sp, lineHeight = 25.sp)
                                             inner()
                                         }
                                     },
                                 )
                             } else {
-                                NotePreview(body, cur.main, Modifier.weight(1f).padding(top = 10.dp)) { line ->
+                                NotePreview(body, h, Modifier.weight(1f).padding(top = 10.dp)) { line ->
                                     state.body = state.body.withText(toggleTodoLine(state.body.text, line))
                                 }
                             }
@@ -615,30 +617,30 @@ fun CaptureScreen(
                             if (!listening && !showKb && chips.isNotEmpty()) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     chips.forEach { c ->
-                                        Pill(onClick = null, background = OnColorFill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
-                                            Icon(AppIcons.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                            Text(c, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                        Pill(onClick = null, background = h.fill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
+                                            Icon(AppIcons.Check, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                                            Text(c, color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                         }
                                     }
                                 }
                             }
                             if (!listening && !showKb && !meeting && chips.isEmpty() && suggest == null) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+                                    Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.padding(top = 2.dp).size(16.dp))
                                     Text(
                                         when {
                                             isNote -> "Markdown works: # heading, - list, - [ ] to-do, **bold**, *italic*, _underline_, ==highlight==. #tag and &project too."
                                             taskPreview -> "Preview: this is how the task will be saved in ${cur.name}. Tap it to keep writing."
                                             else -> "Write it or say it: tomorrow 5pm, !!!, #tag, &project. Swipe up or down to change space."
                                         },
-                                        color = Color.White, fontSize = 14.sp, lineHeight = 20.sp,
+                                        color = h.fg, fontSize = 14.sp, lineHeight = 20.sp,
                                     )
                                 }
                             }
                             if (locked) {
-                                Pill(onClick = { stopListening() }, background = OnColorFill, startPad = 12.dp, endPad = 16.dp) {
-                                    Icon(AppIcons.Trash, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                                    Text("Cancel", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                Pill(onClick = { stopListening() }, background = h.fill, startPad = 12.dp, endPad = 16.dp) {
+                                    Icon(AppIcons.Trash, null, tint = h.fg, modifier = Modifier.size(20.dp))
+                                    Text("Cancel", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }
@@ -657,7 +659,7 @@ fun CaptureScreen(
                                 .size(56.dp)
                                 .shadow(8.dp, CircleShape)
                                 .clip(CircleShape)
-                                .background(if (listening && locked) Ink.Toast else Color.White)
+                                .background(if (listening && locked) Ink.Toast else h.strong)
                                 .semantics {
                                     role = Role.Button
                                     contentDescription = aria
@@ -714,11 +716,15 @@ fun CaptureScreen(
                                 !listening && canAdd -> AppIcons.Send
                                 else -> AppIcons.Mic
                             }
-                            Icon(icon, null, tint = if (listening && locked) Color.White else cur.main, modifier = Modifier.size(24.dp))
+                            Icon(icon, null, tint = when {
+                                listening && locked -> Color.White
+                                Appearance.lowColour -> h.onStrong
+                                else -> cur.main
+                            }, modifier = Modifier.size(24.dp))
                         }
                     }
                     if (listening && state.holding && !locked) {
-                        LockPill(cur, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp).floatAbove(78.dp))
+                        LockPill(h, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp).floatAbove(78.dp))
                     }
                 }
             }
@@ -726,6 +732,7 @@ fun CaptureScreen(
             SpaceDots(
                 count = Spaces.size,
                 current = idx,
+                color = h.accent,
                 names = Spaces.map { it.name },
                 onPick = { i ->
                     store.space = i
@@ -844,10 +851,10 @@ fun CaptureScreen(
 }
 
 @Composable
-private fun Segment(label: String, icon: ImageVector, on: Boolean, cur: Space, onClick: () -> Unit) {
-    Pill(onClick = onClick, background = if (on) Color.White else Color.Transparent, height = 40.dp, startPad = 12.dp, endPad = if (on) 14.dp else 12.dp,
+private fun Segment(label: String, icon: ImageVector, on: Boolean, h: Header, onClick: () -> Unit) {
+    Pill(onClick = onClick, background = if (on) h.strong else Color.Transparent, height = 40.dp, startPad = 12.dp, endPad = if (on) 14.dp else 12.dp,
         modifier = Modifier.semantics { contentDescription = if (on) "$label, selected" else label }) {
-        val fg = if (on) cur.dark else Color.White
+        val fg = if (on) h.onStrong else h.fg
         Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
         // only the selected mode shows its name, so three modes fit next to the space switcher
         if (on) Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -858,7 +865,7 @@ private fun Segment(label: String, icon: ImageVector, on: Boolean, cur: Space, o
  * The dots on the right, one per space. Tap one, or slide along them, to change space; each change ticks.
  */
 @Composable
-private fun SpaceDots(count: Int, current: Int, names: List<String>, onPick: (Int) -> Unit, modifier: Modifier) {
+private fun SpaceDots(count: Int, current: Int, color: Color, names: List<String>, onPick: (Int) -> Unit, modifier: Modifier) {
     val slot = 24.dp
     val gap = 6.dp
     val latestCurrent by rememberUpdatedState(current)
@@ -906,7 +913,7 @@ private fun SpaceDots(count: Int, current: Int, names: List<String>, onPick: (In
                     Modifier
                         .width(8.dp)
                         .height(h)
-                        .background(if (i == current) Color.White else Color.White.copy(alpha = 0.6f), RoundedCornerShape(4.dp)),
+                        .background(if (i == current) color else color.copy(alpha = 0.6f), RoundedCornerShape(4.dp)),
                 )
             }
         }
@@ -958,18 +965,18 @@ private fun WithMenu(t: Tile, modifier: Modifier, keepKeyboard: Boolean = false,
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskPreview(task: Task, project: String?, modifier: Modifier, onEdit: () -> Unit) {
+private fun TaskPreview(task: Task, project: String?, h: Header, modifier: Modifier, onEdit: () -> Unit) {
     Column(
         modifier.clickable(onClickLabel = "Edit the task", onClick = onEdit),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (task.title.isBlank()) {
-            Text("Nothing to preview yet", color = Color.White.copy(alpha = 0.8f), fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp)
+            Text("Nothing to preview yet", color = h.fg.copy(alpha = 0.8f), fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp)
             return@Column
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.padding(top = 6.dp).size(26.dp).border(2.5.dp, Color.White, CircleShape))
-            Text(task.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp)
+            Box(Modifier.padding(top = 6.dp).size(26.dp).border(2.5.dp, h.fg, CircleShape))
+            Text(task.title, color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp)
         }
         val facts = buildList {
             whenLabel(task)?.let { add(AppIcons.Cal to it) }
@@ -982,9 +989,9 @@ private fun TaskPreview(task: Task, project: String?, modifier: Modifier, onEdit
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             facts.forEach { (icon, label) ->
-                Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                    Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                    Icon(icon, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                    Text(label, color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -1055,7 +1062,7 @@ private fun BigTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) =
 }
 
 @Composable
-private fun ListeningView(isNote: Boolean, locked: Boolean) {
+private fun ListeningView(isNote: Boolean, locked: Boolean, h: Header) {
     Column(
         Modifier
             .fillMaxSize()
@@ -1080,23 +1087,23 @@ private fun ListeningView(isNote: Boolean, locked: Boolean) {
                         .width(6.dp)
                         .fillMaxHeight()
                         .graphicsLayer { scaleY = s }
-                        .background(Color.White, RoundedCornerShape(3.dp)),
+                        .background(h.fg, RoundedCornerShape(3.dp)),
                 )
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (isNote) "Ramble away…" else "Listening…", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
+            Text(if (isNote) "Ramble away…" else "Listening…", color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
             if (locked) {
-                Pill(onClick = null, background = OnColorFill, height = 28.dp, startPad = 8.dp, endPad = 10.dp) {
-                    Icon(AppIcons.Lock, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                    Text("Locked", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Pill(onClick = null, background = h.fill, height = 28.dp, startPad = 8.dp, endPad = 10.dp) {
+                    Icon(AppIcons.Lock, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                    Text("Locked", color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
         Text(
             (if (locked) "Hands-free. Tap done when you’re finished, or cancel." else "Release to finish. Slide up to lock and talk hands-free.") +
                 if (isNote) " I’ll turn it into a tidy note." else "",
-            color = Color.White, fontSize = 15.sp, lineHeight = 22.sp,
+            color = h.fg, fontSize = 15.sp, lineHeight = 22.sp,
         )
     }
 }
@@ -1108,33 +1115,33 @@ private fun Modifier.floatAbove(gap: Dp) = layout { measurable, constraints ->
 }
 
 @Composable
-private fun LockPill(cur: Space, modifier: Modifier) {
+private fun LockPill(h: Header, modifier: Modifier) {
     val transition = rememberInfiniteTransition(label = "nudge")
     val y by transition.animateFloat(0f, -6f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "nudgeY")
     Column(
         modifier
             .graphicsLayer { translationY = y * density }
             .size(width = 44.dp, height = 100.dp)
-            .background(Color.White.copy(alpha = 0.94f), RoundedCornerShape(22.dp))
+            .background(h.strong.copy(alpha = 0.94f), RoundedCornerShape(22.dp))
             .padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Icon(AppIcons.Lock, null, tint = cur.dark, modifier = Modifier.size(20.dp))
-        Icon(AppIcons.ChevronUp, null, tint = cur.dark, modifier = Modifier.size(18.dp))
+        Icon(AppIcons.Lock, null, tint = h.onStrong, modifier = Modifier.size(20.dp))
+        Icon(AppIcons.ChevronUp, null, tint = h.onStrong, modifier = Modifier.size(18.dp))
     }
 }
 
 /** Meeting mode, before starting: what the AI will do. */
 @Composable
-private fun MeetingIntro(cur: Space, tasks: Boolean, minutes: Boolean) {
+private fun MeetingIntro(cur: Space, h: Header, tasks: Boolean, minutes: Boolean) {
     Column(
         Modifier
             .fillMaxSize()
             .padding(top = 4.dp, end = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Meeting", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
+        Text("Meeting", color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
         Text(
             "Put the phone on the table and tap the button. This phone transcribes; afterwards Pallino Cloud " + when {
                 tasks && minutes -> "pulls out the tasks and writes the minutes."
@@ -1142,22 +1149,22 @@ private fun MeetingIntro(cur: Space, tasks: Boolean, minutes: Boolean) {
                 minutes -> "writes the minutes."
                 else -> "keeps the transcript."
             },
-            color = Color.White, fontSize = 17.sp, lineHeight = 25.sp,
+            color = h.fg, fontSize = 17.sp, lineHeight = 25.sp,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (tasks) Pill(onClick = null, background = OnColorFill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
-                Icon(AppIcons.TaskCircle, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                Text("Tasks", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            if (tasks) Pill(onClick = null, background = h.fill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
+                Icon(AppIcons.TaskCircle, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                Text("Tasks", color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
-            if (minutes) Pill(onClick = null, background = OnColorFill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
-                Icon(AppIcons.NoteDoc, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                Text("Minutes", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            if (minutes) Pill(onClick = null, background = h.fill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
+                Icon(AppIcons.NoteDoc, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                Text("Minutes", color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
         Spacer(Modifier.weight(1f))
         Text(
             "Prototype: plays a sample ${cur.name} meeting; transcription and cloud are simulated.",
-            color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp,
+            color = h.fg.copy(alpha = 0.75f), fontSize = 13.sp,
         )
     }
 }

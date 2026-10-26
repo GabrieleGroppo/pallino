@@ -122,12 +122,18 @@ nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristin
 loro colore e sono controllati da un test (testo almeno 6,5:1 su tutte le palette). La scelta è salvata nel
 database e nel backup.
 
+**Low colour**: Profilo → *Appearance* → *Low colour*. Le intestazioni diventano grigie (chiare o scure, col
+tema) con il testo della pagina; il colore dello spazio resta solo sul nome, sui pallini e sui pulsanti
+principali (invio su Add, Done, Edit, scelte attive). Le schede delle note diventano neutre. Nel codice ogni
+schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`), così le due modalità
+stanno in un posto solo.
+
 **Logo e colore dell'app**: il pallino bianco su beige (marrone chiaro, `#CBAE8B`), come l'icona. Il logo sta
 in alto a sinistra su Add; il beige è anche il colore del benvenuto e della schermata d'avvio. I colori sono
 in `Brand` (codice) e `@color/brand` (icona).
 
 **Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
-spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Appearance** (tema), interruttori per i quick toggles, **Labs**
+spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Appearance** (tema e Low colour), interruttori per i quick toggles, **Labs**
 (Pallino Cloud simulato) e **Load sample data**.
 Sezione **Data**:
 - *Export all notes*: zip di file `.md` o `.pallino`;
@@ -135,7 +141,7 @@ Sezione **Data**:
 - *Import*: un backup `.json` sostituisce tutto (dopo conferma); un `.md`, un `.pallino` o uno zip di note vengono aggiunti allo spazio corrente;
 - *Erase all data*: cancella task, note e preferenze e riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting, tema) sono salvate nel database.
+Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting, tema, Low colour) sono salvate nel database.
 
 **Voce (simulata)**: tieni premuto il microfono e rilascia, oppure scorri in su per
 bloccarlo, o tocca una volta per la modalità mani libere. Viene inserita una frase di esempio.

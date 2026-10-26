@@ -106,7 +106,8 @@ fun TaskScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(c.main)) {
+    val h = c.header
+    Column(Modifier.fillMaxSize().background(h.bg)) {
         Column(
             Modifier
                 .statusBarsPadding()
@@ -114,18 +115,18 @@ fun TaskScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoundIconButton(AppIcons.Back, "Back", onBack)
+                RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
                 // space · project; a long name is cut short rather than pushing the buttons off
                 Box(Modifier.weight(1f)) {
-                    Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                        Box(Modifier.size(8.dp).background(Color.White, CircleShape))
+                    Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                        Box(Modifier.size(8.dp).background(h.accent, CircleShape))
                         Text(
-                            c.name + (project?.let { " · ${it.name}" } ?: ""), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                            c.name + (project?.let { " · ${it.name}" } ?: ""), color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                RoundIconButton(AppIcons.Edit, "Edit task", { editing = true })
+                RoundIconButton(AppIcons.Edit, "Edit task", { editing = true }, background = h.fill, tint = h.fg)
                 RoundIconButton(AppIcons.Trash, "Delete task", {
                     if (subtasks.isNotEmpty()) {
                         confirmDelete = true
@@ -134,7 +135,7 @@ fun TaskScreen(
                         toaster.show("Task deleted")
                         onBack()
                     }
-                })
+                }, background = h.fill, tint = h.fg)
             }
             // where this subtask sits: tap a step to go up
             if (path.isNotEmpty()) {
@@ -145,14 +146,14 @@ fun TaskScreen(
                 ) {
                     path.forEach { p ->
                         Text(
-                            p.title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                            p.title, color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(OnColorFill)
+                                .background(h.fill)
                                 .clickable(onClickLabel = "Open parent task") { onOpenTask(p.id) }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         )
-                        Icon(AppIcons.ChevronRight, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
+                        Icon(AppIcons.ChevronRight, null, tint = h.fg.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -162,21 +163,21 @@ fun TaskScreen(
                         .padding(top = 4.dp)
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(if (t.done) Color.White else Color.Transparent)
-                        .border(2.5.dp, Color.White, CircleShape)
+                        .background(if (t.done) h.accent else Color.Transparent)
+                        .border(2.5.dp, h.accent, CircleShape)
                         .clickable(role = Role.Checkbox) { toggleDone() }
                         .semantics { contentDescription = if (t.done) "Mark as not done" else "Mark as done" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (t.done) Icon(AppIcons.CheckBold, null, tint = c.main, modifier = Modifier.size(18.dp))
+                    if (t.done) Icon(AppIcons.CheckBold, null, tint = h.bg, modifier = Modifier.size(18.dp))
                 }
                 Text(
-                    t.title, color = Color.White, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp,
+                    t.title, color = h.fg, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp,
                     textDecoration = if (t.done) TextDecoration.LineThrough else null,
                     modifier = Modifier.weight(1f),
                 )
             }
-            if (t.desc.isNotEmpty()) Text(t.desc, color = Color.White.copy(alpha = 0.9f), fontSize = 16.sp, lineHeight = 22.sp)
+            if (t.desc.isNotEmpty()) Text(t.desc, color = h.fg.copy(alpha = 0.9f), fontSize = 16.sp, lineHeight = 22.sp)
         }
 
         Column(
@@ -335,7 +336,7 @@ fun TaskScreen(
                         .padding(top = 2.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(nc.container)
+                        .background(nc.cardBg)
                         .clickable(onClickLabel = "Open note") { onOpenNote(note.id) }
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -345,11 +346,11 @@ fun TaskScreen(
                         Icon(AppIcons.Link, null, tint = nc.ink, modifier = Modifier.size(20.dp))
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(note.title, color = nc.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("This task belongs to this note", color = nc.ink.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 18.sp)
+                        Text(note.title, color = nc.onCard, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("This task belongs to this note", color = nc.onCard.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 18.sp)
                     }
                     // the back arrow, pointing forward
-                    Icon(AppIcons.Back, null, tint = nc.ink, modifier = Modifier.size(18.dp).graphicsLayer { scaleX = -1f })
+                    Icon(AppIcons.Back, null, tint = nc.onCard, modifier = Modifier.size(18.dp).graphicsLayer { scaleX = -1f })
                 }
             } else {
                 Row(
