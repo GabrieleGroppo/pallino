@@ -69,6 +69,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     var last by remember { mutableStateOf(store.lastName) }
     var confirmReset by remember { mutableStateOf(false) }
     var confirmErase by remember { mutableStateOf(false) }
+    var reordering by remember { mutableStateOf(false) }
     var pendingBackup by remember { mutableStateOf<Backup.Contents?>(null) }
     val exporter = rememberExporter(toaster)
     val open = store.tasks.count { !it.done }
@@ -121,7 +122,16 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Section("Spaces")
+            // the order here is the order of the dots on Add; "Reorder" swaps the arrow for up/down buttons
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Section("Spaces") }
+                if (Spaces.size > 1) {
+                    Text(
+                        if (reordering) "Done" else "Reorder", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { reordering = !reordering }.padding(8.dp),
+                    )
+                }
+            }
             Spaces.forEachIndexed { i, s ->
                 val tasks = store.tasks.count { it.space == i && !it.done }
                 val notes = store.notes.count { it.space == i }
@@ -131,8 +141,8 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(s.bg)
-                        .clickable(onClickLabel = "Open ${s.name} settings") { onOpenSpace(i) }
-                        .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                        .clickable(enabled = !reordering, onClickLabel = "Open ${s.name} settings") { onOpenSpace(i) }
+                        .padding(start = 14.dp, end = if (reordering) 4.dp else 10.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -148,7 +158,19 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
-                    Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
+                    if (reordering) {
+                        RoundIconButton(
+                            AppIcons.ChevronUp, "Move ${s.name} up", { store.moveSpace(i, i - 1) },
+                            size = 40.dp, iconSize = 18.dp, background = Color.White.copy(alpha = if (i > 0) 1f else 0.4f), tint = if (i > 0) s.dark else Ink.Faint,
+                        )
+                        RoundIconButton(
+                            AppIcons.ChevronDown, "Move ${s.name} down", { store.moveSpace(i, i + 1) },
+                            size = 40.dp, iconSize = 18.dp, background = Color.White.copy(alpha = if (i < Spaces.lastIndex) 1f else 0.4f),
+                            tint = if (i < Spaces.lastIndex) s.dark else Ink.Faint,
+                        )
+                    } else {
+                        Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
             Row(
@@ -242,7 +264,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 }
             }
             Text(
-                "Pallino · beta 0.13.1 · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
+                "Pallino · beta 0.13.2 · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )

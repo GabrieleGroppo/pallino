@@ -730,10 +730,10 @@ fun CaptureScreen(
                     store.space = i
                     haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 },
+                // halfway down the screen, where the thumb reaches
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 140.dp, end = 8.dp)
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 8.dp)
                     .onGloballyPositioned { coords.dots = it },
             )
         }

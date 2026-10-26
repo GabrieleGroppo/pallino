@@ -54,6 +54,25 @@ class SpaceTest {
     }
 
     @Test
+    fun reorderingSpacesKeepsEverythingInItsSpace() {
+        val s = AppStore()
+        val rotaract = s.tasks.filter { it.space == 2 }.map { it.id }
+        val university = s.tasks.filter { it.space == 0 }.map { it.id }
+        s.space = 2
+        s.moveSpace(2, 0) // Rotaract first
+        assertEquals(listOf("Rotaract", "University", "Personal"), Spaces.map { it.name })
+        assertTrue(rotaract.all { s.task(it)!!.space == 0 })
+        assertTrue(university.all { s.task(it)!!.space == 1 })
+        assertEquals(0, s.project(PROJECT_DINNER)!!.space)
+        assertEquals(1, s.note(NOTE_THESIS)!!.space)
+        assertEquals(0, s.space) // still on Rotaract
+        assertEquals("Rotaract prompt: charity first", rankAllFirstReason(s, 2))
+    }
+
+    private fun rankAllFirstReason(s: AppStore, taskId: Int) =
+        com.gabriele.taskapp.logic.rank(s.task(taskId)!!, s.focusContext()).reasons.first { "prompt" in it }
+
+    @Test
     fun notesTakeTheirProjectFromAmpersand() {
         val s = AppStore()
         val n = s.addNote(Note("", 0, "Reading list &thesis", "Papers to read\n&new-one"))

@@ -581,6 +581,29 @@ class AppStore(private val persistence: Persistence? = null) {
         saveSpaces()
     }
 
+    /**
+     * Moves the space at [from] to position [to] (the order of the dots on Add and of every space list).
+     * Spaces are referred to by position, so tasks, notes, projects and the current space follow it.
+     */
+    fun moveSpace(from: Int, to: Int) {
+        if (from !in Spaces.indices || to !in Spaces.indices || from == to) return
+        val order = Spaces.indices.toMutableList().apply { add(to, removeAt(from)) } // new position → old index
+        val newIndex = IntArray(order.size).also { m -> order.forEachIndexed { new, old -> m[old] = new } }
+        fun map(s: Int) = if (s in newIndex.indices) newIndex[s] else s
+        val moved = order.map { Spaces[it] }
+        Spaces.clear()
+        Spaces.addAll(moved)
+        tasks.forEachIndexed { i, t -> tasks[i] = t.copy(space = map(t.space)) }
+        notes.forEachIndexed { i, n -> notes[i] = n.copy(space = map(n.space)) }
+        projects.forEachIndexed { i, p -> projects[i] = p.copy(space = map(p.space)) }
+        meetingJobs.forEachIndexed { i, j -> meetingJobs[i] = j.copy(space = map(j.space)) }
+        space = map(spaceState)
+        saveSpaces()
+        saveTasks()
+        saveNotes()
+        saveProjects()
+    }
+
     fun spaceIsEmpty(index: Int) = tasks.none { it.space == index } && notes.none { it.space == index }
 
     /**

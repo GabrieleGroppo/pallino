@@ -84,7 +84,8 @@ Tasks: Finalize charity dinner menu
 **Notes**: griglia delle note per spazio, fissate in cima. Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare.
 
-**Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space*. Per ogni spazio:
+**Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space*. Con *Reorder* si
+spostano su e giù: è l'ordine dei pallini su Add (che stanno a metà schermo, a portata di pollice). Per ogni spazio:
 nome, colore (8 palette), **prompt** e progetti. Eliminando uno spazio si sceglie se spostarne task, note e
 progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
 
