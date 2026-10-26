@@ -62,6 +62,7 @@ import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.dayLabel
+import com.gabriele.taskapp.data.whenLabel
 import com.gabriele.taskapp.logic.TaskParse
 import com.gabriele.taskapp.logic.prioLabel
 import com.gabriele.taskapp.logic.prioMarks
@@ -189,7 +190,10 @@ fun TaskScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Detail(AppIcons.Cal, "When", dayLabel(t.day).let { d -> if (t.day > 1 || t.day < 0) "$d · ${dateLabel(t.day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
+            // no date, no "When"
+            t.day?.let { day ->
+                Detail(AppIcons.Cal, "When", dayLabel(day).let { d -> if (day > 1 || day < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
+            }
             t.deadline?.let { Detail(AppIcons.Alarm, "Deadline", dateLabel(it)) }
             if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", prioLabel(t.prio))
             project?.let { Detail(AppIcons.Folder, "Project", it.name) }
@@ -255,7 +259,7 @@ fun TaskScreen(
                                 textDecoration = if (sub.done) TextDecoration.LineThrough else null,
                             )
                             val meta = listOfNotNull(
-                                if (sub.day != t.day) dayLabel(sub.day) else null,
+                                if (sub.day != t.day && sub.day != null) dayLabel(sub.day) else null,
                                 sub.time.ifEmpty { null },
                                 if (sub.prio < 4) prioMarks(sub.prio) else null,
                                 if (st > 0) "$sd/$st subtasks" else null,
@@ -380,8 +384,9 @@ fun TaskScreen(
                 if (!t.done) {
                     Pill(
                         onClick = {
-                            store.updateTask(t.copy(day = max(t.day, 0) + 1))
-                            toaster.show("Moved to " + dayLabel(max(t.day, 0) + 1).lowercase())
+                            val next = max(t.day ?: 0, 0) + 1
+                            store.updateTask(t.copy(day = next))
+                            toaster.show("Moved to " + dayLabel(next).lowercase())
                         },
                         background = Ink.Chip,
                         height = 52.dp,
@@ -601,7 +606,7 @@ private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, curre
                         Column(Modifier.weight(1f)) {
                             Text(task.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             Text(
-                                listOfNotNull(dayLabel(task.day), task.time.ifEmpty { null }, prioMarks(task.prio).ifEmpty { null }).joinToString(" · "),
+                                listOfNotNull(whenLabel(task), prioMarks(task.prio).ifEmpty { null }).joinToString(" · "),
                                 color = Ink.Muted, fontSize = 13.sp,
                             )
                         }

@@ -126,7 +126,8 @@ bloccarlo, o tocca una volta per la modalità mani libere. Viene inserita una fr
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
 Swipe a sinistra o il tasto indietro per tornare.
 
-**Tasks**: elenco raggruppato per giorno, filtro per spazio, task spuntabili,
+**Tasks**: elenco raggruppato per giorno, con in cima **Inbox** per le task senza data (una task senza
+data resta senza data: non diventa "oggi"; solo un orario da solo, "at 6pm", vuol dire oggi), filtro per spazio, task spuntabili,
 foglio Filtri (priorità, "Assigned to me", "Hide completed").
 
 **Non implementato**: impostazioni spazio, account e sync, riconoscimento vocale e AI reali.

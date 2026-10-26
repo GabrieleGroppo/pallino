@@ -109,7 +109,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Space
 import com.gabriele.taskapp.data.Spaces
-import com.gabriele.taskapp.data.dayLabel
+import com.gabriele.taskapp.data.whenLabel
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.People
 import com.gabriele.taskapp.data.Task
@@ -971,7 +971,7 @@ private fun TaskPreview(task: Task, project: String?, modifier: Modifier, onEdit
             Text(task.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp)
         }
         val facts = buildList {
-            add(AppIcons.Cal to (dayLabel(task.day) + if (task.time.isNotEmpty()) " · ${task.time}" else ""))
+            whenLabel(task)?.let { add(AppIcons.Cal to it) }
             task.deadline?.let { add(AppIcons.Alarm to "Deadline ${dateLabel(it)}") }
             if (task.prio < 4) add(AppIcons.FlagFilled to prioLabel(task.prio))
             project?.let { add(AppIcons.Folder to it) }

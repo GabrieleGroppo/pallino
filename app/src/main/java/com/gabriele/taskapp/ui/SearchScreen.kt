@@ -60,6 +60,7 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.data.whenLabel
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dayLabel
 import kotlin.math.abs
@@ -83,7 +84,7 @@ private class SearchResult(query: String, typeChoice: String, spaceChoice: Int, 
         if (Regex("\\bnotes?\\b").containsMatchIn(q)) qType = "notes"
         if (Regex("\\btasks?\\b|\\bto-?dos?\\b").containsMatchIn(q)) qType = "tasks"
         if (Regex("\\b(due|this week|upcoming|deadlines?)\\b").containsMatchIn(q)) {
-            pred = { it.day <= 7 }; what = "tasks due this week"; qType = "tasks"
+            pred = { t -> t.day?.let { it <= 7 } == true }; what = "tasks due this week"; qType = "tasks"
         }
         if (Regex("assigned to me|\\bmine\\b|\\bmy tasks\\b").containsMatchIn(q)) {
             pred = { it.who == "G" }; what = "tasks assigned to you"; qType = "tasks"
@@ -289,7 +290,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Box(Modifier.size(8.dp).background(c.main, CircleShape))
                                         Text(c.name, color = c.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                        Text("· " + dayLabel(t.day) + if (t.time.isNotEmpty()) ", ${t.time}" else "", color = Ink.Muted, fontSize = 13.sp)
+                                        whenLabel(t)?.let { Text("· $it", color = Ink.Muted, fontSize = 13.sp) }
                                     }
                                 }
                             }

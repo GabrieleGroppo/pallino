@@ -76,6 +76,7 @@ class BackupTest {
         assertEquals(clients, reopened.project(clients.id))
         assertEquals(demoPlaces().map { it.name } + "Office", reopened.placeNames)
         assertEquals(PROJECT_EXAMS, reopened.task(4)!!.projectId)
+        assertEquals(null, reopened.task(8)!!.day) // a task with no date
         assertEquals(PROJECT_THESIS, reopened.note(NOTE_THESIS)!!.projectId)
     }
 

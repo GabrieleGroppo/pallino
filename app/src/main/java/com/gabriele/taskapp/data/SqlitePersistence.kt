@@ -13,21 +13,26 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 6), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 7), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL(
-            """CREATE TABLE tasks (
-                id INTEGER PRIMARY KEY, pos INTEGER NOT NULL, space INTEGER NOT NULL, title TEXT NOT NULL,
-                descr TEXT NOT NULL, due INTEGER NOT NULL, time TEXT NOT NULL, deadline INTEGER,
-                prio INTEGER NOT NULL, tags TEXT NOT NULL, who TEXT NOT NULL, location TEXT NOT NULL, done INTEGER NOT NULL,
-                note_id TEXT, parent_id INTEGER, project_id TEXT)""",
-        )
+        createTasks(db, "tasks")
         createNotes(db, "notes")
         db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         createSpacesAndProjects(db)
         createPlaces(db)
+    }
+
+    /** Tasks; [due] is null for a task with no date. */
+    private fun createTasks(db: SQLiteDatabase, name: String) {
+        db.execSQL(
+            """CREATE TABLE $name (
+                id INTEGER PRIMARY KEY, pos INTEGER NOT NULL, space INTEGER NOT NULL, title TEXT NOT NULL,
+                descr TEXT NOT NULL, due INTEGER, time TEXT NOT NULL, deadline INTEGER,
+                prio INTEGER NOT NULL, tags TEXT NOT NULL, who TEXT NOT NULL, location TEXT NOT NULL, done INTEGER NOT NULL,
+                note_id TEXT, parent_id INTEGER, project_id TEXT)""",
+        )
     }
 
     private fun createPlaces(db: SQLiteDatabase) {
@@ -95,6 +100,14 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
             // known locations
             createPlaces(db)
         }
+        if (oldVersion < 7) {
+            // a task may have no date: "due" can be null (SQLite can't relax a column, so the table is rebuilt)
+            createTasks(db, "tasks_v7")
+            val cols = "id, pos, space, title, descr, due, time, deadline, prio, tags, who, location, done, note_id, parent_id, project_id"
+            db.execSQL("INSERT INTO tasks_v7 ($cols) SELECT $cols FROM tasks")
+            db.execSQL("DROP TABLE tasks")
+            db.execSQL("ALTER TABLE tasks_v7 RENAME TO tasks")
+        }
     }
 
     private fun today() = LocalDate.now().toEpochDay()
@@ -109,6 +122,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
             buildList {
                 while (c.moveToNext()) {
                     val deadlineCol = c.getColumnIndexOrThrow("deadline")
+                    val dueCol = c.getColumnIndexOrThrow("due")
                     val noteCol = c.getColumnIndexOrThrow("note_id")
                     val parentCol = c.getColumnIndexOrThrow("parent_id")
                     val projectCol = c.getColumnIndexOrThrow("project_id")
@@ -118,7 +132,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             space = c.getInt(c.getColumnIndexOrThrow("space")),
                             title = c.getString(c.getColumnIndexOrThrow("title")),
                             desc = c.getString(c.getColumnIndexOrThrow("descr")),
-                            day = (c.getLong(c.getColumnIndexOrThrow("due")) - today).toInt(),
+                            day = if (c.isNull(dueCol)) null else (c.getLong(dueCol) - today).toInt(),
                             time = c.getString(c.getColumnIndexOrThrow("time")),
                             deadline = if (c.isNull(deadlineCol)) null else (c.getLong(deadlineCol) - today).toInt(),
                             prio = c.getInt(c.getColumnIndexOrThrow("prio")),
@@ -220,7 +234,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("space", t.space)
                 put("title", t.title)
                 put("descr", t.desc)
-                put("due", today + t.day)
+                if (t.day != null) put("due", today + t.day) else putNull("due")
                 put("time", t.time)
                 if (t.deadline != null) put("deadline", today + t.deadline) else putNull("deadline")
                 put("prio", t.prio)

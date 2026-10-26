@@ -96,7 +96,8 @@ fun TasksScreen(
     // subtasks sit indented under their parent; one whose parent is filtered out shows at the top level
     val visibleIds = visible.map { it.id }.toSet()
     val roots = visible.filter { it.parentId == null || it.parentId !in visibleIds }
-    val groups = roots.groupBy { it.day }.toSortedMap()
+    // tasks with no date first, as the Inbox; then by day
+    val groups = roots.groupBy { it.day }.toSortedMap(nullsFirst())
     var collapsed by remember { mutableStateOf(setOf<Int>()) }
     var confirmComplete by remember { mutableStateOf<Task?>(null) }
     fun tree(t: Task, level: Int, seen: MutableSet<Int> = mutableSetOf()): List<Pair<Task, Int>> {
@@ -203,8 +204,9 @@ fun TasksScreen(
                 groups.forEach { (day, tasks) ->
                     item(key = "h$day") {
                         Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(dayLabel(day), color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            if (day <= 1) Text(dateLabel(day), color = Ink.Muted, fontSize = 14.sp)
+                            Text(if (day == null) "Inbox" else dayLabel(day), color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            if (day == null) Text("no date", color = Ink.Muted, fontSize = 14.sp)
+                            else if (day <= 1) Text(dateLabel(day), color = Ink.Muted, fontSize = 14.sp)
                         }
                     }
                     items(tasks.flatMap { tree(it, 0) }, key = { it.first.id }) { (t, level) ->
@@ -217,7 +219,7 @@ fun TasksScreen(
                             project = if (projectFilter == null && (parent == null || parent.projectId != t.projectId)) store.project(t.projectId)?.name else null,
                             level = level,
                             parentTitle = if (level == 0) store.task(t.parentId)?.title else null,
-                            showDay = level > 0 && t.day != day,
+                            showDay = level > 0 && t.day != day && t.day != null,
                             progress = if (subTotal > 0) subDone to subTotal else null,
                             expanded = t.id !in collapsed,
                             onExpand = { collapsed = if (t.id in collapsed) collapsed - t.id else collapsed + t.id },
@@ -417,7 +419,7 @@ private fun TaskRow(
                         }
                         if (showDay) Meta {
                             Icon(AppIcons.CalSmall, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
-                            Text(dayLabel(t.day), color = Ink.Muted, fontSize = 13.sp)
+                            Text(dayLabel(t.day), color = Ink.Muted, fontSize = 13.sp) // only shown when it has a date
                         }
                         if (t.time.isNotEmpty()) Meta {
                             Icon(AppIcons.Clock, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))

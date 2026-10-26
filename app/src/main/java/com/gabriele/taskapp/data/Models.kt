@@ -90,8 +90,8 @@ data class Task(
     val space: Int,
     val title: String,
     val desc: String = "",
-    /** Days from today. */
-    val day: Int,
+    /** Days from today, or null when the task has no date (it sits in the Inbox). */
+    val day: Int? = null,
     val time: String = "",
     /** Days from today, or null when there is no deadline. */
     val deadline: Int? = null,
@@ -144,11 +144,18 @@ private val dayFormat = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
 fun dateLabel(offset: Int): String = LocalDate.now().plusDays(offset.toLong()).format(dayFormat)
 
-fun dayLabel(offset: Int): String = when {
+fun dayLabel(offset: Int?): String = when {
+    offset == null -> "No date"
     offset < 0 -> "Overdue"
     offset == 0 -> "Today"
     offset == 1 -> "Tomorrow"
     else -> dateLabel(offset)
+}
+
+/** When a task is due, as one line ("Today, 5:30 PM", "Fri 30 Oct"), or null when it has no date or time. */
+fun whenLabel(t: Task): String? = when {
+    t.day == null -> t.time.ifEmpty { null }
+    else -> dayLabel(t.day) + if (t.time.isNotEmpty()) ", ${t.time}" else ""
 }
 
 /** Where the store keeps its data between launches (SQLite on the phone, nothing in previews). */
@@ -201,8 +208,8 @@ fun demoTasks() = listOf(
     Task(5, 2, "Send sponsor reminder emails", day = 1, prio = 2, tags = listOf("sponsors"), who = "G", noteId = NOTE_SPONSORS, projectId = PROJECT_DINNER),
     Task(6, 1, "Renew passport", "Book a slot online, bring two photos", 4, prio = 2, tags = listOf("admin"), noteId = NOTE_PASSPORT, projectId = PROJECT_PAPERWORK),
     Task(7, 0, "Email Prof. Rossi about thesis topic", day = 4, prio = 3, tags = listOf("thesis"), noteId = NOTE_THESIS, projectId = PROJECT_THESIS),
-    Task(8, 1, "Buy a birthday gift for Marta", day = 5, noteId = NOTE_GIFTS),
-    Task(9, 2, "Book venue for club meeting", day = 7, tags = listOf("meetings"), who = "M"),
+    Task(8, 1, "Buy a birthday gift for Marta", noteId = NOTE_GIFTS),
+    Task(9, 2, "Book venue for club meeting", tags = listOf("meetings"), who = "M"),
     Task(17, 0, "Prepare slides for the reading group", day = 3, tags = listOf("reading")),
     Task(10, 0, "Ask Prof. Rossi about datasets", day = 2, prio = 3, noteId = NOTE_THESIS, projectId = PROJECT_THESIS),
     // subtasks (one level only): they take the parent's tags and project

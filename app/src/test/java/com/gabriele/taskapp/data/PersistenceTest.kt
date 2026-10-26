@@ -33,6 +33,7 @@ class PersistenceTest {
     fun changesSurviveARestart() {
         val a = AppStore(db())
         a.addTask(Task(0, 2, "Buy flowers", day = 1, time = "6:00 PM", deadline = 3, prio = 2, tags = listOf("a", "b"), who = "L", location = "Market"))
+        a.addTask(Task(0, 1, "Someday: learn the guitar"))
         a.toggleTask(1)
         val groceries = a.addNote(Note("", 1, "Groceries", "- [ ] milk\n- ==eggs== #shopping", pinned = true))
         a.deleteNote(NOTE_PASSPORT)
@@ -51,6 +52,7 @@ class PersistenceTest {
         assertEquals(1, t.day)
         assertEquals(3, t.deadline)
         assertEquals(listOf("a", "b"), t.tags)
+        assertNull(b.tasks.first { it.title.startsWith("Someday") }.day) // no date stays no date
         assertTrue(b.tasks.first { it.id == 1 }.done)
         assertNull(b.note(NOTE_PASSPORT))
         // the passport task stays, without its note
@@ -148,6 +150,8 @@ class PersistenceTest {
         assertEquals(listOf("dinner"), note.tags)
         assertEquals(setOf(11, 12), s.tasksForNote(note.id).map { it.id }.toSet())
         assertNull(s.tasks.first { it.id == 13 }.noteId)
+        // v7 rebuilt the tasks table: dates kept
+        assertTrue(s.tasks.all { it.day == 0 })
         // and on to v5: the usual three spaces with no prompt, no projects yet
         assertEquals(listOf("University", "Personal", "Rotaract"), Spaces.map { it.name })
         assertTrue(Spaces.all { it.prompt.isEmpty() })

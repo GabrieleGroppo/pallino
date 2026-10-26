@@ -75,7 +75,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
     var desc by remember { mutableStateOf(task.desc) }
     var space by remember { mutableIntStateOf(task.space) }
     var projectId by remember { mutableStateOf(task.projectId) }
-    var day by remember { mutableIntStateOf(task.day) }
+    var day by remember { mutableStateOf(task.day) }
     var time by remember { mutableStateOf(task.time) }
     var deadline by remember { mutableStateOf(task.deadline) }
     var prio by remember { mutableIntStateOf(task.prio) }
@@ -167,12 +167,14 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
 
             Field("When") {
                 val weekend = dayOffset("sat")
+                Choice("No date", day == null, c.main) { day = null }
                 Choice("Today", day == 0, c.main) { day = 0 }
                 Choice("Tomorrow", day == 1, c.main) { day = 1 }
                 Choice("This weekend", day == weekend && weekend > 1, c.main) { day = weekend }
                 Choice("Next week", day == 7, c.main) { day = 7 }
-                val custom = day !in setOf(0, 1, 7, weekend)
-                Choice(if (custom) dateLabel(day) else "Pick a date…", custom, c.main, icon = AppIcons.CalSmall) { picker = "day" }
+                val picked = day
+                val custom = picked != null && picked !in setOf(0, 1, 7, weekend)
+                Choice(if (custom && picked != null) dateLabel(picked) else "Pick a date…", custom, c.main, icon = AppIcons.CalSmall) { picker = "day" }
             }
 
             Field("Time") {
@@ -222,7 +224,8 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
 
     when (picker) {
         "day", "deadline" -> {
-            val start = if (picker == "day") day else (deadline ?: day)
+            // the picker opens on the date already set (today when there is none)
+            val start = (if (picker == "day") day else (deadline ?: day)) ?: 0
             val state = rememberDatePickerState(
                 initialSelectedDateMillis = LocalDate.now().plusDays(start.toLong()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
             )
@@ -243,7 +246,9 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
             }
         }
         "time" -> {
-            val state = rememberTimePickerState(initialHour = 9, initialMinute = 0)
+            // the picker opens on the time already set, 9:00 when there is none
+            val (h, m) = hourMinute(time) ?: (9 to 0)
+            val state = rememberTimePickerState(initialHour = h, initialMinute = m)
             AlertDialog(
                 onDismissRequest = { picker = null },
                 confirmButton = {
@@ -257,6 +262,13 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
             )
         }
     }
+}
+
+/** "5:30 PM" → 17 to 30. */
+private fun hourMinute(time: String): Pair<Int, Int>? {
+    val m = Regex("(\\d{1,2}):(\\d{2})\\s*(AM|PM)", RegexOption.IGNORE_CASE).matchEntire(time.trim()) ?: return null
+    val h12 = m.groupValues[1].toInt() % 12
+    return (if (m.groupValues[3].equals("PM", true)) h12 + 12 else h12) to m.groupValues[2].toInt()
 }
 
 @OptIn(ExperimentalLayoutApi::class)

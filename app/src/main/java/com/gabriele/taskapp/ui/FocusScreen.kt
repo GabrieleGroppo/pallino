@@ -91,13 +91,16 @@ fun FocusScreen(
     }
 }
 
-private fun todayQueue(store: AppStore) = rankAll(store.tasks, store.focusContext()).filter { it.task.day <= 0 }
+private fun todayQueue(store: AppStore) = rankAll(store.tasks, store.focusContext()).filter { dueByToday(it.task) }
+
+/** Due today or overdue; tasks with no date aren't. */
+private fun dueByToday(t: Task) = t.day?.let { it <= 0 } == true
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit, onOpenMeeting: (String) -> Unit) {
     val ranked = rankAll(store.tasks, store.focusContext())
-    val today = ranked.count { it.task.day <= 0 }
+    val today = ranked.count { dueByToday(it.task) }
 
     Column(Modifier.fillMaxSize().background(Ink.Neutral)) {
         Column(
@@ -300,7 +303,7 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
         var removedAt = -1
         when (d) {
             Decision.Done -> store.updateTask(t.copy(done = true))
-            Decision.Snooze -> store.updateTask(t.copy(day = max(t.day, 0) + 1))
+            Decision.Snooze -> store.updateTask(t.copy(day = max(t.day ?: 0, 0) + 1))
             Decision.Discard -> removedAt = store.removeTask(t.id)
         }
         history.add(Undo(d, t, removedAt))

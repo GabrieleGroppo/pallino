@@ -67,6 +67,7 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.data.whenLabel
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.dayLabel
@@ -637,7 +638,7 @@ private fun ExtractSheet(note: Note, candidates: List<Task>, onDismiss: () -> Un
                         Column(Modifier.weight(1f)) {
                             Text(t.title, color = if (on) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             val meta = listOfNotNull(
-                                dayLabel(t.day) + if (t.time.isNotEmpty()) ", ${t.time}" else "",
+                                whenLabel(t),
                                 t.deadline?.let { "by " + dateLabel(it) },
                                 if (t.prio < 4) prioMarks(t.prio) else null,
                             )

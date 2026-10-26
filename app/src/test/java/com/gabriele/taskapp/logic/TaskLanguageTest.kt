@@ -70,6 +70,13 @@ class TaskLanguageTest {
     }
 
     @Test
+    fun noDateMeansNoDate() {
+        assertNull(TaskParse("Buy milk #home").toTask(0).day) // Inbox, not today
+        assertEquals(0, TaskParse("Buy milk at 6pm").toTask(0).day) // a time alone means today
+        assertEquals(TaskParse("Buy milk by fri").toTask(0).deadline, TaskParse("Buy milk by fri").toTask(0).day)
+    }
+
+    @Test
     fun pickedDateIsUnderstood() {
         val p = TaskParse("Buy milk 3/11")
         assertEquals("3/11", p.dateWord)

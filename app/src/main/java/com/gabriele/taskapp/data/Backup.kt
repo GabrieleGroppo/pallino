@@ -25,7 +25,7 @@ object Backup {
         root.put("tasks", JSONArray(store.tasks.map { t ->
             JSONObject()
                 .put("id", t.id).put("space", t.space).put("title", t.title).put("desc", t.desc)
-                .put("due", today + t.day).put("time", t.time).put("deadline", t.deadline?.let { today + it } ?: JSONObject.NULL)
+                .put("due", t.day?.let { today + it } ?: JSONObject.NULL).put("time", t.time).put("deadline", t.deadline?.let { today + it } ?: JSONObject.NULL)
                 .put("prio", t.prio).put("tags", JSONArray(t.tags)).put("who", t.who).put("location", t.location)
                 .put("done", t.done).put("noteId", t.noteId ?: JSONObject.NULL).put("parentId", t.parentId ?: JSONObject.NULL)
                 .put("projectId", t.projectId ?: JSONObject.NULL)
@@ -66,7 +66,7 @@ object Backup {
                     space = o.getInt("space"),
                     title = o.getString("title"),
                     desc = o.optString("desc"),
-                    day = (o.getLong("due") - today).toInt(),
+                    day = if (o.isNull("due")) null else (o.getLong("due") - today).toInt(),
                     time = o.optString("time"),
                     deadline = if (o.isNull("deadline")) null else (o.getLong("deadline") - today).toInt(),
                     prio = o.optInt("prio", 4),

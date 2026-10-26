@@ -81,11 +81,14 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
         2 -> { score += 25; reasons += "!! High" }
         3 -> { score += 12; reasons += "! Medium" }
     }
-    when {
-        t.day < 0 -> { score += 35; reasons += "Overdue" }
-        t.day == 0 -> { score += 30; reasons += if (t.time.isNotEmpty()) "Today ${t.time}" else "Due today" }
-        t.day == 1 -> { score += 15; reasons += "Tomorrow" }
-        t.day <= 7 -> score += 5
+    // no date (Inbox): nothing for the day
+    t.day?.let { day ->
+        when {
+            day < 0 -> { score += 35; reasons += "Overdue" }
+            day == 0 -> { score += 30; reasons += if (t.time.isNotEmpty()) "Today ${t.time}" else "Due today" }
+            day == 1 -> { score += 15; reasons += "Tomorrow" }
+            day <= 7 -> score += 5
+        }
     }
     t.deadline?.let { d ->
         when {
@@ -134,5 +137,5 @@ fun rankAll(tasks: List<Task>, context: FocusContext = FocusContext()): List<Ran
             val score = maxOf(r.score, rank(parent, context).score - 5)
             r.copy(score = score, reasons = listOf("Part of “${parent.title}”") + r.reasons, bucket = bucketFor(score))
         }
-        .sortedWith(compareByDescending<Ranked> { it.score }.thenBy { it.task.day })
+        .sortedWith(compareByDescending<Ranked> { it.score }.thenBy(nullsLast()) { it.task.day })
 }

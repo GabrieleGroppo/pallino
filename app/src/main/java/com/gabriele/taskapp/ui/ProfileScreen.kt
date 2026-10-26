@@ -242,7 +242,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 }
             }
             Text(
-                "Pallino · beta 0.13 · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
+                "Pallino · beta 0.13.1 · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
