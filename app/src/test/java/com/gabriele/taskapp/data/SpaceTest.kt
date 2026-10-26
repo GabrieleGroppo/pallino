@@ -103,6 +103,14 @@ class SpaceTest {
     }
 
     @Test
+    fun aBackupFromBeforeSpacesGetsTheThreeOfThen() {
+        val s = AppStore()
+        s.replaceAll(listOf(Task(1, 2, "Book the venue")), emptyList(), emptyMap(), newSpaces = null)
+        assertEquals(legacySpaces(), Spaces.toList())
+        assertEquals(listOf("Personal"), defaultSpaces().map { it.name })
+    }
+
+    @Test
     fun twoSpacesCantShareAName() {
         val s = AppStore()
         assertTrue(s.spaceNameTaken(" personal ")) // case and spaces around don't count

@@ -122,7 +122,9 @@ nota in un altro spazio toglie il progetto; eliminare un progetto lascia task e 
 L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
 
 **Benvenuto**: al primo avvio (o dopo *Erase all data*), se nel database non c'è un utente, l'app chiede
-nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristinare un backup.
+nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristinare un backup. Senza dati d'esempio
+si parte con il solo spazio *Personal*, senza progetti, task o note (gli altri spazi si creano dal Profilo); lo stesso
+dopo *Erase all data*.
 
 **Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o
 **Dark**. Al buio diventano scuri pagine, fogli, menu e schede; le intestazioni restano del colore dello spazio

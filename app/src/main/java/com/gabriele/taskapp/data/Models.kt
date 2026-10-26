@@ -77,7 +77,11 @@ fun freeSpaceName(name: String, taken: List<String>): String {
     return generateSequence(2) { it + 1 }.map { "$base $it" }.first { n -> taken.none { sameSpaceName(it, n) } }
 }
 
-fun defaultSpaces() = listOf(Space("University", 0), Space("Personal", 1), Space("Rotaract", 2))
+/** A new start (no sample data, or after Erase data): only Personal; other spaces are made in Profile. */
+fun defaultSpaces() = listOf(Space("Personal", 1))
+
+/** The three fixed spaces before spaces could be made (before 0.10): data from then counts on them by position. */
+fun legacySpaces() = listOf(Space("University", 0), Space("Personal", 1), Space("Rotaract", 2))
 
 fun demoSpaces() = listOf(
     Space("University", 0, "The thesis comes first. Exams matter in the weeks before them. Reading groups can wait."),
@@ -485,7 +489,8 @@ class AppStore(private val persistence: Persistence? = null) {
         if (savedTasks == null) saveTasks()
         if (savedNotes == null) saveNotes()
         val savedSpaces = persistence?.loadSpaces()
-        setSpaces(savedSpaces ?: if (startedFromDemo) demoSpaces() else defaultSpaces())
+        // tasks with no saved spaces are from before 0.10, when the three spaces were fixed
+        setSpaces(savedSpaces ?: if (startedFromDemo) demoSpaces() else legacySpaces())
         // also when a duplicate name was numbered, or a missing space added
         if (savedSpaces != Spaces.toList()) saveSpaces()
         val savedProjects = persistence?.loadProjects()
@@ -562,6 +567,7 @@ class AppStore(private val persistence: Persistence? = null) {
                 savePlaces()
                 meetingJobs.clear()
                 setSpaces(defaultSpaces())
+                space = 0
                 saveTasks()
                 saveNotes()
                 saveSpaces()
@@ -610,7 +616,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("summary", summaryAtState?.toString() ?: "off")
     }
 
-    /** Replaces everything with a backup. Backups older than 0.10 have no spaces: the default ones are used. */
+    /** Replaces everything with a backup. Backups older than 0.10 have no spaces: the three fixed ones of then are used. */
     fun replaceAll(
         newTasks: List<Task>,
         newNotes: List<Note>,
@@ -631,7 +637,7 @@ class AppStore(private val persistence: Persistence? = null) {
         projects.clear()
         projects.addAll(newProjects)
         meetingJobs.clear()
-        setSpaces(newSpaces ?: defaultSpaces())
+        setSpaces(newSpaces ?: legacySpaces())
         flattenSubtasks()
         saveTasks()
         saveNotes()

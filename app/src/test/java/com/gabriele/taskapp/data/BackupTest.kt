@@ -28,10 +28,15 @@ class BackupTest {
         store.completeOnboarding(" Ada ", "Lovelace", withDemo = false)
         assertTrue(store.hasUser)
         assertTrue(store.tasks.isEmpty())
+        // no sample data: only Personal, no projects
+        assertEquals(listOf("Personal"), Spaces.map { it.name })
+        assertTrue(store.projects.isEmpty())
         val again = AppStore(db())
         assertTrue(again.hasUser)
         assertEquals("Ada", again.firstName)
         assertTrue(again.tasks.isEmpty())
+        assertEquals(listOf("Personal"), Spaces.map { it.name })
+        assertEquals(0, again.space)
     }
 
     @Test
@@ -43,6 +48,8 @@ class BackupTest {
         assertFalse(store.hasUser)
         assertTrue(store.tasks.isEmpty() && store.notes.isEmpty())
         assertFalse(store.cloudConnected) // back to the default: offline
+        assertEquals(listOf("Personal"), Spaces.map { it.name })
+        assertTrue(store.projects.isEmpty())
         val again = AppStore(db())
         assertFalse(again.hasUser)
         assertTrue(again.tasks.isEmpty() && again.notes.isEmpty())
