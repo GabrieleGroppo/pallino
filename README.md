@@ -4,8 +4,8 @@ A good looking task app.
 
 ## Prototipo Android (Kotlin + Jetpack Compose)
 
-Prototipo nativo del design "Task app – Capture & Tasks". Nessun backend: i dati
-sono in memoria e si azzerano quando l'app viene chiusa.
+Prototipo nativo del design "Task app – Capture & Tasks". Nessun backend: i dati sono salvati
+in un database SQLite locale sul telefono e restano anche chiudendo l'app.
 
 ### Cosa funziona
 
@@ -14,6 +14,8 @@ sono in memoria e si azzerano quando l'app viene chiusa.
   `tomorrow 5pm`, `by friday`, `p1`…`p4`, `#tag`, `@nome`, `at luogo`.
   I chip sotto il campo e i tile si accendono man mano che scrivi.
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
+- **Date** e **Priority** aprono un menu: Today / Tomorrow / This weekend / Next week /
+  Pick a date… (calendario), orari rapidi, P1–P4, e la rimozione. Il testo della task si aggiorna.
 - Doppio tap per passare da task a nota; anche i pulsanti Task / Note.
 - Swipe verticale per cambiare spazio (University / Personal / Rotaract), il colore cambia.
 - Swipe verso destra (o tap sulla barra di ricerca) per aprire Search.
@@ -37,6 +39,9 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 **Notes**: griglia delle note per spazio, fissate in cima. Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare.
 
+**Profilo** (pulsante con l'iniziale): nome modificabile, numeri di task e note, riepilogo per
+spazio, scelta della barra A/B e **Reset demo data** per rimettere i dati d'esempio prima di una demo.
+
 **Voce (simulata)**: tieni premuto il microfono e rilascia, oppure scorri in su per
 bloccarlo, o tocca una volta per la modalità mani libere. Viene inserita una frase di esempio.
 
@@ -47,13 +52,14 @@ Swipe a sinistra o il tasto indietro per tornare.
 **Tasks**: elenco raggruppato per giorno, filtro per spazio, task spuntabili,
 foglio Filtri (priorità, "Assigned to me", "Hide completed").
 
-**Non implementato**: impostazioni spazio, profilo, riconoscimento vocale e AI reali, persistenza.
+**Non implementato**: impostazioni spazio, account e sync, riconoscimento vocale e AI reali.
 
 ### Compilare l'APK
 
 Serve JDK 17+ e l'Android SDK (API 35).
 
 ```bash
+./gradlew testDebugUnitTest   # test: parser e database (Robolectric)
 ./gradlew assembleDebug
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -70,5 +76,5 @@ Rese con Compose Desktop, quindi il font differisce leggermente da quello di And
 | ![](docs/preview/1_note_writing.png) | ![](docs/preview/2_note_preview.png) | ![](docs/preview/3_meeting_mode.png) |
 | **Riunione in corso** | **Riepilogo** | **Notes** |
 | ![](docs/preview/4_meeting_live.png) | ![](docs/preview/5_meeting_recap.png) | ![](docs/preview/6_notes.png) |
-| **Focus** | **Review today** | |
-| ![](docs/preview/8_focus.png) | ![](docs/preview/9_review.png) | |
+| **Focus** | **Review today** | **Profilo** |
+| ![](docs/preview/8_focus.png) | ![](docs/preview/9_review.png) | ![](docs/preview/10_profile.png) |

@@ -43,11 +43,16 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -102,6 +107,8 @@ import com.gabriele.taskapp.logic.TaskParse
 import com.gabriele.taskapp.logic.buildNote
 import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.toggleTodoLine
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlin.math.abs
 
 /** What is being written on Capture; kept above the screen so it survives a trip to Search or Tasks. */
@@ -126,8 +133,19 @@ private class Tile(
     val set: Boolean,
     val big: Boolean = false,
     val sub: String = "",
+    /** When set, a tap opens this menu instead of running [onClick]. */
+    val menu: List<MenuEntry>? = null,
     val onClick: () -> Unit,
 )
+
+/** Rows of a tile's context menu. */
+private sealed class MenuEntry {
+    class Header(val label: String) : MenuEntry()
+    class Item(val label: String, val icon: ImageVector? = null, val tint: Color? = null, val selected: Boolean = false, val action: () -> Unit) : MenuEntry()
+    data object Divider : MenuEntry()
+}
+
+private val PrioColors = mapOf(1 to Color(0xFFC62A3D), 2 to Color(0xFFC25E00), 3 to Color(0xFF2F5FD0), 4 to Color(0xFF6B6B76))
 
 private class Coords {
     var area: LayoutCoordinates? = null
@@ -142,7 +160,7 @@ private fun TextFieldValue.withText(s: String) = TextFieldValue(s, TextRange(s.l
 private fun firstLine(s: String) =
     (s.split('\n').firstOrNull { it.isNotBlank() } ?: "").replace(Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?"), "")
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun CaptureScreen(
     store: AppStore,
@@ -151,6 +169,7 @@ fun CaptureScreen(
     onOpenSearch: () -> Unit,
     onNav: (NavTab) -> Unit,
     onStartMeeting: () -> Unit,
+    onOpenProfile: () -> Unit,
 ) {
     val idx = store.space
     val cur = Spaces[idx]
@@ -161,7 +180,7 @@ fun CaptureScreen(
     var taskFocused by remember { mutableStateOf(false) }
     var titleFocused by remember { mutableStateOf(false) }
     var bodyFocused by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+    var pickDate by remember { mutableStateOf(false) }
     val coords = remember { Coords() }
 
     val meeting = state.meeting
@@ -280,6 +299,41 @@ fun CaptureScreen(
         state.preview = !state.preview
     }
 
+    // ---------- context menus for Date and Priority ----------
+    fun setText(t: String) {
+        state.text = state.text.withText(t)
+    }
+    val dateWordNow = parse.dateWord?.lowercase()
+    val dateMenu = buildList {
+        add(MenuEntry.Header("Day"))
+        listOf("Today" to "today", "Tomorrow" to "tomorrow", "This weekend" to "sat", "Next week" to "next week").forEach { (label, word) ->
+            add(MenuEntry.Item(label, AppIcons.Cal, selected = dateWordNow == word || (word == "sat" && dateWordNow?.startsWith("sat") == true)) {
+                setText(parse.withDate(word))
+            })
+        }
+        add(MenuEntry.Item("Pick a date…", AppIcons.CalSmall) { pickDate = true })
+        add(MenuEntry.Divider)
+        add(MenuEntry.Header("Time"))
+        listOf("Morning · 9:00" to "9am", "Afternoon · 14:00" to "2pm", "Evening · 19:00" to "7pm").forEach { (label, t) ->
+            add(MenuEntry.Item(label, AppIcons.Clock, selected = parse.time?.replace(" ", "") == t) { setText(parse.withTime(t)) })
+        }
+        if (parse.dateSet) {
+            add(MenuEntry.Divider)
+            add(MenuEntry.Item("No date", AppIcons.Close) { setText(parse.withoutDate()) })
+        }
+    }
+    val prioMenu = buildList {
+        (1..4).forEach { p ->
+            add(MenuEntry.Item("P$p · ${TaskParse.PRIO_NAMES[p]}", AppIcons.FlagFilled, PrioColors[p], selected = parse.prio == p) {
+                setText(parse.withPrio(p))
+            })
+        }
+        if (parse.prio != null) {
+            add(MenuEntry.Divider)
+            add(MenuEntry.Item("No priority", AppIcons.Close) { setText(parse.withPrio(null)) })
+        }
+    }
+
     // ---------- tiles ----------
     val noop = {}
     val previewTile = Tile("Preview", AppIcons.Eye, state.preview, big = true, sub = if (state.preview) "On" else "Off") { togglePreview() }
@@ -295,10 +349,8 @@ fun CaptureScreen(
         // Notes: Markdown is typed directly, so the only control is the Preview switch.
         isNote -> listOf(previewTile)
         else -> listOf(
-            Tile("Date", AppIcons.Cal, parse.dateSet, big = true, sub = if (parse.dateSet) parse.dateVal else "No date",
-                onClick = if (parse.dateSet) noop else ({ appendToken("today") })),
-            Tile("Priority", AppIcons.Flag, parse.prio != null, big = true, sub = if (parse.prio != null) parse.prioVal else "None",
-                onClick = if (parse.prio != null) noop else ({ appendToken("p1") })),
+            Tile("Date", AppIcons.Cal, parse.dateSet, big = true, sub = if (parse.dateSet) parse.dateVal else "No date", menu = dateMenu, onClick = noop),
+            Tile("Priority", AppIcons.Flag, parse.prio != null, big = true, sub = if (parse.prio != null) parse.prioVal else "None", menu = prioMenu, onClick = noop),
             Tile(if (parse.deadlineWord != null) "Deadline: ${parse.deadlineVal}" else "Deadline", AppIcons.Alarm, parse.deadlineWord != null,
                 onClick = if (parse.deadlineWord != null) noop else ({ appendToken("by friday") })),
             Tile(if (parse.tags.isNotEmpty()) "Tags: ${parse.tagVal}" else "Tags", AppIcons.Tag, parse.tags.isNotEmpty(),
@@ -317,8 +369,8 @@ fun CaptureScreen(
         emptyList()
     } else {
         val raw = listOf(
-            Tile(if (parse.dateSet) parse.dateVal else "Date", AppIcons.Cal, parse.dateSet, onClick = tiles[0].onClick),
-            Tile(if (parse.prio != null) parse.prioVal else "Priority", AppIcons.Flag, parse.prio != null, onClick = tiles[1].onClick),
+            Tile(if (parse.dateSet) parse.dateVal else "Date", AppIcons.Cal, parse.dateSet, menu = dateMenu, onClick = noop),
+            Tile(if (parse.prio != null) parse.prioVal else "Priority", AppIcons.Flag, parse.prio != null, menu = prioMenu, onClick = noop),
             Tile(if (parse.deadlineWord != null) "By ${parse.deadlineVal}" else "Deadline", AppIcons.Alarm, parse.deadlineWord != null, onClick = tiles[2].onClick),
             Tile(if (parse.tags.isNotEmpty()) parse.tagVal else "Tags", AppIcons.Tag, parse.tags.isNotEmpty(), onClick = tiles[3].onClick),
             Tile(if (parse.who != null) parse.whoVal else "Assign", AppIcons.User, parse.who != null, onClick = tiles[4].onClick),
@@ -440,11 +492,11 @@ fun CaptureScreen(
                             .size(44.dp)
                             .clip(CircleShape)
                             .background(OnColorFill)
-                            .clickable(role = Role.Button) { showSettings = true }
+                            .clickable(role = Role.Button) { clearFocus(); onOpenProfile() }
                             .semantics { contentDescription = "Profile and settings" },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("G", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Text(store.profileName.take(1).uppercase().ifEmpty { "?" }, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                     }
                 }
 
@@ -724,11 +776,13 @@ fun CaptureScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 pills.forEach { p ->
-                    Pill(onClick = p.onClick, background = if (p.set) cur.main else Ink.Chip, startPad = 12.dp, endPad = 14.dp,
-                        modifier = Modifier.semantics { contentDescription = p.label }) {
-                        val fg = if (p.set) Color.White else Ink.Text
-                        Icon(p.icon, null, tint = fg, modifier = Modifier.size(18.dp))
-                        Text(p.label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    WithMenu(p, Modifier) { tap ->
+                        Pill(onClick = tap, background = if (p.set) cur.main else Ink.Chip, startPad = 12.dp, endPad = 14.dp,
+                            modifier = Modifier.semantics { contentDescription = p.label }) {
+                            val fg = if (p.set) Color.White else Ink.Text
+                            Icon(p.icon, null, tint = fg, modifier = Modifier.size(18.dp))
+                            Text(p.label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -754,31 +808,23 @@ fun CaptureScreen(
         }
     }
 
-    if (showSettings) {
-        AlertDialog(
-            onDismissRequest = { showSettings = false },
-            confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } },
-            title = { Text("Prototype settings") },
-            text = {
-                Column {
-                    Text("Toolbar while typing a task", fontWeight = FontWeight.Medium, color = Ink.Text)
-                    Spacer(Modifier.height(8.dp))
-                    listOf(false to "A: one scrollable row above the keyboard", true to "B: tiles on top + shortcut hints").forEach { (top, label) ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { store.toolbarTop = top }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = store.toolbarTop == top, onClick = { store.toolbarTop = top })
-                            Text(label, color = Ink.Text, fontSize = 15.sp)
-                        }
+    if (pickDate) {
+        val picker = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())
+        DatePickerDialog(
+            onDismissRequest = { pickDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickDate = false
+                    picker.selectedDateMillis?.let { ms ->
+                        val d = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
+                        setText(parse.withDate("${d.dayOfMonth}/${d.monthValue}"))
                     }
-                }
+                }) { Text("Set date") }
             },
-        )
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } },
+        ) {
+            DatePicker(state = picker)
+        }
     }
 }
 
@@ -790,6 +836,42 @@ private fun Segment(label: String, icon: ImageVector, on: Boolean, cur: Space, o
         Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
         // only the selected mode shows its name, so three modes fit next to the space switcher
         if (on) Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** Runs the tile's action on tap, or opens its context menu when it has one. */
+@Composable
+private fun WithMenu(t: Tile, modifier: Modifier, content: @Composable (tap: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        content { if (t.menu != null) open = true else t.onClick() }
+        if (t.menu != null) {
+            DropdownMenu(
+                expanded = open,
+                onDismissRequest = { open = false },
+                shape = RoundedCornerShape(16.dp),
+                containerColor = Color.White,
+            ) {
+                t.menu.forEach { e ->
+                    when (e) {
+                        is MenuEntry.Header -> Text(
+                            e.label, color = Ink.Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+                        )
+                        MenuEntry.Divider -> HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Ink.Line)
+                        is MenuEntry.Item -> DropdownMenuItem(
+                            text = { Text(e.label, color = Ink.Text, fontSize = 15.sp, fontWeight = if (e.selected) FontWeight.Bold else null) },
+                            onClick = {
+                                open = false
+                                e.action()
+                            },
+                            leadingIcon = if (e.icon != null) ({ Icon(e.icon, null, tint = e.tint ?: Ink.Muted, modifier = Modifier.size(20.dp)) }) else null,
+                            trailingIcon = if (e.selected) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -816,16 +898,17 @@ private fun tileColors(set: Boolean, cur: Space, onColor: Boolean): Pair<Color, 
 }
 
 @Composable
-private fun BigTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) {
+private fun BigTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) = WithMenu(t, modifier) { tap ->
     val (bg, fg) = tileColors(t.set, cur, onColor)
     val shape = RoundedCornerShape(if (onColor) 18.dp else 20.dp)
     val tileBg by animateColorAsState(bg, label = "tile")
     Row(
-        modifier
+        Modifier
+            .fillMaxWidth()
             .height(if (onColor) 52.dp else 64.dp)
             .clip(shape)
             .background(tileBg)
-            .clickable(role = Role.Button, onClick = t.onClick)
+            .clickable(role = Role.Button, onClick = tap)
             .semantics { contentDescription = "${t.label}: ${t.sub}" }
             .padding(start = if (onColor) 8.dp else 10.dp, end = if (onColor) 12.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,

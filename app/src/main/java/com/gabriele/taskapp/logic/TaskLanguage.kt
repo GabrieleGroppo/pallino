@@ -1,6 +1,7 @@
 package com.gabriele.taskapp.logic
 
 import com.gabriele.taskapp.data.Task
+import com.gabriele.taskapp.data.dateLabel
 import java.time.DayOfWeek
 import java.time.LocalDate
 
@@ -8,12 +9,12 @@ import java.time.LocalDate
  * Natural-language pick-up for the task field, ported from the design:
  * "Call the notary tomorrow at 5pm by friday p1 #docs @luca at the office".
  */
-class TaskParse(src: String) {
+class TaskParse(private val src: String) {
     private val low = src.lowercase()
 
     private val deadlineMatch = Regex("\\b(?:by|due|deadline)\\s+($DW|\\d{1,2}/\\d{1,2})\\b").find(low)
     private val lowNoDeadline = deadlineMatch?.let { low.replaceRange(it.range, " ".repeat(it.value.length)) } ?: low
-    private val dateMatch = Regex("\\b($DW)\\b").find(lowNoDeadline)
+    private val dateMatch = Regex("\\b($DW|\\d{1,2}/\\d{1,2})\\b").find(lowNoDeadline)
     private val timeMatch = Regex("\\b(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2})\\b").find(lowNoDeadline)
     private val prioMatch = Regex("\\bp([1-4])\\b").find(low)
     private val tagMatches = Regex("#([\\w-]+)").findAll(src).toList()
@@ -26,7 +27,7 @@ class TaskParse(src: String) {
     val dateSet = dateMatch != null || timeMatch != null
     val dateWord: String? = dateMatch?.groupValues?.get(1)
     val time: String? = timeMatch?.groupValues?.get(1)
-    val dateVal: String = if (dateSet) listOfNotNull(dateWord?.cap() ?: "Today", time).joinToString(" · ") else ""
+    val dateVal: String = if (dateSet) listOfNotNull(dateWord?.let(::dateWordLabel) ?: "Today", time).joinToString(" · ") else ""
 
     val prio: Int? = prioMatch?.groupValues?.get(1)?.toInt()
     val prioVal: String = prio?.let { "P$it · ${PRIO_NAMES[it]}" } ?: ""
@@ -53,25 +54,36 @@ class TaskParse(src: String) {
         if (location != null) add(locVal)
     }
 
-    /** The text with every recognised token removed, used as the saved task's title. */
-    private val cleanTitle: String = run {
-        val ranges = buildList {
-            deadlineMatch?.let { add(it.range) }
-            dateMatch?.let { add(it.range) }
-            timeMatch?.let { m ->
-                // swallow a preceding "at" ("tomorrow at 5pm")
-                val before = Regex("\\bat\\s+$").find(low.substring(0, m.range.first))
-                add((before?.range?.first ?: m.range.first)..m.range.last)
-            }
-            prioMatch?.let { add(it.range) }
-            tagMatches.forEach { add(it.range) }
-            whoMatch?.let { add(it.range) }
-            locMatch?.let { add(it.range) }
-        }
-        val chars = src.toCharArray()
-        ranges.forEach { r -> for (i in r) if (i in chars.indices) chars[i] = ' ' }
-        String(chars).replace(Regex("\\s+"), " ").trim().trimEnd(',', '.', ';').cap()
+    /** The time token plus a preceding "at" ("tomorrow at 5pm"). */
+    private val timeRange: IntRange? = timeMatch?.let { m ->
+        val before = Regex("\\bat\\s+$").find(low.substring(0, m.range.first))
+        (before?.range?.first ?: m.range.first)..m.range.last
     }
+
+    private fun without(ranges: List<IntRange?>): String {
+        val chars = src.toCharArray()
+        ranges.filterNotNull().forEach { r -> for (i in r) if (i in chars.indices) chars[i] = ' ' }
+        return String(chars).replace(Regex("\\s+"), " ").trim()
+    }
+
+    private fun append(base: String, token: String?) = if (token == null) base else (if (base.isEmpty()) token else "$base $token")
+
+    /** The text with the date word replaced (null removes it), for the Date menu. */
+    fun withDate(word: String?): String = append(without(listOf(dateMatch?.range)), word)
+
+    /** The text with the time replaced (null removes it). */
+    fun withTime(t: String?): String = append(without(listOf(timeRange)), t?.let { "at $it" })
+
+    /** The text with the date and time both removed. */
+    fun withoutDate(): String = without(listOf(dateMatch?.range, timeRange))
+
+    /** The text with the priority replaced (null removes it), for the Priority menu. */
+    fun withPrio(p: Int?): String = append(without(listOf(prioMatch?.range)), p?.let { "p$it" })
+
+    /** The text with every recognised token removed, used as the saved task's title. */
+    private val cleanTitle: String =
+        without(listOf(deadlineMatch?.range, dateMatch?.range, timeRange, prioMatch?.range, whoMatch?.range, locMatch?.range) + tagMatches.map { it.range })
+            .trimEnd(',', '.', ';').cap()
 
     fun toTask(space: Int): Task = Task(
         id = 0,
@@ -98,6 +110,10 @@ class TaskParse(src: String) {
 }
 
 fun String.cap(): String = replaceFirstChar { it.uppercase() }
+
+/** "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov". */
+fun dateWordLabel(word: String): String =
+    if (Regex("\\d{1,2}/\\d{1,2}").matches(word)) dateLabel(dayOffset(word)) else word.cap()
 
 /** Days from today for a date word ("tomorrow", "fri", "3/11"). */
 fun dayOffset(word: String): Int {

@@ -35,16 +35,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.data.SqlitePersistence
 import com.gabriele.taskapp.data.Ink
 import kotlinx.coroutines.delay
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Meeting }
+enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Meeting, Profile }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast. */
 class Toaster {
@@ -65,7 +67,8 @@ class Toaster {
 
 @Composable
 fun TaskApp() {
-    val store = remember { AppStore() }
+    val context = LocalContext.current
+    val store = remember { AppStore(SqlitePersistence(context.applicationContext)) }
     val capture = remember { CaptureState() }
     val toaster = remember { Toaster() }
     var screen by remember { mutableStateOf(Screen.Capture) }
@@ -139,6 +142,7 @@ fun TaskApp() {
                     onOpenSearch = { screen = Screen.Search },
                     onNav = ::nav,
                     onStartMeeting = { screen = Screen.Meeting },
+                    onOpenProfile = { screen = Screen.Profile },
                 )
                 Screen.Search -> SearchScreen(
                     store = store,
@@ -146,6 +150,7 @@ fun TaskApp() {
                     onOpenNote = { openNoteFrom(Screen.Search, it.id) },
                 )
                 Screen.Tasks -> TasksScreen(store = store, onNav = ::nav)
+                Screen.Profile -> ProfileScreen(store = store, toaster = toaster, onBack = { screen = Screen.Capture })
                 Screen.Focus -> FocusScreen(store = store, toaster = toaster, onNav = ::nav)
                 Screen.Notes -> NotesScreen(store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) })
                 Screen.Note -> NoteDetailScreen(store = store, noteId = openNote, toaster = toaster, onBack = { screen = noteBack })
