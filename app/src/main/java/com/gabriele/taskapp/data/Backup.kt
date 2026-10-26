@@ -21,6 +21,7 @@ object Backup {
         root.put("settings", JSONObject(store.settingsSnapshot()))
         root.put("spaces", JSONArray(Spaces.map { s -> JSONObject().put("name", s.name).put("palette", s.palette).put("prompt", s.prompt) }))
         root.put("projects", JSONArray(store.projects.map { p -> JSONObject().put("id", p.id).put("space", p.space).put("name", p.name) }))
+        root.put("places", JSONArray(store.places.map { p -> JSONObject().put("id", p.id).put("name", p.name) }))
         root.put("tasks", JSONArray(store.tasks.map { t ->
             JSONObject()
                 .put("id", t.id).put("space", t.space).put("title", t.title).put("desc", t.desc)
@@ -48,6 +49,7 @@ object Backup {
         val exportedAt: String,
         val spaces: List<Space>? = null,
         val projects: List<Project> = emptyList(),
+        val places: List<Place> = emptyList(),
     )
 
     fun read(text: String): Contents {
@@ -94,6 +96,9 @@ object Backup {
         val projects = root.optJSONArray("projects")?.let { a ->
             (0 until a.length()).map { i -> a.getJSONObject(i).let { Project(it.getString("id"), it.getInt("space"), it.getString("name")) } }
         }.orEmpty()
-        return Contents(tasks, notes, settings, root.optString("exportedAt"), spaces, projects)
+        val places = root.optJSONArray("places")?.let { a ->
+            (0 until a.length()).map { i -> a.getJSONObject(i).let { Place(it.getString("id"), it.getString("name")) } }
+        }.orEmpty()
+        return Contents(tasks, notes, settings, root.optString("exportedAt"), spaces, projects, places)
     }
 }

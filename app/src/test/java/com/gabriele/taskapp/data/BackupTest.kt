@@ -56,13 +56,14 @@ class BackupTest {
         val work = a.addSpace("Work", 5)
         a.updateSpace(work, Spaces[work].copy(prompt = "Clients first"))
         val clients = a.addProject(work, "Clients")
+        a.addPlace("Office")
         val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(0, 0, "Child", day = 0))!!
         val text = Backup.write(a)
         assertTrue(Backup.isBackup(text))
 
         a.eraseAll()
         val b = Backup.read(text)
-        a.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects)
+        a.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
         assertEquals("Lovelace", a.lastName)
         assertFalse(a.showKeyboardBar)
         val reopened = AppStore(db())
@@ -73,6 +74,7 @@ class BackupTest {
         assertFalse(reopened.showKeyboardBar)
         assertEquals("Clients first", Spaces[work].prompt)
         assertEquals(clients, reopened.project(clients.id))
+        assertEquals(demoPlaces().map { it.name } + "Office", reopened.placeNames)
         assertEquals(PROJECT_EXAMS, reopened.task(4)!!.projectId)
         assertEquals(PROJECT_THESIS, reopened.note(NOTE_THESIS)!!.projectId)
     }

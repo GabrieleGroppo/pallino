@@ -126,7 +126,7 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
             onClick = {
                 exporter.openFile { name, bytes ->
                     importFile(store, toaster, name, bytes) { backup ->
-                        store.replaceAll(backup.tasks, backup.notes, backup.settings, backup.spaces, backup.projects)
+                        store.replaceAll(backup.tasks, backup.notes, backup.settings, backup.spaces, backup.projects, backup.places)
                         toaster.show("Backup restored")
                     }
                 }

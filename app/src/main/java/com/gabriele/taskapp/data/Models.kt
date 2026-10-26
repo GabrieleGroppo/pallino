@@ -60,6 +60,15 @@ fun demoSpaces() = listOf(
  */
 val Spaces = mutableStateListOf<Space>().apply { addAll(defaultSpaces()) }
 
+/** A place the user goes often ("Home", "Main library"). Tasks name it with "at …". [id] is a UUID. */
+data class Place(val id: String, val name: String)
+
+fun demoPlaces() = listOf(
+    Place("9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c01", "Home"),
+    Place("9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c02", "Campus"),
+    Place("9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c03", "Main library"),
+)
+
 /** A project inside a space (no subprojects). Tasks and notes can belong to one. [id] is a UUID. */
 data class Project(val id: String, val space: Int, val name: String)
 
@@ -159,6 +168,8 @@ interface Persistence {
     fun saveSpaces(spaces: List<Space>)
     fun loadProjects(): List<Project>?
     fun saveProjects(projects: List<Project>)
+    fun loadPlaces(): List<Place>?
+    fun savePlaces(places: List<Place>)
 }
 
 // Fixed ids for the demo notes, so demo tasks can point at them.
@@ -226,6 +237,8 @@ class AppStore(private val persistence: Persistence? = null) {
     val tasks = mutableStateListOf<Task>()
     val notes = mutableStateListOf<Note>()
     val projects = mutableStateListOf<Project>()
+    /** Known locations, for "at …" in tasks. */
+    val places = mutableStateListOf<Place>()
 
     /** Meetings sent to the remote AI (simulated in the prototype); kept in memory only. */
     val meetingJobs = mutableStateListOf<MeetingJob>()
@@ -234,8 +247,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private var keyboardBarState by mutableStateOf(true)
     private var firstNameState by mutableStateOf("")
     private var lastNameState by mutableStateOf("")
-    private var showTaskTilesState by mutableStateOf(true)
-    private var showNoteTilesState by mutableStateOf(true)
+    private var showAddTilesState by mutableStateOf(true)
     private var cloudState by mutableStateOf(false)
     private var meetingTasksState by mutableStateOf(true)
     private var meetingMinutesState by mutableStateOf(true)
@@ -257,20 +269,12 @@ class AppStore(private val persistence: Persistence? = null) {
             persistence?.setSetting("keyboardBar", v.toString())
         }
 
-    /** The Date / Priority / Deadline… tiles under the task field on Add. */
-    var showTaskTiles: Boolean
-        get() = showTaskTilesState
+    /** The Preview and Project tiles under the text on Add. */
+    var showAddTiles: Boolean
+        get() = showAddTilesState
         set(v) {
-            showTaskTilesState = v
+            showAddTilesState = v
             persistence?.setSetting("taskTiles", v.toString())
-        }
-
-    /** The Preview / Project tiles under the note on Add. */
-    var showNoteTiles: Boolean
-        get() = showNoteTilesState
-        set(v) {
-            showNoteTilesState = v
-            persistence?.setSetting("noteTiles", v.toString())
         }
 
     var firstName: String
@@ -345,6 +349,9 @@ class AppStore(private val persistence: Persistence? = null) {
         val savedProjects = persistence?.loadProjects()
         projects.addAll(savedProjects ?: if (startedFromDemo) demoProjects() else emptyList())
         if (savedProjects == null) saveProjects()
+        val savedPlaces = persistence?.loadPlaces()
+        places.addAll(savedPlaces ?: if (startedFromDemo) demoPlaces() else emptyList())
+        if (savedPlaces == null) savePlaces()
         if (flattenSubtasks()) saveTasks()
         loadSettings()
         nextId = maxOf(100, (tasks.maxOfOrNull { it.id } ?: 0) + 1)
@@ -383,8 +390,7 @@ class AppStore(private val persistence: Persistence? = null) {
         keyboardBarState = get("keyboardBar") != "false"
         firstNameState = get("user_first").orEmpty()
         lastNameState = get("user_last").orEmpty()
-        showTaskTilesState = get("taskTiles") != "false"
-        showNoteTilesState = get("noteTiles") != "false"
+        showAddTilesState = get("taskTiles") != "false"
         // the beta is offline: the simulated cloud is off unless turned on
         cloudState = get("cloud") == "true"
         meetingTasksState = get("meetingTasks") != "false"
@@ -402,6 +408,8 @@ class AppStore(private val persistence: Persistence? = null) {
                 tasks.clear()
                 notes.clear()
                 projects.clear()
+                places.clear()
+                savePlaces()
                 meetingJobs.clear()
                 setSpaces(defaultSpaces())
                 saveTasks()
@@ -422,6 +430,8 @@ class AppStore(private val persistence: Persistence? = null) {
         tasks.clear()
         notes.clear()
         projects.clear()
+        places.clear()
+        savePlaces()
         meetingJobs.clear()
         setSpaces(defaultSpaces())
         saveTasks()
@@ -440,8 +450,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("keyboardBar", keyboardBarState.toString())
         put("user_first", firstNameState)
         put("user_last", lastNameState)
-        put("taskTiles", showTaskTilesState.toString())
-        put("noteTiles", showNoteTilesState.toString())
+        put("taskTiles", showAddTilesState.toString())
         put("cloud", cloudState.toString())
         put("meetingTasks", meetingTasksState.toString())
         put("meetingMinutes", meetingMinutesState.toString())
@@ -454,7 +463,11 @@ class AppStore(private val persistence: Persistence? = null) {
         settings: Map<String, String>,
         newSpaces: List<Space>? = null,
         newProjects: List<Project> = emptyList(),
+        newPlaces: List<Place> = emptyList(),
     ) {
+        places.clear()
+        places.addAll(newPlaces)
+        savePlaces()
         tasks.clear()
         tasks.addAll(newTasks)
         notes.clear()
@@ -496,6 +509,34 @@ class AppStore(private val persistence: Persistence? = null) {
     private fun saveNotes() = persistence?.saveNotes(notes.toList())
     private fun saveSpaces() = persistence?.saveSpaces(Spaces.toList())
     private fun saveProjects() = persistence?.saveProjects(projects.toList())
+    private fun savePlaces() = persistence?.savePlaces(places.toList())
+
+    // ---------------------------------------------------------------- known locations
+
+    val placeNames: List<String> get() = places.map { it.name }
+
+    /** Adds a known location; false if the name is empty or already there. */
+    fun addPlace(name: String): Boolean {
+        val n = name.trim()
+        if (n.isEmpty() || places.any { it.name.equals(n, true) }) return false
+        places.add(Place(UUID.randomUUID().toString(), n))
+        savePlaces()
+        return true
+    }
+
+    fun renamePlace(id: String, name: String) {
+        val i = places.indexOfFirst { it.id == id }
+        val n = name.trim()
+        if (i < 0 || n.isEmpty() || places.any { it.id != id && it.name.equals(n, true) }) return
+        places[i] = places[i].copy(name = n)
+        savePlaces()
+    }
+
+    /** Forgets a known location; tasks keep the place name they were saved with. */
+    fun deletePlace(id: String) {
+        places.removeAll { it.id == id }
+        savePlaces()
+    }
 
     /** Loads the sample data (spaces and projects too), replacing what is there. */
     fun resetDemo() {
@@ -505,6 +546,9 @@ class AppStore(private val persistence: Persistence? = null) {
         notes.addAll(demoNotes())
         projects.clear()
         projects.addAll(demoProjects())
+        places.clear()
+        places.addAll(demoPlaces())
+        savePlaces()
         meetingJobs.clear()
         setSpaces(demoSpaces())
         if (spaceState !in Spaces.indices) space = 0

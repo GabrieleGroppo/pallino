@@ -43,8 +43,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,7 +50,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +77,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -102,6 +100,7 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.logic.projectTokenAtCursor
 import com.gabriele.taskapp.logic.projectSlug
 import com.gabriele.taskapp.logic.projectNameFrom
+import com.gabriele.taskapp.logic.placeAtCursor
 import com.gabriele.taskapp.logic.projectKey
 import com.gabriele.taskapp.data.Project
 import androidx.compose.ui.window.PopupProperties
@@ -145,7 +144,6 @@ private class Tile(
     val label: String,
     val icon: ImageVector,
     val set: Boolean,
-    val big: Boolean = false,
     val sub: String = "",
     /** When set, a tap opens this menu instead of running [onClick]. */
     val menu: List<MenuEntry>? = null,
@@ -158,8 +156,6 @@ private sealed class MenuEntry {
     class Item(val label: String, val icon: ImageVector? = null, val tint: Color? = null, val selected: Boolean = false, val action: () -> Unit) : MenuEntry()
     data object Divider : MenuEntry()
 }
-
-private val PrioColors = mapOf(1 to Color(0xFFC62A3D), 2 to Color(0xFFC25E00), 3 to Color(0xFF2F5FD0), 4 to Color(0xFF6B6B76))
 
 private class Coords {
     var area: LayoutCoordinates? = null
@@ -195,7 +191,6 @@ fun CaptureScreen(
     var taskFocused by remember { mutableStateOf(false) }
     var titleFocused by remember { mutableStateOf(false) }
     var bodyFocused by remember { mutableStateOf(false) }
-    var pickDate by remember { mutableStateOf(false) }
     val coords = remember { Coords() }
 
     val meeting = state.meeting && store.cloudConnected
@@ -209,7 +204,8 @@ fun CaptureScreen(
     val showKb = WindowInsets.isImeVisible && (taskFocused || titleFocused || bodyFocused) && !listening && !meeting
     val haptic = LocalHapticFeedback.current
 
-    val parse = remember(isNote, text, title, body) { TaskParse(if (isNote) "$title $body" else text) }
+    val placeNames = store.placeNames
+    val parse = remember(isNote, text, title, body, placeNames) { TaskParse(if (isNote) "$title $body" else text, placeNames) }
     val projectsHere = store.projectsIn(idx)
     // notes can also take a project from the tile; tasks keep it in the text (&project)
     val chosenProject = if (isNote) projectsHere.firstOrNull { it.id == state.projectId } else null
@@ -226,14 +222,6 @@ fun CaptureScreen(
         taskFocused = false
         titleFocused = false
         bodyFocused = false
-    }
-
-    fun appendToken(tok: String) {
-        val t = state.text.text
-        state.text = state.text.withText((if (t.isNotEmpty() && !t.last().isWhitespace()) "$t " else t) + tok)
-        if (!state.listening && (tok == "#" || tok == "@" || tok.endsWith(" "))) {
-            runCatching { taskFocus.requestFocus() }
-        }
     }
 
     fun setMode(note: Boolean) {
@@ -317,39 +305,8 @@ fun CaptureScreen(
         state.preview = !state.preview
     }
 
-    // ---------- context menus for Date and Priority ----------
     fun setText(t: String) {
         state.text = state.text.withText(t)
-    }
-    val dateWordNow = parse.dateWord?.lowercase()
-    val dateMenu = buildList {
-        add(MenuEntry.Header("Day"))
-        listOf("Today" to "today", "Tomorrow" to "tomorrow", "This weekend" to "sat", "Next week" to "next week").forEach { (label, word) ->
-            add(MenuEntry.Item(label, AppIcons.Cal, selected = dateWordNow == word || (word == "sat" && dateWordNow?.startsWith("sat") == true)) {
-                setText(parse.withDate(word))
-            })
-        }
-        add(MenuEntry.Item("Pick a date…", AppIcons.CalSmall) { pickDate = true })
-        add(MenuEntry.Divider)
-        add(MenuEntry.Header("Time"))
-        listOf("Morning · 9:00" to "9am", "Afternoon · 14:00" to "2pm", "Evening · 19:00" to "7pm").forEach { (label, t) ->
-            add(MenuEntry.Item(label, AppIcons.Clock, selected = parse.time?.replace(" ", "") == t) { setText(parse.withTime(t)) })
-        }
-        if (parse.dateSet) {
-            add(MenuEntry.Divider)
-            add(MenuEntry.Item("No date", AppIcons.Close) { setText(parse.withoutDate()) })
-        }
-    }
-    val prioMenu = buildList {
-        (1..4).forEach { p ->
-            add(MenuEntry.Item(prioLabel(p), AppIcons.FlagFilled, PrioColors[p], selected = parse.prio == p) {
-                setText(parse.withPrio(p))
-            })
-        }
-        if (parse.prio != null) {
-            add(MenuEntry.Divider)
-            add(MenuEntry.Item("No priority", AppIcons.Close) { setText(parse.withPrio(null)) })
-        }
     }
 
     // ---------- project: &word in the text, or (notes) picked from the tile ----------
@@ -381,6 +338,20 @@ fun CaptureScreen(
     }
     val typingProject = activeField?.let { projectTokenAtCursor(it.text, it.selection.end) }
     val projectSuggestions = typingProject?.let { part -> projectsHere.filter { projectKey(it.name).startsWith(projectKey(part)) } }.orEmpty()
+    // "at …" being typed in a task: the known locations it could be
+    val typingPlace = if (isNote || typingProject != null) null else activeField?.let { placeAtCursor(it.text, it.selection.end) }
+    // right after "at " every known location fits; then the ones starting with what is typed
+    val placeSuggestions = typingPlace?.let { part ->
+        placeNames.filter { it.startsWith(part.trimStart(), ignoreCase = true) && !it.equals(part.trim(), true) }
+    }.orEmpty()
+    fun completePlace(name: String) {
+        val f = activeField ?: return
+        val part = typingPlace ?: return
+        val cut = f.selection.end
+        val before = f.text.substring(0, cut).dropLast(part.length) + name + " "
+        val after = f.text.substring(cut).trimStart()
+        state.text = TextFieldValue(before + after, TextRange(before.length))
+    }
     fun completeProject(name: String) {
         val f = activeField ?: return
         val part = typingProject ?: return
@@ -395,55 +366,30 @@ fun CaptureScreen(
         }
     }
 
-    // ---------- tiles ----------
+    // ---------- tiles: only Preview and Project; everything else is typed (tomorrow 5pm, !!!, #tag, &project) ----------
     val noop = {}
-    // only when the space has projects
+    // Project only when the space has projects, or one is being written
     val projectTile = if (projectsHere.isEmpty() && projectLabel == null) null else
-        Tile("Project", AppIcons.Folder, projectLabel != null, big = true, sub = projectLabel ?: "None", menu = projectMenu, onClick = noop)
-    val previewTile = Tile("Preview", AppIcons.Eye, state.preview, big = true, sub = if (state.preview) "On" else "Off") { togglePreview() }
-    val tiles: List<Tile> = when {
-        meeting -> listOf(
-            Tile("Tasks", AppIcons.TaskCircle, store.meetingTasks, big = true, sub = if (store.meetingTasks) "Automatic" else "Off") {
+        Tile("Project", AppIcons.Folder, projectLabel != null, sub = projectLabel ?: "None", menu = projectMenu, onClick = noop)
+    val previewTile = Tile("Preview", AppIcons.Eye, state.preview, sub = if (state.preview) "On" else "Off") { togglePreview() }
+    val tiles: List<Tile> = if (meeting) {
+        listOf(
+            Tile("Tasks", AppIcons.TaskCircle, store.meetingTasks, sub = if (store.meetingTasks) "Automatic" else "Off") {
                 store.meetingTasks = !store.meetingTasks
             },
-            Tile("Minutes", AppIcons.NoteDoc, store.meetingMinutes, big = true, sub = if (store.meetingMinutes) "Automatic" else "Off") {
+            Tile("Minutes", AppIcons.NoteDoc, store.meetingMinutes, sub = if (store.meetingMinutes) "Automatic" else "Off") {
                 store.meetingMinutes = !store.meetingMinutes
             },
         )
-        // Notes: Markdown is typed directly, so the controls are the Preview switch and the project.
-        isNote -> listOfNotNull(previewTile, projectTile)
-        else -> listOf(
-            Tile("Date", AppIcons.Cal, parse.dateSet, big = true, sub = if (parse.dateSet) parse.dateVal else "No date", menu = dateMenu, onClick = noop),
-            Tile("Priority", AppIcons.Flag, parse.prio != null, big = true, sub = if (parse.prio != null) parse.prioVal else "None", menu = prioMenu, onClick = noop),
-            Tile(if (parse.deadlineWord != null) "Deadline: ${parse.deadlineVal}" else "Deadline", AppIcons.Alarm, parse.deadlineWord != null,
-                onClick = if (parse.deadlineWord != null) noop else ({ appendToken("by friday") })),
-            Tile(if (parse.tags.isNotEmpty()) "Tags: ${parse.tagVal}" else "Tags", AppIcons.Tag, parse.tags.isNotEmpty(),
-                onClick = if (parse.tags.isNotEmpty()) noop else ({ appendToken("#") })),
-            Tile(if (parse.who != null) "Assigned to ${parse.whoVal}" else "Assign", AppIcons.User, parse.who != null,
-                onClick = if (parse.who != null) noop else ({ appendToken("@") })),
-            Tile(if (parse.location != null) "Location: ${parse.locVal}" else "Location", AppIcons.Place, parse.location != null,
-                onClick = if (parse.location != null) noop else ({ appendToken("at ") })),
-        ) + listOfNotNull(projectTile, previewTile)
+    } else {
+        listOfNotNull(previewTile, projectTile)
     }
 
-    // Variant A: one scrollable row above the keyboard (set items first for tasks).
-    val projectPill = projectTile?.let { Tile(projectLabel ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) }
-    val previewPill = Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() }
-    val pills: List<Tile> = if (isNote) {
-        listOfNotNull(previewPill, projectPill)
-    } else if (meeting) {
-        emptyList()
-    } else {
-        val raw = listOf(
-            Tile(if (parse.dateSet) parse.dateVal else "Date", AppIcons.Cal, parse.dateSet, menu = dateMenu, onClick = noop),
-            Tile(if (parse.prio != null) parse.prioVal else "Priority", AppIcons.Flag, parse.prio != null, menu = prioMenu, onClick = noop),
-            Tile(if (parse.deadlineWord != null) "By ${parse.deadlineVal}" else "Deadline", AppIcons.Alarm, parse.deadlineWord != null, onClick = tiles[2].onClick),
-            Tile(if (parse.tags.isNotEmpty()) parse.tagVal else "Tags", AppIcons.Tag, parse.tags.isNotEmpty(), onClick = tiles[3].onClick),
-            Tile(if (parse.who != null) parse.whoVal else "Assign", AppIcons.User, parse.who != null, onClick = tiles[4].onClick),
-            Tile(if (parse.location != null) parse.locVal else "Location", AppIcons.Place, parse.location != null, onClick = tiles[5].onClick),
-        ) + listOfNotNull(projectPill, previewPill)
-        raw.filter { it.set } + raw.filter { !it.set }
-    }
+    // the same two in the row above the keyboard
+    val pills: List<Tile> = if (meeting) emptyList() else listOfNotNull(
+        Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() },
+        projectTile?.let { Tile(projectLabel ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) },
+    )
 
     // ---------- feedback row ----------
     val taskPreview = !isNote && state.preview
@@ -801,8 +747,8 @@ fun CaptureScreen(
                     .background(Color.White),
             ) {
                 // the quick options for tasks can be turned off in Profile
-                // the tiles can be turned off in Profile, separately for tasks and notes
-                if (meeting || if (isNote) store.showNoteTiles else store.showTaskTiles) {
+                // Preview and Project can be turned off in Profile
+                if (meeting || store.showAddTiles) {
                     Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
                         TileGrid(tiles, cur, onColor = false)
                     }
@@ -848,6 +794,27 @@ fun CaptureScreen(
                     Text("Type a name: a new project is made when you save", color = Ink.Faint, fontSize = 13.sp)
                 }
             }
+        } else if (placeSuggestions.isNotEmpty()) {
+            // writing "at …": the known locations that match
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .background(Color.White, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("Place", color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                placeSuggestions.forEach { p ->
+                    Pill(onClick = { completePlace(p) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
+                        modifier = Modifier.semantics { contentDescription = "Place $p" }) {
+                        Icon(AppIcons.Place, null, tint = cur.dark, modifier = Modifier.size(18.dp))
+                        Text(p, color = cur.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                }
+            }
         } else if (store.showKeyboardBar) {
             Row(
                 Modifier
@@ -871,25 +838,6 @@ fun CaptureScreen(
                     }
                 }
             }
-        }
-    }
-
-    if (pickDate) {
-        val picker = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())
-        DatePickerDialog(
-            onDismissRequest = { pickDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickDate = false
-                    picker.selectedDateMillis?.let { ms ->
-                        val d = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                        setText(parse.withDate("${d.dayOfMonth}/${d.monthValue}"))
-                    }
-                }) { Text("Set date") }
-            },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } },
-        ) {
-            DatePicker(state = picker)
         }
     }
 }
@@ -940,7 +888,13 @@ private fun SpaceDots(count: Int, current: Int, names: List<String>, onPick: (In
                     }
                 }
             }
-            .semantics { contentDescription = "Space: ${names.getOrNull(current)}, ${current + 1} of $count. Tap or slide to change." },
+            .semantics {
+                contentDescription = "Space: ${names.getOrNull(current)}, ${current + 1} of $count. Tap or slide to change."
+                onClick(label = "Next space") {
+                    latestPick((latestCurrent + 1) % count)
+                    true
+                }
+            },
         verticalArrangement = Arrangement.spacedBy(gap),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1036,19 +990,14 @@ private fun TaskPreview(task: Task, project: String?, modifier: Modifier, onEdit
     }
 }
 
-/** Quick-settings style tiles: big ones two per row on top, small ones below. */
+/** The tiles under the text, two per row. */
 @Composable
 private fun TileGrid(tiles: List<Tile>, cur: Space, onColor: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val bigs = tiles.filter { it.big }
-        val smalls = tiles.filter { !it.big }
-        bigs.chunked(2).forEach { row ->
+        tiles.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { BigTile(it, cur, onColor, Modifier.weight(1f)) }
             }
-        }
-        if (smalls.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            smalls.forEach { SmallTile(it, cur, onColor, Modifier.weight(1f)) }
         }
     }
 }
@@ -1101,25 +1050,6 @@ private fun BigTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) =
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-@Composable
-private fun SmallTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) = WithMenu(t, modifier) { tap ->
-    val (bg, fg) = tileColors(t.set, cur, onColor)
-    val shape = RoundedCornerShape(if (onColor) 16.dp else 18.dp)
-    val tileBg by animateColorAsState(bg, label = "tile")
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(if (onColor) 44.dp else 52.dp)
-            .clip(shape)
-            .background(tileBg)
-            .clickable(role = Role.Button, onClick = tap)
-            .semantics { contentDescription = t.label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(t.icon, null, tint = fg, modifier = Modifier.size(20.dp))
     }
 }
 

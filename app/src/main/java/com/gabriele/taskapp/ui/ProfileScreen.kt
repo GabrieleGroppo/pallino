@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Icon
@@ -55,6 +56,7 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Backup
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Palettes
+import com.gabriele.taskapp.data.Place
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.logic.notesZip
 import java.time.LocalDate
@@ -169,16 +171,19 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             }
 
             Spacer(Modifier.height(8.dp))
+            Section("Known locations")
+            KnownLocations(store, toaster)
+
+            Spacer(Modifier.height(8.dp))
             Section("Quick toggles on Add")
             SettingSwitch(
-                "Under the task",
-                "Date, Priority, Project, Preview, Deadline, Tags… Typing still works when off: tomorrow 5pm, !!!, #tag, &project.",
-                store.showTaskTiles,
-            ) { store.showTaskTiles = it }
-            SettingSwitch("Under the note", "Preview and Project.", store.showNoteTiles) { store.showNoteTiles = it }
+                "Under the text",
+                "Preview and Project, for tasks and notes. Everything else is typed: tomorrow 5pm, !!!, #tag, &project.",
+                store.showAddTiles,
+            ) { store.showAddTiles = it }
             SettingSwitch(
                 "Above the keyboard",
-                "The same toggles in one row while you type. Project suggestions for & show up anyway.",
+                "Preview and Project in one row while you type. Suggestions for & show up anyway.",
                 store.showKeyboardBar,
             ) { store.showKeyboardBar = it }
 
@@ -206,7 +211,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) replaces everything; notes (.md or .zip) are added to ${Spaces[store.space].name}") {
                 exporter.openFile { name, bytes -> importFile(store, toaster, name, bytes) { pendingBackup = it } }
             }
-            ActionRow(AppIcons.Trash, "Erase all data", "Deletes tasks, notes and preferences from this phone", danger = true) {
+            ActionRow(AppIcons.Trash, "Erase all data", "Deletes everything on this phone: tasks, notes, spaces, projects, places and preferences", danger = true) {
                 confirmErase = true
             }
 
@@ -237,7 +242,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 }
             }
             Text(
-                "Pallino · beta 0.12 · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
+                "Pallino · beta 0.13 · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
@@ -264,7 +269,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
         AlertDialog(
             onDismissRequest = { confirmErase = false },
             title = { Text("Erase all data?") },
-            text = { Text("Every task, note and preference on this phone is deleted. Export a backup first if you want to keep them.") },
+            text = { Text("Every task, note, space, project, place and preference on this phone is deleted. Export a backup first if you want to keep them.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmErase = false
@@ -288,13 +293,91 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             confirmButton = {
                 TextButton(onClick = {
                     pendingBackup = null
-                    store.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects)
+                    store.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
                     first = store.firstName
                     last = store.lastName
                     toaster.show("Backup restored")
                 }) { Text("Restore") }
             },
             dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+/**
+ * Places the user goes often. "at Main library" in a task is then recognised as a whole, and the task editor
+ * offers them as choices.
+ */
+@Composable
+private fun KnownLocations(store: AppStore, toaster: Toaster) {
+    var newPlace by remember { mutableStateOf("") }
+    var renaming by remember { mutableStateOf<Place?>(null) }
+    fun add() {
+        val n = newPlace.trim()
+        if (n.isEmpty()) return
+        if (store.addPlace(n)) newPlace = "" else toaster.show("“$n” is already there")
+    }
+    Text(
+        "Write “at ${store.places.firstOrNull()?.name ?: "Main library"}” in a task and Pallino knows the place, even with more than one word.",
+        color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp),
+    )
+    store.places.forEach { p ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Ink.Chip)
+                .clickable(onClickLabel = "Rename ${p.name}") { renaming = p }
+                .padding(start = 14.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(AppIcons.Place, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
+            Text(p.name, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            RoundIconButton(AppIcons.Trash, "Remove ${p.name}", { store.deletePlace(p.id) }, background = Color.Transparent, tint = Ink.Muted)
+        }
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
+            .padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(AppIcons.Plus, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
+        BasicTextField(
+            value = newPlace,
+            onValueChange = { newPlace = it },
+            singleLine = true,
+            textStyle = TextStyle(color = Ink.Text, fontSize = 16.sp),
+            cursorBrush = SolidColor(Ink.Text),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { add() }),
+            modifier = Modifier.weight(1f).padding(vertical = 16.dp).semantics { contentDescription = "New known location" },
+            decorationBox = { inner ->
+                Box {
+                    if (newPlace.isEmpty()) Text("Add a place", color = Ink.Faint, fontSize = 16.sp)
+                    inner()
+                }
+            },
+        )
+        if (newPlace.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add place", { add() }, size = 40.dp, iconSize = 18.dp, background = Ink.Neutral)
+    }
+    renaming?.let { p ->
+        var text by remember(p.id) { mutableStateOf(p.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename place") },
+            text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.renamePlace(p.id, text)
+                    renaming = null
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
         )
     }
 }

@@ -25,7 +25,7 @@ fun stripLinkMarkers(body: String): String = body.split('\n').joinToString("\n")
  * a date or a priority ("Call Luca tomorrow", "- book the room !!"). Runs on the phone with the task
  * language; the remote AI can do a smarter job later behind the same button.
  */
-fun extractTasks(note: Note, existing: List<Task>): List<Task> {
+fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList()): List<Task> {
     val known = existing.filter { it.noteId == note.id }.map { it.title.lowercase() }.toSet()
     return note.body.split('\n').mapNotNull { line ->
         val todo = todoRe.matchEntire(line)
@@ -36,11 +36,11 @@ fun extractTasks(note: Note, existing: List<Task>): List<Task> {
                 val content = bulletRe.matchEntire(line)?.groupValues?.get(1)
                     ?: numberedRe.matchEntire(line)?.groupValues?.get(2)
                     ?: line
-                val p = TaskParse(content)
+                val p = TaskParse(content, places)
                 if (p.dateSet || p.prio != null || p.deadlineWord != null) content else null
             }
         }
-        text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it).toTask(note.space).copy(noteId = note.id) }
+        text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places).toTask(note.space).copy(noteId = note.id) }
     }.filter { it.title.lowercase() !in known }.distinctBy { it.title.lowercase() }
 }
 
@@ -74,7 +74,7 @@ private val tagOnlyLineRe = Regex("^\\s*($TAG\\s*)+$")
 fun noteTags(text: String): List<String> =
     tagRe.findAll(text).map { it.value.drop(1) }.distinctBy { it.lowercase() }.toList()
 
-private val projectRe = Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)")
+private val projectRe = Regex(TaskParse.PROJECT_RE)
 
 /** The first &project written in a note ("&thesis"), as typed. */
 fun noteProjectToken(text: String): String? = projectRe.find(text)?.groupValues?.get(1)

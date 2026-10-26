@@ -113,6 +113,7 @@ class MemoryPersistence(
     var notes: List<Note>? = null,
     var spaces: List<Space>? = null,
     var projects: List<Project>? = null,
+    var places: List<Place>? = null,
 ) : Persistence {
     private val settings = mutableMapOf<String, String>()
     override fun loadTasks() = tasks
@@ -127,4 +128,6 @@ class MemoryPersistence(
     override fun saveSpaces(spaces: List<Space>) { this.spaces = spaces }
     override fun loadProjects() = projects
     override fun saveProjects(projects: List<Project>) { this.projects = projects }
+    override fun loadPlaces() = places
+    override fun savePlaces(places: List<Place>) { this.places = places }
 }

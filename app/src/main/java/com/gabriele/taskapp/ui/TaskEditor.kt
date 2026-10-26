@@ -70,7 +70,7 @@ import java.time.ZoneOffset
 /** Full-screen form to change every field of a task; nothing is saved until "Save". */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun TaskEditor(task: Task, projects: List<Project>, onSave: (Task) -> Unit, onCancel: () -> Unit) {
+fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave: (Task) -> Unit, onCancel: () -> Unit) {
     var title by remember { mutableStateOf(task.title) }
     var desc by remember { mutableStateOf(task.desc) }
     var space by remember { mutableIntStateOf(task.space) }
@@ -209,6 +209,14 @@ fun TaskEditor(task: Task, projects: List<Project>, onSave: (Task) -> Unit, onCa
                 colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             )
+            if (places.isNotEmpty()) {
+                Field("Known locations") {
+                    places.forEach { p ->
+                        val on = location.trim().equals(p, true)
+                        Choice(p, on, c.main, icon = AppIcons.Place) { location = if (on) "" else p }
+                    }
+                }
+            }
         }
     }
 

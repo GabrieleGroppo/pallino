@@ -1,6 +1,6 @@
 # Pallino: verso la prima beta offline
 
-Stato alla versione **0.12-beta**. La beta è *offline*: niente account, niente server, niente permesso di
+Stato alla versione **0.13-beta**. La beta è *offline*: niente account, niente server, niente permesso di
 rete. Tutto sta nel database SQLite del telefono, e si esporta o importa a mano.
 
 Questo documento elenca cosa manca, in ordine di priorità. Va ricontrollato a mano sul telefono:
@@ -10,16 +10,18 @@ menu vanno provati sul dispositivo.
 ## Cosa c'è già
 
 - **Add**: linguaggio naturale (`tomorrow 5pm`, `by fri`, `!!!`, `#tag`, `&progetto`, `@nome`, `at luogo`),
-  suggerimenti inline per i progetti, Preview di task e note, quick toggles disattivabili, spazi con
-  swipe o pallini (con vibrazione).
+  suggerimenti inline per progetti (`&`) e luoghi noti (`at `), solo due tile (Preview e Project,
+  disattivabili), spazi con swipe o pallini (con vibrazione).
+- **Known locations** nel Profilo: luoghi anche di più parole ("Main library") riconosciuti dopo `at`,
+  proposti nell'editor della task, inclusi nel backup.
 - **Task**: modifica completa, subtask a due livelli per associazione, collegamento a una nota, progetto.
 - **Note**: Markdown con preview, `#tag` e `&progetto` che si spostano sotto la nota, note simili e unione,
   estrazione di task, export `.md` / `.zip`.
 - **Spazi**: creazione, colore, prompt, progetti, eliminazione (con spostamento o cancellazione del contenuto).
 - **Focus**: classifica a regole (priorità, date, scadenze, prompt dello spazio) e Review today.
 - **Dati**: backup `.json` completo, import di backup / `.md` / `.zip`, Erase all data, preferenze nel DB,
-  migrazioni del database testate da v2 a v5.
-- **Test**: 40 test JVM/Robolectric (parser, database, backup, spazi, subtask); CI su GitHub che fa build e test.
+  migrazioni del database testate da v2 a v6.
+- **Test**: 42 test JVM/Robolectric (parser, database, backup, spazi, subtask); CI su GitHub che fa build e test.
 
 ## Da fare prima della beta (bloccanti)
 
@@ -56,9 +58,42 @@ menu vanno provati sul dispositivo.
 - UUID per le task, `updatedAt`/`deletedAt`, outbox: le basi per la sync.
 - Export giornaliero su Google Drive.
 
-## Checklist manuale sul telefono (0.12)
+## Giro di controllo (0.13)
 
-- [ ] Add, task: scrivere, aprire Date e Priority **dalla riga sopra la tastiera**: la tastiera resta su, il menu non salta.
+Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 avvisi), test.
+
+**Corretto in questo giro**
+
+- Un `&amp;` (o un'altra entità HTML) in un Markdown importato o incollato creava un progetto "Amp" e
+  spariva dal testo: ora `&parola;` non è un progetto.
+- Dopo `at ` non comparivano suggerimenti finché non si scriveva una lettera: ora compaiono subito tutti
+  i luoghi noti.
+- I pallini degli spazi non erano usabili con TalkBack: ora hanno l'azione "Next space".
+- "Erase all data" diceva di cancellare solo task, note e preferenze: cancella anche spazi, progetti e luoghi,
+  e ora lo dice.
+
+**Non risolto, con il motivo**
+
+| Cosa | Perché non ora |
+|------|----------------|
+| Microfono simulato | La scelta (riconoscimento vocale di Android o Whisper sul telefono) va fatta con l'integrazione dell'AI locale, che è il prossimo passo. |
+| Assegnatari fissi (Luca, Marta) | Serve una decisione di prodotto: toglierli in una beta per una persona, o renderli testo libero. Non la prendo io. |
+| Notifiche locali e a tutto schermo | Funzione grande (permessi, pianificazione, impostazioni): è nel backlog come blocco a sé. |
+| Solo inglese (interfaccia e parser) | Tocca tutti i testi: conviene farlo quando l'interfaccia è stabile, in un passaggio unico. |
+| `targetSdk 35` (lint *OldTargetApi*) | Google Play chiede un target recente per le nuove app; aggiornare a 36 richiede la piattaforma nuova e un giro di prove: da fare prima di pubblicare, non per l'APK di prova. |
+| Firma con la chiave di debug | Serve un keystore che resti solo tuo (fuori dal repo, nei secret della CI): lo devi creare tu. |
+| Ogni modifica riscrive tutta la tabella | Va bene per centinaia di elementi; le scritture per riga vanno fatte insieme alle basi della sync (`updatedAt`, outbox), altrimenti si rifà due volte. |
+| Niente annulla per unione di note ed eliminazioni | Serve un archivio (cestino) nel database: è un cambio di schema da fare una volta per note, spazi e task. |
+| "in the morning" diventa il luogo "Morning" | Senza luoghi noti il parser prende una parola dopo *at/in*. I luoghi noti riducono il problema; distinguere bene luoghi e frasi è un buon compito per l'AI locale. |
+| Luoghi legati al Wi-Fi | Servono i permessi di posizione e di stato Wi-Fi, e costa batteria: è fuori da una beta offline senza permessi. |
+| La ricerca non filtra per progetto o luogo | Piccolo, ma la ricerca andrà rifatta con l'AI locale (ricerca semantica): meglio non investire ora sulle regole. |
+| `android:allowBackup="true"` | Android copia i dati dell'app sul Google Drive dell'utente: è una scelta (utile, ma "offline" va spiegato). Da decidere. |
+| Spazi indicati per posizione, task con id numerici | Per un solo telefono va bene; per la sync servono UUID. Rimandato alla sync. |
+| Meeting in memoria | È in *Labs*, fuori dalla beta. |
+
+## Checklist manuale sul telefono (0.13)
+
+- [ ] Add, task: scrivere, aprire Project **dalla riga sopra la tastiera**: la tastiera resta su, il menu non salta.
 - [ ] Add: scrivere `&` → compaiono i progetti; scegliere uno; scrivere `&nuovo` e salvare → nasce il progetto.
 - [ ] Add, note: `&progetto` nel testo → la nota finisce nel progetto e la parola sparisce dal testo.
 - [ ] Pallini a destra: tap e trascinamento cambiano spazio con una vibrazione per cambio; lo swipe sullo sfondo non scatta insieme.
@@ -67,3 +102,5 @@ menu vanno provati sul dispositivo.
 - [ ] Eliminare una nota (conferma), uno spazio pieno spostando il contenuto, uno spazio pieno eliminando tutto.
 - [ ] Aggiornamento da 0.11 senza perdere dati; backup e ripristino.
 - [ ] `!!!` / `!!` / `!` riconosciuti, `Ciao!` no.
+- [ ] Add mostra solo Preview e Project; dal Profilo si spengono sotto il testo e sopra la tastiera.
+- [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

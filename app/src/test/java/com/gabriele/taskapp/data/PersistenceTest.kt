@@ -42,7 +42,7 @@ class PersistenceTest {
         a.lastName = "Lovelace"
         a.meetingMinutes = false
         a.cloudConnected = true
-        a.showNoteTiles = false
+        a.showAddTiles = false
 
         val b = AppStore(db()) // "reopen the app"
         assertEquals(a.tasks.toList(), b.tasks.toList())
@@ -61,8 +61,7 @@ class PersistenceTest {
         assertEquals("AL", b.initials)
         assertEquals(false, b.meetingMinutes)
         assertTrue(b.cloudConnected)
-        assertFalse(b.showNoteTiles)
-        assertTrue(b.showTaskTiles)
+        assertFalse(b.showAddTiles)
         // notes get UUIDs; tags move out of the text; to-dos stay text and make no tasks
         val g = b.notes.first { it.title == "Groceries" }
         assertEquals(groceries.id, g.id)
@@ -154,6 +153,8 @@ class PersistenceTest {
         assertTrue(Spaces.all { it.prompt.isEmpty() })
         assertTrue(s.projects.isEmpty())
         assertTrue(s.tasks.all { it.projectId == null })
+        // and v6: no known locations yet
+        assertTrue(s.places.isEmpty())
     }
 
     @Test
@@ -173,5 +174,16 @@ class PersistenceTest {
         assertEquals(launch.id, b.task(t.id)!!.projectId)
         assertEquals(launch.id, b.note(n.id)!!.projectId)
         assertEquals(PROJECT_DINNER, b.task(2)!!.projectId)
+    }
+
+    @Test
+    fun knownLocationsSurviveARestart() {
+        val a = AppStore(db())
+        assertEquals(demoPlaces().map { it.name }, a.placeNames)
+        assertTrue(a.addPlace("Gym"))
+        assertFalse(a.addPlace("gym")) // already there
+        a.renamePlace(a.places.first { it.name == "Home" }.id, "Home, Milan")
+        a.deletePlace(a.places.first { it.name == "Campus" }.id)
+        assertEquals(listOf("Home, Milan", "Main library", "Gym"), AppStore(db()).placeNames)
     }
 }

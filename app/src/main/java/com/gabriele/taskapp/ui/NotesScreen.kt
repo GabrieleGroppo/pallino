@@ -415,7 +415,7 @@ fun NoteDetailScreen(
                 Pill(
                     onClick = {
                         if (editing) finishEditing()
-                        candidates = store.note(noteId)?.let { extractTasks(it, store.tasks) }
+                        candidates = store.note(noteId)?.let { extractTasks(it, store.tasks, store.placeNames) }
                     },
                     background = OnColorFill,
                     height = 40.dp,

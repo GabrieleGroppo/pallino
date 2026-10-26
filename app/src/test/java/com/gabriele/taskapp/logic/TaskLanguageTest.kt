@@ -46,11 +46,27 @@ class TaskLanguageTest {
         // not inside words, and a lone & stays text
         assertNull(TaskParse("R&D budget").projectToken)
         assertNull(TaskParse("Tom & Jerry").projectToken)
+        assertNull(TaskParse("Fish &amp; chips").projectToken)
         assertEquals("Book the venue tomorrow &Thesis", p.withProject("Thesis"))
         assertEquals("cha", projectTokenAtCursor("Book &cha", 9))
         assertEquals("", projectTokenAtCursor("Book &", 6))
         assertNull(projectTokenAtCursor("Book &cha now", 13))
         assertEquals("Charity dinner", projectNameFrom("charity-dinner"))
+    }
+
+    @Test
+    fun knownLocationsCanHaveSpaces() {
+        val places = listOf("Main library", "Home")
+        val p = TaskParse("Return the books at the main library tomorrow", places)
+        assertEquals("Main library", p.locVal)
+        assertEquals("Return the books", p.toTask(0).title)
+        assertEquals("Main library", p.toTask(0).location)
+        // without the list, only one word is taken
+        assertEquals("Main", TaskParse("Return the books at the main library").locVal)
+        assertEquals("Home", TaskParse("Water plants at home", places).locVal)
+        assertEquals("li", placeAtCursor("Return the books at the li", 26))
+        assertNull(placeAtCursor("Return the books", 16))
+        assertEquals("", placeAtCursor("Meet at ", 8))
     }
 
     @Test

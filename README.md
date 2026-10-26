@@ -17,8 +17,6 @@ nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa 
 - Scrivendo `&` la barra sopra la tastiera suggerisce i progetti dello spazio (o "New …"); un `&nome`
   che non esiste ancora crea il progetto al salvataggio. Vale anche nelle note.
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
-- **Date** e **Priority** aprono un menu: Today / Tomorrow / This weekend / Next week /
-  Pick a date… (calendario), orari rapidi, `!!!`…`!`, e la rimozione. Il testo della task si aggiorna.
 - Task / Note si sceglie con i pulsanti in alto (niente più doppio tap).
 - Swipe verticale per cambiare spazio, oppure tap o trascinamento sui pallini a destra, con una
   vibrazione a ogni cambio.
@@ -27,8 +25,10 @@ nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa 
   `**grassetto**`, `_corsivo_`, `==evidenziato==`, e `#tag` ovunque nel testo (filtrabili in Notes). Con Invio su un elemento di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
   L'unico controllo è **Preview** (to-do spuntabili).
-- Quick toggles: tile sotto il campo e una riga sopra la tastiera. I menu aperti dalla riga non
-  chiudono la tastiera. Si possono spegnere dal Profilo (sotto la task, sotto la nota, sopra la tastiera).
+- Solo due tile, **Preview** e **Project**, sotto il testo e nella riga sopra la tastiera (il resto si
+  scrive). I menu aperti dalla riga non chiudono la tastiera. Si spengono dal Profilo.
+- Scrivendo `at ` la riga sopra la tastiera propone i **known locations** del Profilo; un luogo noto è
+  riconosciuto anche se ha più parole ("at the main library").
 
 **Riunione** (Labs, fuori dalla beta: richiede Pallino Cloud, simulato e spento di default): il telefono fa solo la trascrizione (Whisper, simulata);
 a fine riunione il testo va all'AI remota che, in modo asincrono, estrae task e verbale (il verbale
@@ -94,10 +94,10 @@ task di Focus per quello spazio. Focus alza le task che parlano di ciò che cont
 progetto) e abbassa quelle che possono aspettare, spiegando il motivo. Nel prototipo è un confronto di
 parole sul telefono (inglese e italiano); con Pallino Cloud il prompt andrà all'AI così com'è.
 
-**Add**: sotto il campo ci sono i tile Date, Priority, Project (se lo spazio ha progetti) e
-**Preview**, che mostra la task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto,
-tag, assegnatario, luogo; si tocca per tornare a scrivere), come il Preview delle note. Nel Profilo si
-possono spegnere i tile delle task e quelli delle note, separatamente.
+**Add**: sotto il campo ci sono solo **Project** (se lo spazio ha progetti) e **Preview**, che mostra la
+task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto, tag, assegnatario, luogo; si
+tocca per tornare a scrivere), come il Preview delle note. Nel Profilo si spengono sotto il testo e sopra
+la tastiera.
 
 **Progetti**: dentro uno spazio, senza sottoprogetti. Task e note ne hanno al più uno: si sceglie
 nell'editor della task, nella pagina della nota e su Add (tile *Project*, solo se lo spazio ha
@@ -109,7 +109,8 @@ L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
 nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristinare un backup.
 
 **Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
-spazio, interruttori per i quick toggles, **Labs** (Pallino Cloud simulato) e **Load sample data**.
+spazio, **Known locations** (luoghi riconosciuti dopo `at`), interruttori per i quick toggles, **Labs**
+(Pallino Cloud simulato) e **Load sample data**.
 Sezione **Data**:
 - *Export all notes*: zip di file Markdown;
 - *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;

@@ -432,6 +432,7 @@ fun TaskScreen(
         TaskEditor(
             task = t,
             projects = store.projects,
+            places = store.placeNames,
             onSave = {
                 store.updateTask(it)
                 editing = false

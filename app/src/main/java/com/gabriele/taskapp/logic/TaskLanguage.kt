@@ -11,7 +11,7 @@ import java.time.LocalDate
  * Priority is one to three exclamation marks on their own (!!! urgent, !! high, ! medium); &word is the
  * project, matched against the space's projects by [projectKey].
  */
-class TaskParse(private val src: String) {
+class TaskParse(private val src: String, places: List<String> = emptyList()) {
     private val low = src.lowercase()
 
     private val deadlineMatch = Regex("\\b(?:by|due|deadline)\\s+($DW|\\d{1,2}/\\d{1,2})\\b").find(low)
@@ -19,10 +19,17 @@ class TaskParse(private val src: String) {
     private val dateMatch = Regex("\\b($DW|\\d{1,2}/\\d{1,2})\\b").find(lowNoDeadline)
     private val timeMatch = Regex("\\b(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2})\\b").find(lowNoDeadline)
     private val prioMatch = Regex("(?<!\\S)(!{1,3})(?!\\S)").find(low)
-    private val projectMatch = Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)").find(src)
+    private val projectMatch = Regex(PROJECT_RE).find(src)
     private val tagMatches = Regex("#([\\w-]+)").findAll(src).toList()
     private val whoMatch = Regex("@(\\w+)").find(src)
-    private val locMatch = Regex(
+    // a known location wins, even with spaces ("at the main library"); otherwise one word after at/in
+    private val knownLoc = places.filter { it.isNotBlank() }.sortedByDescending { it.length }.takeIf { it.isNotEmpty() }?.let { names ->
+        Regex(
+            "\\b(?:at|in)\\s+(?:the\\s+)?(" + names.joinToString("|") { Regex.escape(it.trim()) } + ")(?![\\p{L}\\p{N}])",
+            RegexOption.IGNORE_CASE,
+        ).find(src)?.let { m -> m to names.first { it.trim().equals(m.groupValues[1], true) }.trim() }
+    }
+    private val locMatch = knownLoc?.first ?: Regex(
         "\\b(?:at|in)\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?([A-Za-z][\\w'-]*)",
         RegexOption.IGNORE_CASE,
     ).find(src)
@@ -48,7 +55,8 @@ class TaskParse(private val src: String) {
     val deadlineVal: String = deadlineWord?.cap() ?: ""
 
     val location: String? = locMatch?.groupValues?.get(1)
-    val locVal: String = location?.cap() ?: ""
+    /** A known location as it was saved ("Main library"), anything else capitalised. */
+    val locVal: String = knownLoc?.second ?: location?.cap() ?: ""
 
     /** Feedback chips shown under the field, in the design's order. */
     val chips: List<String> = buildList {
@@ -116,6 +124,9 @@ class TaskParse(private val src: String) {
     companion object {
         const val DW = "today|tonight|tomorrow|next week|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?"
         val PRIO_NAMES = mapOf(1 to "Urgent", 2 to "High", 3 to "Medium", 4 to "None")
+
+        /** "&project": not inside a word ("R&D"), and not an HTML entity ("&amp;") from pasted or imported text. */
+        const val PROJECT_RE = "(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)(?![\\p{L}\\p{N}_-]*;)"
     }
 }
 
@@ -133,6 +144,10 @@ fun projectSlug(name: String): String = name.trim().replace(Regex("\\s+"), "-")
 
 /** A project name from what was typed after &: "charity-dinner" → "Charity dinner". */
 fun projectNameFrom(token: String): String = token.replace('-', ' ').replace('_', ' ').trim().cap()
+
+/** A place being typed after "at" right before the cursor ("at the li" → "li"), or null. */
+fun placeAtCursor(text: String, cursor: Int): String? =
+    Regex("(?i)\\b(?:at|in)\\s+(?:the\\s+)?((?:[\\p{L}][\\p{L}\\p{N}' -]*)?)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
 /** An & word being typed right before the cursor: what follows & so far, or null. */
 fun projectTokenAtCursor(text: String, cursor: Int): String? =

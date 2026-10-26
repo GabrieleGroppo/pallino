@@ -13,7 +13,7 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 5), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 6), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -27,6 +27,11 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         createSpacesAndProjects(db)
+        createPlaces(db)
+    }
+
+    private fun createPlaces(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE places (id TEXT PRIMARY KEY, pos INTEGER NOT NULL, name TEXT NOT NULL)")
     }
 
     private fun createSpacesAndProjects(db: SQLiteDatabase) {
@@ -85,6 +90,10 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
             db.execSQL("ALTER TABLE tasks ADD COLUMN project_id TEXT")
             db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
             createSpacesAndProjects(db)
+        }
+        if (oldVersion < 6) {
+            // known locations
+            createPlaces(db)
         }
     }
 
@@ -180,6 +189,23 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("id", p.id)
                 put("pos", i)
                 put("space", p.space)
+                put("name", p.name)
+            }
+        })
+    }
+
+    override fun loadPlaces(): List<Place>? {
+        if (!saved("places")) return null
+        return readableDatabase.rawQuery("SELECT id, name FROM places ORDER BY pos", null).use { c ->
+            buildList { while (c.moveToNext()) add(Place(c.getString(0), c.getString(1))) }
+        }
+    }
+
+    override fun savePlaces(places: List<Place>) {
+        rewrite("places", "places", places.mapIndexed { i, p ->
+            ContentValues().apply {
+                put("id", p.id)
+                put("pos", i)
                 put("name", p.name)
             }
         })
