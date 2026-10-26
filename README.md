@@ -183,13 +183,25 @@ Quello che manca è in [docs/BACKLOG.md](docs/BACKLOG.md).
 Serve JDK 17+ e l'Android SDK (API 35).
 
 ```bash
-./gradlew testDebugUnitTest   # test: parser e database (Robolectric)
-./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest   # test: parser, database, promemoria (Robolectric)
+./gradlew assembleRelease     # APK: app/build/outputs/apk/release/app-release.apk
 ```
 
-Oppure, fai push del repository su GitHub: il workflow `.github/workflows/build-apk.yml`
-compila l'APK e lo pubblica come artifact `pallino-prototype-apk` della run.
+**Scaricare l'ultima versione**: a ogni push su `main` il workflow `.github/workflows/build-apk.yml` fa i test,
+compila l'APK e lo pubblica in una **Release** "build N" del repository (privato: la vede solo chi ha accesso).
+Dal telefono, da github.com loggato: *Releases → Latest* (`/releases/latest`) e si scarica
+`pallino-<versione>-build<N>.apk`. Si installa sopra la versione precedente e tiene i dati. Sugli altri branch
+l'APK è solo un artifact della run.
+
+**Firma**: tutti gli APK di release sono firmati con la stessa chiave, così ognuno aggiorna il precedente. La chiave
+non è nel repo: sul PC è in `~/.android/pallino-release.jks` con la password in
+`~/.android/pallino-release.properties` (Gradle la usa da sola per `assembleRelease`); su GitHub è nei secret
+`PALLINO_KEYSTORE_BASE64`, `PALLINO_KEYSTORE_PASSWORD`, `PALLINO_KEY_ALIAS`. **Va conservata** (copia dei due file in
+un posto sicuro): senza, nessun aggiornamento si potrà installare sopra l'app. Senza chiave la build di release
+usa quella di debug, e la pipeline su `main` si ferma invece di pubblicare.
+
+Le build di debug (Android Studio, `assembleDebug`) hanno la chiave di debug: non si installano sopra una
+release, e viceversa, senza disinstallare.
 
 ### Anteprime
 

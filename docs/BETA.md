@@ -31,7 +31,7 @@ menu vanno provati sul dispositivo.
 
 | # | Cosa | Perché | Note |
 |---|------|--------|------|
-| 1 | **Firma di release vera** | Oggi la release è firmata con la chiave di debug: chi installa la beta non potrà aggiornare a una build firmata bene senza disinstallare (e perdere i dati). | Creare un keystore, tenerlo fuori dal repo, usare i secret di GitHub nella CI. |
+| 1 | ~~**Firma di release vera**~~ | | **Fatto**: chiave di release fuori dal repo (`~/.android/pallino-release.jks`) e nei secret di GitHub; ogni push su `main` pubblica una Release privata con l'APK firmato. Chi aveva una build firmata con la chiave di debug deve disinstallarla una volta (prima *Export backup*, poi *Import*). |
 | 2 | **Voce reale o niente microfono** | Il microfono oggi inserisce una frase d'esempio: in una beta è un comportamento falso. | `SpeechRecognizer` di Android con `EXTRA_PREFER_OFFLINE` (sul Pixel funziona sul telefono), permesso `RECORD_AUDIO`. In alternativa nascondere il pulsante. |
 | 3 | **Assegnatari veri** | "Luca" e "Marta" sono persone d'esempio fisse nel codice (`People`); `@nome` salva solo l'iniziale. | In una beta per una persona sola: togliere l'assegnazione o renderla testo libero (`@Luca` → "Luca"). |
 | 4 | ~~**Notifiche locali** per orari e scadenze~~ | | **Fatto**: promemoria (`;` e all'ora della task) e riepilogo del mattino con le scadenze di oggi e domani. Restano nel backlog le notifiche a tutto schermo. |

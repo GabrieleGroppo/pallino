@@ -35,3 +35,9 @@ local.properties
 *.apk
 # the Gradle wrapper jar must stay in the repo
 !gradle/wrapper/gradle-wrapper.jar
+
+# signing keys never go in the repo (the release key lives in ~/.android and in GitHub secrets)
+*.jks
+*.keystore
+*keystore.properties
+pallino-release.properties

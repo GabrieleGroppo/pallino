@@ -1,7 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+/**
+ * The release key, kept out of the repo: in CI from the environment (GitHub secrets, see build-apk.yml), on this
+ * PC from ~/.android/pallino-release.properties. Without it, release builds are signed with the debug key.
+ */
+val releaseKey: Map<String, String>? = System.getenv("PALLINO_KEYSTORE")?.let { store ->
+    val password = System.getenv("PALLINO_KEYSTORE_PASSWORD").orEmpty()
+    mapOf("storeFile" to store, "storePassword" to password, "keyAlias" to (System.getenv("PALLINO_KEY_ALIAS") ?: "pallino"), "keyPassword" to password)
+} ?: File(System.getProperty("user.home"), ".android/pallino-release.properties").takeIf { it.isFile }?.let { f ->
+    val p = Properties().apply { f.inputStream().use { load(it) } }
+    p.stringPropertyNames().associateWith { p.getProperty(it) }
 }
 
 android {
@@ -13,14 +27,26 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 18
-        versionName = "0.14-beta"
+        // CI adds its build number (-PbuildNumber=…), so each published APK says which one it is
+        versionName = "0.14-beta" + (project.findProperty("buildNumber")?.let { " (build $it)" } ?: "")
+    }
+
+    signingConfigs {
+        if (releaseKey != null) {
+            create("release") {
+                storeFile = file(releaseKey.getValue("storeFile"))
+                storePassword = releaseKey.getValue("storePassword")
+                keyAlias = releaseKey.getValue("keyAlias")
+                keyPassword = releaseKey.getValue("keyPassword")
+            }
+        }
     }
 
     buildTypes {
-        // Prototype: the release build is signed with the debug key so the APK installs directly.
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            // the same key for every release APK, so each one installs over the one before
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
