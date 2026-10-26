@@ -53,7 +53,7 @@ Serve JDK 17+ e l'Android SDK (API 35).
 ```
 
 Oppure, fai push del repository su GitHub: il workflow `.github/workflows/build-apk.yml`
-compila l'APK e lo pubblica come artifact `taskapp-prototype-apk` della run.
+compila l'APK e lo pubblica come artifact `pallino-prototype-apk` della run.
 
 ### Anteprime
 
