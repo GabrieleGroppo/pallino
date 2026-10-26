@@ -66,6 +66,7 @@ import com.gabriele.taskapp.data.whenLabel
 import com.gabriele.taskapp.logic.TaskParse
 import com.gabriele.taskapp.logic.prioLabel
 import com.gabriele.taskapp.logic.prioMarks
+import com.gabriele.taskapp.logic.reminderLabel
 import com.gabriele.taskapp.logic.parseBlocks
 import com.gabriele.taskapp.logic.plainText
 import com.gabriele.taskapp.logic.rank
@@ -196,6 +197,7 @@ fun TaskScreen(
                 Detail(AppIcons.Cal, "When", dayLabel(day).let { d -> if (day > 1 || day < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
             }
             t.deadline?.let { Detail(AppIcons.Alarm, "Deadline", dateLabel(it)) }
+            if (t.reminders.isNotEmpty()) Detail(AppIcons.Bell, "Reminders", t.reminders.joinToString(" · ") { reminderLabel(it) })
             if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", prioLabel(t.prio))
             project?.let { Detail(AppIcons.Folder, "Project", it.name) }
             if (t.tags.isNotEmpty()) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })

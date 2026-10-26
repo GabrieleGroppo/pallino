@@ -159,6 +159,16 @@ class PersistenceTest {
         assertTrue(s.tasks.all { it.projectId == null })
         // and v6: no known locations yet
         assertTrue(s.places.isEmpty())
+        // and v8: no reminders yet
+        assertTrue(s.tasks.all { it.reminders.isEmpty() })
+    }
+
+    @Test
+    fun remindersSurviveARestart() {
+        val a = AppStore(db())
+        val at = java.time.LocalDateTime.now().plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)
+        val t = a.addTask(Task(0, 0, "Call the dentist", day = 1, time = "5:00 PM", reminders = listOf(Reminder.Before(30), Reminder.At(at))))
+        assertEquals(listOf(Reminder.Before(30), Reminder.At(at)), AppStore(db()).task(t.id)!!.reminders)
     }
 
     @Test

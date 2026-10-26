@@ -58,11 +58,14 @@ import com.gabriele.taskapp.data.People
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.Project
+import com.gabriele.taskapp.data.Reminder
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.logic.TaskParse
 import com.gabriele.taskapp.logic.prioLabel
 import com.gabriele.taskapp.logic.dayOffset
 import com.gabriele.taskapp.logic.formatTime
+import com.gabriele.taskapp.logic.MORNING
+import com.gabriele.taskapp.logic.reminderLabel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -82,8 +85,10 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
     var who by remember { mutableStateOf(task.who) }
     var tags by remember { mutableStateOf(task.tags.joinToString(" ") { "#$it" }) }
     var location by remember { mutableStateOf(task.location) }
-    // which picker dialog is open: "day", "deadline" or "time"
+    var reminders by remember { mutableStateOf(task.reminders) }
+    // which picker dialog is open: "day", "deadline", "time", or "remindDay" then "remindTime" for a reminder
     var picker by remember { mutableStateOf<String?>(null) }
+    var remindDate by remember { mutableStateOf(LocalDate.now()) }
     val c = Spaces[space]
 
     fun save() {
@@ -99,6 +104,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 who = who,
                 tags = Regex("[\\p{L}\\p{N}_-]+").findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList(),
                 location = location.trim(),
+                reminders = reminders,
                 // a task moved to another space can't keep a note or project from the old one
                 noteId = if (space == task.space) task.noteId else null,
                 projectId = projectId?.takeIf { id -> projects.any { it.id == id && it.space == space } },
@@ -189,6 +195,20 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 Choice(deadline?.let { "By " + dateLabel(it) } ?: "Pick a date…", deadline != null, c.main, icon = AppIcons.Alarm) { picker = "deadline" }
             }
 
+            Field("Reminders") {
+                // the usual ones switch on and off (counting back from the task needs a date); any other is shown
+                // chosen, and a tap takes it off
+                val usual = if (day == null) emptyList() else listOf(0, 10, 60, 24 * 60).map { Reminder.Before(it) }
+                usual.forEach { r ->
+                    val on = r in reminders
+                    Choice(reminderLabel(r), on, c.main, icon = AppIcons.Bell) { reminders = if (on) reminders - r else reminders + r }
+                }
+                reminders.filter { it !in usual }.forEach { r ->
+                    Choice(reminderLabel(r), true, c.main, icon = AppIcons.Bell) { reminders = reminders - r }
+                }
+                Choice("Pick a moment…", false, c.main, icon = AppIcons.CalSmall) { picker = "remindDay" }
+            }
+
             Field("Priority") {
                 (1..4).forEach { p ->
                     Choice(if (p == 4) "None" else prioLabel(p), prio == p, c.main, icon = if (p < 4) AppIcons.FlagFilled else null) { prio = p }
@@ -244,6 +264,38 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
             ) {
                 DatePicker(state = state)
             }
+        }
+        "remindDay" -> {
+            val state = rememberDatePickerState(
+                initialSelectedDateMillis = LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            )
+            DatePickerDialog(
+                onDismissRequest = { picker = null },
+                confirmButton = {
+                    TextButton(onClick = {
+                        state.selectedDateMillis?.let { ms -> remindDate = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate() }
+                        picker = "remindTime"
+                    }) { Text("Next") }
+                },
+                dismissButton = { TextButton(onClick = { picker = null }) { Text("Cancel") } },
+            ) {
+                DatePicker(state = state)
+            }
+        }
+        "remindTime" -> {
+            val state = rememberTimePickerState(initialHour = MORNING.hour, initialMinute = MORNING.minute)
+            AlertDialog(
+                onDismissRequest = { picker = null },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val r = Reminder.At(remindDate.atTime(state.hour, state.minute))
+                        if (r !in reminders) reminders = reminders + r
+                        picker = null
+                    }) { Text("Set") }
+                },
+                dismissButton = { TextButton(onClick = { picker = null }) { Text("Cancel") } },
+                text = { TimePicker(state = state) },
+            )
         }
         "time" -> {
             // the picker opens on the time already set, 9:00 when there is none

@@ -192,6 +192,8 @@ data class Task(
     val parentId: Int? = null,
     /** The project in its space, if any. */
     val projectId: String? = null,
+    /** Reminders set for this task (";…" when it was written); the one at its time comes from the settings. */
+    val reminders: List<Reminder> = emptyList(),
 )
 
 /** A task and its subtasks; subtasks can't have their own. */

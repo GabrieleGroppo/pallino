@@ -29,6 +29,12 @@ nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa 
   scrive). I menu aperti dalla riga non chiudono la tastiera. Si spengono dal Profilo.
 - Scrivendo `at ` la riga sopra la tastiera propone i **known locations** del Profilo; un luogo noto è
   riconosciuto anche se ha più parole ("at the main library").
+- **Promemoria** con `;` (uno solo, senza chiusura): `;tomorrow morning` (domani alle 9), `;fri 18:00`, `;evening`,
+  `;10am`, oppure quanto prima della task: `;30m`, `;1h`, `;1d`. Giorno e ora del promemoria non diventano quelli della
+  task (`Renew passport by fri ;thu evening`). Mattina 9:00, pomeriggio 15:00, sera 19:00, notte 21:00; un giorno da
+  solo vuol dire la mattina, un'ora già passata oggi vuol dire domani. Scrivendo `;` la riga sopra la tastiera propone
+  "10 min before", "1 h before", "1 day before" (se la task ha una data), "This evening", "Tomorrow morning/evening".
+  Un promemoria relativo segue la task se la sposti; uno a un momento preciso resta lì.
 
 **Riunione** (Labs, fuori dalla beta: richiede Pallino Cloud, simulato e spento di default): il telefono fa solo la trascrizione (Whisper, simulata);
 a fine riunione il testo va all'AI remota che, in modo asincrono, estrae task e verbale (il verbale
@@ -63,7 +69,8 @@ embedding). *Open* la apre, *Merge* chiede quale tenere, mostra l'anteprima e un
 presenti non si ripetono, i tag si sommano, le task della nota assorbita passano a quella tenuta.
 
 **Modifica delle task**: dalla pagina della task, *Edit* apre il modulo con titolo, descrizione,
-spazio, data, ora, scadenza, priorità, assegnatario, tag e luogo.
+spazio, data, ora, scadenza, promemoria (all'ora della task, 10 min, 1 h o 1 giorno prima, o un momento scelto),
+priorità, assegnatario, tag e luogo.
 
 **Tag delle note**: `#tag` scritti nel testo vengono spostati, al salvataggio, nella sezione *Tags*
 sotto la nota.

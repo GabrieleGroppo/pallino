@@ -13,10 +13,11 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 7), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 8), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         createTasks(db, "tasks")
+        db.execSQL("ALTER TABLE tasks ADD COLUMN reminders TEXT NOT NULL DEFAULT ''")
         createNotes(db, "notes")
         db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
@@ -108,6 +109,10 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
             db.execSQL("DROP TABLE tasks")
             db.execSQL("ALTER TABLE tasks_v7 RENAME TO tasks")
         }
+        if (oldVersion < 8) {
+            // reminders ("at 2026-10-27T09:00", "before 30", comma separated)
+            db.execSQL("ALTER TABLE tasks ADD COLUMN reminders TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     private fun today() = LocalDate.now().toEpochDay()
@@ -143,6 +148,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             noteId = if (c.isNull(noteCol)) null else c.getString(noteCol),
                             parentId = if (c.isNull(parentCol)) null else c.getInt(parentCol),
                             projectId = if (c.isNull(projectCol)) null else c.getString(projectCol),
+                            reminders = decodeReminders(c.getString(c.getColumnIndexOrThrow("reminders"))),
                         ),
                     )
                 }
@@ -245,6 +251,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 if (t.noteId != null) put("note_id", t.noteId) else putNull("note_id")
                 if (t.parentId != null) put("parent_id", t.parentId) else putNull("parent_id")
                 if (t.projectId != null) put("project_id", t.projectId) else putNull("project_id")
+                put("reminders", encodeReminders(t.reminders))
             }
         })
     }

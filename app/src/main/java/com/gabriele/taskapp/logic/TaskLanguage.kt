@@ -1,21 +1,26 @@
 package com.gabriele.taskapp.logic
 
+import com.gabriele.taskapp.data.Reminder
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /**
  * Natural-language pick-up for the task field:
  * "Call the notary tomorrow at 5pm by friday !!! #docs @luca &paperwork at the office".
  * Priority is one to three exclamation marks on their own (!!! urgent, !! high, ! medium); &word is the
- * project, matched against the space's projects by [projectKey].
+ * project, matched against the space's projects by [projectKey]; ";" starts a reminder (";tomorrow morning",
+ * ";30m"), whose day and time are the reminder's, not the task's.
  */
-class TaskParse(private val src: String, places: List<String> = emptyList()) {
+class TaskParse(private val src: String, places: List<String> = emptyList(), now: LocalDateTime = LocalDateTime.now()) {
     private val low = src.lowercase()
 
-    private val deadlineMatch = Regex("\\b(?:by|due|deadline)\\s+($DW|\\d{1,2}/\\d{1,2})\\b").find(low)
-    private val lowNoDeadline = deadlineMatch?.let { low.replaceRange(it.range, " ".repeat(it.value.length)) } ?: low
+    private val reminderMatches = Regex(REMINDER_RE).findAll(low).toList()
+    private val lowNoReminders = reminderMatches.fold(low) { acc, m -> acc.replaceRange(m.range, " ".repeat(m.value.length)) }
+    private val deadlineMatch = Regex("\\b(?:by|due|deadline)\\s+($DW|\\d{1,2}/\\d{1,2})\\b").find(lowNoReminders)
+    private val lowNoDeadline = deadlineMatch?.let { lowNoReminders.replaceRange(it.range, " ".repeat(it.value.length)) } ?: lowNoReminders
     private val dateMatch = Regex("\\b($DW|\\d{1,2}/\\d{1,2})\\b").find(lowNoDeadline)
     private val timeMatch = Regex("\\b(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2})\\b").find(lowNoDeadline)
     private val prioMatch = Regex("(?<!\\S)(!{1,3})(?!\\S)").find(low)
@@ -54,6 +59,9 @@ class TaskParse(private val src: String, places: List<String> = emptyList()) {
     val deadlineWord: String? = deadlineMatch?.groupValues?.get(1)
     val deadlineVal: String = deadlineWord?.cap() ?: ""
 
+    /** Reminders written with ";", in the order they were typed. */
+    val reminders: List<Reminder> = reminderMatches.mapNotNull { parseReminder(it.groupValues[1], now) }
+
     val location: String? = locMatch?.groupValues?.get(1)
     /** A known location as it was saved ("Main library"), anything else capitalised. */
     val locVal: String = knownLoc?.second ?: location?.cap() ?: ""
@@ -67,6 +75,7 @@ class TaskParse(private val src: String, places: List<String> = emptyList()) {
         if (tags.isNotEmpty()) add(tagVal)
         if (who != null) add(whoVal)
         if (location != null) add(locVal)
+        reminders.forEach { add("Remind " + reminderLabel(it, now.toLocalDate()).replaceFirstChar { c -> c.lowercase() }) }
     }
 
     /** The time token plus a preceding "at" ("tomorrow at 5pm"). */
@@ -100,7 +109,10 @@ class TaskParse(private val src: String, places: List<String> = emptyList()) {
 
     /** The text with every recognised token removed, used as the saved task's title. */
     private val cleanTitle: String =
-        without(listOf(deadlineMatch?.range, dateMatch?.range, timeRange, prioMatch?.range, whoMatch?.range, locMatch?.range, projectMatch?.range) + tagMatches.map { it.range })
+        without(
+            listOf(deadlineMatch?.range, dateMatch?.range, timeRange, prioMatch?.range, whoMatch?.range, locMatch?.range, projectMatch?.range) +
+                tagMatches.map { it.range } + reminderMatches.map { it.range },
+        )
             .trimEnd(',', '.', ';').cap()
 
     fun toTask(space: Int): Task = Task(
@@ -119,6 +131,7 @@ class TaskParse(private val src: String, places: List<String> = emptyList()) {
             else -> who.first().uppercase()
         },
         location = locVal,
+        reminders = reminders,
     )
 
     companion object {
@@ -149,6 +162,13 @@ fun projectNameFrom(token: String): String = token.replace('-', ' ').replace('_'
 fun placeAtCursor(text: String, cursor: Int): String? =
     Regex("(?i)\\b(?:at|in)\\s+(?:the\\s+)?((?:[\\p{L}][\\p{L}\\p{N}' -]*)?)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
+/**
+ * Whether the cursor is in the first words after a ";" (";fri at "): an "at" there is the reminder's time, so
+ * no known locations are offered for it.
+ */
+fun inReminderAtCursor(text: String, cursor: Int): Boolean =
+    Regex("(?<!\\S);\\S*(?:\\s+\\S+){0,2}\\s+(?:at\\s+\\S*)?$").containsMatchIn(text.substring(0, cursor.coerceIn(0, text.length)))
+
 /** An & word being typed right before the cursor: what follows & so far, or null. */
 fun projectTokenAtCursor(text: String, cursor: Int): String? =
     Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}_-]*)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
@@ -159,9 +179,8 @@ fun String.cap(): String = replaceFirstChar { it.uppercase() }
 fun dateWordLabel(word: String): String =
     if (Regex("\\d{1,2}/\\d{1,2}").matches(word)) dateLabel(dayOffset(word)) else word.cap()
 
-/** Days from today for a date word ("tomorrow", "fri", "3/11"). */
-fun dayOffset(word: String): Int {
-    val today = LocalDate.now()
+/** Days from [today] for a date word ("tomorrow", "fri", "3/11"). */
+fun dayOffset(word: String, today: LocalDate = LocalDate.now()): Int {
     val w = word.lowercase()
     when {
         w == "today" || w == "tonight" -> return 0

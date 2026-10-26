@@ -102,6 +102,10 @@ import com.gabriele.taskapp.logic.projectTokenAtCursor
 import com.gabriele.taskapp.logic.projectSlug
 import com.gabriele.taskapp.logic.projectNameFrom
 import com.gabriele.taskapp.logic.placeAtCursor
+import com.gabriele.taskapp.logic.inReminderAtCursor
+import com.gabriele.taskapp.logic.reminderLabel
+import com.gabriele.taskapp.logic.reminderSuggestions
+import com.gabriele.taskapp.logic.reminderTokenAtCursor
 import com.gabriele.taskapp.logic.projectKey
 import com.gabriele.taskapp.data.Project
 import androidx.compose.ui.window.PopupProperties
@@ -341,7 +345,9 @@ fun CaptureScreen(
     val typingProject = activeField?.let { projectTokenAtCursor(it.text, it.selection.end) }
     val projectSuggestions = typingProject?.let { part -> projectsHere.filter { projectKey(it.name).startsWith(projectKey(part)) } }.orEmpty()
     // "at …" being typed in a task: the known locations it could be
-    val typingPlace = if (isNote || typingProject != null) null else activeField?.let { placeAtCursor(it.text, it.selection.end) }
+    val typingPlace = if (isNote || typingProject != null) null else activeField?.let { f ->
+        if (inReminderAtCursor(f.text, f.selection.end)) null else placeAtCursor(f.text, f.selection.end)
+    }
     // right after "at " every known location fits; then the ones starting with what is typed
     val placeSuggestions = typingPlace?.let { part ->
         placeNames.filter { it.startsWith(part.trimStart(), ignoreCase = true) && !it.equals(part.trim(), true) }
@@ -351,6 +357,17 @@ fun CaptureScreen(
         val part = typingPlace ?: return
         val cut = f.selection.end
         val before = f.text.substring(0, cut).dropLast(part.length) + name + " "
+        val after = f.text.substring(cut).trimStart()
+        state.text = TextFieldValue(before + after, TextRange(before.length))
+    }
+    // ";…" being typed in a task: reminders to pick from
+    val typingReminder = if (isNote || typingProject != null) null else activeField?.let { reminderTokenAtCursor(it.text, it.selection.end) }
+    val reminderOptions = typingReminder?.let { reminderSuggestions(it, hasDate = parse.dateSet || parse.deadlineWord != null) }.orEmpty()
+    fun completeReminder(token: String) {
+        val f = activeField ?: return
+        val part = typingReminder ?: return
+        val cut = f.selection.end
+        val before = f.text.substring(0, cut).dropLast(part.length) + token + " "
         val after = f.text.substring(cut).trimStart()
         state.text = TextFieldValue(before + after, TextRange(before.length))
     }
@@ -824,6 +841,30 @@ fun CaptureScreen(
                     }
                 }
             }
+        } else if (typingReminder != null) {
+            // writing ";…": when to be reminded
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("Remind", color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                reminderOptions.forEach { (label, token) ->
+                    Pill(onClick = { completeReminder(token) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
+                        modifier = Modifier.semantics { contentDescription = "Remind $label" }) {
+                        Icon(AppIcons.Bell, null, tint = cur.ink, modifier = Modifier.size(18.dp))
+                        Text(label, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                }
+                if (reminderOptions.isEmpty()) {
+                    Text("Like tomorrow 9am, fri evening or 30m (before the task)", color = Ink.Faint, fontSize = 13.sp)
+                }
+            }
         } else if (store.showKeyboardBar) {
             Row(
                 Modifier
@@ -987,6 +1028,7 @@ private fun TaskPreview(task: Task, project: String?, h: Header, modifier: Modif
             task.tags.forEach { add(AppIcons.Tag to "#$it") }
             if (task.who.isNotEmpty()) add(AppIcons.User to (People[task.who] ?: task.who))
             if (task.location.isNotEmpty()) add(AppIcons.Place to task.location)
+            task.reminders.forEach { add(AppIcons.Bell to reminderLabel(it)) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             facts.forEach { (icon, label) ->

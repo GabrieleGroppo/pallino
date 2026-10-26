@@ -29,6 +29,7 @@ object Backup {
                 .put("prio", t.prio).put("tags", JSONArray(t.tags)).put("who", t.who).put("location", t.location)
                 .put("done", t.done).put("noteId", t.noteId ?: JSONObject.NULL).put("parentId", t.parentId ?: JSONObject.NULL)
                 .put("projectId", t.projectId ?: JSONObject.NULL)
+                .put("reminders", JSONArray(t.reminders.map { it.encode() }))
         }))
         root.put("notes", JSONArray(store.notes.map { n ->
             JSONObject()
@@ -77,6 +78,7 @@ object Backup {
                     noteId = if (o.isNull("noteId")) null else o.getString("noteId"),
                     parentId = if (o.isNull("parentId")) null else o.getInt("parentId"),
                     projectId = o.stringOrNull("projectId"),
+                    reminders = strings(o.optJSONArray("reminders")).mapNotNull(::decodeReminder),
                 )
             }
         }

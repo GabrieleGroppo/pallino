@@ -53,6 +53,7 @@ object AppIcons {
     // tile icons
     val Cal = stroke("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4")
     val Flag = stroke("M5 21V4M5 4h11l-2 4 2 4H5")
+    val Bell = stroke("M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0")
     val Alarm = stroke("M20 13a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM12 9v4l2 2M5 3L2 6M19 3l3 3")
     val Tag = stroke("M3 12V4h8l9 9-8 8-9-9zM7.5 8h.01")
     val User = stroke("M13.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM3 20c0-3.5 3-6 7-6s7 2.5 7 6M19 8v6M16 11h6")

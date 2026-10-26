@@ -1,0 +1,128 @@
+package com.gabriele.taskapp.logic
+
+import com.gabriele.taskapp.data.Reminder
+import com.gabriele.taskapp.data.Task
+import com.gabriele.taskapp.data.dateLabel
+import com.gabriele.taskapp.data.dayLabel
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+
+/** A reminder with a day and no time goes off in the morning; so does one relative to a task with no time. */
+val MORNING: LocalTime = LocalTime.of(9, 0)
+
+/** The hours of "morning", "afternoon", "evening" and "night" (also "tonight") in a reminder. */
+val DAY_PARTS: Map<String, LocalTime> = mapOf(
+    "morning" to MORNING,
+    "afternoon" to LocalTime.of(15, 0),
+    "evening" to LocalTime.of(19, 0),
+    "night" to LocalTime.of(21, 0),
+)
+
+private const val PART = "morning|afternoon|evening|night"
+private const val TIME = "\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)?"
+private const val DATE = "${TaskParse.DW}|\\d{1,2}/\\d{1,2}"
+
+/**
+ * ";" and what follows, in lower-case text: a duration before the task ("30m", "1h", "2d", "10 min"), or a day,
+ * a part of the day and a time, each optional but not all ("tomorrow morning", "fri at 18:00", "evening", "10am").
+ * Only at the start of a word, so "a;b" is left alone; group 1 is what follows ";".
+ */
+const val REMINDER_RE =
+    "(?<!\\S);(\\d+\\s?(?:min|m|h|d)\\b|(?:(?:$DATE)(?:\\s+(?:$PART))?(?:\\s+(?:at\\s+)?$TIME)?|(?:$PART)(?:\\s+(?:at\\s+)?$TIME)?|(?:at\\s+)?$TIME)(?![\\p{L}\\p{N}:]))"
+
+/**
+ * The reminder that [expr] (what follows ";") stands for, at [now]. A day alone means its morning; a time or a part
+ * of the day alone means the next one to come; a weekday already gone by this week means next week's.
+ */
+fun parseReminder(expr: String, now: LocalDateTime = LocalDateTime.now()): Reminder? {
+    val e = expr.trim().lowercase()
+    Regex("(\\d+)\\s?(min|m|h|d)").matchEntire(e)?.let { m ->
+        val unit = when (m.groupValues[2]) {
+            "h" -> 60
+            "d" -> 24 * 60
+            else -> 1
+        }
+        return Reminder.Before(m.groupValues[1].toInt() * unit)
+    }
+    val today = now.toLocalDate()
+    val dateWord = Regex("^(?:${TaskParse.DW}|\\d{1,2}/\\d{1,2})").find(e)?.value
+    val rest = e.removePrefix(dateWord.orEmpty())
+    val part = Regex("\\b($PART)\\b").find(rest)?.value
+    val time = Regex("(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)?\\s*$").find(rest.replace(Regex("\\b($PART|at)\\b"), "").trim())?.let { m ->
+        var h = m.groupValues[1].toInt()
+        val min = m.groupValues[2].ifEmpty { "0" }.toInt()
+        when (m.groupValues[3]) {
+            "pm" -> if (h < 12) h += 12
+            "am" -> if (h == 12) h = 0
+        }
+        if (h > 23 || min > 59) return null
+        LocalTime.of(h, min)
+    }
+    if (dateWord == null && part == null && time == null) return null
+    val at = time ?: part?.let { DAY_PARTS[it] } ?: if (dateWord == "tonight") DAY_PARTS["night"]!! else MORNING
+    if (dateWord == null) {
+        val first = today.atTime(at)
+        return Reminder.At(if (first.isAfter(now)) first else first.plusDays(1))
+    }
+    var moment = today.plusDays(dayOffset(dateWord, today).toLong()).atTime(at)
+    val weekday = dateWord.take(3) in setOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+    if (weekday && !moment.isAfter(now)) moment = moment.plusDays(7)
+    return Reminder.At(moment)
+}
+
+/** "5:00 PM" (a task's time) → 17:00. */
+fun timeOf(label: String): LocalTime? {
+    val m = Regex("(\\d{1,2}):(\\d{2})\\s*(AM|PM)", RegexOption.IGNORE_CASE).matchEntire(label.trim()) ?: return null
+    val h12 = m.groupValues[1].toInt() % 12
+    return LocalTime.of(if (m.groupValues[3].equals("PM", true)) h12 + 12 else h12, m.groupValues[2].toInt())
+}
+
+/** When a task is due: its day at its time, in the morning when it has no time; null when it has no day. */
+fun taskMoment(t: Task, today: LocalDate): LocalDateTime? =
+    t.day?.let { today.plusDays(it.toLong()).atTime(timeOf(t.time) ?: MORNING) }
+
+/** When [r] goes off for [t]; null for one that counts back from a task with no date. */
+fun reminderTime(r: Reminder, t: Task, today: LocalDate): LocalDateTime? = when (r) {
+    is Reminder.At -> r.time
+    is Reminder.Before -> taskMoment(t, today)?.minusMinutes(r.minutes.toLong())
+}
+
+/** "10 min", "1 h 30 min", "2 days". */
+fun durationLabel(minutes: Int): String = when {
+    minutes % (24 * 60) == 0 -> (minutes / (24 * 60)).let { "$it " + if (it == 1) "day" else "days" }
+    minutes >= 60 -> "${minutes / 60} h" + if (minutes % 60 != 0) " ${minutes % 60} min" else ""
+    else -> "$minutes min"
+}
+
+/** "Tomorrow, 9:00 AM", "Fri 30 Oct, 6:00 PM", "30 min before", "At its time". */
+fun reminderLabel(r: Reminder, today: LocalDate = LocalDate.now()): String = when (r) {
+    is Reminder.At -> {
+        val days = (r.time.toLocalDate().toEpochDay() - today.toEpochDay()).toInt()
+        (if (days in 0..1) dayLabel(days) else dateLabel(days)) + ", " + formatTime("%d:%02d".format(r.time.hour, r.time.minute))
+    }
+    is Reminder.Before -> if (r.minutes == 0) "At its time" else durationLabel(r.minutes) + " before"
+}
+
+/** A reminder being typed after ";" right before the cursor: what follows ";" so far, or null. */
+fun reminderTokenAtCursor(text: String, cursor: Int): String? =
+    Regex("(?<!\\S);([\\p{L}\\p{N}:]*)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
+
+/**
+ * What the bar above the keyboard offers after ";" (a label, and what to write), filtered by what is typed.
+ * Counting back from the task only makes sense when it has a date or a time ([hasDate]).
+ */
+fun reminderSuggestions(typed: String, hasDate: Boolean, now: LocalTime = LocalTime.now()): List<Pair<String, String>> {
+    val all = buildList {
+        if (hasDate) {
+            add("10 min before" to "10m")
+            add("1 h before" to "1h")
+            add("1 day before" to "1d")
+        }
+        if (now.isBefore(DAY_PARTS["evening"])) add("This evening" to "evening")
+        add("Tomorrow morning" to "tomorrow morning")
+        add("Tomorrow evening" to "tomorrow evening")
+    }
+    if (typed.isEmpty()) return all
+    return all.filter { (label, token) -> token.startsWith(typed, true) || label.split(' ').any { it.startsWith(typed, true) } }
+}
