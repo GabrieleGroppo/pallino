@@ -188,7 +188,8 @@ Serve JDK 17+ e l'Android SDK (API 35).
 ```
 
 **Scaricare l'ultima versione**: a ogni push su `main` il workflow `.github/workflows/build-apk.yml` fa i test,
-compila l'APK e lo pubblica in una **Release** "build N" del repository (privato: la vede solo chi ha accesso).
+compila l'APK e lo pubblica in una **Release** "build N" del repository (privato: la vede solo chi ha accesso);
+restano le ultime 5, le più vecchie si cancellano con il loro tag.
 Dal telefono, da github.com loggato: *Releases → Latest* (`/releases/latest`) e si scarica
 `pallino-<versione>-build<N>.apk`. Si installa sopra la versione precedente e tiene i dati. Sugli altri branch
 l'APK è solo un artifact della run.

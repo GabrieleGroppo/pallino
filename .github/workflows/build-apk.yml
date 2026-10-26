@@ -1,7 +1,8 @@
 name: Build APK
 
 # Every push: tests and the APK, as an artifact of the run. On main, also a GitHub Release "build N" with the APK,
-# so the newest one is always at /releases/latest. The repo is private, and so are its releases.
+# so the newest one is always at /releases/latest; only the last 5 are kept. The repo is private, and so are its
+# releases.
 # Every APK is signed with the release key (secrets PALLINO_KEYSTORE_BASE64, PALLINO_KEYSTORE_PASSWORD,
 # PALLINO_KEY_ALIAS), so each one installs over the one before.
 on:
@@ -81,3 +82,12 @@ jobs:
             --title "Pallino $VERSION · build ${{ github.run_number }}" \
             --notes-file notes.md \
             --latest
+
+      - name: Keep the last 5 releases
+        if: env.ON_MAIN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+            while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
