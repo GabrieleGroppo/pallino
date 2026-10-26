@@ -231,6 +231,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private var firstNameState by mutableStateOf("")
     private var lastNameState by mutableStateOf("")
     private var showTaskTilesState by mutableStateOf(true)
+    private var showNoteTilesState by mutableStateOf(true)
     private var cloudState by mutableStateOf(true)
     private var meetingTasksState by mutableStateOf(true)
     private var meetingMinutesState by mutableStateOf(true)
@@ -257,6 +258,14 @@ class AppStore(private val persistence: Persistence? = null) {
         set(v) {
             showTaskTilesState = v
             persistence?.setSetting("taskTiles", v.toString())
+        }
+
+    /** The Preview / Project tiles under the note on Add. */
+    var showNoteTiles: Boolean
+        get() = showNoteTilesState
+        set(v) {
+            showNoteTilesState = v
+            persistence?.setSetting("noteTiles", v.toString())
         }
 
     var firstName: String
@@ -370,6 +379,7 @@ class AppStore(private val persistence: Persistence? = null) {
         firstNameState = get("user_first").orEmpty()
         lastNameState = get("user_last").orEmpty()
         showTaskTilesState = get("taskTiles") != "false"
+        showNoteTilesState = get("noteTiles") != "false"
         cloudState = get("cloud") != "false"
         meetingTasksState = get("meetingTasks") != "false"
         meetingMinutesState = get("meetingMinutes") != "false"
@@ -425,6 +435,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("user_first", firstNameState)
         put("user_last", lastNameState)
         put("taskTiles", showTaskTilesState.toString())
+        put("noteTiles", showNoteTilesState.toString())
         put("cloud", cloudState.toString())
         put("meetingTasks", meetingTasksState.toString())
         put("meetingMinutes", meetingMinutesState.toString())

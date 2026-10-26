@@ -89,6 +89,11 @@ task di Focus per quello spazio. Focus alza le task che parlano di ciò che cont
 progetto) e abbassa quelle che possono aspettare, spiegando il motivo. Nel prototipo è un confronto di
 parole sul telefono (inglese e italiano); con Pallino Cloud il prompt andrà all'AI così com'è.
 
+**Add**: sotto il campo ci sono i tile Date, Priority, Project (se lo spazio ha progetti) e
+**Preview**, che mostra la task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto,
+tag, assegnatario, luogo; si tocca per tornare a scrivere), come il Preview delle note. Nel Profilo si
+possono spegnere i tile delle task e quelli delle note, separatamente.
+
 **Progetti**: dentro uno spazio, senza sottoprogetti. Task e note ne hanno al più uno: si sceglie
 nell'editor della task, nella pagina della nota e su Add (tile *Project*, solo se lo spazio ha
 progetti). Tasks e Notes hanno il filtro per progetto quando è scelto uno spazio. Spostare una task o una
@@ -99,7 +104,7 @@ L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
 nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristinare un backup.
 
 **Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
-spazio, interruttore per nascondere i tile sotto il campo task, scelta della barra A/B e **Reset demo data** per rimettere i dati d'esempio prima di una demo.
+spazio, interruttori per nascondere i tile di task e note, scelta della barra A/B e **Reset demo data** per rimettere i dati d'esempio prima di una demo.
 Sezione **Data**:
 - *Export all notes*: zip di file Markdown;
 - *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;

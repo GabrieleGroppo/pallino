@@ -102,6 +102,10 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Space
 import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.data.dayLabel
+import com.gabriele.taskapp.data.dateLabel
+import com.gabriele.taskapp.data.People
+import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.logic.NoteStats
 import com.gabriele.taskapp.logic.TaskParse
 import com.gabriele.taskapp.logic.buildNote
@@ -133,8 +137,6 @@ private class Tile(
     val icon: ImageVector,
     val set: Boolean,
     val big: Boolean = false,
-    /** A small tile that also shows its label, twice as wide. */
-    val wide: Boolean = false,
     val sub: String = "",
     /** When set, a tap opens this menu instead of running [onClick]. */
     val menu: List<MenuEntry>? = null,
@@ -196,7 +198,7 @@ fun CaptureScreen(
 
     val showKb = WindowInsets.isImeVisible && (taskFocused || titleFocused || bodyFocused) && !listening && !meeting
     // Variant B (tiles on top) only matters for tasks: notes just get the Preview switch.
-    val showTop = showKb && store.toolbarTop && !isNote
+    val showTop = showKb && store.toolbarTop && !isNote && store.showTaskTiles
 
     val parse = remember(isNote, text, title, body) { TaskParse(if (isNote) "$title $body" else text) }
     val stats = remember(body) { NoteStats(body) }
@@ -233,6 +235,7 @@ fun CaptureScreen(
             val t = state.text.text.trim()
             if (state.title.text.isEmpty() && state.body.text.isBlank() && t.isNotEmpty()) state.title = state.title.withText(t)
             state.isNote = true
+            state.preview = false
         } else {
             if (state.text.text.isBlank()) {
                 state.text = state.text.withText(
@@ -356,7 +359,7 @@ fun CaptureScreen(
     val noop = {}
     // only when the space has projects
     val projectTile = if (projectsHere.isEmpty()) null else
-        Tile(projectNow?.name ?: "Project", AppIcons.Folder, projectNow != null, wide = true, menu = projectMenu, onClick = noop)
+        Tile("Project", AppIcons.Folder, projectNow != null, big = true, sub = projectNow?.name ?: "None", menu = projectMenu, onClick = noop)
     val previewTile = Tile("Preview", AppIcons.Eye, state.preview, big = true, sub = if (state.preview) "On" else "Off") { togglePreview() }
     val tiles: List<Tile> = when {
         meeting -> listOf(
@@ -368,10 +371,7 @@ fun CaptureScreen(
             },
         )
         // Notes: Markdown is typed directly, so the controls are the Preview switch and the project.
-        isNote -> listOfNotNull(
-            previewTile,
-            projectTile?.let { Tile("Project", it.icon, it.set, big = true, sub = projectNow?.name ?: "None", menu = projectMenu, onClick = noop) },
-        )
+        isNote -> listOfNotNull(previewTile, projectTile)
         else -> listOf(
             Tile("Date", AppIcons.Cal, parse.dateSet, big = true, sub = if (parse.dateSet) parse.dateVal else "No date", menu = dateMenu, onClick = noop),
             Tile("Priority", AppIcons.Flag, parse.prio != null, big = true, sub = if (parse.prio != null) parse.prioVal else "None", menu = prioMenu, onClick = noop),
@@ -383,13 +383,14 @@ fun CaptureScreen(
                 onClick = if (parse.who != null) noop else ({ appendToken("@") })),
             Tile(if (parse.location != null) "Location: ${parse.locVal}" else "Location", AppIcons.Place, parse.location != null,
                 onClick = if (parse.location != null) noop else ({ appendToken("at ") })),
-        ) + listOfNotNull(projectTile)
+        ) + listOfNotNull(projectTile, previewTile)
     }
 
     // Variant A: one scrollable row above the keyboard (set items first for tasks).
     val projectPill = projectTile?.let { Tile(projectNow?.name ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) }
+    val previewPill = Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() }
     val pills: List<Tile> = if (isNote) {
-        listOfNotNull(Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() }, projectPill)
+        listOfNotNull(previewPill, projectPill)
     } else if (meeting) {
         emptyList()
     } else {
@@ -400,13 +401,15 @@ fun CaptureScreen(
             Tile(if (parse.tags.isNotEmpty()) parse.tagVal else "Tags", AppIcons.Tag, parse.tags.isNotEmpty(), onClick = tiles[3].onClick),
             Tile(if (parse.who != null) parse.whoVal else "Assign", AppIcons.User, parse.who != null, onClick = tiles[4].onClick),
             Tile(if (parse.location != null) parse.locVal else "Location", AppIcons.Place, parse.location != null, onClick = tiles[5].onClick),
-        ) + listOfNotNull(projectPill)
+        ) + listOfNotNull(projectPill, previewPill)
         raw.filter { it.set } + raw.filter { !it.set }
     }
 
     // ---------- feedback row ----------
+    val taskPreview = !isNote && state.preview
     val chips: List<String> = when {
-        meeting -> emptyList()
+        // the task preview already shows what was understood
+        meeting || taskPreview -> emptyList()
         isNote -> buildList {
             if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
             if (stats.hasHeading) add("Headings")
@@ -417,7 +420,7 @@ fun CaptureScreen(
     }
 
     val suggest: Pair<String, () -> Unit>? = when {
-        listening || meeting -> null
+        listening || meeting || taskPreview -> null
         !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(true) }
         isNote && parse.dateSet && !body.contains('\n') && (title + body).length < 90 -> "Looks like a task · switch" to { setMode(false) }
         else -> null
@@ -562,6 +565,10 @@ fun CaptureScreen(
                     when {
                         meeting -> MeetingIntro(cur, store.meetingTasks, store.meetingMinutes)
                         listening -> ListeningView(isNote, locked)
+                        !isNote && state.preview -> TaskPreview(
+                            parse.toTask(idx), projectNow?.name,
+                            Modifier.fillMaxSize().padding(top = 4.dp, end = endPad),
+                        ) { state.preview = false }
                         !isNote -> BasicTextField(
                             value = state.text,
                             onValueChange = { state.text = it },
@@ -657,8 +664,11 @@ fun CaptureScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.padding(top = 2.dp).size(16.dp))
                                     Text(
-                                        if (isNote) "Markdown works: # heading, - list, - [ ] to-do. Double-tap for a task."
-                                        else "Write it or say it. Double-tap anywhere to write a note instead.",
+                                        when {
+                                            isNote -> "Markdown works: # heading, - list, - [ ] to-do. Double-tap for a task."
+                                            taskPreview -> "Preview: this is how the task will be saved in ${cur.name}. Tap it to keep writing."
+                                            else -> "Write it or say it. Double-tap anywhere to write a note instead."
+                                        },
                                         color = Color.White, fontSize = 14.sp, lineHeight = 20.sp,
                                     )
                                 }
@@ -782,7 +792,8 @@ fun CaptureScreen(
                     .background(Color.White),
             ) {
                 // the quick options for tasks can be turned off in Profile
-                if (isNote || meeting || store.showTaskTiles) {
+                // the tiles can be turned off in Profile, separately for tasks and notes
+                if (meeting || if (isNote) store.showNoteTiles else store.showTaskTiles) {
                     Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
                         TileGrid(tiles, cur, onColor = false)
                     }
@@ -795,7 +806,7 @@ fun CaptureScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-        } else if (!store.toolbarTop || isNote) {
+        } else if (!showTop) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -906,18 +917,58 @@ private fun WithMenu(t: Tile, modifier: Modifier, content: @Composable (tap: () 
     }
 }
 
-/** Quick-settings style tiles: two big ones on top, four small ones below. */
+/**
+ * The task as it will be saved: the title without the shortcuts, and what they set. Tapping it goes back
+ * to writing.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TaskPreview(task: Task, project: String?, modifier: Modifier, onEdit: () -> Unit) {
+    Column(
+        modifier.clickable(onClickLabel = "Edit the task", onClick = onEdit),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (task.title.isBlank()) {
+            Text("Nothing to preview yet", color = Color.White.copy(alpha = 0.8f), fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp)
+            return@Column
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.padding(top = 6.dp).size(26.dp).border(2.5.dp, Color.White, CircleShape))
+            Text(task.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp)
+        }
+        val facts = buildList {
+            add(AppIcons.Cal to (dayLabel(task.day) + if (task.time.isNotEmpty()) " · ${task.time}" else ""))
+            task.deadline?.let { add(AppIcons.Alarm to "Deadline ${dateLabel(it)}") }
+            if (task.prio < 4) add(AppIcons.FlagFilled to "P${task.prio} · ${TaskParse.PRIO_NAMES[task.prio]}")
+            project?.let { add(AppIcons.Folder to it) }
+            task.tags.forEach { add(AppIcons.Tag to "#$it") }
+            if (task.who.isNotEmpty()) add(AppIcons.User to (People[task.who] ?: task.who))
+            if (task.location.isNotEmpty()) add(AppIcons.Place to task.location)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            facts.forEach { (icon, label) ->
+                Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                    Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
+
+/** Quick-settings style tiles: big ones two per row on top, small ones below. */
 @Composable
 private fun TileGrid(tiles: List<Tile>, cur: Space, onColor: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val bigs = tiles.filter { it.big }
-        // a wide tile (the project) goes first in the small row
-        val smalls = tiles.filter { !it.big }.sortedByDescending { it.wide }
-        if (bigs.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            bigs.forEach { BigTile(it, cur, onColor, Modifier.weight(1f)) }
+        val smalls = tiles.filter { !it.big }
+        bigs.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { BigTile(it, cur, onColor, Modifier.weight(1f)) }
+            }
         }
         if (smalls.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            smalls.forEach { SmallTile(it, cur, onColor, Modifier.weight(if (it.wide) 2f else 1f)) }
+            smalls.forEach { SmallTile(it, cur, onColor, Modifier.weight(1f)) }
         }
     }
 }
@@ -985,18 +1036,10 @@ private fun SmallTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier)
             .clip(shape)
             .background(tileBg)
             .clickable(role = Role.Button, onClick = tap)
-            // the wide tile is the project: say so when it shows a project's name
-            .semantics { contentDescription = if (t.wide && t.set) "Project: ${t.label}" else t.label },
+            .semantics { contentDescription = t.label },
         contentAlignment = Alignment.Center,
     ) {
-        if (t.wide) {
-            Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(t.icon, null, tint = fg, modifier = Modifier.size(18.dp))
-                Text(t.label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        } else {
-            Icon(t.icon, null, tint = fg, modifier = Modifier.size(20.dp))
-        }
+        Icon(t.icon, null, tint = fg, modifier = Modifier.size(20.dp))
     }
 }
 

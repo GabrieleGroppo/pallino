@@ -197,26 +197,12 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
 
             Spacer(Modifier.height(8.dp))
             Section("Add screen")
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Ink.Chip)
-                    .toggleable(value = store.showTaskTiles, role = Role.Switch) { store.showTaskTiles = it }
-                    .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Quick options under the task field", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text("Date, Priority, Deadline, Tags… Typing them still works when off.", color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
-                }
-                Switch(
-                    checked = store.showTaskTiles,
-                    onCheckedChange = null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = Ink.Neutral, checkedThumbColor = Color.White),
-                )
-            }
+            SettingSwitch(
+                "Tiles under the task",
+                "Date, Priority, Project, Preview, Deadline, Tags… Typing the shortcuts still works when off.",
+                store.showTaskTiles,
+            ) { store.showTaskTiles = it }
+            SettingSwitch("Tiles under the note", "Preview and Project. Both stay in the bar above the keyboard.", store.showNoteTiles) { store.showNoteTiles = it }
 
             Spacer(Modifier.height(8.dp))
             Section("Toolbar while typing a task")
@@ -285,7 +271,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 }
             }
             Text(
-                "Pallino · prototype 0.10.1\nEverything is saved on this phone (SQLite). Pallino Cloud is simulated.",
+                "Pallino · prototype 0.11\nEverything is saved on this phone (SQLite). Pallino Cloud is simulated.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
@@ -343,6 +329,30 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 }) { Text("Restore") }
             },
             dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun SettingSwitch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Ink.Chip)
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(sub, color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        Switch(
+            checked = on,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(checkedTrackColor = Ink.Neutral, checkedThumbColor = Color.White),
         )
     }
 }

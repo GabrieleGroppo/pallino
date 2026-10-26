@@ -12,8 +12,8 @@ android {
         applicationId = "com.gabriele.taskapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.10.1-prototype"
+        versionCode = 13
+        versionName = "0.11-prototype"
     }
 
     buildTypes {
