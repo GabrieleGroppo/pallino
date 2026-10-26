@@ -116,12 +116,18 @@ L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
 **Benvenuto**: al primo avvio (o dopo *Erase all data*), se nel database non c'è un utente, l'app chiede
 nome e cognome e se partire con i dati d'esempio; da lì si può anche ripristinare un backup.
 
+**Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o
+**Dark**. Al buio diventano scuri pagine, fogli, menu e schede; le intestazioni restano del colore dello spazio
+(e Focus e Profilo grigio antracite), con il bianco sopra come prima. I toni scuri degli spazi sono mescolati dal
+loro colore e sono controllati da un test (testo almeno 6,5:1 su tutte le palette). La scelta è salvata nel
+database e nel backup.
+
 **Logo e colore dell'app**: il pallino bianco su beige (marrone chiaro, `#CBAE8B`), come l'icona. Il logo sta
 in alto a sinistra su Add; il beige è anche il colore del benvenuto e della schermata d'avvio. I colori sono
 in `Brand` (codice) e `@color/brand` (icona).
 
 **Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
-spazio, **Known locations** (luoghi riconosciuti dopo `at`), interruttori per i quick toggles, **Labs**
+spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Appearance** (tema), interruttori per i quick toggles, **Labs**
 (Pallino Cloud simulato) e **Load sample data**.
 Sezione **Data**:
 - *Export all notes*: zip di file `.md` o `.pallino`;
@@ -129,7 +135,7 @@ Sezione **Data**:
 - *Import*: un backup `.json` sostituisce tutto (dopo conferma); un `.md`, un `.pallino` o uno zip di note vengono aggiunti allo spazio corrente;
 - *Erase all data*: cancella task, note e preferenze e riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting) sono salvate nel database.
+Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting, tema) sono salvate nel database.
 
 **Voce (simulata)**: tieni premuto il microfono e rilascia, oppure scorri in su per
 bloccarlo, o tocca una volta per la modalità mani libere. Viene inserita una frase di esempio.

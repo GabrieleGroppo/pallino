@@ -111,7 +111,7 @@ fun BottomNav(
     onSelect: (NavTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    NavigationBar(modifier = modifier, containerColor = Color.White, tonalElevation = 0.dp) {
+    NavigationBar(modifier = modifier, containerColor = Ink.Surface, tonalElevation = 0.dp) {
         listOf(
             Triple(NavTab.Add, "Add", AppIcons.Plus),
             Triple(NavTab.Focus, "Focus", if (selected == NavTab.Focus) AppIcons.StarFilled else AppIcons.Star),

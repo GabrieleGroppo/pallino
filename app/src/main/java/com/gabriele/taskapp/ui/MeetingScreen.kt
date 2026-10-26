@@ -120,7 +120,7 @@ fun MeetingScreen(
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(Color.White, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                .background(Ink.Surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -283,7 +283,7 @@ private fun RecapSheet(
         modifier
             .padding(top = 20.dp)
             .fillMaxWidth()
-            .background(Color.White, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+            .background(Ink.Surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -19,6 +19,7 @@ menu vanno provati sul dispositivo.
   estrazione di task, export `.md` / `.zip`.
 - **Spazi**: creazione, colore, prompt, progetti, eliminazione (con spostamento o cancellazione del contenuto).
 - **Focus**: classifica a regole (priorità, date, scadenze, prompt dello spazio) e Review today.
+- **Aspetto**: tema scuro (System / Light / Dark nel Profilo), logo e colore beige dell'app.
 - **Dati**: backup `.json` completo, import di backup / `.md` / `.zip`, Erase all data, preferenze nel DB,
   migrazioni del database testate da v2 a v6.
 - **Test**: 42 test JVM/Robolectric (parser, database, backup, spazi, subtask); CI su GitHub che fa build e test.
@@ -41,7 +42,6 @@ menu vanno provati sul dispositivo.
 - **Task ricorrenti** ("ogni lunedì"), anche per le abitudini.
 - **Scrittura per riga nel database** invece di riscrivere tutta la tabella a ogni modifica: va bene per
   centinaia di elementi, non per migliaia, e pesa sulla batteria.
-- **Tema scuro.**
 - **Task completate**: archivio o "Clear completed"; oggi restano per sempre nella lista.
 - **Condividi verso Pallino**: ricevere testo da altre app (`ACTION_SEND`) come task o nota.
 - **Onboarding della sintassi**: dopo il benvenuto, una schermata breve su `!!!`, `#`, `&`, `by`.

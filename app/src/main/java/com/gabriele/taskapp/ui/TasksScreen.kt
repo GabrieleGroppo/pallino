@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.data.Appearance
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.People
 import com.gabriele.taskapp.data.Spaces
@@ -124,7 +125,7 @@ fun TasksScreen(
                         if (filterNote != null) {
                             Pill(
                                 onClick = onClearNoteFilter,
-                                background = Color.White,
+                                background = Ink.Elevated,
                                 height = 36.dp,
                                 startPad = 12.dp,
                                 endPad = 10.dp,
@@ -164,7 +165,7 @@ fun TasksScreen(
                 ) {
                     ScopeChip("All", scope == -1, null, Ink.Neutral) { scope = -1; projectFilter = null }
                     Spaces.forEachIndexed { i, s ->
-                        ScopeChip(s.name, scope == i, if (scope == i) s.main else s.container, s.dark) { scope = i; projectFilter = null }
+                        ScopeChip(s.name, scope == i, if (scope == i) s.main else s.pale, s.dark) { scope = i; projectFilter = null }
                     }
                 }
                 // the projects of the chosen space
@@ -188,7 +189,7 @@ fun TasksScreen(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(Color.White, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .background(Ink.Surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
             ) {
@@ -233,7 +234,7 @@ fun TasksScreen(
             BottomNav(
                 selected = NavTab.Tasks,
                 activeBg = sp?.container ?: Ink.NeutralContainer,
-                activeFg = sp?.dark ?: Ink.Text,
+                activeFg = sp?.ink ?: Ink.Text,
                 onSelect = onNav,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -258,20 +259,23 @@ fun TasksScreen(
             exit = slideOutVertically { it },
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
+            // the space's colour, or a neutral one that shows on the page in both themes
+            val accent = sp?.main ?: Ink.Accent
+            val onAccent = if (sp != null) Color.White else Ink.OnAccent
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(Color.White, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(Ink.Elevated, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .navigationBarsPadding()
                     .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Color(0xFFC9C9D1), RoundedCornerShape(2.dp)))
+                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Filters", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Pill(onClick = { prio = 0; mine = false; hideDone = false }, background = Color.Transparent, startPad = 8.dp, endPad = 8.dp) {
-                        Text("Reset", color = main, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("Reset", color = if (Appearance.dark) sp?.ink ?: Ink.Text else accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
                 Column {
@@ -284,32 +288,32 @@ fun TasksScreen(
                                 Modifier
                                     .height(44.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (on) main else Color.Transparent)
-                                    .border(1.dp, if (on) main else Color(0xFF8A8A96), RoundedCornerShape(12.dp))
+                                    .background(if (on) accent else Color.Transparent)
+                                    .border(1.dp, if (on) accent else Ink.Outline, RoundedCornerShape(12.dp))
                                     .clickable(role = Role.Button) { prio = v }
                                     .semantics { contentDescription = if (on) "$n, selected" else n }
                                     .padding(horizontal = 18.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(n, color = if (on) Color.White else Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                Text(n, color = if (on) onAccent else Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
                 }
                 Column {
-                    SwitchRow("Assigned to me", mine, main) { mine = !mine }
-                    SwitchRow("Hide completed", hideDone, main) { hideDone = !hideDone }
+                    SwitchRow("Assigned to me", mine, accent, onAccent) { mine = !mine }
+                    SwitchRow("Hide completed", hideDone, accent, onAccent) { hideDone = !hideDone }
                 }
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(52.dp)
                         .clip(RoundedCornerShape(26.dp))
-                        .background(main)
+                        .background(accent)
                         .clickable(role = Role.Button) { sheet = false },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Show ${visible.size} tasks", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text("Show ${visible.size} tasks", color = onAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -410,12 +414,12 @@ private fun TaskRow(
                         if (showSpace) {
                             Meta {
                                 Box(Modifier.size(8.dp).background(c.main, CircleShape))
-                                Text(c.name, color = c.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                Text(c.name, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                         if (project != null) Meta {
-                            Icon(AppIcons.Folder, null, tint = c.dark, modifier = Modifier.size(14.dp))
-                            Text(project, color = c.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Icon(AppIcons.Folder, null, tint = c.ink, modifier = Modifier.size(14.dp))
+                            Text(project, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         }
                         if (showDay) Meta {
                             Icon(AppIcons.CalSmall, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
@@ -454,8 +458,8 @@ private fun TaskRow(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Text("${progress.first}/${progress.second}", color = c.dark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Icon(if (expanded) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = c.dark, modifier = Modifier.size(18.dp))
+                        Text("${progress.first}/${progress.second}", color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Icon(if (expanded) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = c.ink, modifier = Modifier.size(18.dp))
                     }
                 }
                 if (t.who.isNotEmpty()) {
@@ -464,11 +468,11 @@ private fun TaskRow(
                         Modifier
                             .padding(top = 1.dp)
                             .size(28.dp)
-                            .background(if (you) Ink.Neutral else Ink.NeutralContainer, CircleShape)
+                            .background(if (you) Ink.Accent else Ink.NeutralContainer, CircleShape)
                             .semantics { contentDescription = "Assigned to " + (People[t.who] ?: t.who) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(t.who, color = if (you) Color.White else Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(t.who, color = if (you) Ink.OnAccent else Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -483,7 +487,7 @@ private fun Meta(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SwitchRow(label: String, on: Boolean, accent: Color, onToggle: () -> Unit) {
+private fun SwitchRow(label: String, on: Boolean, accent: Color, onAccent: Color, onToggle: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -507,7 +511,7 @@ private fun SwitchRow(label: String, on: Boolean, accent: Color, onToggle: () ->
                     .align(Alignment.CenterStart)
                     .offset(x = x)
                     .size(knob)
-                    .background(if (on) Color.White else Ink.Faint, CircleShape),
+                    .background(if (on) onAccent else Ink.Faint, CircleShape),
             )
         }
     }

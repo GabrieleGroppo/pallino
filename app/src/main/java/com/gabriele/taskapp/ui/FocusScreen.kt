@@ -186,7 +186,7 @@ private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> 
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Color.White)
+                .background(Ink.Surface)
                 .verticalScroll(rememberScrollState())
                 .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
         ) {
@@ -262,7 +262,7 @@ private fun FocusRow(n: Int, r: Ranked, onOpen: () -> Unit, onToggle: () -> Unit
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Box(Modifier.size(7.dp).background(c.main, CircleShape))
-                    Text(c.name, color = c.dark, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(c.name, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
                 r.reasons.forEach { reason ->
                     Box(
@@ -509,8 +509,8 @@ private fun CardMeta(icon: ImageVector, text: String) {
 @Composable
 private fun DeckButtons(onDiscard: () -> Unit, onSnooze: () -> Unit, onDone: () -> Unit, doneColor: Color) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
-        DeckButton(AppIcons.Close, "Discard", 60.dp, Color.White, Ink.Text, onDiscard)
-        DeckButton(AppIcons.Snooze, "Tomorrow", 52.dp, Color.White, Ink.Text, onSnooze)
+        DeckButton(AppIcons.Close, "Discard", 60.dp, Color.White, Ink.Neutral, onDiscard)
+        DeckButton(AppIcons.Snooze, "Tomorrow", 52.dp, Color.White, Ink.Neutral, onSnooze)
         DeckButton(AppIcons.Check, "Done", 68.dp, doneColor, Color.White, onDone)
     }
 }

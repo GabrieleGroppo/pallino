@@ -190,6 +190,23 @@ class PersistenceTest {
     }
 
     @Test
+    fun theThemeSurvivesARestartAndEraseForgetsIt() {
+        try {
+            val a = AppStore(db())
+            assertEquals(ThemeMode.System, a.theme)
+            a.theme = ThemeMode.Dark
+            Appearance.theme = ThemeMode.System // as if the app had been closed
+            val b = AppStore(db())
+            assertEquals(ThemeMode.Dark, b.theme)
+            assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
+            b.eraseAll()
+            assertEquals(ThemeMode.System, b.theme)
+        } finally {
+            Appearance.theme = ThemeMode.System
+        }
+    }
+
+    @Test
     fun knownLocationsSurviveARestart() {
         val a = AppStore(db())
         assertEquals(demoPlaces().map { it.name }, a.placeNames)

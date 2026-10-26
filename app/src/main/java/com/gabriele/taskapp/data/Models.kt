@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.gabriele.taskapp.logic.FocusContext
 import com.gabriele.taskapp.logic.noteProjectToken
 import com.gabriele.taskapp.logic.noteTags
@@ -20,8 +21,18 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 
-/** The four tones a space is drawn with. */
-data class Palette(val main: Color, val container: Color, val bg: Color, val dark: Color)
+/** The dark theme's page, which the spaces' dark tones are mixed with (declared before [Palettes], which uses it). */
+private val DarkSurface = Color(0xFF131317)
+
+/**
+ * The tones a space is drawn with. [main] is the same in both themes; the dark theme's tones are mixed from it
+ * and the dark page ([Ink.Surface]), and stay at 6.5:1 or more for text (checked for every palette).
+ */
+data class Palette(val main: Color, val container: Color, val bg: Color, val dark: Color) {
+    val darkContainer = lerp(DarkSurface, main, 0.30f)
+    val darkBg = lerp(DarkSurface, main, 0.14f)
+    val darkInk = lerp(main, Color.White, 0.55f)
+}
 
 val Palettes = listOf(
     Palette(Color(0xFF2F5FD0), Color(0xFFDCE6FB), Color(0xFFF4F7FE), Color(0xFF14307A)), // blue
@@ -40,10 +51,18 @@ val Palettes = listOf(
  */
 data class Space(val name: String, val palette: Int = 0, val prompt: String = "") {
     private val tones get() = Palettes[palette.coerceIn(0, Palettes.lastIndex)]
+    /** The space's colour: headers, dots, filled buttons (with white on them). */
     val main get() = tones.main
-    val container get() = tones.container
-    val bg get() = tones.bg
+    /** A tint for chips, cards and the chosen tab: pale on the light page, deep on the dark one. */
+    val container get() = if (Appearance.dark) tones.darkContainer else tones.container
+    /** A fainter tint, for large areas. */
+    val bg get() = if (Appearance.dark) tones.darkBg else tones.bg
+    /** Text and icons in the space's colour on [container], [bg] or the page. */
+    val ink get() = if (Appearance.dark) tones.darkInk else tones.dark
+    /** A deep shade, for text on a white pill drawn over [main]: the same in both themes, like the pill. */
     val dark get() = tones.dark
+    /** The pale tint in both themes, for what is drawn on a header (which doesn't change with the theme). */
+    val pale get() = tones.container
 }
 
 /** Two space names are the same one when they differ only in case or in the spaces around them. */
@@ -82,17 +101,55 @@ fun demoPlaces() = listOf(
 /** A project inside a space (no subprojects). Tasks and notes can belong to one. [id] is a UUID. */
 data class Project(val id: String, val space: Int, val name: String)
 
+/** Light, dark, or whatever the phone uses. */
+enum class ThemeMode { System, Light, Dark }
+
+/**
+ * How the app looks. [Ink] and the spaces' tones read it, so every screen follows a change at once.
+ * [theme] is the user's choice (saved by [AppStore.theme]); [systemDark] comes from the phone (MainActivity).
+ */
+object Appearance {
+    var theme by mutableStateOf(ThemeMode.System)
+    var systemDark by mutableStateOf(false)
+    val dark: Boolean
+        get() = when (theme) {
+            ThemeMode.System -> systemDark
+            ThemeMode.Light -> false
+            ThemeMode.Dark -> true
+        }
+}
+
+/**
+ * The neutral colours, in the light theme or the dark one. What is drawn on a space colour (white text, white
+ * pills, the dark Focus and Profile headers) looks the same in both themes and doesn't come from here.
+ */
 object Ink {
-    val Text = Color(0xFF1B1B21)
-    val Muted = Color(0xFF4A4A55)
-    val Faint = Color(0xFF6B6B76)
-    val Line = Color(0xFFECECF1)
-    val Chip = Color(0xFFF1F1F5)
+    private val dark get() = Appearance.dark
+
+    /** The page: lists, sheets, the bar at the bottom. */
+    val Surface get() = if (dark) DarkSurface else Color.White
+    /** What floats over the page: sheets, menus, cards on Search, the search field (lighter than the page in the dark). */
+    val Elevated get() = if (dark) Color(0xFF1E1E24) else Color.White
+    val Text get() = if (dark) Color(0xFFEDEDF2) else Color(0xFF1B1B21)
+    val Muted get() = if (dark) Color(0xFFB4B4C0) else Color(0xFF4A4A55)
+    val Faint get() = if (dark) Color(0xFF8E8E9B) else Color(0xFF6B6B76)
+    val Line get() = if (dark) Color(0xFF2C2C34) else Color(0xFFECECF1)
+    val Chip get() = if (dark) Color(0xFF25252C) else Color(0xFFF1F1F5)
+    /** The outline of options that aren't chosen (3:1 on the page). */
+    val Outline get() = if (dark) Color(0xFF6E6E7A) else Color(0xFF8A8A96)
+    /** Sheet handles and light borders. */
+    val Handle get() = if (dark) Color(0xFF4A4A55) else Color(0xFFC9C9D1)
+    /** The header of Focus, Profile and "all spaces", with white on it: the same in both themes. */
     val Neutral = Color(0xFF2A2A33)
-    val NeutralContainer = Color(0xFFE6E6EC)
-    val SearchBg = Color(0xFFF6F6F9)
-    val Toast = Color(0xFF141418)
-    val Danger = Color(0xFFB3261E)
+    /** The chosen tab and neutral chips on the page. */
+    val NeutralContainer get() = if (dark) Color(0xFF34343D) else Color(0xFFE6E6EC)
+    /** Neutral controls on the page (a switch that is on, a chosen option): dark on light, light on dark… */
+    val Accent get() = if (dark) Color(0xFFE2E2E8) else Neutral
+    /** …and what is written on them. */
+    val OnAccent get() = if (dark) Color(0xFF1B1B21) else Color.White
+    val SearchBg get() = if (dark) Color(0xFF0D0D10) else Color(0xFFF6F6F9)
+    val Toast get() = if (dark) Color(0xFF3A3A44) else Color(0xFF141418)
+    val Danger get() = if (dark) Color(0xFFFF8A80) else Color(0xFFB3261E)
 }
 
 /**
@@ -346,6 +403,14 @@ class AppStore(private val persistence: Persistence? = null) {
             persistence?.setSetting("meetingMinutes", v.toString())
         }
 
+    /** Light, dark or as the phone (the default). [Appearance] holds it, so every screen follows. */
+    var theme: ThemeMode
+        get() = Appearance.theme
+        set(v) {
+            Appearance.theme = v
+            persistence?.setSetting("theme", v.name.lowercase())
+        }
+
     /**
      * Whether a Pallino Cloud account is connected. The remote AI (meetings) needs it; without it the app
      * stays fully offline and Meeting mode is hidden. Simulated in the prototype.
@@ -431,6 +496,7 @@ class AppStore(private val persistence: Persistence? = null) {
         cloudState = get("cloud") == "true"
         meetingTasksState = get("meetingTasks") != "false"
         meetingMinutesState = get("meetingMinutes") != "false"
+        Appearance.theme = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
     }
 
     /**
@@ -490,6 +556,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("cloud", cloudState.toString())
         put("meetingTasks", meetingTasksState.toString())
         put("meetingMinutes", meetingMinutesState.toString())
+        put("theme", Appearance.theme.name.lowercase())
     }
 
     /** Replaces everything with a backup. Backups older than 0.10 have no spaces: the default ones are used. */

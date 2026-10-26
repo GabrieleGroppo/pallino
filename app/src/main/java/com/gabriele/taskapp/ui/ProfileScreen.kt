@@ -3,6 +3,8 @@ package com.gabriele.taskapp.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Backup
 import com.gabriele.taskapp.data.Ink
+import com.gabriele.taskapp.data.ThemeMode
 import com.gabriele.taskapp.data.Palettes
 import com.gabriele.taskapp.data.Place
 import com.gabriele.taskapp.data.Spaces
@@ -117,7 +120,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Color.White)
+                .background(Ink.Surface)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .imePadding()
@@ -151,7 +154,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                     Box(Modifier.size(14.dp).background(s.main, CircleShape))
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(s.name, color = s.dark, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            Text(s.name, color = s.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                             Text("$tasks tasks · $notes notes" + if (projects > 0) " · $projects proj." else "", color = Ink.Muted, fontSize = 13.sp)
                         }
                         Text(
@@ -163,12 +166,12 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                     if (reordering) {
                         RoundIconButton(
                             AppIcons.ChevronUp, "Move ${s.name} up", { store.moveSpace(i, i - 1) },
-                            size = 40.dp, iconSize = 18.dp, background = Color.White.copy(alpha = if (i > 0) 1f else 0.4f), tint = if (i > 0) s.dark else Ink.Faint,
+                            size = 40.dp, iconSize = 18.dp, background = Ink.Surface.copy(alpha = if (i > 0) 1f else 0.4f), tint = if (i > 0) s.ink else Ink.Faint,
                         )
                         RoundIconButton(
                             AppIcons.ChevronDown, "Move ${s.name} down", { store.moveSpace(i, i + 1) },
-                            size = 40.dp, iconSize = 18.dp, background = Color.White.copy(alpha = if (i < Spaces.lastIndex) 1f else 0.4f),
-                            tint = if (i < Spaces.lastIndex) s.dark else Ink.Faint,
+                            size = 40.dp, iconSize = 18.dp, background = Ink.Surface.copy(alpha = if (i < Spaces.lastIndex) 1f else 0.4f),
+                            tint = if (i < Spaces.lastIndex) s.ink else Ink.Faint,
                         )
                     } else {
                         Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
@@ -197,6 +200,10 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             Spacer(Modifier.height(8.dp))
             Section("Known locations")
             KnownLocations(store, toaster)
+
+            Spacer(Modifier.height(8.dp))
+            Section("Appearance")
+            ThemeChoice(store.theme) { store.theme = it }
 
             Spacer(Modifier.height(8.dp))
             Section("Quick toggles on Add")
@@ -397,7 +404,7 @@ private fun KnownLocations(store: AppStore, toaster: Toaster) {
                 }
             },
         )
-        if (newPlace.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add place", { add() }, size = 40.dp, iconSize = 18.dp, background = Ink.Neutral)
+        if (newPlace.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add place", { add() }, size = 40.dp, iconSize = 18.dp, background = Ink.Accent, tint = Ink.OnAccent)
     }
     renaming?.let { p ->
         var text by remember(p.id) { mutableStateOf(p.name) }
@@ -431,6 +438,43 @@ private fun FormatChoice(title: String, sub: String, onClick: () -> Unit) {
     }
 }
 
+/** Light, dark, or as the phone: three options side by side. */
+@Composable
+private fun ThemeChoice(current: ThemeMode, onPick: (ThemeMode) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Ink.Chip)
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column {
+            Text("Theme", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text(
+                "Light or dark lists, sheets and menus; headers keep their space's colour. System follows the phone.",
+                color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp,
+            )
+        }
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(ThemeMode.System to "System", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark").forEach { (mode, label) ->
+                val on = current == mode
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(if (on) Ink.Accent else Ink.Surface)
+                        .selectable(selected = on, role = Role.RadioButton) { onPick(mode) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, color = if (on) Ink.OnAccent else Ink.Text, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SettingSwitch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
@@ -450,7 +494,7 @@ private fun SettingSwitch(title: String, sub: String, on: Boolean, onChange: (Bo
         Switch(
             checked = on,
             onCheckedChange = null,
-            colors = SwitchDefaults.colors(checkedTrackColor = Ink.Neutral, checkedThumbColor = Color.White),
+            colors = SwitchDefaults.colors(checkedTrackColor = Ink.Accent, checkedThumbColor = Ink.OnAccent),
         )
     }
 }

@@ -184,7 +184,7 @@ fun TaskScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Color.White)
+                .background(Ink.Surface)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 20.dp),
@@ -220,7 +220,7 @@ fun TaskScreen(
                             .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("All subtasks are done", color = c.dark, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        Text("All subtasks are done", color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                         Pill(onClick = { store.toggleTask(t.id) }, background = c.main, height = 40.dp, startPad = 14.dp, endPad = 14.dp) {
                             Text("Complete it", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
@@ -270,7 +270,7 @@ fun TaskScreen(
                     }
                 }
                 // subtasks are made by association: write the task as usual, then attach it here
-                LinkRow(AppIcons.Subtask, "Attach a task as subtask", c.dark) { taskPicker = "sub" }
+                LinkRow(AppIcons.Subtask, "Attach a task as subtask", c.ink) { taskPicker = "sub" }
             }
 
             // the task above this one, if any: set it, change it or take it away
@@ -289,14 +289,14 @@ fun TaskScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(AppIcons.Subtask, null, tint = c.dark, modifier = Modifier.size(18.dp))
+                    Icon(AppIcons.Subtask, null, tint = c.ink, modifier = Modifier.size(18.dp))
                     Text(parent.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                     Text(
-                        "Change", color = c.dark, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        "Change", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { taskPicker = "parent" }.padding(8.dp),
                     )
                     Text(
-                        "Remove", color = c.dark, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        "Remove", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(role = Role.Button) {
@@ -306,7 +306,7 @@ fun TaskScreen(
                             .padding(8.dp),
                     )
                 }
-                subtasks.isEmpty() -> LinkRow(AppIcons.Subtask, "Make it a subtask of…", c.dark) { taskPicker = "parent" }
+                subtasks.isEmpty() -> LinkRow(AppIcons.Subtask, "Make it a subtask of…", c.ink) { taskPicker = "parent" }
                 else -> Text(
                     "It has subtasks, so it can't be a subtask itself (two levels only).",
                     color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -319,11 +319,11 @@ fun TaskScreen(
                 Text("Note", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (note != null) {
                     Text(
-                        "Change", color = c.dark, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        "Change", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { picking = true }.padding(8.dp),
                     )
                     Text(
-                        "Remove", color = c.dark, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        "Remove", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { store.attachTask(t.id, null) }.padding(8.dp),
                     )
                 }
@@ -341,15 +341,15 @@ fun TaskScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.size(40.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(AppIcons.Link, null, tint = nc.dark, modifier = Modifier.size(20.dp))
+                    Box(Modifier.size(40.dp).background(Ink.Surface, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(AppIcons.Link, null, tint = nc.ink, modifier = Modifier.size(20.dp))
                     }
                     Column(Modifier.weight(1f)) {
-                        Text(note.title, color = nc.dark, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("This task belongs to this note", color = nc.dark.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 18.sp)
+                        Text(note.title, color = nc.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("This task belongs to this note", color = nc.ink.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 18.sp)
                     }
                     // the back arrow, pointing forward
-                    Icon(AppIcons.Back, null, tint = nc.dark, modifier = Modifier.size(18.dp).graphicsLayer { scaleX = -1f })
+                    Icon(AppIcons.Back, null, tint = nc.ink, modifier = Modifier.size(18.dp).graphicsLayer { scaleX = -1f })
                 }
             } else {
                 Row(
@@ -508,12 +508,12 @@ private fun NotePicker(store: AppStore, space: Int, current: String?, onPick: (S
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(Color.White)
+                .background(Ink.Elevated)
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Color(0xFFC9C9D1), RoundedCornerShape(2.dp)))
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
             Text("Attach to a note", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
             Text("Notes in ${c.name}", color = Ink.Muted, fontSize = 14.sp)
             if (notes.isEmpty()) Text("No notes in this space yet.", color = Ink.Text, fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp))
@@ -530,13 +530,13 @@ private fun NotePicker(store: AppStore, space: Int, current: String?, onPick: (S
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Icon(AppIcons.NoteDoc, null, tint = c.dark, modifier = Modifier.size(20.dp))
+                        Icon(AppIcons.NoteDoc, null, tint = c.ink, modifier = Modifier.size(20.dp))
                         Column(Modifier.weight(1f)) {
                             Text(n.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             val first = parseBlocks(n.body).firstOrNull()?.text?.let(::plainText)
                             if (first != null) Text(first, color = Ink.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (on) Icon(AppIcons.Check, null, tint = c.dark, modifier = Modifier.size(18.dp))
+                        if (on) Icon(AppIcons.Check, null, tint = c.ink, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -580,12 +580,12 @@ private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, curre
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(Color.White)
+                .background(Ink.Elevated)
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Color(0xFFC9C9D1), RoundedCornerShape(2.dp)))
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
             Text(title, color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
             Text(subtitle, color = Ink.Muted, fontSize = 14.sp)
             if (tasks.isEmpty()) Text("No task fits here yet.", color = Ink.Text, fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp))
@@ -602,7 +602,7 @@ private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, curre
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Icon(AppIcons.TaskCircle, null, tint = c.dark, modifier = Modifier.size(20.dp))
+                        Icon(AppIcons.TaskCircle, null, tint = c.ink, modifier = Modifier.size(20.dp))
                         Column(Modifier.weight(1f)) {
                             Text(task.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             Text(
@@ -610,7 +610,7 @@ private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, curre
                                 color = Ink.Muted, fontSize = 13.sp,
                             )
                         }
-                        if (on) Icon(AppIcons.Check, null, tint = c.dark, modifier = Modifier.size(18.dp))
+                        if (on) Icon(AppIcons.Check, null, tint = c.ink, modifier = Modifier.size(18.dp))
                     }
                 }
             }

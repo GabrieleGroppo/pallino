@@ -606,7 +606,7 @@ fun CaptureScreen(
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             suggest?.let { (label, action) ->
-                                Pill(onClick = action, background = Color.White, height = 36.dp, startPad = 10.dp, endPad = 14.dp,
+                                Pill(onClick = action, background = Ink.Elevated, height = 36.dp, startPad = 10.dp, endPad = 14.dp,
                                     modifier = Modifier.shadow(4.dp, RoundedCornerShape(18.dp))) {
                                     Icon(AppIcons.Sparkle, null, tint = Ink.Text, modifier = Modifier.size(16.dp))
                                     Text(label, color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -745,7 +745,7 @@ fun CaptureScreen(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                    .background(Color.White),
+                    .background(Ink.Surface),
             ) {
                 // the quick options for tasks can be turned off in Profile
                 // Preview and Project can be turned off in Profile
@@ -757,7 +757,7 @@ fun CaptureScreen(
                 BottomNav(
                     selected = NavTab.Add,
                     activeBg = cur.container,
-                    activeFg = cur.dark,
+                    activeFg = cur.ink,
                     onSelect = { tab -> if (tab != NavTab.Add) { clearFocus(); stopListening(); onNav(tab) } },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -768,7 +768,7 @@ fun CaptureScreen(
                 Modifier
                     .fillMaxWidth()
                     .height(64.dp)
-                    .background(Color.White, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -778,8 +778,8 @@ fun CaptureScreen(
                 projectSuggestions.forEach { p ->
                     Pill(onClick = { completeProject(p.name) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
                         modifier = Modifier.semantics { contentDescription = "Project ${p.name}" }) {
-                        Icon(AppIcons.Folder, null, tint = cur.dark, modifier = Modifier.size(18.dp))
-                        Text(p.name, color = cur.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Icon(AppIcons.Folder, null, tint = cur.ink, modifier = Modifier.size(18.dp))
+                        Text(p.name, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
                 val exact = projectsHere.any { projectKey(it.name) == projectKey(typingProject) }
@@ -801,7 +801,7 @@ fun CaptureScreen(
                 Modifier
                     .fillMaxWidth()
                     .height(64.dp)
-                    .background(Color.White, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -811,8 +811,8 @@ fun CaptureScreen(
                 placeSuggestions.forEach { p ->
                     Pill(onClick = { completePlace(p) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
                         modifier = Modifier.semantics { contentDescription = "Place $p" }) {
-                        Icon(AppIcons.Place, null, tint = cur.dark, modifier = Modifier.size(18.dp))
-                        Text(p, color = cur.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Icon(AppIcons.Place, null, tint = cur.ink, modifier = Modifier.size(18.dp))
+                        Text(p, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
             }
@@ -821,7 +821,7 @@ fun CaptureScreen(
                 Modifier
                     .fillMaxWidth()
                     .height(64.dp)
-                    .background(Color.White, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -927,7 +927,7 @@ private fun WithMenu(t: Tile, modifier: Modifier, keepKeyboard: Boolean = false,
                 // was opened from disappears under it
                 properties = PopupProperties(focusable = !keepKeyboard),
                 shape = RoundedCornerShape(16.dp),
-                containerColor = Color.White,
+                containerColor = Ink.Elevated,
             ) {
                 t.menu.forEach { e ->
                     when (e) {
@@ -1031,7 +1031,7 @@ private fun BigTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) =
             onColor && t.set -> cur.container
             onColor -> Color.White.copy(alpha = 0.16f)
             t.set -> Color.White.copy(alpha = 0.22f)
-            else -> Color.White
+            else -> Ink.Surface
         }
         Box(
             Modifier

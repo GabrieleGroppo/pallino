@@ -116,7 +116,7 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
             ) {
                 ScopeChip("All", scope == -1, null, Ink.Neutral) { scope = -1; projectFilter = null }
                 Spaces.forEachIndexed { i, s ->
-                    ScopeChip(s.name, scope == i, if (scope == i) s.main else s.container, s.dark) { scope = i; projectFilter = null }
+                    ScopeChip(s.name, scope == i, if (scope == i) s.main else s.pale, s.dark) { scope = i; projectFilter = null }
                 }
             }
             if (spaceProjects.isNotEmpty() && sp != null) {
@@ -161,7 +161,7 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Color.White)
+                .background(Ink.Surface)
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -189,7 +189,7 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
         BottomNav(
             selected = NavTab.Notes,
             activeBg = sp?.container ?: Ink.NeutralContainer,
-            activeFg = sp?.dark ?: Ink.Text,
+            activeFg = sp?.ink ?: Ink.Text,
             onSelect = onNav,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -271,7 +271,7 @@ fun NoteDetailScreen(
                         if (editing) finishEditing()
                         exportMenu = true
                     })
-                    DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }, containerColor = Color.White, shape = RoundedCornerShape(16.dp)) {
+                    DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                         val current = { store.notes.firstOrNull { it.id == noteId } }
                         // Markdown for other apps (clean), .pallino to keep everything (title, project, tags, tasks)
                         DropdownMenuItem(
@@ -534,12 +534,12 @@ private fun MergeSheet(current: Note, other: Note, onDismiss: () -> Unit, onMerg
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(Color.White)
+                .background(Ink.Elevated)
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Color(0xFFC9C9D1), RoundedCornerShape(2.dp)))
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
             Text("Merge notes", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
             Text("Which one stays? The other one is folded into it and removed; its tasks move over.", color = Ink.Muted, fontSize = 14.sp, lineHeight = 19.sp)
             listOf(true to current, false to other).forEach { (isCurrent, n) ->
@@ -610,12 +610,12 @@ private fun ExtractSheet(note: Note, candidates: List<Task>, onDismiss: () -> Un
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(Color.White)
+                .background(Ink.Elevated)
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Color(0xFFC9C9D1), RoundedCornerShape(2.dp)))
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
             Text("Tasks from this note", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
             Text(
                 "Open to-dos and lines with a date or a priority. Found on this phone; they’re attached to “${note.title}”.",

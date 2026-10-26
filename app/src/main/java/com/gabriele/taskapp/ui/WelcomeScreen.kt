@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.data.Appearance
 import com.gabriele.taskapp.data.Brand
 
 /** First launch, or after "Erase data": the app asks who you are before anything else. */
@@ -52,9 +53,11 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
     var first by remember { mutableStateOf(store.legacyName.orEmpty()) }
     var last by remember { mutableStateOf("") }
     var demo by remember { mutableStateOf(false) }
-    // the app's own colours: dark brown on beige, like the icon
-    val ink = Brand.Brown
-    val fill = Color.White.copy(alpha = 0.35f)
+    // the app's own colours: dark brown on beige, like the icon; in the dark theme the other way round
+    val dark = Appearance.dark
+    val page = if (dark) Brand.Brown else Brand.Beige
+    val ink = if (dark) Brand.Beige else Brand.Brown
+    val fill = Color.White.copy(alpha = if (dark) 0.08f else 0.35f)
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = ink, unfocusedTextColor = ink,
         focusedBorderColor = ink, unfocusedBorderColor = ink.copy(alpha = 0.55f),
@@ -65,7 +68,7 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Brand.Beige)
+            .background(page)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -73,8 +76,9 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
             .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        // the dot of the icon, on the beige around it
-        Box(Modifier.size(56.dp).background(Brand.Dot, CircleShape).semantics { contentDescription = "Pallino" })
+        // the dot of the icon, on the beige around it (the page, or its own ring on the dark one)
+        if (dark) PallinoLogo(size = 64.dp)
+        else Box(Modifier.size(56.dp).background(Brand.Dot, CircleShape).semantics { contentDescription = "Pallino" })
         Spacer(Modifier.height(8.dp))
         Text("Welcome to Pallino", color = ink, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
         Text("Tasks and notes, sorted by space. Everything stays on this phone.", color = ink.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 22.sp)
@@ -112,7 +116,7 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
             Switch(
                 checked = demo, onCheckedChange = null,
                 colors = SwitchDefaults.colors(
-                    checkedTrackColor = ink, checkedThumbColor = Brand.Beige,
+                    checkedTrackColor = ink, checkedThumbColor = page,
                     uncheckedTrackColor = Color.Transparent, uncheckedThumbColor = ink.copy(alpha = 0.7f), uncheckedBorderColor = ink.copy(alpha = 0.7f),
                 ),
             )
@@ -126,7 +130,7 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Spacer(Modifier.weight(1f))
-            Text("Start", color = if (ready) Color.White else ink.copy(alpha = 0.55f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("Start", color = if (ready) page else ink.copy(alpha = 0.55f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
         }
         Pill(

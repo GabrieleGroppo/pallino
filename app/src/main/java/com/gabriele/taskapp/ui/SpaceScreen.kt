@@ -158,7 +158,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Color.White)
+                .background(Ink.Surface)
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .imePadding()
@@ -213,7 +213,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                 Text("Pallino picked up", color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     guide.focus.values.forEach { WordChip(it, "first", filled = true, color = space.main) }
-                    guide.later.values.forEach { WordChip(it, "can wait", filled = false, color = space.dark) }
+                    guide.later.values.forEach { WordChip(it, "can wait", filled = false, color = space.ink) }
                 }
                 val top = rankAll(store.tasks.filter { it.space == index }, store.focusContext()).take(3)
                 if (top.isNotEmpty()) {
@@ -388,7 +388,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     Box(Modifier.size(8.dp).background(if (on) Color.White else s.main, CircleShape))
-                                    Text(s.name, color = if (on) Color.White else s.dark, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                    Text(s.name, color = if (on) Color.White else s.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }

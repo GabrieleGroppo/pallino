@@ -110,7 +110,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(Ink.Surface)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding(),
@@ -295,7 +295,7 @@ private fun Choice(
             .height(40.dp)
             .clip(shape)
             .background(if (on) accent else Color.Transparent)
-            .border(1.dp, if (on) accent else Color(0xFFC9C9D1), shape)
+            .border(1.dp, if (on) accent else Ink.Handle, shape)
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = if (on) "$label, selected" else label }
             .padding(horizontal = 14.dp),

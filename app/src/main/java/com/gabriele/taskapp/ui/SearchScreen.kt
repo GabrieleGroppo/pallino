@@ -158,7 +158,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                         .weight(1f)
                         .height(52.dp)
                         .shadow(2.dp, RoundedCornerShape(26.dp))
-                        .background(Color.White, RoundedCornerShape(26.dp))
+                        .background(Ink.Elevated, RoundedCornerShape(26.dp))
                         .padding(start = 16.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -190,7 +190,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("All" to "all", "Tasks" to "tasks", "Notes" to "notes").forEach { (name, v) ->
-                    FilterChip(name, r.type == v, if (r.type == v) Ink.Text else null) { typeChoice = v }
+                    FilterChip(name, r.type == v, if (r.type == v) Ink.Text else null, onFg = Ink.Surface) { typeChoice = v }
                 }
             }
 
@@ -198,7 +198,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip("All spaces", r.space == -1, if (r.space == -1) Ink.Text else null) {
+                FilterChip("All spaces", r.space == -1, if (r.space == -1) Ink.Text else null, onFg = Ink.Surface) {
                     spaceChoice = -1
                     if (r.spaceFromQuery >= 0) query = ""
                 }
@@ -225,7 +225,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                     Spacer(Modifier.height(10.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("What’s due this week?", "Notes about the thesis", "Rotaract tasks assigned to me").forEach { a ->
-                            Pill(onClick = { query = a }, background = Color.White, height = 40.dp, startPad = 12.dp, endPad = 14.dp,
+                            Pill(onClick = { query = a }, background = Ink.Elevated, height = 40.dp, startPad = 12.dp, endPad = 14.dp,
                                 modifier = Modifier.shadow(1.dp, RoundedCornerShape(20.dp))) {
                                 Icon(AppIcons.Sparkle, null, tint = Ink.Text, modifier = Modifier.size(16.dp))
                                 Text(a, color = Ink.Text, fontSize = 14.sp)
@@ -268,7 +268,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                         Modifier
                             .fillMaxWidth()
                             .shadow(1.dp, RoundedCornerShape(20.dp))
-                            .background(Color.White, RoundedCornerShape(20.dp))
+                            .background(Ink.Elevated, RoundedCornerShape(20.dp))
                             .padding(horizontal = 14.dp),
                     ) {
                         r.taskMatches.forEachIndexed { i, t ->
@@ -289,7 +289,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                                         textDecoration = if (t.done) TextDecoration.LineThrough else null)
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Box(Modifier.size(8.dp).background(c.main, CircleShape))
-                                        Text(c.name, color = c.dark, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                        Text(c.name, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                         whenLabel(t)?.let { Text("· $it", color = Ink.Muted, fontSize = 13.sp) }
                                     }
                                 }
@@ -326,15 +326,15 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun FilterChip(name: String, on: Boolean, onBg: Color?, dot: Color? = null, onClick: () -> Unit) {
+private fun FilterChip(name: String, on: Boolean, onBg: Color?, dot: Color? = null, onFg: Color = Color.White, onClick: () -> Unit) {
     Pill(
         onClick = onClick,
-        background = if (on && onBg != null) onBg else Color.White,
+        background = if (on && onBg != null) onBg else Ink.Elevated,
         height = 40.dp,
         modifier = (if (on) Modifier else Modifier.shadow(1.dp, RoundedCornerShape(20.dp)))
             .semantics { contentDescription = if (on) "$name, selected" else name },
     ) {
         if (dot != null) Box(Modifier.size(10.dp).background(dot, CircleShape))
-        Text(name, color = if (on) Color.White else Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(name, color = if (on) onFg else Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }

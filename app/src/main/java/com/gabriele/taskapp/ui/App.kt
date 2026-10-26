@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.data.Appearance
 import com.gabriele.taskapp.data.SqlitePersistence
 import com.gabriele.taskapp.data.Ink
 import kotlinx.coroutines.delay
@@ -117,12 +118,16 @@ fun TaskApp() {
         screen = Screen.Capture
     }
 
-    // Dark status-bar icons only on the light screens: Search, and the beige welcome.
+    // Dark status-bar icons only on the light screens: Search, and the beige welcome (in the light theme); the
+    // navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
+    val dark = Appearance.dark
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !store.hasUser || screen == Screen.Search
+            val bars = WindowCompat.getInsetsController(window, view)
+            bars.isAppearanceLightStatusBars = !dark && (!store.hasUser || screen == Screen.Search)
+            bars.isAppearanceLightNavigationBars = !dark
         }
     }
 
@@ -166,7 +171,7 @@ fun TaskApp() {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.White)) {
+    Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         if (!store.hasUser) WelcomeScreen(store, toaster) else AnimatedContent(
             targetState = screen,
             transitionSpec = {
