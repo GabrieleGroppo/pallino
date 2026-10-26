@@ -133,6 +133,8 @@ private class Tile(
     val icon: ImageVector,
     val set: Boolean,
     val big: Boolean = false,
+    /** A small tile that also shows its label, twice as wide. */
+    val wide: Boolean = false,
     val sub: String = "",
     /** When set, a tap opens this menu instead of running [onClick]. */
     val menu: List<MenuEntry>? = null,
@@ -354,7 +356,7 @@ fun CaptureScreen(
     val noop = {}
     // only when the space has projects
     val projectTile = if (projectsHere.isEmpty()) null else
-        Tile(projectNow?.let { "Project: ${it.name}" } ?: "Project", AppIcons.Folder, projectNow != null, menu = projectMenu, onClick = noop)
+        Tile(projectNow?.name ?: "Project", AppIcons.Folder, projectNow != null, wide = true, menu = projectMenu, onClick = noop)
     val previewTile = Tile("Preview", AppIcons.Eye, state.preview, big = true, sub = if (state.preview) "On" else "Off") { togglePreview() }
     val tiles: List<Tile> = when {
         meeting -> listOf(
@@ -909,12 +911,13 @@ private fun WithMenu(t: Tile, modifier: Modifier, content: @Composable (tap: () 
 private fun TileGrid(tiles: List<Tile>, cur: Space, onColor: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val bigs = tiles.filter { it.big }
-        val smalls = tiles.filter { !it.big }
+        // a wide tile (the project) goes first in the small row
+        val smalls = tiles.filter { !it.big }.sortedByDescending { it.wide }
         if (bigs.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             bigs.forEach { BigTile(it, cur, onColor, Modifier.weight(1f)) }
         }
         if (smalls.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            smalls.forEach { SmallTile(it, cur, onColor, Modifier.weight(1f)) }
+            smalls.forEach { SmallTile(it, cur, onColor, Modifier.weight(if (it.wide) 2f else 1f)) }
         }
     }
 }
@@ -982,10 +985,18 @@ private fun SmallTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier)
             .clip(shape)
             .background(tileBg)
             .clickable(role = Role.Button, onClick = tap)
-            .semantics { contentDescription = t.label },
+            // the wide tile is the project: say so when it shows a project's name
+            .semantics { contentDescription = if (t.wide && t.set) "Project: ${t.label}" else t.label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(t.icon, null, tint = fg, modifier = Modifier.size(20.dp))
+        if (t.wide) {
+            Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(t.icon, null, tint = fg, modifier = Modifier.size(18.dp))
+                Text(t.label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        } else {
+            Icon(t.icon, null, tint = fg, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
