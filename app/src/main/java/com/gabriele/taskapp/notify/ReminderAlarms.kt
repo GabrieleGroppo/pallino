@@ -1,11 +1,13 @@
 package com.gabriele.taskapp.notify
 
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.core.content.edit
 import com.gabriele.taskapp.PallinoApp
 import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.logic.alarms
@@ -41,7 +43,7 @@ object ReminderAlarms {
     private fun checkedUntil(context: Context, now: LocalDateTime): LocalDateTime {
         val ms = prefs(context).getLong(CHECKED, -1)
         if (ms < 0) {
-            prefs(context).edit().putLong(CHECKED, now.millis()).apply()
+            prefs(context).edit { putLong(CHECKED, now.millis()) }
             return now
         }
         return LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneId.systemDefault())
@@ -50,12 +52,12 @@ object ReminderAlarms {
     /** Whether the app has asked for the notification permission already (it asks once, then Profile offers it). */
     fun askedForPermission(context: Context): Boolean = prefs(context).getBoolean(ASKED, false)
 
-    fun markAsked(context: Context) = prefs(context).edit().putBoolean(ASKED, true).apply()
+    fun markAsked(context: Context) = prefs(context).edit { putBoolean(ASKED, true) }
 
     /** Whether the app has offered exact alarms already (once; then Profile offers it). */
     fun askedForExact(context: Context): Boolean = prefs(context).getBoolean(ASKED_EXACT, false)
 
-    fun markAskedExact(context: Context) = prefs(context).edit().putBoolean(ASKED_EXACT, true).apply()
+    fun markAskedExact(context: Context) = prefs(context).edit { putBoolean(ASKED_EXACT, true) }
 
     /** Exact alarms are allowed: without them (Android 12+, until the user allows it) reminders can come late. */
     fun exact(context: Context): Boolean =
@@ -72,7 +74,7 @@ object ReminderAlarms {
     fun reschedule(context: Context, now: LocalDateTime = LocalDateTime.now()) {
         val store = store(context)
         val after = checkedUntil(context, now)
-        val next = alarms(store.tasks, store.today, store.reminderLead).firstOrNull { it.at.isAfter(after) }
+        val next = alarms(store.tasks, store.today, store.reminderLead, store.summaryAt).firstOrNull { it.at.isAfter(after) }
         val am = context.getSystemService(AlarmManager::class.java)
         if (next == null) {
             am.cancel(pending(context, 0))
@@ -99,11 +101,13 @@ object ReminderAlarms {
         store.keepDates(now.toLocalDate())
         val after = checkedUntil(context, now)
         val oldest = now.minus(KEPT_WHEN_MISSED)
-        alarms(store.tasks, store.today, store.reminderLead)
+        alarms(store.tasks, store.today, store.reminderLead, store.summaryAt)
             .filter { it.at.isAfter(after) && !it.at.isAfter(now) && !it.at.isBefore(oldest) }
             .groupBy { it.taskId }
-            .forEach { (id, due) -> store.task(id)?.let { Notifier.showReminder(context, it, due.last().at) } }
-        prefs(context).edit().putLong(CHECKED, now.millis()).apply()
+            .forEach { (id, due) ->
+                if (id == null) Notifier.showSummary(context, store.tasks) else store.task(id)?.let { Notifier.showReminder(context, it, due.last().at) }
+            }
+        prefs(context).edit { putLong(CHECKED, now.millis()) }
         store.dropPastReminders(now)
         reschedule(context, now)
     }
@@ -119,7 +123,22 @@ class AlarmReceiver : BroadcastReceiver() {
  * alarms may be gone or wrong, so show what was missed and set the next one again.
  */
 class RescheduleReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = ReminderAlarms.fireDue(context)
+    override fun onReceive(context: Context, intent: Intent) {
+        // it is exported for the system's broadcasts: anything else is ignored
+        if (intent.action in ACTIONS) ReminderAlarms.fireDue(context)
+    }
+
+    private companion object {
+        // the exact-alarm broadcast exists from Android 12; before, it never comes, which is fine
+        @SuppressLint("InlinedApi")
+        val ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
+        )
+    }
 }
 
 /** Done, In 1 h and Tomorrow on a reminder. */

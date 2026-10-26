@@ -134,15 +134,43 @@ fun reminderSuggestions(typed: String, hasDate: Boolean, now: LocalTime = LocalT
     return all.filter { (label, token) -> token.startsWith(typed, true) || label.split(' ').any { it.startsWith(typed, true) } }
 }
 
-/** Something to go off: a task's reminder. */
-data class Alarm(val taskId: Int, val at: LocalDateTime)
+/** Something to go off: a task's reminder, or the morning summary ([taskId] null). */
+data class Alarm(val taskId: Int?, val at: LocalDateTime)
 
 /**
  * Every reminder of the open tasks, in time order: the ones set on each task, and for a task with a day and a time
- * the one [lead] minutes before it (null: none). To the minute; the same minute twice for a task counts once.
+ * the one [lead] minutes before it (null: none). To the minute; the same minute twice for a task counts once. With
+ * [summaryAt], the morning summary of today and of tomorrow too, so one is always still to come.
  */
-fun alarms(tasks: List<Task>, today: LocalDate, lead: Int?): List<Alarm> =
-    tasks.filter { !it.done }.flatMap { t ->
+fun alarms(tasks: List<Task>, today: LocalDate, lead: Int?, summaryAt: LocalTime? = null): List<Alarm> {
+    val reminders = tasks.filter { !it.done }.flatMap { t ->
         val atItsTime = if (lead != null && t.time.isNotEmpty()) listOf(Reminder.Before(lead)) else emptyList()
         (t.reminders + atItsTime).mapNotNull { reminderTime(it, t, today)?.truncatedTo(ChronoUnit.MINUTES) }.distinct().map { Alarm(t.id, it) }
-    }.sortedBy { it.at }
+    }
+    val summaries = summaryAt?.let { at -> listOf(Alarm(null, today.atTime(at)), Alarm(null, today.plusDays(1).atTime(at))) }.orEmpty()
+    return (reminders + summaries).sortedBy { it.at }
+}
+
+/** The morning summary: a title, and a line per thing. */
+data class Summary(val title: String, val text: String, val lines: List<String>)
+
+/**
+ * What the morning summary says: today's open tasks (by time), the overdue ones, and the deadlines of today and
+ * tomorrow; null when there is none of them. Days count from [Task.day] as kept by the store.
+ */
+fun morningSummary(tasks: List<Task>): Summary? {
+    val open = tasks.filter { !it.done }
+    val today = open.filter { it.day == 0 }.sortedBy { timeOf(it.time) ?: LocalTime.MAX }
+    val overdue = open.filter { (it.day ?: 0) < 0 }
+    val deadlines = open.filter { it.deadline == 0 || it.deadline == 1 }.sortedBy { it.deadline }
+    if (today.isEmpty() && overdue.isEmpty() && deadlines.isEmpty()) return null
+    val title = if (today.isEmpty()) "Nothing planned for today" else "Today: ${today.size} " + if (today.size == 1) "task" else "tasks"
+    val text = listOfNotNull(
+        overdue.size.takeIf { it > 0 }?.let { "$it overdue" },
+        deadlines.size.takeIf { it > 0 }?.let { "$it " + if (it == 1) "deadline" else "deadlines" },
+    ).joinToString(" · ").ifEmpty { today.joinToString(", ") { it.title } }
+    val lines = today.map { t -> if (t.time.isEmpty()) t.title else "${t.time} · ${t.title}" } +
+        deadlines.map { "Deadline " + (if (it.deadline == 0) "today" else "tomorrow") + " · " + it.title } +
+        overdue.map { "Overdue · " + it.title }
+    return Summary(title, text, if (lines.size > 7) lines.take(6) + "and ${lines.size - 6} more" else lines)
+}

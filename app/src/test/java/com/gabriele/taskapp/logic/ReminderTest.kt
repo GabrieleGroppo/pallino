@@ -130,4 +130,24 @@ class ReminderTest {
         assertEquals(today.atTime(16, 50), alarms(listOf(call.copy(reminders = emptyList())), today, lead = 10).single().at)
         assertTrue(alarms(listOf(call.copy(reminders = emptyList())), today, lead = null).isEmpty())
     }
+
+    @Test
+    fun theMorningSummary() {
+        assertNull(morningSummary(listOf(Task(1, 0, "Someday"))))
+        val s = morningSummary(
+            listOf(
+                Task(1, 0, "Call the dentist", day = 0, time = "5:30 PM"),
+                Task(2, 0, "Buy bread", day = 0),
+                Task(3, 0, "Pay the bill", day = -1),
+                Task(4, 0, "Renew passport", day = 3, deadline = 1),
+                Task(5, 0, "Done already", day = 0, done = true),
+            ),
+        )!!
+        assertEquals("Today: 2 tasks", s.title)
+        assertEquals("1 overdue · 1 deadline", s.text)
+        assertEquals(listOf("5:30 PM · Call the dentist", "Buy bread", "Deadline tomorrow · Renew passport", "Overdue · Pay the bill"), s.lines)
+        // with the summary on, today's and tomorrow's are among the alarms
+        val list = alarms(emptyList(), today, lead = 0, summaryAt = LocalTime.of(8, 30))
+        assertEquals(listOf(Alarm(null, today.atTime(8, 30)), Alarm(null, today.plusDays(1).atTime(8, 30))), list)
+    }
 }

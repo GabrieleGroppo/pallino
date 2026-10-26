@@ -1,7 +1,6 @@
 package com.gabriele.taskapp.ui
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -60,8 +59,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.gabriele.taskapp.notify.Notifier
+import java.time.LocalTime
 import com.gabriele.taskapp.notify.ReminderAlarms
 import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Backup
@@ -233,9 +234,15 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 listOf(null to "Off", 0 to "On time", 10 to "10 min", 30 to "30 min"),
                 store.reminderLead,
             ) { store.reminderLead = it }
+            OptionsCard(
+                "Morning summary",
+                "Once a day: today's tasks, the overdue ones, and the deadlines of today and tomorrow.",
+                listOf(null to "Off") + listOf(7 to 30, 8 to 0, 8 to 30, 9 to 0).map { (h, m) -> LocalTime.of(h, m) to "$h:%02d".format(m) },
+                store.summaryAt,
+            ) { store.summaryAt = it }
             if (!exactOn && Build.VERSION.SDK_INT >= 31) {
                 ActionRow(AppIcons.Clock, "Allow exact time", "Without it Android may show a reminder up to 10 minutes late") {
-                    context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
+                    context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri()))
                 }
             }
 

@@ -10,8 +10,6 @@ Things agreed on but not built yet. Newest requests first.
 - **Daily automatic export to Google Drive.** Once a day, upload a backup (the same `.json` as
   *Export backup*) to a Drive folder chosen by the user. WorkManager, only on Wi-Fi and while charging,
   keeping the last N copies.
-- **Deadlines in notifications.** Task reminders are done (`;`, the one at a task's time, Profile →
-  Reminders); still to do: the day a deadline is due and the day before.
 - **Local full-screen notifications.** For urgent reminders (p1 or a deadline due now), like an alarm:
   `setFullScreenIntent` with the `USE_FULL_SCREEN_INTENT` permission (Android 14+ asks the user), and
   Done / Snooze actions.

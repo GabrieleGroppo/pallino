@@ -15,16 +15,20 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.gabriele.taskapp.MainActivity
 import com.gabriele.taskapp.R
+import com.gabriele.taskapp.data.Brand
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.whenLabel
+import com.gabriele.taskapp.logic.morningSummary
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** Builds and shows the notifications: one per task, with Done, In 1 h and Tomorrow. */
 object Notifier {
     private const val CHANNEL_REMINDERS = "reminders"
+    private const val CHANNEL_SUMMARY = "summary"
     private const val TAG_TASK = "task"
+    private const val TAG_SUMMARY = "summary"
 
     /** The intent extra that opens a task's page from its notification. */
     const val EXTRA_TASK = "com.gabriele.taskapp.TASK"
@@ -33,7 +37,10 @@ object Notifier {
         val channel = NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "A task's reminders, at the time you chose"
         }
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        val summary = NotificationChannel(CHANNEL_SUMMARY, "Morning summary", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "Today's tasks, the overdue ones and the deadlines, once a day"
+        }
+        context.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(channel, summary))
     }
 
     /** Notifications are allowed: the permission (Android 13+) and the app's switch in the system settings. */
@@ -61,6 +68,27 @@ object Notifier {
             .addAction(0, "Tomorrow", action(context, ReminderActionReceiver.TOMORROW, t.id))
             .build()
         NotificationManagerCompat.from(context).notify(TAG_TASK, t.id, n)
+    }
+
+    /** The morning summary; nothing when there is nothing to say. */
+    @SuppressLint("MissingPermission") // checked by canNotify
+    fun showSummary(context: Context, tasks: List<Task>) {
+        if (!canNotify(context)) return
+        val s = morningSummary(tasks) ?: return
+        val open = PendingIntent.getActivity(
+            context, -1, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(context, CHANNEL_SUMMARY)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(s.title)
+            .setContentText(s.text)
+            .setStyle(NotificationCompat.InboxStyle().also { style -> s.lines.forEach { style.addLine(it) } })
+            .setColor(Brand.Beige.toArgb())
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+        NotificationManagerCompat.from(context).notify(TAG_SUMMARY, 0, n)
     }
 
     fun cancel(context: Context, taskId: Int) = NotificationManagerCompat.from(context).cancel(TAG_TASK, taskId)

@@ -3,12 +3,12 @@ package com.gabriele.taskapp.ui
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -166,7 +166,7 @@ fun TaskApp(openTask: Int? = null, onTaskOpened: () -> Unit = {}) {
         if (granted) maybeOfferExact() else toaster.show("Reminders are off: you can allow notifications in Profile")
     }
     val needsNotifications = store.hasUser &&
-        alarms(store.tasks, store.today, store.reminderLead).any { it.at.isAfter(LocalDateTime.now()) }
+        alarms(store.tasks, store.today, store.reminderLead, store.summaryAt).any { it.at.isAfter(LocalDateTime.now()) }
     LaunchedEffect(needsNotifications) {
         if (!needsNotifications) return@LaunchedEffect
         if (Build.VERSION.SDK_INT >= 33 && !Notifier.canNotify(context) && !ReminderAlarms.askedForPermission(context)) {
@@ -184,7 +184,7 @@ fun TaskApp(openTask: Int? = null, onTaskOpened: () -> Unit = {}) {
             confirmButton = {
                 TextButton(onClick = {
                     offerExact = false
-                    context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName)))
+                    context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri()))
                 }) { Text("Allow") }
             },
             dismissButton = { TextButton(onClick = { offerExact = false }) { Text("Not now") } },

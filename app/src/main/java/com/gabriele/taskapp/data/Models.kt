@@ -18,6 +18,7 @@ import com.gabriele.taskapp.logic.stripTags
 import com.gabriele.taskapp.logic.toggleTodoLine
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
@@ -353,6 +354,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private var meetingTasksState by mutableStateOf(true)
     private var meetingMinutesState by mutableStateOf(true)
     private var reminderLeadState by mutableStateOf<Int?>(0)
+    private var summaryAtState by mutableStateOf<LocalTime?>(null)
 
     /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
     var space: Int
@@ -434,6 +436,15 @@ class AppStore(private val persistence: Persistence? = null) {
         set(v) {
             reminderLeadState = v
             persistence?.setSetting("reminderLead", v?.toString() ?: "off")
+            onRemindersChanged()
+        }
+
+    /** When the morning summary comes (today's tasks, the overdue ones, the deadlines), or null: off, the default. */
+    var summaryAt: LocalTime?
+        get() = summaryAtState
+        set(v) {
+            summaryAtState = v
+            persistence?.setSetting("summary", v?.toString() ?: "off")
             onRemindersChanged()
         }
 
@@ -533,6 +544,7 @@ class AppStore(private val persistence: Persistence? = null) {
         Appearance.theme = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         Appearance.lowColour = get("lowColour") == "true"
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
+        summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
     }
 
     /**
@@ -595,6 +607,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("theme", Appearance.theme.name.lowercase())
         put("lowColour", Appearance.lowColour.toString())
         put("reminderLead", reminderLeadState?.toString() ?: "off")
+        put("summary", summaryAtState?.toString() ?: "off")
     }
 
     /** Replaces everything with a backup. Backups older than 0.10 have no spaces: the default ones are used. */

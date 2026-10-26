@@ -89,4 +89,20 @@ class ReminderAlarmsTest {
         tap(ReminderActionReceiver.TOMORROW, c.id)
         assertEquals(1, store.task(c.id)!!.day) // no date before: tomorrow
     }
+
+    @Test
+    fun theMorningSummaryComesWhenItIsOn() {
+        store.addTask(Task(0, 0, "Call the dentist", day = 0))
+        val at = now.minusMinutes(1)
+        ReminderAlarms.reschedule(context, now.minusMinutes(5))
+        ReminderAlarms.fireDue(context, now)
+        assertTrue(notifications.isEmpty()) // off by default
+        store.summaryAt = at.toLocalTime()
+        context.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().clear().commit()
+        ReminderAlarms.reschedule(context, now.minusMinutes(5))
+        ReminderAlarms.fireDue(context, now)
+        if (at.toLocalDate() == now.toLocalDate()) {
+            assertEquals("Today: 1 task", shadowOf(notifications.single()).contentTitle)
+        }
+    }
 }
