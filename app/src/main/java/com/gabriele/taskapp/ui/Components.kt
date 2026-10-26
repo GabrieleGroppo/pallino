@@ -81,9 +81,9 @@ fun Pill(
     )
 }
 
-enum class NavTab { Add, Tasks, Notes }
+enum class NavTab { Add, Focus, Tasks, Notes }
 
-/** Bottom navigation: Add (Capture), Tasks and Notes. */
+/** Bottom navigation: Add (Capture), Focus, Tasks and Notes. Only the current tab shows its name. */
 @Composable
 fun BottomNav(
     selected: NavTab,
@@ -98,6 +98,7 @@ fun BottomNav(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NavItem("Add", AppIcons.Plus, selected == NavTab.Add, activeBg, activeFg) { onSelect(NavTab.Add) }
+        NavItem("Focus", AppIcons.Star, selected == NavTab.Focus, activeBg, activeFg) { onSelect(NavTab.Focus) }
         NavItem("Tasks", AppIcons.ListCheck, selected == NavTab.Tasks, activeBg, activeFg) { onSelect(NavTab.Tasks) }
         NavItem("Notes", AppIcons.NoteDoc, selected == NavTab.Notes, activeBg, activeFg) { onSelect(NavTab.Notes) }
     }
@@ -105,9 +106,15 @@ fun BottomNav(
 
 @Composable
 private fun NavItem(label: String, icon: ImageVector, on: Boolean, activeBg: Color, activeFg: Color, onClick: () -> Unit) {
-    Pill(onClick = onClick, background = if (on) activeBg else Color.Transparent, startPad = 18.dp, endPad = 18.dp) {
+    Pill(
+        onClick = onClick,
+        background = if (on) activeBg else Color.Transparent,
+        startPad = if (on) 18.dp else 14.dp,
+        endPad = if (on) 18.dp else 14.dp,
+        modifier = Modifier.semantics { contentDescription = if (on) "$label, selected" else label },
+    ) {
         val fg = if (on) activeFg else Ink.Muted
         Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
-        Text(label, color = fg, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+        if (on) Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }

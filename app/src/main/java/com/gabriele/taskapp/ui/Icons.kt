@@ -66,5 +66,9 @@ object AppIcons {
     val Edit = stroke("M4 20h4L19 9l-4-4L4 16zM14 6l4 4")
     val Stop = stroke("M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", 2.2f, filled = true)
     val Users = stroke("M12 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM3 20c0-3 2.7-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M18 15c2 .6 3 2.3 3 5")
+    val Star = stroke("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z")
+    val StarFilled = stroke("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z", filled = true)
+    val Snooze = stroke("M12 7v5l3 2M21 12a9 9 0 1 1-2.6-6.4M21 3v5h-5", 2.2f)
+    val Undo = stroke("M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3")
     val History = stroke("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2")
 }

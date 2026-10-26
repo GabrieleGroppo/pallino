@@ -28,6 +28,12 @@ sono in memoria e si azzerano quando l'app viene chiusa.
 intanto estrae da sola task e punti del verbale; alla fine si rivede il riepilogo (task da includere o
 escludere, verbale) e si salva: i task vanno in Tasks, il verbale in Notes. Ogni spazio ha un copione d'esempio.
 
+**Focus** (stella): le task aperte raggruppate per importanza in *Do now*, *Up next* e *Later*,
+ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Nel prototipo la
+"scelta dell'AI" è un punteggio a regole. **Review today** passa le task di oggi una alla volta,
+in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scarta, in su = domani
+(o i tre pulsanti), con Annulla per l'ultima scelta.
+
 **Notes**: griglia delle note per spazio, fissate in cima. Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare.
 
@@ -64,3 +70,5 @@ Rese con Compose Desktop, quindi il font differisce leggermente da quello di And
 | ![](docs/preview/1_note_writing.png) | ![](docs/preview/2_note_preview.png) | ![](docs/preview/3_meeting_mode.png) |
 | **Riunione in corso** | **Riepilogo** | **Notes** |
 | ![](docs/preview/4_meeting_live.png) | ![](docs/preview/5_meeting_recap.png) | ![](docs/preview/6_notes.png) |
+| **Focus** | **Review today** | |
+| ![](docs/preview/8_focus.png) | ![](docs/preview/9_review.png) | |

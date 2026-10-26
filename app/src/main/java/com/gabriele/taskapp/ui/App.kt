@@ -44,7 +44,7 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
 import kotlinx.coroutines.delay
 
-enum class Screen { Capture, Search, Tasks, Notes, Note, Meeting }
+enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Meeting }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast. */
 class Toaster {
@@ -76,6 +76,7 @@ fun TaskApp() {
         screen = when (tab) {
             NavTab.Add -> Screen.Capture
             NavTab.Tasks -> Screen.Tasks
+            NavTab.Focus -> Screen.Focus
             NavTab.Notes -> Screen.Notes
         }
     }
@@ -145,6 +146,7 @@ fun TaskApp() {
                     onOpenNote = { openNoteFrom(Screen.Search, it.id) },
                 )
                 Screen.Tasks -> TasksScreen(store = store, onNav = ::nav)
+                Screen.Focus -> FocusScreen(store = store, toaster = toaster, onNav = ::nav)
                 Screen.Notes -> NotesScreen(store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) })
                 Screen.Note -> NoteDetailScreen(store = store, noteId = openNote, toaster = toaster, onBack = { screen = noteBack })
                 Screen.Meeting -> MeetingScreen(

@@ -124,6 +124,22 @@ class AppStore {
         notes.removeAll { it.id == id }
     }
 
+    fun updateTask(task: Task) {
+        val i = tasks.indexOfFirst { it.id == task.id }
+        if (i >= 0) tasks[i] = task
+    }
+
+    /** Removes a task and returns where it was, so it can be put back. */
+    fun removeTask(id: Int): Int {
+        val i = tasks.indexOfFirst { it.id == id }
+        if (i >= 0) tasks.removeAt(i)
+        return i
+    }
+
+    fun restoreTask(task: Task, index: Int) {
+        tasks.add(index.coerceIn(0, tasks.size), task)
+    }
+
     fun toggleTask(id: Int) {
         val i = tasks.indexOfFirst { it.id == id }
         if (i >= 0) tasks[i] = tasks[i].copy(done = !tasks[i].done)
