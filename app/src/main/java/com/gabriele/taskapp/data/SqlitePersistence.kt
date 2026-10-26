@@ -4,28 +4,35 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.gabriele.taskapp.logic.stripLinkMarkers
 import java.time.LocalDate
+import java.util.UUID
 
 /**
  * Local SQLite database. Lists are small, so each save rewrites the table in one transaction, which also
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 2), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 3), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE tasks (
                 id INTEGER PRIMARY KEY, pos INTEGER NOT NULL, space INTEGER NOT NULL, title TEXT NOT NULL,
                 descr TEXT NOT NULL, due INTEGER NOT NULL, time TEXT NOT NULL, deadline INTEGER,
-                prio INTEGER NOT NULL, tags TEXT NOT NULL, who TEXT NOT NULL, location TEXT NOT NULL, done INTEGER NOT NULL)""",
+                prio INTEGER NOT NULL, tags TEXT NOT NULL, who TEXT NOT NULL, location TEXT NOT NULL, done INTEGER NOT NULL,
+                note_id TEXT)""",
         )
-        db.execSQL(
-            """CREATE TABLE notes (
-                id INTEGER PRIMARY KEY, pos INTEGER NOT NULL, space INTEGER NOT NULL, title TEXT NOT NULL,
-                body TEXT NOT NULL, pinned INTEGER NOT NULL, tags TEXT NOT NULL DEFAULT '', tasks TEXT NOT NULL DEFAULT '')""",
-        )
+        createNotes(db, "notes")
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+    }
+
+    private fun createNotes(db: SQLiteDatabase, name: String) {
+        db.execSQL(
+            """CREATE TABLE $name (
+                id TEXT PRIMARY KEY, pos INTEGER NOT NULL, space INTEGER NOT NULL, title TEXT NOT NULL,
+                body TEXT NOT NULL, pinned INTEGER NOT NULL, tags TEXT NOT NULL DEFAULT '')""",
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -33,6 +40,34 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
             // notes gained their own tags and linked tasks
             db.execSQL("ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT ''")
             db.execSQL("ALTER TABLE notes ADD COLUMN tasks TEXT NOT NULL DEFAULT ''")
+        }
+        if (oldVersion < 3) {
+            // Notes get UUIDs and the link moves onto the task (note_id), one way. The "^12" markers
+            // version 2 wrote at the end of to-dos are taken out of the text and become task → note links.
+            db.execSQL("ALTER TABLE tasks ADD COLUMN note_id TEXT")
+            createNotes(db, "notes_v3")
+            db.rawQuery("SELECT id, pos, space, title, body, pinned, tags, tasks FROM notes", null).use { c ->
+                while (c.moveToNext()) {
+                    val uuid = UUID.randomUUID().toString()
+                    val body = c.getString(4)
+                    db.insertOrThrow("notes_v3", null, ContentValues().apply {
+                        put("id", uuid)
+                        put("pos", c.getInt(1))
+                        put("space", c.getInt(2))
+                        put("title", c.getString(3))
+                        put("body", stripLinkMarkers(body))
+                        put("pinned", c.getInt(5))
+                        put("tags", c.getString(6))
+                    })
+                    val linked = c.getString(7).split(',').mapNotNull { it.trim().toIntOrNull() } +
+                        Regex("\\^(\\d+)\\s*$", RegexOption.MULTILINE).findAll(body).map { it.groupValues[1].toInt() }
+                    linked.distinct().forEach { taskId ->
+                        db.execSQL("UPDATE tasks SET note_id = ? WHERE id = ?", arrayOf<Any>(uuid, taskId))
+                    }
+                }
+            }
+            db.execSQL("DROP TABLE notes")
+            db.execSQL("ALTER TABLE notes_v3 RENAME TO notes")
         }
     }
 
@@ -48,6 +83,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
             buildList {
                 while (c.moveToNext()) {
                     val deadlineCol = c.getColumnIndexOrThrow("deadline")
+                    val noteCol = c.getColumnIndexOrThrow("note_id")
                     add(
                         Task(
                             id = c.getInt(c.getColumnIndexOrThrow("id")),
@@ -62,6 +98,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             who = c.getString(c.getColumnIndexOrThrow("who")),
                             location = c.getString(c.getColumnIndexOrThrow("location")),
                             done = c.getInt(c.getColumnIndexOrThrow("done")) == 1,
+                            noteId = if (c.isNull(noteCol)) null else c.getString(noteCol),
                         ),
                     )
                 }
@@ -76,13 +113,12 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 while (c.moveToNext()) {
                     add(
                         Note(
-                            id = c.getInt(c.getColumnIndexOrThrow("id")),
+                            id = c.getString(c.getColumnIndexOrThrow("id")),
                             space = c.getInt(c.getColumnIndexOrThrow("space")),
                             title = c.getString(c.getColumnIndexOrThrow("title")),
                             body = c.getString(c.getColumnIndexOrThrow("body")),
                             pinned = c.getInt(c.getColumnIndexOrThrow("pinned")) == 1,
                             tags = c.getString(c.getColumnIndexOrThrow("tags")).split(',').filter { it.isNotBlank() },
-                            taskIds = c.getString(c.getColumnIndexOrThrow("tasks")).split(',').mapNotNull { it.trim().toIntOrNull() },
                         ),
                     )
                 }
@@ -107,6 +143,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("who", t.who)
                 put("location", t.location)
                 put("done", if (t.done) 1 else 0)
+                if (t.noteId != null) put("note_id", t.noteId) else putNull("note_id")
             }
         })
     }
@@ -121,7 +158,6 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("body", n.body)
                 put("pinned", if (n.pinned) 1 else 0)
                 put("tags", n.tags.joinToString(","))
-                put("tasks", n.taskIds.joinToString(","))
             }
         })
     }

@@ -46,7 +46,7 @@ import com.gabriele.taskapp.data.SqlitePersistence
 import com.gabriele.taskapp.data.Ink
 import kotlinx.coroutines.delay
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Task, Meeting, Profile }
+enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Task, Meeting, MeetingReview, Profile }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast. */
 class Toaster {
@@ -72,12 +72,16 @@ fun TaskApp() {
     val capture = remember { CaptureState() }
     val toaster = remember { Toaster() }
     var screen by remember { mutableStateOf(Screen.Capture) }
-    var openNote by remember { mutableIntStateOf(-1) }
+    var openNote by remember { mutableStateOf("") }
+    var tasksNoteFilter by remember { mutableStateOf<String?>(null) }
     var noteBack by remember { mutableStateOf(Screen.Notes) }
     var openTask by remember { mutableIntStateOf(-1) }
     var taskBack by remember { mutableStateOf(Screen.Tasks) }
 
+    var openMeeting by remember { mutableStateOf("") }
+
     fun nav(tab: NavTab) {
+        tasksNoteFilter = null
         screen = when (tab) {
             NavTab.Add -> Screen.Capture
             NavTab.Tasks -> Screen.Tasks
@@ -86,7 +90,7 @@ fun TaskApp() {
         }
     }
 
-    fun openNoteFrom(from: Screen, id: Int) {
+    fun openNoteFrom(from: Screen, id: String) {
         openNote = id
         noteBack = from
         screen = Screen.Note
@@ -117,8 +121,20 @@ fun TaskApp() {
         when (screen) {
             Screen.Note -> screen = noteBack
             Screen.Task -> screen = taskBack
+            Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
+            Screen.MeetingReview -> screen = Screen.Focus
             Screen.Meeting -> endMeeting()
             else -> screen = Screen.Capture
+        }
+    }
+
+    // Pallino Cloud, simulated: each meeting sent comes back processed after a few seconds.
+    val processing = store.meetingJobs.filter { !it.ready }.map { it.id }
+    LaunchedEffect(processing) {
+        processing.forEach { id ->
+            delay(6000)
+            store.markMeetingReady(id)
+            toaster.show("Meeting processed: review it in Focus")
         }
     }
 
@@ -159,7 +175,13 @@ fun TaskApp() {
                     onOpenNote = { openNoteFrom(Screen.Search, it.id) },
                     onOpenTask = { openTaskFrom(Screen.Search, it) },
                 )
-                Screen.Tasks -> TasksScreen(store = store, onNav = ::nav, onOpenTask = { openTaskFrom(Screen.Tasks, it) })
+                Screen.Tasks -> TasksScreen(
+                    store = store,
+                    onNav = ::nav,
+                    onOpenTask = { openTaskFrom(Screen.Tasks, it) },
+                    noteFilter = tasksNoteFilter,
+                    onClearNoteFilter = { tasksNoteFilter = null },
+                )
                 Screen.Task -> TaskScreen(
                     store = store,
                     taskId = openTask,
@@ -168,9 +190,28 @@ fun TaskApp() {
                     onOpenNote = { openNoteFrom(Screen.Task, it) },
                 )
                 Screen.Profile -> ProfileScreen(store = store, toaster = toaster, onBack = { screen = Screen.Capture })
-                Screen.Focus -> FocusScreen(store = store, toaster = toaster, onNav = ::nav, onOpenTask = { openTaskFrom(Screen.Focus, it) })
+                Screen.Focus -> FocusScreen(
+                    store = store,
+                    toaster = toaster,
+                    onNav = ::nav,
+                    onOpenTask = { openTaskFrom(Screen.Focus, it) },
+                    onOpenMeeting = { id ->
+                        openMeeting = id
+                        screen = Screen.MeetingReview
+                    },
+                )
                 Screen.Notes -> NotesScreen(store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) })
-                Screen.Note -> NoteDetailScreen(store = store, noteId = openNote, toaster = toaster, onBack = { screen = noteBack })
+                Screen.Note -> NoteDetailScreen(
+                    store = store,
+                    noteId = openNote,
+                    toaster = toaster,
+                    onBack = { screen = noteBack },
+                    onOpenTasksForNote = { id ->
+                        tasksNoteFilter = id
+                        screen = Screen.Tasks
+                    },
+                )
+                Screen.MeetingReview -> MeetingReviewScreen(store = store, jobId = openMeeting, toaster = toaster, onDone = { screen = Screen.Focus })
                 Screen.Meeting -> MeetingScreen(
                     store = store,
                     space = store.space,

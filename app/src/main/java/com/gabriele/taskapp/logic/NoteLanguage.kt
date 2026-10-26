@@ -3,6 +3,7 @@ package com.gabriele.taskapp.logic
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gabriele.taskapp.data.Note
+import com.gabriele.taskapp.data.Task
 
 /**
  * The Markdown subset notes understand: # heading, - list, 1. list, - [ ] to-do, > quote,
@@ -10,47 +11,38 @@ import com.gabriele.taskapp.data.Note
  */
 enum class BlockKind { H1, H2, Todo, Bullet, Numbered, Quote, Paragraph }
 
-/** [marker] is the number for a numbered item ("3."); [taskId] is the task a to-do is linked to (its "^12"). */
-data class Block(
-    val kind: BlockKind,
-    val text: String,
-    val line: Int,
-    val done: Boolean = false,
-    val marker: String = "",
-    val taskId: Int? = null,
-)
+/** [marker] is the number for a numbered item ("3."). */
+data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false, val marker: String = "")
 
-/** A to-do linked to a task ends with "^" and the task's id: "- [ ] Call the caterer ^12". */
-private val linkRe = Regex("\\s*\\^(\\d+)\\s*$")
-
-/** Splits "Call the caterer ^12" into ("Call the caterer", 12). */
-fun splitLink(text: String): Pair<String, Int?> {
-    val m = linkRe.find(text) ?: return text to null
-    return text.substring(0, m.range.first) to m.groupValues[1].toInt()
-}
-
-/** Ids of the tasks the note's to-dos point to, in order. */
-fun linkedTaskIds(body: String): List<Int> =
-    body.split('\n').mapNotNull { l -> if (todoRe.matches(l)) splitLink(l).second else null }
-
-/** Ticks or unticks the to-do line linked to [taskId]; the body is unchanged if there is none. */
-fun setLinkedTodo(body: String, taskId: Int, done: Boolean): String =
-    body.split('\n').joinToString("\n") { l ->
-        if (todoRe.matches(l) && splitLink(l).second == taskId) l.replaceFirst(Regex("\\[( |x|X)]"), if (done) "[x]" else "[ ]") else l
-    }
-
-/** A to-do written in a note, ready to become a task: its line, text and tick. */
-data class TodoLine(val line: Int, val text: String, val done: Boolean, val taskId: Int?)
-
-fun todoLines(body: String): List<TodoLine> = body.split('\n').mapIndexedNotNull { i, l ->
-    todoRe.matchEntire(l)?.let { m ->
-        val (text, id) = splitLink(m.groupValues[2])
-        TodoLine(i, text, m.groupValues[1].lowercase() == "x", id)
-    }
-}
-
-/** Plain text of a to-do for the task title: no Markdown marks. */
+/** Plain text of a line for a task title: no Markdown marks. */
 fun plainText(s: String) = s.replace("**", "").replace("==", "").replace(Regex("(^|\\s)_([^_]+)_"), "$1$2").trim()
+
+/** Version 0.5 linked to-dos with a "^12" at the end of the line; this takes those markers out. */
+fun stripLinkMarkers(body: String): String = body.split('\n').joinToString("\n") { it.replace(Regex("\\s*\\^\\d+\\s*$"), "") }
+
+/**
+ * Tasks the note suggests, for "Extract tasks": every open to-do, plus list items and lines that mention
+ * a date or a priority ("Call Luca tomorrow", "- book the room p2"). Runs on the phone with the task
+ * language; the remote AI can do a smarter job later behind the same button.
+ */
+fun extractTasks(note: Note, existing: List<Task>): List<Task> {
+    val known = existing.filter { it.noteId == note.id }.map { it.title.lowercase() }.toSet()
+    return note.body.split('\n').mapNotNull { line ->
+        val todo = todoRe.matchEntire(line)
+        val text = when {
+            todo != null -> if (todo.groupValues[1] == " ") todo.groupValues[2] else null
+            headingRe.matches(line) -> null
+            else -> {
+                val content = bulletRe.matchEntire(line)?.groupValues?.get(1)
+                    ?: numberedRe.matchEntire(line)?.groupValues?.get(2)
+                    ?: line
+                val p = TaskParse(content)
+                if (p.dateSet || p.prio != null || p.deadlineWord != null) content else null
+            }
+        }
+        text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it).toTask(note.space).copy(noteId = note.id) }
+    }.filter { it.title.lowercase() !in known }.distinctBy { it.title.lowercase() }
+}
 
 private val todoRe = Regex("^\\s*[-*] \\[( |x|X)]\\s?(.*)$")
 private val headingRe = Regex("^(#{1,3})\\s+(.*)$")
@@ -58,14 +50,13 @@ private val bulletRe = Regex("^\\s*[-*]\\s+(.*)$")
 private val numberedRe = Regex("^\\s*(\\d+)\\.\\s+(.*)$")
 private val quoteRe = Regex("^>\\s?(.*)$")
 
-fun parseBlocks(body: String): List<Block> = body.split('\n').mapIndexedNotNull { i, raw ->
-    if (raw.isBlank()) return@mapIndexedNotNull null
-    val (l, taskId) = splitLink(raw)
+fun parseBlocks(body: String): List<Block> = body.split('\n').mapIndexedNotNull { i, l ->
+    if (l.isBlank()) return@mapIndexedNotNull null
     headingRe.matchEntire(l)?.let {
         return@mapIndexedNotNull Block(if (it.groupValues[1].length == 1) BlockKind.H1 else BlockKind.H2, it.groupValues[2], i)
     }
     todoRe.matchEntire(l)?.let {
-        return@mapIndexedNotNull Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x", taskId = taskId)
+        return@mapIndexedNotNull Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x")
     }
     bulletRe.matchEntire(l)?.let { return@mapIndexedNotNull Block(BlockKind.Bullet, it.groupValues[1], i) }
     numberedRe.matchEntire(l)?.let {
@@ -161,8 +152,8 @@ fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
     }
 }
 
-/** Turns what was written in the note fields into a note; the store moves its tags and links its to-dos when it is added. */
+/** Turns what was written in the note fields into a note; the store gives it an id and moves its tags. */
 fun buildNote(space: Int, title: String, body: String): Note {
     val t = title.trim().ifEmpty { parseBlocks(stripTags(body)).firstOrNull()?.text?.let(::plainText) ?: "Untitled note" }
-    return Note(0, space, t, body.trimEnd())
+    return Note("", space, t, body.trimEnd())
 }

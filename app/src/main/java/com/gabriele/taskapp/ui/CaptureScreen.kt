@@ -184,7 +184,7 @@ fun CaptureScreen(
     var pickDate by remember { mutableStateOf(false) }
     val coords = remember { Coords() }
 
-    val meeting = state.meeting
+    val meeting = state.meeting && store.cloudConnected
     val isNote = state.isNote && !meeting
     val text = state.text.text
     val title = state.title.text
@@ -519,7 +519,8 @@ fun CaptureScreen(
                     ) {
                         Segment("Task", AppIcons.TaskCircle, !isNote && !meeting, cur) { setMode(false) }
                         Segment("Note", AppIcons.NoteDoc, isNote, cur) { setMode(true) }
-                        Segment("Meeting", AppIcons.Sparkle, meeting, cur) { setMeeting() }
+                        // meetings need the remote AI: without a cloud account the app is offline-only and hides them
+                        if (store.cloudConnected) Segment("Meeting", AppIcons.Sparkle, meeting, cur) { setMeeting() }
                     }
                 }
 
@@ -1047,11 +1048,11 @@ private fun MeetingIntro(cur: Space, tasks: Boolean, minutes: Boolean) {
     ) {
         Text("Meeting", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
         Text(
-            "Put the phone on the table and tap the button. I’ll listen, " + when {
-                tasks && minutes -> "pull out the tasks and write the minutes on my own."
-                tasks -> "and pull out the tasks on my own."
-                minutes -> "and write the minutes on my own."
-                else -> "and keep a transcript."
+            "Put the phone on the table and tap the button. This phone transcribes; afterwards Pallino Cloud " + when {
+                tasks && minutes -> "pulls out the tasks and writes the minutes."
+                tasks -> "pulls out the tasks."
+                minutes -> "writes the minutes."
+                else -> "keeps the transcript."
             },
             color = Color.White, fontSize = 17.sp, lineHeight = 25.sp,
         )
@@ -1067,7 +1068,7 @@ private fun MeetingIntro(cur: Space, tasks: Boolean, minutes: Boolean) {
         }
         Spacer(Modifier.weight(1f))
         Text(
-            "Prototype: plays a sample ${cur.name} meeting.",
+            "Prototype: plays a sample ${cur.name} meeting; transcription and cloud are simulated.",
             color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp,
         )
     }

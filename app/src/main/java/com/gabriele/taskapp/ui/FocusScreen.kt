@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +64,7 @@ import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.logic.Bucket
+import com.gabriele.taskapp.logic.MeetingScripts
 import com.gabriele.taskapp.logic.Ranked
 import com.gabriele.taskapp.logic.rank
 import com.gabriele.taskapp.logic.rankAll
@@ -72,13 +74,19 @@ import kotlin.math.max
 
 /** Focus: open tasks grouped by the AI's sense of importance, plus a swipe review of today's tasks. */
 @Composable
-fun FocusScreen(store: AppStore, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit = {}) {
+fun FocusScreen(
+    store: AppStore,
+    toaster: Toaster,
+    onNav: (NavTab) -> Unit,
+    onOpenTask: (Int) -> Unit = {},
+    onOpenMeeting: (String) -> Unit = {},
+) {
     var reviewing by remember { mutableStateOf(false) }
     BackHandler(enabled = reviewing) { reviewing = false }
     if (reviewing) {
         ReviewDeck(store, toaster, onExit = { reviewing = false })
     } else {
-        FocusList(store, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask)
+        FocusList(store, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, onOpenMeeting = onOpenMeeting)
     }
 }
 
@@ -86,7 +94,7 @@ private fun todayQueue(tasks: List<Task>) = rankAll(tasks).filter { it.task.day 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit) {
+private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit, onOpenMeeting: (String) -> Unit) {
     val ranked = rankAll(store.tasks)
     val today = ranked.count { it.task.day <= 0 }
 
@@ -104,6 +112,41 @@ private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> 
                     Text("${ranked.size} open, ranked by importance", color = Color.White, fontSize = 14.sp)
                 }
             }
+            // meetings coming back from the remote AI
+            store.meetingJobs.forEach { job ->
+                val title = MeetingScripts[job.space].title
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Spaces[job.space].main)
+                        .clickable(enabled = job.ready, role = Role.Button) { onOpenMeeting(job.id) }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(Modifier.size(48.dp).background(Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
+                        if (job.ready) {
+                            Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                        } else {
+                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (job.ready) "Tasks and minutes are ready to review" else "Pallino Cloud is pulling out tasks and minutes…",
+                            color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 19.sp,
+                        )
+                    }
+                    if (job.ready) {
+                        Pill(onClick = { onOpenMeeting(job.id) }, background = Color.White, height = 40.dp, startPad = 16.dp, endPad = 16.dp) {
+                            Text("Review", color = Spaces[job.space].dark, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
             // review today, Tinder style
             Row(
                 Modifier

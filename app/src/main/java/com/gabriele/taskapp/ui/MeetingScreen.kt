@@ -60,8 +60,9 @@ import com.gabriele.taskapp.logic.taskMeta
 import kotlinx.coroutines.delay
 
 /**
- * Meeting mode: the AI listens, shows the transcript and pulls out tasks and minutes on its own;
- * at the end you review and save. Simulated here with a scripted meeting for the space.
+ * Meeting mode, recording: the phone only transcribes (Whisper, on device). When the meeting ends the
+ * transcript goes to the remote AI, which pulls out tasks and minutes asynchronously; the result comes
+ * back as a card in Focus to review ([MeetingReviewScreen]). Simulated with a scripted meeting per space.
  */
 @Composable
 fun MeetingScreen(
@@ -76,11 +77,9 @@ fun MeetingScreen(
     val script = MeetingScripts[space]
     var heardCount by remember { mutableIntStateOf(0) }
     var seconds by remember { mutableIntStateOf(0) }
-    var reviewing by remember { mutableStateOf(false) }
-    val skipped = remember { mutableStateListOf<Int>() } // indices of tasks the user unticked in the recap
 
-    LaunchedEffect(reviewing) {
-        while (!reviewing) {
+    LaunchedEffect(Unit) {
+        while (true) {
             delay(1000)
             seconds++
         }
@@ -93,27 +92,15 @@ fun MeetingScreen(
         }
     }
 
-    val heard = script.lines.take(heardCount)
-    val tasks: List<Task> = if (pullTasks) heard.mapNotNull { it.task }.map { TaskParse(it).toTask(space) } else emptyList()
-    val points = if (writeMinutes) heard.mapNotNull { it.decision ?: it.note } else emptyList()
-    // what the AI picked up, newest first: a task, or a point for the minutes
-    val picked: List<Pair<Task?, String?>> = heard.flatMap { l ->
-        listOfNotNull(
-            l.task?.takeIf { pullTasks }?.let { TaskParse(it).toTask(space) to null },
-            (l.decision ?: l.note)?.takeIf { writeMinutes }?.let { null to it },
-        )
-    }.reversed()
-
     Column(
         Modifier
             .fillMaxSize()
             .background(c.main)
             .statusBarsPadding(),
     ) {
-        // header
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoundIconButton(AppIcons.Close, if (reviewing) "Discard meeting" else "Stop and discard", {
+                RoundIconButton(AppIcons.Close, "Stop and discard", {
                     toaster.show("Meeting discarded")
                     onDone()
                 })
@@ -122,42 +109,106 @@ fun MeetingScreen(
                     Text("Meeting · ${c.name}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.weight(1f))
-                if (!reviewing) RecTimer(seconds)
+                RecTimer(seconds)
             }
+            Text(script.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
+            Text("Transcribing on this phone.", color = Color.White, fontSize = 15.sp, lineHeight = 21.sp)
+        }
+
+        Transcript(script.lines.take(heardCount).map { it.speaker to it.text }, more = heardCount < script.lines.size, modifier = Modifier.weight(1f))
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Color.White, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(AppIcons.Sparkle, null, tint = c.main, modifier = Modifier.padding(top = 2.dp).size(18.dp))
+                Text(
+                    "When you end, the transcript goes to Pallino Cloud, which pulls out " + when {
+                        pullTasks && writeMinutes -> "the tasks and the minutes"
+                        pullTasks -> "the tasks"
+                        else -> "the minutes"
+                    } + ". It works in the background: you’ll find them in Focus.",
+                    color = Ink.Text, fontSize = 14.sp, lineHeight = 20.sp,
+                )
+            }
+            Pill(
+                onClick = {
+                    store.submitMeeting(space, heardCount, pullTasks, writeMinutes)
+                    toaster.show("Sent. Tasks and minutes will show up in Focus")
+                    onDone()
+                },
+                background = Ink.Toast,
+                height = 56.dp,
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "End meeting and send" },
+            ) {
+                Spacer(Modifier.weight(1f))
+                Icon(AppIcons.Stop, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Text("End and send", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** What the remote AI sent back for a meeting: tasks to tick and the minutes, saved together. */
+@Composable
+fun MeetingReviewScreen(store: AppStore, jobId: String, toaster: Toaster, onDone: () -> Unit) {
+    val job = store.meetingJobs.firstOrNull { it.id == jobId }
+    if (job == null) {
+        LaunchedEffect(Unit) { onDone() }
+        return
+    }
+    val c = Spaces[job.space]
+    val script = MeetingScripts[job.space]
+    val heard = script.lines.take(job.heard)
+    val tasks = remember(job.id) { if (job.pullTasks) heard.mapNotNull { it.task }.map { TaskParse(it).toTask(job.space) } else emptyList() }
+    val skipped = remember { mutableStateListOf<Int>() } // indices of tasks the user unticked
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(c.main)
+            .statusBarsPadding(),
+    ) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoundIconButton(AppIcons.Close, "Discard meeting", {
+                    store.dismissMeeting(job.id)
+                    toaster.show("Meeting discarded")
+                    onDone()
+                })
+                Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                    Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Text("Meeting · ${c.name}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+            Text(script.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
             Text(
-                if (reviewing) "Meeting recap" else script.title,
-                color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp,
-            )
-            Text(
-                if (reviewing) "${tasks.size} " + (if (tasks.size == 1) "task" else "tasks") + (if (writeMinutes) " and the minutes, ready to save." else ", ready to save.")
-                else "Listening. I’ll write down tasks and the minutes on my own.",
+                "${tasks.size} " + (if (tasks.size == 1) "task" else "tasks") + (if (job.writeMinutes) " and the minutes, ready to save." else ", ready to save."),
                 color = Color.White, fontSize = 15.sp, lineHeight = 21.sp,
             )
         }
-
-        if (!reviewing) {
-            Transcript(script.lines.take(heardCount).map { it.speaker to it.text }, more = heardCount < script.lines.size, modifier = Modifier.weight(1f))
-            PickedUpSheet(c, tasks.size, points.size, picked, onEnd = { reviewing = true })
-        } else {
-            RecapSheet(
-                c, tasks, skipped, writeMinutes,
-                minutes = minutesMarkdown(script, heard, tasks.filterIndexed { i, _ -> i !in skipped }),
-                modifier = Modifier.weight(1f),
-                onSave = {
-                    val keep = tasks.filterIndexed { i, _ -> i !in skipped }
-                    val saved = keep.map { store.addTask(it) }
-                    if (writeMinutes) {
-                        store.addNote(
-                            Note(0, space, "${script.title} – ${dateLabel(0)}", minutesMarkdown(script, heard, saved), taskIds = saved.map { it.id }),
-                        )
-                    }
-                    toaster.show(
-                        "Saved " + keep.size + (if (keep.size == 1) " task" else " tasks") + if (writeMinutes) " + minutes" else "",
-                    )
-                    onDone()
-                },
-            )
-        }
+        RecapSheet(
+            c, tasks, skipped, job.writeMinutes,
+            minutes = minutesMarkdown(script, heard, tasks.filterIndexed { i, _ -> i !in skipped }),
+            modifier = Modifier.weight(1f),
+            onSave = {
+                val keep = tasks.filterIndexed { i, _ -> i !in skipped }
+                // the minutes become a note, and the tasks are attached to it
+                val note = if (job.writeMinutes) {
+                    store.addNote(Note("", job.space, "${script.title} – ${dateLabel(0)}", minutesMarkdown(script, heard, keep)))
+                } else null
+                keep.forEach { store.addTask(it.copy(noteId = note?.id)) }
+                store.dismissMeeting(job.id)
+                toaster.show("Saved " + keep.size + (if (keep.size == 1) " task" else " tasks") + if (job.writeMinutes) " + minutes" else "")
+                onDone()
+            },
+        )
     }
 }
 
@@ -214,83 +265,6 @@ private fun TypingDots() {
                 label = "dot$i",
             )
             Box(Modifier.size(8.dp).alpha(a).background(Color.White, CircleShape))
-        }
-    }
-}
-
-@Composable
-private fun PickedUpSheet(c: Space, taskCount: Int, pointCount: Int, picked: List<Pair<Task?, String?>>, onEnd: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Color.White, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-            .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(AppIcons.Sparkle, null, tint = c.main, modifier = Modifier.size(18.dp))
-            Text("Picked up so far", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("$taskCount tasks · $pointCount points", color = Ink.Muted, fontSize = 13.sp)
-        }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(max = 180.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (picked.isEmpty()) {
-                Text("Tasks and decisions will appear here as people talk.", color = Ink.Muted, fontSize = 14.sp)
-            }
-            picked.forEach { (task, point) ->
-                if (task != null) PickedTask(c, task) else PickedPoint(c, point.orEmpty())
-            }
-        }
-        Pill(
-            onClick = onEnd,
-            background = Ink.Toast,
-            height = 56.dp,
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "End meeting" },
-        ) {
-            Spacer(Modifier.weight(1f))
-            Icon(AppIcons.Stop, null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Text("End meeting", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun PickedTask(c: Space, t: Task) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(c.bg, RoundedCornerShape(16.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(Modifier.padding(top = 1.dp).size(18.dp).background(c.container, CircleShape).border(2.dp, c.main, CircleShape))
-        Column(Modifier.weight(1f)) {
-            Text(t.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp)
-            Text("Task · " + taskMeta(t), color = Ink.Muted, fontSize = 13.sp)
-        }
-    }
-}
-
-@Composable
-private fun PickedPoint(c: Space, text: String) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(Ink.Chip, RoundedCornerShape(16.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(AppIcons.NoteDoc, null, tint = c.dark, modifier = Modifier.padding(top = 1.dp).size(18.dp))
-        Column(Modifier.weight(1f)) {
-            Text(text, color = Ink.Text, fontSize = 15.sp, lineHeight = 20.sp)
-            Text("Minutes", color = Ink.Muted, fontSize = 13.sp)
         }
     }
 }

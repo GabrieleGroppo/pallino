@@ -12,17 +12,17 @@ import java.util.zip.ZipOutputStream
  * ---
  * Title: Charity dinner – menu
  * Tags: dinner, rotaract
- * Tasks: Choose the vegetarian main ^11, Taste the starters with the caterer ^12
+ * Tasks: Finalize charity dinner menu, Choose the vegetarian main
  * ---
  *
- * The body keeps the "^id" links on its to-dos, so the file says which to-do is which task.
+ * Tasks are the ones attached to the note; the body is the note's text as written.
  */
 fun noteMarkdown(note: Note, tasks: List<Task>): String = buildString {
-    val linked = (note.taskIds + linkedTaskIds(note.body)).distinct().mapNotNull { id -> tasks.firstOrNull { it.id == id } }
+    val linked = tasks.filter { it.noteId == note.id }
     append("---\n")
     append("Title: ").append(note.title.replace('\n', ' ')).append('\n')
     append("Tags: ").append(note.tags.joinToString(", ")).append('\n')
-    append("Tasks: ").append(linked.joinToString(", ") { "${it.title} ^${it.id}" }).append('\n')
+    append("Tasks: ").append(linked.joinToString(", ") { it.title }).append('\n')
     append("---\n\n")
     append(note.body.trim()).append('\n')
 }
@@ -33,7 +33,7 @@ fun noteFileName(note: Note): String {
         .replace(Regex("[^\\p{L}\\p{N}]+"), "-")
         .trim('-')
         .take(60)
-        .ifEmpty { "note-${note.id}" }
+        .ifEmpty { "note-${note.id.take(8)}" }
     return "$slug.md"
 }
 
@@ -44,7 +44,7 @@ fun notesZip(notes: List<Note>, tasks: List<Task>): ByteArray {
         val used = mutableSetOf<String>()
         notes.forEach { n ->
             var name = noteFileName(n)
-            if (name in used) name = name.removeSuffix(".md") + "-${n.id}.md"
+            if (name in used) name = name.removeSuffix(".md") + "-${n.id.take(8)}.md"
             used += name
             zip.putNextEntry(ZipEntry(name))
             zip.write(noteMarkdown(n, tasks).toByteArray(Charsets.UTF_8))

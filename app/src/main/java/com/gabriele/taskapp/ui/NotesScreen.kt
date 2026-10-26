@@ -1,8 +1,14 @@
 package com.gabriele.taskapp.ui
 
+import androidx.activity.compose.BackHandler
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -42,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -56,6 +64,10 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.data.Task
+import com.gabriele.taskapp.data.dateLabel
+import com.gabriele.taskapp.data.dayLabel
+import com.gabriele.taskapp.logic.extractTasks
 import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
 import com.gabriele.taskapp.logic.noteFileName
@@ -161,13 +173,13 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
 }
 
 /**
- * One note on its space colour: read with tappable to-dos, or edit the Markdown. Leaving the editor settles the
- * note: #tags move to the Tags section underneath and new to-dos become linked tasks. Linked tasks are not listed
- * here; the task's own page says which note it came from.
+ * One note on its space colour: read with tappable to-dos, or edit the Markdown. Leaving the editor moves the
+ * note's #tags to the Tags section underneath. To-dos are just text; tasks can be attached to the note
+ * ("Extract tasks" makes them from the text), and "Tasks from this note" opens Tasks filtered on it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NoteDetailScreen(store: AppStore, noteId: Int, toaster: Toaster, onBack: () -> Unit) {
+fun NoteDetailScreen(store: AppStore, noteId: String, toaster: Toaster, onBack: () -> Unit, onOpenTasksForNote: (String) -> Unit = {}) {
     val note = store.notes.firstOrNull { it.id == noteId }
     if (note == null) {
         LaunchedEffect(Unit) { onBack() }
@@ -177,6 +189,9 @@ fun NoteDetailScreen(store: AppStore, noteId: Int, toaster: Toaster, onBack: () 
     val exporter = rememberExporter(toaster)
     var editing by remember { mutableStateOf(false) }
     var exportMenu by remember { mutableStateOf(false) }
+    // tasks proposed by "Extract tasks", while the sheet is open
+    var candidates by remember { mutableStateOf<List<Task>?>(null) }
+    val linkedCount = store.tasks.count { it.noteId == noteId }
     var title by remember(noteId) { mutableStateOf(TextFieldValue(note.title, TextRange(note.title.length))) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
 
@@ -192,140 +207,265 @@ fun NoteDetailScreen(store: AppStore, noteId: Int, toaster: Toaster, onBack: () 
 
     fun finishEditing() {
         editing = false
-        val before = store.tasks.size
         store.commitNote(noteId)
-        val added = store.tasks.size - before
-        if (added > 0) toaster.show("$added " + (if (added == 1) "to-do is now a task" else "to-dos are now tasks"))
     }
 
     // leaving the page while editing settles the note too
     val stillEditing by rememberUpdatedState(editing)
     DisposableEffect(noteId) { onDispose { if (stillEditing) store.commitNote(noteId) } }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(c.main)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RoundIconButton(AppIcons.Back, "Back", onBack)
-            Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                Box(Modifier.size(8.dp).background(Color.White, RoundedCornerShape(4.dp)))
-                Text(c.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            }
-            Spacer(Modifier.weight(1f))
-            Box {
-                RoundIconButton(AppIcons.Export, "Export", {
-                    if (editing) finishEditing()
-                    exportMenu = true
-                })
-                DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }, containerColor = Color.White, shape = RoundedCornerShape(16.dp)) {
-                    val current = { store.notes.firstOrNull { it.id == noteId } }
-                    DropdownMenuItem(
-                        text = { Text("Share as Markdown", color = Ink.Text) },
-                        leadingIcon = { Icon(AppIcons.Export, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                        onClick = {
-                            exportMenu = false
-                            current()?.let { exporter.share(it.title, noteMarkdown(it, store.tasks)) }
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Save as .md file", color = Ink.Text) },
-                        leadingIcon = { Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                        onClick = {
-                            exportMenu = false
-                            current()?.let { exporter.saveMarkdown(noteFileName(it), noteMarkdown(it, store.tasks)) }
-                        },
-                    )
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(c.main)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoundIconButton(AppIcons.Back, "Back", onBack)
+                Pill(onClick = null, background = OnColorFill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                    Box(Modifier.size(8.dp).background(Color.White, RoundedCornerShape(4.dp)))
+                    Text(c.name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
-            }
-            RoundIconButton(
-                AppIcons.Pin,
-                if (note.pinned) "Unpin" else "Pin",
-                { store.updateNote(note.copy(pinned = !note.pinned)) },
-                background = if (note.pinned) Color.White else OnColorFill,
-                tint = if (note.pinned) c.dark else Color.White,
-            )
-            RoundIconButton(AppIcons.Trash, "Delete note", {
-                store.deleteNote(note.id)
-                toaster.show("Note deleted")
-                onBack()
-            })
-        }
-
-        if (editing) {
-            BasicTextField(
-                value = title,
-                onValueChange = { title = it; save(t = it.text) },
-                singleLine = true,
-                textStyle = TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp),
-                cursorBrush = SolidColor(Color.White),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            BasicTextField(
-                value = body,
-                onValueChange = { body = continueLists(body, it); save(b = body.text) },
-                textStyle = TextStyle(color = Color.White, fontSize = 17.sp, lineHeight = 25.sp),
-                cursorBrush = SolidColor(Color.White),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                decorationBox = { inner ->
-                    Box {
-                        if (body.text.isEmpty()) Text("Write freely. Markdown works here.", color = Color.White.copy(alpha = 0.8f), fontSize = 17.sp)
-                        inner()
+                Spacer(Modifier.weight(1f))
+                Box {
+                    RoundIconButton(AppIcons.Export, "Export", {
+                        if (editing) finishEditing()
+                        exportMenu = true
+                    })
+                    DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }, containerColor = Color.White, shape = RoundedCornerShape(16.dp)) {
+                        val current = { store.notes.firstOrNull { it.id == noteId } }
+                        DropdownMenuItem(
+                            text = { Text("Share as Markdown", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.Export, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                exportMenu = false
+                                current()?.let { exporter.share(it.title, noteMarkdown(it, store.tasks)) }
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Save as .md file", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                exportMenu = false
+                                current()?.let { exporter.saveMarkdown(noteFileName(it), noteMarkdown(it, store.tasks)) }
+                            },
+                        )
                     }
-                },
-            )
-        } else {
-            Text(note.title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
-            NotePreview(note.body, c.main, Modifier.weight(1f)) { line -> store.toggleTodo(noteId, line) }
-        }
+                }
+                RoundIconButton(
+                    AppIcons.Pin,
+                    if (note.pinned) "Unpin" else "Pin",
+                    { store.updateNote(note.copy(pinned = !note.pinned)) },
+                    background = if (note.pinned) Color.White else OnColorFill,
+                    tint = if (note.pinned) c.dark else Color.White,
+                )
+                RoundIconButton(AppIcons.Trash, "Delete note", {
+                    store.deleteNote(note.id)
+                    toaster.show("Note deleted")
+                    onBack()
+                })
+            }
 
-        // the note's tags live here, apart from the text
-        val pendingTags = if (editing) noteTags(title.text + " " + body.text) else emptyList()
-        val shownTags = (note.tags + pendingTags).distinctBy { it.lowercase() }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Tags", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            if (shownTags.isEmpty()) {
-                Text("Write #tag anywhere in the note: it moves here.", color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp)
+            if (editing) {
+                BasicTextField(
+                    value = title,
+                    onValueChange = { title = it; save(t = it.text) },
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp),
+                    cursorBrush = SolidColor(Color.White),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                BasicTextField(
+                    value = body,
+                    onValueChange = { body = continueLists(body, it); save(b = body.text) },
+                    textStyle = TextStyle(color = Color.White, fontSize = 17.sp, lineHeight = 25.sp),
+                    cursorBrush = SolidColor(Color.White),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    decorationBox = { inner ->
+                        Box {
+                            if (body.text.isEmpty()) Text("Write freely. Markdown works here.", color = Color.White.copy(alpha = 0.8f), fontSize = 17.sp)
+                            inner()
+                        }
+                    },
+                )
             } else {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    shownTags.forEach { t ->
-                        val saved = note.tags.any { it.equals(t, true) }
-                        Pill(
-                            onClick = if (saved) ({ store.updateNote(note.copy(tags = note.tags.filterNot { it.equals(t, true) })) }) else null,
-                            background = if (saved) OnColorFill else Color.White.copy(alpha = 0.12f),
-                            height = 34.dp,
-                            startPad = 12.dp,
-                            endPad = if (saved) 8.dp else 12.dp,
-                            modifier = Modifier.semantics { contentDescription = if (saved) "Remove tag $t" else "Tag $t, added when you finish editing" },
-                        ) {
-                            Text("#$t", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            if (saved) Icon(AppIcons.Close, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+                Text(note.title, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
+                NotePreview(note.body, c.main, Modifier.weight(1f)) { line -> store.toggleTodo(noteId, line) }
+            }
+
+            // the note's tags live here, apart from the text
+            val pendingTags = if (editing) noteTags(title.text + " " + body.text) else emptyList()
+            val shownTags = (note.tags + pendingTags).distinctBy { it.lowercase() }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Tags", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                if (shownTags.isEmpty()) {
+                    Text("Write #tag anywhere in the note: it moves here.", color = Color.White.copy(alpha = 0.75f), fontSize = 14.sp)
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        shownTags.forEach { t ->
+                            val saved = note.tags.any { it.equals(t, true) }
+                            Pill(
+                                onClick = if (saved) ({ store.updateNote(note.copy(tags = note.tags.filterNot { it.equals(t, true) })) }) else null,
+                                background = if (saved) OnColorFill else Color.White.copy(alpha = 0.12f),
+                                height = 34.dp,
+                                startPad = 12.dp,
+                                endPad = if (saved) 8.dp else 12.dp,
+                                modifier = Modifier.semantics { contentDescription = if (saved) "Remove tag $t" else "Tag $t, added when you finish editing" },
+                            ) {
+                                Text("#$t", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                if (saved) Icon(AppIcons.Close, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+                            }
                         }
                     }
                 }
             }
+
+            // tasks attached to this note: make them from the text, or see them in Tasks
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(
+                    onClick = {
+                        if (editing) finishEditing()
+                        candidates = store.note(noteId)?.let { extractTasks(it, store.tasks) }
+                    },
+                    background = OnColorFill,
+                    height = 40.dp,
+                    startPad = 12.dp,
+                    endPad = 14.dp,
+                ) {
+                    Icon(AppIcons.Sparkle, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Text("Extract tasks", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                }
+                if (linkedCount > 0) {
+                    Pill(onClick = { onOpenTasksForNote(noteId) }, background = OnColorFill, height = 40.dp, startPad = 12.dp, endPad = 14.dp) {
+                        Icon(AppIcons.ListCheck, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Text("$linkedCount " + (if (linkedCount == 1) "task" else "tasks"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+            }
+
+            // Preview ↔ edit, the same switch as on Capture
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
+                Pill(
+                    onClick = { if (editing) finishEditing() else startEditing() },
+                    background = Color.White,
+                    height = 52.dp,
+                    startPad = 16.dp,
+                    endPad = 20.dp,
+                ) {
+                    Icon(if (editing) AppIcons.Eye else AppIcons.Edit, null, tint = c.dark, modifier = Modifier.size(20.dp))
+                    Text(if (editing) "Preview" else "Edit", color = c.dark, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                }
+            }
         }
 
-        // Preview ↔ edit, the same switch as on Capture
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.weight(1f))
-            Pill(
-                onClick = { if (editing) finishEditing() else startEditing() },
-                background = Color.White,
-                height = 52.dp,
-                startPad = 16.dp,
-                endPad = 20.dp,
-            ) {
-                Icon(if (editing) AppIcons.Eye else AppIcons.Edit, null, tint = c.dark, modifier = Modifier.size(20.dp))
-                Text(if (editing) "Preview" else "Edit", color = c.dark, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        candidates?.let { list ->
+            ExtractSheet(
+                note = note,
+                candidates = list,
+                onDismiss = { candidates = null },
+                onCreate = { picked ->
+                    picked.forEach { store.addTask(it) }
+                    candidates = null
+                    toaster.show("${picked.size} " + (if (picked.size == 1) "task" else "tasks") + " attached to this note")
+                },
+            )
+        }
+    }
+}
+
+/** The tasks "Extract tasks" found, to pick before creating them. */
+@Composable
+private fun ExtractSheet(note: Note, candidates: List<Task>, onDismiss: () -> Unit, onCreate: (List<Task>) -> Unit) {
+    val c = Spaces[note.space]
+    var skipped by remember(candidates) { mutableStateOf(setOf<Int>()) }
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0x7314141B))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(Color.White)
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Color(0xFFC9C9D1), RoundedCornerShape(2.dp)))
+            Text("Tasks from this note", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            Text(
+                "Open to-dos and lines with a date or a priority. Found on this phone; they’re attached to “${note.title}”.",
+                color = Ink.Muted, fontSize = 14.sp, lineHeight = 19.sp,
+            )
+            if (candidates.isEmpty()) {
+                Text(
+                    "No new tasks here. Write a to-do, or a line like “call Luca tomorrow”.",
+                    color = Ink.Text, fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp),
+                )
+            }
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                candidates.forEachIndexed { i, t ->
+                    val on = i !in skipped
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (on) c.bg else Ink.Chip)
+                            .toggleable(value = on, role = Role.Checkbox) { skipped = if (it) skipped - i else skipped + i }
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(22.dp)
+                                .background(if (on) c.main else Color.Transparent, RoundedCornerShape(6.dp))
+                                .border(2.dp, if (on) c.main else Ink.Faint, RoundedCornerShape(6.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (on) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(t.title, color = if (on) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            val meta = listOfNotNull(
+                                dayLabel(t.day) + if (t.time.isNotEmpty()) ", ${t.time}" else "",
+                                t.deadline?.let { "by " + dateLabel(it) },
+                                if (t.prio < 4) "P${t.prio}" else null,
+                            )
+                            Text(meta.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+            val n = candidates.size - skipped.size
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Pill(onClick = onDismiss, background = Ink.Chip, height = 52.dp, modifier = Modifier.weight(1f)) {
+                    Spacer(Modifier.weight(1f))
+                    Text("Cancel", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.weight(1f))
+                }
+                if (n > 0) {
+                    Pill(
+                        onClick = { onCreate(candidates.filterIndexed { i, _ -> i !in skipped }) },
+                        background = c.main, height = 52.dp, modifier = Modifier.weight(1.4f),
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        Text("Create $n " + (if (n == 1) "task" else "tasks"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
     }

@@ -145,6 +145,32 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(8.dp))
+            Section("Pallino Cloud")
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Ink.Chip)
+                    .toggleable(value = store.cloudConnected, role = Role.Switch) { store.cloudConnected = it }
+                    .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Connected (demo)", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        "Meetings send their transcript to the remote AI for tasks and minutes. Off: the app stays fully offline and Meeting is hidden.",
+                        color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp,
+                    )
+                }
+                Switch(
+                    checked = store.cloudConnected,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(checkedTrackColor = Ink.Neutral, checkedThumbColor = Color.White),
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
             Section("Add screen")
             Row(
                 Modifier
@@ -225,7 +251,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit) {
                 }
             }
             Text(
-                "Pallino · prototype 0.5\nEverything is saved on this phone (SQLite). No account, no cloud.",
+                "Pallino · prototype 0.6\nEverything is saved on this phone (SQLite). No account, no cloud.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )

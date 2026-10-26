@@ -31,25 +31,26 @@ class NoteLanguageTest {
 
 class ExportTest {
     @Test
-    fun markdownHasFrontMatterAndKeepsLinks() {
-        val tasks = listOf(
-            com.gabriele.taskapp.data.Task(11, 2, "Choose the vegetarian main", day = 1),
-            com.gabriele.taskapp.data.Task(12, 2, "Taste the starters", day = 0, done = true),
-        )
+    fun markdownHasFrontMatterWithAttachedTasks() {
         val note = com.gabriele.taskapp.data.Note(
-            2, 2, "Charity dinner – menu", "- [x] Taste the starters ^12\n- [ ] Choose the vegetarian main ^11",
-            tags = listOf("dinner", "rotaract"), taskIds = listOf(12, 11),
+            "n-1", 2, "Charity dinner – menu", "- [x] Taste the starters\n- [ ] Choose the vegetarian main",
+            tags = listOf("dinner", "rotaract"),
+        )
+        val tasks = listOf(
+            com.gabriele.taskapp.data.Task(11, 2, "Choose the vegetarian main", day = 1, noteId = "n-1"),
+            com.gabriele.taskapp.data.Task(12, 2, "Unrelated", day = 0),
+            com.gabriele.taskapp.data.Task(13, 2, "Finalize the menu", day = 0, noteId = "n-1"),
         )
         assertEquals(
             """
             ---
             Title: Charity dinner – menu
             Tags: dinner, rotaract
-            Tasks: Taste the starters ^12, Choose the vegetarian main ^11
+            Tasks: Choose the vegetarian main, Finalize the menu
             ---
 
-            - [x] Taste the starters ^12
-            - [ ] Choose the vegetarian main ^11
+            - [x] Taste the starters
+            - [ ] Choose the vegetarian main
 
             """.trimIndent(),
             noteMarkdown(note, tasks),
@@ -60,5 +61,10 @@ class ExportTest {
     @Test
     fun stripTagsMovesThemOut() {
         assertEquals("Call the caterer\n\nBudget: 30€", stripTags("Call the caterer #dinner\n\n#rotaract #club\nBudget: 30€"))
+    }
+
+    @Test
+    fun oldLinkMarkersAreRemoved() {
+        assertEquals("- [ ] Call ^ them\n- [x] Done", stripLinkMarkers("- [ ] Call ^ them ^12\n- [x] Done ^3"))
     }
 }

@@ -26,9 +26,11 @@ in un database SQLite locale sul telefono e restano anche chiudendo l'app.
 - Barra sopra la tastiera per i task, in due varianti (A: riga scorrevole, B: tile in alto +
   suggerimenti). Si cambia dal pulsante **G** → Prototype settings.
 
-**Riunione (AI, simulata)**: terza modalità accanto a Task e Note. Mostra la trascrizione dal vivo e
-intanto estrae da sola task e punti del verbale; alla fine si rivede il riepilogo (task da includere o
-escludere, verbale) e si salva: i task vanno in Tasks, il verbale in Notes. Ogni spazio ha un copione d'esempio.
+**Riunione** (richiede Pallino Cloud, simulato): il telefono fa solo la trascrizione (Whisper, simulata);
+a fine riunione il testo va all'AI remota che, in modo asincrono, estrae task e verbale. Quando sono
+pronti compare una scheda in **Focus** per rivederli e salvarli: il verbale diventa una nota e le
+task vengono attaccate a quella nota. Con il cloud spento (Profilo) l'app è solo offline e il
+pulsante Meeting sparisce.
 
 **Focus** (stella): le task aperte raggruppate per importanza in *Do now*, *Up next* e *Later*,
 ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Nel prototipo la
@@ -36,11 +38,11 @@ ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Nel
 in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scarta, in su = domani
 (o i tre pulsanti), con Annulla per l'ultima scelta.
 
-**Note ↔ task**: ogni to-do di una nota diventa una task (nello spazio della nota, col linguaggio
-delle task: `- [ ] Call the caterer tomorrow p1`). Alla riga si aggiunge il riferimento `^id`, es.
-`- [ ] Call the caterer ^12`. Le spunte restano in sincronia nei due sensi; il legame è anche nei
-metadati della nota, quindi resiste se la riga viene tolta dal Markdown. Nella nota le task non
-compaiono: il collegamento è mostrato nella pagina della singola task ("Linked note").
+**Note ↔ task** (collegamento a senso unico): ogni nota ha un UUID e una task può appartenere a una
+nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
+Dalla nota: **Extract tasks** propone le task dalle to-do aperte e dalle righe con una data o una
+priorità ("call Luca tomorrow p1"), da scegliere prima di crearle; il pulsante **N tasks** apre Tasks
+filtrata su quella nota. Le to-do della nota restano testo: non si sincronizzano con le task.
 
 **Tag delle note**: `#tag` scritti nel testo vengono spostati, al salvataggio, nella sezione *Tags*
 sotto la nota.
@@ -51,11 +53,11 @@ sotto la nota.
 ---
 Title: Charity dinner – menu
 Tags: dinner
-Tasks: Taste the starters with the caterer ^12, Choose the vegetarian main ^11
+Tasks: Finalize charity dinner menu
 ---
 
-- [x] Taste the starters with the caterer ^12
-- [ ] Choose the vegetarian main ^11
+- [x] Taste the starters with the caterer
+- [ ] Choose the vegetarian main
 ```
 
 **Notes**: griglia delle note per spazio, fissate in cima. Il dettaglio permette di spuntare i to-do,

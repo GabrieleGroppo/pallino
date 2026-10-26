@@ -1,6 +1,10 @@
 package com.gabriele.taskapp.data
 
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import com.gabriele.taskapp.logic.extractTasks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,11 +13,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class PersistenceTest {
-    private fun db() = SqlitePersistence(ApplicationProvider.getApplicationContext())
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private fun db() = SqlitePersistence(context)
 
     @Test
     fun firstLaunchSeedsDemoDataAndSavesIt() {
@@ -28,11 +34,12 @@ class PersistenceTest {
         val a = AppStore(db())
         a.addTask(Task(0, 2, "Buy flowers", day = 1, time = "6:00 PM", deadline = 3, prio = 2, tags = listOf("a", "b"), who = "L", location = "Market"))
         a.toggleTask(1)
-        a.addNote(Note(0, 1, "Groceries", "- [ ] milk\n- ==eggs== #shopping", pinned = true))
-        a.deleteNote(3)
+        val groceries = a.addNote(Note("", 1, "Groceries", "- [ ] milk\n- ==eggs== #shopping", pinned = true))
+        a.deleteNote(NOTE_PASSPORT)
         a.space = 2
         a.toolbarTop = true
         a.profileName = "Ada"
+        a.cloudConnected = false
 
         val b = AppStore(db()) // "reopen the app"
         assertEquals(a.tasks.toList(), b.tasks.toList())
@@ -42,19 +49,49 @@ class PersistenceTest {
         assertEquals(3, t.deadline)
         assertEquals(listOf("a", "b"), t.tags)
         assertTrue(b.tasks.first { it.id == 1 }.done)
-        assertNull(b.notes.firstOrNull { it.id == 3 })
+        assertNull(b.note(NOTE_PASSPORT))
+        // the passport task stays, without its note
+        assertNull(b.tasks.first { it.id == 6 }.noteId)
         assertEquals(2, b.space)
         assertTrue(b.toolbarTop)
         assertEquals("Ada", b.profileName)
-        // the note's to-do became a linked task, and the link survived the restart
-        val milk = b.tasks.first { it.title == "Milk" }
-        val groceries = b.notes.first { it.title == "Groceries" }
-        assertTrue(groceries.body.contains("- [ ] milk ^${milk.id}"))
-        assertEquals(listOf("shopping"), groceries.tags)
-        assertFalse(groceries.body.contains("#"))
+        assertFalse(b.cloudConnected)
+        // notes get UUIDs; tags move out of the text; to-dos stay text and make no tasks
+        val g = b.notes.first { it.title == "Groceries" }
+        assertEquals(groceries.id, g.id)
+        assertEquals(36, g.id.length)
+        assertEquals(listOf("shopping"), g.tags)
+        assertEquals("- [ ] milk\n- ==eggs==", g.body)
+        assertFalse(b.tasks.any { it.title.equals("milk", true) })
         // new ids keep counting up after a restart
         b.addTask(Task(0, 0, "Next", day = 0))
         assertEquals(b.tasks.map { it.id }.distinct().size, b.tasks.size)
+    }
+
+    @Test
+    fun tasksPointToNotesOneWay() {
+        val s = AppStore(db())
+        val n = s.addNote(Note("", 2, "Dinner", "- [ ] Call the caterer tomorrow p1\n- [x] Book the room\nAsk Luca about the projector by friday\nJust a thought"))
+        val extracted = extractTasks(n, s.tasks)
+        assertEquals(listOf("Call the caterer", "Ask Luca about the projector"), extracted.map { it.title })
+        assertTrue(extracted.all { it.noteId == n.id && it.space == 2 })
+        assertEquals(1, extracted[0].day)
+        assertEquals(1, extracted[0].prio)
+        extracted.forEach { s.addTask(it) }
+        // extracting again finds nothing new
+        assertTrue(extractTasks(n, s.tasks).isEmpty())
+        assertEquals(2, s.tasksForNote(n.id).size)
+        // the note's text is unchanged, and ticking a to-do doesn't touch tasks
+        assertEquals(n.body, s.note(n.id)!!.body)
+        s.toggleTodo(n.id, 0)
+        assertTrue(s.note(n.id)!!.body.startsWith("- [x] Call the caterer"))
+        assertFalse(s.tasks.first { it.title == "Call the caterer" }.done)
+        // attaching and detaching by hand
+        val buy = s.addTask(Task(0, 2, "Buy candles", day = 0))
+        s.attachTask(buy.id, n.id)
+        assertEquals(n.id, s.noteForTask(buy.id)?.id)
+        s.attachTask(buy.id, null)
+        assertNull(s.noteForTask(buy.id))
     }
 
     @Test
@@ -64,42 +101,46 @@ class PersistenceTest {
         assertTrue(AppStore(db()).tasks.isEmpty()) // not re-seeded
         a.resetDemo()
         assertEquals(demoTasks().size, AppStore(db()).tasks.size)
-        assertEquals(demoTasks().count { it.done }, AppStore(db()).tasks.count { it.done })
     }
 
+    /** A phone on 0.5 (database v2, numeric note ids, "^12" links in to-dos) upgrades to v3. */
     @Test
-    fun todosBecomeLinkedTasksAndTicksStayInStep() {
+    fun upgradesFromVersion2() {
+        val file = context.getDatabasePath("pallino.db")
+        file.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            db.execSQL(
+                """CREATE TABLE tasks (id INTEGER PRIMARY KEY, pos INTEGER NOT NULL, space INTEGER NOT NULL, title TEXT NOT NULL,
+                descr TEXT NOT NULL, due INTEGER NOT NULL, time TEXT NOT NULL, deadline INTEGER, prio INTEGER NOT NULL,
+                tags TEXT NOT NULL, who TEXT NOT NULL, location TEXT NOT NULL, done INTEGER NOT NULL)""",
+            )
+            db.execSQL(
+                """CREATE TABLE notes (id INTEGER PRIMARY KEY, pos INTEGER NOT NULL, space INTEGER NOT NULL, title TEXT NOT NULL,
+                body TEXT NOT NULL, pinned INTEGER NOT NULL, tags TEXT NOT NULL DEFAULT '', tasks TEXT NOT NULL DEFAULT '')""",
+            )
+            db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            val today = LocalDate.now().toEpochDay()
+            listOf(11 to "Choose the vegetarian main", 12 to "Taste the starters", 13 to "Unrelated").forEachIndexed { i, (id, title) ->
+                db.insert("tasks", null, ContentValues().apply {
+                    put("id", id); put("pos", i); put("space", 2); put("title", title); put("descr", ""); put("due", today)
+                    put("time", ""); putNull("deadline"); put("prio", 4); put("tags", ""); put("who", ""); put("location", ""); put("done", 0)
+                })
+            }
+            db.insert("notes", null, ContentValues().apply {
+                put("id", 2); put("pos", 0); put("space", 2); put("title", "Charity dinner")
+                put("body", "- [x] Taste the starters ^12\n- [ ] Choose the vegetarian main ^11\nDessert")
+                put("pinned", 1); put("tags", "dinner"); put("tasks", "12,11")
+            })
+            listOf("saved_tasks", "saved_notes").forEach { k -> db.execSQL("INSERT INTO settings VALUES ('$k', '1')") }
+            db.version = 2
+        }
+
         val s = AppStore(db())
-        val n = s.addNote(Note(0, 2, "Dinner #rotaract", "- [ ] Call the caterer tomorrow p1\n- [x] Book the room\nPlain line #dinner"))
-        // tags moved out of the text
-        assertEquals(listOf("rotaract", "dinner"), n.tags)
-        assertEquals("Dinner", n.title)
-        assertFalse(n.body.contains("#"))
-        // to-dos became tasks in the note's space, parsed with the task language
-        val call = s.tasks.first { it.title == "Call the caterer" }
-        assertEquals(2, call.space)
-        assertEquals(1, call.day)
-        assertEquals(1, call.prio)
-        assertTrue(s.tasks.first { it.title == "Book the room" }.done)
-        assertTrue(n.body.lines().first().endsWith("^${call.id}"))
-        assertEquals(n.id, s.noteForTask(call.id)?.id)
-
-        // ticking the task ticks the to-do, and the other way round
-        s.toggleTask(call.id)
-        assertTrue(s.notes.first { it.id == n.id }.body.lines().first().startsWith("- [x]"))
-        s.toggleTodo(n.id, 0)
-        assertFalse(s.tasks.first { it.id == call.id }.done)
-
-        // committing again doesn't duplicate anything
-        val count = s.tasks.size
-        s.commitNote(n.id)
-        assertEquals(count, s.tasks.size)
-
-        // the link survives a restart, and removing the line keeps the relation
-        val r = AppStore(db())
-        val body = r.notes.first { it.id == n.id }.body.lines().drop(1).joinToString("\n")
-        r.updateNote(r.notes.first { it.id == n.id }.copy(body = body))
-        r.commitNote(n.id)
-        assertEquals(n.id, r.noteForTask(call.id)?.id)
+        val note = s.notes.single()
+        assertEquals(36, note.id.length)
+        assertEquals("- [x] Taste the starters\n- [ ] Choose the vegetarian main\nDessert", note.body)
+        assertEquals(listOf("dinner"), note.tags)
+        assertEquals(setOf(11, 12), s.tasksForNote(note.id).map { it.id }.toSet())
+        assertNull(s.tasks.first { it.id == 13 }.noteId)
     }
 }

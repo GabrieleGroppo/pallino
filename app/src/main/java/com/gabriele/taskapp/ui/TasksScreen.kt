@@ -66,7 +66,14 @@ import com.gabriele.taskapp.data.dayLabel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TasksScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit = {}) {
+fun TasksScreen(
+    store: AppStore,
+    onNav: (NavTab) -> Unit,
+    onOpenTask: (Int) -> Unit = {},
+    /** Show only the tasks attached to this note (from the note's "tasks" button). */
+    noteFilter: String? = null,
+    onClearNoteFilter: () -> Unit = {},
+) {
     var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
     var prio by remember { mutableIntStateOf(0) }
     var mine by remember { mutableStateOf(false) }
@@ -76,8 +83,10 @@ fun TasksScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> U
     val sp = if (scope >= 0) Spaces[scope] else null
     val main by animateColorAsState(sp?.main ?: Ink.Neutral, tween(300), label = "scope")
 
+    val filterNote = store.note(noteFilter)
     val visible = store.tasks.filter { t ->
-        (scope < 0 || t.space == scope) && (prio == 0 || t.prio == prio) && (!mine || t.who == "G") && (!hideDone || !t.done)
+        (scope < 0 || t.space == scope) && (prio == 0 || t.prio == prio) && (!mine || t.who == "G") && (!hideDone || !t.done) &&
+            (filterNote == null || t.noteId == filterNote.id)
     }
     val openCount = visible.count { !it.done }
     val groups = visible.groupBy { it.day }.toSortedMap()
@@ -94,6 +103,20 @@ fun TasksScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> U
                     Column(Modifier.weight(1f)) {
                         Text(sp?.name ?: "All tasks", color = Color.White, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
                         Text("$openCount open", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                        if (filterNote != null) {
+                            Pill(
+                                onClick = onClearNoteFilter,
+                                background = Color.White,
+                                height = 36.dp,
+                                startPad = 12.dp,
+                                endPad = 10.dp,
+                                modifier = Modifier.padding(top = 10.dp).semantics { contentDescription = "Showing tasks of “${filterNote.title}”. Tap to show all" },
+                            ) {
+                                Icon(AppIcons.NoteDoc, null, tint = Ink.Text, modifier = Modifier.size(16.dp))
+                                Text(filterNote.title, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                                Icon(AppIcons.Close, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
+                            }
+                        }
                     }
                     Box {
                         RoundIconButton(
