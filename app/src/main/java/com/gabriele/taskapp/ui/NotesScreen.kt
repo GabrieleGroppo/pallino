@@ -323,7 +323,9 @@ fun NoteDetailScreen(
                     textStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp),
                     cursorBrush = SolidColor(h.fg),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
+                    // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
+                    modifier = Modifier.reachIntoMargin().fillMaxWidth(),
+                    decorationBox = { inner -> Box(Modifier.padding(start = WritingGutter)) { inner() } },
                 )
                 TitleRule(h.fg.copy(alpha = 0.28f))
                 BasicTextField(
@@ -332,9 +334,9 @@ fun NoteDetailScreen(
                     textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
                     cursorBrush = SolidColor(h.fg),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.reachIntoMargin().fillMaxWidth().weight(1f),
                     decorationBox = { inner ->
-                        Box {
+                        Box(Modifier.padding(start = WritingGutter)) {
                             if (body.text.isEmpty()) Text("Write freely. Markdown works here.", color = h.fg.copy(alpha = 0.8f), fontSize = 17.sp)
                             inner()
                         }

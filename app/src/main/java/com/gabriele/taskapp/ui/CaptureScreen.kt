@@ -622,12 +622,13 @@ fun CaptureScreen(
                             cursorBrush = SolidColor(h.fg),
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                             modifier = Modifier
+                                .reachIntoMargin()
                                 .fillMaxSize()
                                 .padding(top = 4.dp, end = endPad)
                                 .focusRequester(taskFocus)
                                 .onFocusChanged { taskFocused = it.isFocused },
                             decorationBox = { inner ->
-                                Box {
+                                Box(Modifier.padding(start = WritingGutter)) {
                                     if (state.text.text.isEmpty()) {
                                         Text("What needs doing?", color = h.fg.copy(alpha = 0.8f), fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp)
                                     }
@@ -645,12 +646,13 @@ fun CaptureScreen(
                                     cursorBrush = SolidColor(h.fg),
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                     modifier = Modifier
+                                        .reachIntoMargin()
                                         .fillMaxWidth()
                                         .weight(1f)
                                         .padding(top = 4.dp)
                                         .onFocusChanged { bodyFocused = it.isFocused },
                                     decorationBox = { inner ->
-                                        Box {
+                                        Box(Modifier.padding(start = WritingGutter)) {
                                             if (state.body.text.isEmpty()) Text("Write freely. Markdown works here.", color = h.fg.copy(alpha = 0.8f), fontSize = 20.sp, lineHeight = 28.sp)
                                             inner()
                                         }

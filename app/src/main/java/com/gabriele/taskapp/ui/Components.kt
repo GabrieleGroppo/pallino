@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -40,6 +41,21 @@ import com.gabriele.taskapp.data.Ink
 
 /** Translucent black used for controls drawn on a space colour. */
 val OnColorFill = Color.Black.copy(alpha = 0.18f)
+
+/** The margin on the left of the writing fields, which they reach into (see [reachIntoMargin]). */
+val WritingGutter = 20.dp
+
+/**
+ * Lets a text field reach [gutter] into the margin on its left without moving its text: a tap in the margin puts
+ * the cursor at the start of that line, which a finger can hardly do on the first letter alone. The field's
+ * decoration box pads the text by the same [gutter].
+ */
+fun Modifier.reachIntoMargin(gutter: Dp = WritingGutter) = layout { measurable, constraints ->
+    val extra = gutter.roundToPx()
+    val wide = if (constraints.hasBoundedWidth) constraints.maxWidth + extra else constraints.maxWidth
+    val p = measurable.measure(constraints.copy(minWidth = (constraints.minWidth + extra).coerceAtMost(wide), maxWidth = wide))
+    layout((p.width - extra).coerceAtLeast(0), p.height) { p.place(-extra, 0) }
+}
 
 /**
  * Fades the ends of a row that scrolls sideways ([state] is its scroll), on the side where there is more to see,
