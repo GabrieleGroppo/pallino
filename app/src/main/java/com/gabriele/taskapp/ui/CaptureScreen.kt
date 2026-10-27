@@ -143,7 +143,7 @@ import com.gabriele.taskapp.logic.prioLabel
 import com.gabriele.taskapp.logic.buildNote
 import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
-import com.gabriele.taskapp.logic.noteTitleFrom
+import com.gabriele.taskapp.logic.autoTitle
 import com.gabriele.taskapp.logic.toggleTodoLine
 import java.time.Instant
 import java.time.ZoneOffset
@@ -158,6 +158,8 @@ class CaptureState {
     /** The note's title; left empty, the note takes one from its text (noteTitleFrom). */
     var title by mutableStateOf(TextFieldValue(""))
     var body by mutableStateOf(TextFieldValue(""))
+    /** The list being written, when the note is a list (☑ by the title); [body] follows it as Markdown to-dos. */
+    var list by mutableStateOf<ListDraft?>(null)
     var preview by mutableStateOf(false)
     var listening by mutableStateOf(false)
     var locked by mutableStateOf(false)
@@ -267,6 +269,8 @@ fun CaptureScreen(
         if (note) {
             val t = state.text.text.trim()
             if (state.body.text.isBlank() && t.isNotEmpty()) state.body = state.body.withText(t)
+            // a list stays a list, with what the text is now
+            if (state.list != null) state.list = ListDraft(state.body.text)
             state.isNote = true
             state.preview = false
         } else {
@@ -378,13 +382,14 @@ fun CaptureScreen(
         state.text = TextFieldValue("")
         state.title = TextFieldValue("")
         state.body = TextFieldValue("")
+        state.list = null
         state.preview = false
         clearFocus()
         toaster.show((if (isNote) "Note saved to " else "Task added to ") + cur.name)
     }
 
     /**
-     * Clear: everything written on Add goes (the task, the note's title and text, the project picked for it), to
+     * Clear: everything written on Add goes (the task, the note's title and text or list, the project picked for it), to
      * start over without holding Backspace; Undo on the toast puts it back. The mode and the space stay.
      */
     fun clearAll() {
@@ -393,18 +398,38 @@ fun CaptureScreen(
         val body = state.body
         val project = state.projectId
         val preview = state.preview
+        val list = state.list
         state.text = TextFieldValue("")
         state.title = TextFieldValue("")
         state.body = TextFieldValue("")
         state.projectId = null
         state.preview = false
+        // a list starts again as an empty list
+        state.list = list?.let { ListDraft("") }
         toaster.show("Cleared", "Undo") {
             state.text = text
             state.title = title
             state.body = body
             state.projectId = project
             state.preview = preview
+            state.list = list
             toaster.show("Put back")
+        }
+    }
+
+    /** The ☑ by the title: the text becomes a list (one item per line), or the list goes back to text. */
+    fun toggleList() {
+        val l = state.list
+        if (l == null) {
+            val d = ListDraft(state.body.text)
+            state.list = d
+            state.body = state.body.withText(d.body())
+            state.preview = false
+            // writing already: the cursor goes on in the list
+            if (showKb) d.focusEnd()
+        } else {
+            state.body = state.body.withText(l.body())
+            state.list = null
         }
     }
 
@@ -441,7 +466,8 @@ fun CaptureScreen(
         !showKb -> null
         !isNote && taskFocused -> state.text
         isNote && titleFocused -> state.title
-        isNote && bodyFocused -> state.body
+        // a list's items complete nothing for now
+        isNote && bodyFocused && state.list == null -> state.body
         else -> null
     }
     val typingProject = activeField?.let { projectTokenAtCursor(it.text, it.selection.end) }
@@ -494,7 +520,9 @@ fun CaptureScreen(
     // Project only when the space has projects, or one is being written
     val projectTile = if (projectsHere.isEmpty() && projectLabel == null) null else
         Tile("Project", AppIcons.Folder, projectLabel != null, sub = projectLabel ?: "None", menu = projectMenu, onClick = noop)
-    val previewTile = Tile("Preview", AppIcons.Eye, state.preview, sub = if (state.preview) "On" else "Off") { togglePreview() }
+    // a list has nothing to preview: its editor already shows the ticks
+    val writingList = isNote && state.list != null
+    val previewTile = if (writingList) null else Tile("Preview", AppIcons.Eye, state.preview, sub = if (state.preview) "On" else "Off") { togglePreview() }
     val tiles: List<Tile> = if (meeting) {
         listOf(
             Tile("Tasks", AppIcons.TaskCircle, store.meetingTasks, sub = if (store.meetingTasks) "Automatic" else "Off") {
@@ -508,9 +536,10 @@ fun CaptureScreen(
         listOfNotNull(previewTile, projectTile)
     }
 
-    // the same two in the row above the keyboard
+    // the same two in the row above the keyboard, and for notes the list switch (also by the title)
     val pills: List<Tile> = if (meeting) emptyList() else listOfNotNull(
-        Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() },
+        previewTile?.let { Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() } },
+        if (isNote) Tile("List", AppIcons.Todo, writingList) { toggleList() } else null,
         projectTile?.let { Tile(projectLabel ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) },
     )
 
@@ -520,8 +549,13 @@ fun CaptureScreen(
         // the task preview already shows what was understood
         meeting || taskPreview -> emptyList()
         isNote -> buildList {
-            if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
-            if (stats.hasHeading) add("Headings")
+            when {
+                writingList -> if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "item" else "items")
+                else -> {
+                    if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
+                    if (stats.hasHeading) add("Headings")
+                }
+            }
             val tags = noteTags("$title $body")
             if (tags.isNotEmpty()) add("#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else "")
         }
@@ -529,7 +563,7 @@ fun CaptureScreen(
     }
 
     val suggest: Pair<String, () -> Unit>? = when {
-        listening || meeting || taskPreview -> null
+        listening || meeting || taskPreview || writingList -> null
         !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(true) }
         isNote && parse.dateSet && !body.contains('\n') && (title + body).length < 90 -> "Looks like a task · switch" to { setMode(false) }
         else -> null
@@ -680,37 +714,55 @@ fun CaptureScreen(
                         // a note: title and text, as on the note's page; a title left empty is taken from the text
                         else -> Column(Modifier.fillMaxSize().padding(end = endPad)) {
                             val bodyFocus = remember { FocusRequester() }
-                            val autoTitle = remember(body) { if (body.isBlank()) null else noteTitleFrom(body) }
+                            val shownTitle = remember(body) { if (body.isBlank()) null else autoTitle(body) }
                             val titleStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
-                            BasicTextField(
-                                value = state.title,
-                                onValueChange = { state.title = it },
-                                singleLine = true,
-                                textStyle = titleStyle,
-                                cursorBrush = SolidColor(h.fg),
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                                keyboardActions = KeyboardActions(onNext = { state.preview = false; runCatching { bodyFocus.requestFocus() } }),
-                                modifier = Modifier
-                                    .reachIntoMargin()
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp)
-                                    .onFocusChanged { titleFocused = it.isFocused },
-                                decorationBox = { inner ->
-                                    Box(Modifier.padding(start = WritingGutter)) {
-                                        if (state.title.text.isEmpty()) {
-                                            // the title the note will take, while none is written
-                                            Text(
-                                                autoTitle ?: "Title",
-                                                style = titleStyle.copy(color = h.fg.copy(alpha = if (autoTitle != null) 0.5f else 0.8f)),
-                                                maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                            )
+                            val list = state.list
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BasicTextField(
+                                    value = state.title,
+                                    onValueChange = { state.title = it },
+                                    singleLine = true,
+                                    textStyle = titleStyle,
+                                    cursorBrush = SolidColor(h.fg),
+                                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                                    keyboardActions = KeyboardActions(onNext = {
+                                        state.preview = false
+                                        if (list != null) list.focusEnd() else runCatching { bodyFocus.requestFocus() }
+                                    }),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .reachIntoMargin()
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                        .onFocusChanged { titleFocused = it.isFocused },
+                                    decorationBox = { inner ->
+                                        Box(Modifier.padding(start = WritingGutter)) {
+                                            if (state.title.text.isEmpty()) {
+                                                // the title the note will take, while none is written
+                                                Text(
+                                                    shownTitle ?: "Title",
+                                                    style = titleStyle.copy(color = h.fg.copy(alpha = if (shownTitle != null) 0.5f else 0.8f)),
+                                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                            inner()
                                         }
-                                        inner()
-                                    }
-                                },
-                            )
+                                    },
+                                )
+                                ListToggle(list != null, h, { toggleList() }, Modifier.padding(top = 4.dp))
+                            }
                             TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(top = 8.dp))
-                            if (!state.preview) {
+                            if (list != null) {
+                                ListEditor(
+                                    list, h,
+                                    onChange = { state.body = state.body.withText(it) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                        .padding(top = 6.dp)
+                                        .onFocusChanged { bodyFocused = it.hasFocus },
+                                )
+                            } else if (!state.preview) {
                                 BasicTextField(
                                     value = state.body,
                                     onValueChange = { state.body = continueLists(state.body, it) },

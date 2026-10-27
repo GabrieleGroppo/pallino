@@ -117,6 +117,14 @@ modificare (Edit ↔ Preview), fissare ed eliminare. Sotto il testo c'è una sol
 pagina: il progetto (un chip con il suo menu, se lo spazio ha progetti), i tag, *Extract tasks* e *N tasks*, che
 scorrono di lato quando non ci stanno, e a destra Edit ↔ Preview.
 
+**Liste**: una lista è una nota fatta solo di to-do. Su Add, in modalità Note, il pulsante ☑ accanto al titolo (o *List*
+sopra la tastiera) trasforma il testo in elementi, uno per riga, ognuno con la sua casella: Invio passa all'elemento
+seguente, Backspace su un elemento vuoto lo toglie, e l'ultima riga, *Add item*, è dove si scrive il prossimo. Toccato
+di nuovo, ☑ riporta il testo in Markdown (`- [ ]`). La nota resta Markdown, quindi anteprima, schede, export ed
+*Extract tasks* la leggono come sempre. Senza titolo, una lista prende i suoi elementi separati da virgole ("latte,
+pane, uova"), con la stessa regola dei 25 caratteri. Nella pagina della nota, *Edit* apre l'editor a elementi se la
+nota è una lista, e il ☑ c'è anche lì.
+
 **Cestino**: quello che si elimina (una task, con o senza le sottotask, una nota, un progetto, uno spazio, una task
 scartata in Focus) resta **30 giorni** nel cestino. Subito dopo, il toast ha **Undo** (6 secondi); poi c'è Profilo →
 *Data* → *Trash*, con *Restore* per ognuno ed *Empty trash*. Tornano dov'erano, con i legami che avevano: le task

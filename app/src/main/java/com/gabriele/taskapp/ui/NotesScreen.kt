@@ -77,7 +77,8 @@ import com.gabriele.taskapp.logic.mergeNotes
 import com.gabriele.taskapp.logic.similarNotes
 import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
-import com.gabriele.taskapp.logic.noteTitleFrom
+import com.gabriele.taskapp.logic.autoTitle
+import com.gabriele.taskapp.logic.isList
 import com.gabriele.taskapp.logic.prioMarks
 import com.gabriele.taskapp.logic.noteFileName
 import com.gabriele.taskapp.logic.NoteFormat
@@ -232,21 +233,43 @@ fun NoteDetailScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var title by remember(noteId) { mutableStateOf(TextFieldValue(note.title, TextRange(note.title.length))) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
+    // while editing a list: its items (the ☑ by the title turns the text into a list, and back)
+    var listDraft by remember(noteId) { mutableStateOf<ListDraft?>(null) }
 
     fun save(t: String = title.text, b: String = body.text) {
         // a title left empty is taken from the text, as on Add
-        store.updateNote(note.copy(title = t.ifBlank { noteTitleFrom(b) }, body = b))
+        store.updateNote(note.copy(title = t.ifBlank { autoTitle(b) }, body = b))
+    }
+
+    fun setBody(b: String) {
+        body = TextFieldValue(b, TextRange(b.length))
+        save(b = b)
     }
 
     fun startEditing() {
         title = TextFieldValue(note.title, TextRange(note.title.length))
         body = TextFieldValue(note.body, TextRange(note.body.length))
+        // a list opens in the list editor
+        listDraft = if (isList(note.body)) ListDraft(note.body) else null
         editing = true
     }
 
     fun finishEditing() {
         editing = false
+        listDraft = null
         store.commitNote(noteId)
+    }
+
+    fun toggleList() {
+        val d = listDraft
+        if (d == null) {
+            val nd = ListDraft(body.text)
+            listDraft = nd
+            setBody(nd.body())
+        } else {
+            listDraft = null
+            setBody(d.body())
+        }
     }
 
     // leaving the page while editing settles the note too
@@ -320,27 +343,33 @@ fun NoteDetailScreen(
 
             if (editing) {
                 val titleStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
-                BasicTextField(
-                    value = title,
-                    onValueChange = { title = it; save(t = it.text) },
-                    singleLine = true,
-                    textStyle = titleStyle,
-                    cursorBrush = SolidColor(h.fg),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
-                    modifier = Modifier.reachIntoMargin().fillMaxWidth(),
-                    decorationBox = { inner ->
-                        Box(Modifier.padding(start = WritingGutter)) {
-                            // emptied, the title the note will take from its text
-                            if (title.text.isEmpty()) {
-                                Text(noteTitleFrom(body.text), style = titleStyle.copy(color = h.fg.copy(alpha = 0.5f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val draft = listDraft
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BasicTextField(
+                        value = title,
+                        onValueChange = { title = it; save(t = it.text) },
+                        singleLine = true,
+                        textStyle = titleStyle,
+                        cursorBrush = SolidColor(h.fg),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
+                        modifier = Modifier.weight(1f).reachIntoMargin().fillMaxWidth(),
+                        decorationBox = { inner ->
+                            Box(Modifier.padding(start = WritingGutter)) {
+                                // emptied, the title the note will take from its text
+                                if (title.text.isEmpty()) {
+                                    Text(autoTitle(body.text), style = titleStyle.copy(color = h.fg.copy(alpha = 0.5f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                inner()
                             }
-                            inner()
-                        }
-                    },
-                )
+                        },
+                    )
+                    ListToggle(draft != null, h, { toggleList() })
+                }
                 TitleRule(h.fg.copy(alpha = 0.28f))
-                BasicTextField(
+                if (draft != null) {
+                    ListEditor(draft, h, onChange = { setBody(it) }, modifier = Modifier.fillMaxWidth().weight(1f))
+                } else BasicTextField(
                     value = body,
                     onValueChange = { body = continueLists(body, it); save(b = body.text) },
                     textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
