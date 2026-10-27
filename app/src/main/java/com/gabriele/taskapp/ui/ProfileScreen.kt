@@ -97,6 +97,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     var first by remember { mutableStateOf(store.firstName) }
     var last by remember { mutableStateOf(store.lastName) }
     var confirmErase by remember { mutableStateOf(false) }
+    var showTrash by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
     var pendingBackup by remember { mutableStateOf<Backup.Contents?>(null) }
@@ -330,6 +331,11 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) replaces everything; notes (.md, .pallino or a .zip of them) are added to ${Spaces[store.space].name}") {
                 exporter.openFile { name, bytes -> importFile(store, toaster, name, bytes) { pendingBackup = it } }
             }
+            ActionRow(
+                AppIcons.Trash, "Trash",
+                if (store.trash.isEmpty()) "Empty. What you delete stays 30 days, to put it back"
+                else "${store.trash.size} deleted " + (if (store.trash.size == 1) "thing" else "things") + ", each kept 30 days",
+            ) { showTrash = true }
             ActionRow(AppIcons.Trash, "Erase all data", "Deletes everything on this phone: tasks, notes, spaces, projects, places and preferences", danger = true) {
                 confirmErase = true
             }
@@ -377,7 +383,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
         AlertDialog(
             onDismissRequest = { confirmErase = false },
             title = { Text("Erase all data?") },
-            text = { Text("Every task, note, space, project, place and preference on this phone is deleted. Export a backup first if you want to keep them.") },
+            text = { Text("Every task, note, space, project, place and preference on this phone is deleted, and the trash is emptied. Export a backup first if you want to keep them.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmErase = false
@@ -388,6 +394,8 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("Cancel") } },
         )
     }
+
+    if (showTrash) TrashDialog(store, toaster) { showTrash = false }
 
     pendingBackup?.let { b ->
         AlertDialog(

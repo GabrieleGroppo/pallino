@@ -37,7 +37,7 @@ menu vanno provati sul dispositivo.
 | 4 | ~~**Notifiche locali** per orari e scadenze~~ | | **Fatto**: promemoria (`;` e all'ora della task) e riepilogo del mattino con le scadenze di oggi e domani. Restano nel backlog le notifiche a tutto schermo. |
 | 5 | **Lingua** | L'interfaccia è in inglese. | **Parser fatto**: date, ore, scadenze, luoghi e promemoria anche in italiano (serve al dettato). Resta da spostare i testi in `strings.xml` e tradurli. |
 | 6 | **Backup automatico locale** | Oggi il backup è solo manuale: un telefono perso o un errore ed è tutto perso. | Un backup `.json` giornaliero in una cartella scelta dall'utente (Storage Access Framework), gli ultimi N. È il primo passo verso l'export su Drive del backlog. Attenzione: `android:allowBackup="true"` fa già il backup automatico di Android su Google, da decidere se tenerlo e dichiararlo. |
-| 7 | **Annulla per le azioni distruttive** | Unire due note cancella quella assorbita senza ritorno; anche eliminare una nota o uno spazio è definitivo. | Un cestino (archivio) per note e spazi, con "Annulla" nel toast. |
+| 7 | ~~**Annulla per le azioni distruttive**~~ | | **Fatto**: cestino di 30 giorni (tabella `trash`, DB v9) per task, sottotask, note, note unite, progetti e spazi, con i legami di ciò che resta; *Undo* sul toast per 6 secondi, Profilo → *Data* → *Trash* per il resto. |
 | 8 | **Prova su dispositivo dei punti nuovi** | La UI con la tastiera (quick toggles, suggerimenti `&`, menu che non chiudono la tastiera) e i pallini con vibrazione non sono verificabili sul simulatore. | Checklist manuale qui sotto. |
 
 ## Importanti, subito dopo
@@ -93,7 +93,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 | `targetSdk 35` (lint *OldTargetApi*) | Google Play chiede un target recente per le nuove app; aggiornare a 36 richiede la piattaforma nuova e un giro di prove: da fare prima di pubblicare, non per l'APK di prova. |
 | Firma con la chiave di debug | Serve un keystore che resti solo tuo (fuori dal repo, nei secret della CI): lo devi creare tu. |
 | Ogni modifica riscrive tutta la tabella | Va bene per centinaia di elementi; le scritture per riga vanno fatte insieme alle basi della sync (`updatedAt`, outbox), altrimenti si rifà due volte. |
-| Niente annulla per unione di note ed eliminazioni | Serve un archivio (cestino) nel database: è un cambio di schema da fare una volta per note, spazi e task. |
 | "in the morning" diventa il luogo "Morning" | Senza luoghi noti il parser prende una parola dopo *at/in*. I luoghi noti riducono il problema; distinguere bene luoghi e frasi è un buon compito per l'AI locale. |
 | Luoghi legati al Wi-Fi | Servono i permessi di posizione e di stato Wi-Fi, e costa batteria: è fuori da una beta offline senza permessi. |
 | La ricerca non filtra per progetto o luogo | Piccolo, ma la ricerca andrà rifatta con l'AI locale (ricerca semantica): meglio non investire ora sulle regole. |

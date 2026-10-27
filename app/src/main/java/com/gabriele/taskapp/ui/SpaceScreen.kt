@@ -395,9 +395,8 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
             text = { Text("Its tasks and notes stay in ${space.name}, without a project.") },
             confirmButton = {
                 TextButton(onClick = {
-                    store.deleteProject(p.id)
                     removing = null
-                    toaster.show("Project deleted")
+                    toaster.deleted("Project deleted", store, store.deleteProject(p.id))
                 }) { Text("Delete", color = Ink.Danger) }
             },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
@@ -413,7 +412,10 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
             val gone = space.name
             if (store.deleteSpace(index, target)) {
                 deleted = true
-                toaster.show(if (target == null || empty) "$gone deleted" else "$gone deleted, everything moved to ${Spaces[if (target > index) target - 1 else target].name}")
+                toaster.deleted(
+                    if (target == null || empty) "$gone deleted" else "$gone deleted, everything moved to ${Spaces[if (target > index) target - 1 else target].name}",
+                    store, store.trash.firstOrNull()?.id,
+                )
                 onBack()
             }
         }

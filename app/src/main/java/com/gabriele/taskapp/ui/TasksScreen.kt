@@ -124,12 +124,12 @@ fun TasksScreen(
             SwipeAction.Complete -> toggle(t)
             SwipeAction.Snooze -> {
                 store.moveToTomorrow(t.id)
-                toaster.show("“${t.title}”: " + dayLabel(store.task(t.id)?.day).lowercase())
+                toaster.show("“${t.title}”: " + dayLabel(store.task(t.id)?.day).lowercase(), "Undo") { store.updateTask(t) }
             }
             SwipeAction.RemindLater -> {
                 val at = LocalDateTime.now().plusHours(1).truncatedTo(ChronoUnit.MINUTES)
                 store.remindAgain(t.id, at)
-                toaster.show("Reminder at %d:%02d".format(at.hour, at.minute))
+                toaster.show("Reminder at %d:%02d".format(at.hour, at.minute), "Undo") { store.updateTask(t) }
             }
             SwipeAction.Day, SwipeAction.Deadline -> picking = t to a
         }
@@ -355,8 +355,9 @@ fun TasksScreen(
         DayPickerDialog(
             initial = if (isDay) t.day else (t.deadline ?: t.day),
             onPick = { offset ->
-                store.task(t.id)?.let { now -> store.updateTask(if (isDay) now.copy(day = offset) else now.copy(deadline = offset)) }
-                toaster.show((if (isDay) "“${t.title}”: " + dayLabel(offset).lowercase() else "Deadline " + dateLabel(offset)))
+                val before = store.task(t.id) ?: return@DayPickerDialog
+                store.updateTask(if (isDay) before.copy(day = offset) else before.copy(deadline = offset))
+                toaster.show(if (isDay) "“${t.title}”: " + dayLabel(offset).lowercase() else "Deadline " + dateLabel(offset), "Undo") { store.updateTask(before) }
             },
             onDismiss = { picking = null },
         )

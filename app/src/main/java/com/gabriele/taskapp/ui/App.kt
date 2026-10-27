@@ -33,6 +33,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.gabriele.taskapp.data.AppStore
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import com.gabriele.taskapp.data.Brand
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -62,21 +67,30 @@ import java.time.LocalDateTime
 
 enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Task, Meeting, MeetingReview, Profile, Space }
 
-/** Shows a short confirmation at the top of the screen, like the design's toast. */
+/** Shows a short confirmation at the top of the screen, like the design's toast, with an [action] such as Undo. */
 class Toaster {
     var message by mutableStateOf<String?>(null)
         private set
     var key by mutableIntStateOf(0)
         private set
+    var action by mutableStateOf<Pair<String, () -> Unit>?>(null)
+        private set
 
-    fun show(msg: String) {
+    fun show(msg: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
         message = msg
+        action = if (actionLabel != null && onAction != null) actionLabel to onAction else null
         key++
     }
 
     fun hide() {
         message = null
+        action = null
     }
+}
+
+/** "[msg]" with Undo, which puts trash entry [trashed] back (Profile → Trash keeps it 30 days otherwise). */
+fun Toaster.deleted(msg: String, store: AppStore, trashed: Long?) {
+    if (trashed == null) show(msg) else show(msg, "Undo") { if (store.restore(trashed)) show("Put back") }
 }
 
 /** Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening). */
@@ -246,7 +260,8 @@ fun TaskApp(open: Open? = null, onOpened: () -> Unit = {}) {
 
     LaunchedEffect(toaster.key) {
         if (toaster.message != null) {
-            delay(2200)
+            // longer with an action, to reach it
+            delay(if (toaster.action != null) 6000 else 2200)
             toaster.hide()
         }
     }
@@ -356,13 +371,13 @@ fun TaskApp(open: Open? = null, onOpened: () -> Unit = {}) {
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
-            ToastBar(toaster.message.orEmpty())
+            ToastBar(toaster.message.orEmpty(), toaster.action) { toaster.action?.second?.invoke() }
         }
     }
 }
 
 @Composable
-private fun ToastBar(message: String) {
+private fun ToastBar(message: String, action: Pair<String, () -> Unit>?, onAction: () -> Unit) {
     Box(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 100.dp)) {
         Row(
             Modifier
@@ -375,7 +390,16 @@ private fun ToastBar(message: String) {
         ) {
             Icon(AppIcons.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
-            Text(message, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(message, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            if (action != null) {
+                Text(
+                    action.first, color = Brand.Beige, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClick = onAction)
+                        .padding(horizontal = 12.dp, vertical = 14.dp),
+                )
+            }
         }
     }
 }

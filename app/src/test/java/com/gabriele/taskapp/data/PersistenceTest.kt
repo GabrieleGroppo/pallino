@@ -108,7 +108,7 @@ class PersistenceTest {
     @Test
     fun emptyListsStayEmpty() {
         val a = demoStore(db())
-        a.tasks.map { it.id }.forEach { a.removeTask(it) }
+        a.tasks.map { it.id }.forEach { a.deleteTask(it) }
         val b = AppStore(db())
         assertTrue(b.tasks.isEmpty())
         assertEquals(demoNotes().size, b.notes.size)

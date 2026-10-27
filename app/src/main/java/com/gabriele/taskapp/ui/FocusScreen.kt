@@ -295,7 +295,7 @@ private fun FocusRow(n: Int, r: Ranked, onOpen: () -> Unit, onToggle: () -> Unit
 
 private enum class Decision { Done, Snooze, Discard }
 
-private class Undo(val decision: Decision, val before: Task, val removedAt: Int)
+private class Undo(val decision: Decision, val before: Task, val trashed: Long?)
 
 @Composable
 private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
@@ -313,20 +313,20 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
 
     fun decide(d: Decision) {
         val t = current ?: return
-        var removedAt = -1
+        var trashed: Long? = null
         when (d) {
             Decision.Done -> store.updateTask(t.copy(done = true))
             Decision.Snooze -> store.updateTask(t.copy(day = max(t.day ?: 0, 0) + 1))
-            Decision.Discard -> removedAt = store.removeTask(t.id)
+            Decision.Discard -> trashed = store.deleteTask(t.id)
         }
-        history.add(Undo(d, t, removedAt))
+        history.add(Undo(d, t, trashed))
         index++
     }
 
     fun undo() {
         if (history.isEmpty() || busy) return
         val u = history.removeAt(history.lastIndex)
-        if (u.decision == Decision.Discard) store.restoreTask(u.before, u.removedAt) else store.updateTask(u.before)
+        if (u.decision == Decision.Discard) store.restore(u.trashed) else store.updateTask(u.before)
         index--
         toaster.show("Undone")
     }

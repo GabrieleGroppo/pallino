@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import androidx.core.database.sqlite.transaction
 import com.gabriele.taskapp.logic.stripLinkMarkers
 import java.time.LocalDate
 import java.util.UUID
@@ -13,7 +14,7 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 8), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 9), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         createTasks(db, "tasks")
@@ -23,6 +24,12 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         createSpacesAndProjects(db)
         createPlaces(db)
+        createTrash(db)
+    }
+
+    /** The trash: one row per deletion, as JSON ([TrashCodec]); [id] is when, so newest is highest. */
+    private fun createTrash(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE trash (id INTEGER PRIMARY KEY, data TEXT NOT NULL)")
     }
 
     /** Tasks; [due] is null for a task with no date. */
@@ -113,6 +120,17 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
             // reminders ("at 2026-10-27T09:00", "before 30", comma separated)
             db.execSQL("ALTER TABLE tasks ADD COLUMN reminders TEXT NOT NULL DEFAULT ''")
         }
+        if (oldVersion < 9) createTrash(db)
+    }
+
+    override fun loadTrash(): List<Trashed> =
+        readableDatabase.rawQuery("SELECT data FROM trash ORDER BY id DESC", null).use { c ->
+            buildList { while (c.moveToNext()) TrashCodec.decode(c.getString(0))?.let(::add) }
+        }
+
+    override fun saveTrash(trash: List<Trashed>) = writableDatabase.transaction {
+        delete("trash", null, null)
+        trash.forEach { e -> insert("trash", null, ContentValues().apply { put("id", e.id); put("data", TrashCodec.encode(e)) }) }
     }
 
     private fun today() = LocalDate.now().toEpochDay()

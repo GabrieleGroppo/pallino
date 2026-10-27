@@ -480,8 +480,7 @@ fun NoteDetailScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         confirmDelete = false
-                        store.deleteNote(note.id)
-                        toaster.show("Note deleted")
+                        toaster.deleted("Note deleted", store, store.deleteNote(note.id))
                         onBack()
                     }) { Text("Delete", color = Ink.Danger) }
                 },
@@ -495,8 +494,16 @@ fun NoteDetailScreen(
                 onDismiss = { merging = null },
                 onMerge = { keepCurrent ->
                     merging = null
+                    // Undo: the absorbed note back (with its tasks), and the kept one as it was
+                    val keptBefore = if (keepCurrent) note else other
                     val kept = if (keepCurrent) store.mergeNotes(note.id, other.id) else store.mergeNotes(other.id, note.id)
-                    toaster.show("Merged into “${kept?.title}”")
+                    val trashed = store.trash.firstOrNull()?.id
+                    toaster.show("Merged into “${kept?.title}”", "Undo") {
+                        if (store.restore(trashed)) {
+                            store.updateNote(keptBefore)
+                            toaster.show("Put back")
+                        }
+                    }
                     // keeping the other note: this one is gone, go to the one that stays
                     if (!keepCurrent && kept != null) onOpenNote(kept.id)
                 },

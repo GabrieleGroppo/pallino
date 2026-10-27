@@ -35,7 +35,7 @@ class ReminderAlarmsTest {
     @Before
     fun setUp() {
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        store.tasks.toList().forEach { store.removeTask(it.id) } // no sample tasks: only the test's
+        store.tasks.toList().forEach { store.deleteTask(it.id) } // no sample tasks: only the test's
         context.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().clear().commit() // never checked yet
     }
 

@@ -133,8 +133,7 @@ fun TaskScreen(
                     if (subtasks.isNotEmpty()) {
                         confirmDelete = true
                     } else {
-                        store.removeTask(t.id)
-                        toaster.show("Task deleted")
+                        toaster.deleted("Task deleted", store, store.deleteTask(t.id))
                         onBack()
                     }
                 }, background = h.fill, tint = h.fg)
@@ -424,16 +423,14 @@ fun TaskScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
-                    store.deleteTree(t.id)
-                    toaster.show("Deleted with its subtasks")
+                    toaster.deleted("Deleted with its subtasks", store, store.deleteTree(t.id))
                     onBack()
                 }) { Text("Delete all") }
             },
             dismissButton = {
                 TextButton(onClick = {
                     confirmDelete = false
-                    store.deleteKeepingSubtasks(t.id)
-                    toaster.show("Deleted; subtasks kept")
+                    toaster.deleted("Deleted; subtasks kept", store, store.deleteKeepingSubtasks(t.id))
                     onBack()
                 }) { Text("Keep subtasks") }
             },

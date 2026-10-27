@@ -30,22 +30,51 @@ object Backup {
         root.put("spaces", JSONArray(Spaces.map { s -> JSONObject().put("name", s.name).put("palette", s.palette).put("prompt", s.prompt) }))
         root.put("projects", JSONArray(store.projects.map { p -> JSONObject().put("id", p.id).put("space", p.space).put("name", p.name) }))
         root.put("places", JSONArray(store.places.map { p -> JSONObject().put("id", p.id).put("name", p.name) }))
-        root.put("tasks", JSONArray(store.tasks.map { t ->
-            JSONObject()
-                .put("id", t.id).put("space", t.space).put("title", t.title).put("desc", t.desc)
-                .put("due", t.day?.let { today + it } ?: JSONObject.NULL).put("time", t.time).put("deadline", t.deadline?.let { today + it } ?: JSONObject.NULL)
-                .put("prio", t.prio).put("tags", JSONArray(t.tags)).put("who", t.who).put("location", t.location)
-                .put("done", t.done).put("noteId", t.noteId ?: JSONObject.NULL).put("parentId", t.parentId ?: JSONObject.NULL)
-                .put("projectId", t.projectId ?: JSONObject.NULL)
-                .put("reminders", JSONArray(t.reminders.map { it.encode() }))
-        }))
-        root.put("notes", JSONArray(store.notes.map { n ->
-            JSONObject()
-                .put("id", n.id).put("space", n.space).put("title", n.title).put("body", n.body)
-                .put("pinned", n.pinned).put("tags", JSONArray(n.tags)).put("projectId", n.projectId ?: JSONObject.NULL)
-        }))
+        root.put("tasks", JSONArray(store.tasks.map { taskJson(it, today) }))
+        root.put("notes", JSONArray(store.notes.map(::noteJson)))
         return root.toString(2)
     }
+
+    /** A task; its days as epoch days, counted from [today] (0 for relative dates). */
+    fun taskJson(t: Task, today: Long): JSONObject = JSONObject()
+        .put("id", t.id).put("space", t.space).put("title", t.title).put("desc", t.desc)
+        .put("due", t.day?.let { today + it } ?: JSONObject.NULL).put("time", t.time).put("deadline", t.deadline?.let { today + it } ?: JSONObject.NULL)
+        .put("prio", t.prio).put("tags", JSONArray(t.tags)).put("who", t.who).put("location", t.location)
+        .put("done", t.done).put("noteId", t.noteId ?: JSONObject.NULL).put("parentId", t.parentId ?: JSONObject.NULL)
+        .put("projectId", t.projectId ?: JSONObject.NULL)
+        .put("reminders", JSONArray(t.reminders.map { it.encode() }))
+
+    fun noteJson(n: Note): JSONObject = JSONObject()
+        .put("id", n.id).put("space", n.space).put("title", n.title).put("body", n.body)
+        .put("pinned", n.pinned).put("tags", JSONArray(n.tags)).put("projectId", n.projectId ?: JSONObject.NULL)
+
+    private fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
+    private fun JSONObject.stringOrNull(key: String) = if (isNull(key)) null else getString(key)
+
+    /** A task from [taskJson], its days counted back from [today]. */
+    fun taskFrom(o: JSONObject, today: Long) = Task(
+        id = o.getInt("id"),
+        space = o.getInt("space"),
+        title = o.getString("title"),
+        desc = o.optString("desc"),
+        day = if (o.isNull("due")) null else (o.getLong("due") - today).toInt(),
+        time = o.optString("time"),
+        deadline = if (o.isNull("deadline")) null else (o.getLong("deadline") - today).toInt(),
+        prio = o.optInt("prio", 4),
+        tags = strings(o.optJSONArray("tags")),
+        who = o.optString("who"),
+        location = o.optString("location"),
+        done = o.optBoolean("done"),
+        noteId = o.stringOrNull("noteId"),
+        parentId = if (o.isNull("parentId")) null else o.getInt("parentId"),
+        projectId = o.stringOrNull("projectId"),
+        reminders = strings(o.optJSONArray("reminders")).mapNotNull(::decodeReminder),
+    )
+
+    fun noteFrom(o: JSONObject) = Note(
+        o.getString("id"), o.getInt("space"), o.getString("title"), o.getString("body"), o.optBoolean("pinned"),
+        strings(o.optJSONArray("tags")), o.stringOrNull("projectId"),
+    )
 
     fun isBackup(text: String): Boolean =
         text.trimStart().startsWith("{") && runCatching { JSONObject(text).optString("format") == FORMAT }.getOrDefault(false)
@@ -69,40 +98,8 @@ object Backup {
         require(root.optString("format") == FORMAT) { "Not a Pallino backup" }
         // relative dates count from today, as they're read
         val today = if (root.optBoolean("relativeDates")) 0L else LocalDate.now().toEpochDay()
-        fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
-        fun JSONObject.stringOrNull(key: String) = if (isNull(key)) null else getString(key)
-        val tasks = root.getJSONArray("tasks").let { a ->
-            (0 until a.length()).map { i ->
-                val o = a.getJSONObject(i)
-                Task(
-                    id = o.getInt("id"),
-                    space = o.getInt("space"),
-                    title = o.getString("title"),
-                    desc = o.optString("desc"),
-                    day = if (o.isNull("due")) null else (o.getLong("due") - today).toInt(),
-                    time = o.optString("time"),
-                    deadline = if (o.isNull("deadline")) null else (o.getLong("deadline") - today).toInt(),
-                    prio = o.optInt("prio", 4),
-                    tags = strings(o.optJSONArray("tags")),
-                    who = o.optString("who"),
-                    location = o.optString("location"),
-                    done = o.optBoolean("done"),
-                    noteId = if (o.isNull("noteId")) null else o.getString("noteId"),
-                    parentId = if (o.isNull("parentId")) null else o.getInt("parentId"),
-                    projectId = o.stringOrNull("projectId"),
-                    reminders = strings(o.optJSONArray("reminders")).mapNotNull(::decodeReminder),
-                )
-            }
-        }
-        val notes = root.getJSONArray("notes").let { a ->
-            (0 until a.length()).map { i ->
-                val o = a.getJSONObject(i)
-                Note(
-                    o.getString("id"), o.getInt("space"), o.getString("title"), o.getString("body"), o.optBoolean("pinned"),
-                    strings(o.optJSONArray("tags")), o.stringOrNull("projectId"),
-                )
-            }
-        }
+        val tasks = root.getJSONArray("tasks").let { a -> (0 until a.length()).map { taskFrom(a.getJSONObject(it), today) } }
+        val notes = root.getJSONArray("notes").let { a -> (0 until a.length()).map { noteFrom(a.getJSONObject(it)) } }
         val settings = root.optJSONObject("settings")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } }
         val spaces = root.optJSONArray("spaces")?.let { a ->
             (0 until a.length()).map { i -> a.getJSONObject(i).let { Space(it.getString("name"), it.optInt("palette"), it.optString("prompt")) } }

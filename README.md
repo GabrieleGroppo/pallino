@@ -109,6 +109,13 @@ due azioni sono nel menu delle azioni della riga.
 nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare.
 
+**Cestino**: quello che si elimina (una task, con o senza le sottotask, una nota, un progetto, uno spazio, una task
+scartata in Focus) resta **30 giorni** nel cestino. Subito dopo, il toast ha **Undo** (6 secondi); poi c'è Profilo →
+*Data* → *Trash*, con *Restore* per ognuno ed *Empty trash*. Tornano dov'erano, con i legami che avevano: le task
+della nota o del progetto eliminati li ritrovano, le sottotask tornano sotto la loro task, uno spazio torna (in fondo)
+con le sue task e note. Una task che ritrova il suo id occupato ne prende uno nuovo; i giorni seguono il calendario.
+Anche gli swipe (Snooze, Remind, Pick a day, Deadline) hanno Undo sul toast. *Erase all data* svuota anche il cestino.
+
 **Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space* (una bozza: nome, colore e
 prompt, e lo spazio nasce solo con *Create*; tornando indietro non si crea niente). Con *Reorder* si
 spostano su e giù: è l'ordine dei pallini su Add (che stanno a metà schermo, a portata di pollice). Per ogni spazio:
