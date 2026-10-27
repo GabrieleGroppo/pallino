@@ -76,8 +76,8 @@ presenti non si ripetono, i tag si sommano, le task della nota assorbita passano
 spazio, data, ora, scadenza, promemoria (all'ora della task, 10 min, 1 h o 1 giorno prima, o un momento scelto),
 priorità, assegnatario, tag e luogo.
 
-**Tag delle note**: `#tag` scritti nel testo vengono spostati, al salvataggio, nella sezione *Tags*
-sotto la nota.
+**Tag delle note**: `#tag` scritti nel testo vengono spostati, al salvataggio, sotto la nota, come chip
+nella riga in fondo alla pagina (toccandone uno lo si toglie).
 
 **Export**: dalla nota (condividi, salva `.md`, salva `.pallino`) e "Export all notes" (zip, si sceglie il
 formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta.
@@ -108,7 +108,9 @@ due azioni sono nel menu delle azioni della riga.
 **Notes**: griglia delle note per spazio, fissate in cima. Su Add una nota parte dal testo, senza titolo: il titolo
 sono le sue prime 4 parole (senza Markdown, #tag e &progetto), o "New note", e si cambia dalla pagina della nota.
 Una linea sotto il titolo lo separa dal Markdown (nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
-modificare (Edit ↔ Preview), fissare ed eliminare.
+modificare (Edit ↔ Preview), fissare ed eliminare. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
+pagina: il progetto (un chip con il suo menu, se lo spazio ha progetti), i tag, *Extract tasks* e *N tasks*, che
+scorrono di lato quando non ci stanno, e a destra Edit ↔ Preview.
 
 **Cestino**: quello che si elimina (una task, con o senza le sottotask, una nota, un progetto, uno spazio, una task
 scartata in Focus) resta **30 giorni** nel cestino. Subito dopo, il toast ha **Undo** (6 secondi); poi c'è Profilo →

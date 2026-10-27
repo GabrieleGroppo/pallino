@@ -1,5 +1,6 @@
 package com.gabriele.taskapp.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +21,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -34,6 +40,23 @@ import com.gabriele.taskapp.data.Ink
 
 /** Translucent black used for controls drawn on a space colour. */
 val OnColorFill = Color.Black.copy(alpha = 0.18f)
+
+/**
+ * Fades the ends of a row that scrolls sideways ([state] is its scroll), on the side where there is more to see,
+ * instead of cutting a chip in half. Goes before `horizontalScroll`.
+ */
+fun Modifier.fadeScrollEdges(state: ScrollState, width: Dp = 24.dp) = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val w = width.toPx()
+        if (state.canScrollForward) {
+            drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - w, endX = size.width), blendMode = BlendMode.DstIn)
+        }
+        if (state.canScrollBackward) {
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = w), blendMode = BlendMode.DstIn)
+        }
+    }
 
 @Composable
 fun RoundIconButton(

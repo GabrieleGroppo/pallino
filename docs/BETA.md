@@ -112,4 +112,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Aggiornamento da 0.11 senza perdere dati; backup e ripristino.
 - [ ] `!!!` / `!!` / `!` riconosciuti, `Ciao!` no.
 - [ ] Add mostra solo Preview e Project; dal Profilo si spengono sotto il testo e sopra la tastiera.
+- [ ] Pagina della nota: sotto il testo una sola riga (progetto con menu, tag, Extract tasks, N tasks, Edit/Preview);
+  con molti tag la riga scorre di lato e Edit/Preview resta fermo a destra.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.
