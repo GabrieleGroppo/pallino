@@ -288,7 +288,11 @@ fun TaskApp(openTask: Int? = null, onTaskOpened: () -> Unit = {}) {
                         screen = Screen.Space
                     },
                 )
-                Screen.Space -> SpaceScreen(store = store, index = openSpace, toaster = toaster, onBack = { screen = Screen.Profile })
+                Screen.Space -> SpaceScreen(
+                    store = store, index = openSpace, toaster = toaster,
+                    onBack = { screen = Screen.Profile },
+                    onCreated = { openSpace = it },
+                )
                 Screen.Focus -> FocusScreen(
                     store = store,
                     toaster = toaster,

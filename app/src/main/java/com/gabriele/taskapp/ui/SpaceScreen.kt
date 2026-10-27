@@ -60,9 +60,13 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Palettes
 import com.gabriele.taskapp.data.Project
+import com.gabriele.taskapp.data.Space
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.logic.rankAll
 import com.gabriele.taskapp.logic.spaceGuide
+
+/** The index that opens [SpaceScreen] on a new space, not created until its Create button. */
+const val NEW_SPACE = -1
 
 /**
  * One space's settings: name, colour, the prompt that tells the AI what matters here, and its projects.
@@ -70,8 +74,15 @@ import com.gabriele.taskapp.logic.spaceGuide
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Unit) {
-    val space = Spaces.getOrNull(index)
+fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Unit, onCreated: (Int) -> Unit = {}) {
+    // a new space is a draft until Create: leaving the page without it makes nothing
+    val isNew = index == NEW_SPACE
+    var draft by remember(index) {
+        // the first colour no space uses yet
+        val used = Spaces.map { it.palette }.toSet()
+        mutableStateOf(Space("", Palettes.indices.firstOrNull { it !in used } ?: (Spaces.size % Palettes.size)))
+    }
+    val space = if (isNew) draft else Spaces.getOrNull(index)
     if (space == null) {
         LaunchedEffect(Unit) { onBack() }
         return
@@ -92,6 +103,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
     // The name is saved when editing ends (Done, leaving the field or the page), not letter by letter: on the way
     // to "Personal" the space would otherwise be left called "Persona". A name in use goes back to the saved one.
     fun saveName() {
+        if (isNew) return
         val saved = Spaces.getOrNull(index)?.name ?: return
         if (deleted || name == saved) return
         if (!store.updateSpace(index, Spaces[index].copy(name = name)) && name.isNotBlank()) {
@@ -100,6 +112,25 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
         name = Spaces[index].name
     }
     DisposableEffect(index) { onDispose { saveName() } }
+
+    fun create() {
+        val n = name.trim()
+        when {
+            n.isEmpty() -> toaster.show("Give the space a name first")
+            nameTaken -> toaster.show("“$n” is already a space")
+            else -> {
+                val i = store.addSpace(n, draft.palette)
+                if (prompt.isNotBlank()) store.updateSpace(i, Spaces[i].copy(prompt = prompt))
+                toaster.show("$n created")
+                onCreated(i)
+            }
+        }
+    }
+
+    /** A change of colour or prompt: kept in the draft, or saved at once for a space that exists. */
+    fun change(s: Space) {
+        if (isNew) draft = s else store.updateSpace(index, s)
+    }
 
     fun addProject() {
         val n = newProject.trim()
@@ -120,7 +151,16 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                 .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RoundIconButton(AppIcons.Back, if (isNew) "Back, without creating the space" else "Back", onBack, background = h.fill, tint = h.fg)
+                Spacer(Modifier.weight(1f))
+                if (isNew) {
+                    Pill(onClick = { create() }, background = h.strong, height = 44.dp, startPad = 16.dp, endPad = 18.dp) {
+                        Icon(AppIcons.Check, null, tint = h.onStrong, modifier = Modifier.size(18.dp))
+                        Text("Create", color = h.onStrong, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             BasicTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -146,6 +186,8 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                     color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
+            } else if (isNew) {
+                Text("A new space: name it, pick its colour, then Create.", color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp)
             } else {
                 Text(
                     "$tasks open tasks · $notes " + (if (notes == 1) "note" else "notes") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
@@ -176,7 +218,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                             .clip(CircleShape)
                             .background(p.main)
                             .border(if (on) 3.dp else 0.dp, if (on) p.container else Color.Transparent, CircleShape)
-                            .clickable(role = Role.RadioButton) { store.updateSpace(index, space.copy(palette = i)) }
+                            .clickable(role = Role.RadioButton) { change(space.copy(palette = i)) }
                             .semantics { contentDescription = if (on) "Colour ${i + 1}, selected" else "Colour ${i + 1}" },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -188,14 +230,14 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
             Spacer(Modifier.height(8.dp))
             SectionTitle("Prompt")
             Text(
-                "Tell Pallino what matters in ${space.name}: what comes first and what can wait. Focus ranks this space's tasks with it.",
+                "Tell Pallino what matters in ${(if (isNew) name else space.name).trim().ifEmpty { "this space" }}: what comes first and what can wait. Focus ranks this space's tasks with it.",
                 color = Ink.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 4.dp),
             )
             OutlinedTextField(
                 value = prompt,
                 onValueChange = {
                     prompt = it
-                    store.updateSpace(index, space.copy(prompt = it))
+                    change(space.copy(prompt = it))
                 },
                 placeholder = { Text("e.g. The thesis comes first. Reading groups can wait.") },
                 minLines = 3,
@@ -237,6 +279,15 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                 "For now the prompt is read on the phone, by matching words. A future AI will read it as written.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(horizontal = 4.dp),
             )
+
+            if (isNew) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Projects can be added once the space is created.",
+                    color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                return@Column
+            }
 
             Spacer(Modifier.height(8.dp))
             SectionTitle("Projects")

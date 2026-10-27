@@ -72,7 +72,6 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Backup
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.ThemeMode
-import com.gabriele.taskapp.data.Palettes
 import com.gabriele.taskapp.data.Place
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.logic.NoteFormat
@@ -208,12 +207,8 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
-                    .clickable(role = Role.Button) {
-                        // the first colour no space uses yet
-                        val used = Spaces.map { it.palette }.toSet()
-                        val palette = Palettes.indices.firstOrNull { it !in used } ?: (Spaces.size % Palettes.size)
-                        onOpenSpace(store.addSpace("New space", palette))
-                    }
+                    // a draft: the space is made only with Create on its page
+                    .clickable(role = Role.Button) { onOpenSpace(NEW_SPACE) }
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

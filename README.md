@@ -103,7 +103,8 @@ Tasks: Finalize charity dinner menu
 nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare.
 
-**Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space*. Con *Reorder* si
+**Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space* (una bozza: nome, colore e
+prompt, e lo spazio nasce solo con *Create*; tornando indietro non si crea niente). Con *Reorder* si
 spostano su e giù: è l'ordine dei pallini su Add (che stanno a metà schermo, a portata di pollice). Per ogni spazio:
 nome (unico: due spazi non possono chiamarsi uguale), colore (8 palette), **prompt** e progetti. Eliminando uno spazio si sceglie se spostarne task, note e
 progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
