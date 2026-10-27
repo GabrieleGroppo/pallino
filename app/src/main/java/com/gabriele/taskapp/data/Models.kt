@@ -16,6 +16,7 @@ import com.gabriele.taskapp.logic.stripProjects
 import com.gabriele.taskapp.logic.spaceGuide
 import com.gabriele.taskapp.logic.stripTags
 import com.gabriele.taskapp.logic.toggleTodoLine
+import com.gabriele.taskapp.logic.sinkDone
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -974,7 +975,9 @@ class AppStore(private val persistence: Persistence? = null) {
     /** Ticks a to-do in a note's text; to-dos and tasks are independent. */
     fun toggleTodo(noteId: String, line: Int) {
         val n = note(noteId) ?: return
-        updateNote(n.copy(body = toggleTodoLine(n.body, line)))
+        val body = toggleTodoLine(n.body, line)
+        // in a list, a ticked item goes to the bottom
+        updateNote(n.copy(body = if (n.type == NoteType.List) sinkDone(body) else body))
     }
 
     fun updateNote(note: Note) {

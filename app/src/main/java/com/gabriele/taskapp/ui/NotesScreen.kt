@@ -77,7 +77,11 @@ import com.gabriele.taskapp.logic.mergeNotes
 import com.gabriele.taskapp.logic.similarNotes
 import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
-import com.gabriele.taskapp.logic.noteTitleFrom
+import com.gabriele.taskapp.logic.autoTitle
+import com.gabriele.taskapp.logic.clearDone
+import com.gabriele.taskapp.logic.ListStyle
+import com.gabriele.taskapp.logic.NoteStats
+import com.gabriele.taskapp.data.NoteType
 import com.gabriele.taskapp.logic.prioMarks
 import com.gabriele.taskapp.logic.noteFileName
 import com.gabriele.taskapp.logic.NoteFormat
@@ -232,20 +236,31 @@ fun NoteDetailScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var title by remember(noteId) { mutableStateOf(TextFieldValue(note.title, TextRange(note.title.length))) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
+    // a list being edited: its items, one per row
+    var listDraft by remember(noteId) { mutableStateOf<ListDraft?>(null) }
+    val isList = note.type == NoteType.List
 
     fun save(t: String = title.text, b: String = body.text) {
-        // a title left empty is taken from the text, as on Add
-        store.updateNote(note.copy(title = t.ifBlank { noteTitleFrom(b) }, body = b))
+        // a title left empty is taken from the text (or a list's items), as on Add
+        store.updateNote(note.copy(title = t.ifBlank { autoTitle(note.type, b) }, body = b))
+    }
+
+    /** The list's text, after a change in its editor. */
+    fun setBody(b: String) {
+        body = TextFieldValue(b, TextRange(b.length))
+        save(b = b)
     }
 
     fun startEditing() {
         title = TextFieldValue(note.title, TextRange(note.title.length))
         body = TextFieldValue(note.body, TextRange(note.body.length))
+        listDraft = if (isList) ListDraft(note.body) else null
         editing = true
     }
 
     fun finishEditing() {
         editing = false
+        listDraft = null
         store.commitNote(noteId)
     }
 
@@ -333,14 +348,17 @@ fun NoteDetailScreen(
                         Box(Modifier.padding(start = WritingGutter)) {
                             // emptied, the title the note will take from its text
                             if (title.text.isEmpty()) {
-                                Text(noteTitleFrom(body.text), style = titleStyle.copy(color = h.fg.copy(alpha = 0.5f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(autoTitle(note.type, body.text), style = titleStyle.copy(color = h.fg.copy(alpha = 0.5f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             inner()
                         }
                     },
                 )
                 TitleRule(h.fg.copy(alpha = 0.28f))
-                BasicTextField(
+                val draft = listDraft
+                if (draft != null) {
+                    ListEditor(draft, h, onChange = { setBody(it) }, modifier = Modifier.fillMaxWidth().weight(1f))
+                } else BasicTextField(
                     value = body,
                     onValueChange = { body = continueLists(body, it); save(b = body.text) },
                     textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
@@ -405,6 +423,30 @@ fun NoteDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // a list being edited: ticks or dots, and the item's indent
+                    listDraft?.let { d ->
+                        val checks = d.style == ListStyle.Checks
+                        RowChip(if (checks) AppIcons.Todo else AppIcons.Bullets, if (checks) "Checks" else "Bullets", h) {
+                            d.style = if (checks) ListStyle.Bullets else ListStyle.Checks
+                            setBody(d.body())
+                        }
+                        RowChip(AppIcons.Indent, "Indent", h) { d.focused?.let { d.indent(it); setBody(d.body()) } }
+                        RowChip(AppIcons.Outdent, "Outdent", h) { d.focused?.let { d.outdent(it); setBody(d.body()) } }
+                    }
+                    // a list with ticked items: take them away, with Undo
+                    if (!editing && isList) {
+                        val stats = NoteStats(note.body)
+                        if (stats.todos > stats.todosOpen) {
+                            RowChip(AppIcons.Check, "Clear done", h) {
+                                val before = note
+                                store.updateNote(note.copy(body = clearDone(note.body)))
+                                toaster.show("Done items cleared", "Undo") {
+                                    store.updateNote(before)
+                                    toaster.show("Put back")
+                                }
+                            }
+                        }
+                    }
                     // the project, if the space has any: one chip, changed from its menu
                     if (notesProjects.isNotEmpty()) {
                         val current = notesProjects.firstOrNull { it.id == note.projectId }
@@ -714,5 +756,14 @@ private fun ExtractSheet(note: Note, candidates: List<Task>, onDismiss: () -> Un
                 }
             }
         }
+    }
+}
+
+/** A chip in the row under a note: an icon and a word, on the space colour. */
+@Composable
+private fun RowChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, h: Header, onClick: () -> Unit) {
+    Pill(onClick = onClick, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+        Icon(icon, null, tint = h.fg, modifier = Modifier.size(16.dp))
+        Text(label, color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }

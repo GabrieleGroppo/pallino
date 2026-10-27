@@ -179,6 +179,16 @@ class ExportTest {
     }
 
     @Test
+    fun tickedItemsSinkWithTheirSubItems() {
+        val list = "- [x] milk\n  - [ ] skimmed\n- [ ] bread\n  - [x] rye\n  - [ ] white\n- [ ] eggs"
+        // open groups first; a ticked item takes its sub-items down; inside a group, ticked sub-items go last
+        assertEquals("- [ ] bread\n  - [ ] white\n  - [x] rye\n- [ ] eggs\n- [x] milk\n  - [ ] skimmed", sinkDone(list))
+        // Clear done: a ticked item goes with its sub-items, a ticked sub-item alone
+        assertEquals("- [ ] bread\n  - [ ] white\n- [ ] eggs", clearDone(list))
+        assertEquals("", clearDone("- [x] milk"))
+    }
+
+    @Test
     fun oldLinkMarkersAreRemoved() {
         assertEquals("- [ ] Call ^ them\n- [x] Done", stripLinkMarkers("- [ ] Call ^ them ^12\n- [x] Done ^3"))
     }

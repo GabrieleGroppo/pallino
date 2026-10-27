@@ -103,6 +103,10 @@ Il testo resta Markdown (`- [ ] latte`, `- latte`, due spazi davanti a un sotto-
 prende i suoi elementi principali separati da virgole ("latte, pane, uova"), con la stessa regola dei 25 caratteri.
 Passando da una modalità all'altra, quello che è scritto passa solo in una modalità ancora vuota: una task diventa il
 primo elemento, le righe di una nota diventano elementi. *Clear* svuota anche la lista, che resta nel suo stile.
+Nella pagina di una lista, *Edit* apre lo stesso editor a elementi, con stile e rientri nella riga in fondo; il tipo
+non si cambia. In lettura i sotto-elementi sono rientrati (puntino vuoto se la lista è a puntini). Spuntando un
+elemento, va in fondo con i suoi sotto-elementi (un sotto-elemento scende dentro il suo gruppo); con elementi spuntati
+compare *Clear done*, che li toglie, con *Undo*. In Notes la scheda di una lista a caselle mostra "2/5".
 
 ```
 ---

@@ -127,4 +127,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Add → *List*: tre elementi con Invio, *Indent* sul secondo, *Outdent* su un sotto-elemento vuoto; *Style* cambia
   caselle ↔ puntini; trascinare un elemento dalla maniglia (con i suoi sotto-elementi); salvare: in Notes è una lista.
 - [ ] Backspace su un elemento vuoto con la tastiera del telefono (Gboard): l'elemento si toglie.
+- [ ] Lista nella sua pagina: Edit mostra gli elementi; *Bullets*/*Checks*, *Indent*, *Outdent* nella riga in fondo;
+  spuntare porta in fondo (con i sotto-elementi); *Clear done* e *Undo*; in Notes "1/3" solo per le liste a caselle.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

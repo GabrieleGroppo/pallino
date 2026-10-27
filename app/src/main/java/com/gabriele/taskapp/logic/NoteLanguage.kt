@@ -259,6 +259,28 @@ fun listBody(items: List<ListItem>, style: ListStyle): String =
         "  ".repeat(if (i == 0) 0 else it.level.coerceIn(0, 1)) + mark + it.text.trim()
     }.joinToString("\n")
 
+/** Items in groups: an item with the sub-items under it. */
+private fun groups(items: List<ListItem>): List<List<ListItem>> = buildList<MutableList<ListItem>> {
+    items.forEach { if (it.level == 0 || isEmpty()) add(mutableListOf(it)) else last().add(it) }
+}
+
+/**
+ * A list with its ticked items at the bottom, each in the order it had: an item goes down with its sub-items, a
+ * sub-item goes down within its group.
+ */
+fun sinkDone(body: String): String {
+    val sorted = groups(listItems(body))
+        .map { g -> listOf(g.first()) + g.drop(1).sortedBy { it.done } }
+        .sortedBy { it.first().done }
+    return listBody(sorted.flatten(), listStyle(body))
+}
+
+/** A list without its ticked items: an item goes with its sub-items. */
+fun clearDone(body: String): String {
+    val kept = groups(listItems(body)).filterNot { it.first().done }.flatMap { g -> listOf(g.first()) + g.drop(1).filterNot { it.done } }
+    return listBody(kept, listStyle(body))
+}
+
 /** A title for a list left without one: its top items, separated by commas, shortened like any title ("milk, bread, eggs"). */
 fun listTitleFrom(body: String): String {
     val names = listItems(stripProjects(stripTags(body))).filter { it.level == 0 }.map { plainText(it.text) }.filter { it.isNotBlank() }

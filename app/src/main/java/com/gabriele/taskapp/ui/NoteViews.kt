@@ -44,6 +44,10 @@ import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.logic.BlockKind
+import com.gabriele.taskapp.logic.ListStyle
+import com.gabriele.taskapp.logic.NoteStats
+import com.gabriele.taskapp.logic.listStyle
+import com.gabriele.taskapp.data.NoteType
 import com.gabriele.taskapp.logic.inlineSegments
 import com.gabriele.taskapp.logic.isTagLine
 import com.gabriele.taskapp.logic.noteTags
@@ -94,7 +98,8 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, onToggle
         if (blocks.isEmpty()) Text("Nothing to preview yet.", color = h.fg, fontSize = 17.sp)
         blocks.forEach { b ->
             Row(
-                Modifier.padding(top = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2) 8.dp else 0.dp),
+                // a sub-item sits one step in
+                Modifier.padding(top = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2) 8.dp else 0.dp, start = if (b.level == 1) 28.dp else 0.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when (b.kind) {
@@ -116,7 +121,7 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, onToggle
                             if (b.done) Icon(AppIcons.CheckBold, null, tint = h.bg, modifier = Modifier.size(14.dp))
                         }
                     }
-                    BlockKind.Bullet -> Box(Modifier.padding(top = 10.dp).size(6.dp).background(h.fg, CircleShape))
+                    BlockKind.Bullet -> ListDot(b.level, h.fg, Modifier.padding(top = 10.dp))
                     BlockKind.Numbered -> Text(b.marker, color = h.fg, fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium)
                     else -> {}
                 }
@@ -148,6 +153,10 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
     // tag-only lines become chips at the bottom instead of text
     val blocks = remember(n.body) { parseBlocks(n.body).filterNot { isTagLine(it.text) }.take(6) }
     val tags = remember(n.tags, n.title, n.body) { (n.tags + noteTags(n.title + " " + n.body)).distinctBy { it.lowercase() } }
+    // a list with ticks: how many are ticked, of how many
+    val progress = remember(n.type, n.body) {
+        if (n.type == NoteType.List && listStyle(n.body) == ListStyle.Checks) NoteStats(n.body).let { (it.todos - it.todosOpen) to it.todos } else null
+    }
     Box(
         Modifier
             .fillMaxWidth()
@@ -161,7 +170,7 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
             TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 blocks.forEach { b ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(start = if (b.level == 1) 14.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         when (b.kind) {
                             BlockKind.Todo -> Box(
                                 Modifier
@@ -196,9 +205,12 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(8.dp).background(c.main, CircleShape))
-                Text(c.name, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text(c.name, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                progress?.let { (done, all) ->
+                    Text("$done/$all", color = c.onCard.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
         if (n.pinned) {
