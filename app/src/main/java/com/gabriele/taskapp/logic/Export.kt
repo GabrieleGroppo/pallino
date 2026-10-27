@@ -1,6 +1,7 @@
 package com.gabriele.taskapp.logic
 
 import com.gabriele.taskapp.data.ImportedNote
+import com.gabriele.taskapp.data.NoteType
 import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Task
 import java.io.ByteArrayOutputStream
@@ -26,12 +27,14 @@ enum class NoteFormat(val ext: String, val mime: String) {
  * Tasks: Finalize charity dinner menu, Choose the vegetarian main
  * ---
  *
- * Tasks are the ones attached to the note; "Project" is there only for a note in a project.
+ * Tasks are the ones attached to the note; "Project" is there only for a note in a project, and "Type: list"
+ * only for a list (a note without it is text).
  */
 fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String = buildString {
     val linked = tasks.filter { it.noteId == note.id }
     append("---\n")
     append("Title: ").append(note.title.replace('\n', ' ')).append('\n')
+    if (note.type != NoteType.Note) append("Type: ").append(note.type.key).append('\n')
     if (project != null) append("Project: ").append(project.replace('\n', ' ')).append('\n')
     append("Tags: ").append(note.tags.joinToString(", ")).append('\n')
     append("Tasks: ").append(linked.joinToString(", ") { it.title }).append('\n')
@@ -103,6 +106,7 @@ fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): Im
     var tags = emptyList<String>()
     var tasks = emptyList<String>()
     var project: String? = null
+    var type = NoteType.Note
     var bodyStart = 0
     if (lines.firstOrNull()?.trim() == "---") {
         val end = lines.drop(1).indexOfFirst { it.trim() == "---" }
@@ -113,6 +117,7 @@ fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): Im
                 when (k) {
                     "title" -> title = v.ifEmpty { null }
                     "project" -> project = v.ifEmpty { null }
+                    "type" -> type = NoteType.of(v)
                     "tags" -> tags = v.split(',').map { it.trim().removePrefix("#") }.filter { it.isNotEmpty() }
                     "tasks" -> tasks = v.split(',').map { it.trim() }.filter { it.isNotEmpty() }
                 }
@@ -129,7 +134,7 @@ fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): Im
             body = body.lines().drop(1).joinToString("\n").trim()
         }
     }
-    return ImportedNote(title ?: fallbackTitle, tags, tasks, body, project)
+    return ImportedNote(title ?: fallbackTitle, tags, tasks, body, project, type)
 }
 
 /** Every note file in a zip (like the ones "Export all notes" writes). */

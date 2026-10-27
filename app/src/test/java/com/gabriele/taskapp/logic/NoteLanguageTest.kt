@@ -106,6 +106,18 @@ class ExportTest {
     }
 
     @Test
+    fun aListKeepsItsTypeInThePallinoFile() {
+        val list = com.gabriele.taskapp.data.Note("n-4", 0, "Shopping", "- milk\n- bread", type = com.gabriele.taskapp.data.NoteType.List)
+        val file = notePallino(list, emptyList())
+        assertTrue(file.contains("Type: list"))
+        assertEquals(com.gabriele.taskapp.data.NoteType.List, parseNoteMarkdown(file).type)
+        // a text note writes no type, and a file without one is text
+        val text = notePallino(list.copy(type = com.gabriele.taskapp.data.NoteType.Note), emptyList())
+        assertFalse(text.contains("Type:"))
+        assertEquals(com.gabriele.taskapp.data.NoteType.Note, parseNoteMarkdown(text).type)
+    }
+
+    @Test
     fun pallinoKeepsEverything() {
         val note = com.gabriele.taskapp.data.Note("n-3", 0, "Reading", "Read _this_ and ==that==", tags = listOf("thesis"))
         val tasks = listOf(com.gabriele.taskapp.data.Task(1, 0, "Order the books", noteId = "n-3"))

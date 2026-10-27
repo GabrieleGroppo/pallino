@@ -212,10 +212,34 @@ data class Note(
     val pinned: Boolean = false,
     val tags: List<String> = emptyList(),
     val projectId: String? = null,
+    val type: NoteType = NoteType.Note,
 )
 
+/**
+ * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a
+ * list. A list's body is Markdown too (one "- " or "- [ ] " per item), edited one item per row.
+ */
+enum class NoteType {
+    Note, List;
+
+    /** As written in the database and in files: "note", "list". */
+    val key: String get() = name.lowercase()
+
+    companion object {
+        /** The type written as [key]; anything else (or nothing, as in older files) is a plain note. */
+        fun of(key: String?): NoteType = entries.firstOrNull { it.key == key?.trim()?.lowercase() } ?: Note
+    }
+}
+
 /** A note read back from an exported Markdown file. */
-data class ImportedNote(val title: String, val tags: List<String>, val tasks: List<String>, val body: String, val project: String? = null)
+data class ImportedNote(
+    val title: String,
+    val tags: List<String>,
+    val tasks: List<String>,
+    val body: String,
+    val project: String? = null,
+    val type: NoteType = NoteType.Note,
+)
 
 /** A recorded meeting waiting for the remote AI to pull out its tasks and minutes. */
 data class MeetingJob(
@@ -655,7 +679,7 @@ class AppStore(private val persistence: Persistence? = null) {
     fun importNotes(imported: List<ImportedNote>, space: Int): Int {
         imported.forEach { m ->
             val project = m.project?.let { name -> projectsIn(space).firstOrNull { it.name.equals(name, true) } ?: addProject(space, name) }
-            val n = addNote(Note("", space, m.title, m.body, tags = m.tags, projectId = project?.id))
+            val n = addNote(Note("", space, m.title, m.body, tags = m.tags, projectId = project?.id, type = m.type))
             m.tasks.forEach { title ->
                 val i = tasks.indexOfFirst { it.space == space && it.title.equals(title, true) && it.noteId == null }
                 if (i >= 0) tasks[i] = tasks[i].copy(noteId = n.id) else tasks.add(0, Task(nextId++, space, title, day = 0, noteId = n.id, projectId = project?.id))

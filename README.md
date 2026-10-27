@@ -86,8 +86,11 @@ formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta
 
 - **`.md`**, per le altre app: `# Titolo` e il testo, senza ciò che solo Pallino capisce (`==evidenziato==` e
   `_sottolineato_` tengono solo il testo; tag, progetto e task collegate restano fuori).
-- **`.pallino`**, per non perdere nulla e reimportare: in alto titolo, progetto, tag e task collegate, poi il
-  testo così com'è.
+- **`.pallino`**, per non perdere nulla e reimportare: in alto titolo, progetto, tag e task collegate (e `Type: list`
+  per una lista), poi il testo così com'è.
+
+Ogni nota ha un **tipo**, salvato con lei nel database, nel backup e nel `.pallino`: `note` (testo) o `list`. Un
+backup o un file senza tipo dà note di testo.
 
 ```
 ---

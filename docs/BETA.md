@@ -122,4 +122,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Add vuoto (task e nota): sotto il testo non c'è più la spiegazione dei comandi e del Markdown.
 - [ ] Add con testo (task, poi nota con titolo e progetto): *Clear* svuota tutto; *Undo* sul toast rimette tutto com'era;
   durante l'ascolto c'è solo *Cancel*.
+- [ ] Aggiornamento dalla build 35 (database v9 → v10, il tipo delle note): task e note restano tutte; poi installare una
+  build di prova da un branch e tornare alla release: l'app si apre lo stesso.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

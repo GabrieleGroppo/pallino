@@ -14,13 +14,14 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 9), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 10), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         createTasks(db, "tasks")
         db.execSQL("ALTER TABLE tasks ADD COLUMN reminders TEXT NOT NULL DEFAULT ''")
         createNotes(db, "notes")
         db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
+        addNoteType(db)
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         createSpacesAndProjects(db)
         createPlaces(db)
@@ -121,6 +122,24 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
             db.execSQL("ALTER TABLE tasks ADD COLUMN reminders TEXT NOT NULL DEFAULT ''")
         }
         if (oldVersion < 9) createTrash(db)
+        if (oldVersion < 10) addNoteType(db)
+    }
+
+    /**
+     * A database from a newer build (a test build from a branch, then a release over it) opens as it is: its
+     * changes only add columns, which this build doesn't read. Migrations stay safe to run twice ([addColumn]).
+     */
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    /** Notes know whether they are text or a list ("note", "list"). */
+    private fun addNoteType(db: SQLiteDatabase) = addColumn(db, "notes", "type", "TEXT NOT NULL DEFAULT 'note'")
+
+    /** ALTER TABLE … ADD COLUMN, unless the column is there already (a database that went down and up again). */
+    private fun addColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
+        val has = db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.any { it == column }
+        }
+        if (!has) db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
     }
 
     override fun loadTrash(): List<Trashed> =
@@ -179,6 +198,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         return readableDatabase.rawQuery("SELECT * FROM notes ORDER BY pos", null).use { c ->
             buildList {
                 val projectCol = c.getColumnIndexOrThrow("project_id")
+                val typeCol = c.getColumnIndexOrThrow("type")
                 while (c.moveToNext()) {
                     add(
                         Note(
@@ -189,6 +209,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             pinned = c.getInt(c.getColumnIndexOrThrow("pinned")) == 1,
                             tags = c.getString(c.getColumnIndexOrThrow("tags")).split(',').filter { it.isNotBlank() },
                             projectId = if (c.isNull(projectCol)) null else c.getString(projectCol),
+                            type = NoteType.of(c.getString(typeCol)),
                         ),
                     )
                 }
@@ -285,6 +306,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("pinned", if (n.pinned) 1 else 0)
                 put("tags", n.tags.joinToString(","))
                 if (n.projectId != null) put("project_id", n.projectId) else putNull("project_id")
+                put("type", n.type.key)
             }
         })
     }

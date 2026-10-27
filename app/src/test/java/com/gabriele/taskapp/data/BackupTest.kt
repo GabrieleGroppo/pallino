@@ -65,6 +65,7 @@ class BackupTest {
         val clients = a.addProject(work, "Clients")
         a.addPlace("Office")
         val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(0, 0, "Child", day = 0, reminders = listOf(Reminder.Before(10))))!!
+        val list = a.addNote(Note("", 0, "Shopping", "- milk\n- bread", type = NoteType.List))
         val text = Backup.write(a)
         assertTrue(Backup.isBackup(text))
 
@@ -77,7 +78,9 @@ class BackupTest {
         assertEquals(demoTasks().size + 1, reopened.tasks.size)
         assertEquals(sub.parentId, reopened.task(sub.id)?.parentId)
         assertEquals(listOf(Reminder.Before(10)), reopened.task(sub.id)?.reminders)
-        assertEquals(demoNotes().map { it.id }.toSet(), reopened.notes.map { it.id }.toSet())
+        assertEquals(demoNotes().map { it.id }.toSet() + list.id, reopened.notes.map { it.id }.toSet())
+        assertEquals(NoteType.List, reopened.note(list.id)!!.type)
+        assertEquals(NoteType.Note, reopened.note(NOTE_THESIS)!!.type)
         assertEquals(a.tasks.map { it.noteId }, reopened.tasks.map { it.noteId })
         assertFalse(reopened.showKeyboardBar)
         assertEquals("Clients first", Spaces[work].prompt)
@@ -86,6 +89,12 @@ class BackupTest {
         assertEquals(PROJECT_EXAMS, reopened.task(4)!!.projectId)
         assertEquals(null, reopened.task(8)!!.day) // a task with no date
         assertEquals(PROJECT_THESIS, reopened.note(NOTE_THESIS)!!.projectId)
+    }
+
+    @Test
+    fun aNoteFromAnOlderBackupIsText() {
+        val old = org.json.JSONObject("{\"id\":\"n-1\",\"space\":0,\"title\":\"Old\",\"body\":\"- [ ] milk\",\"pinned\":false,\"tags\":[],\"projectId\":null}")
+        assertEquals(NoteType.Note, Backup.noteFrom(old).type)
     }
 
     @Test

@@ -165,6 +165,18 @@ class PersistenceTest {
         assertTrue(s.places.isEmpty())
         // and v8: no reminders yet
         assertTrue(s.tasks.all { it.reminders.isEmpty() })
+        // and v10: every note written before is text
+        assertEquals(NoteType.Note, note.type)
+    }
+
+    @Test
+    fun aListStaysAListAfterARestart() {
+        val a = demoStore(db())
+        val list = a.addNote(Note("", 0, "Shopping", "- [ ] milk\n- [ ] bread", type = NoteType.List))
+        val text = a.addNote(Note("", 0, "Thoughts", "- [ ] milk"))
+        val b = AppStore(db())
+        assertEquals(NoteType.List, b.note(list.id)!!.type)
+        assertEquals(NoteType.Note, b.note(text.id)!!.type)
     }
 
     @Test
