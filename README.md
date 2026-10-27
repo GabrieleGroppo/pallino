@@ -105,8 +105,11 @@ era in ritardo o senza data), *Remind in 1 h*, *Pick a day* e *Deadline* (aprono
 terzo della larghezza lo sfondo si colora: lasciando lì l'azione parte e la riga torna al suo posto. Con TalkBack le
 due azioni sono nel menu delle azioni della riga.
 
-**Notes**: griglia delle note per spazio, fissate in cima. Su Add una nota parte dal testo, senza titolo: il titolo
-sono le sue prime 4 parole (senza Markdown, #tag e &progetto), o "New note", e si cambia dalla pagina della nota.
+**Notes**: griglia delle note per spazio, fissate in cima. Su Add una nota ha titolo e testo, come nella sua pagina.
+Il titolo si può lasciare vuoto: la nota prende la prima riga del testo (senza Markdown, #tag e &progetto), intera se
+sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; "New note" se non c'è testo. Mentre il
+titolo è vuoto, al suo posto si vede in trasparenza quello che verrà usato; lo stesso vale se lo si svuota nella
+pagina della nota.
 Una linea sotto il titolo lo separa dal Markdown (nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
 pagina: il progetto (un chip con il suo menu, se lo spazio ha progetti), i tag, *Extract tasks* e *N tasks*, che

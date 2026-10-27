@@ -7,15 +7,22 @@ import org.junit.Test
 
 class NoteLanguageTest {
     @Test
-    fun aNoteWithoutTitleTakesItsFirstWords() {
-        assertEquals("Ideas for the charity", noteTitleFrom("Ideas for the charity dinner menu\n- risotto"))
+    fun aNoteWithoutTitleTakesItsFirst25Characters() {
+        // longer than 25: cut after the last word that fits, with "…"
+        assertEquals("Ideas for the charity…", noteTitleFrom("Ideas for the charity dinner menu\n- risotto"))
+        // 25 or less: the whole first line, without Markdown, #tags, &project or the full stop
         assertEquals("Book the room", noteTitleFrom("# Book the room\nby friday"))
-        assertEquals("Ask Luca about the", noteTitleFrom("#dinner\n- [ ] Ask Luca about the **wine** &dinner"))
+        assertEquals("Ask Luca about the wine", noteTitleFrom("#dinner\n- [ ] Ask Luca about the **wine** &dinner"))
         assertEquals("Comprare il pane", noteTitleFrom("Comprare il pane."))
+        assertEquals("Exactly twenty-five chars", noteTitleFrom("Exactly twenty-five chars"))
+        // one word longer than 25 is cut inside
+        assertEquals("Precipitevolissimevolment…", noteTitleFrom("Precipitevolissimevolmente"))
+        // no comma or space before the "…"
+        assertEquals("Call Luca, Marta, Giulia…", noteTitleFrom("Call Luca, Marta, Giulia, and Paolo"))
         assertEquals("New note", noteTitleFrom("  \n#tag"))
         // a title written stays
         assertEquals("Mine", buildNote(0, "Mine", "Some text here and more").title)
-        assertEquals("Some text here and", buildNote(0, "", "Some text here and more").title)
+        assertEquals("Some text here and more", buildNote(0, "  ", "Some text here and more").title)
     }
 
     @Test

@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
@@ -76,6 +77,7 @@ import com.gabriele.taskapp.logic.mergeNotes
 import com.gabriele.taskapp.logic.similarNotes
 import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
+import com.gabriele.taskapp.logic.noteTitleFrom
 import com.gabriele.taskapp.logic.prioMarks
 import com.gabriele.taskapp.logic.noteFileName
 import com.gabriele.taskapp.logic.NoteFormat
@@ -232,7 +234,8 @@ fun NoteDetailScreen(
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
 
     fun save(t: String = title.text, b: String = body.text) {
-        store.updateNote(note.copy(title = t.ifBlank { "Untitled note" }, body = b))
+        // a title left empty is taken from the text, as on Add
+        store.updateNote(note.copy(title = t.ifBlank { noteTitleFrom(b) }, body = b))
     }
 
     fun startEditing() {
@@ -316,16 +319,25 @@ fun NoteDetailScreen(
             }
 
             if (editing) {
+                val titleStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
                 BasicTextField(
                     value = title,
                     onValueChange = { title = it; save(t = it.text) },
                     singleLine = true,
-                    textStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp),
+                    textStyle = titleStyle,
                     cursorBrush = SolidColor(h.fg),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
                     modifier = Modifier.reachIntoMargin().fillMaxWidth(),
-                    decorationBox = { inner -> Box(Modifier.padding(start = WritingGutter)) { inner() } },
+                    decorationBox = { inner ->
+                        Box(Modifier.padding(start = WritingGutter)) {
+                            // emptied, the title the note will take from its text
+                            if (title.text.isEmpty()) {
+                                Text(noteTitleFrom(body.text), style = titleStyle.copy(color = h.fg.copy(alpha = 0.5f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            inner()
+                        }
+                    },
                 )
                 TitleRule(h.fg.copy(alpha = 0.28f))
                 BasicTextField(

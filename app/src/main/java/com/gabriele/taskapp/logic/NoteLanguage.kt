@@ -183,17 +183,27 @@ fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
     }
 }
 
-/** How many words of a note make its title when none is written. */
-const val TITLE_WORDS = 4
+/** How long a title taken from the note's text can be. */
+const val TITLE_CHARS = 25
+
+private const val TITLE_TRIM = ",;:.- "
 
 /**
- * A title for a note written without one (Add starts in the text): the first [TITLE_WORDS] words of its first line,
- * without Markdown, #tags or &project; "New note" when there are none.
+ * A title for a note whose title was left empty: its first line, without Markdown, #tags or &project, shortened
+ * by [shortTitle]; "New note" when there is no text.
  */
 fun noteTitleFrom(body: String): String {
-    val first = parseBlocks(stripProjects(stripTags(body))).firstNotNullOfOrNull { b -> plainText(b.text).takeIf { it.isNotBlank() } }
-    val words = first?.split(Regex("\\s+"))?.filter { it.isNotEmpty() }.orEmpty()
-    return words.take(TITLE_WORDS).joinToString(" ").trimEnd(',', ';', ':', '.', '-').ifEmpty { "New note" }
+    val first = parseBlocks(stripProjects(stripTags(body)))
+        .firstNotNullOfOrNull { b -> plainText(b.text).replace(Regex("\\s+"), " ").trimEnd { it in TITLE_TRIM }.takeIf { it.isNotBlank() } }
+    return first?.let(::shortTitle) ?: "New note"
+}
+
+/** [s] as it is if it fits in [TITLE_CHARS]; otherwise up to the last word that fits (cut mid-word if one word is longer), and "…". */
+fun shortTitle(s: String): String {
+    if (s.length <= TITLE_CHARS) return s
+    val space = s.lastIndexOf(' ', TITLE_CHARS)
+    val head = if (space > 0) s.substring(0, space) else s.substring(0, TITLE_CHARS)
+    return head.trimEnd { it in TITLE_TRIM } + "…"
 }
 
 /** Turns what was written in the note fields into a note; the store gives it an id and moves its tags. */
