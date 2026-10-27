@@ -123,7 +123,9 @@ seguente, Backspace su un elemento vuoto lo toglie, e l'ultima riga, *Add item*,
 di nuovo, ☑ riporta il testo in Markdown (`- [ ]`). La nota resta Markdown, quindi anteprima, schede, export ed
 *Extract tasks* la leggono come sempre. Senza titolo, una lista prende i suoi elementi separati da virgole ("latte,
 pane, uova"), con la stessa regola dei 25 caratteri. Nella pagina della nota, *Edit* apre l'editor a elementi se la
-nota è una lista, e il ☑ c'è anche lì.
+nota è una lista, e il ☑ c'è anche lì. Spuntando un elemento di una lista, va in fondo (togliendo la spunta torna tra quelli
+aperti); quando ce ne sono di spuntati, nella riga sotto la nota compare *Clear done*, che li toglie, con *Undo* sul
+toast. In Notes la scheda di una lista mostra quanti elementi sono spuntati, per esempio "2/5".
 
 **Cestino**: quello che si elimina (una task, con o senza le sottotask, una nota, un progetto, uno spazio, una task
 scartata in Focus) resta **30 giorni** nel cestino. Subito dopo, il toast ha **Undo** (6 secondi); poi c'è Profilo →

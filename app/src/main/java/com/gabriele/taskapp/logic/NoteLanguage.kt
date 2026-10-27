@@ -143,6 +143,17 @@ fun listTitleFrom(body: String): String {
 /** The title a note takes when none is written: a list's items, or the first line of other notes. */
 fun autoTitle(body: String): String = if (isList(body)) listTitleFrom(body) else noteTitleFrom(body)
 
+private fun isDoneTodo(line: String) = todoRe.matchEntire(line)?.groupValues?.get(1)?.let { it != " " } ?: false
+
+/** A list with its ticked items moved to the bottom, each group in the order it had. */
+fun sinkDone(body: String): String {
+    val (done, rest) = body.split('\n').partition(::isDoneTodo)
+    return (rest + done).joinToString("\n")
+}
+
+/** A list without its ticked items. */
+fun clearDone(body: String): String = body.split('\n').filterNot(::isDoneTodo).joinToString("\n")
+
 /** What the note uses, for the feedback chips. */
 class NoteStats(body: String) {
     private val lines = body.split('\n')

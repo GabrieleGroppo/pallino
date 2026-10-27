@@ -162,6 +162,15 @@ class ExportTest {
     }
 
     @Test
+    fun tickedItemsSinkAndCanBeCleared() {
+        val list = "- [x] milk\n- [ ] bread\n- [x] eggs\n- [ ] flour"
+        // open ones first, then the ticked ones, each in the order they had
+        assertEquals("- [ ] bread\n- [ ] flour\n- [x] milk\n- [x] eggs", sinkDone(list))
+        assertEquals("- [ ] bread\n- [ ] flour", clearDone(list))
+        assertEquals("- [ ] bread", clearDone("- [X] milk\n- [ ] bread"))
+    }
+
+    @Test
     fun oldLinkMarkersAreRemoved() {
         assertEquals("- [ ] Call ^ them\n- [x] Done", stripLinkMarkers("- [ ] Call ^ them ^12\n- [x] Done ^3"))
     }
