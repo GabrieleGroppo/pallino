@@ -92,6 +92,22 @@ class BackupTest {
     }
 
     @Test
+    fun anOlderBackupGetsItsPeopleFromItsTasks() {
+        val old = """{"format":"pallino-backup","tasks":[
+            {"id":1,"space":1,"title":"Call","due":null,"who":"L"},{"id":2,"space":1,"title":"Pay","due":null,"who":"G"}],
+            "notes":[],"spaces":[{"name":"Home","palette":0,"prompt":""},{"name":"Club","palette":1,"prompt":""}]}"""
+        val b = Backup.read(old)
+        assertEquals(listOf("Luca", ME), b.tasks.map { it.who })
+        val store = AppStore(db())
+        store.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
+        assertEquals(listOf(emptyList(), listOf("Luca")), Spaces.map { it.people })
+        // and a new one keeps them as they are
+        val s = demoStore(db())
+        val again = Backup.read(Backup.write(s))
+        assertEquals(listOf("Luca", "Marta"), again.spaces!![2].people)
+    }
+
+    @Test
     fun aNoteFromAnOlderBackupIsText() {
         val old = org.json.JSONObject("{\"id\":\"n-1\",\"space\":0,\"title\":\"Old\",\"body\":\"- [ ] milk\",\"pinned\":false,\"tags\":[],\"projectId\":null}")
         assertEquals(NoteType.Note, Backup.noteFrom(old).type)

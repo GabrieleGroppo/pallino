@@ -54,7 +54,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.Ink
-import com.gabriele.taskapp.data.People
+import com.gabriele.taskapp.data.ME
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.Project
@@ -215,10 +215,13 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 }
             }
 
+            // you, and the people of the task's space (added in its settings, or with @name); someone from another
+            // space stays on the list while chosen
             Field("Assigned to") {
                 Choice("Nobody", who.isEmpty(), c.main) { who = "" }
-                People.forEach { (code, name) ->
-                    Choice(if (code == "G") "You" else name, who == code, c.main, icon = AppIcons.User) { who = code }
+                Choice("You", who == ME, c.main, icon = AppIcons.Person) { who = ME }
+                (Spaces[space].people + listOf(who).filter { it.isNotEmpty() && it != ME && it !in Spaces[space].people }).forEach { name ->
+                    Choice(name, who == name, c.main, icon = AppIcons.Person) { who = name }
                 }
             }
 

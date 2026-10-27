@@ -51,7 +51,8 @@ val Palettes = listOf(
  * A space (University, Personal…). Spaces are referred to by their position in [Spaces].
  * [prompt] tells the AI what matters in this space; Focus ranks with it.
  */
-data class Space(val name: String, val palette: Int = 0, val prompt: String = "") {
+/** A space; [people] are the ones tasks here can be assigned to, by name (added in the space's settings, or with @name). */
+data class Space(val name: String, val palette: Int = 0, val prompt: String = "", val people: List<String> = emptyList()) {
     private val tones get() = Palettes[palette.coerceIn(0, Palettes.lastIndex)]
     /** The space's colour: headers, dots, filled buttons (with white on them). */
     val main get() = tones.main
@@ -241,6 +242,9 @@ data class ImportedNote(
     val type: NoteType = NoteType.Note,
 )
 
+/** A person taken out of a space ([AppStore.removePerson]): where they were, and the tasks that were theirs. */
+data class RemovedPerson(val space: Int, val name: String, val at: Int, val taskIds: List<Int>)
+
 /** A recorded meeting waiting for the remote AI to pull out its tasks and minutes. */
 data class MeetingJob(
     val id: String,
@@ -252,7 +256,29 @@ data class MeetingJob(
     val ready: Boolean = false,
 )
 
-val People = mapOf("G" to "you", "L" to "Luca", "M" to "Marta")
+/** [Task.who] for a task assigned to you; otherwise it is a person's name, or empty for nobody. */
+const val ME = "me"
+
+/** Who a task is for, to show: "you", or the person's name. */
+fun whoLabel(who: String): String = if (who == ME) "you" else who
+
+/** A person's initials for a small badge: "Luca" → "L", "Anna Maria" → "AM". */
+fun personInitials(name: String): String =
+    name.split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1).uppercase() }
+
+/** How a name is compared: "@annamaria" finds "Anna Maria", "@luca" finds "Luca". */
+fun personKey(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
+
+/**
+ * Until database v11 a task kept a code for who it was for: "G" for you, "L" and "M" for the two people the app
+ * had built in. They read back as you and as their names; any other value is a name already.
+ */
+fun legacyWho(code: String): String = when (code) {
+    "G" -> ME
+    "L" -> "Luca"
+    "M" -> "Marta"
+    else -> code
+}
 
 private val dayFormat = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 
@@ -511,7 +537,8 @@ class AppStore(private val persistence: Persistence? = null) {
         val savedSpaces = persistence?.loadSpaces()
         // tasks with no saved spaces are from before 0.10, when the three spaces were fixed
         setSpaces(savedSpaces ?: if (newStart) defaultSpaces() else legacySpaces())
-        // also when a duplicate name was numbered, or a missing space added
+        peopleOfTasks()
+        // also when a duplicate name was numbered, a missing space added, or a person found in a task
         if (savedSpaces != Spaces.toList()) saveSpaces()
         val savedProjects = persistence?.loadProjects()
         projects.addAll(savedProjects.orEmpty())
@@ -658,6 +685,7 @@ class AppStore(private val persistence: Persistence? = null) {
         projects.addAll(newProjects)
         meetingJobs.clear()
         setSpaces(newSpaces ?: legacySpaces())
+        peopleOfTasks()
         flattenSubtasks()
         saveTasks()
         saveNotes()
@@ -874,6 +902,89 @@ class AppStore(private val persistence: Persistence? = null) {
     }
 
     /** The project of [space] that "&[token]" names, made if there is none. */
+    // ---------------------------------------------------------------- people of a space
+
+    fun peopleIn(space: Int): List<String> = Spaces.getOrNull(space)?.people.orEmpty()
+
+    /**
+     * Who [who] is in [space]: you for your first name, the person with that name (as it is written there), or a new
+     * person of the space, the way an &word makes a project.
+     */
+    fun resolvePerson(space: Int, who: String): String {
+        val found = personFor(space, who)
+        if (found.isNotEmpty() && found != ME && peopleIn(space).none { it == found }) addPerson(space, found)
+        return found
+    }
+
+    /** Who [who] is in [space], without adding anyone: you, the person as written there, or the name as typed. */
+    fun personFor(space: Int, who: String): String {
+        val name = who.trim()
+        if (name.isEmpty() || name == ME) return name
+        if (firstName.isNotBlank() && personKey(name) == personKey(firstName)) return ME
+        peopleIn(space).firstOrNull { personKey(it) == personKey(name) }?.let { return it }
+        // "@anna" for "Anna Maria": the only person whose first name it is
+        return peopleIn(space).filter { personKey(it.substringBefore(' ')) == personKey(name) }.singleOrNull() ?: name
+    }
+
+    /**
+     * Every name a task is assigned to is one of its space's people: for data from before people (v11), an older
+     * backup, a task put back from the trash. Removing a person leaves their tasks to nobody, so it holds then too.
+     */
+    private fun peopleOfTasks() {
+        tasks.filter { it.who.isNotEmpty() && it.who != ME }.forEach { t ->
+            val s = Spaces.getOrNull(t.space) ?: return@forEach
+            if (s.people.none { personKey(it) == personKey(t.who) }) Spaces[t.space] = s.copy(people = s.people + t.who)
+        }
+    }
+
+    private fun knowWho(t: Task): Task = if (t.who.isEmpty() || t.who == ME) t else t.copy(who = resolvePerson(t.space, t.who))
+
+    /** Adds [name] to the space's people; false when it is empty or already there. */
+    fun addPerson(space: Int, name: String): Boolean {
+        val n = name.trim().replace(Regex("\\s+"), " ")
+        val s = Spaces.getOrNull(space) ?: return false
+        if (n.isEmpty() || n.equals(ME, true) || s.people.any { personKey(it) == personKey(n) }) return false
+        Spaces[space] = s.copy(people = s.people + n)
+        saveSpaces()
+        return true
+    }
+
+    /** Renames a person of the space; the space's tasks assigned to them follow. False if the name is taken or empty. */
+    fun renamePerson(space: Int, old: String, name: String): Boolean {
+        val n = name.trim().replace(Regex("\\s+"), " ")
+        val s = Spaces.getOrNull(space) ?: return false
+        if (n.isEmpty() || s.people.any { it != old && personKey(it) == personKey(n) }) return false
+        Spaces[space] = s.copy(people = s.people.map { if (it == old) n else it })
+        tasks.forEachIndexed { i, t -> if (t.space == space && t.who == old) tasks[i] = t.copy(who = n) }
+        saveSpaces()
+        saveTasks()
+        return true
+    }
+
+    /**
+     * Takes [name] out of the space's people; the space's tasks assigned to them stay, assigned to nobody. Returns
+     * what [restorePerson] needs to put it back (Undo).
+     */
+    fun removePerson(space: Int, name: String): RemovedPerson? {
+        val s = Spaces.getOrNull(space) ?: return null
+        val at = s.people.indexOf(name)
+        if (at < 0) return null
+        val ids = tasks.filter { it.space == space && it.who == name }.map { it.id }
+        Spaces[space] = s.copy(people = s.people - name)
+        tasks.forEachIndexed { i, t -> if (t.id in ids) tasks[i] = t.copy(who = "") }
+        saveSpaces()
+        saveTasks()
+        return RemovedPerson(space, name, at, ids)
+    }
+
+    fun restorePerson(r: RemovedPerson) {
+        val s = Spaces.getOrNull(r.space) ?: return
+        if (r.name !in s.people) Spaces[r.space] = s.copy(people = s.people.toMutableList().apply { add(r.at.coerceIn(0, size), r.name) })
+        tasks.forEachIndexed { i, t -> if (t.id in r.taskIds && t.who.isEmpty()) tasks[i] = t.copy(who = r.name) }
+        saveSpaces()
+        saveTasks()
+    }
+
     fun resolveProject(space: Int, token: String): Project =
         projectsIn(space).firstOrNull { projectKey(it.name) == projectKey(token) } ?: addProject(space, projectNameFrom(token))
 
@@ -905,7 +1016,7 @@ class AppStore(private val persistence: Persistence? = null) {
 
     /** Adds a task and returns it with its new id. */
     fun addTask(task: Task): Task {
-        val t = fit(task.copy(id = nextId++))
+        val t = fit(knowWho(task.copy(id = nextId++)))
         tasks.add(0, t)
         saveTasks()
         return t
@@ -1005,7 +1116,7 @@ class AppStore(private val persistence: Persistence? = null) {
 
     fun updateTask(task: Task) {
         val i = tasks.indexOfFirst { it.id == task.id }
-        if (i >= 0) tasks[i] = fit(task)
+        if (i >= 0) tasks[i] = fit(knowWho(task))
         saveTasks()
     }
 
@@ -1268,6 +1379,7 @@ class AppStore(private val persistence: Persistence? = null) {
         }
         nextId = maxOf(nextId, freeTaskId())
         trash.remove(e)
+        peopleOfTasks()
         saveSpaces()
         saveProjects()
         saveNotes()

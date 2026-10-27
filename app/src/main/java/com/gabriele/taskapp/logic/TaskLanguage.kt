@@ -1,6 +1,7 @@
 package com.gabriele.taskapp.logic
 
 import com.gabriele.taskapp.data.Reminder
+import com.gabriele.taskapp.data.ME
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import java.time.DayOfWeek
@@ -33,7 +34,7 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
     private val prioMatch = Regex("(?<!\\S)(!{1,3})(?!\\S)").find(low)
     private val projectMatch = Regex(PROJECT_RE).find(src)
     private val tagMatches = Regex("#([\\w-]+)").findAll(src).toList()
-    private val whoMatch = Regex("@(\\w+)").find(src)
+    private val whoMatch = Regex("@([\\p{L}\\p{N}_]+)").find(src)
     // a known location wins, even with spaces ("at the main library"); otherwise one word after at/in
     private val knownLoc = places.filter { it.isNotBlank() }.sortedByDescending { it.length }.takeIf { it.isNotEmpty() }?.let { names ->
         Regex(
@@ -133,10 +134,11 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
         deadline = deadlineWord?.let(::dayOffset),
         prio = prio ?: 4,
         tags = tags,
+        // "@me" (or "@io") is you; another name stays as written, and the store finds the person (resolvePerson)
         who = when {
             who == null -> ""
-            who.equals("me", true) || who.equals("gabriele", true) -> "G"
-            else -> who.first().uppercase()
+            who.equals("me", true) || who.equals("io", true) -> ME
+            else -> who.cap()
         },
         location = locVal,
         reminders = reminders,

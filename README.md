@@ -136,8 +136,15 @@ i giorni vuoti non spingono fuori quelli buoni. Restano sul telefono: per una co
 **Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space* (una bozza: nome, colore e
 prompt, e lo spazio nasce solo con *Create*; tornando indietro non si crea niente). Con *Reorder* si
 spostano su e giù: è l'ordine dei pallini su Add (che stanno a metà schermo, a portata di pollice). Per ogni spazio:
-nome (unico: due spazi non possono chiamarsi uguale), colore (8 palette), **prompt** e progetti. Eliminando uno spazio si sceglie se spostarne task, note e
+nome (unico: due spazi non possono chiamarsi uguale), colore (8 palette), **prompt**, progetti e **persone**. Eliminando uno spazio si sceglie se spostarne task, note e
 progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
+
+**Persone**: ogni spazio ha le sue, quelle a cui si possono assegnare le sue task. Si aggiungono dalle impostazioni
+dello spazio (*People*: *New person*; un tocco per rinominare, il cestino per togliere, con *Undo*: le sue task restano,
+assegnate a nessuno) oppure scrivendo `@nome` in una task, come `&progetto` crea il progetto. `@luca` trova "Luca",
+`@anna` trova "Anna Maria" se è l'unica Anna dello spazio; `@me`, `@io` o il proprio nome sono "you". Una task salva il
+nome intero (prima solo l'iniziale, e Luca e Marta erano scritti nel codice: le task che li avevano li ritrovano tra le
+persone del loro spazio). Nell'editor della task, *Assigned to* propone *Nobody*, *You* e le persone dello spazio.
 
 **Prompt dello spazio**: si scrive cosa conta e cosa può aspettare ("The thesis comes first. Reading
 groups can wait."). La schermata mostra cosa ha capito Pallino (parole "first" e "can wait") e le prime

@@ -14,7 +14,7 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 10), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 11), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         createTasks(db, "tasks")
@@ -24,6 +24,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         addNoteType(db)
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         createSpacesAndProjects(db)
+        addColumn(db, "spaces", "people", "TEXT NOT NULL DEFAULT ''")
         createPlaces(db)
         createTrash(db)
     }
@@ -123,6 +124,17 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         }
         if (oldVersion < 9) createTrash(db)
         if (oldVersion < 10) addNoteType(db)
+        if (oldVersion < 11) peopleByName(db)
+    }
+
+    /**
+     * v11: each space has its people, and a task says who it is for by name. The old codes ("G" for you, "L" and
+     * "M" for the people the app had built in) become "me" and names; the store then gives each space the people
+     * its tasks have (AppStore.peopleOfTasks).
+     */
+    private fun peopleByName(db: SQLiteDatabase) {
+        addColumn(db, "spaces", "people", "TEXT NOT NULL DEFAULT ''")
+        listOf("G", "L", "M").forEach { code -> db.execSQL("UPDATE tasks SET who = ? WHERE who = ?", arrayOf(legacyWho(code), code)) }
     }
 
     /**
@@ -219,8 +231,8 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
 
     override fun loadSpaces(): List<Space>? {
         if (!saved("spaces")) return null
-        return readableDatabase.rawQuery("SELECT name, palette, prompt FROM spaces ORDER BY pos", null).use { c ->
-            buildList { while (c.moveToNext()) add(Space(c.getString(0), c.getInt(1), c.getString(2))) }
+        return readableDatabase.rawQuery("SELECT name, palette, prompt, people FROM spaces ORDER BY pos", null).use { c ->
+            buildList { while (c.moveToNext()) add(Space(c.getString(0), c.getInt(1), c.getString(2), c.getString(3).split('\n').filter { it.isNotBlank() })) }
         }
     }
 
@@ -231,6 +243,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("name", s.name)
                 put("palette", s.palette)
                 put("prompt", s.prompt)
+                put("people", s.people.joinToString("\n"))
             }
         })
     }

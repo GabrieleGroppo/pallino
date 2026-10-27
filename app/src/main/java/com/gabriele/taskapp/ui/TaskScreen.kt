@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
-import com.gabriele.taskapp.data.People
+import com.gabriele.taskapp.data.whoLabel
 import com.gabriele.taskapp.data.Reminder
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
@@ -203,7 +203,7 @@ fun TaskScreen(
             if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", prioLabel(t.prio))
             project?.let { Detail(AppIcons.Folder, "Project", it.name) }
             if (t.tags.isNotEmpty()) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
-            if (t.who.isNotEmpty()) Detail(AppIcons.User, "Assigned to", People[t.who] ?: t.who)
+            if (t.who.isNotEmpty()) Detail(AppIcons.Person, "Assigned to", whoLabel(t.who))
             if (t.location.isNotEmpty()) Detail(AppIcons.Place, "Location", t.location)
             if (reasons.isNotEmpty()) Detail(AppIcons.Sparkle, "Why it ranks where it does", reasons.joinToString(" · "))
 

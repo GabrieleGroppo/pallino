@@ -69,7 +69,7 @@ import com.gabriele.taskapp.logic.spaceGuide
 const val NEW_SPACE = -1
 
 /**
- * One space's settings: name, colour, the prompt that tells the AI what matters here, and its projects.
+ * One space's settings: name, colour, the prompt that tells the AI what matters here, its projects and its people.
  * Everything is saved as it is changed; the name when you finish editing it, and only if no other space has it.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -91,6 +91,8 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
     var name by remember(index) { mutableStateOf(space.name) }
     var prompt by remember(index) { mutableStateOf(space.prompt) }
     var newProject by remember(index) { mutableStateOf("") }
+    var newPerson by remember(index) { mutableStateOf("") }
+    var renamingPerson by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<Project?>(null) }
     var removing by remember { mutableStateOf<Project?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -130,6 +132,16 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
     /** A change of colour or prompt: kept in the draft, or saved at once for a space that exists. */
     fun change(s: Space) {
         if (isNew) draft = s else store.updateSpace(index, s)
+    }
+
+    fun addPerson() {
+        val n = newPerson.trim()
+        if (n.isEmpty()) return
+        if (!store.addPerson(index, n)) {
+            toaster.show("“$n” is already here")
+            return
+        }
+        newPerson = ""
     }
 
     fun addProject() {
@@ -283,7 +295,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
             if (isNew) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Projects can be added once the space is created.",
+                    "Projects and people can be added once the space is created.",
                     color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp),
                 )
                 return@Column
@@ -344,6 +356,68 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                 if (newProject.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add project", { addProject() }, size = 40.dp, iconSize = 18.dp, background = space.main)
             }
 
+            // the people tasks here can be assigned to (also with @name when writing a task)
+            Spacer(Modifier.height(8.dp))
+            SectionTitle("People")
+            if (space.people.isEmpty()) {
+                Text("Who tasks here can be for.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
+            }
+            space.people.forEach { person ->
+                val open = store.tasks.count { it.space == index && it.who == person && !it.done }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Ink.Chip)
+                        .clickable(onClickLabel = "Rename $person") { renamingPerson = person }
+                        .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(AppIcons.Person, null, tint = space.main, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(person, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text("$open open " + (if (open == 1) "task" else "tasks"), color = Ink.Muted, fontSize = 13.sp)
+                    }
+                    RoundIconButton(AppIcons.Trash, "Remove $person", {
+                        store.removePerson(index, person)?.let { r ->
+                            toaster.show(
+                                if (r.taskIds.isEmpty()) "$person removed" else "$person removed; their tasks are for nobody now",
+                                "Undo",
+                            ) { store.restorePerson(r) }
+                        }
+                    }, background = Color.Transparent, tint = Ink.Muted)
+                }
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
+                    .padding(start = 14.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(AppIcons.Plus, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
+                BasicTextField(
+                    value = newPerson,
+                    onValueChange = { newPerson = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = Ink.Text, fontSize = 16.sp),
+                    cursorBrush = SolidColor(space.main),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { addPerson() }),
+                    modifier = Modifier.weight(1f).padding(vertical = 16.dp).semantics { contentDescription = "New person" },
+                    decorationBox = { inner ->
+                        Box {
+                            if (newPerson.isEmpty()) Text("New person", color = Ink.Faint, fontSize = 16.sp)
+                            inner()
+                        }
+                    },
+                )
+                if (newPerson.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add person", { addPerson() }, size = 40.dp, iconSize = 18.dp, background = space.main)
+            }
+
             Spacer(Modifier.height(8.dp))
             val canDelete = Spaces.size > 1
             Row(
@@ -386,6 +460,20 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                 }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
+        )
+    }
+    renamingPerson?.let { person ->
+        var text by remember(person) { mutableStateOf(person) }
+        AlertDialog(
+            onDismissRequest = { renamingPerson = null },
+            title = { Text("Rename $person") },
+            text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (store.renamePerson(index, person, text)) renamingPerson = null else toaster.show("“${text.trim()}” is already here")
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { renamingPerson = null }) { Text("Cancel") } },
         )
     }
     removing?.let { p ->

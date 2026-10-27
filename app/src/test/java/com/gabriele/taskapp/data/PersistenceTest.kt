@@ -35,7 +35,7 @@ class PersistenceTest {
     @Test
     fun changesSurviveARestart() {
         val a = demoStore(db())
-        a.addTask(Task(0, 2, "Buy flowers", day = 1, time = "6:00 PM", deadline = 3, prio = 2, tags = listOf("a", "b"), who = "L", location = "Market"))
+        a.addTask(Task(0, 2, "Buy flowers", day = 1, time = "6:00 PM", deadline = 3, prio = 2, tags = listOf("a", "b"), who = "Luca", location = "Market"))
         a.addTask(Task(0, 1, "Someday: learn the guitar"))
         a.toggleTask(1)
         val groceries = a.addNote(Note("", 1, "Groceries", "- [ ] milk\n- ==eggs== #shopping", pinned = true))
@@ -132,10 +132,11 @@ class PersistenceTest {
             )
             db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
             val today = LocalDate.now().toEpochDay()
-            listOf(11 to "Choose the vegetarian main", 12 to "Taste the starters", 13 to "Unrelated").forEachIndexed { i, (id, title) ->
+            // who: the codes of then ("G" you, "L" Luca)
+            listOf(Triple(11, "Choose the vegetarian main", "L"), Triple(12, "Taste the starters", "G"), Triple(13, "Unrelated", "")).forEachIndexed { i, (id, title, who) ->
                 db.insert("tasks", null, ContentValues().apply {
                     put("id", id); put("pos", i); put("space", 2); put("title", title); put("descr", ""); put("due", today)
-                    put("time", ""); putNull("deadline"); put("prio", 4); put("tags", ""); put("who", ""); put("location", ""); put("done", 0)
+                    put("time", ""); putNull("deadline"); put("prio", 4); put("tags", ""); put("who", who); put("location", ""); put("done", 0)
                 })
             }
             db.insert("notes", null, ContentValues().apply {
@@ -167,6 +168,11 @@ class PersistenceTest {
         assertTrue(s.tasks.all { it.reminders.isEmpty() })
         // and v10: every note written before is text
         assertEquals(NoteType.Note, note.type)
+        // and v11: who by name, and the space has the people its tasks had
+        assertEquals("Luca", s.task(11)!!.who)
+        assertEquals(ME, s.task(12)!!.who)
+        assertEquals(listOf("Luca"), Spaces[2].people)
+        assertTrue(Spaces[0].people.isEmpty())
     }
 
     @Test

@@ -34,7 +34,7 @@ menu vanno provati sul dispositivo.
 |---|------|--------|------|
 | 1 | ~~**Firma di release vera**~~ | | **Fatto**: chiave di release fuori dal repo (`~/.android/pallino-release.jks`) e nei secret di GitHub; ogni push su `main` pubblica una Release privata con l'APK firmato. Chi aveva una build firmata con la chiave di debug deve disinstallarla una volta (prima *Export backup*, poi *Import*). |
 | 2 | ~~**Voce reale o niente microfono**~~ | | **Fatto**: riconoscitore di Android (sul telefono quando la lingua è scaricata), dettato preso alla lettera e diviso in task; provato sull'emulatore con il microfono del PC. |
-| 3 | **Assegnatari veri** | "Luca" e "Marta" sono persone d'esempio fisse nel codice (`People`); `@nome` salva solo l'iniziale. | In una beta per una persona sola: togliere l'assegnazione o renderla testo libero (`@Luca` → "Luca"). |
+| 3 | ~~**Assegnatari veri**~~ | | **Fatto**: niente più persone fisse nel codice; ogni spazio ha le sue (*People* nelle impostazioni, o `@nome`), e una task salva il nome intero (database v11). |
 | 4 | ~~**Notifiche locali** per orari e scadenze~~ | | **Fatto**: promemoria (`;` e all'ora della task) e riepilogo del mattino con le scadenze di oggi e domani. Restano nel backlog le notifiche a tutto schermo. |
 | 5 | **Lingua** | L'interfaccia è in inglese. | **Parser fatto**: date, ore, scadenze, luoghi e promemoria anche in italiano (serve al dettato). Resta da spostare i testi in `strings.xml` e tradurli. |
 | 6 | ~~**Backup automatico locale**~~ | | **Fatto** (in parte): un backup `.json` al giorno nei file dell'app, gli ultimi 7, disattivabile, ripristinabile dal Profilo. Resta da fare la copia in una cartella scelta dall'utente (Storage Access Framework, per esempio su Drive), che sopravvive a una disinstallazione. `android:allowBackup="true"` è ancora da decidere. |
@@ -88,7 +88,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 | Cosa | Perché non ora |
 |------|----------------|
 | Microfono simulato | La scelta (riconoscimento vocale di Android o Whisper sul telefono) va fatta con l'integrazione dell'AI locale, che è il prossimo passo. |
-| Assegnatari fissi (Luca, Marta) | Serve una decisione di prodotto: toglierli in una beta per una persona, o renderli testo libero. Non la prendo io. |
 | Notifiche locali e a tutto schermo | Funzione grande (permessi, pianificazione, impostazioni): è nel backlog come blocco a sé. |
 | Solo inglese (interfaccia e parser) | Tocca tutti i testi: conviene farlo quando l'interfaccia è stabile, in un passaggio unico. |
 | `targetSdk 35` (lint *OldTargetApi*) | Google Play chiede un target recente per le nuove app; aggiornare a 36 richiede la piattaforma nuova e un giro di prove: da fare prima di pubblicare, non per l'APK di prova. |
@@ -124,4 +123,7 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   durante l'ascolto c'è solo *Cancel*.
 - [ ] Aggiornamento dalla build 35 (database v9 → v10, il tipo delle note): task e note restano tutte; poi installare una
   build di prova da un branch e tornare alla release: l'app si apre lo stesso.
+- [ ] Persone (database v11): impostazioni di uno spazio → *People* → aggiungere "Anna Maria", rinominarla, toglierla e
+  *Undo*; su Add `Chiamare @anna` → anteprima "Anna Maria"; `@paolo` salvata → Paolo compare tra le persone; *Assigned to*
+  nell'editor mostra You e le persone dello spazio; in Tasks il badge ha le iniziali.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

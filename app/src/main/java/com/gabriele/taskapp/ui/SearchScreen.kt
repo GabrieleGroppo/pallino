@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.data.ME
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
@@ -87,7 +88,7 @@ private class SearchResult(query: String, typeChoice: String, spaceChoice: Int, 
             pred = { t -> t.day?.let { it <= 7 } == true }; what = "tasks due this week"; qType = "tasks"
         }
         if (Regex("assigned to me|\\bmine\\b|\\bmy tasks\\b").containsMatchIn(q)) {
-            pred = { it.who == "G" }; what = "tasks assigned to you"; qType = "tasks"
+            pred = { it.who == ME }; what = "tasks assigned to you"; qType = "tasks"
         }
     }
 

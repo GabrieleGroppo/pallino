@@ -135,7 +135,7 @@ import com.gabriele.taskapp.data.Space
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.whenLabel
 import com.gabriele.taskapp.data.dateLabel
-import com.gabriele.taskapp.data.People
+import com.gabriele.taskapp.data.whoLabel
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.logic.NoteStats
 import com.gabriele.taskapp.logic.TaskParse
@@ -653,7 +653,8 @@ fun CaptureScreen(
                         meeting -> MeetingIntro(cur, h, store.meetingTasks, store.meetingMinutes)
                         listening || state.transcribing -> ListeningView(locked, state.transcribing, state.heard, h)
                         !isNote && state.preview -> TaskPreview(
-                            parse.toTask(idx), projectNow?.name, h,
+                            // who as the space knows them (@anna → Anna Maria), before the task is saved
+                            parse.toTask(idx).let { it.copy(who = store.personFor(idx, it.who)) }, projectNow?.name, h,
                             Modifier.fillMaxSize().padding(top = 4.dp, end = endPad),
                         ) { state.preview = false }
                         !isNote -> BasicTextField(
@@ -1169,7 +1170,7 @@ private fun TaskPreview(task: Task, project: String?, h: Header, modifier: Modif
             if (task.prio < 4) add(AppIcons.FlagFilled to prioLabel(task.prio))
             project?.let { add(AppIcons.Folder to it) }
             task.tags.forEach { add(AppIcons.Tag to "#$it") }
-            if (task.who.isNotEmpty()) add(AppIcons.User to (People[task.who] ?: task.who))
+            if (task.who.isNotEmpty()) add(AppIcons.Person to whoLabel(task.who))
             if (task.location.isNotEmpty()) add(AppIcons.Place to task.location)
             task.reminders.forEach { add(AppIcons.Bell to reminderLabel(it)) }
         }
