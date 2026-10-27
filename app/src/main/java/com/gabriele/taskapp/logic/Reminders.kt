@@ -12,25 +12,32 @@ import java.time.temporal.ChronoUnit
 /** A reminder with a day and no time goes off in the morning; so does one relative to a task with no time. */
 val MORNING: LocalTime = LocalTime.of(9, 0)
 
-/** The hours of "morning", "afternoon", "evening" and "night" (also "tonight") in a reminder. */
+/** The hours of "morning", "afternoon", "evening" and "night" (also "tonight"), and the same in Italian, in a reminder. */
 val DAY_PARTS: Map<String, LocalTime> = mapOf(
     "morning" to MORNING,
     "afternoon" to LocalTime.of(15, 0),
     "evening" to LocalTime.of(19, 0),
     "night" to LocalTime.of(21, 0),
+    "mattina" to MORNING,
+    "pomeriggio" to LocalTime.of(15, 0),
+    "sera" to LocalTime.of(19, 0),
+    "notte" to LocalTime.of(21, 0),
 )
 
-private const val PART = "morning|afternoon|evening|night"
-private const val TIME = "\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)?"
+private const val PART = "morning|afternoon|evening|night|mattina|pomeriggio|sera|notte"
+private const val TIME = "\\d{1,2}(?:[:.]\\d{2})?\\s?(?:am|pm)?"
+/** "at" before a time, or "alle" / "alle ore" / "ore". */
+private const val AT = "(?:at|alle(?:\\s+ore)?|ore)\\s+"
 private const val DATE = "${TaskParse.DW}|\\d{1,2}/\\d{1,2}"
 
 /**
  * ";" and what follows, in lower-case text: a duration before the task ("30m", "1h", "2d", "10 min"), or a day,
  * a part of the day and a time, each optional but not all ("tomorrow morning", "fri at 18:00", "evening", "10am").
- * Only at the start of a word, so "a;b" is left alone; group 1 is what follows ";".
+ * Only at the start of a word, so "a;b" is left alone; group 1 is what follows ";". In Italian too: ";domani
+ * mattina", ";venerdì alle 18", ";stasera".
  */
 const val REMINDER_RE =
-    "(?<!\\S);(\\d+\\s?(?:min|m|h|d)\\b|(?:(?:$DATE)(?:\\s+(?:$PART))?(?:\\s+(?:at\\s+)?$TIME)?|(?:$PART)(?:\\s+(?:at\\s+)?$TIME)?|(?:at\\s+)?$TIME)(?![\\p{L}\\p{N}:]))"
+    "(?<!\\S);(\\d+\\s?(?:min|m|h|d)\\b|(?:(?:$DATE)(?:\\s+(?:$PART))?(?:\\s+(?:$AT)?$TIME)?|(?:$PART)(?:\\s+(?:$AT)?$TIME)?|(?:$AT)?$TIME)(?![\\p{L}\\p{N}:]))"
 
 /**
  * The reminder that [expr] (what follows ";") stands for, at [now]. A day alone means its morning; a time or a part
@@ -50,26 +57,35 @@ fun parseReminder(expr: String, now: LocalDateTime = LocalDateTime.now()): Remin
     val dateWord = Regex("^(?:${TaskParse.DW}|\\d{1,2}/\\d{1,2})").find(e)?.value
     val rest = e.removePrefix(dateWord.orEmpty())
     val part = Regex("\\b($PART)\\b").find(rest)?.value
+    val italian = Regex("\\b(alle|ore)\\b").containsMatchIn(rest)
     // what is left once the day, the part of the day and "at" are out: nothing, or exactly a time
-    val left = rest.replace(Regex("\\b($PART|at)\\b"), "").trim()
-    val time = if (left.isEmpty()) null else (Regex("(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)?").matchEntire(left) ?: return null).let { m ->
+    val left = rest.replace(Regex("\\b($PART|at|alle|ore)\\b"), "").trim()
+    val time = if (left.isEmpty()) null else (Regex("(\\d{1,2})(?:[:.](\\d{2}))?\\s?(am|pm)?").matchEntire(left) ?: return null).let { m ->
         var h = m.groupValues[1].toInt()
         val min = m.groupValues[2].ifEmpty { "0" }.toInt()
-        when (m.groupValues[3]) {
-            "pm" -> if (h < 12) h += 12
-            "am" -> if (h == 12) h = 0
+        when {
+            m.groupValues[3] == "pm" -> if (h < 12) h += 12
+            m.groupValues[3] == "am" -> if (h == 12) h = 0
+            // "tomorrow evening at 8", "domani sera alle 8": 20:00
+            part != null && part !in setOf("morning", "mattina") && h < 12 -> h += 12
+            // "alle 5" is in the afternoon, as for a task's time (see italianTime)
+            italian && part == null && m.groupValues[2].isEmpty() && h in 1..6 -> h += 12
         }
         if (h > 23 || min > 59) return null
         LocalTime.of(h, min)
     }
     if (dateWord == null && part == null && time == null) return null
-    val at = time ?: part?.let { DAY_PARTS[it] } ?: if (dateWord == "tonight") DAY_PARTS["night"]!! else MORNING
+    val at = time ?: part?.let { DAY_PARTS[it] } ?: when (dateWord) {
+        "tonight", "stanotte" -> DAY_PARTS.getValue("night")
+        "stasera" -> DAY_PARTS.getValue("evening")
+        else -> MORNING
+    }
     if (dateWord == null) {
         val first = today.atTime(at)
         return Reminder.At(if (first.isAfter(now)) first else first.plusDays(1))
     }
     var moment = today.plusDays(dayOffset(dateWord, today).toLong()).atTime(at)
-    val weekday = dateWord.take(3) in setOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+    val weekday = dateWord.take(3) in setOf("mon", "tue", "wed", "thu", "fri", "sat", "sun", "lun", "mar", "mer", "gio", "ven", "sab", "dom")
     if (weekday && !moment.isAfter(now)) moment = moment.plusDays(7)
     return Reminder.At(moment)
 }

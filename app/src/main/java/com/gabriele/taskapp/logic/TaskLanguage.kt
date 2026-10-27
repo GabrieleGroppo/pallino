@@ -8,8 +8,9 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * Natural-language pick-up for the task field:
- * "Call the notary tomorrow at 5pm by friday !!! #docs @luca &paperwork at the office".
+ * Natural-language pick-up for the task field, in English or Italian:
+ * "Call the notary tomorrow at 5pm by friday !!! #docs @luca &paperwork at the office",
+ * "Chiamare il notaio domani alle 17 entro venerdì !!! #docs".
  * Priority is one to three exclamation marks on their own (!!! urgent, !! high, ! medium); &word is the
  * project, matched against the space's projects by [projectKey]; ";" starts a reminder (";tomorrow morning",
  * ";30m"), whose day and time are the reminder's, not the task's.
@@ -19,10 +20,16 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
 
     private val reminderMatches = Regex(REMINDER_RE).findAll(low).toList()
     private val lowNoReminders = reminderMatches.fold(low) { acc, m -> acc.replaceRange(m.range, " ".repeat(m.value.length)) }
-    private val deadlineMatch = Regex("\\b(?:by|due|deadline)\\s+($DW|\\d{1,2}/\\d{1,2})\\b").find(lowNoReminders)
+    private val deadlineMatch = Regex("$WB(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+($DW|\\d{1,2}/\\d{1,2})$WE").find(lowNoReminders)
     private val lowNoDeadline = deadlineMatch?.let { lowNoReminders.replaceRange(it.range, " ".repeat(it.value.length)) } ?: lowNoReminders
-    private val dateMatch = Regex("\\b($DW|\\d{1,2}/\\d{1,2})\\b").find(lowNoDeadline)
-    private val timeMatch = Regex("\\b(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2})\\b").find(lowNoDeadline)
+    private val dateMatch = Regex("$WB($DW|\\d{1,2}/\\d{1,2})$WE").find(lowNoDeadline)
+    private val enTime = Regex("\\b(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2})\\b").find(lowNoDeadline)
+    // "alle 17", "alle ore 17.30", "alle 5 di pomeriggio"
+    private val itTime = Regex("$WB(?:alle(?:\\s+ore)?|ore)\\s+(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s+(?:di|del|della)\\s+($IT_PART))?$WE").find(lowNoDeadline)
+    private val itTimeValue = itTime?.let { m -> italianTime(m.groupValues[1].toInt(), m.groupValues[2].toIntOrNull(), m.groupValues[3].ifEmpty { null }) }
+    /** The first time in the text, English or Italian. */
+    private val italianFirst = itTimeValue != null && (enTime == null || itTime!!.range.first <= enTime.range.first)
+    private val timeMatch = if (italianFirst) itTime else enTime
     private val prioMatch = Regex("(?<!\\S)(!{1,3})(?!\\S)").find(low)
     private val projectMatch = Regex(PROJECT_RE).find(src)
     private val tagMatches = Regex("#([\\w-]+)").findAll(src).toList()
@@ -30,7 +37,8 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
     // a known location wins, even with spaces ("at the main library"); otherwise one word after at/in
     private val knownLoc = places.filter { it.isNotBlank() }.sortedByDescending { it.length }.takeIf { it.isNotEmpty() }?.let { names ->
         Regex(
-            "\\b(?:at|in)\\s+(?:the\\s+)?(" + names.joinToString("|") { Regex.escape(it.trim()) } + ")(?![\\p{L}\\p{N}])",
+            // in Italian too: "a casa", "al campus", "all'università", "in biblioteca"
+            "$WB(?:(?:at|in|a|al|alla|allo|presso)\\s+|all')(?:the\\s+)?(" + names.joinToString("|") { Regex.escape(it.trim()) } + ")(?![\\p{L}\\p{N}])",
             RegexOption.IGNORE_CASE,
         ).find(src)?.let { m -> m to names.first { it.trim().equals(m.groupValues[1], true) }.trim() }
     }
@@ -41,7 +49,7 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
 
     val dateSet = dateMatch != null || timeMatch != null
     val dateWord: String? = dateMatch?.groupValues?.get(1)
-    val time: String? = timeMatch?.groupValues?.get(1)
+    val time: String? = if (italianFirst) itTimeValue else enTime?.groupValues?.get(1)
     val dateVal: String = if (dateSet) listOfNotNull(dateWord?.let(::dateWordLabel) ?: "Today", time).joinToString(" · ") else ""
 
     val prio: Int? = prioMatch?.groupValues?.get(1)?.let { 4 - it.length }
@@ -78,8 +86,8 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
         reminders.forEach { add("Remind " + reminderLabel(it, now.toLocalDate()).replaceFirstChar { c -> c.lowercase() }) }
     }
 
-    /** The time token plus a preceding "at" ("tomorrow at 5pm"). */
-    private val timeRange: IntRange? = timeMatch?.let { m ->
+    /** The time token plus a preceding "at" ("tomorrow at 5pm"); an Italian one has its "alle" already. */
+    private val timeRange: IntRange? = if (italianFirst) itTime?.range else timeMatch?.let { m ->
         val before = Regex("\\bat\\s+$").find(low.substring(0, m.range.first))
         (before?.range?.first ?: m.range.first)..m.range.last
     }
@@ -135,7 +143,14 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
     )
 
     companion object {
-        const val DW = "today|tonight|tomorrow|next week|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?"
+        const val DW = "today|tonight|tomorrow|next week|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?" +
+            "|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima" +
+            "|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica"
+
+        /** Word edges that know accented letters ("venerdì"): \\b only knows a-z. */
+        const val WB = "(?<![\\p{L}\\p{N}])"
+        const val WE = "(?![\\p{L}\\p{N}])"
+        const val IT_PART = "mattina|pomeriggio|sera|notte"
         val PRIO_NAMES = mapOf(1 to "Urgent", 2 to "High", 3 to "Medium", 4 to "None")
 
         /** "&project": not inside a word ("R&D"), and not an HTML entity ("&amp;") from pasted or imported text. */
@@ -179,13 +194,14 @@ fun String.cap(): String = replaceFirstChar { it.uppercase() }
 fun dateWordLabel(word: String): String =
     if (Regex("\\d{1,2}/\\d{1,2}").matches(word)) dateLabel(dayOffset(word)) else word.cap()
 
-/** Days from [today] for a date word ("tomorrow", "fri", "3/11"). */
+/** Days from [today] for a date word ("tomorrow", "fri", "3/11", "domani", "venerdì"). */
 fun dayOffset(word: String, today: LocalDate = LocalDate.now()): Int {
-    val w = word.lowercase()
+    val w = word.lowercase().trim()
     when {
-        w == "today" || w == "tonight" -> return 0
-        w == "tomorrow" -> return 1
-        w == "next week" -> return 7
+        w in setOf("today", "tonight", "oggi", "stasera", "stanotte") -> return 0
+        w == "tomorrow" || w == "domani" -> return 1
+        w == "dopodomani" -> return 2
+        w == "next week" || w.endsWith("settimana") -> return 7
     }
     Regex("(\\d{1,2})/(\\d{1,2})").matchEntire(w)?.let { m ->
         val d = m.groupValues[1].toInt()
@@ -197,13 +213,13 @@ fun dayOffset(word: String, today: LocalDate = LocalDate.now()): Int {
         }.getOrDefault(0)
     }
     val dow = when (w.take(3)) {
-        "mon" -> DayOfWeek.MONDAY
-        "tue" -> DayOfWeek.TUESDAY
-        "wed" -> DayOfWeek.WEDNESDAY
-        "thu" -> DayOfWeek.THURSDAY
-        "fri" -> DayOfWeek.FRIDAY
-        "sat" -> DayOfWeek.SATURDAY
-        "sun" -> DayOfWeek.SUNDAY
+        "mon", "lun" -> DayOfWeek.MONDAY
+        "tue", "mar" -> DayOfWeek.TUESDAY
+        "wed", "mer" -> DayOfWeek.WEDNESDAY
+        "thu", "gio" -> DayOfWeek.THURSDAY
+        "fri", "ven" -> DayOfWeek.FRIDAY
+        "sat", "sab" -> DayOfWeek.SATURDAY
+        "sun", "dom" -> DayOfWeek.SUNDAY
         else -> return 0
     }
     return (dow.value - today.dayOfWeek.value + 7) % 7
@@ -218,4 +234,19 @@ fun formatTime(raw: String): String {
     if (h > 12) h -= 12
     if (h == 0) h = 12
     return "$h:$min ${suffix.uppercase()}"
+}
+
+/**
+ * An Italian time, as "17:30": "alle 17.30", "alle 5 di pomeriggio". An hour from 1 to 6 with nothing after it is in
+ * the afternoon ("alle 5" is 17:00: nobody plans a task at five in the morning); "di mattina" keeps the morning.
+ */
+fun italianTime(hour: Int, minute: Int?, part: String?): String? {
+    if (hour > 23 || (minute ?: 0) > 59) return null
+    val h = when {
+        part == "mattina" -> hour
+        part != null -> if (hour < 12) hour + 12 else hour
+        hour in 1..6 -> hour + 12
+        else -> hour
+    }
+    return "%d:%02d".format(h, minute ?: 0)
 }

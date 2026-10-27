@@ -11,9 +11,13 @@ nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa 
 ### Cosa funziona
 
 **Capture**
-- Campo task con riconoscimento del linguaggio naturale (in inglese, come nel design):
+- Campo task con riconoscimento del linguaggio naturale (in inglese e in italiano):
   `tomorrow 5pm`, `by friday`, `!!!` / `!!` / `!` (urgente / alta / media, da soli), `#tag`,
   `&progetto`, `@nome`, `at luogo`. I chip sotto il campo e i tile si accendono man mano che scrivi.
+  In italiano: `domani`, `dopodomani`, `stasera`, `lunedì`…`domenica` (anche senza accento), `la prossima settimana`,
+  `alle 17`, `alle ore 18.30`, `alle 5 di pomeriggio` (un'ora da 1 a 6 da sola è di pomeriggio: `alle 5` sono le 17),
+  `entro venerdì` / `scadenza venerdì`, i luoghi noti con `a`, `al`, `alla`, `all'`, `in`, `presso`; e i promemoria:
+  `;domani mattina`, `;stasera`, `;venerdì alle 18`. L'interfaccia resta in inglese.
 - Scrivendo `&` la barra sopra la tastiera suggerisce i progetti dello spazio (o "New …"); un `&nome`
   che non esiste ancora crea il progetto al salvataggio. Vale anche nelle note.
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
