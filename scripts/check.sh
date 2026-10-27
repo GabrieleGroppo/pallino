@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Tests and lint, summed up in a few lines. Usage: scripts/check.sh [--install]  (--install: debug APK on the emulator)
+set -uo pipefail
+cd "$(dirname "$0")/.."
+# Gradle 8.14 doesn't run on JDK 25: use Android Studio's JDK when JAVA_HOME isn't set
+: "${JAVA_HOME:=$HOME/.local/share/JetBrains/Toolbox/apps/android-studio/jbr}"
+export JAVA_HOME
+tasks=(:app:testDebugUnitTest :app:lintDebug)
+[[ "${1:-}" == "--install" ]] && tasks+=(:app:assembleDebug)
+out=$(./gradlew -q "${tasks[@]}" 2>&1); code=$?
+grep -E "^e: " <<<"$out" | head -20
+python3 - <<'PY'
+import glob, re, html
+tot = fail = 0
+for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+    s = open(f).read()
+    m = re.search(r'tests="(\d+)".*?failures="(\d+)" errors="(\d+)"', s)
+    tot += int(m[1]); fail += int(m[2]) + int(m[3])
+    for name, msg in re.findall(r'<testcase name="([^"]+)"[^>]*>\s*<(?:failure|error) message="([^"]{0,300})', s):
+        print('FAIL', name, html.unescape(msg))
+try:
+    s = open('app/build/reports/lint-results-debug.xml').read()
+    issues = len(re.findall(r'<issue\s', s))
+    errors = len(re.findall(r'severity="Error"', s))
+    lint = f"lint {issues} warnings ({errors} errors)"
+except FileNotFoundError:
+    lint = "lint: no report"
+print(f"tests {tot}, failed {fail}; {lint}")
+PY
+if [[ "${1:-}" == "--install" && $code -eq 0 ]]; then
+  adb="$HOME/Android/Sdk/platform-tools/adb"
+  "$adb" install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null && "$adb" shell am start -n com.gabriele.taskapp/.MainActivity >/dev/null && echo "installed on the emulator"
+fi
+exit $code

@@ -12,12 +12,13 @@ import androidx.compose.runtime.mutableStateOf
 import com.gabriele.taskapp.data.Appearance
 import com.gabriele.taskapp.notify.Notifier
 import com.gabriele.taskapp.notify.ReminderAlarms
+import com.gabriele.taskapp.ui.Open
 import com.gabriele.taskapp.ui.PallinoTheme
 import com.gabriele.taskapp.ui.TaskApp
 
 class MainActivity : ComponentActivity() {
-    /** A task to open, from a reminder's notification; the app clears it once open. */
-    private val taskToOpen = mutableStateOf<Int?>(null)
+    /** Where a notification sends the app (a task, Tasks, Focus's review); the app clears it once there. */
+    private val toOpen = mutableStateOf<Open?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -27,10 +28,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // the activity is recreated when the phone switches between light and dark, so reading it here is enough
         Appearance.systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        if (savedInstanceState == null) taskToOpen.value = taskIn(intent)
+        if (savedInstanceState == null) toOpen.value = openIn(intent)
         setContent {
             PallinoTheme {
-                TaskApp(openTask = taskToOpen.value, onTaskOpened = { taskToOpen.value = null })
+                TaskApp(open = toOpen.value, onOpened = { toOpen.value = null })
             }
         }
     }
@@ -38,7 +39,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        taskIn(intent)?.let { taskToOpen.value = it }
+        openIn(intent)?.let { toOpen.value = it }
     }
 
     override fun onResume() {
@@ -48,5 +49,11 @@ class MainActivity : ComponentActivity() {
         ReminderAlarms.reschedule(this)
     }
 
-    private fun taskIn(intent: Intent?): Int? = intent?.getIntExtra(Notifier.EXTRA_TASK, -1)?.takeIf { it >= 0 }
+    private fun openIn(intent: Intent?): Open? = when {
+        intent == null -> null
+        intent.getIntExtra(Notifier.EXTRA_TASK, -1) >= 0 -> Open.Task(intent.getIntExtra(Notifier.EXTRA_TASK, -1))
+        intent.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_TASKS -> Open.Tasks
+        intent.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_REVIEW -> Open.Review
+        else -> null
+    }
 }

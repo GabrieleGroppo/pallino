@@ -33,6 +33,11 @@ object Notifier {
     /** The intent extra that opens a task's page from its notification. */
     const val EXTRA_TASK = "com.gabriele.taskapp.TASK"
 
+    /** The intent extra that opens a page from a summary: Tasks in the morning, Focus's review in the evening. */
+    const val EXTRA_OPEN = "com.gabriele.taskapp.OPEN"
+    const val OPEN_TASKS = "tasks"
+    const val OPEN_REVIEW = "review"
+
     fun createChannels(context: Context) {
         val channel = NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "A task's reminders, at the time you chose"
@@ -74,8 +79,12 @@ object Notifier {
     @SuppressLint("MissingPermission") // checked by canNotify
     fun showSummary(context: Context, s: Summary, evening: Boolean) {
         if (!canNotify(context)) return
+        // the morning one opens Tasks, the evening one Focus's review, swiping through what's left
         val open = PendingIntent.getActivity(
-            context, -1, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            context, if (evening) -2 else -1,
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_OPEN, if (evening) OPEN_REVIEW else OPEN_TASKS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(context, CHANNEL_SUMMARY)

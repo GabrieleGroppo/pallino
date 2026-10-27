@@ -79,9 +79,16 @@ class Toaster {
     }
 }
 
-/** The app's screens. [openTask] is a task to show (from a reminder); [onTaskOpened] says it has been. */
+/** Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening). */
+sealed interface Open {
+    data class Task(val id: Int) : Open
+    data object Tasks : Open
+    data object Review : Open
+}
+
+/** The app's screens. [open] is where a notification asks to go; [onOpened] says it has been done. */
 @Composable
-fun TaskApp(openTask: Int? = null, onTaskOpened: () -> Unit = {}) {
+fun TaskApp(open: Open? = null, onOpened: () -> Unit = {}) {
     val context = LocalContext.current
     val store = remember { (context.applicationContext as PallinoApp).store }
     val capture = remember { CaptureState() }
@@ -146,10 +153,22 @@ fun TaskApp(openTask: Int? = null, onTaskOpened: () -> Unit = {}) {
     }
 
     // a reminder's notification was tapped: its task's page, with Back going to Add
-    LaunchedEffect(openTask, store.hasUser) {
-        if (openTask != null && store.hasUser) {
-            if (store.task(openTask) != null) openTaskFrom(Screen.Capture, openTask)
-            onTaskOpened()
+    // (named apart from openTask above: the same name hid it, and a tapped reminder never opened its task)
+    var reviewNow by remember { mutableStateOf(false) }
+    LaunchedEffect(open, store.hasUser) {
+        if (open != null && store.hasUser) {
+            when (open) {
+                is Open.Task -> if (store.task(open.id) != null) openTaskFrom(Screen.Capture, open.id)
+                Open.Tasks -> {
+                    tasksNoteFilter = null
+                    screen = Screen.Tasks
+                }
+                Open.Review -> {
+                    reviewNow = true
+                    screen = Screen.Focus
+                }
+            }
+            onOpened()
         }
     }
 
@@ -295,6 +314,8 @@ fun TaskApp(openTask: Int? = null, onTaskOpened: () -> Unit = {}) {
                 )
                 Screen.Focus -> FocusScreen(
                     store = store,
+                    startReview = reviewNow,
+                    onReviewStarted = { reviewNow = false },
                     toaster = toaster,
                     onNav = ::nav,
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },

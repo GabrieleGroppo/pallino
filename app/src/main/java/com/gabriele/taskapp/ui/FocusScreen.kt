@@ -31,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -82,8 +83,17 @@ fun FocusScreen(
     onNav: (NavTab) -> Unit,
     onOpenTask: (Int) -> Unit = {},
     onOpenMeeting: (String) -> Unit = {},
+    startReview: Boolean = false,
+    onReviewStarted: () -> Unit = {},
 ) {
     var reviewing by remember { mutableStateOf(false) }
+    // the evening summary opens the review straight away
+    LaunchedEffect(startReview) {
+        if (startReview) {
+            reviewing = true
+            onReviewStarted()
+        }
+    }
     BackHandler(enabled = reviewing) { reviewing = false }
     if (reviewing) {
         ReviewDeck(store, toaster, onExit = { reviewing = false })

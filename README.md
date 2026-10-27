@@ -166,11 +166,12 @@ locale: nessun server, nessun permesso di rete.
 **Riepilogo del mattino** (spento di default; Profilo → *Reminders* → *Morning summary*: un interruttore, e l'orario
 scelto sull'orologio, 8:30 se non lo cambi):
 una notifica al giorno con le task di oggi (in ordine d'ora), quelle in ritardo e le scadenze di oggi e di domani.
-Arriva anche nei giorni vuoti, e lo dice ("Nothing planned for today"): acceso, arriva sempre.
+Arriva anche nei giorni vuoti, e lo dice ("Nothing planned for today"): acceso, arriva sempre. Toccandolo si apre **Tasks**.
 
 **Riepilogo serale** (spento di default; Profilo → *Reminders* → *Evening summary*, 21:00 se non lo cambi): quello che
 è ancora aperto oggi e in ritardo, le task di domani in ordine d'ora e le scadenze di domani. Anche lui arriva sempre
-("Nothing left for today"), ed è una notifica diversa da quella del mattino.
+("Nothing left for today"), ed è una notifica diversa da quella del mattino. Toccandolo si apre la **review di Focus** (lo swipe
+stile Tinder) su quello che resta di oggi.
 
 **Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
 spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance** (tema e Low colour), interruttori per i quick toggles, **Labs**
@@ -212,6 +213,9 @@ foglio Filtri (priorità, "Assigned to me", "Hide completed").
 Quello che manca è in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ### Compilare l'APK
+
+`scripts/check.sh` fa test e lint e li riassume in una riga (`--install` installa anche la build di debug
+sull'emulatore); `scripts/ship.sh <branch>` porta `main` avanti al branch, fa push e segue la release.
 
 Serve JDK 17+ e l'Android SDK (API 35).
 
