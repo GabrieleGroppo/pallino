@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import com.gabriele.taskapp.data.Appearance
+import com.gabriele.taskapp.data.AutoBackup
 import com.gabriele.taskapp.notify.Notifier
 import com.gabriele.taskapp.notify.ReminderAlarms
 import com.gabriele.taskapp.ui.Open
@@ -45,8 +46,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // back after midnight: "Today" is the new day; and the next reminder is set (after an update, say)
-        (application as PallinoApp).store.keepDates()
+        val store = (application as PallinoApp).store
+        store.keepDates()
         ReminderAlarms.reschedule(this)
+        // the day's automatic backup, written off the main thread
+        AutoBackup.due(this, store)?.let { p -> Thread { runCatching { AutoBackup.write(applicationContext, p) } }.start() }
     }
 
     private fun openIn(intent: Intent?): Open? = when {

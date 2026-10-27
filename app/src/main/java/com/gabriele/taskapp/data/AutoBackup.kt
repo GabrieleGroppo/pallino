@@ -1,0 +1,53 @@
+package com.gabriele.taskapp.data
+
+import android.content.Context
+import java.io.File
+import java.time.LocalDate
+
+/**
+ * The automatic backup: once a day, as the app comes to the screen, a full backup ([Backup.write]) in the app's files
+ * (backups/); the newest [KEEP] stay. Off in Profile → Data. Nothing is made for an empty phone (a new start, or after
+ * Erase data), so empty days don't push the good ones out. The files stay on the phone.
+ */
+object AutoBackup {
+    const val KEEP = 7
+    private const val PREFIX = "pallino-auto-"
+
+    private fun dir(context: Context) = File(context.filesDir, "backups")
+
+    /** The automatic backups on the phone, newest first. */
+    fun list(context: Context): List<File> =
+        dir(context).listFiles()?.filter { dateOf(it) != null }?.sortedByDescending { it.name }.orEmpty()
+
+    /** The day [file] was made, or null if it isn't an automatic backup. */
+    fun dateOf(file: File): LocalDate? = file.name.takeIf { it.startsWith(PREFIX) && it.endsWith(".json") }
+        ?.let { runCatching { LocalDate.parse(it.removePrefix(PREFIX).removeSuffix(".json")) }.getOrNull() }
+
+    /** A backup made and still to [write]. */
+    class Pending(val file: File, val text: String)
+
+    /**
+     * Today's backup, if it's on and not made yet; null when nothing is due. The text is made here, with the store, on
+     * the caller's thread; [write] can go off the main thread.
+     */
+    fun due(context: Context, store: AppStore, today: LocalDate = LocalDate.now()): Pending? {
+        if (!store.autoBackup || !store.hasUser || !store.hasOwnData) return null
+        val file = File(dir(context), "$PREFIX$today.json")
+        if (file.exists()) return null
+        return Pending(file, Backup.write(store))
+    }
+
+    /** Writes [p] whole or not at all, then keeps only the newest [KEEP]. */
+    fun write(context: Context, p: Pending) {
+        p.file.parentFile?.mkdirs()
+        val tmp = File(p.file.path + ".tmp")
+        tmp.writeText(p.text)
+        if (!tmp.renameTo(p.file)) {
+            tmp.delete()
+            return
+        }
+        list(context).drop(KEEP).forEach { it.delete() }
+    }
+
+    fun deleteAll(context: Context) = list(context).forEach { it.delete() }
+}

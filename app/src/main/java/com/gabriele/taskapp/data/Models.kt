@@ -307,6 +307,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private var summaryAtState by mutableStateOf<LocalTime?>(null)
     private var eveningAtState by mutableStateOf<LocalTime?>(null)
     private var swipeRightState by mutableStateOf(SwipeAction.Complete)
+    private var autoBackupState by mutableStateOf(true)
     private var swipeLeftState by mutableStateOf(SwipeAction.Snooze)
 
     /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
@@ -408,6 +409,14 @@ class AppStore(private val persistence: Persistence? = null) {
             eveningAtState = v
             persistence?.setSetting("evening", v?.toString() ?: "off")
             onRemindersChanged()
+        }
+
+    /** A backup a day on the phone, the last 7 ([AutoBackup]): on by default. */
+    var autoBackup: Boolean
+        get() = autoBackupState
+        set(v) {
+            autoBackupState = v
+            persistence?.setSetting("autoBackup", v.toString())
         }
 
     /** What swiping a task to the right does (Complete, by default). */
@@ -534,6 +543,7 @@ class AppStore(private val persistence: Persistence? = null) {
         eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         swipeRightState = SwipeAction.entries.firstOrNull { it.name == get("swipeRight") } ?: SwipeAction.Complete
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
+        autoBackupState = get("autoBackup") != "false"
     }
 
     /**
@@ -583,6 +593,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("evening", eveningAtState?.toString() ?: "off")
         put("swipeRight", swipeRightState.name)
         put("swipeLeft", swipeLeftState.name)
+        put("autoBackup", autoBackupState.toString())
     }
 
     /**

@@ -98,6 +98,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     var last by remember { mutableStateOf(store.lastName) }
     var confirmErase by remember { mutableStateOf(false) }
     var showTrash by remember { mutableStateOf(false) }
+    var showAutoBackups by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
     var pendingBackup by remember { mutableStateOf<Backup.Contents?>(null) }
@@ -331,6 +332,12 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) replaces everything; notes (.md, .pallino or a .zip of them) are added to ${Spaces[store.space].name}") {
                 exporter.openFile { name, bytes -> importFile(store, toaster, name, bytes) { pendingBackup = it } }
             }
+            SettingSwitch(
+                "Automatic backup",
+                "Once a day, as Pallino opens: a full backup on this phone, the last 7 kept. Export backup for a copy elsewhere.",
+                store.autoBackup,
+            ) { store.autoBackup = it }
+            ActionRow(AppIcons.History, "Automatic backups", "Restore one from the last 7 days") { showAutoBackups = true }
             ActionRow(
                 AppIcons.Trash, "Trash",
                 if (store.trash.isEmpty()) "Empty. What you delete stays 30 days, to put it back"
@@ -383,7 +390,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
         AlertDialog(
             onDismissRequest = { confirmErase = false },
             title = { Text("Erase all data?") },
-            text = { Text("Every task, note, space, project, place and preference on this phone is deleted, and the trash is emptied. Export a backup first if you want to keep them.") },
+            text = { Text("Every task, note, space, project, place and preference on this phone is deleted, and the trash is emptied. The automatic backups stay, to restore one if you change your mind.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmErase = false
@@ -396,6 +403,12 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     }
 
     if (showTrash) TrashDialog(store, toaster) { showTrash = false }
+    if (showAutoBackups) {
+        AutoBackupsDialog(onRestore = {
+            showAutoBackups = false
+            pendingBackup = it
+        }) { showAutoBackups = false }
+    }
 
     pendingBackup?.let { b ->
         AlertDialog(

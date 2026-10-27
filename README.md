@@ -116,6 +116,12 @@ della nota o del progetto eliminati li ritrovano, le sottotask tornano sotto la 
 con le sue task e note. Una task che ritrova il suo id occupato ne prende uno nuovo; i giorni seguono il calendario.
 Anche gli swipe (Snooze, Remind, Pick a day, Deadline) hanno Undo sul toast. *Erase all data* svuota anche il cestino.
 
+**Backup automatico** (acceso di default; Profilo → *Data* → *Automatic backup*): una volta al giorno, quando l'app si
+apre, un backup completo (come *Export backup*, senza la foto profilo) nei file dell'app; restano gli ultimi **7**.
+*Automatic backups* li elenca (giorno, quante task e note) per ripristinarne uno, con la solita conferma, o
+cancellarli tutti. Non si fa con il telefono vuoto (nuovo inizio o dopo *Erase all data*, che i backup li lascia), così
+i giorni vuoti non spingono fuori quelli buoni. Restano sul telefono: per una copia altrove c'è *Export backup*.
+
 **Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space* (una bozza: nome, colore e
 prompt, e lo spazio nasce solo con *Create*; tornando indietro non si crea niente). Con *Reorder* si
 spostano su e giù: è l'ordine dei pallini su Add (che stanno a metà schermo, a portata di pollice). Per ogni spazio:
