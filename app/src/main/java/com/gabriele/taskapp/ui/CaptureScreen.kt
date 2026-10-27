@@ -589,7 +589,7 @@ fun CaptureScreen(
                             .semantics { contentDescription = "Profile and settings" },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(store.initials, color = h.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        if (!ProfilePhotoImage(44.dp)) Text(store.initials, color = h.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     }
                 }
 

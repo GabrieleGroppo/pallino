@@ -90,6 +90,7 @@ sealed interface Open {
 @Composable
 fun TaskApp(open: Open? = null, onOpened: () -> Unit = {}) {
     val context = LocalContext.current
+    LaunchedEffect(Unit) { ProfilePhoto.load(context) }
     val store = remember { (context.applicationContext as PallinoApp).store }
     val capture = remember { CaptureState() }
     val toaster = remember { Toaster() }

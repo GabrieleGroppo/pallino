@@ -43,11 +43,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,6 +113,16 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
         onPauseOrDispose {}
     }
     val notificationsOn = remember(permissionsSeen) { Notifier.canNotify(context) }
+    // the profile photo: Android's photo picker (no permission), saved small on the phone
+    val scope = rememberCoroutineScope()
+    var photoMenu by remember { mutableStateOf(false) }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) { ProfilePhoto.save(context, uri) }
+            if (!ok) toaster.show("Couldn't read that picture")
+        }
+    }
+    fun choosePhoto() = pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     val exactOn = remember(permissionsSeen) { ReminderAlarms.exact(context) }
 
     val h = NeutralHeader
@@ -120,8 +139,24 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
         ) {
             RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.size(72.dp).background(h.strong, CircleShape), contentAlignment = Alignment.Center) {
-                    Text(store.initials, color = h.onStrong, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Box {
+                    Box(
+                        Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(h.strong)
+                            .clickable(onClickLabel = if (ProfilePhoto.image == null) "Add a photo" else "Change or remove the photo") {
+                                if (ProfilePhoto.image == null) choosePhoto() else photoMenu = true
+                            }
+                            .semantics { contentDescription = "Profile photo" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (!ProfilePhotoImage(72.dp)) Text(store.initials, color = h.onStrong, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    }
+                    DropdownMenu(photoMenu, onDismissRequest = { photoMenu = false }) {
+                        DropdownMenuItem(text = { Text("Change photo") }, onClick = { photoMenu = false; choosePhoto() })
+                        DropdownMenuItem(text = { Text("Remove photo") }, onClick = { photoMenu = false; ProfilePhoto.remove(context) })
+                    }
                 }
                 Column(Modifier.weight(1f)) {
                     NameField(first, "First name", h, 28.sp, ImeAction.Next, { focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }) {
@@ -132,7 +167,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                         last = it
                         store.lastName = it.trim()
                     }
-                    Text("Tap your name to edit it", color = h.fg.copy(alpha = 0.7f), fontSize = 13.sp)
+                    Text("Tap your name to edit it, the circle for a photo", color = h.fg.copy(alpha = 0.7f), fontSize = 13.sp)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -347,6 +382,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 TextButton(onClick = {
                     confirmErase = false
                     store.eraseAll()
+                    ProfilePhoto.remove(context)
                 }) { Text("Erase", color = Ink.Danger) }
             },
             dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("Cancel") } },

@@ -179,7 +179,9 @@ Arriva anche nei giorni vuoti, e lo dice ("Nothing planned for today"): acceso, 
 ("Nothing left for today"), ed è una notifica diversa da quella del mattino. Toccandolo si apre la **review di Focus** (lo swipe
 stile Tinder) su quello che resta di oggi.
 
-**Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
+**Profilo** (pulsante con le iniziali, o la foto): **foto profilo** toccando il cerchio (il selettore di foto di
+Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
+toglie), nome e cognome modificabili, numeri di task e note, riepilogo per
 spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance** (tema e Low colour), interruttori per i quick toggles, **Labs**
 (Pallino Cloud simulato), e in fondo la versione installata ("0.14-beta (build N)").
 Sezione **Data**:
