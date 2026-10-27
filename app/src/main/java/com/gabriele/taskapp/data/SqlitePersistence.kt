@@ -290,15 +290,10 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
     }
 
     private fun rewrite(table: String, flag: String, rows: List<ContentValues>) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
-            db.delete(table, null, null)
-            rows.forEach { db.insertOrThrow(table, null, it) }
-            putSetting(db, "saved_$flag", "1")
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+        writableDatabase.transaction {
+            delete(table, null, null)
+            rows.forEach { insertOrThrow(table, null, it) }
+            putSetting(this, "saved_$flag", "1")
         }
     }
 

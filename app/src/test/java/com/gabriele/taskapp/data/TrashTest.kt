@@ -125,7 +125,12 @@ class TrashTest {
     fun daysFollowTheCalendar() {
         val s = AppStore()
         // deleted yesterday, when it was due tomorrow
-        s.trash.add(Trashed(1, LocalDateTime.now().minusDays(1), "Task", LocalDate.now().minusDays(1), listOf("Personal"), tasks = listOf(Task(500, 0, "Was tomorrow", day = 1, deadline = 3))))
+        s.trash.add(
+            Trashed(
+                "Task", tasks = listOf(Task(500, 0, "Was tomorrow", day = 1, deadline = 3)),
+                id = 1, at = LocalDateTime.now().minusDays(1), base = LocalDate.now().minusDays(1), spaceNames = listOf("Personal"),
+            ),
+        )
         s.restore(1)
         assertEquals(0, s.task(500)!!.day)
         assertEquals(2, s.task(500)!!.deadline)

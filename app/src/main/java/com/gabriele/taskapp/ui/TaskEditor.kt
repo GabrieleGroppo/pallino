@@ -178,9 +178,9 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 Choice("Tomorrow", day == 1, c.main) { day = 1 }
                 Choice("This weekend", day == weekend && weekend > 1, c.main) { day = weekend }
                 Choice("Next week", day == 7, c.main) { day = 7 }
-                val picked = day
-                val custom = picked != null && picked !in setOf(0, 1, 7, weekend)
-                Choice(if (custom && picked != null) dateLabel(picked) else "Pick a date…", custom, c.main, icon = AppIcons.CalSmall) { picker = "day" }
+                // a date other than the ones above
+                val custom = day?.takeIf { it !in setOf(0, 1, 7, weekend) }
+                Choice(custom?.let(::dateLabel) ?: "Pick a date…", custom != null, c.main, icon = AppIcons.CalSmall) { picker = "day" }
             }
 
             Field("Time") {

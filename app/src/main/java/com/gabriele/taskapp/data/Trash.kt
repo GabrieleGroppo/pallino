@@ -20,14 +20,11 @@ data class Relink(val field: LinkField, val before: String, val after: String?, 
 /**
  * Something deleted, in the trash for [TRASH_DAYS] days: the [tasks], [notes], [projects] and [space] that went, where
  * they were in their lists, and the [relinks] of what stayed. Days of the tasks count from [base]; spaces are by index,
- * and [spaceNames] (the spaces then) finds them again after spaces have moved.
+ * and [spaceNames] (the spaces then) finds them again after spaces have moved. [id], [at], [base] and [spaceNames]
+ * are filled in as it goes to the trash.
  */
 data class Trashed(
-    val id: Long,
-    val at: LocalDateTime,
     val label: String,
-    val base: LocalDate,
-    val spaceNames: List<String>,
     val tasks: List<Task> = emptyList(),
     val taskIndex: Int = 0,
     val notes: List<Note> = emptyList(),
@@ -36,6 +33,10 @@ data class Trashed(
     val projectIndex: Int = 0,
     val space: Space? = null,
     val relinks: List<Relink> = emptyList(),
+    val id: Long = 0,
+    val at: LocalDateTime = LocalDateTime.MIN,
+    val base: LocalDate = LocalDate.MIN,
+    val spaceNames: List<String> = emptyList(),
 )
 
 /** A trash entry as JSON, for the database; tasks as in a backup. */

@@ -99,7 +99,7 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
     }
     when (t.who) {
         "G" -> { score += 10; reasons += "Assigned to you" }
-        "" -> {}
+        "" -> Unit // nobody's: no change
         else -> score -= 5 // someone else owns it
     }
     context.guides.getOrNull(t.space)?.takeUnless { it.isEmpty }?.let { g ->

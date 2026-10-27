@@ -43,7 +43,7 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
         ).find(src)?.let { m -> m to names.first { it.trim().equals(m.groupValues[1], true) }.trim() }
     }
     private val locMatch = knownLoc?.first ?: Regex(
-        "\\b(?:at|in)\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?([A-Za-z][\\w'-]*)",
+        "\\b(?:at|in)\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?([a-z][\\w'-]*)",
         RegexOption.IGNORE_CASE,
     ).find(src)
 

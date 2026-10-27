@@ -269,7 +269,9 @@ interface Persistence {
     fun savePlaces(places: List<Place>)
     /** What has been deleted in the last [TRASH_DAYS] days, newest first. */
     fun loadTrash(): List<Trashed> = emptyList()
-    fun saveTrash(trash: List<Trashed>) {}
+    fun saveTrash(trash: List<Trashed>) {
+        // nothing to keep it in: the trash lives in memory only
+    }
 }
 
 fun newNoteId(): String = UUID.randomUUID().toString()
@@ -736,7 +738,7 @@ class AppStore(private val persistence: Persistence? = null) {
      */
     fun moveSpace(from: Int, to: Int) {
         if (from !in Spaces.indices || to !in Spaces.indices || from == to) return
-        val order = Spaces.indices.toMutableList().apply { add(to, removeAt(from)) } // new position → old index
+        val order = buildList { addAll(Spaces.indices); add(to, removeAt(from)) } // new position → old index
         val newIndex = IntArray(order.size).also { m -> order.forEachIndexed { new, old -> m[old] = new } }
         fun map(s: Int) = if (s in newIndex.indices) newIndex[s] else s
         val moved = order.map { Spaces[it] }
@@ -764,7 +766,6 @@ class AppStore(private val persistence: Persistence? = null) {
         if (Spaces.size <= 1 || index !in Spaces.indices || moveTo == index || (moveTo != null && moveTo !in Spaces.indices)) return false
         // into the trash: the space, and (when not moved) what was in it, with the links others had to it
         val gone = Spaces[index]
-        val names = Spaces.map { it.name }
         val goneTasks = if (moveTo == null) tasks.filter { it.space == index } else emptyList()
         val goneTaskIds = goneTasks.map { it.id }.toSet()
         val goneNotes = if (moveTo == null) notes.filter { it.space == index } else emptyList()
@@ -781,12 +782,13 @@ class AppStore(private val persistence: Persistence? = null) {
             goneNotes.size.takeIf { it > 0 }?.let { "$it " + if (it == 1) "note" else "notes" },
         )
         toTrash(
-            "Space “${gone.name}”" + if (content.isEmpty()) "" else " with " + content.joinToString(" and "),
-            names,
-            tasks = goneTasks, taskIndex = tasks.indexOfFirst { it.id in goneTaskIds }.coerceAtLeast(0),
-            notes = goneNotes, noteIndex = notes.indexOfFirst { it.id in goneNoteIds }.coerceAtLeast(0),
-            projects = goneProjects, projectIndex = projects.indexOfFirst { it.space == index }.coerceAtLeast(0),
-            space = gone, relinks = relinks,
+            Trashed(
+                "Space “${gone.name}”" + if (content.isEmpty()) "" else " with " + content.joinToString(" and "),
+                tasks = goneTasks, taskIndex = tasks.indexOfFirst { it.id in goneTaskIds }.coerceAtLeast(0),
+                notes = goneNotes, noteIndex = notes.indexOfFirst { it.id in goneNoteIds }.coerceAtLeast(0),
+                projects = goneProjects, projectIndex = projects.indexOfFirst { it.space == index }.coerceAtLeast(0),
+                space = gone, relinks = relinks,
+            ),
         )
         if (moveTo != null) {
             tasks.forEachIndexed { i, t -> if (t.space == index) tasks[i] = t.copy(space = moveTo) }
@@ -847,7 +849,7 @@ class AppStore(private val persistence: Persistence? = null) {
         val p = projects[i]
         val relinks = tasks.filter { it.projectId == id }.map { Relink(LinkField.Project, id, null, taskId = it.id) } +
             notes.filter { it.projectId == id }.map { Relink(LinkField.Project, id, null, noteId = it.id) }
-        val entry = toTrash("Project “${p.name}”", Spaces.map { it.name }, projects = listOf(p), projectIndex = i, relinks = relinks)
+        val entry = toTrash(Trashed("Project “${p.name}”", projects = listOf(p), projectIndex = i, relinks = relinks))
         projects.removeAll { it.id == id }
         tasks.forEachIndexed { i, t -> if (t.projectId == id) tasks[i] = t.copy(projectId = null) }
         notes.forEachIndexed { i, n -> if (n.projectId == id) notes[i] = n.copy(projectId = null) }
@@ -890,9 +892,11 @@ class AppStore(private val persistence: Persistence? = null) {
         val keep = note(keepId) ?: return null
         val other = note(otherId) ?: return null
         toTrash(
-            "Note “${other.title.ifBlank { "Untitled" }}”, merged into “${keep.title.ifBlank { "Untitled" }}”", Spaces.map { it.name },
-            notes = listOf(other), noteIndex = notes.indexOf(other),
-            relinks = tasks.filter { it.noteId == otherId }.map { Relink(LinkField.Note, otherId, keepId, taskId = it.id) },
+            Trashed(
+                "Note “${other.title.ifBlank { "Untitled" }}”, merged into “${keep.title.ifBlank { "Untitled" }}”",
+                notes = listOf(other), noteIndex = notes.indexOf(other),
+                relinks = tasks.filter { it.noteId == otherId }.map { Relink(LinkField.Note, otherId, keepId, taskId = it.id) },
+            ),
         )
         updateNote(com.gabriele.taskapp.logic.mergeNotes(keep, other))
         tasks.forEachIndexed { i, t -> if (t.noteId == otherId) tasks[i] = t.copy(noteId = keepId) }
@@ -950,7 +954,7 @@ class AppStore(private val persistence: Persistence? = null) {
         if (i < 0) return null
         val n = notes[i]
         val relinks = tasks.filter { it.noteId == id }.map { Relink(LinkField.Note, id, null, taskId = it.id) }
-        val entry = toTrash("Note “${n.title.ifBlank { "Untitled" }}”", Spaces.map { it.name }, notes = listOf(n), noteIndex = i, relinks = relinks)
+        val entry = toTrash(Trashed("Note “${n.title.ifBlank { "Untitled" }}”", notes = listOf(n), noteIndex = i, relinks = relinks))
         notes.removeAt(i)
         var changed = false
         tasks.forEachIndexed { i, t ->
@@ -975,7 +979,7 @@ class AppStore(private val persistence: Persistence? = null) {
         val i = tasks.indexOfFirst { it.id == id }
         if (i < 0) return null
         val t = tasks[i]
-        val entry = toTrash("Task “${t.title}”", Spaces.map { it.name }, tasks = listOf(t), taskIndex = i)
+        val entry = toTrash(Trashed("Task “${t.title}”", tasks = listOf(t), taskIndex = i))
         tasks.removeAt(i)
         saveTasks()
         return entry
@@ -1128,8 +1132,10 @@ class AppStore(private val persistence: Persistence? = null) {
         val gone = tasks.filter { it.id in ids }
         val n = gone.size - 1
         val entry = toTrash(
-            "Task “${t.title}”" + if (n > 0) " and $n " + (if (n == 1) "subtask" else "subtasks") else "",
-            Spaces.map { it.name }, tasks = gone, taskIndex = tasks.indexOfFirst { it.id in ids },
+            Trashed(
+                "Task “${t.title}”" + if (n > 0) " and $n " + (if (n == 1) "subtask" else "subtasks") else "",
+                tasks = gone, taskIndex = tasks.indexOfFirst { it.id in ids },
+            ),
         )
         tasks.removeAll { it.id in ids }
         saveTasks()
@@ -1140,7 +1146,7 @@ class AppStore(private val persistence: Persistence? = null) {
     fun deleteKeepingSubtasks(id: Int): Long? {
         val t = task(id) ?: return null
         val relinks = tasks.filter { it.parentId == id }.map { Relink(LinkField.Parent, id.toString(), t.parentId?.toString(), taskId = it.id) }
-        val entry = toTrash("Task “${t.title}”", Spaces.map { it.name }, tasks = listOf(t), taskIndex = tasks.indexOf(t), relinks = relinks)
+        val entry = toTrash(Trashed("Task “${t.title}”", tasks = listOf(t), taskIndex = tasks.indexOf(t), relinks = relinks))
         tasks.forEachIndexed { i, c -> if (c.parentId == id) tasks[i] = c.copy(parentId = t.parentId) }
         tasks.removeAll { it.id == id }
         saveTasks()
@@ -1154,22 +1160,12 @@ class AppStore(private val persistence: Persistence? = null) {
     /** Forgets what has been in the trash longer than [TRASH_DAYS] days; true if something went. */
     private fun purgeTrash(now: LocalDateTime = LocalDateTime.now()): Boolean = trash.removeAll { it.at.isBefore(now.minusDays(TRASH_DAYS)) }
 
-    private fun toTrash(
-        label: String,
-        spaceNames: List<String>,
-        tasks: List<Task> = emptyList(),
-        taskIndex: Int = 0,
-        notes: List<Note> = emptyList(),
-        noteIndex: Int = 0,
-        projects: List<Project> = emptyList(),
-        projectIndex: Int = 0,
-        space: Space? = null,
-        relinks: List<Relink> = emptyList(),
-    ): Long {
+    /** Puts [e] in the trash, before what it holds is removed: with when, today's date and the spaces as they are. */
+    private fun toTrash(e: Trashed): Long {
         keepDates()
         // the time it happened, and a different one for two deletions in the same millisecond
         val id = maxOf(System.currentTimeMillis(), (trash.maxOfOrNull { it.id } ?: 0) + 1)
-        trash.add(0, Trashed(id, LocalDateTime.now(), label, today, spaceNames, tasks, taskIndex, notes, noteIndex, projects, projectIndex, space, relinks))
+        trash.add(0, e.copy(id = id, at = LocalDateTime.now(), base = today, spaceNames = Spaces.map { it.name }))
         purgeTrash()
         saveTrash()
         return id

@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import java.io.File
+import java.nio.file.Files
 
 /**
  * The profile photo: a square JPEG of [SIZE] px in the app's files, shown in Profile and on Add's profile button
@@ -58,7 +59,7 @@ object ProfilePhoto {
 
     /** Back to the initials. */
     fun remove(context: Context) {
-        File(context.filesDir, FILE).delete()
+        Files.deleteIfExists(File(context.filesDir, FILE).toPath())
         image = null
     }
 

@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
@@ -562,7 +563,7 @@ private fun SwitchRow(label: String, on: Boolean, accent: Color, onAccent: Color
             Box(
                 Modifier
                     .align(Alignment.CenterStart)
-                    .offset(x = x)
+                    .offset { IntOffset(x.roundToPx(), 0) }
                     .size(knob)
                     .background(if (on) onAccent else Ink.Faint, CircleShape),
             )

@@ -5,6 +5,9 @@ import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.whenLabel
 import com.gabriele.taskapp.data.dayLabel
 
+/** The supervisor in the sample meeting. */
+private const val ROSSI = "Prof. Rossi"
+
 /**
  * Meeting mode. In the prototype the "AI" replays a scripted meeting for the current space: each line can
  * carry a task (written in the task language, so it goes through the same parser) or a point for the minutes.
@@ -22,19 +25,19 @@ data class MeetingScript(val title: String, val participants: List<String>, val 
 /** One script per space, in the same order as [com.gabriele.taskapp.data.Spaces]. */
 val MeetingScripts = listOf(
     MeetingScript(
-        "Thesis check-in", listOf("Gabriele", "Prof. Rossi"),
+        "Thesis check-in", listOf("Gabriele", ROSSI),
         listOf(
-            MeetingLine("Prof. Rossi", "Let's look at where you are with the literature review."),
+            MeetingLine(ROSSI, "Let's look at where you are with the literature review."),
             MeetingLine("Gabriele", "I've covered federated learning, I'm still missing the privacy part.",
                 note = "Literature review: federated learning done, privacy section missing"),
-            MeetingLine("Prof. Rossi", "Focus on differential privacy. Read the Abadi paper first, by Friday.",
+            MeetingLine(ROSSI, "Focus on differential privacy. Read the Abadi paper first, by Friday.",
                 task = "Read the Abadi paper on differential privacy by friday !! @gabriele #thesis"),
-            MeetingLine("Prof. Rossi", "We'll use the hospital dataset, I'll send you access this week.",
+            MeetingLine(ROSSI, "We'll use the hospital dataset, I'll send you access this week.",
                 decision = "Dataset: the hospital dataset (Prof. Rossi sends access)"),
             MeetingLine("Gabriele", "Should I start on the experiments?"),
-            MeetingLine("Prof. Rossi", "Yes, a first baseline next week.",
+            MeetingLine(ROSSI, "Yes, a first baseline next week.",
                 task = "Run a first baseline experiment next week !!! @gabriele #thesis"),
-            MeetingLine("Prof. Rossi", "And send me an outline of chapter two before Thursday.",
+            MeetingLine(ROSSI, "And send me an outline of chapter two before Thursday.",
                 task = "Send the chapter 2 outline to Prof. Rossi by thursday !! @gabriele #thesis"),
             MeetingLine("Gabriele", "Great. Same slot next Monday?", decision = "Next check-in: Monday, same time"),
         ),

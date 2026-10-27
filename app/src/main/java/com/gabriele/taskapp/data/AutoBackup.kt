@@ -2,6 +2,8 @@ package com.gabriele.taskapp.data
 
 import android.content.Context
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 
 /**
@@ -37,17 +39,14 @@ object AutoBackup {
         return Pending(file, Backup.write(store))
     }
 
-    /** Writes [p] whole or not at all, then keeps only the newest [KEEP]. */
+    /** Writes [p] whole or not at all (it throws, and the old file stays), then keeps only the newest [KEEP]. */
     fun write(context: Context, p: Pending) {
-        p.file.parentFile?.mkdirs()
+        Files.createDirectories(p.file.toPath().parent)
         val tmp = File(p.file.path + ".tmp")
         tmp.writeText(p.text)
-        if (!tmp.renameTo(p.file)) {
-            tmp.delete()
-            return
-        }
-        list(context).drop(KEEP).forEach { it.delete() }
+        Files.move(tmp.toPath(), p.file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        list(context).drop(KEEP).forEach { Files.deleteIfExists(it.toPath()) }
     }
 
-    fun deleteAll(context: Context) = list(context).forEach { it.delete() }
+    fun deleteAll(context: Context) = list(context).forEach { Files.deleteIfExists(it.toPath()) }
 }
