@@ -122,4 +122,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Add vuoto (task e nota): sotto il testo non c'è più la spiegazione dei comandi e del Markdown.
 - [ ] Liste: su Add, nota, ☑ accanto al titolo → elementi con casella; Invio crea il seguente, Backspace su uno vuoto lo
   toglie; senza titolo la nota si chiama "latte, pane, uova". Riaperta, Edit mostra di nuovo gli elementi; ☑ spento torna `- [ ]`.
+- [ ] Lista nella sua pagina: spuntare un elemento lo porta in fondo; *Clear done* toglie gli spuntati e *Undo* li rimette;
+  in Notes la scheda mostra "1/3".
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

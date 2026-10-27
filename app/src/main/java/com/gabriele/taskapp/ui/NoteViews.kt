@@ -44,6 +44,8 @@ import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.logic.BlockKind
+import com.gabriele.taskapp.logic.NoteStats
+import com.gabriele.taskapp.logic.isList
 import com.gabriele.taskapp.logic.inlineSegments
 import com.gabriele.taskapp.logic.isTagLine
 import com.gabriele.taskapp.logic.noteTags
@@ -148,6 +150,7 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
     // tag-only lines become chips at the bottom instead of text
     val blocks = remember(n.body) { parseBlocks(n.body).filterNot { isTagLine(it.text) }.take(6) }
     val tags = remember(n.tags, n.title, n.body) { (n.tags + noteTags(n.title + " " + n.body)).distinctBy { it.lowercase() } }
+    val progress = remember(n.body) { if (isList(n.body)) NoteStats(n.body).let { (it.todos - it.todosOpen) to it.todos } else null }
     Box(
         Modifier
             .fillMaxWidth()
@@ -196,9 +199,13 @@ fun NoteCard(n: Note, onClick: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.size(8.dp).background(c.main, CircleShape))
-                Text(c.name, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text(c.name, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                // a list: how many items are ticked, of how many
+                progress?.let { (done, all) ->
+                    Text("$done/$all", color = c.onCard.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
         if (n.pinned) {

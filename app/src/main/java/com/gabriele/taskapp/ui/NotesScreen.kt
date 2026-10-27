@@ -79,6 +79,8 @@ import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
 import com.gabriele.taskapp.logic.autoTitle
 import com.gabriele.taskapp.logic.isList
+import com.gabriele.taskapp.logic.clearDone
+import com.gabriele.taskapp.logic.NoteStats
 import com.gabriele.taskapp.logic.prioMarks
 import com.gabriele.taskapp.logic.noteFileName
 import com.gabriele.taskapp.logic.NoteFormat
@@ -482,6 +484,29 @@ fun NoteDetailScreen(
                         ) {
                             Text("#$t", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             if (saved) Icon(AppIcons.Close, null, tint = h.fg.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+                        }
+                    }
+                    // a list with ticked items: take them away, with Undo
+                    if (!editing && isList(note.body)) {
+                        val stats = NoteStats(note.body)
+                        if (stats.todos > stats.todosOpen) {
+                            Pill(
+                                onClick = {
+                                    val before = note
+                                    store.updateNote(note.copy(body = clearDone(note.body)))
+                                    toaster.show("Done items cleared", "Undo") {
+                                        store.updateNote(before)
+                                        toaster.show("Put back")
+                                    }
+                                },
+                                background = h.fill,
+                                height = 36.dp,
+                                startPad = 12.dp,
+                                endPad = 14.dp,
+                            ) {
+                                Icon(AppIcons.Check, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                                Text("Clear done", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
                         }
                     }
                     // tasks attached to this note: make them from the text, or see them in Tasks
