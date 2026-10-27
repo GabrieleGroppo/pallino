@@ -11,7 +11,8 @@ menu vanno provati sul dispositivo.
 
 - **Add**: linguaggio naturale (`tomorrow 5pm`, `by fri`, `!!!`, `#tag`, `&progetto`, `@nome`, `at luogo`),
   suggerimenti inline per progetti (`&`) e luoghi noti (`at `), solo due tile (Preview e Project,
-  disattivabili), spazi con swipe o pallini (con vibrazione).
+  disattivabili), spazi con swipe o pallini (con vibrazione). Sotto il testo nessuna spiegazione fissa: solo i chip di
+  ciò che è stato capito e, se serve, il suggerimento "Looks like a note / task".
 - **Known locations** nel Profilo: luoghi anche di più parole ("Main library") riconosciuti dopo `at`,
   proposti nell'editor della task, inclusi nel backup.
 - **Task**: modifica completa, subtask a due livelli per associazione, collegamento a una nota, progetto.
@@ -118,4 +119,5 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   testo) il cursore va prima della prima lettera.
 - [ ] Add, nota: titolo vuoto → in trasparenza il titolo preso dal testo (25 caratteri al più, con "…"); salvando, la
   nota ha quel titolo. Un titolo scritto resta com'è; Invio nel titolo porta al testo.
+- [ ] Add vuoto (task e nota): sotto il testo non c'è più la spiegazione dei comandi e del Markdown.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

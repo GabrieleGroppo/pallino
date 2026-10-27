@@ -736,19 +736,6 @@ fun CaptureScreen(
                                     }
                                 }
                             }
-                            if (!listening && !showKb && !meeting && chips.isEmpty() && suggest == null) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.padding(top = 2.dp).size(16.dp))
-                                    Text(
-                                        when {
-                                            isNote -> "Markdown works: # heading, - list, - [ ] to-do, **bold**, *italic*, _underline_, ==highlight==. #tag and &project too."
-                                            taskPreview -> "Preview: this is how the task will be saved in ${cur.name}. Tap it to keep writing."
-                                            else -> "Write it or say it: tomorrow 5pm, !!!, #tag, &project. Swipe up or down to change space."
-                                        },
-                                        color = h.fg, fontSize = 14.sp, lineHeight = 20.sp,
-                                    )
-                                }
-                            }
                             if (locked) {
                                 Pill(onClick = { cancelListening() }, background = h.fill, startPad = 12.dp, endPad = 16.dp) {
                                     Icon(AppIcons.Trash, null, tint = h.fg, modifier = Modifier.size(20.dp))
