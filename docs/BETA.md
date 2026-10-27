@@ -120,4 +120,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Add, nota: titolo vuoto → in trasparenza il titolo preso dal testo (25 caratteri al più, con "…"); salvando, la
   nota ha quel titolo. Un titolo scritto resta com'è; Invio nel titolo porta al testo.
 - [ ] Add vuoto (task e nota): sotto il testo non c'è più la spiegazione dei comandi e del Markdown.
+- [ ] Liste: su Add, nota, ☑ accanto al titolo → elementi con casella; Invio crea il seguente, Backspace su uno vuoto lo
+  toglie; senza titolo la nota si chiama "latte, pane, uova". Riaperta, Edit mostra di nuovo gli elementi; ☑ spento torna `- [ ]`.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

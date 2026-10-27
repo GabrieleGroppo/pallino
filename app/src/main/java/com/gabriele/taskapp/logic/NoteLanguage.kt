@@ -100,12 +100,48 @@ fun stripProjects(text: String): String = text.split('\n')
 /** A line made only of tags, which cards show as chips instead of text. */
 fun isTagLine(line: String) = tagOnlyLineRe.matches(line)
 
-/** The text with its #tags taken out (lines that were only tags disappear), for moving tags under the note. */
+/**
+ * The text with its #tags taken out, for moving tags under the note: lines that were only tags disappear, and so do
+ * to-dos (list items) that were only tags.
+ */
 fun stripTags(text: String): String = text.split('\n')
     .filterNot { isTagLine(it) }
-    .joinToString("\n") { tagRe.replace(it, "").replace(Regex("[ \\t]{2,}"), " ").trimEnd() }
+    .mapNotNull { l ->
+        val s = tagRe.replace(l, "").replace(Regex("[ \\t]{2,}"), " ").trimEnd()
+        s.takeUnless { it != l.trimEnd() && emptyTodoRe.matches(it) }
+    }
+    .joinToString("\n")
     .replace(Regex("\n{3,}"), "\n\n")
     .trim()
+
+private val emptyTodoRe = Regex("^\\s*[-*] \\[[ xX]]\\s*$")
+
+// ---------- lists: a note made only of to-dos, written one item per line ----------
+
+/** One item of a list: its text, and whether it is ticked. */
+data class ListItem(val text: String, val done: Boolean = false)
+
+/** A note is a list when its text is only to-dos, at least one (lines of #tags aside). */
+fun isList(body: String): Boolean {
+    val lines = body.split('\n').filter { it.isNotBlank() && !isTagLine(it) }
+    return lines.isNotEmpty() && lines.all { todoRe.matches(it) }
+}
+
+/** The text as list items: to-dos keep their tick; any other line is an open item, without its Markdown mark. */
+fun listItems(body: String): List<ListItem> = parseBlocks(body).map { ListItem(it.text.trim(), it.done) }
+
+/** List items back to text, one "- [ ]" per item; empty items are dropped. */
+fun listBody(items: List<ListItem>): String =
+    items.filter { it.text.isNotBlank() }.joinToString("\n") { "- [${if (it.done) "x" else " "}] ${it.text.trim()}" }
+
+/** A title for a list left without one: its items, separated by commas, shortened like any title ("milk, bread, eggs"). */
+fun listTitleFrom(body: String): String {
+    val names = listItems(stripProjects(stripTags(body))).map { plainText(it.text) }.filter { it.isNotBlank() }
+    return if (names.isEmpty()) "New list" else shortTitle(names.joinToString(", "))
+}
+
+/** The title a note takes when none is written: a list's items, or the first line of other notes. */
+fun autoTitle(body: String): String = if (isList(body)) listTitleFrom(body) else noteTitleFrom(body)
 
 /** What the note uses, for the feedback chips. */
 class NoteStats(body: String) {
@@ -208,4 +244,4 @@ fun shortTitle(s: String): String {
 
 /** Turns what was written in the note fields into a note; the store gives it an id and moves its tags. */
 fun buildNote(space: Int, title: String, body: String): Note =
-    Note("", space, title.trim().ifEmpty { noteTitleFrom(body) }, body.trimEnd())
+    Note("", space, title.trim().ifEmpty { autoTitle(body) }, body.trimEnd())

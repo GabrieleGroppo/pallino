@@ -126,6 +126,42 @@ class ExportTest {
     }
 
     @Test
+    fun aListItemThatWasOnlyTagsGoesWithThem() {
+        assertEquals("- [ ] milk\n- [x] bread", stripTags("- [ ] milk #shop\n- [ ] #groceries\n- [x] bread"))
+        // an empty to-do written as such stays
+        assertEquals("- [ ] milk\n- [ ]", stripTags("- [ ] milk\n- [ ]"))
+    }
+
+    @Test
+    fun aNoteMadeOnlyOfToDosIsAList() {
+        assertTrue(isList("- [ ] milk\n- [x] bread\n\n#groceries"))
+        assertFalse(isList("Shopping\n- [ ] milk"))
+        assertFalse(isList("- milk\n- bread"))
+        assertFalse(isList("  \n"))
+    }
+
+    @Test
+    fun listItemsAndBackToText() {
+        // every line becomes an item, without its mark; ticks stay
+        val items = listItems("# Shopping\n- milk\n- [x] bread\n\n2. eggs\nflour")
+        assertEquals(listOf("Shopping", "milk", "bread", "eggs", "flour"), items.map { it.text })
+        assertEquals(listOf(false, false, true, false, false), items.map { it.done })
+        // back to text: one to-do per item, empty ones dropped
+        assertEquals("- [ ] milk\n- [x] bread", listBody(listOf(ListItem("milk"), ListItem("  "), ListItem(" bread ", true))))
+        assertEquals("- [ ] milk\n- [x] bread", listBody(listItems("- [ ] milk\n- [x] bread")))
+    }
+
+    @Test
+    fun aListWithoutTitleTakesItsItems() {
+        assertEquals("milk, bread, eggs", listTitleFrom("- [ ] milk\n- [x] **bread**\n- [ ] eggs #shop"))
+        assertEquals("milk, bread, eggs, flour…", listTitleFrom("- [ ] milk\n- [ ] bread\n- [ ] eggs\n- [ ] flour\n- [ ] sugar"))
+        assertEquals("New list", listTitleFrom("- [ ] #shop"))
+        // the title Add and the note's page give: the items for a list, the first line otherwise
+        assertEquals("milk, bread", buildNote(0, "", "- [ ] milk\n- [ ] bread").title)
+        assertEquals("Shopping", autoTitle("Shopping\n- [ ] milk"))
+    }
+
+    @Test
     fun oldLinkMarkersAreRemoved() {
         assertEquals("- [ ] Call ^ them\n- [x] Done", stripLinkMarkers("- [ ] Call ^ them ^12\n- [x] Done ^3"))
     }
