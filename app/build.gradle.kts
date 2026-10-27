@@ -1,9 +1,9 @@
 import java.util.Properties
 
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
 }
 
 /**
@@ -43,6 +43,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // unit test coverage (JaCoCo) only when asked, -Pcoverage: scripts/sonar.sh
+            enableUnitTestCoverage = project.hasProperty("coverage")
+        }
         release {
             isMinifyEnabled = false
             // the same key for every release APK, so each one installs over the one before
@@ -65,18 +69,36 @@ android {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
-    implementation(composeBom)
-    implementation("androidx.core:core-ktx:1.16.0")
-    implementation("androidx.activity:activity-compose:1.10.1")
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.animation:animation")
-    implementation("androidx.compose.material3:material3")
-    debugImplementation("androidx.compose.ui:ui-tooling")
-    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation(platform(libs.compose.bom))
+    implementation(libs.core.ktx)
+    implementation(libs.activity.compose)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.animation)
+    implementation(libs.compose.material3)
+    debugImplementation(libs.compose.ui.tooling)
+    implementation(libs.compose.ui.tooling.preview)
 
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.robolectric:robolectric:4.14.1")
-    testImplementation("androidx.test:core:1.6.1")
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.test.core)
+}
+
+// Robolectric loads the app's classes itself: without this JaCoCo loses their coverage
+plugins.withId("jacoco") {
+    tasks.withType<Test>().configureEach {
+        configure<JacocoTaskExtension> {
+            isIncludeNoLocationClasses = true
+            excludes = listOf("jdk.internal.*")
+        }
+    }
+}
+
+// what SonarQube reads besides the code: the debug variant, the unit tests' coverage and Android lint
+configure<org.sonarqube.gradle.SonarExtension> {
+    properties {
+        property("sonar.androidVariant", "debug")
+        property("sonar.coverage.jacoco.xmlReportPaths", layout.buildDirectory.file("reports/coverage/test/debug/report.xml").get().asFile.path)
+        property("sonar.androidLint.reportPaths", layout.buildDirectory.file("reports/lint-results-debug.xml").get().asFile.path)
+    }
 }

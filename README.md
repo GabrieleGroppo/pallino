@@ -238,6 +238,14 @@ Quello che manca è in [docs/BACKLOG.md](docs/BACKLOG.md).
 `scripts/check.sh` fa test e lint e li riassume in una riga (`--install` installa anche la build di debug
 sull'emulatore); `scripts/ship.sh <branch>` porta `main` avanti al branch, fa push e segue la release.
 
+**Analisi statica (SonarQube)**: `scripts/sonar.sh` avvia (se serve) un SonarQube Community locale in podman
+(container `pallino-sonar`, solo su `127.0.0.1:9000`: il codice non esce dal PC), fa test con copertura (JaCoCo,
+anche delle classi caricate da Robolectric), lint e analisi, e riassume in poche righe quality gate, misure, regole
+e file con più problemi. Il profilo Kotlin del progetto è *Sonar way comprehensive*. Token e login stanno in
+`~/.sonar/` (fuori dal repo). Prima volta su un altro PC: `podman run -d --name pallino-sonar -p
+127.0.0.1:9000:9000 -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true docker.io/library/sonarqube:community`, poi un token
+utente in `~/.sonar/pallino-token`. Le versioni delle dipendenze sono in `gradle/libs.versions.toml`.
+
 Serve JDK 17+ e l'Android SDK (API 35).
 
 ```bash
