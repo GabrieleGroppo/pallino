@@ -174,8 +174,13 @@ Sezione **Data**:
 
 Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting, tema, Low colour) sono salvate nel database.
 
-**Voce (simulata)**: tieni premuto il microfono e rilascia, oppure scorri in su per
-bloccarlo, o tocca una volta per la modalità mani libere. Viene inserita una frase di esempio.
+**Voce**: tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la
+modalità mani libere (le pause vanno bene; *Done* per finire, *Cancel* per buttare). Lo fa il riconoscitore di Android
+nella lingua del telefono, sul telefono se la lingua è scaricata (altrimenti il servizio vocale di Google: Pallino
+non ha accesso alla rete); il permesso del microfono si chiede la prima volta. Quello che senti compare mentre parli.
+Per ora è preso alla lettera (l'AI lo leggerà meglio): in una task, una frase o un "then"/"poi" fa una task nuova; se
+ne escono più d'una, un foglio le propone da scegliere (o *Keep as one*). In una nota, le parole vanno nel testo così
+come sono. Meeting (Labs) resta simulato.
 
 **Search**: ricerca testuale su task e note (tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
