@@ -310,6 +310,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private var eveningAtState by mutableStateOf<LocalTime?>(null)
     private var swipeRightState by mutableStateOf(SwipeAction.Complete)
     private var autoBackupState by mutableStateOf(true)
+    private var speechLanguageState by mutableStateOf("")
     private var swipeLeftState by mutableStateOf(SwipeAction.Snooze)
 
     /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
@@ -419,6 +420,14 @@ class AppStore(private val persistence: Persistence? = null) {
         set(v) {
             autoBackupState = v
             persistence?.setSetting("autoBackup", v.toString())
+        }
+
+    /** The language dictation was last in ("en", "it"), or "" for the phone's first. */
+    var speechLanguage: String
+        get() = speechLanguageState
+        set(v) {
+            speechLanguageState = v
+            persistence?.setSetting("speechLanguage", v)
         }
 
     /** What swiping a task to the right does (Complete, by default). */
@@ -546,6 +555,7 @@ class AppStore(private val persistence: Persistence? = null) {
         swipeRightState = SwipeAction.entries.firstOrNull { it.name == get("swipeRight") } ?: SwipeAction.Complete
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
         autoBackupState = get("autoBackup") != "false"
+        speechLanguageState = get("speechLanguage").orEmpty()
     }
 
     /**
@@ -596,6 +606,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("swipeRight", swipeRightState.name)
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())
+        put("speechLanguage", speechLanguageState)
     }
 
     /**

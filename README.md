@@ -213,6 +213,12 @@ Per ora è preso alla lettera (l'AI lo leggerà meglio): in una task, una frase 
 ne escono più d'una, un foglio le propone da scegliere (o *Keep as one*). In una nota, le parole vanno nel testo così
 come sono. Meeting (Labs) resta simulato.
 
+**Lingua del dettato**: Profilo → *Dictation* → *Language* (le lingue del telefono, più inglese e italiano; di default
+la prima del telefono). Si chiede esplicitamente al riconoscitore, nella regione e nel modo (sul telefono o online)
+che ha: da Android 13 lo dice lui, altrimenti si prova quello che di solito funziona finché uno va. Un telefono in
+"English (Italy)" (`en-IT`, che come modello vocale non esiste) detta in inglese americano, e senza la lingua
+scaricata offline si passa al riconoscimento online di Google invece di fallire.
+
 **Parole chiave del dettato** (solo a voce; scritte restano parole), in inglese e in italiano:
 - *urgent / urgente* → `!!!`; *important / importante / priorità alta* → `!!`; *low priority / bassa priorità / senza
   fretta / con calma / non urgente* → `!` (anche con "è", "it's", "molto" davanti);

@@ -302,7 +302,8 @@ fun CaptureScreen(
         toaster.show(why)
     }
     val voice = remember {
-        VoiceInput(context, onText = { state.heard = it }, onDone = { onHeard(it) }, onFailed = { onVoiceFailed(it) })
+        // in the language picked in Profile
+        VoiceInput(context, { store.speechLanguage }, onText = { state.heard = it }, onDone = { onHeard(it) }, onFailed = { onVoiceFailed(it) })
     }
     DisposableEffect(Unit) { onDispose { voice.destroy() } }
     val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -1253,8 +1254,7 @@ private fun ListeningView(isNote: Boolean, locked: Boolean, finishing: Boolean, 
                     Icon(AppIcons.Lock, null, tint = h.fg, modifier = Modifier.size(14.dp))
                     Text("Locked", color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
-            }
-        }
+            }        }
         // what has been heard so far, as it comes
         if (heard.isNotEmpty()) {
             Text(

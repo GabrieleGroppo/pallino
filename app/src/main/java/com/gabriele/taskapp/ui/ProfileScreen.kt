@@ -83,6 +83,10 @@ import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Backup
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.SwipeAction
+import com.gabriele.taskapp.logic.dictationLanguage
+import com.gabriele.taskapp.logic.dictationLanguages
+import com.gabriele.taskapp.logic.speechLanguageName
+import com.gabriele.taskapp.voice.phoneLocales
 import com.gabriele.taskapp.data.ThemeMode
 import com.gabriele.taskapp.data.Place
 import com.gabriele.taskapp.data.Spaces
@@ -287,6 +291,18 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                     context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri()))
                 }
             }
+
+            Spacer(Modifier.height(8.dp))
+            Section("Dictation")
+            val phone = remember { phoneLocales() }
+            val spoken = dictationLanguages(phone)
+            OptionsCard(
+                "Language",
+                "The language you speak to Pallino in. The phone's speech recognizer does it: on the phone when the language is downloaded, else online.",
+                spoken.map { it to speechLanguageName(it) },
+                dictationLanguage(store.speechLanguage, phone),
+                wrap = spoken.size > 3,
+            ) { store.speechLanguage = it }
 
             Spacer(Modifier.height(8.dp))
             Section("Swipe on a task")
