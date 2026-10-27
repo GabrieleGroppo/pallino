@@ -105,4 +105,18 @@ class ReminderAlarmsTest {
             assertEquals("Today: 1 task", shadowOf(notifications.single()).contentTitle)
         }
     }
+
+    @Test
+    fun theEveningSummaryComesBesideTheMorningOne() {
+        val at = now.minusMinutes(1)
+        if (at.toLocalDate() != now.toLocalDate()) return // too close to midnight
+        store.addTask(Task(0, 0, "Water the plants", day = 0))
+        store.summaryAt = at.toLocalTime()
+        store.eveningAt = at.toLocalTime()
+        context.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().clear().commit()
+        ReminderAlarms.reschedule(context, now.minusMinutes(5))
+        ReminderAlarms.fireDue(context, now)
+        val titles = notifications.map { shadowOf(it).contentTitle.toString() }.toSet()
+        assertEquals(setOf("Today: 1 task", "Still open today: 1 task"), titles)
+    }
 }

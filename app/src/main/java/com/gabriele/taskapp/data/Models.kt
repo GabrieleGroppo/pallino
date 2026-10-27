@@ -292,6 +292,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private var meetingMinutesState by mutableStateOf(true)
     private var reminderLeadState by mutableStateOf<Int?>(0)
     private var summaryAtState by mutableStateOf<LocalTime?>(null)
+    private var eveningAtState by mutableStateOf<LocalTime?>(null)
 
     /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
     var space: Int
@@ -382,6 +383,15 @@ class AppStore(private val persistence: Persistence? = null) {
         set(v) {
             summaryAtState = v
             persistence?.setSetting("summary", v?.toString() ?: "off")
+            onRemindersChanged()
+        }
+
+    /** When the evening summary comes (what's left today, tomorrow's tasks and deadlines), or null: off, the default. */
+    var eveningAt: LocalTime?
+        get() = eveningAtState
+        set(v) {
+            eveningAtState = v
+            persistence?.setSetting("evening", v?.toString() ?: "off")
             onRemindersChanged()
         }
 
@@ -482,6 +492,7 @@ class AppStore(private val persistence: Persistence? = null) {
         Appearance.lowColour = get("lowColour") == "true"
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+        eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
     }
 
     /**
@@ -526,6 +537,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("lowColour", Appearance.lowColour.toString())
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")
+        put("evening", eveningAtState?.toString() ?: "off")
     }
 
     /**

@@ -168,6 +168,10 @@ scelto sull'orologio, 8:30 se non lo cambi):
 una notifica al giorno con le task di oggi (in ordine d'ora), quelle in ritardo e le scadenze di oggi e di domani.
 Arriva anche nei giorni vuoti, e lo dice ("Nothing planned for today"): acceso, arriva sempre.
 
+**Riepilogo serale** (spento di default; Profilo → *Reminders* → *Evening summary*, 21:00 se non lo cambi): quello che
+è ancora aperto oggi e in ritardo, le task di domani in ordine d'ora e le scadenze di domani. Anche lui arriva sempre
+("Nothing left for today"), ed è una notifica diversa da quella del mattino.
+
 **Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
 spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance** (tema e Low colour), interruttori per i quick toggles, **Labs**
 (Pallino Cloud simulato), e in fondo la versione installata ("0.14-beta (build N)").

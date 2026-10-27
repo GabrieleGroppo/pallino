@@ -19,7 +19,7 @@ import com.gabriele.taskapp.data.Brand
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.whenLabel
-import com.gabriele.taskapp.logic.morningSummary
+import com.gabriele.taskapp.logic.Summary
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -37,8 +37,8 @@ object Notifier {
         val channel = NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "A task's reminders, at the time you chose"
         }
-        val summary = NotificationChannel(CHANNEL_SUMMARY, "Morning summary", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Today's tasks, the overdue ones and the deadlines, once a day"
+        val summary = NotificationChannel(CHANNEL_SUMMARY, "Summaries", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "The morning and the evening summary of your tasks"
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(channel, summary))
     }
@@ -70,11 +70,10 @@ object Notifier {
         NotificationManagerCompat.from(context).notify(TAG_TASK, t.id, n)
     }
 
-    /** The morning summary, also on a day with nothing planned (it says so). */
+    /** A summary, morning or [evening]: it comes also on a day with nothing planned (it says so). */
     @SuppressLint("MissingPermission") // checked by canNotify
-    fun showSummary(context: Context, tasks: List<Task>) {
+    fun showSummary(context: Context, s: Summary, evening: Boolean) {
         if (!canNotify(context)) return
-        val s = morningSummary(tasks)
         val open = PendingIntent.getActivity(
             context, -1, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -88,7 +87,8 @@ object Notifier {
             .setAutoCancel(true)
             .setContentIntent(open)
             .build()
-        NotificationManagerCompat.from(context).notify(TAG_SUMMARY, 0, n)
+        // one each, so the evening one doesn't replace the morning one
+        NotificationManagerCompat.from(context).notify(TAG_SUMMARY, if (evening) 1 else 0, n)
     }
 
     fun cancel(context: Context, taskId: Int) = NotificationManagerCompat.from(context).cancel(TAG_TASK, taskId)

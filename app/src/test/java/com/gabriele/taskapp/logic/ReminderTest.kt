@@ -148,7 +148,31 @@ class ReminderTest {
         assertEquals("1 overdue · 1 deadline", s.text)
         assertEquals(listOf("5:30 PM · Call the dentist", "Buy bread", "Deadline tomorrow · Renew passport", "Overdue · Pay the bill"), s.lines)
         // with the summary on, today's and tomorrow's are among the alarms
-        val list = alarms(emptyList(), today, lead = 0, summaryAt = LocalTime.of(8, 30))
-        assertEquals(listOf(Alarm(null, today.atTime(8, 30)), Alarm(null, today.plusDays(1).atTime(8, 30))), list)
+        val list = alarms(emptyList(), today, lead = 0, morningAt = LocalTime.of(8, 30), eveningAt = LocalTime.of(21, 0))
+        assertEquals(
+            listOf(
+                Alarm(null, today.atTime(8, 30), AlarmKind.Morning), Alarm(null, today.atTime(21, 0), AlarmKind.Evening),
+                Alarm(null, today.plusDays(1).atTime(8, 30), AlarmKind.Morning), Alarm(null, today.plusDays(1).atTime(21, 0), AlarmKind.Evening),
+            ),
+            list,
+        )
+    }
+
+    @Test
+    fun theEveningSummary() {
+        assertEquals("Nothing left for today", eveningSummary(listOf(Task(1, 0, "Someday"))).title)
+        val s = eveningSummary(
+            listOf(
+                Task(1, 0, "Water the plants", day = 0),
+                Task(2, 0, "Dentist", day = 1, time = "9:00 AM"),
+                Task(3, 0, "Pay the bill", day = -2),
+                Task(4, 0, "Renew passport", day = 3, deadline = 1),
+                Task(5, 0, "Done today", day = 0, done = true),
+            ),
+        )
+        assertEquals("Still open today: 1 task", s.title)
+        assertEquals("1 task tomorrow · 1 overdue · 1 deadline tomorrow", s.text)
+        assertEquals(listOf("Today · Water the plants", "Tomorrow 9:00 AM · Dentist", "Deadline tomorrow · Renew passport", "Overdue · Pay the bill"), s.lines)
+        assertEquals("Tomorrow: 1 task", eveningSummary(listOf(Task(2, 0, "Dentist", day = 1))).title)
     }
 }

@@ -178,6 +178,9 @@ class PersistenceTest {
         val b = AppStore(db())
         assertEquals(10, b.reminderLead)
         assertEquals(java.time.LocalTime.of(8, 30), b.summaryAt)
+        assertNull(b.eveningAt) // off by default
+        b.eveningAt = java.time.LocalTime.of(21, 15)
+        assertEquals(java.time.LocalTime.of(21, 15), AppStore(db()).eveningAt)
         b.reminderLead = null
         assertNull(AppStore(db()).reminderLead) // off stays off
     }

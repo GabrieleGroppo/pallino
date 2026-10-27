@@ -150,21 +150,25 @@ fun reminderSuggestions(typed: String, hasDate: Boolean, now: LocalTime = LocalT
     return all.filter { (label, token) -> token.startsWith(typed, true) || label.split(' ').any { it.startsWith(typed, true) } }
 }
 
-/** Something to go off: a task's reminder, or the morning summary ([taskId] null). */
-data class Alarm(val taskId: Int?, val at: LocalDateTime)
+/** What an alarm is for. */
+enum class AlarmKind { Reminder, Morning, Evening }
+
+/** Something to go off: a task's reminder ([taskId]), or a summary. */
+data class Alarm(val taskId: Int?, val at: LocalDateTime, val kind: AlarmKind = AlarmKind.Reminder)
 
 /**
  * Every reminder of the open tasks, in time order: the ones set on each task, and for a task with a day and a time
  * the one [lead] minutes before it (null: none). To the minute; the same minute twice for a task counts once. With
- * [summaryAt], the morning summary of today and of tomorrow too, so one is always still to come.
+ * [morningAt] and [eveningAt], the summaries of today and of tomorrow too, so one of each is always still to come.
  */
-fun alarms(tasks: List<Task>, today: LocalDate, lead: Int?, summaryAt: LocalTime? = null): List<Alarm> {
+fun alarms(tasks: List<Task>, today: LocalDate, lead: Int?, morningAt: LocalTime? = null, eveningAt: LocalTime? = null): List<Alarm> {
     val reminders = tasks.filter { !it.done }.flatMap { t ->
         val atItsTime = if (lead != null && t.time.isNotEmpty()) listOf(Reminder.Before(lead)) else emptyList()
         (t.reminders + atItsTime).mapNotNull { reminderTime(it, t, today)?.truncatedTo(ChronoUnit.MINUTES) }.distinct().map { Alarm(t.id, it) }
     }
-    val summaries = summaryAt?.let { at -> listOf(Alarm(null, today.atTime(at)), Alarm(null, today.plusDays(1).atTime(at))) }.orEmpty()
-    return (reminders + summaries).sortedBy { it.at }
+    fun summaries(at: LocalTime?, kind: AlarmKind) =
+        at?.let { listOf(Alarm(null, today.atTime(it), kind), Alarm(null, today.plusDays(1).atTime(it), kind)) }.orEmpty()
+    return (reminders + summaries(morningAt, AlarmKind.Morning) + summaries(eveningAt, AlarmKind.Evening)).sortedBy { it.at }
 }
 
 /** The morning summary: a title, and a line per thing. */
@@ -190,6 +194,34 @@ fun morningSummary(tasks: List<Task>): Summary {
     ).joinToString(" · ").ifEmpty { today.joinToString(", ") { it.title } }
     val lines = today.map { t -> if (t.time.isEmpty()) t.title else "${t.time} · ${t.title}" } +
         deadlines.map { "Deadline " + (if (it.deadline == 0) "today" else "tomorrow") + " · " + it.title } +
+        overdue.map { "Overdue · " + it.title }
+    return Summary(title, text, if (lines.size > 7) lines.take(6) + "and ${lines.size - 6} more" else lines)
+}
+
+/**
+ * What the evening summary says: what is still open today and overdue, tomorrow's tasks (by time), and tomorrow's
+ * deadlines; on an evening with none of them, that it's all clear. Like the morning one, it always comes.
+ */
+fun eveningSummary(tasks: List<Task>): Summary {
+    val open = tasks.filter { !it.done }
+    val left = open.filter { it.day == 0 }
+    val overdue = open.filter { (it.day ?: 0) < 0 }
+    val tomorrow = open.filter { it.day == 1 }.sortedBy { timeOf(it.time) ?: LocalTime.MAX }
+    val deadlines = open.filter { it.deadline == 1 }
+    fun tasks(n: Int) = "$n " + if (n == 1) "task" else "tasks"
+    val title = when {
+        left.isNotEmpty() -> "Still open today: ${tasks(left.size)}"
+        tomorrow.isNotEmpty() -> "Tomorrow: ${tasks(tomorrow.size)}"
+        else -> "Nothing left for today"
+    }
+    val text = listOfNotNull(
+        tomorrow.size.takeIf { it > 0 && left.isNotEmpty() }?.let { "${tasks(it)} tomorrow" },
+        overdue.size.takeIf { it > 0 }?.let { "$it overdue" },
+        deadlines.size.takeIf { it > 0 }?.let { "$it " + (if (it == 1) "deadline" else "deadlines") + " tomorrow" },
+    ).joinToString(" · ").ifEmpty { if (tomorrow.isEmpty() && left.isEmpty()) "Nothing planned for tomorrow either." else tomorrow.joinToString(", ") { it.title } }
+    val lines = left.map { "Today · " + it.title } +
+        tomorrow.map { t -> "Tomorrow" + (if (t.time.isEmpty()) "" else " ${t.time}") + " · " + t.title } +
+        deadlines.map { "Deadline tomorrow · " + it.title } +
         overdue.map { "Overdue · " + it.title }
     return Summary(title, text, if (lines.size > 7) lines.take(6) + "and ${lines.size - 6} more" else lines)
 }

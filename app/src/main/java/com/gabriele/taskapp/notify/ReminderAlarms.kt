@@ -10,7 +10,10 @@ import android.os.Build
 import androidx.core.content.edit
 import com.gabriele.taskapp.PallinoApp
 import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.logic.AlarmKind
 import com.gabriele.taskapp.logic.alarms
+import com.gabriele.taskapp.logic.eveningSummary
+import com.gabriele.taskapp.logic.morningSummary
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -74,7 +77,7 @@ object ReminderAlarms {
     fun reschedule(context: Context, now: LocalDateTime = LocalDateTime.now()) {
         val store = store(context)
         val after = checkedUntil(context, now)
-        val next = alarms(store.tasks, store.today, store.reminderLead, store.summaryAt).firstOrNull { it.at.isAfter(after) }
+        val next = alarms(store.tasks, store.today, store.reminderLead, store.summaryAt, store.eveningAt).firstOrNull { it.at.isAfter(after) }
         val am = context.getSystemService(AlarmManager::class.java)
         if (next == null) {
             am.cancel(pending(context, 0))
@@ -101,11 +104,15 @@ object ReminderAlarms {
         store.keepDates(now.toLocalDate())
         val after = checkedUntil(context, now)
         val oldest = now.minus(KEPT_WHEN_MISSED)
-        alarms(store.tasks, store.today, store.reminderLead, store.summaryAt)
+        alarms(store.tasks, store.today, store.reminderLead, store.summaryAt, store.eveningAt)
             .filter { it.at.isAfter(after) && !it.at.isAfter(now) && !it.at.isBefore(oldest) }
-            .groupBy { it.taskId }
-            .forEach { (id, due) ->
-                if (id == null) Notifier.showSummary(context, store.tasks) else store.task(id)?.let { Notifier.showReminder(context, it, due.last().at) }
+            .groupBy { it.kind to it.taskId }
+            .forEach { (key, due) ->
+                when (key.first) {
+                    AlarmKind.Morning -> Notifier.showSummary(context, morningSummary(store.tasks), evening = false)
+                    AlarmKind.Evening -> Notifier.showSummary(context, eveningSummary(store.tasks), evening = true)
+                    AlarmKind.Reminder -> store.task(key.second)?.let { Notifier.showReminder(context, it, due.last().at) }
+                }
             }
         prefs(context).edit { putLong(CHECKED, now.millis()) }
         store.dropPastReminders(now)

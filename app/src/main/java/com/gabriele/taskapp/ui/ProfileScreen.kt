@@ -234,7 +234,14 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 listOf(null to "Off", 0 to "On time", 10 to "10 min", 30 to "30 min"),
                 store.reminderLead,
             ) { store.reminderLead = it }
-            SummaryCard(store.summaryAt) { store.summaryAt = it }
+            SummaryCard(
+                "Morning summary", "Once a day: today's tasks, the overdue ones, and the deadlines of today and tomorrow.",
+                store.summaryAt, LocalTime.of(8, 30),
+            ) { store.summaryAt = it }
+            SummaryCard(
+                "Evening summary", "Once a day: what's still open today, tomorrow's tasks, and tomorrow's deadlines.",
+                store.eveningAt, LocalTime.of(21, 0),
+            ) { store.eveningAt = it }
             if (!exactOn && Build.VERSION.SDK_INT >= 31) {
                 ActionRow(AppIcons.Clock, "Allow exact time", "Without it Android may show a reminder up to 10 minutes late") {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri()))
@@ -490,10 +497,10 @@ private fun <T> OptionsCard(title: String, sub: String, options: List<Pair<T, St
     }
 }
 
-/** The morning summary: a switch, and when it's on, its time, picked on the clock. */
+/** A summary: a switch, and when it's on, its time, picked on the clock ([default] when switched on). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SummaryCard(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
+private fun SummaryCard(title: String, sub: String, at: LocalTime?, default: LocalTime, onChange: (LocalTime?) -> Unit) {
     val context = LocalContext.current
     var picking by remember { mutableStateOf(false) }
     Column(
@@ -505,14 +512,14 @@ private fun SummaryCard(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .toggleable(value = at != null, role = Role.Switch) { on -> onChange(if (on) LocalTime.of(8, 30) else null) }
+                .toggleable(value = at != null, role = Role.Switch) { on -> onChange(if (on) default else null) }
                 .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Morning summary", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text("Once a day: today's tasks, the overdue ones, and the deadlines of today and tomorrow.", color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                Text(title, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(sub, color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
             }
             Switch(
                 checked = at != null,
@@ -529,7 +536,7 @@ private fun SummaryCard(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
                 endPad = 14.dp,
                 modifier = Modifier
                     .padding(start = 14.dp, bottom = 14.dp)
-                    .semantics { contentDescription = "Summary at ${timeLabel(at)}. Change the time" },
+                    .semantics { contentDescription = "$title at ${timeLabel(at)}. Change the time" },
             ) {
                 Icon(AppIcons.Clock, null, tint = Ink.Text, modifier = Modifier.size(18.dp))
                 Text(timeLabel(at), color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)

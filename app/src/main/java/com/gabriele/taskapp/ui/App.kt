@@ -166,7 +166,7 @@ fun TaskApp(openTask: Int? = null, onTaskOpened: () -> Unit = {}) {
         if (granted) maybeOfferExact() else toaster.show("Reminders are off: you can allow notifications in Profile")
     }
     val needsNotifications = store.hasUser &&
-        alarms(store.tasks, store.today, store.reminderLead, store.summaryAt).any { it.at.isAfter(LocalDateTime.now()) }
+        alarms(store.tasks, store.today, store.reminderLead, store.summaryAt, store.eveningAt).any { it.at.isAfter(LocalDateTime.now()) }
     LaunchedEffect(needsNotifications) {
         if (!needsNotifications) return@LaunchedEffect
         if (Build.VERSION.SDK_INT >= 33 && !Notifier.canNotify(context) && !ReminderAlarms.askedForPermission(context)) {
