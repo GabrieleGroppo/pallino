@@ -98,6 +98,16 @@ data class Project(val id: String, val space: Int, val name: String)
 /** Light, dark, or whatever the phone uses. */
 enum class ThemeMode { System, Light, Dark }
 
+/** What swiping a task in the list does, chosen for each direction in Profile. */
+enum class SwipeAction(val label: String) {
+    Off("Off"),
+    Complete("Complete"),
+    Snooze("Snooze a day"),
+    RemindLater("Remind in 1 h"),
+    Day("Pick a day"),
+    Deadline("Deadline"),
+}
+
 /**
  * How the app looks. [Ink] and the spaces' tones read it, so every screen follows a change at once.
  * [theme] is the user's choice (saved by [AppStore.theme]); [systemDark] comes from the phone (MainActivity).
@@ -293,6 +303,8 @@ class AppStore(private val persistence: Persistence? = null) {
     private var reminderLeadState by mutableStateOf<Int?>(0)
     private var summaryAtState by mutableStateOf<LocalTime?>(null)
     private var eveningAtState by mutableStateOf<LocalTime?>(null)
+    private var swipeRightState by mutableStateOf(SwipeAction.Complete)
+    private var swipeLeftState by mutableStateOf(SwipeAction.Snooze)
 
     /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
     var space: Int
@@ -395,6 +407,22 @@ class AppStore(private val persistence: Persistence? = null) {
             onRemindersChanged()
         }
 
+    /** What swiping a task to the right does (Complete, by default). */
+    var swipeRight: SwipeAction
+        get() = swipeRightState
+        set(v) {
+            swipeRightState = v
+            persistence?.setSetting("swipeRight", v.name)
+        }
+
+    /** What swiping a task to the left does (Snooze a day, by default). */
+    var swipeLeft: SwipeAction
+        get() = swipeLeftState
+        set(v) {
+            swipeLeftState = v
+            persistence?.setSetting("swipeLeft", v.name)
+        }
+
     /** Light, dark or as the phone (the default). [Appearance] holds it, so every screen follows. */
     var theme: ThemeMode
         get() = Appearance.theme
@@ -493,6 +521,8 @@ class AppStore(private val persistence: Persistence? = null) {
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+        swipeRightState = SwipeAction.entries.firstOrNull { it.name == get("swipeRight") } ?: SwipeAction.Complete
+        swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
     }
 
     /**
@@ -538,6 +568,8 @@ class AppStore(private val persistence: Persistence? = null) {
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")
         put("evening", eveningAtState?.toString() ?: "off")
+        put("swipeRight", swipeRightState.name)
+        put("swipeLeft", swipeLeftState.name)
     }
 
     /**

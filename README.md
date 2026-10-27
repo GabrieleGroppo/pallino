@@ -99,6 +99,12 @@ Tasks: Finalize charity dinner menu
 - [ ] Choose the ==vegetarian== main
 ```
 
+**Swipe sulle task** (nella lista Tasks): verso destra e verso sinistra fanno un'azione che si sceglie nel Profilo →
+*Swipe on a task*: *Complete* (default a destra), *Snooze a day* (default a sinistra: il giorno dopo il suo, o domani se
+era in ritardo o senza data), *Remind in 1 h*, *Pick a day* e *Deadline* (aprono il calendario), oppure *Off*. Oltre un
+terzo della larghezza lo sfondo si colora: lasciando lì l'azione parte e la riga torna al suo posto. Con TalkBack le
+due azioni sono nel menu delle azioni della riga.
+
 **Notes**: griglia delle note per spazio, fissate in cima. Una linea sotto il titolo lo separa dal Markdown (su Add,
 nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare.

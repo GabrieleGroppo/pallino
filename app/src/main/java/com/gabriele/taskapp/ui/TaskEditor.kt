@@ -245,25 +245,12 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
     when (picker) {
         "day", "deadline" -> {
             // the picker opens on the date already set (today when there is none)
-            val start = (if (picker == "day") day else (deadline ?: day)) ?: 0
-            val state = rememberDatePickerState(
-                initialSelectedDateMillis = LocalDate.now().plusDays(start.toLong()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            val isDay = picker == "day"
+            DayPickerDialog(
+                initial = if (isDay) day else (deadline ?: day),
+                onPick = { if (isDay) day = it else deadline = it },
+                onDismiss = { picker = null },
             )
-            DatePickerDialog(
-                onDismissRequest = { picker = null },
-                confirmButton = {
-                    TextButton(onClick = {
-                        state.selectedDateMillis?.let { ms ->
-                            val offset = (Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay() - LocalDate.now().toEpochDay()).toInt()
-                            if (picker == "day") day = offset else deadline = offset
-                        }
-                        picker = null
-                    }) { Text("Set") }
-                },
-                dismissButton = { TextButton(onClick = { picker = null }) { Text("Cancel") } },
-            ) {
-                DatePicker(state = state)
-            }
         }
         "remindDay" -> {
             val state = rememberDatePickerState(

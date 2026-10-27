@@ -282,6 +282,7 @@ fun TaskApp(open: Open? = null, onOpened: () -> Unit = {}) {
                 )
                 Screen.Tasks -> TasksScreen(
                     store = store,
+                    toaster = toaster,
                     onNav = ::nav,
                     onOpenTask = { openTaskFrom(Screen.Tasks, it) },
                     noteFilter = tasksNoteFilter,

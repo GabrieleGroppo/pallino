@@ -10,6 +10,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,6 +73,7 @@ import com.gabriele.taskapp.notify.ReminderAlarms
 import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Backup
 import com.gabriele.taskapp.data.Ink
+import com.gabriele.taskapp.data.SwipeAction
 import com.gabriele.taskapp.data.ThemeMode
 import com.gabriele.taskapp.data.Place
 import com.gabriele.taskapp.data.Spaces
@@ -247,6 +250,12 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                     context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri()))
                 }
             }
+
+            Spacer(Modifier.height(8.dp))
+            Section("Swipe on a task")
+            val swipeOptions = SwipeAction.entries.map { it to it.label }
+            OptionsCard("Swipe right", "In the task list, from left to right.", swipeOptions, store.swipeRight, wrap = true) { store.swipeRight = it }
+            OptionsCard("Swipe left", "From right to left. Pick a day and Deadline open the calendar.", swipeOptions, store.swipeLeft, wrap = true) { store.swipeLeft = it }
 
             Spacer(Modifier.height(8.dp))
             Section("Appearance")
@@ -463,9 +472,10 @@ private fun FormatChoice(title: String, sub: String, onClick: () -> Unit) {
     }
 }
 
-/** A setting with a few options side by side, the chosen one filled. */
+/** A setting with a few options side by side, the chosen one filled; with [wrap], as many as there are, on more lines. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> OptionsCard(title: String, sub: String, options: List<Pair<T, String>>, current: T, onPick: (T) -> Unit) {
+private fun <T> OptionsCard(title: String, sub: String, options: List<Pair<T, String>>, current: T, wrap: Boolean = false, onPick: (T) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -477,6 +487,29 @@ private fun <T> OptionsCard(title: String, sub: String, options: List<Pair<T, St
         Column {
             Text(title, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text(sub, color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        if (wrap) {
+            FlowRow(
+                Modifier.fillMaxWidth().selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                options.forEach { (value, label) ->
+                    val on = current == value
+                    Box(
+                        Modifier
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (on) Ink.Accent else Ink.Surface)
+                            .selectable(selected = on, role = Role.RadioButton) { onPick(value) }
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(label, color = if (on) Ink.OnAccent else Ink.Text, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                    }
+                }
+            }
+            return@Column
         }
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { (value, label) ->

@@ -63,15 +63,19 @@ import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.People
 import com.gabriele.taskapp.data.Space
 import com.gabriele.taskapp.data.Spaces
+import com.gabriele.taskapp.data.SwipeAction
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.dayLabel
 import com.gabriele.taskapp.logic.prioMarks
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TasksScreen(
     store: AppStore,
+    toaster: Toaster,
     onNav: (NavTab) -> Unit,
     onOpenTask: (Int) -> Unit = {},
     /** Show only the tasks attached to this note (from the note's "tasks" button). */
@@ -110,6 +114,25 @@ fun TasksScreen(
     }
     fun toggle(t: Task) {
         if (!t.done && store.descendants(t.id).any { !it.done }) confirmComplete = t else store.toggleTask(t.id)
+    }
+
+    // a swipe on a task (Profile → Swipe on a task); a day or a deadline is picked on the calendar first
+    var picking by remember { mutableStateOf<Pair<Task, SwipeAction>?>(null) }
+    fun swiped(t: Task, a: SwipeAction) {
+        when (a) {
+            SwipeAction.Off -> Unit
+            SwipeAction.Complete -> toggle(t)
+            SwipeAction.Snooze -> {
+                store.moveToTomorrow(t.id)
+                toaster.show("“${t.title}”: " + dayLabel(store.task(t.id)?.day).lowercase())
+            }
+            SwipeAction.RemindLater -> {
+                val at = LocalDateTime.now().plusHours(1).truncatedTo(ChronoUnit.MINUTES)
+                store.remindAgain(t.id, at)
+                toaster.show("Reminder at %d:%02d".format(at.hour, at.minute))
+            }
+            SwipeAction.Day, SwipeAction.Deadline -> picking = t to a
+        }
     }
     val filtersOn = prio != 0 || mine || hideDone
 
@@ -218,18 +241,20 @@ fun TasksScreen(
                         val (subDone, subTotal) = store.progress(t.id)
                         // a subtask under its parent only says where it is when that differs from the parent
                         val parent = if (level > 0) store.task(t.parentId) else null
-                        TaskRow(
-                            t,
-                            showSpace = scope < 0 && parent?.space != t.space,
-                            project = if (projectFilter == null && (parent == null || parent.projectId != t.projectId)) store.project(t.projectId)?.name else null,
-                            level = level,
-                            parentTitle = if (level == 0) store.task(t.parentId)?.title else null,
-                            showDay = level > 0 && t.day != day && t.day != null,
-                            progress = if (subTotal > 0) subDone to subTotal else null,
-                            expanded = t.id !in collapsed,
-                            onExpand = { collapsed = if (t.id in collapsed) collapsed - t.id else collapsed + t.id },
-                            onOpen = { onOpenTask(t.id) },
-                        ) { toggle(t) }
+                        SwipeRow(store.swipeRight, store.swipeLeft, Spaces[t.space].main, onSwipe = { swiped(t, it) }) {
+                            TaskRow(
+                                t,
+                                showSpace = scope < 0 && parent?.space != t.space,
+                                project = if (projectFilter == null && (parent == null || parent.projectId != t.projectId)) store.project(t.projectId)?.name else null,
+                                level = level,
+                                parentTitle = if (level == 0) store.task(t.parentId)?.title else null,
+                                showDay = level > 0 && t.day != day && t.day != null,
+                                progress = if (subTotal > 0) subDone to subTotal else null,
+                                expanded = t.id !in collapsed,
+                                onExpand = { collapsed = if (t.id in collapsed) collapsed - t.id else collapsed + t.id },
+                                onOpen = { onOpenTask(t.id) },
+                            ) { toggle(t) }
+                        }
                     }
                 }
             }
@@ -324,6 +349,18 @@ fun TasksScreen(
     }
 
     BackHandler(enabled = sheet) { sheet = false }
+
+    picking?.let { (t, a) ->
+        val isDay = a == SwipeAction.Day
+        DayPickerDialog(
+            initial = if (isDay) t.day else (t.deadline ?: t.day),
+            onPick = { offset ->
+                store.task(t.id)?.let { now -> store.updateTask(if (isDay) now.copy(day = offset) else now.copy(deadline = offset)) }
+                toaster.show((if (isDay) "“${t.title}”: " + dayLabel(offset).lowercase() else "Deadline " + dateLabel(offset)))
+            },
+            onDismiss = { picking = null },
+        )
+    }
 
     confirmComplete?.let { t ->
         CompleteParentDialog(
