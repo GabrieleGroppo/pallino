@@ -21,6 +21,8 @@ nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa 
 - Scrivendo `&` la barra sopra la tastiera suggerisce i progetti dello spazio (o "New …"); un `&nome`
   che non esiste ancora crea il progetto al salvataggio. Vale anche nelle note.
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
+- **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, titolo e testo della
+  nota, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
 - Task / Note si sceglie con i pulsanti in alto (niente più doppio tap).
 - Swipe verticale per cambiare spazio, oppure tap o trascinamento sui pallini a destra, con una
   vibrazione a ogni cambio.

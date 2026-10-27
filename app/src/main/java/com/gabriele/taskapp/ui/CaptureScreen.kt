@@ -383,6 +383,31 @@ fun CaptureScreen(
         toaster.show((if (isNote) "Note saved to " else "Task added to ") + cur.name)
     }
 
+    /**
+     * Clear: everything written on Add goes (the task, the note's title and text, the project picked for it), to
+     * start over without holding Backspace; Undo on the toast puts it back. The mode and the space stay.
+     */
+    fun clearAll() {
+        val text = state.text
+        val title = state.title
+        val body = state.body
+        val project = state.projectId
+        val preview = state.preview
+        state.text = TextFieldValue("")
+        state.title = TextFieldValue("")
+        state.body = TextFieldValue("")
+        state.projectId = null
+        state.preview = false
+        toaster.show("Cleared", "Undo") {
+            state.text = text
+            state.title = title
+            state.body = body
+            state.projectId = project
+            state.preview = preview
+            toaster.show("Put back")
+        }
+    }
+
     fun togglePreview() {
         clearFocus()
         state.preview = !state.preview
@@ -734,6 +759,14 @@ fun CaptureScreen(
                                             Text(c, color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                         }
                                     }
+                                }
+                            }
+                            // start over: one tap empties what is written, with Undo on the toast
+                            if (hasText && !listening && !state.transcribing && !meeting) {
+                                Pill(onClick = { clearAll() }, background = h.fill, startPad = 12.dp, endPad = 16.dp,
+                                    modifier = Modifier.semantics { contentDescription = "Clear what is written" }) {
+                                    Icon(AppIcons.Trash, null, tint = h.fg, modifier = Modifier.size(20.dp))
+                                    Text("Clear", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                             if (locked) {
