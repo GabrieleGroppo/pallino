@@ -34,15 +34,25 @@ private val underlineRe = Regex(UNDERLINE)
 /** Version 0.5 linked to-dos with a "^12" at the end of the line; this takes those markers out. */
 fun stripLinkMarkers(body: String): String = body.split('\n').joinToString("\n") { it.replace(Regex("\\s*\\^\\d+\\s*$"), "") }
 
+/** A task "Extract tasks" proposes; [parent] is the index of the proposal it goes under, as a subtask. */
+data class Proposed(val task: Task, val parent: Int? = null)
+
 /**
- * Tasks the note suggests, for "Extract tasks": every open to-do, plus list items and lines that mention
- * a date or a priority ("Call Luca tomorrow", "- book the room !!"). Runs on the phone with the task
- * language; the remote AI can do a smarter job later behind the same button.
+ * Tasks the note suggests, for "Extract tasks": every open to-do, plus list items and lines that mention a date or a
+ * priority ("Call Luca tomorrow", "- book the room !!"); in a list, every open item. An item under another one becomes
+ * its subtask, when that one is proposed too. Runs on the phone with the task language; the remote AI can do a
+ * smarter job later behind the same button.
  */
-fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList()): List<Task> {
-    val known = existing.filter { it.noteId == note.id }.map { it.title.lowercase() }.toSet()
-    return note.body.split('\n').mapNotNull { line ->
+fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList()): List<Proposed> {
+    val known = existing.filter { it.noteId == note.id }.map { it.title.lowercase() }.toMutableSet()
+    val out = mutableListOf<Proposed>()
+    // the last top item proposed, for the items under it
+    var parent: Int? = null
+    note.body.split('\n').forEach { line ->
+        if (line.isBlank()) return@forEach
         val todo = todoRe.matchEntire(line)
+        val item = todo != null || bulletRe.matches(line) || numberedRe.matches(line)
+        val sub = item && levelOf(line) == 1
         val text = when {
             todo != null -> if (todo.groupValues[1] == " ") todo.groupValues[2] else null
             headingRe.matches(line) -> null
@@ -51,11 +61,18 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
                     ?: numberedRe.matchEntire(line)?.groupValues?.get(2)
                     ?: line
                 val p = TaskParse(content, places)
-                if (p.dateSet || p.prio != null || p.deadlineWord != null) content else null
+                if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineWord != null) content else null
             }
         }
-        text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places).toTask(note.space).copy(noteId = note.id) }
-    }.filter { it.title.lowercase() !in known }.distinctBy { it.title.lowercase() }
+        val task = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places).toTask(note.space).copy(noteId = note.id) }
+        if (task == null || !known.add(task.title.lowercase())) {
+            if (!sub) parent = null
+            return@forEach
+        }
+        out += Proposed(task, if (sub) parent else null)
+        if (!sub) parent = out.lastIndex
+    }
+    return out
 }
 
 private val todoRe = Regex("^\\s*[-*] \\[( |x|X)]\\s?(.*)$")

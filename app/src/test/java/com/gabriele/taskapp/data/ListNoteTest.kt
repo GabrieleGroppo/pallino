@@ -1,6 +1,8 @@
 package com.gabriele.taskapp.data
 
+import com.gabriele.taskapp.logic.extractTasks
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ListNoteTest {
@@ -21,5 +23,28 @@ class ListNoteTest {
         val note = s.addNote(Note("", 0, "Dinner", "- [ ] risotto\n- [ ] dessert"))
         s.toggleTodo(note.id, 0)
         assertEquals("- [x] risotto\n- [ ] dessert", s.note(note.id)!!.body)
+    }
+
+    @Test
+    fun extractingAListMakesSubtasksOfItsSubItems() {
+        val s = AppStore()
+        val list = s.addNote(
+            Note("", 0, "Trip", "- [ ] Book the hotel\n  - [ ] Ask for a late check-in\n- [x] Passport\n  - [ ] Photos\n- [ ] Pack", type = NoteType.List),
+        )
+        val proposed = extractTasks(list, s.tasks)
+        assertEquals(listOf("Book the hotel", "Ask for a late check-in", "Photos", "Pack"), proposed.map { it.task.title })
+        // under a proposed item: its subtask; under a ticked one (not proposed): a task of its own
+        assertEquals(listOf(null, 0, null, null), proposed.map { it.parent })
+        val made = s.addProposed(proposed, proposed.indices.toList(), null)
+        val hotel = made.first { it.title == "Book the hotel" }
+        assertEquals(hotel.id, s.tasks.first { it.title == "Ask for a late check-in" }.parentId)
+        assertNull(s.tasks.first { it.title == "Photos" }.parentId)
+        assertEquals(4, s.tasksForNote(list.id).size)
+        // the parent left out: the sub-item becomes a task of its own
+        val other = s.addNote(Note("", 0, "Party", "- Cake\n  - Candles", type = NoteType.List))
+        val p = extractTasks(other, s.tasks)
+        assertEquals(listOf("Cake", "Candles"), p.map { it.task.title })
+        s.addProposed(p, listOf(1), null)
+        assertNull(s.tasks.first { it.title == "Candles" }.parentId)
     }
 }

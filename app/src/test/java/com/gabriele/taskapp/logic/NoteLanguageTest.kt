@@ -189,6 +189,14 @@ class ExportTest {
     }
 
     @Test
+    fun aToDoUnderAnotherInATextNoteIsProposedAsItsSubtask() {
+        val note = com.gabriele.taskapp.data.Note("n-5", 0, "Move", "Boxes\n- [ ] Buy boxes\n  - [ ] Tape too\nJust a thought")
+        val p = extractTasks(note, emptyList())
+        assertEquals(listOf("Buy boxes", "Tape too"), p.map { it.task.title })
+        assertEquals(listOf(null, 0), p.map { it.parent })
+    }
+
+    @Test
     fun oldLinkMarkersAreRemoved() {
         assertEquals("- [ ] Call ^ them\n- [x] Done", stripLinkMarkers("- [ ] Call ^ them ^12\n- [x] Done ^3"))
     }

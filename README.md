@@ -66,7 +66,8 @@ del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventa
 **Note ↔ task** (collegamento a senso unico): ogni nota ha un UUID e una task può appartenere a una
 nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
 Dalla nota: **Extract tasks** propone le task dalle to-do aperte e dalle righe con una data o una
-priorità ("call Luca tomorrow !!!"), da scegliere prima di crearle; il pulsante **N tasks** apre Tasks
+priorità ("call Luca tomorrow !!!"), e da una lista tutti gli elementi aperti, da scegliere prima di crearle; un
+elemento rientrato sotto un altro diventa la sua **subtask** (se anche quello viene creato, altrimenti una task a sé); il pulsante **N tasks** apre Tasks
 filtrata su quella nota. Le to-do della nota restano testo: non si sincronizzano con le task.
 
 **Note simili e unione**: nella pagina della nota, *Similar notes* elenca le note dello stesso spazio

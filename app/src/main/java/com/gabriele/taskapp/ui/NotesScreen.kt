@@ -73,6 +73,7 @@ import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.dayLabel
 import com.gabriele.taskapp.logic.extractTasks
+import com.gabriele.taskapp.logic.Proposed
 import com.gabriele.taskapp.logic.mergeNotes
 import com.gabriele.taskapp.logic.similarNotes
 import com.gabriele.taskapp.logic.continueLists
@@ -229,7 +230,7 @@ fun NoteDetailScreen(
     var exportMenu by remember { mutableStateOf(false) }
     var projectMenu by remember { mutableStateOf(false) }
     // tasks proposed by "Extract tasks", while the sheet is open
-    var candidates by remember { mutableStateOf<List<Task>?>(null) }
+    var candidates by remember { mutableStateOf<List<Proposed>?>(null) }
     val linkedCount = store.tasks.count { it.noteId == noteId }
     // the note to merge with, while the merge sheet is open
     var merging by remember { mutableStateOf<Note?>(null) }
@@ -580,8 +581,7 @@ fun NoteDetailScreen(
                 candidates = list,
                 onDismiss = { candidates = null },
                 onCreate = { picked ->
-                    // tasks made from a note go in the note's project too
-                    picked.forEach { store.addTask(it.copy(projectId = note.projectId)) }
+                    store.addProposed(list, picked, note.projectId)
                     candidates = null
                     toaster.show("${picked.size} " + (if (picked.size == 1) "task" else "tasks") + " attached to this note")
                 },
@@ -671,7 +671,7 @@ private fun MergeSheet(current: Note, other: Note, onDismiss: () -> Unit, onMerg
 
 /** The tasks "Extract tasks" found, to pick before creating them. */
 @Composable
-private fun ExtractSheet(note: Note, candidates: List<Task>, onDismiss: () -> Unit, onCreate: (List<Task>) -> Unit) {
+private fun ExtractSheet(note: Note, candidates: List<Proposed>, onDismiss: () -> Unit, onCreate: (picked: List<Int>) -> Unit) {
     val c = Spaces[note.space]
     var skipped by remember(candidates) { mutableStateOf(setOf<Int>()) }
     BackHandler(onBack = onDismiss)
@@ -695,7 +695,8 @@ private fun ExtractSheet(note: Note, candidates: List<Task>, onDismiss: () -> Un
             Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
             Text("Tasks from this note", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
             Text(
-                "Open to-dos and lines with a date or a priority. Found on this phone; they’re attached to “${note.title}”.",
+                (if (note.type == NoteType.List) "The open items; one under another becomes its subtask." else "Open to-dos and lines with a date or a priority; one under another becomes its subtask.") +
+                    " Found on this phone; they’re attached to “${note.title}”.",
                 color = Ink.Muted, fontSize = 14.sp, lineHeight = 19.sp,
             )
             if (candidates.isEmpty()) {
@@ -705,10 +706,13 @@ private fun ExtractSheet(note: Note, candidates: List<Task>, onDismiss: () -> Un
                 )
             }
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                candidates.forEachIndexed { i, t ->
+                candidates.forEachIndexed { i, p ->
+                    val t = p.task
                     val on = i !in skipped
                     Row(
                         Modifier
+                            // a subtask, under its task
+                            .padding(start = if (p.parent != null) 28.dp else 0.dp)
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (on) c.bg else Ink.Chip)
@@ -732,7 +736,7 @@ private fun ExtractSheet(note: Note, candidates: List<Task>, onDismiss: () -> Un
                                 t.deadline?.let { "by " + dateLabel(it) },
                                 if (t.prio < 4) prioMarks(t.prio) else null,
                             )
-                            Text(meta.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
+                            if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
                         }
                     }
                 }
@@ -746,7 +750,7 @@ private fun ExtractSheet(note: Note, candidates: List<Task>, onDismiss: () -> Un
                 }
                 if (n > 0) {
                     Pill(
-                        onClick = { onCreate(candidates.filterIndexed { i, _ -> i !in skipped }) },
+                        onClick = { onCreate(candidates.indices.filter { it !in skipped }) },
                         background = c.main, height = 52.dp, modifier = Modifier.weight(1.4f),
                     ) {
                         Spacer(Modifier.weight(1f))

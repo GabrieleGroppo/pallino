@@ -83,7 +83,7 @@ class PersistenceTest {
     fun tasksPointToNotesOneWay() {
         val s = demoStore(db())
         val n = s.addNote(Note("", 2, "Dinner", "- [ ] Call the caterer tomorrow !!!\n- [x] Book the room\nAsk Luca about the projector by friday\nJust a thought"))
-        val extracted = extractTasks(n, s.tasks)
+        val extracted = extractTasks(n, s.tasks).map { it.task }
         assertEquals(listOf("Call the caterer", "Ask Luca about the projector"), extracted.map { it.title })
         assertTrue(extracted.all { it.noteId == n.id && it.space == 2 })
         assertEquals(1, extracted[0].day)

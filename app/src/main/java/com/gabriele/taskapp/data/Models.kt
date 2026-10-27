@@ -17,6 +17,7 @@ import com.gabriele.taskapp.logic.spaceGuide
 import com.gabriele.taskapp.logic.stripTags
 import com.gabriele.taskapp.logic.toggleTodoLine
 import com.gabriele.taskapp.logic.sinkDone
+import com.gabriele.taskapp.logic.Proposed
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -1145,6 +1146,20 @@ class AppStore(private val persistence: Persistence? = null) {
      * Adds [sub] under [parentId], which must be a top-level task. It inherits the parent's tags (on top of
      * its own); space and project start as the parent's, and can be changed later.
      */
+    /**
+     * Creates the tasks "Extract tasks" proposed ([proposed]) that were [picked] (their indices), in the note's
+     * project: one under another becomes its subtask when that one is created too, otherwise a task of its own.
+     */
+    fun addProposed(proposed: List<Proposed>, picked: List<Int>, projectId: String?): List<Task> {
+        val made = mutableMapOf<Int, Task>()
+        picked.sorted().forEach { i ->
+            val p = proposed.getOrNull(i) ?: return@forEach
+            val t = p.task.copy(projectId = projectId)
+            made[i] = p.parent?.let(made::get)?.let { addSubtask(it.id, t) } ?: addTask(t)
+        }
+        return made.values.toList()
+    }
+
     fun addSubtask(parentId: Int, sub: Task): Task? {
         val parent = task(parentId) ?: return null
         if (parent.parentId != null) return null
