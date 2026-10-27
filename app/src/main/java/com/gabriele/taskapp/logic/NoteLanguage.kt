@@ -3,6 +3,7 @@ package com.gabriele.taskapp.logic
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gabriele.taskapp.data.Note
+import com.gabriele.taskapp.data.NoteType
 import com.gabriele.taskapp.data.Task
 
 /**
@@ -12,8 +13,8 @@ import com.gabriele.taskapp.data.Task
  */
 enum class BlockKind { H1, H2, Todo, Bullet, Numbered, Quote, Paragraph }
 
-/** [marker] is the number for a numbered item ("3."). */
-data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false, val marker: String = "")
+/** [marker] is the number for a numbered item ("3."); [level] is 1 for a list item indented under the one above. */
+data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false, val marker: String = "", val level: Int = 0)
 
 /** Plain text of a line for a task title: no Markdown marks. */
 fun plainText(s: String) = s.replace("**", "").replace("==", "")
@@ -63,17 +64,23 @@ private val bulletRe = Regex("^\\s*[-*]\\s+(.*)$")
 private val numberedRe = Regex("^\\s*(\\d+)\\.\\s+(.*)$")
 private val quoteRe = Regex("^>\\s?(.*)$")
 
+/** One level of nesting: a list item with two spaces (or a tab) before it is under the item above. */
+private fun levelOf(line: String): Int {
+    val indent = line.takeWhile { it == ' ' || it == '\t' }
+    return if ('\t' in indent || indent.length >= 2) 1 else 0
+}
+
 fun parseBlocks(body: String): List<Block> = body.split('\n').mapIndexedNotNull { i, l ->
     if (l.isBlank()) return@mapIndexedNotNull null
     headingRe.matchEntire(l)?.let {
         return@mapIndexedNotNull Block(if (it.groupValues[1].length == 1) BlockKind.H1 else BlockKind.H2, it.groupValues[2], i)
     }
     todoRe.matchEntire(l)?.let {
-        return@mapIndexedNotNull Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x")
+        return@mapIndexedNotNull Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x", level = levelOf(l))
     }
-    bulletRe.matchEntire(l)?.let { return@mapIndexedNotNull Block(BlockKind.Bullet, it.groupValues[1], i) }
+    bulletRe.matchEntire(l)?.let { return@mapIndexedNotNull Block(BlockKind.Bullet, it.groupValues[1], i, level = levelOf(l)) }
     numberedRe.matchEntire(l)?.let {
-        return@mapIndexedNotNull Block(BlockKind.Numbered, it.groupValues[2], i, marker = it.groupValues[1] + ".")
+        return@mapIndexedNotNull Block(BlockKind.Numbered, it.groupValues[2], i, marker = it.groupValues[1] + ".", level = levelOf(l))
     }
     quoteRe.matchEntire(l)?.let { return@mapIndexedNotNull Block(BlockKind.Quote, it.groupValues[1], i) }
     Block(BlockKind.Paragraph, l, i)
@@ -92,20 +99,36 @@ private val projectRe = Regex(TaskParse.PROJECT_RE)
 /** The first &project written in a note ("&thesis"), as typed. */
 fun noteProjectToken(text: String): String? = projectRe.find(text)?.groupValues?.get(1)
 
+/** Spaces left by a word taken out of [line] collapse, but not the indent of a list item. */
+private fun tidy(line: String): String {
+    val indent = line.takeWhile { it == ' ' || it == '\t' }
+    return indent + line.drop(indent.length).replace(Regex("[ \\t]{2,}"), " ").trimEnd()
+}
+
 /** The text with its &project words taken out, once the note has moved into the project. */
 fun stripProjects(text: String): String = text.split('\n')
-    .joinToString("\n") { projectRe.replace(it, "").replace(Regex("[ \\t]{2,}"), " ").trimEnd() }
+    .joinToString("\n") { tidy(projectRe.replace(it, "")) }
     .trim()
 
 /** A line made only of tags, which cards show as chips instead of text. */
 fun isTagLine(line: String) = tagOnlyLineRe.matches(line)
 
-/** The text with its #tags taken out (lines that were only tags disappear), for moving tags under the note. */
+/**
+ * The text with its #tags taken out, for moving tags under the note: lines that were only tags disappear, and so do
+ * list items that were only tags.
+ */
 fun stripTags(text: String): String = text.split('\n')
     .filterNot { isTagLine(it) }
-    .joinToString("\n") { tagRe.replace(it, "").replace(Regex("[ \\t]{2,}"), " ").trimEnd() }
+    .mapNotNull { l ->
+        val s = tidy(tagRe.replace(l, ""))
+        s.takeUnless { it != l.trimEnd() && emptyItemRe.matches(it) }
+    }
+    .joinToString("\n")
     .replace(Regex("\n{3,}"), "\n\n")
     .trim()
+
+/** A list item with nothing in it: "- ", "- [ ]". */
+private val emptyItemRe = Regex("^\\s*[-*]( \\[[ xX]])?\\s*$")
 
 /** What the note uses, for the feedback chips. */
 class NoteStats(body: String) {
@@ -207,5 +230,37 @@ fun shortTitle(s: String): String {
 }
 
 /** Turns what was written in the note fields into a note; the store gives it an id and moves its tags. */
-fun buildNote(space: Int, title: String, body: String): Note =
-    Note("", space, title.trim().ifEmpty { noteTitleFrom(body) }, body.trimEnd())
+fun buildNote(space: Int, title: String, body: String, type: NoteType = NoteType.Note): Note =
+    Note("", space, title.trim().ifEmpty { autoTitle(type, body) }, body.trimEnd(), type = type)
+
+/** The title a note takes when none is written: a list's items, or the first line of a text. */
+fun autoTitle(type: NoteType, body: String): String = if (type == NoteType.List) listTitleFrom(body) else noteTitleFrom(body)
+
+// ---------- lists: a note of type List, written one item per row ----------
+
+/** A list's items are all ticks ("- [ ] milk") or all dots ("- milk"). */
+enum class ListStyle { Checks, Bullets }
+
+/** One item of a list: its text, whether it is ticked (ticks only), and its [level] (1: under the item above). */
+data class ListItem(val text: String, val done: Boolean = false, val level: Int = 0)
+
+/** A list's style, read from its text: ticks if any item has one, and for an empty list. */
+fun listStyle(body: String): ListStyle =
+    if (body.isBlank() || body.split('\n').any { todoRe.matches(it) }) ListStyle.Checks else ListStyle.Bullets
+
+/** A list's text as items: every line is one, without its Markdown mark; the first can't be indented. */
+fun listItems(body: String): List<ListItem> =
+    parseBlocks(body).mapIndexed { i, b -> ListItem(b.text.trim(), b.done, if (i == 0) 0 else b.level) }
+
+/** Items back to the list's text, in its [style]: "- [ ] milk" or "- milk", two spaces before an indented one. */
+fun listBody(items: List<ListItem>, style: ListStyle): String =
+    items.filter { it.text.isNotBlank() }.mapIndexed { i, it ->
+        val mark = if (style == ListStyle.Checks) "- [${if (it.done) "x" else " "}] " else "- "
+        "  ".repeat(if (i == 0) 0 else it.level.coerceIn(0, 1)) + mark + it.text.trim()
+    }.joinToString("\n")
+
+/** A title for a list left without one: its top items, separated by commas, shortened like any title ("milk, bread, eggs"). */
+fun listTitleFrom(body: String): String {
+    val names = listItems(stripProjects(stripTags(body))).filter { it.level == 0 }.map { plainText(it.text) }.filter { it.isNotBlank() }
+    return if (names.isEmpty()) "New list" else shortTitle(names.joinToString(", "))
+}

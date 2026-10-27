@@ -137,13 +137,16 @@ import com.gabriele.taskapp.data.whenLabel
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.People
 import com.gabriele.taskapp.data.Task
+import com.gabriele.taskapp.data.NoteType
 import com.gabriele.taskapp.logic.NoteStats
 import com.gabriele.taskapp.logic.TaskParse
 import com.gabriele.taskapp.logic.prioLabel
 import com.gabriele.taskapp.logic.buildNote
 import com.gabriele.taskapp.logic.continueLists
 import com.gabriele.taskapp.logic.noteTags
-import com.gabriele.taskapp.logic.noteTitleFrom
+import com.gabriele.taskapp.logic.autoTitle
+import com.gabriele.taskapp.logic.ListStyle
+import com.gabriele.taskapp.logic.listItems
 import com.gabriele.taskapp.logic.toggleTodoLine
 import java.time.Instant
 import java.time.ZoneOffset
@@ -151,7 +154,12 @@ import kotlin.math.abs
 
 /** What is being written on Capture; kept above the screen so it survives a trip to Search or Tasks. */
 class CaptureState {
+    /** A note or a list (see [isList]); otherwise a task. */
     var isNote by mutableStateOf(false)
+    /** With [isNote]: a list (a note of type List) instead of text. */
+    var isList by mutableStateOf(false)
+    /** The list being written in List mode; the title is the note's. */
+    var list by mutableStateOf(ListDraft())
     /** Meeting mode (AI): listens to a meeting and pulls out tasks and minutes. */
     var meeting by mutableStateOf(false)
     var text by mutableStateOf(TextFieldValue(""))
@@ -169,6 +177,9 @@ class CaptureState {
     /** Project for what is being written; ignored if it isn't in the current space. */
     var projectId by mutableStateOf<String?>(null)
 }
+
+/** What Add writes: a task, a note (text) or a list. */
+enum class AddMode { Task, Note, List }
 
 private class Tile(
     val label: String,
@@ -223,10 +234,15 @@ fun CaptureScreen(
     val coords = remember { Coords() }
 
     val meeting = state.meeting && store.cloudConnected
+    // a note or a list: both have a title and no microphone, and are saved as notes
     val isNote = state.isNote && !meeting
+    val isList = isNote && state.isList
     val text = state.text.text
     val title = state.title.text
     val body = state.body.text
+    val list = state.list
+    // what the note says: its text, or the list as Markdown
+    val noteText = if (isList) list.body() else body
     val listening = state.listening
     val locked = state.locked
 
@@ -237,7 +253,7 @@ fun CaptureScreen(
     val context = LocalContext.current
     // several tasks heard at once: picked on a sheet before they're added
     var heardTasks by remember { mutableStateOf<List<String>?>(null) }
-    val parse = remember(isNote, text, title, body, placeNames) { TaskParse(if (isNote) "$title $body" else text, placeNames) }
+    val parse = remember(isNote, text, title, noteText, placeNames) { TaskParse(if (isNote) "$title $noteText" else text, placeNames) }
     val projectsHere = store.projectsIn(idx)
     // notes can also take a project from the tile; tasks keep it in the text (&project)
     val chosenProject = if (isNote) projectsHere.firstOrNull { it.id == state.projectId } else null
@@ -256,28 +272,40 @@ fun CaptureScreen(
         bodyFocused = false
     }
 
-    fun setMode(note: Boolean) {
+    fun setMode(mode: AddMode) {
         if (state.meeting) {
             state.meeting = false
-            state.isNote = note
+            state.isNote = mode != AddMode.Task
+            state.isList = mode == AddMode.List
             return
         }
-        if (note == state.isNote) return
-        clearFocus()
-        if (note) {
-            val t = state.text.text.trim()
-            if (state.body.text.isBlank() && t.isNotEmpty()) state.body = state.body.withText(t)
-            state.isNote = true
-            state.preview = false
-        } else {
-            if (state.text.text.isBlank()) {
-                state.text = state.text.withText(
-                    listOf(state.title.text.trim(), firstLine(state.body.text)).filter { it.isNotEmpty() }.joinToString(" "),
-                )
-            }
-            state.isNote = false
-            state.preview = false
+        val now = when {
+            !state.isNote -> AddMode.Task
+            state.isList -> AddMode.List
+            else -> AddMode.Note
         }
+        if (mode == now) return
+        clearFocus()
+        // what is written goes on in the new mode, when that one is still empty
+        val t = state.text.text.trim()
+        val written = state.list
+        when (mode) {
+            AddMode.Task -> if (state.text.text.isBlank()) {
+                val first = if (now == AddMode.List) listItems(written.body()).firstOrNull()?.text.orEmpty() else firstLine(state.body.text)
+                state.text = state.text.withText(listOf(state.title.text.trim(), first).filter { it.isNotEmpty() }.joinToString(" "))
+            }
+            AddMode.Note -> if (state.body.text.isBlank()) {
+                val from = if (now == AddMode.List) written.body() else t
+                if (from.isNotEmpty()) state.body = state.body.withText(from)
+            }
+            AddMode.List -> if (written.isEmpty) {
+                val from = if (now == AddMode.Note) state.body.text else t
+                if (from.isNotBlank()) state.list = ListDraft(from, written.style)
+            }
+        }
+        state.isNote = mode != AddMode.Task
+        state.isList = mode == AddMode.List
+        state.preview = false
     }
 
     // ---------- voice: Android's speech recognizer, taken literally for now (the AI will read it better) ----------
@@ -363,14 +391,14 @@ fun CaptureScreen(
         state.meeting = true
     }
 
-    val canAdd = !meeting && if (isNote) title.isNotBlank() || body.isNotBlank() else text.isNotBlank()
+    val canAdd = !meeting && if (isNote) title.isNotBlank() || noteText.isNotBlank() else text.isNotBlank()
 
     fun add() {
         if (!canAdd) return
         if (isNote) {
             // an &project written in the note wins over the one picked from the tile (see AppStore.commitNote);
-            // a title left empty is taken from the text (buildNote)
-            store.addNote(buildNote(idx, title, body).copy(projectId = chosenProject?.id))
+            // a title left empty is taken from the text, or from a list's items (buildNote)
+            store.addNote(buildNote(idx, title, noteText, if (isList) NoteType.List else NoteType.Note).copy(projectId = chosenProject?.id))
         } else {
             store.addTask(parse.toTask(idx).copy(projectId = parse.projectToken?.let { store.resolveProject(idx, it).id }))
         }
@@ -378,13 +406,20 @@ fun CaptureScreen(
         state.text = TextFieldValue("")
         state.title = TextFieldValue("")
         state.body = TextFieldValue("")
+        state.list = ListDraft(style = list.style)
         state.preview = false
         clearFocus()
-        toaster.show((if (isNote) "Note saved to " else "Task added to ") + cur.name)
+        toaster.show(
+            when {
+                isList -> "List saved to "
+                isNote -> "Note saved to "
+                else -> "Task added to "
+            } + cur.name,
+        )
     }
 
     /**
-     * Clear: everything written on Add goes (the task, the note's title and text, the project picked for it), to
+     * Clear: everything written on Add goes (the task, the note's title and text or list, the project picked for it), to
      * start over without holding Backspace; Undo on the toast puts it back. The mode and the space stay.
      */
     fun clearAll() {
@@ -393,9 +428,12 @@ fun CaptureScreen(
         val body = state.body
         val project = state.projectId
         val preview = state.preview
+        val written = state.list
         state.text = TextFieldValue("")
         state.title = TextFieldValue("")
         state.body = TextFieldValue("")
+        // a list starts again empty, in the same style
+        state.list = ListDraft(style = written.style)
         state.projectId = null
         state.preview = false
         toaster.show("Cleared", "Undo") {
@@ -404,6 +442,7 @@ fun CaptureScreen(
             state.body = body
             state.projectId = project
             state.preview = preview
+            state.list = written
             toaster.show("Put back")
         }
     }
@@ -441,7 +480,8 @@ fun CaptureScreen(
         !showKb -> null
         !isNote && taskFocused -> state.text
         isNote && titleFocused -> state.title
-        isNote && bodyFocused -> state.body
+        // a list's items complete nothing for now
+        isNote && bodyFocused && !isList -> state.body
         else -> null
     }
     val typingProject = activeField?.let { projectTokenAtCursor(it.text, it.selection.end) }
@@ -495,6 +535,11 @@ fun CaptureScreen(
     val projectTile = if (projectsHere.isEmpty() && projectLabel == null) null else
         Tile("Project", AppIcons.Folder, projectLabel != null, sub = projectLabel ?: "None", menu = projectMenu, onClick = noop)
     val previewTile = Tile("Preview", AppIcons.Eye, state.preview, sub = if (state.preview) "On" else "Off") { togglePreview() }
+    // a list: ticks or dots, in place of Preview (the editor already shows the list as it is)
+    val checks = list.style == ListStyle.Checks
+    val styleTile = Tile("Style", if (checks) AppIcons.Todo else AppIcons.Bullets, false, sub = if (checks) "Checks" else "Bullets") {
+        list.style = if (checks) ListStyle.Bullets else ListStyle.Checks
+    }
     val tiles: List<Tile> = if (meeting) {
         listOf(
             Tile("Tasks", AppIcons.TaskCircle, store.meetingTasks, sub = if (store.meetingTasks) "Automatic" else "Off") {
@@ -505,14 +550,21 @@ fun CaptureScreen(
             },
         )
     } else {
-        listOfNotNull(previewTile, projectTile)
+        listOfNotNull(if (isList) styleTile else previewTile, projectTile)
     }
 
-    // the same two in the row above the keyboard
-    val pills: List<Tile> = if (meeting) emptyList() else listOfNotNull(
-        Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() },
-        projectTile?.let { Tile(projectLabel ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) },
-    )
+    // the same two in the row above the keyboard; for a list, also the item's indent (one step in, or back out)
+    val projectPill = projectTile?.let { Tile(projectLabel ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) }
+    val pills: List<Tile> = when {
+        meeting -> emptyList()
+        isList -> listOfNotNull(
+            Tile(if (checks) "Checks" else "Bullets", styleTile.icon, false, onClick = styleTile.onClick),
+            Tile("Indent", AppIcons.Indent, false) { list.focused?.let(list::indent) },
+            Tile("Outdent", AppIcons.Outdent, false) { list.focused?.let(list::outdent) },
+            projectPill,
+        )
+        else -> listOfNotNull(Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() }, projectPill)
+    }
 
     // ---------- feedback row ----------
     val taskPreview = !isNote && state.preview
@@ -520,9 +572,14 @@ fun CaptureScreen(
         // the task preview already shows what was understood
         meeting || taskPreview -> emptyList()
         isNote -> buildList {
-            if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
-            if (stats.hasHeading) add("Headings")
-            val tags = noteTags("$title $body")
+            if (isList) {
+                val n = listItems(noteText).size
+                if (n > 0) add("$n " + if (n == 1) "item" else "items")
+            } else {
+                if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
+                if (stats.hasHeading) add("Headings")
+            }
+            val tags = noteTags("$title $noteText")
             if (tags.isNotEmpty()) add("#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else "")
         }
         else -> parse.chips
@@ -530,13 +587,13 @@ fun CaptureScreen(
 
     val suggest: Pair<String, () -> Unit>? = when {
         listening || meeting || taskPreview -> null
-        !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(true) }
-        isNote && parse.dateSet && !body.contains('\n') && (title + body).length < 90 -> "Looks like a task · switch" to { setMode(false) }
+        !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(AddMode.Note) }
+        isNote && !isList && parse.dateSet && !body.contains('\n') && (title + body).length < 90 -> "Looks like a task · switch" to { setMode(AddMode.Task) }
         else -> null
     }
 
     // Values the long-lived gesture handlers read.
-    val hasText = if (isNote) title.isNotEmpty() || body.isNotEmpty() else text.isNotEmpty()
+    val hasText = if (isNote) title.isNotEmpty() || noteText.isNotEmpty() else text.isNotEmpty()
     val latestHasText by rememberUpdatedState(hasText)
     val latestCanAdd by rememberUpdatedState(canAdd)
     val latestIsNote by rememberUpdatedState(isNote)
@@ -634,8 +691,9 @@ fun CaptureScreen(
                             .background(h.fill)
                             .padding(2.dp),
                     ) {
-                        Segment("Task", AppIcons.TaskCircle, !isNote && !meeting, h) { setMode(false) }
-                        Segment("Note", AppIcons.NoteDoc, isNote, h) { setMode(true) }
+                        Segment("Task", AppIcons.TaskCircle, !isNote && !meeting, h) { setMode(AddMode.Task) }
+                        Segment("Note", AppIcons.NoteDoc, isNote && !isList, h) { setMode(AddMode.Note) }
+                        Segment("List", AppIcons.Bullets, isList, h) { setMode(AddMode.List) }
                         // meetings need the remote AI: without a cloud account the app is offline-only and hides them
                         if (store.cloudConnected) Segment("Meeting", AppIcons.Sparkle, meeting, h) { setMeeting() }
                     }
@@ -677,10 +735,13 @@ fun CaptureScreen(
                                 }
                             },
                         )
-                        // a note: title and text, as on the note's page; a title left empty is taken from the text
+                        // a note or a list: title and text (or items), as on the note's page; a title left empty is
+                        // taken from the text, or from the list's items
                         else -> Column(Modifier.fillMaxSize().padding(end = endPad)) {
                             val bodyFocus = remember { FocusRequester() }
-                            val autoTitle = remember(body) { if (body.isBlank()) null else noteTitleFrom(body) }
+                            val shownTitle = remember(noteText, isList) {
+                                if (noteText.isBlank()) null else autoTitle(if (isList) NoteType.List else NoteType.Note, noteText)
+                            }
                             val titleStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
                             BasicTextField(
                                 value = state.title,
@@ -689,7 +750,10 @@ fun CaptureScreen(
                                 textStyle = titleStyle,
                                 cursorBrush = SolidColor(h.fg),
                                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                                keyboardActions = KeyboardActions(onNext = { state.preview = false; runCatching { bodyFocus.requestFocus() } }),
+                                keyboardActions = KeyboardActions(onNext = {
+                                    state.preview = false
+                                    if (isList) list.focusEnd() else runCatching { bodyFocus.requestFocus() }
+                                }),
                                 modifier = Modifier
                                     .reachIntoMargin()
                                     .fillMaxWidth()
@@ -700,8 +764,8 @@ fun CaptureScreen(
                                         if (state.title.text.isEmpty()) {
                                             // the title the note will take, while none is written
                                             Text(
-                                                autoTitle ?: "Title",
-                                                style = titleStyle.copy(color = h.fg.copy(alpha = if (autoTitle != null) 0.5f else 0.8f)),
+                                                shownTitle ?: "Title",
+                                                style = titleStyle.copy(color = h.fg.copy(alpha = if (shownTitle != null) 0.5f else 0.8f)),
                                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             )
                                         }
@@ -710,7 +774,18 @@ fun CaptureScreen(
                                 },
                             )
                             TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(top = 8.dp))
-                            if (!state.preview) {
+                            if (isList) {
+                                ListEditor(
+                                    list, h,
+                                    // the list is read as it changes (noteText)
+                                    onChange = {},
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f)
+                                        .padding(top = 6.dp)
+                                        .onFocusChanged { bodyFocused = it.hasFocus },
+                                )
+                            } else if (!state.preview) {
                                 BasicTextField(
                                     value = state.body,
                                     onValueChange = { state.body = continueLists(state.body, it) },
@@ -783,7 +858,8 @@ fun CaptureScreen(
                         val aria = when {
                             meeting -> "Start meeting"
                             listening -> if (locked) "Done" else "Release to finish"
-                            canAdd -> if (isNote) "Save note" else "Add task"
+                            canAdd -> if (isList) "Save list" else if (isNote) "Save note" else "Add task"
+                            isList -> "Save list: write an item first"
                             isNote -> "Save note: write something first"
                             else -> "Hold to talk, tap for hands-free"
                         }

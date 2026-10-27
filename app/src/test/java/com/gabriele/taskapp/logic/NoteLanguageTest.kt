@@ -138,6 +138,47 @@ class ExportTest {
     }
 
     @Test
+    fun listItemsKeepTheirTickAndLevel() {
+        val items = listItems("- [ ] milk\n  - [x] skimmed\n- [ ] bread\n\n    - [ ] rye")
+        assertEquals(listOf("milk", "skimmed", "bread", "rye"), items.map { it.text })
+        assertEquals(listOf(false, true, false, false), items.map { it.done })
+        // one level only: deeper is still one step in
+        assertEquals(listOf(0, 1, 0, 1), items.map { it.level })
+        // the first item can't be under anything
+        assertEquals(0, listItems("  - milk").single().level)
+    }
+
+    @Test
+    fun aListIsWrittenInItsStyle() {
+        val items = listOf(ListItem("milk"), ListItem("skimmed", done = true, level = 1), ListItem("  "), ListItem("bread"))
+        assertEquals("- [ ] milk\n  - [x] skimmed\n- [ ] bread", listBody(items, ListStyle.Checks))
+        assertEquals("- milk\n  - skimmed\n- bread", listBody(items, ListStyle.Bullets))
+        // and read back
+        assertEquals(ListStyle.Checks, listStyle("- [ ] milk\n- bread"))
+        assertEquals(ListStyle.Bullets, listStyle("- milk\n  - skimmed"))
+        assertEquals(ListStyle.Checks, listStyle(""))
+        assertEquals(listOf("milk", "skimmed", "bread"), listItems(listBody(items, ListStyle.Bullets)).map { it.text })
+    }
+
+    @Test
+    fun aListWithoutTitleTakesItsTopItems() {
+        assertEquals("milk, bread, eggs", listTitleFrom("- [ ] milk\n  - [ ] skimmed\n- [x] **bread**\n- [ ] eggs #shop"))
+        assertEquals("milk, bread, eggs, flour…", listTitleFrom("- milk\n- bread\n- eggs\n- flour\n- sugar"))
+        assertEquals("New list", listTitleFrom("- #shop"))
+        assertEquals("milk, bread", buildNote(0, "", "- milk\n- bread", com.gabriele.taskapp.data.NoteType.List).title)
+        // a text note made of the same lines takes its first line
+        assertEquals("milk", buildNote(0, "", "- milk\n- bread").title)
+    }
+
+    @Test
+    fun savingKeepsTheIndentAndDropsItemsThatWereOnlyTags() {
+        assertEquals("- [ ] milk\n  - [ ] skimmed\n- bread", stripTags("- [ ] milk #shop\n  - [ ] skimmed\n- [ ] #groceries\n- bread\n- #more"))
+        assertEquals("- milk\n  - skimmed", stripProjects("- milk &home\n  - skimmed"))
+        // an empty to-do written as such stays
+        assertEquals("- [ ] milk\n- [ ]", stripTags("- [ ] milk\n- [ ]"))
+    }
+
+    @Test
     fun oldLinkMarkersAreRemoved() {
         assertEquals("- [ ] Call ^ them\n- [x] Done", stripLinkMarkers("- [ ] Call ^ them ^12\n- [x] Done ^3"))
     }

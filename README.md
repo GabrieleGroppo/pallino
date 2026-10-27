@@ -23,7 +23,7 @@ nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa 
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
 - **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, titolo e testo della
   nota, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
-- Task / Note si sceglie con i pulsanti in alto (niente più doppio tap).
+- Task / Note / List si sceglie con i pulsanti in alto (niente più doppio tap).
 - Swipe verticale per cambiare spazio, oppure tap o trascinamento sui pallini a destra, con una
   vibrazione a ogni cambio.
 - Swipe verso destra (o tap sulla barra di ricerca) per aprire Search.
@@ -91,6 +91,18 @@ formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta
 
 Ogni nota ha un **tipo**, salvato con lei nel database, nel backup e nel `.pallino`: `note` (testo) o `list`. Un
 backup o un file senza tipo dà note di testo.
+
+**Liste**: la terza modalità di Add, *List* (icona a elenco puntato). Si scrive un elemento per riga: Invio passa al
+seguente, Backspace su un elemento vuoto lo toglie, l'ultima riga (*Add item*) è dove si scrive il prossimo. Ogni lista
+è tutta a **caselle** (spuntabili) o tutta a **puntini**: si sceglie dalla casella *Style* al posto di Preview, o sopra
+la tastiera. Un elemento può stare **sotto** quello sopra (un livello, come le subtask): *Indent* / *Outdent* sopra la
+tastiera; Invio o Backspace su un sotto-elemento vuoto lo riportano fuori. Ogni elemento si **riordina** trascinandolo
+dalla maniglia a destra (con TalkBack: *Move up* / *Move down*); un elemento si porta dietro i suoi sotto-elementi.
+Il testo resta Markdown (`- [ ] latte`, `- latte`, due spazi davanti a un sotto-elemento), quindi anteprima, export ed
+*Extract tasks* lo leggono come sempre; il tipo `list` dice all'app di mostrarlo come lista. Senza titolo, una lista
+prende i suoi elementi principali separati da virgole ("latte, pane, uova"), con la stessa regola dei 25 caratteri.
+Passando da una modalità all'altra, quello che è scritto passa solo in una modalità ancora vuota: una task diventa il
+primo elemento, le righe di una nota diventano elementi. *Clear* svuota anche la lista, che resta nel suo stile.
 
 ```
 ---

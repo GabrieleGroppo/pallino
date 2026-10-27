@@ -124,4 +124,7 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   durante l'ascolto c'è solo *Cancel*.
 - [ ] Aggiornamento dalla build 35 (database v9 → v10, il tipo delle note): task e note restano tutte; poi installare una
   build di prova da un branch e tornare alla release: l'app si apre lo stesso.
+- [ ] Add → *List*: tre elementi con Invio, *Indent* sul secondo, *Outdent* su un sotto-elemento vuoto; *Style* cambia
+  caselle ↔ puntini; trascinare un elemento dalla maniglia (con i suoi sotto-elementi); salvare: in Notes è una lista.
+- [ ] Backspace su un elemento vuoto con la tastiera del telefono (Gboard): l'elemento si toglie.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.
