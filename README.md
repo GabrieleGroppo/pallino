@@ -105,8 +105,9 @@ era in ritardo o senza data), *Remind in 1 h*, *Pick a day* e *Deadline* (aprono
 terzo della larghezza lo sfondo si colora: lasciando lì l'azione parte e la riga torna al suo posto. Con TalkBack le
 due azioni sono nel menu delle azioni della riga.
 
-**Notes**: griglia delle note per spazio, fissate in cima. Una linea sotto il titolo lo separa dal Markdown (su Add,
-nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
+**Notes**: griglia delle note per spazio, fissate in cima. Su Add una nota parte dal testo, senza titolo: il titolo
+sono le sue prime 4 parole (senza Markdown, #tag e &progetto), o "New note", e si cambia dalla pagina della nota.
+Una linea sotto il titolo lo separa dal Markdown (nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare ed eliminare.
 
 **Cestino**: quello che si elimina (una task, con o senza le sottotask, una nota, un progetto, uno spazio, una task
@@ -205,13 +206,13 @@ Sezione **Data**:
 
 Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting, tema, Low colour) sono salvate nel database.
 
-**Voce**: tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la
+**Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
+tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la
 modalità mani libere (le pause vanno bene; *Done* per finire, *Cancel* per buttare). Lo fa il riconoscitore di Android
-nella lingua del telefono, sul telefono se la lingua è scaricata (altrimenti il servizio vocale di Google: Pallino
+nella lingua scelta (vedi sotto), sul telefono se la lingua è scaricata (altrimenti il servizio vocale di Google: Pallino
 non ha accesso alla rete); il permesso del microfono si chiede la prima volta. Quello che senti compare mentre parli.
 Per ora è preso alla lettera (l'AI lo leggerà meglio): in una task, una frase o un "then"/"poi" fa una task nuova; se
-ne escono più d'una, un foglio le propone da scegliere (o *Keep as one*). In una nota, le parole vanno nel testo così
-come sono. Meeting (Labs) resta simulato.
+ne escono più d'una, un foglio le propone da scegliere (o *Keep as one*). Meeting (Labs) resta simulato.
 
 **Lingua del dettato**: Profilo → *Dictation* → *Language* (le lingue del telefono, più inglese e italiano; di default
 la prima del telefono). Si chiede esplicitamente al riconoscitore, nella regione e nel modo (sul telefono o online)

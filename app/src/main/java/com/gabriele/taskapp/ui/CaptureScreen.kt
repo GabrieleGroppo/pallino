@@ -154,7 +154,6 @@ class CaptureState {
     /** Meeting mode (AI): listens to a meeting and pulls out tasks and minutes. */
     var meeting by mutableStateOf(false)
     var text by mutableStateOf(TextFieldValue(""))
-    var title by mutableStateOf(TextFieldValue(""))
     var body by mutableStateOf(TextFieldValue(""))
     var preview by mutableStateOf(false)
     var listening by mutableStateOf(false)
@@ -216,26 +215,24 @@ fun CaptureScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val taskFocus = remember { FocusRequester() }
     var taskFocused by remember { mutableStateOf(false) }
-    var titleFocused by remember { mutableStateOf(false) }
     var bodyFocused by remember { mutableStateOf(false) }
     val coords = remember { Coords() }
 
     val meeting = state.meeting && store.cloudConnected
     val isNote = state.isNote && !meeting
     val text = state.text.text
-    val title = state.title.text
     val body = state.body.text
     val listening = state.listening
     val locked = state.locked
 
-    val showKb = WindowInsets.isImeVisible && (taskFocused || titleFocused || bodyFocused) && !listening && !meeting
+    val showKb = WindowInsets.isImeVisible && (taskFocused || bodyFocused) && !listening && !meeting
     val haptic = LocalHapticFeedback.current
 
     val placeNames = store.placeNames
     val context = LocalContext.current
     // several tasks heard at once: picked on a sheet before they're added
     var heardTasks by remember { mutableStateOf<List<String>?>(null) }
-    val parse = remember(isNote, text, title, body, placeNames) { TaskParse(if (isNote) "$title $body" else text, placeNames) }
+    val parse = remember(isNote, text, body, placeNames) { TaskParse(if (isNote) body else text, placeNames) }
     val projectsHere = store.projectsIn(idx)
     // notes can also take a project from the tile; tasks keep it in the text (&project)
     val chosenProject = if (isNote) projectsHere.firstOrNull { it.id == state.projectId } else null
@@ -250,7 +247,6 @@ fun CaptureScreen(
         focusManager.clearFocus()
         keyboard?.hide()
         taskFocused = false
-        titleFocused = false
         bodyFocused = false
     }
 
@@ -264,36 +260,27 @@ fun CaptureScreen(
         clearFocus()
         if (note) {
             val t = state.text.text.trim()
-            if (state.title.text.isEmpty() && state.body.text.isBlank() && t.isNotEmpty()) state.title = state.title.withText(t)
+            if (state.body.text.isBlank() && t.isNotEmpty()) state.body = state.body.withText(t)
             state.isNote = true
             state.preview = false
         } else {
-            if (state.text.text.isBlank()) {
-                state.text = state.text.withText(
-                    listOf(state.title.text.trim(), firstLine(state.body.text)).filter { it.isNotEmpty() }.joinToString(" "),
-                )
-            }
+            if (state.text.text.isBlank()) state.text = state.text.withText(firstLine(state.body.text))
             state.isNote = false
             state.preview = false
         }
     }
 
     // ---------- voice: Android's speech recognizer, taken literally for now (the AI will read it better) ----------
-    // what was said, once it has all been heard: into the note, into the task field, or several tasks to pick from
+    // what was said, once it has all been heard: into the task field, or several tasks to pick from. Tasks only:
+    // dictation for notes isn't ready
     val onHeard by rememberUpdatedState { said: String ->
         state.transcribing = false
-        if (state.isNote) {
-            val b = state.body.text.trimEnd()
-            state.body = state.body.withText(if (b.isEmpty()) said.trim() else b + "\n" + said.trim())
-            state.preview = false
-        } else {
-            // spoken keywords become symbols: "urgente" → !!!, "ricordami domani" → ;domani, "progetto X" → &X
-            val tasks = spokenTasks(said).map { fromSpeech(it, projectsHere.map { p -> p.name }) }
-            when {
-                tasks.isEmpty() -> toaster.show("Didn’t catch that")
-                tasks.size == 1 -> state.text = state.text.withText(appendSpoken(state.text.text, tasks.single()))
-                else -> heardTasks = tasks
-            }
+        // spoken keywords become symbols: "urgente" → !!!, "ricordami domani" → ;domani, "progetto X" → &X
+        val tasks = spokenTasks(said).map { fromSpeech(it, projectsHere.map { p -> p.name }) }
+        when {
+            tasks.isEmpty() -> toaster.show("Didn’t catch that")
+            tasks.size == 1 -> state.text = state.text.withText(appendSpoken(state.text.text, tasks.single()))
+            else -> heardTasks = tasks
         }
     }
     val onVoiceFailed by rememberUpdatedState { why: String ->
@@ -345,6 +332,8 @@ fun CaptureScreen(
         state.holding = false
         state.transcribing = false
     }
+    // no dictation for notes yet: switching to a note while listening stops it
+    LaunchedEffect(isNote) { if (isNote) cancelListening() }
 
     /** Done talking: the last words are recognised, then what was said is used. */
     fun finishListening() {
@@ -364,19 +353,19 @@ fun CaptureScreen(
         state.meeting = true
     }
 
-    val canAdd = !meeting && if (isNote) title.isNotBlank() || body.isNotBlank() else text.isNotBlank()
+    val canAdd = !meeting && if (isNote) body.isNotBlank() else text.isNotBlank()
 
     fun add() {
         if (!canAdd) return
         if (isNote) {
             // an &project written in the note wins over the one picked from the tile (see AppStore.commitNote)
-            store.addNote(buildNote(idx, title, body).copy(projectId = chosenProject?.id))
+            // no title on Add: the note's first words (buildNote), changed on its page if need be
+            store.addNote(buildNote(idx, "", body).copy(projectId = chosenProject?.id))
         } else {
             store.addTask(parse.toTask(idx).copy(projectId = parse.projectToken?.let { store.resolveProject(idx, it).id }))
         }
         state.projectId = null
         state.text = TextFieldValue("")
-        state.title = TextFieldValue("")
         state.body = TextFieldValue("")
         state.preview = false
         clearFocus()
@@ -415,7 +404,6 @@ fun CaptureScreen(
     val activeField: TextFieldValue? = when {
         !showKb -> null
         !isNote && taskFocused -> state.text
-        isNote && titleFocused -> state.title
         isNote && bodyFocused -> state.body
         else -> null
     }
@@ -457,11 +445,7 @@ fun CaptureScreen(
         val before = f.text.substring(0, cut).dropLast(part.length) + projectSlug(name) + " "
         val after = f.text.substring(cut).trimStart()
         val v = TextFieldValue(before + after, TextRange(before.length))
-        when {
-            !isNote -> state.text = v
-            titleFocused -> state.title = v
-            else -> state.body = v
-        }
+        if (isNote) state.body = v else state.text = v
     }
 
     // ---------- tiles: only Preview and Project; everything else is typed (tomorrow 5pm, !!!, #tag, &project) ----------
@@ -497,7 +481,7 @@ fun CaptureScreen(
         isNote -> buildList {
             if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
             if (stats.hasHeading) add("Headings")
-            val tags = noteTags("$title $body")
+            val tags = noteTags(body)
             if (tags.isNotEmpty()) add("#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else "")
         }
         else -> parse.chips
@@ -506,14 +490,15 @@ fun CaptureScreen(
     val suggest: Pair<String, () -> Unit>? = when {
         listening || meeting || taskPreview -> null
         !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(true) }
-        isNote && parse.dateSet && !body.contains('\n') && (title + body).length < 90 -> "Looks like a task · switch" to { setMode(false) }
+        isNote && parse.dateSet && !body.contains('\n') && body.length < 90 -> "Looks like a task · switch" to { setMode(false) }
         else -> null
     }
 
     // Values the long-lived gesture handlers read.
-    val hasText = if (isNote) title.isNotEmpty() || body.isNotEmpty() else text.isNotEmpty()
+    val hasText = if (isNote) body.isNotEmpty() else text.isNotEmpty()
     val latestHasText by rememberUpdatedState(hasText)
     val latestCanAdd by rememberUpdatedState(canAdd)
+    val latestIsNote by rememberUpdatedState(isNote)
     val latestMeeting by rememberUpdatedState(meeting)
     val onSwipeRight by rememberUpdatedState({ clearFocus(); cancelListening(); onOpenSearch() })
     val onSwipeVertical by rememberUpdatedState({ d: Int -> go(d) })
@@ -625,7 +610,7 @@ fun CaptureScreen(
                     val endPad = 36.dp
                     when {
                         meeting -> MeetingIntro(cur, h, store.meetingTasks, store.meetingMinutes)
-                        listening || state.transcribing -> ListeningView(isNote, locked, state.transcribing, state.heard, h)
+                        listening || state.transcribing -> ListeningView(locked, state.transcribing, state.heard, h)
                         !isNote && state.preview -> TaskPreview(
                             parse.toTask(idx), projectNow?.name, h,
                             Modifier.fillMaxSize().padding(top = 4.dp, end = endPad),
@@ -650,50 +635,29 @@ fun CaptureScreen(
                                 }
                             },
                         )
+                        // a note starts in its text: the title is its first words (it can be changed on the note's page)
                         else -> Column(Modifier.fillMaxSize().padding(end = endPad)) {
-                            val bodyFocus = remember { FocusRequester() }
-                            BasicTextField(
-                                value = state.title,
-                                onValueChange = { state.title = it },
-                                singleLine = true,
-                                textStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp),
-                                cursorBrush = SolidColor(h.fg),
-                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                                keyboardActions = KeyboardActions(onNext = { state.preview = false; runCatching { bodyFocus.requestFocus() } }),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp)
-                                    .onFocusChanged { titleFocused = it.isFocused },
-                                decorationBox = { inner ->
-                                    Box {
-                                        if (state.title.text.isEmpty()) Text("Title", color = h.fg.copy(alpha = 0.8f), fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-                                        inner()
-                                    }
-                                },
-                            )
-                            TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(top = 8.dp))
                             if (!state.preview) {
                                 BasicTextField(
                                     value = state.body,
                                     onValueChange = { state.body = continueLists(state.body, it) },
-                                    textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
+                                    textStyle = TextStyle(color = h.fg, fontSize = 20.sp, lineHeight = 28.sp),
                                     cursorBrush = SolidColor(h.fg),
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .weight(1f)
-                                        .padding(top = 10.dp)
-                                        .focusRequester(bodyFocus)
+                                        .padding(top = 4.dp)
                                         .onFocusChanged { bodyFocused = it.isFocused },
                                     decorationBox = { inner ->
                                         Box {
-                                            if (state.body.text.isEmpty()) Text("Write freely. Markdown works here.", color = h.fg.copy(alpha = 0.8f), fontSize = 17.sp, lineHeight = 25.sp)
+                                            if (state.body.text.isEmpty()) Text("Write freely. Markdown works here.", color = h.fg.copy(alpha = 0.8f), fontSize = 20.sp, lineHeight = 28.sp)
                                             inner()
                                         }
                                     },
                                 )
                             } else {
-                                NotePreview(body, h, Modifier.weight(1f).padding(top = 10.dp)) { line ->
+                                NotePreview(body, h, Modifier.weight(1f).padding(top = 4.dp)) { line ->
                                     state.body = state.body.withText(toggleTodoLine(state.body.text, line))
                                 }
                             }
@@ -744,11 +708,13 @@ fun CaptureScreen(
                         }
 
                         // Mic when empty (hold to talk, slide up to lock, tap for hands-free), send when there is text.
+                        // A note has no mic (its dictation isn't ready): send, faded until there is text.
                         val holdScale by animateFloatAsState(if (state.holding && !locked) 1.18f else 1f, label = "hold")
                         val aria = when {
                             meeting -> "Start meeting"
                             listening -> if (locked) "Done" else "Release to finish"
                             canAdd -> if (isNote) "Save note" else "Add task"
+                            isNote -> "Save note: write something first"
                             else -> "Hold to talk, tap for hands-free"
                         }
                         Box(
@@ -777,6 +743,7 @@ fun CaptureScreen(
                                             !state.listening && latestCanAdd -> {
                                                 if (waitForUpOrCancellation() != null) onAddAction()
                                             }
+                                            latestIsNote -> waitForUpOrCancellation()
                                             state.listening -> waitForUpOrCancellation()
                                             else -> {
                                                 onStartListening()
@@ -811,14 +778,14 @@ fun CaptureScreen(
                         ) {
                             val icon = when {
                                 listening && locked -> AppIcons.Check
-                                !listening && canAdd -> AppIcons.Send
+                                !listening && (canAdd || isNote) -> AppIcons.Send
                                 else -> AppIcons.Mic
                             }
                             Icon(icon, null, tint = when {
                                 listening && locked -> Color.White
                                 Appearance.lowColour -> h.onStrong
                                 else -> cur.main
-                            }, modifier = Modifier.size(24.dp))
+                            }.copy(alpha = if (isNote && !canAdd) 0.4f else 1f), modifier = Modifier.size(24.dp))
                         }
                     }
                     if (listening && state.holding && !locked) {
@@ -1211,7 +1178,7 @@ private fun BigTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) =
 }
 
 @Composable
-private fun ListeningView(isNote: Boolean, locked: Boolean, finishing: Boolean, heard: String, h: Header) {
+private fun ListeningView(locked: Boolean, finishing: Boolean, heard: String, h: Header) {
     Column(
         Modifier
             .fillMaxSize()
@@ -1244,7 +1211,6 @@ private fun ListeningView(isNote: Boolean, locked: Boolean, finishing: Boolean, 
             Text(
                 when {
                     finishing -> "Writing it down…"
-                    isNote -> "Ramble away…"
                     else -> "Listening…"
                 },
                 color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp,
@@ -1254,7 +1220,8 @@ private fun ListeningView(isNote: Boolean, locked: Boolean, finishing: Boolean, 
                     Icon(AppIcons.Lock, null, tint = h.fg, modifier = Modifier.size(14.dp))
                     Text("Locked", color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
-            }        }
+            }
+        }
         // what has been heard so far, as it comes
         if (heard.isNotEmpty()) {
             Text(
@@ -1265,7 +1232,7 @@ private fun ListeningView(isNote: Boolean, locked: Boolean, finishing: Boolean, 
         } else if (!finishing) {
             Text(
                 (if (locked) "Hands-free: pauses are fine. Tap done when you’re finished, or cancel." else "Release to finish. Slide up to lock and talk hands-free.") +
-                    if (isNote) " It goes into the note as you say it." else " Say “then” between tasks.",
+                    " Say “then” between tasks.",
                 color = h.fg, fontSize = 15.sp, lineHeight = 22.sp,
             )
         }

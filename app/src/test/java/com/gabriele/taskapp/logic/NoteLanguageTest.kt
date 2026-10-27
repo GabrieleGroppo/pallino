@@ -7,6 +7,18 @@ import org.junit.Test
 
 class NoteLanguageTest {
     @Test
+    fun aNoteWithoutTitleTakesItsFirstWords() {
+        assertEquals("Ideas for the charity", noteTitleFrom("Ideas for the charity dinner menu\n- risotto"))
+        assertEquals("Book the room", noteTitleFrom("# Book the room\nby friday"))
+        assertEquals("Ask Luca about the", noteTitleFrom("#dinner\n- [ ] Ask Luca about the **wine** &dinner"))
+        assertEquals("Comprare il pane", noteTitleFrom("Comprare il pane."))
+        assertEquals("New note", noteTitleFrom("  \n#tag"))
+        // a title written stays
+        assertEquals("Mine", buildNote(0, "Mine", "Some text here and more").title)
+        assertEquals("Some text here and", buildNote(0, "", "Some text here and more").title)
+    }
+
+    @Test
     fun tagsAreFoundButHeadingsAndLinksAreNot() {
         val body = "# Menu\n## Ideas\n- Call caterer #dinner\nSee https://x.com/a#anchor and C# notes\n\n#mytag #Dinner #ml-2"
         assertEquals(listOf("dinner", "mytag", "ml-2"), noteTags(body))

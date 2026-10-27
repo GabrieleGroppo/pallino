@@ -183,8 +183,19 @@ fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
     }
 }
 
-/** Turns what was written in the note fields into a note; the store gives it an id and moves its tags. */
-fun buildNote(space: Int, title: String, body: String): Note {
-    val t = title.trim().ifEmpty { parseBlocks(stripTags(body)).firstOrNull()?.text?.let(::plainText) ?: "Untitled note" }
-    return Note("", space, t, body.trimEnd())
+/** How many words of a note make its title when none is written. */
+const val TITLE_WORDS = 4
+
+/**
+ * A title for a note written without one (Add starts in the text): the first [TITLE_WORDS] words of its first line,
+ * without Markdown, #tags or &project; "New note" when there are none.
+ */
+fun noteTitleFrom(body: String): String {
+    val first = parseBlocks(stripProjects(stripTags(body))).firstNotNullOfOrNull { b -> plainText(b.text).takeIf { it.isNotBlank() } }
+    val words = first?.split(Regex("\\s+"))?.filter { it.isNotEmpty() }.orEmpty()
+    return words.take(TITLE_WORDS).joinToString(" ").trimEnd(',', ';', ':', '.', '-').ifEmpty { "New note" }
 }
+
+/** Turns what was written in the note fields into a note; the store gives it an id and moves its tags. */
+fun buildNote(space: Int, title: String, body: String): Note =
+    Note("", space, title.trim().ifEmpty { noteTitleFrom(body) }, body.trimEnd())
