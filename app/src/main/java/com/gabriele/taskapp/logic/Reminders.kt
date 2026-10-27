@@ -156,14 +156,17 @@ data class Summary(val title: String, val text: String, val lines: List<String>)
 
 /**
  * What the morning summary says: today's open tasks (by time), the overdue ones, and the deadlines of today and
- * tomorrow; null when there is none of them. Days count from [Task.day] as kept by the store.
+ * tomorrow. On a day with none of them it says so: once it's on, it always comes. Days count from [Task.day] as kept
+ * by the store.
  */
-fun morningSummary(tasks: List<Task>): Summary? {
+fun morningSummary(tasks: List<Task>): Summary {
     val open = tasks.filter { !it.done }
     val today = open.filter { it.day == 0 }.sortedBy { timeOf(it.time) ?: LocalTime.MAX }
     val overdue = open.filter { (it.day ?: 0) < 0 }
     val deadlines = open.filter { it.deadline == 0 || it.deadline == 1 }.sortedBy { it.deadline }
-    if (today.isEmpty() && overdue.isEmpty() && deadlines.isEmpty()) return null
+    if (today.isEmpty() && overdue.isEmpty() && deadlines.isEmpty()) {
+        return Summary("Nothing planned for today", "Nothing overdue, and no deadlines today or tomorrow.", emptyList())
+    }
     val title = if (today.isEmpty()) "Nothing planned for today" else "Today: ${today.size} " + if (today.size == 1) "task" else "tasks"
     val text = listOfNotNull(
         overdue.size.takeIf { it > 0 }?.let { "$it overdue" },

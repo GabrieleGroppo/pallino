@@ -133,7 +133,8 @@ class ReminderTest {
 
     @Test
     fun theMorningSummary() {
-        assertNull(morningSummary(listOf(Task(1, 0, "Someday"))))
+        // nothing today: it still comes, and says so
+        assertEquals("Nothing planned for today", morningSummary(listOf(Task(1, 0, "Someday"))).title)
         val s = morningSummary(
             listOf(
                 Task(1, 0, "Call the dentist", day = 0, time = "5:30 PM"),
@@ -142,7 +143,7 @@ class ReminderTest {
                 Task(4, 0, "Renew passport", day = 3, deadline = 1),
                 Task(5, 0, "Done already", day = 0, done = true),
             ),
-        )!!
+        )
         assertEquals("Today: 2 tasks", s.title)
         assertEquals("1 overdue · 1 deadline", s.text)
         assertEquals(listOf("5:30 PM · Call the dentist", "Buy bread", "Deadline tomorrow · Renew passport", "Overdue · Pay the bill"), s.lines)

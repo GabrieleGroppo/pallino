@@ -70,11 +70,11 @@ object Notifier {
         NotificationManagerCompat.from(context).notify(TAG_TASK, t.id, n)
     }
 
-    /** The morning summary; nothing when there is nothing to say. */
+    /** The morning summary, also on a day with nothing planned (it says so). */
     @SuppressLint("MissingPermission") // checked by canNotify
     fun showSummary(context: Context, tasks: List<Task>) {
         if (!canNotify(context)) return
-        val s = morningSummary(tasks) ?: return
+        val s = morningSummary(tasks)
         val open = PendingIntent.getActivity(
             context, -1, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

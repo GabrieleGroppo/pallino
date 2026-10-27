@@ -29,13 +29,17 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import android.text.format.DateFormat
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -235,12 +239,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 listOf(null to "Off", 0 to "On time", 10 to "10 min", 30 to "30 min"),
                 store.reminderLead,
             ) { store.reminderLead = it }
-            OptionsCard(
-                "Morning summary",
-                "Once a day: today's tasks, the overdue ones, and the deadlines of today and tomorrow.",
-                listOf(null to "Off") + listOf(7 to 30, 8 to 0, 8 to 30, 9 to 0).map { (h, m) -> LocalTime.of(h, m) to "$h:%02d".format(m) },
-                store.summaryAt,
-            ) { store.summaryAt = it }
+            SummaryCard(store.summaryAt) { store.summaryAt = it }
             if (!exactOn && Build.VERSION.SDK_INT >= 31) {
                 ActionRow(AppIcons.Clock, "Allow exact time", "Without it Android may show a reminder up to 10 minutes late") {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri()))
@@ -495,6 +494,72 @@ private fun <T> OptionsCard(title: String, sub: String, options: List<Pair<T, St
         }
     }
 }
+
+/** The morning summary: a switch, and when it's on, its time, picked on the clock. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SummaryCard(at: LocalTime?, onChange: (LocalTime?) -> Unit) {
+    val context = LocalContext.current
+    var picking by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Ink.Chip),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .toggleable(value = at != null, role = Role.Switch) { on -> onChange(if (on) LocalTime.of(8, 30) else null) }
+                .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Morning summary", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text("Once a day: today's tasks, the overdue ones, and the deadlines of today and tomorrow.", color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            Switch(
+                checked = at != null,
+                onCheckedChange = null,
+                colors = SwitchDefaults.colors(checkedTrackColor = Ink.Accent, checkedThumbColor = Ink.OnAccent),
+            )
+        }
+        if (at != null) {
+            Pill(
+                onClick = { picking = true },
+                background = Ink.Surface,
+                height = 44.dp,
+                startPad = 12.dp,
+                endPad = 14.dp,
+                modifier = Modifier
+                    .padding(start = 14.dp, bottom = 14.dp)
+                    .semantics { contentDescription = "Summary at ${timeLabel(at)}. Change the time" },
+            ) {
+                Icon(AppIcons.Clock, null, tint = Ink.Text, modifier = Modifier.size(18.dp))
+                Text(timeLabel(at), color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Change", color = Ink.Muted, fontSize = 14.sp)
+            }
+        }
+    }
+    if (picking && at != null) {
+        val state = rememberTimePickerState(initialHour = at.hour, initialMinute = at.minute, is24Hour = DateFormat.is24HourFormat(context))
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    onChange(LocalTime.of(state.hour, state.minute))
+                    picking = false
+                }) { Text("Set") }
+            },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+            text = { TimePicker(state = state) },
+        )
+    }
+}
+
+/** "8:30", "20:05". */
+private fun timeLabel(t: LocalTime) = "%d:%02d".format(t.hour, t.minute)
 
 @Composable
 private fun SettingSwitch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {

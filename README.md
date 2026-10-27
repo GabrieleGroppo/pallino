@@ -158,9 +158,10 @@ imposta solo il prossimo allarme e lo si ricalcola a ogni modifica, dopo un riav
 d'ora o di fuso; i promemoria persi a telefono spento compaiono alla riaccensione se hanno meno di un giorno. Tutto
 locale: nessun server, nessun permesso di rete.
 
-**Riepilogo del mattino** (spento di default; Profilo → *Reminders* → *Morning summary*: 7:30, 8:00, 8:30 o 9:00):
+**Riepilogo del mattino** (spento di default; Profilo → *Reminders* → *Morning summary*: un interruttore, e l'orario
+scelto sull'orologio, 8:30 se non lo cambi):
 una notifica al giorno con le task di oggi (in ordine d'ora), quelle in ritardo e le scadenze di oggi e di domani.
-Se non c'è niente da dire non arriva.
+Arriva anche nei giorni vuoti, e lo dice ("Nothing planned for today"): acceso, arriva sempre.
 
 **Profilo** (pulsante con le iniziali): nome e cognome modificabili, numeri di task e note, riepilogo per
 spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance** (tema e Low colour), interruttori per i quick toggles, **Labs**
