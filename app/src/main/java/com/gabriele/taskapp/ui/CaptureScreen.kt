@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.core.content.ContextCompat
 import com.gabriele.taskapp.logic.appendSpoken
+import com.gabriele.taskapp.logic.fromSpeech
 import com.gabriele.taskapp.logic.spokenTasks
 import com.gabriele.taskapp.voice.VoiceInput
 import kotlinx.coroutines.delay
@@ -286,7 +287,8 @@ fun CaptureScreen(
             state.body = state.body.withText(if (b.isEmpty()) said.trim() else b + "\n" + said.trim())
             state.preview = false
         } else {
-            val tasks = spokenTasks(said)
+            // spoken keywords become symbols: "urgente" → !!!, "ricordami domani" → ;domani, "progetto X" → &X
+            val tasks = spokenTasks(said).map { fromSpeech(it, projectsHere.map { p -> p.name }) }
             when {
                 tasks.isEmpty() -> toaster.show("Didn’t catch that")
                 tasks.size == 1 -> state.text = state.text.withText(appendSpoken(state.text.text, tasks.single()))

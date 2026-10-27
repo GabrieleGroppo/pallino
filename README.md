@@ -186,6 +186,15 @@ Per ora è preso alla lettera (l'AI lo leggerà meglio): in una task, una frase 
 ne escono più d'una, un foglio le propone da scegliere (o *Keep as one*). In una nota, le parole vanno nel testo così
 come sono. Meeting (Labs) resta simulato.
 
+**Parole chiave del dettato** (solo a voce; scritte restano parole), in inglese e in italiano:
+- *urgent / urgente* → `!!!`; *important / importante / priorità alta* → `!!`; *low priority / bassa priorità / senza
+  fretta / con calma / non urgente* → `!` (anche con "è", "it's", "molto" davanti);
+- *remind me / ricordami / ricordamelo / avvisami* + quando → `;` ("ricordami domani mattina" → `;domani mattina`); con
+  *30 minuti prima / un'ora prima / il giorno prima* → `;30m` / `;1h` / `;1d`; con *tra 20 minuti / tra un'ora* → l'ora
+  esatta da adesso; "ricordami di chiamare Luca" è la task stessa ("Chiamare Luca");
+- *project / progetto* + nome → `&nome` (un progetto dello spazio anche di più parole, se no una parola);
+- *assign to / assegna a* + nome → `@nome`; *hashtag / etichetta* + parola → `#parola`.
+
 **Search**: ricerca testuale su task e note (tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
 Swipe a sinistra o il tasto indietro per tornare.
