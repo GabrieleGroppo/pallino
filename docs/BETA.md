@@ -140,4 +140,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Impostazioni di uno spazio: *New project* "thesis" dove c'è "Thesis" → l'avviso sotto il campo e niente "+"; rinominare
   un progetto come un altro → *Save* spento; eliminare uno spazio spostandone il contenuto in uno con un progetto omonimo →
   un solo progetto, con le task di entrambi.
+- [ ] Una task senza progetto, *Make it a subtask of…* una con progetto → prende il progetto; cambiare il progetto del
+  genitore dall'editor → le subtask lo seguono.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

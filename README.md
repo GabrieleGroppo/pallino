@@ -58,7 +58,8 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 **Subtask** (due livelli: task e subtask, una subtask non ha subtask): nella lista Tasks stanno rientrate
 sotto il genitore, che mostra "2/3" e si può chiudere. Le subtask si fanno **per associazione**: si scrive
 la task come sempre, poi nella sua pagina *Make it a subtask of…* (o, dal genitore, *Attach a task as
-subtask*). *Parent task* mostra il genitore con *Change* e *Remove*. Una subtask prende i tag del genitore. Alberi più profondi delle versioni precedenti
+subtask*). *Parent task* mostra il genitore con *Change* e *Remove*. Una subtask prende i tag e il progetto del genitore (se il
+genitore non ne ha, tiene il suo); quando il genitore cambia progetto, le subtask che erano nel suo lo seguono. Alberi più profondi delle versioni precedenti
 vengono appiattiti sotto la task principale. Completare un genitore con subtask aperte chiede se completarle
 tutte; eliminarlo chiede se eliminarle o tenerle un livello sopra. Focus propone le subtask al posto
 del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventano subtask.

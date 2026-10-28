@@ -69,6 +69,41 @@ class SubtaskTest {
     }
 
     @Test
+    fun aSubtaskTakesItsParentsProject() {
+        val s = store()
+        // Personal: "Call the dentist" (no project) under "Renew passport" (Paperwork)
+        assertTrue(s.setParent(3, 6))
+        assertEquals(PROJECT_PAPERWORK, s.task(3)!!.projectId)
+        // a parent with no project leaves the subtask's own
+        val form = s.addTask(Task(0, 1, "Fill in the form", projectId = PROJECT_PAPERWORK))
+        assertTrue(s.setParent(form.id, 8)) // "Buy a birthday gift for Marta", no project
+        assertEquals(PROJECT_PAPERWORK, s.task(form.id)!!.projectId)
+        // made top-level again, it keeps it
+        assertTrue(s.setParent(3, null))
+        assertEquals(PROJECT_PAPERWORK, s.task(3)!!.projectId)
+    }
+
+    @Test
+    fun subtasksFollowTheirParentToAnotherProject() {
+        val s = store()
+        // Algorithms midterm (4, Exams) → 11, 12, 13 (Exams); 13 is put in Thesis on its own
+        s.updateTask(s.task(13)!!.copy(projectId = PROJECT_THESIS))
+        s.updateTask(s.task(4)!!.copy(projectId = PROJECT_THESIS, title = "Study for the midterm"))
+        assertEquals(listOf(PROJECT_THESIS, PROJECT_THESIS), listOf(11, 12).map { s.task(it)!!.projectId })
+        s.updateTask(s.task(13)!!.copy(projectId = null))
+        s.updateTask(s.task(4)!!.copy(projectId = PROJECT_EXAMS))
+        assertEquals(listOf(PROJECT_EXAMS, PROJECT_EXAMS, null), listOf(11, 12, 13).map { s.task(it)!!.projectId })
+        // without a project, the ones that were in it lose it too
+        s.updateTask(s.task(4)!!.copy(projectId = null))
+        assertEquals(listOf(null, null, null), listOf(11, 12, 13).map { s.task(it)!!.projectId })
+        // a parent moved to another space leaves the subtasks where they are
+        s.updateTask(s.task(4)!!.copy(projectId = PROJECT_THESIS))
+        s.updateTask(s.task(4)!!.copy(space = 1))
+        assertNull(s.task(4)!!.projectId)
+        assertEquals(PROJECT_THESIS, s.task(11)!!.projectId)
+    }
+
+    @Test
     fun completeAndDeleteTrees() {
         val s = store()
         s.completeTree(2)

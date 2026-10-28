@@ -1271,9 +1271,19 @@ class AppStore(private val persistence: Persistence? = null) {
         return entry
     }
 
+    /** Saves a change to a task. Its subtasks in its space that were in its project follow it to the new one. */
     fun updateTask(task: Task) {
         val i = tasks.indexOfFirst { it.id == task.id }
-        if (i >= 0) tasks[i] = fit(knowWho(task))
+        if (i >= 0) {
+            val before = tasks[i]
+            val now = fit(knowWho(task))
+            tasks[i] = now
+            if (now.projectId != before.projectId) {
+                tasks.forEachIndexed { j, c ->
+                    if (c.parentId == now.id && c.space == now.space && c.projectId == before.projectId) tasks[j] = c.copy(projectId = now.projectId)
+                }
+            }
+        }
         saveTasks()
     }
 
@@ -1387,8 +1397,8 @@ class AppStore(private val persistence: Persistence? = null) {
 
     /**
      * Puts task [childId] under [parentId], or makes it top-level again with null. Subtasks are made by
-     * association: a task is written as usual, then attached. It takes the parent's tags on top of its own.
-     * Returns false when that would break the two levels.
+     * association: a task is written as usual, then attached. It takes the parent's tags on top of its own, and the
+     * parent's project (its own stays when the parent has none). Returns false when that would break the two levels.
      */
     fun setParent(childId: Int, parentId: Int?): Boolean {
         val i = tasks.indexOfFirst { it.id == childId }
@@ -1401,7 +1411,10 @@ class AppStore(private val persistence: Persistence? = null) {
         }
         val parent = task(parentId) ?: return false
         if (parentId == childId || parent.parentId != null || children(childId).isNotEmpty()) return false
-        tasks[i] = child.copy(parentId = parentId, tags = (parent.tags + child.tags).distinctBy { it.lowercase() })
+        tasks[i] = child.copy(
+            parentId = parentId, projectId = parent.projectId?.takeIf { parent.space == child.space } ?: child.projectId,
+            tags = (parent.tags + child.tags).distinctBy { it.lowercase() },
+        )
         saveTasks()
         return true
     }
