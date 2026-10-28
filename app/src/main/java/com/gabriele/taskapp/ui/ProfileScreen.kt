@@ -106,6 +106,8 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
     var pendingBackup by remember { mutableStateOf<Backup.Contents?>(null) }
+    // an automatic backup takes the place of what's here; an imported one is added to it
+    var restoring by remember { mutableStateOf(false) }
     val exporter = rememberExporter(toaster)
     val open = store.tasks.count { !it.done }
     val done = store.tasks.count { it.done }
@@ -345,8 +347,13 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             ActionRow(AppIcons.Export, "Export backup", "One .json file with every task, note and preference") {
                 exporter.saveJson("pallino-backup-${LocalDate.now()}.json", Backup.write(store))
             }
-            ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) replaces everything; notes (.md, .pallino or a .zip of them) are added to ${Spaces[store.space].name}") {
-                exporter.openFile { name, bytes -> importFile(store, toaster, name, bytes) { pendingBackup = it } }
+            ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) is added to what's here; notes (.md, .pallino or a .zip of them) to ${Spaces[store.space].name}") {
+                exporter.openFile { name, bytes ->
+                    importFile(store, toaster, name, bytes) {
+                        restoring = false
+                        pendingBackup = it
+                    }
+                }
             }
             SettingSwitch(
                 "Automatic backup",
@@ -422,6 +429,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     if (showAutoBackups) {
         AutoBackupsDialog(onRestore = {
             showAutoBackups = false
+            restoring = true
             pendingBackup = it
         }) { showAutoBackups = false }
     }
@@ -429,23 +437,26 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     pendingBackup?.let { b ->
         AlertDialog(
             onDismissRequest = { pendingBackup = null },
-            // the demo has no preferences: the phone's (and you) stay
-            title = { Text(if (b.settings == null) "Import these tasks and notes?" else "Restore this backup?") },
+            title = { Text(if (restoring) "Restore this backup?" else "Import these tasks and notes?") },
             text = {
+                // the demo has no date: it isn't a backup of anyone's phone
+                val what = "${b.tasks.size} tasks and ${b.notes.size} notes" +
+                    (b.exportedAt.take(10).takeIf { it.isNotEmpty() && b.settings != null }?.let { " from $it" } ?: "") + ", with their spaces and projects"
                 Text(
-                    "${b.tasks.size} tasks and ${b.notes.size} notes" + (b.exportedAt.take(10).takeIf { it.isNotEmpty() && b.settings != null }?.let { " from $it" } ?: "") +
-                        ", with their spaces and projects. What's on this phone now is replaced" +
-                        (if (b.settings == null) "; your preferences stay." else ", preferences too."),
+                    if (restoring) "$what. What's on this phone now is replaced, preferences too."
+                    else "$what, are added to what's on this phone. Nothing here is deleted, and your preferences stay.",
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     pendingBackup = null
-                    store.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
-                    first = store.firstName
-                    last = store.lastName
-                    toaster.show(if (b.settings == null) "Imported" else "Backup restored")
-                }) { Text(if (b.settings == null) "Import" else "Restore") }
+                    if (restoring) {
+                        store.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
+                        first = store.firstName
+                        last = store.lastName
+                        toaster.show("Backup restored")
+                    } else addBackup(store, toaster, b)
+                }) { Text(if (restoring) "Restore" else "Import") }
             },
             dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } },
         )

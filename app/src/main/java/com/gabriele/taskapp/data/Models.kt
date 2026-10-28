@@ -696,13 +696,103 @@ class AppStore(private val persistence: Persistence? = null) {
         saveNotes()
         saveSpaces()
         saveProjects()
-        if (settings != null) {
-            persistence?.clearSettings()
-            settings.forEach { (k, v) -> persistence?.setSetting(k, v) }
-            loadSettings { settings[it] }
-        }
+        if (settings != null) takeSettings(settings)
         if (spaceState !in Spaces.indices) space = 0
         nextId = maxOf(100, (tasks.maxOfOrNull { it.id } ?: 0) + 1)
+    }
+
+    /** [settings] in place of the phone's preferences, and of the user. */
+    private fun takeSettings(settings: Map<String, String>) {
+        persistence?.clearSettings()
+        settings.forEach { (k, v) -> persistence?.setSetting(k, v) }
+        loadSettings { settings[it] }
+    }
+
+    /**
+     * Adds a backup to what is here: nothing on the phone is changed or deleted. Its spaces and projects join the ones
+     * with the same name, its places the known ones; tasks get new ids, and a note whose id another note has gets a
+     * new one. What is already here as in the backup is not added again (a note with the same id and content, a task
+     * the same in all but its id), so importing a file twice adds nothing. A phone with nothing on it (only the
+     * Personal space it starts with) takes the backup's spaces in their order. The preferences stay, unless there is
+     * no user yet (the welcome screen): then they come with the backup. Returns how many tasks and notes were added.
+     */
+    fun importBackup(b: Backup.Contents): Pair<Int, Int> {
+        // the backup's days count from the day it was read
+        keepDates()
+        val empty = tasks.isEmpty() && notes.isEmpty() && projects.isEmpty() && trash.isEmpty() && meetingJobs.isEmpty() &&
+            Spaces.toList() == defaultSpaces()
+        if (empty) Spaces.clear()
+        // enough spaces for every task, note and project, as when a backup replaces everything
+        val theirs = (b.spaces ?: legacySpaces()).toMutableList()
+        val needed = maxOf(b.tasks.maxOfOrNull { it.space } ?: 0, b.notes.maxOfOrNull { it.space } ?: 0, b.projects.maxOfOrNull { it.space } ?: 0) + 1
+        while (theirs.size < needed) theirs += Space("Space ${theirs.size + 1}", theirs.size % Palettes.size)
+        val spaceOf = theirs.map(::joinSpace)
+        if (Spaces.isEmpty()) Spaces.addAll(defaultSpaces())
+
+        val projectOf = b.projects.associate { p ->
+            val space = spaceOf[p.space]
+            val here = projects.firstOrNull { it.id == p.id && it.space == space }
+                ?: projects.firstOrNull { it.space == space && it.name.equals(p.name.trim(), ignoreCase = true) }
+                ?: Project(p.id.takeIf { id -> projects.none { it.id == id } } ?: UUID.randomUUID().toString(), space, p.name.trim()).also { projects += it }
+            p.id to here.id
+        }
+        b.places.filter { p -> places.none { it.name.equals(p.name, ignoreCase = true) } }
+            .forEach { p -> places += p.copy(id = p.id.takeIf { id -> places.none { it.id == id } } ?: UUID.randomUUID().toString()) }
+
+        val noteOf = mutableMapOf<String, String>()
+        val newNotes = mutableListOf<Note>()
+        b.notes.forEach { n ->
+            val m = n.copy(space = spaceOf[n.space], projectId = n.projectId?.let(projectOf::get))
+            val here = notes.firstOrNull { it.id == n.id }
+            if (here == m) noteOf[n.id] = n.id
+            else m.copy(id = n.id.takeIf { id -> here == null && newNotes.none { it.id == id } } ?: newNoteId()).let { newNotes += it; noteOf[n.id] = it.id }
+        }
+
+        val byId = b.tasks.associateBy { it.id }
+        val taskOf = mutableMapOf<Int, Int>()
+        val added = mutableMapOf<Int, Task>()
+        val matched = mutableSetOf<Int>()
+        // parents first, so that their subtasks know their new id
+        b.tasks.sortedBy { t -> generateSequence(t) { byId[it.parentId] }.take(b.tasks.size).count() }.forEach { t ->
+            val m = t.copy(
+                space = spaceOf[t.space], projectId = t.projectId?.let(projectOf::get),
+                noteId = t.noteId?.let(noteOf::get), parentId = t.parentId?.let(taskOf::get),
+            )
+            val here = tasks.firstOrNull { it.id !in matched && it == m.copy(id = it.id) }
+            if (here != null) {
+                matched += here.id
+                taskOf[t.id] = here.id
+            } else m.copy(id = nextId++).let { added[t.id] = it; taskOf[t.id] = it.id }
+        }
+        notes.addAll(0, newNotes)
+        // in the backup's order, above what is here
+        tasks.addAll(0, b.tasks.mapNotNull { added[it.id] })
+        peopleOfTasks()
+        flattenSubtasks()
+        saveTasks()
+        saveNotes()
+        saveSpaces()
+        saveProjects()
+        savePlaces()
+        if (!hasUser) b.settings?.let(::takeSettings)
+        if (spaceState !in Spaces.indices) space = 0
+        return added.size to newNotes.size
+    }
+
+    /**
+     * The index of the space with [s]'s name, which takes the people it doesn't have and [s]'s prompt if it has none;
+     * without one, [s] is added at the end.
+     */
+    private fun joinSpace(s: Space): Int {
+        val i = Spaces.indexOfFirst { sameSpaceName(it.name, s.name) }
+        if (i < 0) {
+            Spaces += s.copy(name = freeSpaceName(s.name.ifBlank { "Space ${Spaces.size + 1}" }, Spaces.map { it.name }))
+            return Spaces.lastIndex
+        }
+        val here = Spaces[i]
+        val people = s.people.filter { p -> here.people.none { personKey(it.name) == personKey(p.name) } }
+        Spaces[i] = here.copy(prompt = here.prompt.ifBlank { s.prompt }, people = here.people + people)
+        return i
     }
 
     /**

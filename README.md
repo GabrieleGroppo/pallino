@@ -146,8 +146,9 @@ Anche gli swipe (Snooze, Remind, Pick a day, Deadline) hanno Undo sul toast. *Er
 
 **Backup automatico** (acceso di default; Profilo → *Data* → *Automatic backup*): una volta al giorno, quando l'app si
 apre, un backup completo (come *Export backup*, senza la foto profilo) nei file dell'app; restano gli ultimi **7**.
-*Automatic backups* li elenca (giorno, quante task e note) per ripristinarne uno, con la solita conferma, o
-cancellarli tutti. Non si fa con il telefono vuoto (nuovo inizio o dopo *Erase all data*, che i backup li lascia), così
+*Automatic backups* li elenca (giorno, quante task e note) per ripristinarne uno, dopo conferma, o cancellarli
+tutti. Ripristinarne uno torna a quel giorno: sostituisce quello che c'è, preferenze comprese (un backup importato,
+invece, si aggiunge). Non si fa con il telefono vuoto (nuovo inizio o dopo *Erase all data*, che i backup li lascia), così
 i giorni vuoti non spingono fuori quelli buoni. Restano sul telefono: per una copia altrove c'è *Export backup*.
 
 **Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space* (una bozza: nome, colore e
@@ -185,14 +186,15 @@ L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
 
 **Benvenuto**: al primo avvio (o dopo *Erase all data*), se nel database non c'è un utente, l'app chiede
 nome e cognome; si parte con il solo spazio *Personal*, senza progetti, task o note (gli altri spazi si creano dal
-Profilo). Da lì si può anche ripristinare un backup o la demo.
+Profilo). Da lì si può anche ripristinare un backup o la demo: si aggiunge come da *Import*, ma porta anche le
+preferenze e il nome, perché un utente non c'è ancora.
 
 **Demo**: i dati d'esempio non sono più dentro l'app ma in un file, `demo/pallino-demo.json`, allegato anche a ogni
 Release. Si importa da Profilo → *Import* (o dal benvenuto, *Restore a backup or the demo*): tre spazi con i loro
 prompt (University, Personal, Rotaract), quattro progetti, tre luoghi noti, 17 task con subtask e note collegate,
 7 note. È un backup con due differenze: le date contano dal giorno dell'import (quello che è "oggi" nella demo è
-oggi), e non ha preferenze, quindi importarlo tiene il tuo nome e le tue impostazioni. Sostituisce task, note,
-spazi e progetti che ci sono. Nei test è lo stesso contenuto (`DemoData.kt`); `DemoFileTest` controlla che file e
+oggi), e non ha preferenze, quindi importarlo tiene il tuo nome e le tue impostazioni. Come ogni backup si aggiunge
+a quello che c'è: i suoi spazi si uniscono a quelli con lo stesso nome. Nei test è lo stesso contenuto (`DemoData.kt`); `DemoFileTest` controlla che file e
 test coincidano, e lo riscrive con `WRITE_DEMO=1`.
 
 **Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o
@@ -238,7 +240,7 @@ spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Ap
 Sezione **Data**:
 - *Export all notes*: zip di file `.md` o `.pallino`;
 - *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;
-- *Import*: un backup `.json` sostituisce tutto (dopo conferma); un `.md`, un `.pallino` o uno zip di note vengono aggiunti allo spazio corrente;
+- *Import*: un backup `.json` si **aggiunge** a quello che c'è (dopo conferma), senza cancellare niente: i suoi spazi e progetti si uniscono a quelli con lo stesso nome (uno spazio prende le persone che non ha, e il prompt se non ne ha), i luoghi a quelli noti; le task prendono id nuovi, e una nota con l'id di un'altra nota ne prende uno nuovo. Quello che c'è già uguale non si duplica (una nota con lo stesso id e lo stesso contenuto, una task uguale in tutto tranne l'id), così reimportare lo stesso file non aggiunge niente; una nota cambiata da allora entra come copia. Le preferenze restano quelle del telefono. Su un telefono vuoto (il solo *Personal* di partenza) gli spazi restano nell'ordine del backup. Un `.md`, un `.pallino` o uno zip di note vengono aggiunti allo spazio corrente;
 - *Erase all data*: cancella task, note e preferenze e riporta alla schermata di benvenuto.
 
 Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting, tema, Low colour) sono salvate nel database.

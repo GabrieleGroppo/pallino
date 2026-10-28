@@ -91,6 +91,71 @@ class BackupTest {
         assertEquals(PROJECT_THESIS, reopened.note(NOTE_THESIS)!!.projectId)
     }
 
+    /** Each task as "space · title < parent · note · project", to compare stores whatever their ids. */
+    private fun shapes(s: AppStore) = s.tasks.map {
+        "${Spaces[it.space].name} · ${it.title} < ${s.task(it.parentId)?.title} · ${s.note(it.noteId)?.title} · ${s.project(it.projectId)?.name}"
+    }.toSet()
+
+    @Test
+    fun anImportedBackupIsAddedToWhatIsHere() {
+        val demo = demoStore()
+        val theirs = shapes(demo)
+        val text = Backup.write(demo, withSettings = false)
+        val phone = AppStore(db())
+        phone.completeOnboarding("Ada", "")
+        phone.updateSpace(0, Spaces[0].copy(prompt = "Me first"))
+        val work = phone.addSpace("Work", 5)
+        val mine = phone.addNote(Note("", 0, "Mine", "keep me"))
+        phone.addTask(Task(0, work, "Mine too"))
+        val ours = shapes(phone)
+
+        assertEquals(demoTasks().size to demoNotes().size, phone.importBackup(Backup.read(text)))
+        // what was here stays; Personal is shared, the other spaces come after Work
+        assertEquals(listOf("Personal", "Work", "University", "Rotaract"), Spaces.map { it.name })
+        assertEquals("Me first", Spaces[0].prompt)
+        assertEquals("keep me", phone.note(mine.id)!!.body)
+        assertEquals(ours + theirs, shapes(phone))
+        assertEquals(phone.tasks.size, phone.tasks.map { it.id }.toSet().size)
+        assertEquals(listOf(Person("Luca", "Treasurer"), Person("Marta", "Secretary")), Spaces[3].people)
+        assertEquals("Ada", phone.firstName)
+        // the same file again adds nothing
+        assertEquals(0 to 0, phone.importBackup(Backup.read(text)))
+        assertEquals(demoTasks().size + 1, phone.tasks.size)
+        assertEquals(ours + theirs, shapes(AppStore(db())))
+    }
+
+    @Test
+    fun aNoteChangedSinceComesInAsACopy() {
+        val text = Backup.write(demoStore(), withSettings = false)
+        val phone = AppStore(db())
+        phone.completeOnboarding("Ada", "")
+        phone.importBackup(Backup.read(text))
+        val thesis = phone.note(NOTE_THESIS)!!
+        phone.updateNote(thesis.copy(body = "Rewritten"))
+        val linked = phone.tasksForNote(NOTE_THESIS).size
+
+        assertEquals(1, phone.importBackup(Backup.read(text)).second)
+        assertEquals("Rewritten", phone.note(NOTE_THESIS)!!.body)
+        val copy = phone.notes.single { it.title == thesis.title && it.id != NOTE_THESIS }
+        assertEquals(thesis.body, copy.body)
+        assertEquals(linked, phone.tasksForNote(copy.id).size)
+    }
+
+    @Test
+    fun anEmptyPhoneTakesTheBackupAsItIs() {
+        val a = demoStore(db())
+        a.completeOnboarding("Ada", "Lovelace")
+        a.showKeyboardBar = false
+        val text = Backup.write(a)
+        a.eraseAll()
+
+        assertEquals(demoTasks().size to demoNotes().size, a.importBackup(Backup.read(text)))
+        // the spaces in their order, not after Personal; with no user yet, the preferences too
+        assertEquals(demoSpaces().map { it.name }, Spaces.map { it.name })
+        assertEquals("Lovelace", a.lastName)
+        assertFalse(a.showKeyboardBar)
+    }
+
     @Test
     fun anOlderBackupGetsItsPeopleFromItsTasks() {
         val old = """{"format":"pallino-backup","tasks":[

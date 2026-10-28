@@ -108,10 +108,7 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
         Pill(
             onClick = {
                 exporter.openFile { name, bytes ->
-                    importFile(store, toaster, name, bytes) { backup ->
-                        store.replaceAll(backup.tasks, backup.notes, backup.settings, backup.spaces, backup.projects, backup.places)
-                        toaster.show(if (backup.settings == null) "Imported" else "Backup restored")
-                    }
+                    importFile(store, toaster, name, bytes) { addBackup(store, toaster, it) }
                 }
             },
             background = Color.Transparent,

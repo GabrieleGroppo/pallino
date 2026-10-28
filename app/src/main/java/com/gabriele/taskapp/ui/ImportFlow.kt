@@ -8,7 +8,7 @@ import com.gabriele.taskapp.logic.notesFromZip
 import com.gabriele.taskapp.logic.parseNoteMarkdown
 
 /**
- * What a picked file turns out to be. A full backup replaces everything, so it is handed back to be confirmed;
+ * What a picked file turns out to be. A backup is handed back, to be confirmed and then added ([addBackup]);
  * notes (one .md or .pallino, or a .zip of them as "Export all notes" makes) are added to the current space right away.
  */
 fun importFile(store: AppStore, toaster: Toaster, name: String, bytes: ByteArray, onBackup: (Backup.Contents) -> Unit) {
@@ -33,4 +33,12 @@ fun importFile(store: AppStore, toaster: Toaster, name: String, bytes: ByteArray
             else -> toaster.show("Pick a Pallino backup (.json), a note (.md or .pallino) or a zip of notes")
         }
     }.onFailure { toaster.show("Couldn’t import this file") }
+}
+
+/** Adds a backup to what's on the phone ([AppStore.importBackup]) and says how much came in. */
+fun addBackup(store: AppStore, toaster: Toaster, backup: Backup.Contents) {
+    val (tasks, notes) = store.importBackup(backup)
+    fun count(n: Int, what: String) = "$n $what" + if (n == 1) "" else "s"
+    val added = listOfNotNull(count(tasks, "task").takeIf { tasks > 0 }, count(notes, "note").takeIf { notes > 0 })
+    toaster.show(if (added.isEmpty()) "Nothing new: it was all here already" else added.joinToString(" and ") + " added")
 }
