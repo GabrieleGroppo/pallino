@@ -50,7 +50,7 @@ object TrashCodec {
             .put("notes", JSONArray(e.notes.map(Backup::noteJson))).put("noteIndex", e.noteIndex)
             .put("projects", JSONArray(e.projects.map { JSONObject().put("id", it.id).put("space", it.space).put("name", it.name) }))
             .put("projectIndex", e.projectIndex)
-            .put("space", e.space?.let { JSONObject().put("name", it.name).put("palette", it.palette).put("prompt", it.prompt) } ?: JSONObject.NULL)
+            .put("space", e.space?.let(Backup::spaceJson) ?: JSONObject.NULL)
             .put("relinks", JSONArray(e.relinks.map { r ->
                 JSONObject().put("field", r.field.name).put("before", r.before).put("after", r.after ?: JSONObject.NULL)
                     .put("task", r.taskId ?: JSONObject.NULL).put("note", r.noteId ?: JSONObject.NULL)
@@ -75,7 +75,7 @@ object TrashCodec {
             noteIndex = o.optInt("noteIndex"),
             projects = objects("projects").map { Project(it.getString("id"), it.getInt("space"), it.getString("name")) },
             projectIndex = o.optInt("projectIndex"),
-            space = o.optJSONObject("space")?.let { Space(it.getString("name"), it.optInt("palette"), it.optString("prompt")) },
+            space = o.optJSONObject("space")?.let(Backup::spaceFrom),
             relinks = objects("relinks").map { r ->
                 Relink(
                     LinkField.valueOf(r.getString("field")), r.getString("before"), if (r.isNull("after")) null else r.getString("after"),

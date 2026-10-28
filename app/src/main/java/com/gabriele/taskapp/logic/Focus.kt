@@ -1,5 +1,6 @@
 package com.gabriele.taskapp.logic
 
+import com.gabriele.taskapp.data.ME
 import com.gabriele.taskapp.data.Task
 
 /**
@@ -98,7 +99,7 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
         }
     }
     when (t.who) {
-        "G" -> { score += 10; reasons += "Assigned to you" }
+        ME -> { score += 10; reasons += "Assigned to you" }
         "" -> Unit // nobody's: no change
         else -> score -= 5 // someone else owns it
     }

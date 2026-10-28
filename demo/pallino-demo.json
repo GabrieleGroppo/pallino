@@ -1,23 +1,29 @@
 {
   "format": "pallino-backup",
   "version": 3,
-  "exportedAt": "2026-10-26T22:27:34.369397072Z",
+  "exportedAt": "2026-10-27T23:51:26.162310747Z",
   "relativeDates": true,
   "spaces": [
     {
       "name": "University",
       "palette": 0,
-      "prompt": "The thesis comes first. Exams matter in the weeks before them. Reading groups can wait."
+      "prompt": "The thesis comes first. Exams matter in the weeks before them. Reading groups can wait.",
+      "people": []
     },
     {
       "name": "Personal",
       "palette": 1,
-      "prompt": "Health and paperwork with a deadline first. Shopping can wait."
+      "prompt": "Health and paperwork with a deadline first. Shopping can wait.",
+      "people": []
     },
     {
       "name": "Rotaract",
       "palette": 2,
-      "prompt": "The charity dinner is the priority this month. Club meetings can wait."
+      "prompt": "The charity dinner is the priority this month. Club meetings can wait.",
+      "people": [
+        "Luca",
+        "Marta"
+      ]
     }
   ],
   "projects": [
@@ -89,7 +95,7 @@
       "tags": [
         "dinner"
       ],
-      "who": "L",
+      "who": "Luca",
       "location": "",
       "done": false,
       "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a02",
@@ -147,7 +153,7 @@
       "tags": [
         "sponsors"
       ],
-      "who": "G",
+      "who": "me",
       "location": "",
       "done": false,
       "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a05",
@@ -225,7 +231,7 @@
       "tags": [
         "meetings"
       ],
-      "who": "M",
+      "who": "Marta",
       "location": "",
       "done": false,
       "noteId": null,
@@ -383,7 +389,7 @@
       "tags": [
         "dinner"
       ],
-      "who": "L",
+      "who": "Luca",
       "location": "",
       "done": false,
       "noteId": null,
@@ -403,7 +409,8 @@
         "thesis",
         "research"
       ],
-      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01"
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
+      "type": "note"
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a02",
@@ -414,7 +421,8 @@
       "tags": [
         "dinner"
       ],
-      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04"
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "type": "note"
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a03",
@@ -423,7 +431,8 @@
       "body": "Book the slot online. Bring ==two photos== and the old passport.",
       "pinned": false,
       "tags": [],
-      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03"
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
+      "type": "note"
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a04",
@@ -434,7 +443,8 @@
       "tags": [
         "exam"
       ],
-      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02"
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "type": "note"
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a05",
@@ -446,7 +456,8 @@
         "sponsors",
         "dinner"
       ],
-      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04"
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "type": "note"
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a06",
@@ -455,7 +466,8 @@
       "body": "- Film camera\n- Cooking class",
       "pinned": false,
       "tags": [],
-      "projectId": null
+      "projectId": null,
+      "type": "note"
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a07",
@@ -466,7 +478,8 @@
       "tags": [
         "dinner"
       ],
-      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04"
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "type": "note"
     }
   ]
 }

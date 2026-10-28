@@ -56,6 +56,8 @@ object AppIcons {
     val Bell = stroke("M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0")
     val Alarm = stroke("M20 13a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM12 9v4l2 2M5 3L2 6M19 3l3 3")
     val Tag = stroke("M3 12V4h8l9 9-8 8-9-9zM7.5 8h.01")
+    /** A person (of a space, or who a task is for). */
+    val Person = stroke("M15.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM5 20c0-3.5 3-6 7-6s7 2.5 7 6")
     val User = stroke("M13.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM3 20c0-3.5 3-6 7-6s7 2.5 7 6M19 8v6M16 11h6")
     val Place = stroke("M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z")
     val Todo = stroke("M4 4h6v6H4zM4 14h6v6H4zM14 7h6M14 17h6M5.5 7.2l1.3 1.3L8.8 6")

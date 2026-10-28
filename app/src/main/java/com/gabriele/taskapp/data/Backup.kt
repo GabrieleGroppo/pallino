@@ -27,7 +27,7 @@ object Backup {
         root.put("exportedAt", Instant.now().toString())
         if (relativeDates) root.put("relativeDates", true)
         if (withSettings) root.put("settings", JSONObject(store.settingsSnapshot()))
-        root.put("spaces", JSONArray(Spaces.map { s -> JSONObject().put("name", s.name).put("palette", s.palette).put("prompt", s.prompt) }))
+        root.put("spaces", JSONArray(Spaces.map(::spaceJson)))
         root.put("projects", JSONArray(store.projects.map { p -> JSONObject().put("id", p.id).put("space", p.space).put("name", p.name) }))
         root.put("places", JSONArray(store.places.map { p -> JSONObject().put("id", p.id).put("name", p.name) }))
         root.put("tasks", JSONArray(store.tasks.map { taskJson(it, today) }))
@@ -43,6 +43,11 @@ object Backup {
         .put("done", t.done).put("noteId", t.noteId ?: JSONObject.NULL).put("parentId", t.parentId ?: JSONObject.NULL)
         .put("projectId", t.projectId ?: JSONObject.NULL)
         .put("reminders", JSONArray(t.reminders.map { it.encode() }))
+
+    fun spaceJson(s: Space): JSONObject = JSONObject()
+        .put("name", s.name).put("palette", s.palette).put("prompt", s.prompt).put("people", JSONArray(s.people))
+
+    fun spaceFrom(o: JSONObject) = Space(o.getString("name"), o.optInt("palette"), o.optString("prompt"), strings(o.optJSONArray("people")))
 
     fun noteJson(n: Note): JSONObject = JSONObject()
         .put("id", n.id).put("space", n.space).put("title", n.title).put("body", n.body)
@@ -63,7 +68,8 @@ object Backup {
         deadline = if (o.isNull("deadline")) null else (o.getLong("deadline") - today).toInt(),
         prio = o.optInt("prio", 4),
         tags = strings(o.optJSONArray("tags")),
-        who = o.optString("who"),
+        // older backups have codes ("G" for you)
+        who = legacyWho(o.optString("who")),
         location = o.optString("location"),
         done = o.optBoolean("done"),
         noteId = o.stringOrNull("noteId"),
@@ -104,9 +110,8 @@ object Backup {
         val tasks = root.getJSONArray("tasks").let { a -> (0 until a.length()).map { taskFrom(a.getJSONObject(it), today) } }
         val notes = root.getJSONArray("notes").let { a -> (0 until a.length()).map { noteFrom(a.getJSONObject(it)) } }
         val settings = root.optJSONObject("settings")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } }
-        val spaces = root.optJSONArray("spaces")?.let { a ->
-            (0 until a.length()).map { i -> a.getJSONObject(i).let { Space(it.getString("name"), it.optInt("palette"), it.optString("prompt")) } }
-        }
+        // an older backup has no people: the store gives each space the ones its tasks are assigned to
+        val spaces = root.optJSONArray("spaces")?.let { a -> (0 until a.length()).map { i -> spaceFrom(a.getJSONObject(i)) } }
         val projects = root.optJSONArray("projects")?.let { a ->
             (0 until a.length()).map { i -> a.getJSONObject(i).let { Project(it.getString("id"), it.getInt("space"), it.getString("name")) } }
         }.orEmpty()

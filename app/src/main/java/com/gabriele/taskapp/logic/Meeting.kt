@@ -1,5 +1,6 @@
 package com.gabriele.taskapp.logic
 
+import com.gabriele.taskapp.data.ME
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.whenLabel
@@ -75,11 +76,9 @@ val MeetingScripts = listOf(
     ),
 )
 
-private val FirstNames = mapOf("G" to "Gabriele", "L" to "Luca", "M" to "Marta")
-
 /** "Luca, by Fri 30 Oct" style suffix for an action item. */
 fun taskMeta(t: Task): String = listOfNotNull(
-    FirstNames[t.who] ?: t.who.ifEmpty { null },
+    t.who.ifEmpty { null }?.let { if (it == ME) "You" else it },
     t.deadline?.let { "by " + dateLabel(it) } ?: whenLabel(t),
 ).joinToString(" · ")
 

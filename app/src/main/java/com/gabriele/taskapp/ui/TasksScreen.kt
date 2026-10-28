@@ -61,7 +61,9 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Appearance
 import com.gabriele.taskapp.data.Ink
-import com.gabriele.taskapp.data.People
+import com.gabriele.taskapp.data.ME
+import com.gabriele.taskapp.data.personInitials
+import com.gabriele.taskapp.data.whoLabel
 import com.gabriele.taskapp.data.Space
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.SwipeAction
@@ -96,7 +98,7 @@ fun TasksScreen(
 
     val filterNote = store.note(noteFilter)
     val visible = store.tasks.filter { t ->
-        (scope < 0 || t.space == scope) && (prio == 0 || t.prio == prio) && (!mine || t.who == "G") && (!hideDone || !t.done) &&
+        (scope < 0 || t.space == scope) && (prio == 0 || t.prio == prio) && (!mine || t.who == ME) && (!hideDone || !t.done) &&
             (filterNote == null || t.noteId == filterNote.id) && (projectFilter == null || t.projectId == projectFilter)
     }
     val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
@@ -254,6 +256,7 @@ fun TasksScreen(
                                 expanded = t.id !in collapsed,
                                 onExpand = { collapsed = if (t.id in collapsed) collapsed - t.id else collapsed + t.id },
                                 onOpen = { onOpenTask(t.id) },
+                                myInitials = store.initials,
                             ) { toggle(t) }
                         }
                     }
@@ -418,6 +421,8 @@ private fun TaskRow(
     expanded: Boolean,
     onExpand: () -> Unit,
     onOpen: () -> Unit,
+    /** Your initials, for the badge of a task assigned to you. */
+    myInitials: String,
     onToggle: () -> Unit,
 ) {
     val c = Spaces[t.space]
@@ -517,16 +522,16 @@ private fun TaskRow(
                     }
                 }
                 if (t.who.isNotEmpty()) {
-                    val you = t.who == "G"
+                    val you = t.who == ME
                     Box(
                         Modifier
                             .padding(top = 1.dp)
                             .size(28.dp)
                             .background(if (you) Ink.Accent else Ink.NeutralContainer, CircleShape)
-                            .semantics { contentDescription = "Assigned to " + (People[t.who] ?: t.who) },
+                            .semantics { contentDescription = "Assigned to " + whoLabel(t.who) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(t.who, color = if (you) Ink.OnAccent else Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(if (you) myInitials else personInitials(t.who), color = if (you) Ink.OnAccent else Ink.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
