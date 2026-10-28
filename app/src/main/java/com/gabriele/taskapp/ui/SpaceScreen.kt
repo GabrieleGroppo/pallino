@@ -146,10 +146,12 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
         newPerson = ""
     }
 
+    // names are unique in a space ("Charity dinner" and "charity-dinner" are the same project)
+    val projectTaken = newProject.isNotBlank() && store.projectNameTaken(index, newProject)
     fun addProject() {
         val n = newProject.trim()
         if (n.isEmpty()) return
-        if (projects.any { it.name.equals(n, true) }) {
+        if (projectTaken) {
             toaster.show("“$n” is already a project here")
             return
         }
@@ -355,7 +357,14 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                         }
                     },
                 )
-                if (newProject.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add project", { addProject() }, size = 40.dp, iconSize = 18.dp, background = space.main)
+                if (newProject.isNotBlank() && !projectTaken) RoundIconButton(AppIcons.Plus, "Add project", { addProject() }, size = 40.dp, iconSize = 18.dp, background = space.main)
+            }
+            if (projectTaken) {
+                Text(
+                    "“${newProject.trim()}” is already a project here",
+                    color = Ink.Danger, fontSize = 14.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
 
             // the people tasks here can be assigned to (also with @name when writing a task)
@@ -456,12 +465,19 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
 
     renaming?.let { p ->
         var text by remember(p.id) { mutableStateOf(p.name) }
+        val taken = store.projectNameTaken(index, text, except = p.id)
         AlertDialog(
             onDismissRequest = { renaming = null },
             title = { Text("Rename project") },
-            text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            text = {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it }, singleLine = true, isError = taken,
+                    supportingText = if (taken) ({ Text("“${text.trim()}” is already a project here") }) else null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = text.isNotBlank() && !taken, onClick = {
                     store.renameProject(p.id, text)
                     renaming = null
                 }) { Text("Save") }

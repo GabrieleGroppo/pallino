@@ -98,6 +98,16 @@ data class Place(val id: String, val name: String)
 /** A project inside a space (no subprojects). Tasks and notes can belong to one. [id] is a UUID. */
 data class Project(val id: String, val space: Int, val name: String)
 
+/**
+ * Two project names are the same project when they differ only in case, spaces or punctuation, as "&" reads them
+ * ([projectKey]: "Charity dinner", "charity-dinner"). A name of only symbols is compared as written.
+ */
+fun sameProjectName(a: String, b: String): Boolean {
+    val ka = projectKey(a)
+    val kb = projectKey(b)
+    return if (ka.isEmpty() || kb.isEmpty()) a.trim().equals(b.trim(), ignoreCase = true) else ka == kb
+}
+
 /** Light, dark, or whatever the phone uses. */
 enum class ThemeMode { System, Light, Dark }
 
@@ -548,6 +558,11 @@ class AppStore(private val persistence: Persistence? = null) {
         val savedProjects = persistence?.loadProjects()
         projects.addAll(savedProjects.orEmpty())
         if (savedProjects == null) saveProjects()
+        if (mergeSameNameProjects()) {
+            saveProjects()
+            saveTasks()
+            saveNotes()
+        }
         val savedPlaces = persistence?.loadPlaces()
         places.addAll(savedPlaces.orEmpty())
         if (savedPlaces == null) savePlaces()
@@ -590,6 +605,25 @@ class AppStore(private val persistence: Persistence? = null) {
             }
         }
         return changed
+    }
+
+    /**
+     * Projects of a space with the same name ([sameProjectName]; possible before names were checked, or when a
+     * space's projects moved into another) become one: the first keeps its place and takes the others' tasks and
+     * notes. Returns whether anything changed.
+     */
+    private fun mergeSameNameProjects(): Boolean {
+        val kept = mutableListOf<Project>()
+        val into = mutableMapOf<String, String>()
+        projects.forEach { p ->
+            val same = kept.firstOrNull { it.space == p.space && sameProjectName(it.name, p.name) }
+            if (same == null) kept += p else into[p.id] = same.id
+        }
+        if (into.isEmpty()) return false
+        projects.removeAll { it.id in into }
+        tasks.forEachIndexed { i, t -> t.projectId?.let(into::get)?.let { tasks[i] = t.copy(projectId = it) } }
+        notes.forEachIndexed { i, n -> n.projectId?.let(into::get)?.let { notes[i] = n.copy(projectId = it) } }
+        return true
     }
 
     /** Reads every preference from the database (defaults where none is saved). */
@@ -692,6 +726,7 @@ class AppStore(private val persistence: Persistence? = null) {
         setSpaces(newSpaces ?: legacySpaces())
         peopleOfTasks()
         flattenSubtasks()
+        mergeSameNameProjects()
         saveTasks()
         saveNotes()
         saveSpaces()
@@ -732,7 +767,7 @@ class AppStore(private val persistence: Persistence? = null) {
         val projectOf = b.projects.associate { p ->
             val space = spaceOf[p.space]
             val here = projects.firstOrNull { it.id == p.id && it.space == space }
-                ?: projects.firstOrNull { it.space == space && it.name.equals(p.name.trim(), ignoreCase = true) }
+                ?: projects.firstOrNull { it.space == space && sameProjectName(it.name, p.name) }
                 ?: Project(p.id.takeIf { id -> projects.none { it.id == id } } ?: UUID.randomUUID().toString(), space, p.name.trim()).also { projects += it }
             p.id to here.id
         }
@@ -801,7 +836,7 @@ class AppStore(private val persistence: Persistence? = null) {
      */
     fun importNotes(imported: List<ImportedNote>, space: Int): Int {
         imported.forEach { m ->
-            val project = m.project?.let { name -> projectsIn(space).firstOrNull { it.name.equals(name, true) } ?: addProject(space, name) }
+            val project = m.project?.let { name -> addProject(space, name) }
             val n = addNote(Note("", space, m.title, m.body, tags = m.tags, projectId = project?.id, type = m.type))
             m.tasks.forEach { title ->
                 val i = tasks.indexOfFirst { it.space == space && it.title.equals(title, true) && it.noteId == null }
@@ -953,6 +988,8 @@ class AppStore(private val persistence: Persistence? = null) {
             notes.forEachIndexed { i, n -> if (n.space == index) notes[i] = n.copy(space = moveTo) }
             projects.forEachIndexed { i, p -> if (p.space == index) projects[i] = p.copy(space = moveTo) }
             meetingJobs.forEachIndexed { i, j -> if (j.space == index) meetingJobs[i] = j.copy(space = moveTo) }
+            // a project the other space already has by that name joins it
+            mergeSameNameProjects()
         } else {
             val gone = tasks.filter { it.space == index }.map { it.id }.toSet()
             tasks.removeAll { it.id in gone }
@@ -982,18 +1019,26 @@ class AppStore(private val persistence: Persistence? = null) {
 
     fun project(id: String?): Project? = id?.let { pid -> projects.firstOrNull { it.id == pid } }
 
+    /** Whether a project of [space] other than [except] is already called [name] ([sameProjectName]). */
+    fun projectNameTaken(space: Int, name: String, except: String? = null): Boolean =
+        projectsIn(space).any { it.id != except && sameProjectName(it.name, name) }
+
+    /** Adds a project to [space]; names are unique in a space, so one it already has by that name is returned instead. */
     fun addProject(space: Int, name: String): Project {
+        projectsIn(space).firstOrNull { sameProjectName(it.name, name) }?.let { return it }
         val p = Project(UUID.randomUUID().toString(), space, name.trim())
         projects.add(p)
         saveProjects()
         return p
     }
 
-    fun renameProject(id: String, name: String) {
+    /** A new name for a project; false (and the old name stays) when it is empty or another project of its space has it. */
+    fun renameProject(id: String, name: String): Boolean {
         val i = projects.indexOfFirst { it.id == id }
-        if (i < 0 || name.isBlank()) return
+        if (i < 0 || name.isBlank() || projectNameTaken(projects[i].space, name, except = id)) return false
         projects[i] = projects[i].copy(name = name.trim())
         saveProjects()
+        return true
     }
 
     // ---------------------------------------------------------------- people of a space
@@ -1096,7 +1141,7 @@ class AppStore(private val persistence: Persistence? = null) {
 
     /** The project of [space] that "&[token]" names, made if there is none. */
     fun resolveProject(space: Int, token: String): Project =
-        projectsIn(space).firstOrNull { projectKey(it.name) == projectKey(token) } ?: addProject(space, projectNameFrom(token))
+        addProject(space, projectNameFrom(token))
 
     /** Deletes a project (into the trash); its tasks and notes stay in the space, without a project. */
     fun deleteProject(id: String): Long? {
@@ -1461,11 +1506,16 @@ class AppStore(private val persistence: Persistence? = null) {
             if (e.space != null && name != null && name == e.space.name && newSpace != null) return newSpace
             return Spaces.indexOfFirst { name != null && sameSpaceName(it.name, name) }.takeIf { it >= 0 } ?: old.takeIf { it in Spaces.indices } ?: 0
         }
+        // a project whose name its space has given to another one since joins that one
+        val projectOf = mutableMapOf<String, String>()
         e.projects.filter { p -> projects.none { it.id == p.id } }.reversed().forEach { p ->
-            projects.add(e.projectIndex.coerceIn(0, projects.size), p.copy(space = spaceOf(p.space)))
+            val space = spaceOf(p.space)
+            val same = projects.firstOrNull { it.space == space && sameProjectName(it.name, p.name) }
+            if (same != null) projectOf[p.id] = same.id else projects.add(e.projectIndex.coerceIn(0, projects.size), p.copy(space = space))
         }
+        fun projectOf(id: String?) = id?.let { projectOf[it] ?: it }
         e.notes.filter { n -> notes.none { it.id == n.id } }.reversed().forEach { n ->
-            notes.add(e.noteIndex.coerceIn(0, notes.size), fit(n.copy(space = spaceOf(n.space))))
+            notes.add(e.noteIndex.coerceIn(0, notes.size), fit(n.copy(space = spaceOf(n.space), projectId = projectOf(n.projectId))))
         }
         // ids: kept when free, else new ones (and the subtasks follow)
         val used = tasks.map { it.id }.toMutableSet()
@@ -1480,14 +1530,18 @@ class AppStore(private val persistence: Persistence? = null) {
                         id = ids.getValue(t.id), space = spaceOf(t.space), parentId = parent,
                         day = t.day?.plus(shift), deadline = t.deadline?.plus(shift),
                         noteId = t.noteId?.takeIf { n -> notes.any { it.id == n } },
-                        projectId = t.projectId?.takeIf { p -> projects.any { it.id == p } },
+                        projectId = projectOf(t.projectId)?.takeIf { p -> projects.any { it.id == p } },
                     ),
                 ),
             )
         }
         // the links of what stayed, if nothing has changed them since
         e.relinks.forEach { r ->
-            val before = if (r.field == LinkField.Parent) r.before.toIntOrNull()?.let { ids[it] ?: it }?.toString() else r.before
+            val before = when (r.field) {
+                LinkField.Parent -> r.before.toIntOrNull()?.let { ids[it] ?: it }?.toString()
+                LinkField.Project -> projectOf(r.before)
+                LinkField.Note -> r.before
+            }
             r.taskId?.let { tid ->
                 val i = tasks.indexOfFirst { it.id == tid }
                 if (i < 0) return@let

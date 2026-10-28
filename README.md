@@ -178,7 +178,11 @@ task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto, ta
 tocca per tornare a scrivere), come il Preview delle note. Nel Profilo si spengono sotto il testo e sopra
 la tastiera.
 
-**Progetti**: dentro uno spazio, senza sottoprogetti. Task e note ne hanno al più uno: si sceglie
+**Progetti**: dentro uno spazio, senza sottoprogetti. Il nome è unico nello spazio, come lo legge `&`: "Charity
+dinner", "charity-dinner" e "CharityDinner" sono lo stesso progetto (nelle impostazioni dello spazio un nome già usato
+si vede mentre lo scrivi e non si aggiunge, né si rinomina un progetto così). Due progetti con lo stesso nome (dalle versioni
+precedenti, da un backup, spostando i progetti di uno spazio eliminato in un altro, o tornando dal cestino) diventano
+uno solo, con le task e le note di entrambi. Task e note ne hanno al più uno: si sceglie
 nell'editor della task, nella pagina della nota e su Add (tile *Project*, solo se lo spazio ha
 progetti). Tasks e Notes hanno il filtro per progetto quando è scelto uno spazio. Spostare una task o una
 nota in un altro spazio toglie il progetto; eliminare un progetto lascia task e note nello spazio.
