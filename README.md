@@ -124,9 +124,10 @@ Tasks: Finalize charity dinner menu
 
 **Swipe sulle task** (nella lista Tasks): verso destra e verso sinistra fanno un'azione che si sceglie nel Profilo →
 *Swipe on a task*: *Complete* (default a destra), *Snooze a day* (default a sinistra: il giorno dopo il suo, o domani se
-era in ritardo o senza data), *Remind in 1 h*, *Pick a day* e *Deadline* (aprono il calendario), oppure *Off*. Oltre un
-terzo della larghezza lo sfondo si colora: lasciando lì l'azione parte e la riga torna al suo posto. Con TalkBack le
-due azioni sono nel menu delle azioni della riga.
+era in ritardo o senza data), *Remind in 1 h*, *Pick a day* e *Deadline* (aprono il calendario), oppure *Off*. La riga
+si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrere la lista); oltre il **40%** della
+larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
+veloce che si ferma prima non fa niente. Con TalkBack le due azioni sono nel menu delle azioni della riga.
 
 **Notes**: griglia delle note per spazio, fissate in cima. Su Add una nota ha titolo e testo, come nella sua pagina.
 Il titolo si può lasciare vuoto: la nota prende la prima riga del testo (senza Markdown, #tag e &progetto), intera se

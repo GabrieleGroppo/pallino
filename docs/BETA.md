@@ -70,6 +70,7 @@ menu vanno provati sul dispositivo.
 | B2 | Con l'app aperta oltre la mezzanotte, il primo salvataggio spostava tutte le date un giorno avanti. | Ovunque si salvi una task | **Risolto.** Le date in memoria sono "giorni da oggi" contati dal giorno del caricamento, ma il database le riconverte con la data del salvataggio. Ora lo store sposta i giorni quando la data cambia (`AppStore.keepDates`), prima di salvare e quando l'app torna sullo schermo. Era necessario per le notifiche, che tengono vivo il processo e salvano anche il giorno dopo. |
 | B3 | Importare un backup (anche la demo o un file da un'altra app) cancellava tutte le task e le note del telefono. | Profilo → *Import*, benvenuto | **Risolto.** Un backup importato si aggiunge (`AppStore.importBackup`): spazi e progetti si uniscono per nome, task e note già uguali non si duplicano, le preferenze restano (dal benvenuto arrivano con il backup). Solo il ripristino di un *Automatic backup* sostituisce ancora tutto, perché torna a quel giorno. |
 | B4 | Si potevano avere due progetti con lo stesso nome nello stesso spazio. | Impostazioni dello spazio (rinomina), eliminazione di uno spazio spostandone il contenuto, cestino | **Risolto.** Il nome è unico nello spazio, confrontato come lo legge `&` (`sameProjectName`): rinominare con un nome già usato è rifiutato (il dialogo lo dice e *Save* è spento), e il campo *New project* lo dice mentre si scrive. `AppStore.addProject` restituisce quello che c'è già. Progetti con lo stesso nome già nel database, in un backup, spostati da uno spazio eliminato o tornati dal cestino diventano uno, con le task e le note di tutti. |
+| B5 | Gli swipe sulle task scattavano senza volerlo. | Tasks | **Risolto.** `SwipeToDismissBox` faceva partire l'azione anche con un colpetto veloce (soglia di velocità molto bassa), e prendeva anche i trascinamenti in diagonale. Ora `SwipeRow` è scritta apposta: la riga si muove solo con un trascinamento ben orizzontale (almeno il doppio in orizzontale che in verticale), conta solo la distanza (40% della larghezza, non la velocità) e una vibrazione dice quando lasciando parte l'azione. |
 
 ## Giro di controllo (0.13)
 
@@ -142,4 +143,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   un solo progetto, con le task di entrambi.
 - [ ] Una task senza progetto, *Make it a subtask of…* una con progetto → prende il progetto; cambiare il progetto del
   genitore dall'editor → le subtask lo seguono.
+- [ ] Tasks, scorrendo la lista in diagonale e con colpetti brevi: nessuno swipe parte; uno swipe deciso oltre il 40% →
+  vibrazione e azione; tornando indietro prima di lasciare non succede niente.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

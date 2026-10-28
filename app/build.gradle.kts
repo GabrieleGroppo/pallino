@@ -82,6 +82,9 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.test.core)
+    // gestures in Compose, under Robolectric (SwipeRowTest); the manifest gives the tests an activity to run in
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
 
 // Robolectric loads the app's classes itself: without this JaCoCo loses their coverage
