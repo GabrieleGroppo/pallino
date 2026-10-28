@@ -323,6 +323,10 @@ utente in `~/.sonar/pallino-token`. Le versioni delle dipendenze sono in `gradle
 
 Serve JDK 17+ e l'Android SDK (API 35).
 
+Il codice sta nel package `com.gabriele.pallino` (il progetto Gradle è *Pallino*). L'`applicationId`, cioè l'identità
+dell'app per Android, resta `com.gabriele.taskapp`, il nome di quando si chiamava TaskApp: cambiarlo farebbe un'altra app,
+che non si installa sopra questa e non ne tiene i dati.
+
 ```bash
 ./gradlew testDebugUnitTest   # test: parser, database, promemoria (Robolectric)
 ./gradlew assembleRelease     # APK: app/build/outputs/apk/release/app-release.apk

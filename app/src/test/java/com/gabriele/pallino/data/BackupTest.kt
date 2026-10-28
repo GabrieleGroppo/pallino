@@ -1,0 +1,220 @@
+package com.gabriele.pallino.data
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.gabriele.pallino.logic.notePallino
+import com.gabriele.pallino.logic.notesFromZip
+import com.gabriele.pallino.logic.notesZip
+import com.gabriele.pallino.logic.parseNoteMarkdown
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class BackupTest {
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private fun db() = SqlitePersistence(context)
+
+    @Test
+    fun newPhoneAsksForTheNameFirst() {
+        val store = AppStore(db())
+        assertFalse(store.hasUser)
+        assertFalse(store.hasOwnData)
+        store.completeOnboarding(" Ada ", "Lovelace")
+        assertTrue(store.hasUser)
+        assertTrue(store.tasks.isEmpty())
+        // no sample data: only Personal, no projects
+        assertEquals(listOf("Personal"), Spaces.map { it.name })
+        assertTrue(store.projects.isEmpty())
+        val again = AppStore(db())
+        assertTrue(again.hasUser)
+        assertEquals("Ada", again.firstName)
+        assertTrue(again.tasks.isEmpty())
+        assertEquals(listOf("Personal"), Spaces.map { it.name })
+        assertEquals(0, again.space)
+    }
+
+    @Test
+    fun eraseDeletesEverythingAndForgetsTheUser() {
+        val store = demoStore(db())
+        store.completeOnboarding("Ada", "")
+        store.cloudConnected = true
+        store.eraseAll()
+        assertFalse(store.hasUser)
+        assertTrue(store.tasks.isEmpty() && store.notes.isEmpty())
+        assertFalse(store.cloudConnected) // back to the default: offline
+        assertEquals(listOf("Personal"), Spaces.map { it.name })
+        assertTrue(store.projects.isEmpty())
+        val again = AppStore(db())
+        assertFalse(again.hasUser)
+        assertTrue(again.tasks.isEmpty() && again.notes.isEmpty())
+    }
+
+    @Test
+    fun backupRoundTripsTasksNotesAndPreferences() {
+        val a = demoStore(db())
+        a.completeOnboarding("Ada", "Lovelace")
+        a.showKeyboardBar = false
+        val work = a.addSpace("Work", 5)
+        a.updateSpace(work, Spaces[work].copy(prompt = "Clients first"))
+        val clients = a.addProject(work, "Clients")
+        a.addPlace("Office")
+        val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(0, 0, "Child", day = 0, reminders = listOf(Reminder.Before(10))))!!
+        val list = a.addNote(Note("", 0, "Shopping", "- milk\n- bread", type = NoteType.List))
+        val text = Backup.write(a)
+        assertTrue(Backup.isBackup(text))
+
+        a.eraseAll()
+        val b = Backup.read(text)
+        a.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
+        assertEquals("Lovelace", a.lastName)
+        assertFalse(a.showKeyboardBar)
+        val reopened = AppStore(db())
+        assertEquals(demoTasks().size + 1, reopened.tasks.size)
+        assertEquals(sub.parentId, reopened.task(sub.id)?.parentId)
+        assertEquals(listOf(Reminder.Before(10)), reopened.task(sub.id)?.reminders)
+        assertEquals(demoNotes().map { it.id }.toSet() + list.id, reopened.notes.map { it.id }.toSet())
+        assertEquals(NoteType.List, reopened.note(list.id)!!.type)
+        assertEquals(NoteType.Note, reopened.note(NOTE_THESIS)!!.type)
+        assertEquals(a.tasks.map { it.noteId }, reopened.tasks.map { it.noteId })
+        assertFalse(reopened.showKeyboardBar)
+        assertEquals("Clients first", Spaces[work].prompt)
+        assertEquals(clients, reopened.project(clients.id))
+        assertEquals(demoPlaces().map { it.name } + "Office", reopened.placeNames)
+        assertEquals(PROJECT_EXAMS, reopened.task(4)!!.projectId)
+        assertEquals(null, reopened.task(8)!!.day) // a task with no date
+        assertEquals(PROJECT_THESIS, reopened.note(NOTE_THESIS)!!.projectId)
+    }
+
+    /** Each task as "space · title < parent · note · project", to compare stores whatever their ids. */
+    private fun shapes(s: AppStore) = s.tasks.map {
+        "${Spaces[it.space].name} · ${it.title} < ${s.task(it.parentId)?.title} · ${s.note(it.noteId)?.title} · ${s.project(it.projectId)?.name}"
+    }.toSet()
+
+    @Test
+    fun anImportedBackupIsAddedToWhatIsHere() {
+        val demo = demoStore()
+        val theirs = shapes(demo)
+        val text = Backup.write(demo, withSettings = false)
+        val phone = AppStore(db())
+        phone.completeOnboarding("Ada", "")
+        phone.updateSpace(0, Spaces[0].copy(prompt = "Me first"))
+        val work = phone.addSpace("Work", 5)
+        val mine = phone.addNote(Note("", 0, "Mine", "keep me"))
+        phone.addTask(Task(0, work, "Mine too"))
+        val ours = shapes(phone)
+
+        assertEquals(demoTasks().size to demoNotes().size, phone.importBackup(Backup.read(text)))
+        // what was here stays; Personal is shared, the other spaces come after Work
+        assertEquals(listOf("Personal", "Work", "University", "Rotaract"), Spaces.map { it.name })
+        assertEquals("Me first", Spaces[0].prompt)
+        assertEquals("keep me", phone.note(mine.id)!!.body)
+        assertEquals(ours + theirs, shapes(phone))
+        assertEquals(phone.tasks.size, phone.tasks.map { it.id }.toSet().size)
+        assertEquals(listOf(Person("Luca", "Treasurer"), Person("Marta", "Secretary")), Spaces[3].people)
+        assertEquals("Ada", phone.firstName)
+        // the same file again adds nothing
+        assertEquals(0 to 0, phone.importBackup(Backup.read(text)))
+        assertEquals(demoTasks().size + 1, phone.tasks.size)
+        assertEquals(ours + theirs, shapes(AppStore(db())))
+    }
+
+    @Test
+    fun aNoteChangedSinceComesInAsACopy() {
+        val text = Backup.write(demoStore(), withSettings = false)
+        val phone = AppStore(db())
+        phone.completeOnboarding("Ada", "")
+        phone.importBackup(Backup.read(text))
+        val thesis = phone.note(NOTE_THESIS)!!
+        phone.updateNote(thesis.copy(body = "Rewritten"))
+        val linked = phone.tasksForNote(NOTE_THESIS).size
+
+        assertEquals(1, phone.importBackup(Backup.read(text)).second)
+        assertEquals("Rewritten", phone.note(NOTE_THESIS)!!.body)
+        val copy = phone.notes.single { it.title == thesis.title && it.id != NOTE_THESIS }
+        assertEquals(thesis.body, copy.body)
+        assertEquals(linked, phone.tasksForNote(copy.id).size)
+    }
+
+    @Test
+    fun anEmptyPhoneTakesTheBackupAsItIs() {
+        val a = demoStore(db())
+        a.completeOnboarding("Ada", "Lovelace")
+        a.showKeyboardBar = false
+        val text = Backup.write(a)
+        a.eraseAll()
+
+        assertEquals(demoTasks().size to demoNotes().size, a.importBackup(Backup.read(text)))
+        // the spaces in their order, not after Personal; with no user yet, the preferences too
+        assertEquals(demoSpaces().map { it.name }, Spaces.map { it.name })
+        assertEquals("Lovelace", a.lastName)
+        assertFalse(a.showKeyboardBar)
+    }
+
+    @Test
+    fun anOlderBackupGetsItsPeopleFromItsTasks() {
+        val old = """{"format":"pallino-backup","tasks":[
+            {"id":1,"space":1,"title":"Call","due":null,"who":"L"},{"id":2,"space":1,"title":"Pay","due":null,"who":"G"}],
+            "notes":[],"spaces":[{"name":"Home","palette":0,"prompt":""},{"name":"Club","palette":1,"prompt":""}]}"""
+        val b = Backup.read(old)
+        assertEquals(listOf("Luca", ME), b.tasks.map { it.who })
+        val store = AppStore(db())
+        store.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
+        assertEquals(listOf(emptyList(), listOf(Person("Luca"))), Spaces.map { it.people })
+        // and a new one keeps them as they are
+        val s = demoStore(db())
+        val again = Backup.read(Backup.write(s))
+        assertEquals(listOf(Person("Luca", "Treasurer"), Person("Marta", "Secretary")), again.spaces!![2].people)
+    }
+
+    @Test
+    fun rolesSurviveTheBackup() {
+        val space = Space("Club", people = listOf(Person("Luca", "Prefetto"), Person("Marta")))
+        assertEquals(space, Backup.spaceFrom(Backup.spaceJson(space)))
+        // build 39 wrote plain names
+        val old = org.json.JSONObject("{\"name\":\"Club\",\"people\":[\"Luca\"]}")
+        assertEquals(listOf(Person("Luca")), Backup.spaceFrom(old).people)
+    }
+
+    @Test
+    fun aNoteFromAnOlderBackupIsText() {
+        val old = org.json.JSONObject("{\"id\":\"n-1\",\"space\":0,\"title\":\"Old\",\"body\":\"- [ ] milk\",\"pinned\":false,\"tags\":[],\"projectId\":null}")
+        assertEquals(NoteType.Note, Backup.noteFrom(old).type)
+    }
+
+    @Test
+    fun markdownNotesImportIntoTheCurrentSpace() {
+        val store = demoStore()
+        val source = store.notes.first { store.tasksForNote(it.id).isNotEmpty() }
+        val linked = store.tasksForNote(source.id).map { it.title }
+        val parsed = parseNoteMarkdown(notePallino(source, store.tasks))
+        assertEquals(source.title, parsed.title)
+        assertEquals(source.tags, parsed.tags)
+        assertEquals(linked, parsed.tasks)
+        assertEquals(source.body.trim(), parsed.body)
+        assertEquals(null, parsed.project)
+        assertEquals("Thesis", parseNoteMarkdown(notePallino(source, store.tasks, "Thesis")).project)
+
+        val fromZip = notesFromZip(notesZip(store.notes, store.tasks))
+        assertEquals(store.notes.size, fromZip.size)
+
+        val before = store.tasks.size
+        store.importNotes(listOf(parsed.copy(tasks = parsed.tasks + "Brand new task")), space = 2)
+        val note = store.notes.first { it.title == source.title && it.space == 2 }
+        // the linked tasks live in another space, so they are created in space 2 too
+        assertEquals(before + linked.size + 1, store.tasks.size)
+        assertTrue(store.tasksForNote(note.id).any { it.title == "Brand new task" && it.space == 2 })
+    }
+
+    @Test
+    fun plainMarkdownUsesTheHeadingAsTitle() {
+        val n = parseNoteMarkdown("# Groceries\n\n- [ ] milk", "fallback")
+        assertEquals("Groceries", n.title)
+        assertEquals("- [ ] milk", n.body)
+    }
+}

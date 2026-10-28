@@ -19,10 +19,12 @@ val releaseKey: Map<String, String>? = System.getenv("PALLINO_KEYSTORE")?.let { 
 }
 
 android {
-    namespace = "com.gabriele.taskapp"
+    namespace = "com.gabriele.pallino"
     compileSdk = 35
 
     defaultConfig {
+        // the app's identity on Android, from when it was "TaskApp": the code is com.gabriele.pallino, but changing this
+        // would make another app, which doesn't install over this one nor keep its data
         applicationId = "com.gabriele.taskapp"
         minSdk = 26
         targetSdk = 35

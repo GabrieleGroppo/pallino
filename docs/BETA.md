@@ -155,4 +155,7 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   "Archived" accanto allo spazio, niente Pin; Indietro torna all'archivio; *Unarchive* → è di nuovo in Notes, fissata.
   Una lista si archivia allo stesso modo. Il menu ⋯ ha gli export e *Delete*. Dopo un riavvio e un backup/ripristino è
   ancora archiviata; la ricerca la trova, *Attach to a note* no.
+- [ ] Aggiornamento dal package `com.gabriele.taskapp` del codice a `com.gabriele.pallino` (stesso applicationId): l'APK si
+  installa sopra il precedente e tiene task, note e preferenze; i promemoria arrivano ancora (si rimettono da soli
+  all'aggiornamento). Le notifiche già mostrate prima dell'aggiornamento possono non rispondere a *Done* / *In 1 h*.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

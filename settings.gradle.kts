@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "TaskApp"
+rootProject.name = "Pallino"
 include(":app")
