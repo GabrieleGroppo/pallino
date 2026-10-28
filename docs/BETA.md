@@ -145,4 +145,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   genitore dall'editor → le subtask lo seguono.
 - [ ] Tasks, scorrendo la lista in diagonale e con colpetti brevi: nessuno swipe parte; uno swipe deciso oltre il 40% →
   vibrazione e azione; tornando indietro prima di lasciare non succede niente.
+- [ ] Tasks → Filtri: *No project* su *All* e su uno spazio (anche il chip in alto); *Overdue*, *Today*, *Next 7 days*,
+  *No date*; *Nobody*; *No priority*; cambiare spazio tiene *No project*; *Reset*; su uno schermo piccolo il foglio scorre.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

@@ -186,7 +186,7 @@ si vede mentre lo scrivi e non si aggiunge, né si rinomina un progetto così). 
 precedenti, da un backup, spostando i progetti di uno spazio eliminato in un altro, o tornando dal cestino) diventano
 uno solo, con le task e le note di entrambi. Task e note ne hanno al più uno: si sceglie
 nell'editor della task, nella pagina della nota e su Add (tile *Project*, solo se lo spazio ha
-progetti). Tasks e Notes hanno il filtro per progetto quando è scelto uno spazio. Spostare una task o una
+progetti). Tasks e Notes hanno il filtro per progetto quando è scelto uno spazio (in Tasks anche *No project*). Spostare una task o una
 nota in un altro spazio toglie il progetto; eliminare un progetto lascia task e note nello spazio.
 L'export Markdown aggiunge la riga `Project:`, che l'import rilegge.
 
@@ -280,7 +280,15 @@ Swipe a sinistra o il tasto indietro per tornare.
 
 **Tasks**: elenco raggruppato per giorno, con in cima **Inbox** per le task senza data (una task senza
 data resta senza data: non diventa "oggi"; solo un orario da solo, "at 6pm", vuol dire oggi), filtro per spazio, task spuntabili,
-foglio Filtri (priorità, "Assigned to me", "Hide completed").
+foglio **Filtri**, che si sommano tra loro:
+- *Priority*: Any, !!!, !!, !, *No priority*;
+- *When*: Any, *Overdue* (aperte, con il giorno o la scadenza passati), *Today*, *Next 7 days*, *With a deadline*, *No date*;
+- *Project*: Any, *No project* (anche su tutti gli spazi) e, scelto uno spazio, i suoi progetti (gli stessi dei chip in alto);
+- *Assigned to*: Anyone, Me, *Nobody* e, scelto uno spazio, le sue persone;
+- *Hide completed*.
+
+Cambiando spazio, un progetto o una persona scelti tornano ad Any (sono di quello spazio); *No project*, Me e Nobody
+restano. *Reset* li toglie tutti.
 
 **Non implementato**: impostazioni spazio, account e sync, riconoscimento vocale e AI reali.
 Quello che manca è in [docs/BACKLOG.md](docs/BACKLOG.md).

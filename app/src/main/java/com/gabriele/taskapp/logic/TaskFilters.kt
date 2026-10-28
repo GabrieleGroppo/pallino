@@ -1,0 +1,61 @@
+package com.gabriele.taskapp.logic
+
+import com.gabriele.taskapp.data.ME
+import com.gabriele.taskapp.data.Task
+
+/** [TaskFilters.project] for the tasks without a project (project ids are UUIDs, never empty). */
+const val NO_PROJECT = ""
+
+/** [TaskFilters.prio] for the tasks without a priority: a task's own "none" ([Task.prio] 4). */
+const val NO_PRIORITY = 4
+
+/** When a task is, for the filters of Tasks. Days count from today, as [Task.day] does. */
+enum class DayFilter(val label: String) {
+    Any("Any"),
+    /** Open, with its day or its deadline gone. */
+    Overdue("Overdue"),
+    Today("Today"),
+    /** From today to six days from now. */
+    Week("Next 7 days"),
+    Deadline("With a deadline"),
+    /** In the Inbox. */
+    NoDate("No date");
+
+    fun matches(t: Task): Boolean = when (this) {
+        Any -> true
+        Overdue -> !t.done && ((t.day ?: 0) < 0 || (t.deadline ?: 0) < 0)
+        Today -> t.day == 0
+        Week -> t.day != null && t.day in 0..6
+        Deadline -> t.deadline != null
+        NoDate -> t.day == null
+    }
+}
+
+/**
+ * The filters of Tasks, beyond the space and the note it can be showing: each one is "any" by default. A subtask is
+ * shown or not on its own, like any task.
+ */
+data class TaskFilters(
+    /** A project's id, [NO_PROJECT] for the tasks without one, or null for any. */
+    val project: String? = null,
+    /** 1 (urgent) to 3, [NO_PRIORITY], or 0 for any. */
+    val prio: Int = 0,
+    /** Who the task is for: [ME], a person of its space, "" for nobody, or null for anyone. */
+    val who: String? = null,
+    val day: DayFilter = DayFilter.Any,
+    val hideDone: Boolean = false,
+) {
+    fun matches(t: Task): Boolean =
+        (project == null || (t.projectId ?: NO_PROJECT) == project) && (prio == 0 || t.prio == prio) &&
+            (who == null || t.who == who) && day.matches(t) && (!hideDone || !t.done)
+
+    /** Whether any filter is on. */
+    val any: Boolean get() = this != TaskFilters()
+
+    /**
+     * The filters for another space: a project or a person belong to the space they were picked in, so they go back
+     * to any; "no project", you and nobody stay.
+     */
+    fun forOtherSpace(): TaskFilters =
+        copy(project = project.takeIf { it == NO_PROJECT }, who = who.takeIf { it == null || it == ME || it.isEmpty() })
+}

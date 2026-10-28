@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,6 +71,10 @@ import com.gabriele.taskapp.data.SwipeAction
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
 import com.gabriele.taskapp.data.dayLabel
+import com.gabriele.taskapp.logic.DayFilter
+import com.gabriele.taskapp.logic.NO_PRIORITY
+import com.gabriele.taskapp.logic.NO_PROJECT
+import com.gabriele.taskapp.logic.TaskFilters
 import com.gabriele.taskapp.logic.prioMarks
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -86,11 +91,12 @@ fun TasksScreen(
     onClearNoteFilter: () -> Unit = {},
 ) {
     var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
-    var projectFilter by remember { mutableStateOf<String?>(null) }
-    var prio by remember { mutableIntStateOf(0) }
-    var mine by remember { mutableStateOf(false) }
-    var hideDone by remember { mutableStateOf(false) }
+    var filters by remember { mutableStateOf(TaskFilters()) }
     var sheet by remember { mutableStateOf(false) }
+    fun pickScope(i: Int) {
+        if (i != scope) filters = filters.forOtherSpace()
+        scope = i
+    }
 
     val sp = if (scope >= 0) Spaces[scope] else null
     val h = sp?.header ?: NeutralHeader
@@ -98,8 +104,7 @@ fun TasksScreen(
 
     val filterNote = store.note(noteFilter)
     val visible = store.tasks.filter { t ->
-        (scope < 0 || t.space == scope) && (prio == 0 || t.prio == prio) && (!mine || t.who == ME) && (!hideDone || !t.done) &&
-            (filterNote == null || t.noteId == filterNote.id) && (projectFilter == null || t.projectId == projectFilter)
+        (scope < 0 || t.space == scope) && (filterNote == null || t.noteId == filterNote.id) && filters.matches(t)
     }
     val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
     val openCount = visible.count { !it.done }
@@ -137,7 +142,7 @@ fun TasksScreen(
             SwipeAction.Day, SwipeAction.Deadline -> picking = t to a
         }
     }
-    val filtersOn = prio != 0 || mine || hideDone
+    val filtersOn = filters.any
 
     Box(Modifier.fillMaxSize().background(main)) {
         Column(Modifier.fillMaxSize()) {
@@ -193,9 +198,9 @@ fun TasksScreen(
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (spaceProjects.isEmpty()) 24.dp else 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ScopeChip("All", scope == -1, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { scope = -1; projectFilter = null }
+                    ScopeChip("All", scope == -1, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(-1) }
                     Spaces.forEachIndexed { i, s ->
-                        SpaceScopeChip(s, scope == i, h) { scope = i; projectFilter = null }
+                        SpaceScopeChip(s, scope == i, h) { pickScope(i) }
                     }
                 }
                 // the projects of the chosen space
@@ -206,9 +211,8 @@ fun TasksScreen(
                             .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        ScopeChip("All projects", projectFilter == null, null, h.strong, h.onStrong, h, height = 36.dp) { projectFilter = null }
-                        spaceProjects.forEach { p ->
-                            ScopeChip(p.name, projectFilter == p.id, null, h.strong, h.onStrong, h, height = 36.dp) { projectFilter = p.id }
+                        (listOf("All projects" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id }).forEach { (name, id) ->
+                            ScopeChip(name, filters.project == id, null, h.strong, h.onStrong, h, height = 36.dp) { filters = filters.copy(project = id) }
                         }
                     }
                 }
@@ -248,7 +252,7 @@ fun TasksScreen(
                             TaskRow(
                                 t,
                                 showSpace = scope < 0 && parent?.space != t.space,
-                                project = if (projectFilter == null && (parent == null || parent.projectId != t.projectId)) store.project(t.projectId)?.name else null,
+                                project = if (filters.project == null && (parent == null || parent.projectId != t.projectId)) store.project(t.projectId)?.name else null,
                                 level = level,
                                 parentTitle = if (level == 0) store.task(t.parentId)?.title else null,
                                 showDay = level > 0 && t.day != day && t.day != null,
@@ -297,6 +301,8 @@ fun TasksScreen(
             val onAccent = if (sp != null) Color.White else Ink.OnAccent
             Column(
                 Modifier
+                    .statusBarsPadding()
+                    .padding(top = 24.dp)
                     .fillMaxWidth()
                     .background(Ink.Elevated, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
@@ -307,35 +313,30 @@ fun TasksScreen(
                 Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Filters", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Pill(onClick = { prio = 0; mine = false; hideDone = false }, background = Color.Transparent, startPad = 8.dp, endPad = 8.dp) {
+                    Pill(onClick = { filters = TaskFilters() }, background = Color.Transparent, startPad = 8.dp, endPad = 8.dp) {
                         Text("Reset", color = if (Appearance.dark) sp?.ink ?: Ink.Text else accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
-                Column {
-                    Text("Priority", color = Ink.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Any" to 0, "!!! Urgent" to 1, "!! High" to 2, "! Medium" to 3).forEach { (n, v) ->
-                            val on = prio == v
-                            Box(
-                                Modifier
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (on) accent else Color.Transparent)
-                                    .border(1.dp, if (on) accent else Ink.Outline, RoundedCornerShape(12.dp))
-                                    .clickable(role = Role.Button) { prio = v }
-                                    .semantics { contentDescription = if (on) "$n, selected" else n }
-                                    .padding(horizontal = 18.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(n, color = if (on) onAccent else Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            }
-                        }
-                    }
-                }
-                Column {
-                    SwitchRow("Assigned to me", mine, accent, onAccent) { mine = !mine }
-                    SwitchRow("Hide completed", hideDone, accent, onAccent) { hideDone = !hideDone }
+                // the choices scroll when they don't fit; the button stays below them
+                Column(
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    FilterChoices(
+                        "Priority", listOf("Any" to 0, "!!! Urgent" to 1, "!! High" to 2, "! Medium" to 3, "No priority" to NO_PRIORITY),
+                        filters.prio, accent, onAccent,
+                    ) { filters = filters.copy(prio = it) }
+                    FilterChoices("When", DayFilter.entries.map { it.label to it }, filters.day, accent, onAccent) { filters = filters.copy(day = it) }
+                    // a space's own projects once one is chosen; "no project" across all of them too
+                    FilterChoices(
+                        "Project", listOf("Any" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id },
+                        filters.project, accent, onAccent,
+                    ) { filters = filters.copy(project = it) }
+                    FilterChoices(
+                        "Assigned to", listOf("Anyone" to null, "Me" to ME, "Nobody" to "") + sp?.people.orEmpty().map { it.name to it.name },
+                        filters.who, accent, onAccent,
+                    ) { filters = filters.copy(who = it) }
+                    SwitchRow("Hide completed", filters.hideDone, accent, onAccent) { filters = filters.copy(hideDone = !filters.hideDone) }
                 }
                 Box(
                     Modifier
@@ -543,6 +544,34 @@ private fun TaskRow(
 @Composable
 private fun Meta(content: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+}
+
+/** A filter's choices as a row of chips (wrapping), [selected] filled with [accent]. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> FilterChoices(title: String, choices: List<Pair<String, T>>, selected: T, accent: Color, onAccent: Color, onPick: (T) -> Unit) {
+    Column {
+        Text(title, color = Ink.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            choices.forEach { (n, v) ->
+                val on = selected == v
+                Box(
+                    Modifier
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (on) accent else Color.Transparent)
+                        .border(1.dp, if (on) accent else Ink.Outline, RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) { onPick(v) }
+                        .semantics { contentDescription = "$title: " + if (on) "$n, selected" else n }
+                        .padding(horizontal = 18.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(n, color = if (on) onAccent else Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            }
+        }
+    }
 }
 
 @Composable
