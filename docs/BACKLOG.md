@@ -4,6 +4,13 @@ Things agreed on but not built yet. Newest requests first.
 
 ## Next up
 
+- **Completed tasks that don't pile up.** Hidden by default in Tasks is not enough: in a year there can be a
+  thousand of them. Ideas to choose from: archive them (an archive for tasks, like the one for notes, by hand or
+  on their own after N days), or gather them into a note (a "done" list per space, project or week, as a log of
+  what was done), or both. To decide what Search and Focus do with them. (Requested 2026-10-28.)
+- **An activity log: who did what.** A page that lists what happened (a task made, completed, moved, assigned;
+  a note written or archived) with who and when. Alone on the phone it is all "you"; it means more with shared
+  spaces, and the sync's per-row `updatedAt` and outbox can feed it. (Requested 2026-10-28.)
 - **Pallino as the database for AI.** Use the app as the database an AI works with: its tasks, notes, lists,
   spaces and people are the data the AI reads and writes. (Requested 2026-10-28; not planned yet.)
 - **Ideas, with a status, voted by teams.** A repository of ideas, each with its status, that the team of a
