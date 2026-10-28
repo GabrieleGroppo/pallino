@@ -147,6 +147,9 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   vibrazione e azione; tornando indietro prima di lasciare non succede niente.
 - [ ] Tasks → Filtri: *No project* su *All* e su uno spazio (anche il chip in alto); *Overdue*, *Today*, *Next 7 days*,
   *No date*; *Nobody*; *No priority*; cambiare spazio tiene *No project*; *Reset*; su uno schermo piccolo il foglio scorre.
+- [ ] Tasks dopo l'aggiornamento: le completate sono nascoste; spuntarne una → sparisce, *Undo* sul toast la riporta.
+  Scegliere uno spazio e un filtro, chiudere l'app (anche dalle recenti) e riaprirla → Tasks è come lo si era lasciato;
+  spegnere *Hide completed* → le completate restano visibili anche dopo un riavvio.
 - [ ] Archivio (database v12): dalla pagina di una nota fissata *Archive* → torna a Notes, la nota non c'è più, *Undo* la
   rimette; di nuovo *Archive*, poi il pulsante con la scatola in Notes → è nell'archivio, col segno sulla scheda; aprirla:
   "Archived" accanto allo spazio, niente Pin; Indietro torna all'archivio; *Unarchive* → è di nuovo in Notes, fissata.

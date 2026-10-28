@@ -4,6 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
+import com.gabriele.taskapp.logic.DayFilter
+import com.gabriele.taskapp.logic.NO_PROJECT
+import com.gabriele.taskapp.logic.TaskFilters
 import com.gabriele.taskapp.logic.extractTasks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -254,6 +257,35 @@ class PersistenceTest {
             Appearance.theme = ThemeMode.System
             Appearance.lowColour = false
         }
+    }
+
+    @Test
+    fun theTasksFiltersStayAsTheyWereLeft() {
+        val a = demoStore(db())
+        // a new phone: all spaces, completed tasks hidden
+        assertEquals(-1, a.tasksSpace)
+        assertEquals(TaskFilters(), a.taskFilters)
+        assertTrue(a.taskFilters.hideDone)
+        val f = TaskFilters(project = NO_PROJECT, prio = 2, who = "", day = DayFilter.Overdue, hideDone = false)
+        a.tasksSpace = 2
+        a.taskFilters = f
+        val b = AppStore(db()) // "reopen the app"
+        assertEquals(2, b.tasksSpace)
+        assertEquals(f, b.taskFilters)
+        assertEquals("false", b.settingsSnapshot()["tasksHideDone"]) // so it's in the backup too
+        // a person, and anyone again
+        b.taskFilters = TaskFilters(who = "Luca", project = PROJECT_DINNER)
+        assertEquals(TaskFilters(who = "Luca", project = PROJECT_DINNER), AppStore(db()).taskFilters)
+        // Tasks keeps showing the same space when spaces move, and all of them when it goes
+        b.moveSpace(2, 0)
+        assertEquals(0, b.tasksSpace)
+        assertEquals(0, AppStore(db()).tasksSpace)
+        assertTrue(b.deleteSpace(0, moveTo = 1))
+        assertEquals(-1, b.tasksSpace)
+        b.tasksSpace = 1
+        b.eraseAll()
+        assertEquals(-1, b.tasksSpace)
+        assertEquals(TaskFilters(), b.taskFilters)
     }
 
     @Test

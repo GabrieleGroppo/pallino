@@ -19,40 +19,46 @@ class TaskFiltersTest {
 
     private fun ids(f: TaskFilters) = tasks.filter(f::matches).map { it.id }
 
+    /** Everything, completed tasks too. */
+    private val all = TaskFilters(hideDone = false)
+
     @Test
-    fun withoutFiltersEverythingShows() {
-        assertEquals(tasks.map { it.id }, ids(TaskFilters()))
+    fun completedTasksAreHiddenUntilAskedFor() {
+        assertEquals(listOf(1, 2, 3, 4, 6), ids(TaskFilters()))
         assertFalse(TaskFilters().any)
+        assertEquals(tasks.map { it.id }, ids(all))
+        assertTrue(all.any) // the dot on the button
     }
 
     @Test
     fun byProject() {
-        assertEquals(listOf(2, 3, 6), ids(TaskFilters(project = NO_PROJECT)))
-        assertEquals(listOf(1, 5), ids(TaskFilters(project = "thesis")))
+        assertEquals(listOf(2, 3, 6), ids(all.copy(project = NO_PROJECT)))
+        assertEquals(listOf(1, 5), ids(all.copy(project = "thesis")))
         assertTrue(TaskFilters(project = NO_PROJECT).any)
+        assertEquals(listOf(1), ids(TaskFilters(project = "thesis"))) // the completed one hidden
     }
 
     @Test
     fun byPriority() {
-        assertEquals(listOf(3, 5, 6), ids(TaskFilters(prio = NO_PRIORITY)))
-        assertEquals(listOf(4), ids(TaskFilters(prio = 2)))
+        assertEquals(listOf(3, 5, 6), ids(all.copy(prio = NO_PRIORITY)))
+        assertEquals(listOf(4), ids(all.copy(prio = 2)))
     }
 
     @Test
     fun byWho() {
-        assertEquals(listOf(1), ids(TaskFilters(who = ME)))
-        assertEquals(listOf(2, 3, 5, 6), ids(TaskFilters(who = "")))
-        assertEquals(listOf(4), ids(TaskFilters(who = "Luca")))
+        assertEquals(listOf(1), ids(all.copy(who = ME)))
+        assertEquals(listOf(2, 3, 5, 6), ids(all.copy(who = "")))
+        assertEquals(listOf(4), ids(all.copy(who = "Luca")))
     }
 
     @Test
     fun byDay() {
         // overdue: open, with the day or the deadline gone (a done task isn't)
-        assertEquals(listOf(2, 4), ids(TaskFilters(day = DayFilter.Overdue)))
-        assertEquals(listOf(1), ids(TaskFilters(day = DayFilter.Today)))
-        assertEquals(listOf(1, 4), ids(TaskFilters(day = DayFilter.Week)))
-        assertEquals(listOf(4, 6), ids(TaskFilters(day = DayFilter.Deadline)))
-        assertEquals(listOf(3), ids(TaskFilters(day = DayFilter.NoDate)))
+        assertEquals(listOf(2, 4), ids(all.copy(day = DayFilter.Overdue)))
+        assertEquals(listOf(1), ids(all.copy(day = DayFilter.Today)))
+        assertEquals(listOf(1, 4), ids(all.copy(day = DayFilter.Week)))
+        assertEquals(listOf(4, 6), ids(all.copy(day = DayFilter.Deadline)))
+        assertEquals(listOf(3), ids(all.copy(day = DayFilter.NoDate)))
     }
 
     @Test
@@ -69,5 +75,15 @@ class TaskFiltersTest {
         val g = TaskFilters(project = NO_PROJECT, who = "")
         assertEquals(g, g.forOtherSpace())
         assertEquals(TaskFilters(who = ME), TaskFilters(who = ME).forOtherSpace())
+    }
+
+    @Test
+    fun aProjectOrAPersonNoLongerThereCountsAsAny() {
+        val f = TaskFilters(project = "thesis", who = "Luca", prio = 2)
+        assertEquals(f, f.keeping(listOf("thesis", "exams"), listOf("Luca")))
+        assertEquals(TaskFilters(prio = 2), f.keeping(listOf("exams"), listOf("Marta")))
+        val g = TaskFilters(project = NO_PROJECT, who = "")
+        assertEquals(g, g.keeping(emptyList(), emptyList()))
+        assertEquals(TaskFilters(who = ME), TaskFilters(who = ME).keeping(emptyList(), emptyList()))
     }
 }

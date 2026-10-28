@@ -41,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -90,15 +89,18 @@ fun TasksScreen(
     noteFilter: String? = null,
     onClearNoteFilter: () -> Unit = {},
 ) {
-    var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
-    var filters by remember { mutableStateOf(TaskFilters()) }
+    // the space and the filters stay as they were left, also after closing the app
+    val scope = store.tasksSpace.takeIf { it in Spaces.indices } ?: -1 // -1 = all spaces
+    val sp = Spaces.getOrNull(scope)
+    val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
+    // a project or a person saved and no longer there counts as any
+    val filters = store.taskFilters.keeping(spaceProjects.map { it.id }, sp?.people.orEmpty().map { it.name })
     var sheet by remember { mutableStateOf(false) }
     fun pickScope(i: Int) {
-        if (i != scope) filters = filters.forOtherSpace()
-        scope = i
+        if (i != scope) store.taskFilters = filters.forOtherSpace()
+        store.tasksSpace = i
     }
 
-    val sp = if (scope >= 0) Spaces[scope] else null
     val h = sp?.header ?: NeutralHeader
     val main by animateColorAsState(h.bg, tween(300), label = "scope")
 
@@ -106,7 +108,6 @@ fun TasksScreen(
     val visible = store.tasks.filter { t ->
         (scope < 0 || t.space == scope) && (filterNote == null || t.noteId == filterNote.id) && filters.matches(t)
     }
-    val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
     val openCount = visible.count { !it.done }
     // subtasks sit indented under their parent; one whose parent is filtered out shows at the top level
     val visibleIds = visible.map { it.id }.toSet()
@@ -120,8 +121,13 @@ fun TasksScreen(
         val kids = if (t.id in collapsed) emptyList() else visible.filter { it.parentId == t.id }
         return listOf(t to level) + kids.flatMap { tree(it, level + 1, seen) }
     }
+    /** Ticks [t] (or unticks it) with [tickAll]; with completed tasks hidden it leaves the list, so the toast has Undo for [ids]. */
+    fun tick(t: Task, ids: List<Int>, tickAll: () -> Unit) {
+        tickAll()
+        if (!t.done && filters.hideDone) toaster.show("“${t.title}” done", "Undo") { ids.forEach(store::toggleTask) }
+    }
     fun toggle(t: Task) {
-        if (!t.done && store.descendants(t.id).any { !it.done }) confirmComplete = t else store.toggleTask(t.id)
+        if (!t.done && store.descendants(t.id).any { !it.done }) confirmComplete = t else tick(t, listOf(t.id)) { store.toggleTask(t.id) }
     }
 
     // a swipe on a task (Profile → Swipe on a task); a day or a deadline is picked on the calendar first
@@ -212,7 +218,7 @@ fun TasksScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         (listOf("All projects" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id }).forEach { (name, id) ->
-                            ScopeChip(name, filters.project == id, null, h.strong, h.onStrong, h, height = 36.dp) { filters = filters.copy(project = id) }
+                            ScopeChip(name, filters.project == id, null, h.strong, h.onStrong, h, height = 36.dp) { store.taskFilters = filters.copy(project = id) }
                         }
                     }
                 }
@@ -313,7 +319,7 @@ fun TasksScreen(
                 Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Filters", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Pill(onClick = { filters = TaskFilters() }, background = Color.Transparent, startPad = 8.dp, endPad = 8.dp) {
+                    Pill(onClick = { store.taskFilters = TaskFilters() }, background = Color.Transparent, startPad = 8.dp, endPad = 8.dp) {
                         Text("Reset", color = if (Appearance.dark) sp?.ink ?: Ink.Text else accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
@@ -325,18 +331,18 @@ fun TasksScreen(
                     FilterChoices(
                         "Priority", listOf("Any" to 0, "!!! Urgent" to 1, "!! High" to 2, "! Medium" to 3, "No priority" to NO_PRIORITY),
                         filters.prio, accent, onAccent,
-                    ) { filters = filters.copy(prio = it) }
-                    FilterChoices("When", DayFilter.entries.map { it.label to it }, filters.day, accent, onAccent) { filters = filters.copy(day = it) }
+                    ) { store.taskFilters = filters.copy(prio = it) }
+                    FilterChoices("When", DayFilter.entries.map { it.label to it }, filters.day, accent, onAccent) { store.taskFilters = filters.copy(day = it) }
                     // a space's own projects once one is chosen; "no project" across all of them too
                     FilterChoices(
                         "Project", listOf("Any" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id },
                         filters.project, accent, onAccent,
-                    ) { filters = filters.copy(project = it) }
+                    ) { store.taskFilters = filters.copy(project = it) }
                     FilterChoices(
                         "Assigned to", listOf("Anyone" to null, "Me" to ME, "Nobody" to "") + sp?.people.orEmpty().map { it.name to it.name },
                         filters.who, accent, onAccent,
-                    ) { filters = filters.copy(who = it) }
-                    SwitchRow("Hide completed", filters.hideDone, accent, onAccent) { filters = filters.copy(hideDone = !filters.hideDone) }
+                    ) { store.taskFilters = filters.copy(who = it) }
+                    SwitchRow("Hide completed", filters.hideDone, accent, onAccent) { store.taskFilters = filters.copy(hideDone = !filters.hideDone) }
                 }
                 Box(
                     Modifier
@@ -371,8 +377,12 @@ fun TasksScreen(
     confirmComplete?.let { t ->
         CompleteParentDialog(
             t, store.descendants(t.id).count { !it.done },
-            onAll = { store.completeTree(t.id); confirmComplete = null },
-            onOnlyThis = { store.toggleTask(t.id); confirmComplete = null },
+            onAll = {
+                val open = (store.descendants(t.id) + t).filter { !it.done }.map { it.id }
+                tick(t, open) { store.completeTree(t.id) }
+                confirmComplete = null
+            },
+            onOnlyThis = { tick(t, listOf(t.id)) { store.toggleTask(t.id) }; confirmComplete = null },
             onDismiss = { confirmComplete = null },
         )
     }

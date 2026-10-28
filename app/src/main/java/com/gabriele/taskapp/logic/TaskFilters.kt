@@ -32,8 +32,9 @@ enum class DayFilter(val label: String) {
 }
 
 /**
- * The filters of Tasks, beyond the space and the note it can be showing: each one is "any" by default. A subtask is
- * shown or not on its own, like any task.
+ * The filters of Tasks, beyond the space and the note it can be showing: each one is "any" by default, but completed
+ * tasks are hidden until they are asked for. They are kept as they were left ([com.gabriele.taskapp.data.AppStore.taskFilters]).
+ * A subtask is shown or not on its own, like any task.
  */
 data class TaskFilters(
     /** A project's id, [NO_PROJECT] for the tasks without one, or null for any. */
@@ -43,13 +44,13 @@ data class TaskFilters(
     /** Who the task is for: [ME], a person of its space, "" for nobody, or null for anyone. */
     val who: String? = null,
     val day: DayFilter = DayFilter.Any,
-    val hideDone: Boolean = false,
+    val hideDone: Boolean = true,
 ) {
     fun matches(t: Task): Boolean =
         (project == null || (t.projectId ?: NO_PROJECT) == project) && (prio == 0 || t.prio == prio) &&
             (who == null || t.who == who) && day.matches(t) && (!hideDone || !t.done)
 
-    /** Whether any filter is on. */
+    /** Whether a filter is changed from how they start (with completed tasks hidden). */
     val any: Boolean get() = this != TaskFilters()
 
     /**
@@ -58,4 +59,13 @@ data class TaskFilters(
      */
     fun forOtherSpace(): TaskFilters =
         copy(project = project.takeIf { it == NO_PROJECT }, who = who.takeIf { it == null || it == ME || it.isEmpty() })
+
+    /**
+     * The filters as they apply where [projects] (ids) and [people] are the ones there: a project or a person that
+     * isn't (deleted, renamed, or saved for a space no longer shown) counts as any.
+     */
+    fun keeping(projects: Collection<String>, people: Collection<String>): TaskFilters = copy(
+        project = project.takeIf { it == null || it == NO_PROJECT || it in projects },
+        who = who.takeIf { it == null || it.isEmpty() || it == ME || it in people },
+    )
 }

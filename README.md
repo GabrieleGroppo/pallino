@@ -260,7 +260,7 @@ Sezione **Data**:
 - *Import*: un backup `.json` si **aggiunge** a quello che c'è (dopo conferma), senza cancellare niente: i suoi spazi e progetti si uniscono a quelli con lo stesso nome (uno spazio prende le persone che non ha, e il prompt se non ne ha), i luoghi a quelli noti; le task prendono id nuovi, e una nota con l'id di un'altra nota ne prende uno nuovo. Quello che c'è già uguale non si duplica (una nota con lo stesso id e lo stesso contenuto, una task uguale in tutto tranne l'id), così reimportare lo stesso file non aggiunge niente; una nota cambiata da allora entra come copia. Le preferenze restano quelle del telefono. Su un telefono vuoto (il solo *Personal* di partenza) gli spazi restano nell'ordine del backup. Un `.md`, un `.pallino` o uno zip di note vengono aggiunti allo spazio corrente;
 - *Erase all data*: cancella task, note e preferenze e riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting, tema, Low colour) sono salvate nel database.
+Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting, tema, Low colour, spazio e filtri di Tasks) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la
@@ -296,10 +296,14 @@ foglio **Filtri**, che si sommano tra loro:
 - *When*: Any, *Overdue* (aperte, con il giorno o la scadenza passati), *Today*, *Next 7 days*, *With a deadline*, *No date*;
 - *Project*: Any, *No project* (anche su tutti gli spazi) e, scelto uno spazio, i suoi progetti (gli stessi dei chip in alto);
 - *Assigned to*: Anyone, Me, *Nobody* e, scelto uno spazio, le sue persone;
-- *Hide completed*.
+- *Hide completed*: **acceso di default**, le task completate non si vedono finché non lo si spegne.
 
-Cambiando spazio, un progetto o una persona scelti tornano ad Any (sono di quello spazio); *No project*, Me e Nobody
-restano. *Reset* li toglie tutti.
+Spazio e filtri **restano come li lasci**, anche chiudendo l'app: sono tra le preferenze (nel database e nel backup).
+Così le completate restano nascoste finché non si tocca *Hide completed*; con loro nascoste, una task spuntata (anche
+con lo swipe) esce dalla lista e il toast ha *Undo*. Il pallino sul pulsante dei filtri dice che qualcosa è cambiato
+rispetto all'inizio (anche le completate mostrate). Cambiando spazio, un progetto o una persona scelti tornano ad Any
+(sono di quello spazio); *No project*, Me e Nobody restano; un progetto o una persona che non ci sono più (eliminati,
+rinominati) contano come Any, e uno spazio eliminato riporta a *All*. *Reset* li riporta come all'inizio.
 
 **Non implementato**: impostazioni spazio, account e sync, riconoscimento vocale e AI reali.
 Quello che manca è in [docs/BACKLOG.md](docs/BACKLOG.md).

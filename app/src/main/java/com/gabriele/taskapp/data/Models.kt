@@ -7,7 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import com.gabriele.taskapp.logic.DayFilter
 import com.gabriele.taskapp.logic.FocusContext
+import com.gabriele.taskapp.logic.NO_PRIORITY
+import com.gabriele.taskapp.logic.TaskFilters
 import com.gabriele.taskapp.logic.noteProjectToken
 import com.gabriele.taskapp.logic.noteTags
 import com.gabriele.taskapp.logic.projectKey
@@ -379,6 +382,8 @@ class AppStore(private val persistence: Persistence? = null) {
     private var autoBackupState by mutableStateOf(true)
     private var speechLanguageState by mutableStateOf("")
     private var swipeLeftState by mutableStateOf(SwipeAction.Snooze)
+    private var tasksSpaceState by mutableIntStateOf(-1)
+    private var taskFiltersState by mutableStateOf(TaskFilters())
 
     /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
     var space: Int
@@ -512,6 +517,30 @@ class AppStore(private val persistence: Persistence? = null) {
             swipeLeftState = v
             persistence?.setSetting("swipeLeft", v.name)
         }
+
+    /** The space Tasks shows, or -1 for all of them: as it was left, like [taskFilters]. */
+    var tasksSpace: Int
+        get() = tasksSpaceState
+        set(v) {
+            tasksSpaceState = v
+            persistence?.setSetting("tasksSpace", v.toString())
+        }
+
+    /** The filters of Tasks, kept as they were left (completed tasks stay hidden until they are shown again). */
+    var taskFilters: TaskFilters
+        get() = taskFiltersState
+        set(v) {
+            taskFiltersState = v
+            persistence?.setSetting("tasksProject", choice(v.project))
+            persistence?.setSetting("tasksPrio", v.prio.toString())
+            persistence?.setSetting("tasksWho", choice(v.who))
+            persistence?.setSetting("tasksDay", v.day.name)
+            persistence?.setSetting("tasksHideDone", v.hideDone.toString())
+        }
+
+    /** A filter that may be "any" (null), as a setting: "*" for any, "=" and the value otherwise ("=" alone is empty). */
+    private fun choice(v: String?) = if (v == null) "*" else "=$v"
+    private fun choiceOf(s: String?) = s?.takeIf { it.startsWith("=") }?.substring(1)
 
     /** Light, dark or as the phone (the default). [Appearance] holds it, so every screen follows. */
     var theme: ThemeMode
@@ -648,6 +677,15 @@ class AppStore(private val persistence: Persistence? = null) {
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
         autoBackupState = get("autoBackup") != "false"
         speechLanguageState = get("speechLanguage").orEmpty()
+        tasksSpaceState = get("tasksSpace")?.toIntOrNull()?.takeIf { it in Spaces.indices } ?: -1
+        val none = TaskFilters()
+        taskFiltersState = TaskFilters(
+            project = choiceOf(get("tasksProject")),
+            prio = get("tasksPrio")?.toIntOrNull()?.takeIf { it in 0..NO_PRIORITY } ?: none.prio,
+            who = choiceOf(get("tasksWho")),
+            day = DayFilter.entries.firstOrNull { it.name == get("tasksDay") } ?: none.day,
+            hideDone = get("tasksHideDone")?.toBooleanStrictOrNull() ?: none.hideDone,
+        )
     }
 
     /**
@@ -944,6 +982,7 @@ class AppStore(private val persistence: Persistence? = null) {
         projects.forEachIndexed { i, p -> projects[i] = p.copy(space = map(p.space)) }
         meetingJobs.forEachIndexed { i, j -> meetingJobs[i] = j.copy(space = map(j.space)) }
         space = map(spaceState)
+        if (tasksSpaceState >= 0) tasksSpace = map(tasksSpaceState)
         saveSpaces()
         saveTasks()
         saveNotes()
@@ -1010,6 +1049,8 @@ class AppStore(private val persistence: Persistence? = null) {
         meetingJobs.forEachIndexed { i, j -> if (j.space > index) meetingJobs[i] = j.copy(space = shift(j.space)) }
         Spaces.removeAt(index)
         space = if (spaceState == index) shift(moveTo ?: 0) else shift(spaceState)
+        // Tasks showing the space that went shows them all
+        if (tasksSpaceState >= 0) tasksSpace = if (tasksSpaceState == index) -1 else shift(tasksSpaceState)
         saveTasks()
         saveNotes()
         saveProjects()
