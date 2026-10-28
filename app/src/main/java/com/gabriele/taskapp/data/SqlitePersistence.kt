@@ -232,9 +232,16 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
     override fun loadSpaces(): List<Space>? {
         if (!saved("spaces")) return null
         return readableDatabase.rawQuery("SELECT name, palette, prompt, people FROM spaces ORDER BY pos", null).use { c ->
-            buildList { while (c.moveToNext()) add(Space(c.getString(0), c.getInt(1), c.getString(2), c.getString(3).split('\n').filter { it.isNotBlank() })) }
+            buildList { while (c.moveToNext()) add(Space(c.getString(0), c.getInt(1), c.getString(2), decodePeople(c.getString(3)))) }
         }
     }
+
+    /** A space's people in its column: one per line, "name<TAB>role" (a line without a tab has no role). */
+    private fun encodePeople(people: List<Person>) =
+        people.joinToString("\n") { p -> p.name.replace(Regex("[\t\n]"), " ") + if (p.role.isBlank()) "" else "\t" + p.role.replace(Regex("[\t\n]"), " ") }
+
+    private fun decodePeople(text: String) =
+        text.split('\n').filter { it.isNotBlank() }.map { Person(it.substringBefore('\t'), it.substringAfter('\t', "")) }
 
     override fun saveSpaces(spaces: List<Space>) {
         rewrite("spaces", "spaces", spaces.mapIndexed { i, s ->
@@ -243,7 +250,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("name", s.name)
                 put("palette", s.palette)
                 put("prompt", s.prompt)
-                put("people", s.people.joinToString("\n"))
+                put("people", encodePeople(s.people))
             }
         })
     }

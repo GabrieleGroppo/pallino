@@ -171,7 +171,7 @@ class PersistenceTest {
         // and v11: who by name, and the space has the people its tasks had
         assertEquals("Luca", s.task(11)!!.who)
         assertEquals(ME, s.task(12)!!.who)
-        assertEquals(listOf("Luca"), Spaces[2].people)
+        assertEquals(listOf(Person("Luca")), Spaces[2].people)
         assertTrue(Spaces[0].people.isEmpty())
     }
 

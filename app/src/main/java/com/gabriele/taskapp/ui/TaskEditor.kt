@@ -220,7 +220,8 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
             Field("Assigned to") {
                 Choice("Nobody", who.isEmpty(), c.main) { who = "" }
                 Choice("You", who == ME, c.main, icon = AppIcons.Person) { who = ME }
-                (Spaces[space].people + listOf(who).filter { it.isNotEmpty() && it != ME && it !in Spaces[space].people }).forEach { name ->
+                val names = Spaces[space].people.map { it.name }
+                (names + listOf(who).filter { it.isNotEmpty() && it != ME && it !in names }).forEach { name ->
                     Choice(name, who == name, c.main, icon = AppIcons.Person) { who = name }
                 }
             }

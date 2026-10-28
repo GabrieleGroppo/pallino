@@ -45,9 +45,16 @@ object Backup {
         .put("reminders", JSONArray(t.reminders.map { it.encode() }))
 
     fun spaceJson(s: Space): JSONObject = JSONObject()
-        .put("name", s.name).put("palette", s.palette).put("prompt", s.prompt).put("people", JSONArray(s.people))
+        .put("name", s.name).put("palette", s.palette).put("prompt", s.prompt)
+        .put("people", JSONArray(s.people.map { JSONObject().put("name", it.name).put("role", it.role) }))
 
-    fun spaceFrom(o: JSONObject) = Space(o.getString("name"), o.optInt("palette"), o.optString("prompt"), strings(o.optJSONArray("people")))
+    /** A space from [spaceJson]; people may be plain names, as build 39 wrote them. */
+    fun spaceFrom(o: JSONObject) = Space(
+        o.getString("name"), o.optInt("palette"), o.optString("prompt"),
+        o.optJSONArray("people")?.let { a ->
+            (0 until a.length()).map { i -> a.optJSONObject(i)?.let { Person(it.getString("name"), it.optString("role")) } ?: Person(a.getString(i)) }
+        }.orEmpty(),
+    )
 
     fun noteJson(n: Note): JSONObject = JSONObject()
         .put("id", n.id).put("space", n.space).put("title", n.title).put("body", n.body)

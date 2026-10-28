@@ -157,11 +157,14 @@ nome (unico: due spazi non possono chiamarsi uguale), colore (8 palette), **prom
 progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
 
 **Persone**: ogni spazio ha le sue, quelle a cui si possono assegnare le sue task. Si aggiungono dalle impostazioni
-dello spazio (*People*: *New person*; un tocco per rinominare, il cestino per togliere, con *Undo*: le sue task restano,
-assegnate a nessuno) oppure scrivendo `@nome` in una task, come `&progetto` crea il progetto. `@luca` trova "Luca",
+dello spazio (*People*: *New person*; un tocco per cambiare nome e **ruolo**, il cestino per togliere, con *Undo*: le
+sue task restano, assegnate a nessuno) oppure scrivendo `@nome` in una task, come `&progetto` crea il progetto. `@luca` trova "Luca",
 `@anna` trova "Anna Maria" se è l'unica Anna dello spazio; `@me`, `@io` o il proprio nome sono "you". Una task salva il
 nome intero (prima solo l'iniziale, e Luca e Marta erano scritti nel codice: le task che li avevano li ritrovano tra le
 persone del loro spazio). Nell'editor della task, *Assigned to* propone *Nobody*, *You* e le persone dello spazio.
+Il **ruolo** ("Prefetto", "Tesoriere") si scrive nello spazio, perché la stessa persona può avere ruoli diversi in spazi
+diversi: compare sotto il nome nelle impostazioni ("Prefetto · 2 open tasks") e nella pagina della task ("Luca ·
+Prefetto").
 
 **Prompt dello spazio**: si scrive cosa conta e cosa può aspettare ("The thesis comes first. Reading
 groups can wait."). La schermata mostra cosa ha capito Pallino (parole "first" e "can wait") e le prime

@@ -1,7 +1,7 @@
 {
   "format": "pallino-backup",
   "version": 3,
-  "exportedAt": "2026-10-27T23:51:26.162310747Z",
+  "exportedAt": "2026-10-28T00:13:44.641914289Z",
   "relativeDates": true,
   "spaces": [
     {
@@ -21,8 +21,14 @@
       "palette": 2,
       "prompt": "The charity dinner is the priority this month. Club meetings can wait.",
       "people": [
-        "Luca",
-        "Marta"
+        {
+          "name": "Luca",
+          "role": "Treasurer"
+        },
+        {
+          "name": "Marta",
+          "role": "Secretary"
+        }
       ]
     }
   ],

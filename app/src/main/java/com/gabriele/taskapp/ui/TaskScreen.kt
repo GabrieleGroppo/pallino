@@ -203,7 +203,7 @@ fun TaskScreen(
             if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", prioLabel(t.prio))
             project?.let { Detail(AppIcons.Folder, "Project", it.name) }
             if (t.tags.isNotEmpty()) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
-            if (t.who.isNotEmpty()) Detail(AppIcons.Person, "Assigned to", whoLabel(t.who))
+            if (t.who.isNotEmpty()) Detail(AppIcons.Person, "Assigned to", listOfNotNull(whoLabel(t.who), store.personIn(t.space, t.who)?.role?.ifBlank { null }).joinToString(" · "))
             if (t.location.isNotEmpty()) Detail(AppIcons.Place, "Location", t.location)
             if (reasons.isNotEmpty()) Detail(AppIcons.Sparkle, "Why it ranks where it does", reasons.joinToString(" · "))
 

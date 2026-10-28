@@ -100,11 +100,20 @@ class BackupTest {
         assertEquals(listOf("Luca", ME), b.tasks.map { it.who })
         val store = AppStore(db())
         store.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
-        assertEquals(listOf(emptyList(), listOf("Luca")), Spaces.map { it.people })
+        assertEquals(listOf(emptyList(), listOf(Person("Luca"))), Spaces.map { it.people })
         // and a new one keeps them as they are
         val s = demoStore(db())
         val again = Backup.read(Backup.write(s))
-        assertEquals(listOf("Luca", "Marta"), again.spaces!![2].people)
+        assertEquals(listOf(Person("Luca", "Treasurer"), Person("Marta", "Secretary")), again.spaces!![2].people)
+    }
+
+    @Test
+    fun rolesSurviveTheBackup() {
+        val space = Space("Club", people = listOf(Person("Luca", "Prefetto"), Person("Marta")))
+        assertEquals(space, Backup.spaceFrom(Backup.spaceJson(space)))
+        // build 39 wrote plain names
+        val old = org.json.JSONObject("{\"name\":\"Club\",\"people\":[\"Luca\"]}")
+        assertEquals(listOf(Person("Luca")), Backup.spaceFrom(old).people)
     }
 
     @Test

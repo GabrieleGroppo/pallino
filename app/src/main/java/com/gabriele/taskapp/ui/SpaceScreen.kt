@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Palettes
+import com.gabriele.taskapp.data.Person
 import com.gabriele.taskapp.data.Project
 import com.gabriele.taskapp.data.Space
 import com.gabriele.taskapp.data.Spaces
@@ -92,7 +93,8 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
     var prompt by remember(index) { mutableStateOf(space.prompt) }
     var newProject by remember(index) { mutableStateOf("") }
     var newPerson by remember(index) { mutableStateOf("") }
-    var renamingPerson by remember { mutableStateOf<String?>(null) }
+    // the person being changed (name and role), while their dialog is open
+    var editingPerson by remember { mutableStateOf<Person?>(null) }
     var renaming by remember { mutableStateOf<Project?>(null) }
     var removing by remember { mutableStateOf<Project?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -360,16 +362,17 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
             Spacer(Modifier.height(8.dp))
             SectionTitle("People")
             if (space.people.isEmpty()) {
-                Text("Who tasks here can be for.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                Text("Who tasks here can be for, and their role here.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
-            space.people.forEach { person ->
+            space.people.forEach { p ->
+                val person = p.name
                 val open = store.tasks.count { it.space == index && it.who == person && !it.done }
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(Ink.Chip)
-                        .clickable(onClickLabel = "Rename $person") { renamingPerson = person }
+                        .clickable(onClickLabel = "Change $person") { editingPerson = p }
                         .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -377,7 +380,11 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                     Icon(AppIcons.Person, null, tint = space.main, modifier = Modifier.size(20.dp))
                     Column(Modifier.weight(1f)) {
                         Text(person, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                        Text("$open open " + (if (open == 1) "task" else "tasks"), color = Ink.Muted, fontSize = 13.sp)
+                        // their role in this space, then their open tasks
+                        Text(
+                            listOfNotNull(p.role.ifBlank { null }, "$open open " + (if (open == 1) "task" else "tasks")).joinToString(" · "),
+                            color = Ink.Muted, fontSize = 13.sp,
+                        )
                     }
                     RoundIconButton(AppIcons.Trash, "Remove $person", {
                         store.removePerson(index, person)?.let { r ->
@@ -462,18 +469,31 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
             dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
         )
     }
-    renamingPerson?.let { person ->
-        var text by remember(person) { mutableStateOf(person) }
+    editingPerson?.let { p ->
+        var name by remember(p) { mutableStateOf(p.name) }
+        var role by remember(p) { mutableStateOf(p.role) }
         AlertDialog(
-            onDismissRequest = { renamingPerson = null },
-            title = { Text("Rename $person") },
-            text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            onDismissRequest = { editingPerson = null },
+            title = { Text(p.name) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words), modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = role, onValueChange = { role = it }, label = { Text("Role in ${space.name}") },
+                        placeholder = { Text("e.g. Prefetto") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    if (store.renamePerson(index, person, text)) renamingPerson = null else toaster.show("“${text.trim()}” is already here")
+                    if (store.editPerson(index, p.name, name, role)) editingPerson = null else toaster.show("“${name.trim()}” is already here")
                 }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { renamingPerson = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { editingPerson = null }) { Text("Cancel") } },
         )
     }
     removing?.let { p ->

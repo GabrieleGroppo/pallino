@@ -57,12 +57,32 @@ class PeopleTest {
     fun removingAPersonLeavesTheirTasksToNobodyUntilUndo() {
         val s = store()
         val t = add(s, "Call the caterer @luca")
+        s.editPerson(0, "Luca", "Luca", "Prefetto")
         val removed = s.removePerson(0, "Luca")!!
         assertEquals("", s.task(t.id)!!.who)
         assertEquals(listOf("Anna Maria"), s.peopleIn(0))
         s.restorePerson(removed)
         assertEquals("Luca", s.task(t.id)!!.who)
         assertEquals(listOf("Luca", "Anna Maria"), s.peopleIn(0))
+        // back with their role
+        assertEquals("Prefetto", s.personIn(0, "Luca")!!.role)
+    }
+
+    @Test
+    fun aPersonHasARoleInTheirSpace() {
+        val s = store()
+        assertTrue(s.editPerson(0, "Luca", "Luca", " Prefetto "))
+        assertEquals(Person("Luca", "Prefetto"), s.personIn(0, "Luca"))
+        // the role belongs to the space: the same name elsewhere has its own
+        val club = s.addSpace("Club", 1)
+        s.addPerson(club, "Luca", "Treasurer")
+        assertEquals("Treasurer", s.personIn(club, "Luca")!!.role)
+        assertEquals("Prefetto", s.personIn(0, "Luca")!!.role)
+        // renaming keeps the role, and the tasks follow
+        val t = add(s, "Call the caterer @luca")
+        assertTrue(s.renamePerson(0, "Luca", "Luca Rossi"))
+        assertEquals(Person("Luca Rossi", "Prefetto"), s.personIn(0, "Luca Rossi"))
+        assertEquals("Luca Rossi", s.task(t.id)!!.who)
     }
 
     @Test

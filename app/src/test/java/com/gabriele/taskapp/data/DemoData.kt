@@ -9,7 +9,7 @@ package com.gabriele.taskapp.data
 fun demoSpaces() = listOf(
     Space("University", 0, "The thesis comes first. Exams matter in the weeks before them. Reading groups can wait."),
     Space("Personal", 1, "Health and paperwork with a deadline first. Shopping can wait."),
-    Space("Rotaract", 2, "The charity dinner is the priority this month. Club meetings can wait.", people = listOf("Luca", "Marta")),
+    Space("Rotaract", 2, "The charity dinner is the priority this month. Club meetings can wait.", people = listOf(Person("Luca", "Treasurer"), Person("Marta", "Secretary"))),
 )
 
 fun demoPlaces() = listOf(

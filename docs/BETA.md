@@ -133,4 +133,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Persone (database v11): impostazioni di uno spazio → *People* → aggiungere "Anna Maria", rinominarla, toglierla e
   *Undo*; su Add `Chiamare @anna` → anteprima "Anna Maria"; `@paolo` salvata → Paolo compare tra le persone; *Assigned to*
   nell'editor mostra You e le persone dello spazio; in Tasks il badge ha le iniziali.
+- [ ] Ruolo: toccare una persona → *Role in …* "Prefetto" → la riga dice "Prefetto · N open tasks", la pagina di una
+  sua task "Luca · Prefetto"; dopo un riavvio e un backup/ripristino il ruolo c'è ancora.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.
