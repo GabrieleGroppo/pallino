@@ -1,0 +1,89 @@
+package com.gabriele.taskapp.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.gabriele.taskapp.data.NOTE_ALGO
+import com.gabriele.taskapp.data.NOTE_THESIS
+import com.gabriele.taskapp.data.demoStore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The archive as you use it: out of Notes, in the Archive, and the buttons on a note's page. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w400dp-h900dp")
+class ArchiveScreenTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test
+    fun anArchivedNoteIsInTheArchiveNotInNotes() {
+        val store = demoStore()
+        store.archiveNote(NOTE_ALGO)
+        var archive by mutableStateOf(false)
+        var opened = 0
+        rule.setContent {
+            NotesScreen(store, onNav = {}, onOpenNote = {}, archive = archive, onOpenArchive = { opened++ }, onBack = { archive = false })
+        }
+        rule.onAllNodesWithText("Algorithms – midterm topics").assertCountEquals(0)
+        rule.onNodeWithText("Thesis ideas").assertExists()
+        rule.onNodeWithContentDescription("Archive, 1 note").performClick()
+        assertEquals(1, opened)
+
+        archive = true
+        rule.waitForIdle()
+        rule.onNodeWithText("Archive").assertExists()
+        rule.onNodeWithText("1 note archived").assertExists()
+        rule.onNodeWithText("Algorithms – midterm topics").assertExists()
+        rule.onAllNodesWithText("Thesis ideas").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Archived").assertCountEquals(1) // the mark on its card
+        rule.onNodeWithContentDescription("Close the archive").performClick()
+        assertFalse(archive)
+    }
+
+    @Test
+    fun archivingFromTheNotesPageGoesBackWithUndo() {
+        val store = demoStore()
+        val toaster = Toaster()
+        var back = 0
+        rule.setContent { NoteDetailScreen(store, NOTE_THESIS, toaster, onBack = { back++ }) }
+        rule.onNodeWithContentDescription("Unpin").assertExists() // the demo pins it
+        rule.onNodeWithContentDescription("Archive").performClick()
+        assertTrue(store.note(NOTE_THESIS)!!.archived)
+        assertEquals(1, back)
+        assertEquals("Note archived", toaster.message)
+        toaster.action!!.second() // Undo
+        assertFalse(store.note(NOTE_THESIS)!!.archived)
+    }
+
+    @Test
+    fun anArchivedNotesPageTakesItOut() {
+        val store = demoStore()
+        store.archiveNote(NOTE_THESIS)
+        val toaster = Toaster()
+        rule.setContent { NoteDetailScreen(store, NOTE_THESIS, toaster, onBack = {}) }
+        rule.onNodeWithText("University · Archived").assertExists()
+        rule.onAllNodesWithContentDescription("Unpin").assertCountEquals(0) // no pin while archived
+        rule.onNodeWithContentDescription("Unarchive").performClick()
+        assertFalse(store.note(NOTE_THESIS)!!.archived)
+        assertTrue(store.note(NOTE_THESIS)!!.pinned) // pinned again, as before
+        assertEquals("Note back in Notes", toaster.message)
+        rule.onNodeWithContentDescription("Unpin").assertExists()
+        // delete is in the menu now
+        rule.onNodeWithContentDescription("More: export, delete").performClick()
+        rule.onNodeWithText("Delete note").performClick()
+        rule.onNodeWithText("Delete “Thesis ideas”?").assertExists()
+    }
+}

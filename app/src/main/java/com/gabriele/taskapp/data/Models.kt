@@ -226,6 +226,8 @@ data class Note(
     val tags: List<String> = emptyList(),
     val projectId: String? = null,
     val type: NoteType = NoteType.Note,
+    /** In the archive: out of Notes (and of the lists that pick a note), still searched. A pinned one stays pinned for when it comes back. */
+    val archived: Boolean = false,
 )
 
 /**
@@ -1248,6 +1250,14 @@ class AppStore(private val persistence: Persistence? = null) {
     fun updateNote(note: Note) {
         val i = notes.indexOfFirst { it.id == note.id }
         if (i >= 0) notes[i] = fit(note)
+        saveNotes()
+    }
+
+    /** Puts a note (or a list) in the archive, or back in Notes with false; the rest stays as it is, its pin too. */
+    fun archiveNote(id: String, archived: Boolean = true) {
+        val i = notes.indexOfFirst { it.id == id }
+        if (i < 0 || notes[i].archived == archived) return
+        notes[i] = notes[i].copy(archived = archived)
         saveNotes()
     }
 

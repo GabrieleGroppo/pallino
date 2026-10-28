@@ -493,11 +493,11 @@ fun CompleteParentDialog(t: Task, openSubtasks: Int, onAll: () -> Unit, onOnlyTh
     )
 }
 
-/** The notes of the task's space, to attach the task to one. */
+/** The notes of the task's space, to attach the task to one; archived ones only if it is attached to it already. */
 @Composable
 private fun NotePicker(store: AppStore, space: Int, current: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val c = Spaces[space]
-    val notes = store.notes.filter { it.space == space }.sortedByDescending { it.pinned }
+    val notes = store.notes.filter { it.space == space && (!it.archived || it.id == current) }.sortedByDescending { it.pinned }
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         Box(

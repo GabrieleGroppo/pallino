@@ -17,7 +17,7 @@ menu vanno provati sul dispositivo.
   proposti nell'editor della task, inclusi nel backup.
 - **Task**: modifica completa, subtask a due livelli per associazione, collegamento a una nota, progetto.
 - **Note**: Markdown con preview, `#tag` e `&progetto` che si spostano sotto la nota, note simili e unione,
-  estrazione di task, export `.md` / `.zip`.
+  estrazione di task, export `.md` / `.zip`, archivio (database v12).
 - **Spazi**: creazione, colore, prompt, progetti, eliminazione (con spostamento o cancellazione del contenuto).
 - **Focus**: classifica a regole (priorità, date, scadenze, prompt dello spazio) e Review today.
 - **Promemoria e notifiche**: `;` per scriverli, uno all'ora della task di default, notifiche con Fatta / Tra 1 h / Domani,
@@ -147,4 +147,9 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   vibrazione e azione; tornando indietro prima di lasciare non succede niente.
 - [ ] Tasks → Filtri: *No project* su *All* e su uno spazio (anche il chip in alto); *Overdue*, *Today*, *Next 7 days*,
   *No date*; *Nobody*; *No priority*; cambiare spazio tiene *No project*; *Reset*; su uno schermo piccolo il foglio scorre.
+- [ ] Archivio (database v12): dalla pagina di una nota fissata *Archive* → torna a Notes, la nota non c'è più, *Undo* la
+  rimette; di nuovo *Archive*, poi il pulsante con la scatola in Notes → è nell'archivio, col segno sulla scheda; aprirla:
+  "Archived" accanto allo spazio, niente Pin; Indietro torna all'archivio; *Unarchive* → è di nuovo in Notes, fissata.
+  Una lista si archivia allo stesso modo. Il menu ⋯ ha gli export e *Delete*. Dopo un riavvio e un backup/ripristino è
+  ancora archiviata; la ricerca la trova, *Attach to a note* no.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

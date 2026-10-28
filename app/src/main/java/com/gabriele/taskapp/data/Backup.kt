@@ -59,7 +59,7 @@ object Backup {
     fun noteJson(n: Note): JSONObject = JSONObject()
         .put("id", n.id).put("space", n.space).put("title", n.title).put("body", n.body)
         .put("pinned", n.pinned).put("tags", JSONArray(n.tags)).put("projectId", n.projectId ?: JSONObject.NULL)
-        .put("type", n.type.key)
+        .put("type", n.type.key).put("archived", n.archived)
 
     private fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
     private fun JSONObject.stringOrNull(key: String) = if (isNull(key)) null else getString(key)
@@ -90,6 +90,7 @@ object Backup {
         strings(o.optJSONArray("tags")), o.stringOrNull("projectId"),
         // older backups have no type: their notes are text
         NoteType.of(o.optString("type")),
+        o.optBoolean("archived"),
     )
 
     fun isBackup(text: String): Boolean =

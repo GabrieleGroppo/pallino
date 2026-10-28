@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.taskapp.data.AppStore
+import com.gabriele.taskapp.data.Appearance
 import com.gabriele.taskapp.data.Ink
 import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
@@ -89,8 +91,19 @@ import com.gabriele.taskapp.logic.NoteFormat
 import com.gabriele.taskapp.logic.noteMarkdown
 import com.gabriele.taskapp.logic.notePallino
 
+/**
+ * The notes and lists of a space, or of all of them, pinned first; with [archive], the archived ones instead (the
+ * Archive, opened from its button here, left with [onBack]).
+ */
 @Composable
-fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit) {
+fun NotesScreen(
+    store: AppStore,
+    onNav: (NavTab) -> Unit,
+    onOpenNote: (Note) -> Unit,
+    archive: Boolean = false,
+    onOpenArchive: () -> Unit = {},
+    onBack: () -> Unit = {},
+) {
     var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
     val sp = if (scope >= 0) Spaces[scope] else null
     val h = sp?.header ?: NeutralHeader
@@ -98,23 +111,43 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
     var tag by remember { mutableStateOf<String?>(null) }
     var projectFilter by remember { mutableStateOf<String?>(null) }
     val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
-    val inScope = store.notes.filter { (scope < 0 || it.space == scope) && (projectFilter == null || it.projectId == projectFilter) }
+    val inScope = store.notes.filter {
+        it.archived == archive && (scope < 0 || it.space == scope) && (projectFilter == null || it.projectId == projectFilter)
+    }
     // tags used in this space, most used first
     val tagsHere = inScope.flatMap { (it.tags + noteTags(it.title + " " + it.body)).map(String::lowercase) }
         .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
     val activeTag = tag?.takeIf { it in tagsHere }
     val visible = inScope.filter { n -> activeTag == null || (n.tags + noteTags(n.title + " " + n.body)).any { it.equals(activeTag, true) } }
-    val pinned = visible.filter { it.pinned }
-    val others = visible.filter { !it.pinned }
+    // in the archive a pin doesn't count: it is kept for when the note comes back
+    val pinned = if (archive) emptyList() else visible.filter { it.pinned }
+    val others = if (archive) visible else visible.filter { !it.pinned }
 
     Column(Modifier.fillMaxSize().background(main)) {
         Column(Modifier.statusBarsPadding()) {
-            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp)) {
-                Text(sp?.name ?: "All notes", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                Text(
-                    "${visible.size} " + (if (visible.size == 1) "note" else "notes") + (activeTag?.let { " tagged #$it" } ?: ""),
-                    color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
-                )
+            Row(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (archive) "Archive" else sp?.name ?: "All notes",
+                        color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
+                    )
+                    Text(
+                        "${visible.size} " + (if (visible.size == 1) "note" else "notes") + (if (archive) " archived" else "") +
+                            (activeTag?.let { " tagged #$it" } ?: ""),
+                        color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                // a little lighter than the other buttons on a header, as the Filters one in Tasks
+                val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
+                if (archive) {
+                    RoundIconButton(AppIcons.Close, "Close the archive", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
+                } else {
+                    val archived = store.notes.count { it.archived }
+                    RoundIconButton(
+                        AppIcons.Archive, if (archived == 0) "Archive" else "Archive, $archived " + if (archived == 1) "note" else "notes",
+                        onOpenArchive, iconSize = 22.dp, background = fill, tint = h.fg,
+                    )
+                }
             }
             Row(
                 Modifier
@@ -176,7 +209,12 @@ fun NotesScreen(store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> 
         ) {
             if (visible.isEmpty()) {
                 Text(
-                    "No notes here yet. Write one from Add.",
+                    when {
+                        !archive -> "No notes here yet. Write one from Add."
+                        store.notes.none { it.archived } ->
+                            "Nothing archived. A note or a list you archive from its page waits here, out of the way."
+                        else -> "Nothing archived here."
+                    },
                     color = Ink.Muted, fontSize = 16.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp, horizontal = 24.dp),
                 )
@@ -227,7 +265,7 @@ fun NoteDetailScreen(
     val c = Spaces[note.space]
     val exporter = rememberExporter(toaster)
     var editing by remember { mutableStateOf(false) }
-    var exportMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
     var projectMenu by remember { mutableStateOf(false) }
     // tasks proposed by "Extract tasks", while the sheet is open
     var candidates by remember { mutableStateOf<List<Proposed>?>(null) }
@@ -285,22 +323,51 @@ fun NoteDetailScreen(
                 RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
                 Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
                     Box(Modifier.size(8.dp).background(h.accent, RoundedCornerShape(4.dp)))
-                    Text(c.name, color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(c.name + if (note.archived) " · Archived" else "", color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.weight(1f))
-                Box {
-                    RoundIconButton(AppIcons.Export, "Export", {
+                // an archived note isn't pinned while it is in the archive (its pin waits for it)
+                if (!note.archived) {
+                    RoundIconButton(
+                        AppIcons.Pin,
+                        if (note.pinned) "Unpin" else "Pin",
+                        { store.updateNote(note.copy(pinned = !note.pinned)) },
+                        background = if (note.pinned) h.strong else h.fill,
+                        tint = if (note.pinned) h.onStrong else h.fg,
+                    )
+                }
+                val what = if (isList) "List" else "Note"
+                RoundIconButton(
+                    AppIcons.Archive,
+                    if (note.archived) "Unarchive" else "Archive",
+                    {
                         if (editing) finishEditing()
-                        exportMenu = true
+                        if (note.archived) {
+                            store.archiveNote(noteId, false)
+                            toaster.show("$what back in Notes")
+                        } else {
+                            // out of the way: back to where it was opened from, with Undo
+                            store.archiveNote(noteId)
+                            toaster.show("$what archived", "Undo") { store.archiveNote(noteId, false) }
+                            onBack()
+                        }
+                    },
+                    background = if (note.archived) h.strong else h.fill,
+                    tint = if (note.archived) h.onStrong else h.fg,
+                )
+                Box {
+                    RoundIconButton(AppIcons.More, "More: export, delete", {
+                        if (editing) finishEditing()
+                        moreMenu = true
                     }, background = h.fill, tint = h.fg)
-                    DropdownMenu(expanded = exportMenu, onDismissRequest = { exportMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
+                    DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                         val current = { store.notes.firstOrNull { it.id == noteId } }
                         // Markdown for other apps (clean), .pallino to keep everything (title, project, tags, tasks)
                         DropdownMenuItem(
                             text = { Text("Share as Markdown", color = Ink.Text) },
                             leadingIcon = { Icon(AppIcons.Export, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                             onClick = {
-                                exportMenu = false
+                                moreMenu = false
                                 current()?.let { exporter.share(it.title, noteMarkdown(it)) }
                             },
                         )
@@ -308,7 +375,7 @@ fun NoteDetailScreen(
                             text = { Text("Save as Markdown (.md)", color = Ink.Text) },
                             leadingIcon = { Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                             onClick = {
-                                exportMenu = false
+                                moreMenu = false
                                 current()?.let { exporter.saveMarkdown(noteFileName(it, NoteFormat.Markdown), noteMarkdown(it)) }
                             },
                         )
@@ -316,22 +383,23 @@ fun NoteDetailScreen(
                             text = { Text("Save as Pallino note (.pallino)", color = Ink.Text) },
                             leadingIcon = { Icon(AppIcons.Export, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                             onClick = {
-                                exportMenu = false
+                                moreMenu = false
                                 current()?.let {
                                     exporter.savePallino(noteFileName(it, NoteFormat.Pallino), notePallino(it, store.tasks, store.project(it.projectId)?.name))
                                 }
                             },
                         )
+                        HorizontalDivider(color = Ink.Line)
+                        DropdownMenuItem(
+                            text = { Text("Delete ${what.lowercase()}", color = Ink.Danger) },
+                            leadingIcon = { Icon(AppIcons.Trash, null, tint = Ink.Danger, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                moreMenu = false
+                                confirmDelete = true
+                            },
+                        )
                     }
                 }
-                RoundIconButton(
-                    AppIcons.Pin,
-                    if (note.pinned) "Unpin" else "Pin",
-                    { store.updateNote(note.copy(pinned = !note.pinned)) },
-                    background = if (note.pinned) h.strong else h.fill,
-                    tint = if (note.pinned) h.onStrong else h.fg,
-                )
-                RoundIconButton(AppIcons.Trash, "Delete note", { confirmDelete = true }, background = h.fill, tint = h.fg)
             }
 
             if (editing) {
@@ -397,7 +465,10 @@ fun NoteDetailScreen(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(other.title, color = h.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                                    Text("${(score * 100).toInt()}% similar", color = h.fg.copy(alpha = 0.8f), fontSize = 12.sp)
+                                    Text(
+                                        "${(score * 100).toInt()}% similar" + if (other.archived) " · archived" else "",
+                                        color = h.fg.copy(alpha = 0.8f), fontSize = 12.sp,
+                                    )
                                 }
                                 Pill(onClick = { onOpenNote(other.id) }, background = Color.Transparent, height = 40.dp, startPad = 10.dp, endPad = 10.dp) {
                                     Text("Open", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)

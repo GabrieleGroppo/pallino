@@ -14,7 +14,7 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 11), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 12), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         createTasks(db, "tasks")
@@ -22,6 +22,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         createNotes(db, "notes")
         db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
         addNoteType(db)
+        addNoteArchived(db)
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         createSpacesAndProjects(db)
         addColumn(db, "spaces", "people", "TEXT NOT NULL DEFAULT ''")
@@ -125,6 +126,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         if (oldVersion < 9) createTrash(db)
         if (oldVersion < 10) addNoteType(db)
         if (oldVersion < 11) peopleByName(db)
+        if (oldVersion < 12) addNoteArchived(db)
     }
 
     /**
@@ -145,6 +147,9 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
 
     /** Notes know whether they are text or a list ("note", "list"). */
     private fun addNoteType(db: SQLiteDatabase) = addColumn(db, "notes", "type", "TEXT NOT NULL DEFAULT 'note'")
+
+    /** v12: notes can be in the archive. */
+    private fun addNoteArchived(db: SQLiteDatabase) = addColumn(db, "notes", "archived", "INTEGER NOT NULL DEFAULT 0")
 
     /** ALTER TABLE … ADD COLUMN, unless the column is there already (a database that went down and up again). */
     private fun addColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
@@ -222,6 +227,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             tags = c.getString(c.getColumnIndexOrThrow("tags")).split(',').filter { it.isNotBlank() },
                             projectId = if (c.isNull(projectCol)) null else c.getString(projectCol),
                             type = NoteType.of(c.getString(typeCol)),
+                            archived = c.getInt(c.getColumnIndexOrThrow("archived")) == 1,
                         ),
                     )
                 }
@@ -327,6 +333,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("tags", n.tags.joinToString(","))
                 if (n.projectId != null) put("project_id", n.projectId) else putNull("project_id")
                 put("type", n.type.key)
+                put("archived", if (n.archived) 1 else 0)
             }
         })
     }

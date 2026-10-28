@@ -55,7 +55,8 @@ fun similarNotes(note: Note, all: List<Note>, limit: Int = 3): List<Pair<Note, D
 
 /**
  * [other] folded into [keep]: keep's text, then other's under a heading with its title, minus the lines keep
- * already has (to-dos match whether ticked or not); tags together; pinned if either was.
+ * already has (to-dos match whether ticked or not); tags together; pinned if either was. It stays in the archive, or
+ * out of it, as [keep] is.
  */
 fun mergeNotes(keep: Note, other: Note): Note {
     fun key(line: String) = plainText(line.replace(Regex("^\\s*[-*] \\[( |x|X)]\\s?"), "").replace(Regex("^\\s*([-*]|\\d+\\.)\\s+"), ""))

@@ -72,6 +72,11 @@ object AppIcons {
     /** The handle a list item is dragged by. */
     val Grip = stroke("M9 7h.01M15 7h.01M9 12h.01M15 12h.01M9 17h.01M15 17h.01", 2.8f)
     val Quote = stroke("M10 7H6a2 2 0 0 0-2 2v3h6zM10 12c0 3-1.5 5-4 6M20 7h-4a2 2 0 0 0-2 2v3h6zM20 12c0 3-1.5 5-4 6")
+    /** A box with its lid: the archive of notes. */
+    val Archive = stroke("M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4")
+    val ArchiveSmall = stroke("M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4", 2.4f)
+    /** Three dots: more actions, in a menu. */
+    val More = stroke("M5 12h.01M12 12h.01M19 12h.01", 3.2f)
     val Pin = stroke("M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z")
     val PinSmall = stroke("M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z", 2.2f)
     val Edit = stroke("M4 20h4L19 9l-4-4L4 16zM14 6l4 4")

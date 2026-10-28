@@ -173,6 +173,8 @@ class PersistenceTest {
         assertEquals(ME, s.task(12)!!.who)
         assertEquals(listOf(Person("Luca")), Spaces[2].people)
         assertTrue(Spaces[0].people.isEmpty())
+        // and v12: nothing in the archive
+        assertFalse(note.archived)
     }
 
     @Test

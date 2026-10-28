@@ -65,7 +65,7 @@ import com.gabriele.taskapp.notify.ReminderAlarms
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Note, Task, Meeting, MeetingReview, Profile, Space }
+enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Note, Task, Meeting, MeetingReview, Profile, Space }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast, with an [action] such as Undo. */
 class Toaster {
@@ -243,6 +243,7 @@ fun TaskApp(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
             Screen.MeetingReview -> screen = Screen.Focus
             Screen.Space -> screen = Screen.Profile
+            Screen.Archive -> screen = Screen.Notes
             Screen.Meeting -> endMeeting()
             else -> screen = Screen.Capture
         }
@@ -341,7 +342,15 @@ fun TaskApp(open: Open? = null, onOpened: () -> Unit = {}) {
                         screen = Screen.MeetingReview
                     },
                 )
-                Screen.Notes -> NotesScreen(store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) })
+                Screen.Notes -> NotesScreen(
+                    store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) },
+                    onOpenArchive = { screen = Screen.Archive },
+                )
+                // the archived notes and lists: a note opened from here comes back here
+                Screen.Archive -> NotesScreen(
+                    store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it.id) },
+                    archive = true, onBack = { screen = Screen.Notes },
+                )
                 Screen.Note -> NoteDetailScreen(
                     store = store,
                     noteId = openNote,

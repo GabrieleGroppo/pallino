@@ -83,7 +83,7 @@ priorità, assegnatario, tag e luogo.
 **Tag delle note**: `#tag` scritti nel testo vengono spostati, al salvataggio, sotto la nota, come chip
 nella riga in fondo alla pagina (toccandone uno lo si toglie).
 
-**Export**: dalla nota (condividi, salva `.md`, salva `.pallino`) e "Export all notes" (zip, si sceglie il
+**Export**: dalla nota (menu ⋯: condividi, salva `.md`, salva `.pallino`) e "Export all notes" (zip, si sceglie il
 formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta.
 
 - **`.md`**, per le altre app: `# Titolo` e il testo, senza ciò che solo Pallino capisce (`==evidenziato==` e
@@ -135,9 +135,20 @@ sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; "N
 titolo è vuoto, al suo posto si vede in trasparenza quello che verrà usato; lo stesso vale se lo si svuota nella
 pagina della nota.
 Una linea sotto il titolo lo separa dal Markdown (nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
-modificare (Edit ↔ Preview), fissare ed eliminare. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
+modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto *Pin*, *Archive* e il menu ⋯ con gli export e
+*Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
 pagina: il progetto (un chip con il suo menu, se lo spazio ha progetti), i tag, *Extract tasks* e *N tasks*, che
 scorrono di lato quando non ci stanno, e a destra Edit ↔ Preview.
+
+**Archivio**: una nota o una lista che non serve più ma non si vuole perdere si **archivia** dalla sua pagina
+(*Archive*, la scatola in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal pulsante
+con la scatola in alto a destra in Notes: le note archiviate, per spazio, progetto e tag come in Notes, con il segno
+della scatola sulla scheda; la ✕ (o Indietro) torna a Notes, e una nota aperta da lì torna all'archivio. Nella sua pagina
+una nota archiviata dice "Archived" accanto allo spazio e si modifica come le altre; *Unarchive* la riporta in Notes. Una
+nota archiviata resta com'era: task collegate, progetto, tag; se era fissata lo è di nuovo quando torna (in archivio il
+pin non conta). La ricerca la trova ancora, dopo le altre; *Attach to a note* non la propone (se la task è già sua sì);
+tra le *Similar notes* compare con "archived". Archiviata resta nel database (v12), nei backup e nel cestino, se la si
+elimina; un backup di prima non ha note archiviate.
 
 **Cestino**: quello che si elimina (una task, con o senza le sottotask, una nota, un progetto, uno spazio, una task
 scartata in Focus) resta **30 giorni** nel cestino. Subito dopo, il toast ha **Undo** (6 secondi); poi c'è Profilo →
@@ -274,7 +285,7 @@ scaricata offline si passa al riconoscimento online di Google invece di fallire.
 - *project / progetto* + nome → `&nome` (un progetto dello spazio anche di più parole, se no una parola);
 - *assign to / assegna a* + nome → `@nome`; *hashtag / etichetta* + parola → `#parola`.
 
-**Search**: ricerca testuale su task e note (tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
+**Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
 Swipe a sinistra o il tasto indietro per tornare.
 
