@@ -4,6 +4,11 @@ Things agreed on but not built yet. Newest requests first.
 
 ## Next up
 
+- **Pallino as the database for AI.** Use the app as the database an AI works with: its tasks, notes, lists,
+  spaces and people are the data the AI reads and writes. (Requested 2026-10-28; not planned yet.)
+- **Ideas, with a status, voted by teams.** A repository of ideas, each with its status, that the team of a
+  space votes on once spaces are shared; optionally they can also be voted on, or proposed, from outside, in a
+  collection. (Requested 2026-10-28; not planned yet.)
 - **Your own pallino.** Let each user pick the colour of the dot and of the beige around it, for the logo
   and the app icon. In the app it is just `Brand`; the launcher icon can't be recoloured at run time, so it
   needs a few ready-made icons switched with `activity-alias` entries.
