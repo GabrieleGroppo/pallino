@@ -62,6 +62,18 @@ class TaskFiltersTest {
     }
 
     @Test
+    fun aDeadlineIsForTodayAndTheWeekToo() {
+        // a deadline doesn't give the task a day: it stays in the Inbox, and it's due today or in four days
+        val bill = Task(7, 0, "Pay the bill", deadline = 0)
+        val rent = Task(8, 0, "Pay the rent", deadline = 4)
+        fun matching(d: DayFilter) = listOf(bill, rent).filter(all.copy(day = d)::matches).map { it.id }
+        assertEquals(listOf(7), matching(DayFilter.Today))
+        assertEquals(listOf(7, 8), matching(DayFilter.Week))
+        assertEquals(listOf(7, 8), matching(DayFilter.NoDate))
+        assertEquals(emptyList<Int>(), matching(DayFilter.Overdue))
+    }
+
+    @Test
     fun filtersAddUp() {
         assertEquals(listOf(2, 3, 6), ids(TaskFilters(project = NO_PROJECT, who = "", hideDone = true)))
         assertEquals(listOf(2), ids(TaskFilters(project = NO_PROJECT, day = DayFilter.Overdue)))

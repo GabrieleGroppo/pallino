@@ -14,8 +14,9 @@ enum class DayFilter(val label: String) {
     Any("Any"),
     /** Open, with its day or its deadline gone. */
     Overdue("Overdue"),
+    /** With its day or its deadline today. */
     Today("Today"),
-    /** From today to six days from now. */
+    /** With its day or its deadline from today to six days from now. */
     Week("Next 7 days"),
     Deadline("With a deadline"),
     /** In the Inbox. */
@@ -24,8 +25,8 @@ enum class DayFilter(val label: String) {
     fun matches(t: Task): Boolean = when (this) {
         Any -> true
         Overdue -> !t.done && ((t.day ?: 0) < 0 || (t.deadline ?: 0) < 0)
-        Today -> t.day == 0
-        Week -> t.day != null && t.day in 0..6
+        Today -> t.day == 0 || t.deadline == 0
+        Week -> listOfNotNull(t.day, t.deadline).any { it in 0..6 }
         Deadline -> t.deadline != null
         NoDate -> t.day == null
     }

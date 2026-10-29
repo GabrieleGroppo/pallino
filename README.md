@@ -304,7 +304,7 @@ data resta senza data, anche con una scadenza: non diventa "oggi"; solo un orari
 nella Inbox le task con la scadenza più vicina stanno in cima), filtro per spazio, task spuntabili,
 foglio **Filtri**, che si sommano tra loro:
 - *Priority*: Any, !!!, !!, !, *No priority*;
-- *When*: Any, *Overdue* (aperte, con il giorno o la scadenza passati), *Today*, *Next 7 days*, *With a deadline*, *No date*;
+- *When*: Any, *Overdue* (aperte, con il giorno o la scadenza passati), *Today* e *Next 7 days* (con il giorno o la scadenza), *With a deadline*, *No date* (nella Inbox, anche con una scadenza);
 - *Project*: Any, *No project* (anche su tutti gli spazi) e, scelto uno spazio, i suoi progetti (gli stessi dei chip in alto);
 - *Assigned to*: Anyone, Me, *Nobody* e, scelto uno spazio, le sue persone;
 - *Hide completed*: **acceso di default**, le task completate non si vedono finché non lo si spegne.

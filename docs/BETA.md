@@ -148,6 +148,8 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   vibrazione e azione; tornando indietro prima di lasciare non succede niente.
 - [ ] Tasks → Filtri: *No project* su *All* e su uno spazio (anche il chip in alto); *Overdue*, *Today*, *Next 7 days*,
   *No date*; *Nobody*; *No priority*; cambiare spazio tiene *No project*; *Reset*; su uno schermo piccolo il foglio scorre.
+- [ ] Tasks → Filtri → *When*: `Pagare la bolletta entro oggi` (solo la scadenza) compare con *Today*, *Next 7 days* e
+  *No date*; con la scadenza fra 4 giorni, solo con *Next 7 days* e *No date*.
 - [ ] Tasks dopo l'aggiornamento: le completate sono nascoste; spuntarne una → sparisce, *Undo* sul toast la riporta.
   Scegliere uno spazio e un filtro, chiudere l'app (anche dalle recenti) e riaprirla → Tasks è come lo si era lasciato;
   spegnere *Hide completed* → le completate restano visibili anche dopo un riavvio.
