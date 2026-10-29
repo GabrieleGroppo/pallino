@@ -69,6 +69,7 @@ menu vanno provati sul dispositivo.
 | B1 | Si possono dare a due spazi lo stesso nome (anche con maiuscole diverse). | Pagina dello spazio (nome), *New space* nel Profilo | **Risolto.** Un nome già usato (confronto senza maiuscole e spazi ai lati) viene rifiutato: la pagina dello spazio lo dice mentre si scrive e, a fine modifica, torna al nome salvato con un avviso. Il nome si salva a fine modifica, non a ogni lettera (prima, scrivendo "Personal" restava salvato "Persona"). *New space* prende un nome libero ("New space 2"); spazi con lo stesso nome già nel database o in un backup vengono numerati all'apertura. |
 | B2 | Con l'app aperta oltre la mezzanotte, il primo salvataggio spostava tutte le date un giorno avanti. | Ovunque si salvi una task | **Risolto.** Le date in memoria sono "giorni da oggi" contati dal giorno del caricamento, ma il database le riconverte con la data del salvataggio. Ora lo store sposta i giorni quando la data cambia (`AppStore.keepDates`), prima di salvare e quando l'app torna sullo schermo. Era necessario per le notifiche, che tengono vivo il processo e salvano anche il giorno dopo. |
 | B3 | Importare un backup (anche la demo o un file da un'altra app) cancellava tutte le task e le note del telefono. | Profilo → *Import*, benvenuto | **Risolto.** Un backup importato si aggiunge (`AppStore.importBackup`): spazi e progetti si uniscono per nome, task e note già uguali non si duplicano, le preferenze restano (dal benvenuto arrivano con il backup). Solo il ripristino di un *Automatic backup* sostituisce ancora tutto, perché torna a quel giorno. |
+| B4 | La build 48 (orario delle scadenze) si chiudeva all'avvio su un telefono che aveva avuto una build tra la 45 e la 47 (archivio delle note). | Avvio | **Risolto** (database v13). I due branch avevano chiamato v12 due cambi diversi: il telefono era già a v12, la colonna `deadline_time` non veniva aggiunta e leggere le task falliva. La v13 aggiunge tutte e due le colonne, qualunque v12 ci fosse, e una tabella riscritta tiene le colonne che la build non conosce (una nota archiviata resta archiviata per le build che hanno l'archivio). |
 
 ## Giro di controllo (0.13)
 
@@ -144,4 +145,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   Nell'editor *Deadline time* compare solo con una scadenza (*Any time*, tre orari, *Pick a time…*); *None* la toglie
   con la sua ora. Lo swipe *Deadline* cambia il giorno e tiene l'ora. Aggiornamento dalla build precedente: le scadenze
   restano, senza ora.
+- [ ] Database v13: sopra una build tra la 45 e la 47 (con una nota archiviata) la build si apre con task e note; tornando
+  a una di quelle build la nota è ancora archiviata. Sopra la 48 o la 49 si apre lo stesso, con le scadenze e i loro orari.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

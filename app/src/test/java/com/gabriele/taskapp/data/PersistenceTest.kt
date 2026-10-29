@@ -176,6 +176,42 @@ class PersistenceTest {
         assertTrue(Spaces[0].people.isEmpty())
         // and v12: deadlines had no time
         assertTrue(s.tasks.all { it.deadlineTime.isEmpty() })
+        // and v13: no note in the archive
+        assertEquals(listOf(0), archived().values.toList())
+    }
+
+    @Test
+    fun aDatabaseFromTheArchiveBuildsOpensAndKeepsItsArchive() {
+        // builds 45 to 47 left a v12 with the archive of notes and no deadline's time: build 48 crashed opening it
+        val a = AppStore(db())
+        val t = a.addTask(Task(0, 0, "Hand in the report", deadline = 2))
+        val old = a.addNote(Note("", 0, "Old plan", "Done with it"))
+        db().writableDatabase.use { db ->
+            db.execSQL("ALTER TABLE tasks DROP COLUMN deadline_time")
+            db.execSQL("UPDATE notes SET archived = 1 WHERE id = ?", arrayOf(old.id))
+            db.version = 12
+        }
+        val b = AppStore(db())
+        assertEquals(2, b.task(t.id)!!.deadline)
+        assertEquals("", b.task(t.id)!!.deadlineTime)
+        val new = b.addNote(Note("", 0, "New plan", "Start here")) // saving rewrites the notes
+        assertEquals(mapOf(old.id to 1, new.id to 0), archived())
+    }
+
+    @Test
+    fun aDatabaseFromTheDeadlineBuildsGetsTheArchive() {
+        // builds 48 and 49 left a v12 without the archive: v13 has it, so the builds with the archive open it too
+        AppStore(db()).addNote(Note("", 0, "Plan", "Text"))
+        db().writableDatabase.use { db ->
+            db.execSQL("ALTER TABLE notes DROP COLUMN archived")
+            db.version = 12
+        }
+        assertEquals("Plan", AppStore(db()).notes.single().title)
+        assertEquals(listOf(0), archived().values.toList())
+    }
+
+    private fun archived(): Map<String, Int> = db().readableDatabase.rawQuery("SELECT id, archived FROM notes", null).use { c ->
+        buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) }
     }
 
     @Test

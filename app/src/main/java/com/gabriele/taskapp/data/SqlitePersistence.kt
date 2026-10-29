@@ -2,6 +2,7 @@ package com.gabriele.taskapp.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
@@ -14,7 +15,7 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 12), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 13), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         createTasks(db, "tasks")
@@ -23,6 +24,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         createNotes(db, "notes")
         db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
         addNoteType(db)
+        addNoteArchived(db)
         db.execSQL("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
         createSpacesAndProjects(db)
         addColumn(db, "spaces", "people", "TEXT NOT NULL DEFAULT ''")
@@ -127,6 +129,12 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         if (oldVersion < 10) addNoteType(db)
         if (oldVersion < 11) peopleByName(db)
         if (oldVersion < 12) addDeadlineTime(db)
+        if (oldVersion < 13) {
+            // Two branches each called their change v12: this one the deadline's time, the other the archive of notes.
+            // A phone that had the other one is at v12 without the deadline's time: v13 has both, whichever v12 it was.
+            addDeadlineTime(db)
+            addNoteArchived(db)
+        }
     }
 
     /**
@@ -148,15 +156,22 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
     /** v12: a deadline can have a time ("5:00 PM", like a task's); empty, as for every deadline before, is any time that day. */
     private fun addDeadlineTime(db: SQLiteDatabase) = addColumn(db, "tasks", "deadline_time", "TEXT NOT NULL DEFAULT ''")
 
+    /**
+     * v13: the archive of notes, from the builds of the other v12 (45 to 47). This build doesn't read it yet, and
+     * [rewrite] keeps it: an archived note stays archived for the builds that have the archive.
+     */
+    private fun addNoteArchived(db: SQLiteDatabase) = addColumn(db, "notes", "archived", "INTEGER NOT NULL DEFAULT 0")
+
     /** Notes know whether they are text or a list ("note", "list"). */
     private fun addNoteType(db: SQLiteDatabase) = addColumn(db, "notes", "type", "TEXT NOT NULL DEFAULT 'note'")
 
     /** ALTER TABLE … ADD COLUMN, unless the column is there already (a database that went down and up again). */
     private fun addColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
-        val has = db.rawQuery("PRAGMA table_info($table)", null).use { c ->
-            generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.any { it == column }
-        }
-        if (!has) db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
+        if (column !in columns(db, table)) db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
+    }
+
+    private fun columns(db: SQLiteDatabase, table: String): List<String> = db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+        generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.toList()
     }
 
     override fun loadTrash(): List<Trashed> =
@@ -340,9 +355,40 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
 
     private fun rewrite(table: String, flag: String, rows: List<ContentValues>) {
         writableDatabase.transaction {
+            val kept = othersColumns(this, table, rows)
             delete(table, null, null)
-            rows.forEach { insertOrThrow(table, null, it) }
+            rows.forEach { row ->
+                kept[row.getAsString("id")]?.let(row::putAll)
+                insertOrThrow(table, null, row)
+            }
             putSetting(this, "saved_$flag", "1")
+        }
+    }
+
+    /**
+     * The columns of [table] that this build doesn't write (another build's, from a branch: the archive of notes), by
+     * row id, so that a rewrite keeps them and going from one build to another and back loses nothing.
+     */
+    private fun othersColumns(db: SQLiteDatabase, table: String, rows: List<ContentValues>): Map<String, ContentValues> {
+        val written = rows.firstOrNull()?.keySet() ?: return emptyMap()
+        val others = columns(db, table) - written
+        if ("id" !in written || others.isEmpty()) return emptyMap()
+        return db.rawQuery("SELECT id, ${others.joinToString()} FROM $table", null).use { c ->
+            buildMap {
+                while (c.moveToNext()) {
+                    put(c.getString(0), ContentValues().apply {
+                        others.forEachIndexed { i, column ->
+                            when (c.getType(i + 1)) {
+                                Cursor.FIELD_TYPE_NULL -> putNull(column)
+                                Cursor.FIELD_TYPE_INTEGER -> put(column, c.getLong(i + 1))
+                                Cursor.FIELD_TYPE_FLOAT -> put(column, c.getDouble(i + 1))
+                                Cursor.FIELD_TYPE_BLOB -> put(column, c.getBlob(i + 1))
+                                else -> put(column, c.getString(i + 1))
+                            }
+                        }
+                    })
+                }
+            }
         }
     }
 
