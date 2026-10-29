@@ -142,11 +142,18 @@ class ReminderTest {
                 Task(3, 0, "Pay the bill", day = -1),
                 Task(4, 0, "Renew passport", day = 3, deadline = 1),
                 Task(5, 0, "Done already", day = 0, done = true),
+                Task(6, 0, "Hand in the form", day = 3, deadline = 1, deadlineTime = "12:00 PM"),
             ),
         )
         assertEquals("Today: 2 tasks", s.title)
-        assertEquals("1 overdue · 1 deadline", s.text)
-        assertEquals(listOf("5:30 PM · Call the dentist", "Buy bread", "Deadline tomorrow · Renew passport", "Overdue · Pay the bill"), s.lines)
+        assertEquals("1 overdue · 2 deadlines", s.text)
+        assertEquals(
+            listOf(
+                "5:30 PM · Call the dentist", "Buy bread", "Deadline tomorrow 12:00 PM · Hand in the form",
+                "Deadline tomorrow · Renew passport", "Overdue · Pay the bill",
+            ),
+            s.lines,
+        )
         // with the summary on, today's and tomorrow's are among the alarms
         val list = alarms(emptyList(), today, lead = 0, morningAt = LocalTime.of(8, 30), eveningAt = LocalTime.of(21, 0))
         assertEquals(
@@ -168,11 +175,18 @@ class ReminderTest {
                 Task(3, 0, "Pay the bill", day = -2),
                 Task(4, 0, "Renew passport", day = 3, deadline = 1),
                 Task(5, 0, "Done today", day = 0, done = true),
+                Task(6, 0, "Pay the rent", day = 3, deadline = 1, deadlineTime = "6:00 PM"),
             ),
         )
         assertEquals("Still open today: 1 task", s.title)
-        assertEquals("1 task tomorrow · 1 overdue · 1 deadline tomorrow", s.text)
-        assertEquals(listOf("Today · Water the plants", "Tomorrow 9:00 AM · Dentist", "Deadline tomorrow · Renew passport", "Overdue · Pay the bill"), s.lines)
+        assertEquals("1 task tomorrow · 1 overdue · 2 deadlines tomorrow", s.text)
+        assertEquals(
+            listOf(
+                "Today · Water the plants", "Tomorrow 9:00 AM · Dentist", "Deadline tomorrow 6:00 PM · Pay the rent",
+                "Deadline tomorrow · Renew passport", "Overdue · Pay the bill",
+            ),
+            s.lines,
+        )
         assertEquals("Tomorrow: 1 task", eveningSummary(listOf(Task(2, 0, "Dentist", day = 1))).title)
     }
 }

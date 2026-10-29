@@ -12,6 +12,9 @@ import java.time.LocalDateTime
  * Natural-language pick-up for the task field, in English or Italian:
  * "Call the notary tomorrow at 5pm by friday !!! #docs @luca &paperwork at the office",
  * "Chiamare il notaio domani alle 17 entro venerdì !!! #docs".
+ * The deadline is by when, not when the task is done: it never gives the task its day or time. A time right after
+ * it is the deadline's ("by fri 5pm", "entro venerdì alle 12"); a time alone is a deadline on the task's day, or
+ * today ("tomorrow by 5pm", "entro le 17").
  * Priority is one to three exclamation marks on their own (!!! urgent, !! high, ! medium); &word is the
  * project, matched against the space's projects by [projectKey]; ";" starts a reminder (";tomorrow morning",
  * ";30m"), whose day and time are the reminder's, not the task's.
@@ -21,7 +24,18 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
 
     private val reminderMatches = Regex(REMINDER_RE).findAll(low).toList()
     private val lowNoReminders = reminderMatches.fold(low) { acc, m -> acc.replaceRange(m.range, " ".repeat(m.value.length)) }
-    private val deadlineMatch = Regex("$WB(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+($DW|\\d{1,2}/\\d{1,2})$WE").find(lowNoReminders)
+    // groups: 1 the day, 2-5 a time after it, 6-9 a time alone (each: English, then the Italian hour, minutes, part of the day)
+    private val deadlineMatch = Regex(
+        "$WB(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+(?:($DW|\\d{1,2}/\\d{1,2})(?:\\s+(?:$DEADLINE_TIME))?|$DEADLINE_TIME)$WE",
+    ).find(lowNoReminders)
+    private val deadlineTime: String? = deadlineMatch?.groupValues?.let { g ->
+        val t = if (g[1].isNotEmpty()) g.subList(2, 6) else g.subList(6, 10)
+        when {
+            t[0].isNotEmpty() -> t[0]
+            t[1].isNotEmpty() -> italianTime(t[1].toInt(), t[2].toIntOrNull(), t[3].ifEmpty { null })
+            else -> null
+        }
+    }
     private val lowNoDeadline = deadlineMatch?.let { lowNoReminders.replaceRange(it.range, " ".repeat(it.value.length)) } ?: lowNoReminders
     private val dateMatch = Regex("$WB($DW|\\d{1,2}/\\d{1,2})$WE").find(lowNoDeadline)
     private val enTime = Regex("\\b(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2})\\b").find(lowNoDeadline)
@@ -65,8 +79,13 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
     val who: String? = whoMatch?.groupValues?.get(1)
     val whoVal: String = who?.let { "@" + it.cap() } ?: ""
 
-    val deadlineWord: String? = deadlineMatch?.groupValues?.get(1)
-    val deadlineVal: String = deadlineWord?.cap() ?: ""
+    val deadlineSet = deadlineMatch != null
+    /** The deadline's day as written, or null: no deadline, or one with a time alone. */
+    val deadlineWord: String? = deadlineMatch?.groupValues?.get(1)?.ifEmpty { null }
+    /** A time alone is on the task's day ("tomorrow by 5pm"), or today. */
+    private val deadlineDayWord: String? = deadlineWord ?: dateWord.takeIf { deadlineSet }
+    val deadlineVal: String = if (deadlineSet) listOfNotNull(deadlineDayWord?.cap() ?: "Today", deadlineTime).joinToString(" · ") else ""
+    private val deadlineDay: Int? = if (deadlineSet) deadlineDayWord?.let(::dayOffset) ?: 0 else null
 
     /** Reminders written with ";", in the order they were typed. */
     val reminders: List<Reminder> = reminderMatches.mapNotNull { parseReminder(it.groupValues[1], now) }
@@ -78,7 +97,7 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
     /** Feedback chips shown under the field, in the design's order. */
     val chips: List<String> = buildList {
         if (dateSet) add(dateVal)
-        if (deadlineWord != null) add("Deadline $deadlineVal")
+        if (deadlineSet) add("Deadline $deadlineVal")
         if (prio != null) add(prioVal)
         if (projectToken != null) add("&$projectToken")
         if (tags.isNotEmpty()) add(tagVal)
@@ -128,10 +147,11 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
         id = 0,
         space = space,
         title = cleanTitle.ifBlank { "Untitled task" },
-        // with only a deadline, the task shows up on its deadline day; a time alone means today; nothing: no date
-        day = dateWord?.let(::dayOffset) ?: deadlineWord?.let(::dayOffset) ?: time?.let { 0 },
+        // a time alone means today; nothing (a deadline alone too): no date
+        day = dateWord?.let(::dayOffset) ?: time?.let { 0 },
         time = time?.let(::formatTime) ?: "",
-        deadline = deadlineWord?.let(::dayOffset),
+        deadline = deadlineDay,
+        deadlineTime = deadlineTime?.let(::formatTime) ?: "",
         prio = prio ?: 4,
         tags = tags,
         // "@me" (or "@io") is you; another name stays as written, and the store finds the person (resolvePerson)
@@ -153,6 +173,13 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
         const val WB = "(?<![\\p{L}\\p{N}])"
         const val WE = "(?![\\p{L}\\p{N}])"
         const val IT_PART = "mattina|pomeriggio|sera|notte"
+
+        /**
+         * A deadline's time: "5pm", "at 17:30", or in Italian "alle 17", "le 17.30", "ore 5 di pomeriggio" (an hour
+         * that exists, so "alle 25" isn't one). Four groups: the English time, the Italian hour, minutes and part.
+         */
+        const val DEADLINE_TIME = "(?:at\\s+)?(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2})" +
+            "|(?:alle|le|ore)(?:\\s+ore)?\\s+([01]?\\d|2[0-3])(?:[:.]([0-5]\\d))?(?:\\s+(?:di|del|della)\\s+($IT_PART))?"
         val PRIO_NAMES = mapOf(1 to "Urgent", 2 to "High", 3 to "Medium", 4 to "None")
 
         /** "&project": not inside a word ("R&D"), and not an HTML entity ("&amp;") from pasted or imported text. */

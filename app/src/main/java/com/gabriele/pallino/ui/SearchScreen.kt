@@ -85,7 +85,7 @@ private class SearchResult(query: String, typeChoice: String, spaceChoice: Int, 
         if (Regex("\\bnotes?\\b").containsMatchIn(q)) qType = "notes"
         if (Regex("\\btasks?\\b|\\bto-?dos?\\b").containsMatchIn(q)) qType = "tasks"
         if (Regex("\\b(due|this week|upcoming|deadlines?)\\b").containsMatchIn(q)) {
-            pred = { t -> t.day?.let { it <= 7 } == true }; what = "tasks due this week"; qType = "tasks"
+            pred = { t -> listOfNotNull(t.day, t.deadline).any { it <= 7 } }; what = "tasks due this week"; qType = "tasks"
         }
         if (Regex("assigned to me|\\bmine\\b|\\bmy tasks\\b").containsMatchIn(q)) {
             pred = { it.who == ME }; what = "tasks assigned to you"; qType = "tasks"

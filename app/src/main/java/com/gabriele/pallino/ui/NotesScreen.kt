@@ -72,7 +72,7 @@ import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.whenLabel
 import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.data.dateLabel
+import com.gabriele.pallino.data.deadlineLabel
 import com.gabriele.pallino.data.dayLabel
 import com.gabriele.pallino.logic.extractTasks
 import com.gabriele.pallino.logic.Proposed
@@ -804,7 +804,7 @@ private fun ExtractSheet(note: Note, candidates: List<Proposed>, onDismiss: () -
                             Text(t.title, color = if (on) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             val meta = listOfNotNull(
                                 whenLabel(t),
-                                t.deadline?.let { "by " + dateLabel(it) },
+                                deadlineLabel(t)?.let { "by $it" },
                                 if (t.prio < 4) prioMarks(t.prio) else null,
                             )
                             if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)

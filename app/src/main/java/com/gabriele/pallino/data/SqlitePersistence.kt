@@ -2,6 +2,7 @@ package com.gabriele.pallino.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
@@ -14,11 +15,12 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 12), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 13), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         createTasks(db, "tasks")
         db.execSQL("ALTER TABLE tasks ADD COLUMN reminders TEXT NOT NULL DEFAULT ''")
+        addDeadlineTime(db)
         createNotes(db, "notes")
         db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
         addNoteType(db)
@@ -126,7 +128,12 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         if (oldVersion < 9) createTrash(db)
         if (oldVersion < 10) addNoteType(db)
         if (oldVersion < 11) peopleByName(db)
-        if (oldVersion < 12) addNoteArchived(db)
+        // v12 was two changes on two branches, the deadline's time and the archive of notes: a phone that had one of them
+        // is at v12 without the other. v13 has both, whichever v12 it was.
+        if (oldVersion < 13) {
+            addDeadlineTime(db)
+            addNoteArchived(db)
+        }
     }
 
     /**
@@ -141,22 +148,27 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
 
     /**
      * A database from a newer build (a test build from a branch, then a release over it) opens as it is: its
-     * changes only add columns, which this build doesn't read. Migrations stay safe to run twice ([addColumn]).
+     * changes only add columns, which this build doesn't read and [rewrite] keeps. Migrations stay safe to run twice
+     * ([addColumn]).
      */
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    /** v12 (on its branch, v13 for all): a deadline can have a time ("5:00 PM", like a task's); empty, as for every deadline before, is any time that day. */
+    private fun addDeadlineTime(db: SQLiteDatabase) = addColumn(db, "tasks", "deadline_time", "TEXT NOT NULL DEFAULT ''")
 
     /** Notes know whether they are text or a list ("note", "list"). */
     private fun addNoteType(db: SQLiteDatabase) = addColumn(db, "notes", "type", "TEXT NOT NULL DEFAULT 'note'")
 
-    /** v12: notes can be in the archive. */
+    /** v12 (on its branch, v13 for all): notes can be in the archive. */
     private fun addNoteArchived(db: SQLiteDatabase) = addColumn(db, "notes", "archived", "INTEGER NOT NULL DEFAULT 0")
 
     /** ALTER TABLE … ADD COLUMN, unless the column is there already (a database that went down and up again). */
     private fun addColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
-        val has = db.rawQuery("PRAGMA table_info($table)", null).use { c ->
-            generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.any { it == column }
-        }
-        if (!has) db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
+        if (column !in columns(db, table)) db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
+    }
+
+    private fun columns(db: SQLiteDatabase, table: String): List<String> = db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+        generateSequence { if (c.moveToNext()) c.getString(c.getColumnIndexOrThrow("name")) else null }.toList()
     }
 
     override fun loadTrash(): List<Trashed> =
@@ -194,6 +206,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             day = if (c.isNull(dueCol)) null else (c.getLong(dueCol) - today).toInt(),
                             time = c.getString(c.getColumnIndexOrThrow("time")),
                             deadline = if (c.isNull(deadlineCol)) null else (c.getLong(deadlineCol) - today).toInt(),
+                            deadlineTime = c.getString(c.getColumnIndexOrThrow("deadline_time")),
                             prio = c.getInt(c.getColumnIndexOrThrow("prio")),
                             tags = c.getString(c.getColumnIndexOrThrow("tags")).split(',').filter { it.isNotBlank() },
                             who = c.getString(c.getColumnIndexOrThrow("who")),
@@ -308,6 +321,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 if (t.day != null) put("due", today + t.day) else putNull("due")
                 put("time", t.time)
                 if (t.deadline != null) put("deadline", today + t.deadline) else putNull("deadline")
+                put("deadline_time", t.deadlineTime)
                 put("prio", t.prio)
                 put("tags", t.tags.joinToString(","))
                 put("who", t.who)
@@ -340,9 +354,40 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
 
     private fun rewrite(table: String, flag: String, rows: List<ContentValues>) {
         writableDatabase.transaction {
+            val kept = othersColumns(this, table, rows)
             delete(table, null, null)
-            rows.forEach { insertOrThrow(table, null, it) }
+            rows.forEach { row ->
+                kept[row.getAsString("id")]?.let(row::putAll)
+                insertOrThrow(table, null, row)
+            }
             putSetting(this, "saved_$flag", "1")
+        }
+    }
+
+    /**
+     * The columns of [table] that this build doesn't write (another build's, from a branch), by
+     * row id, so that a rewrite keeps them and going from one build to another and back loses nothing.
+     */
+    private fun othersColumns(db: SQLiteDatabase, table: String, rows: List<ContentValues>): Map<String, ContentValues> {
+        val written = rows.firstOrNull()?.keySet() ?: return emptyMap()
+        val others = columns(db, table) - written
+        if ("id" !in written || others.isEmpty()) return emptyMap()
+        return db.rawQuery("SELECT id, ${others.joinToString()} FROM $table", null).use { c ->
+            buildMap {
+                while (c.moveToNext()) {
+                    put(c.getString(0), ContentValues().apply {
+                        others.forEachIndexed { i, column ->
+                            when (c.getType(i + 1)) {
+                                Cursor.FIELD_TYPE_NULL -> putNull(column)
+                                Cursor.FIELD_TYPE_INTEGER -> put(column, c.getLong(i + 1))
+                                Cursor.FIELD_TYPE_FLOAT -> put(column, c.getDouble(i + 1))
+                                Cursor.FIELD_TYPE_BLOB -> put(column, c.getBlob(i + 1))
+                                else -> put(column, c.getString(i + 1))
+                            }
+                        }
+                    })
+                }
+            }
         }
     }
 

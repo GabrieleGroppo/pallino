@@ -35,6 +35,30 @@ class ItalianTest {
     }
 
     @Test
+    fun deadlinesWithATime() {
+        val p = TaskParse("Consegnare la relazione entro venerdì alle 12", now = now)
+        assertEquals("venerdì", p.deadlineWord)
+        assertEquals("Consegnare la relazione", p.toTask(0).title)
+        assertEquals(dayOffset("fri"), p.toTask(0).deadline)
+        assertEquals("12:00 PM", p.toTask(0).deadlineTime)
+        assertNull(p.toTask(0).day) // by when, not when
+        assertEquals("", p.toTask(0).time)
+        // a time alone: today, or the task's day; an hour from 1 to 6 is in the afternoon, as for a task
+        val q = TaskParse("Pagare la bolletta entro le 17", now = now).toTask(0)
+        assertEquals(0, q.deadline)
+        assertEquals("5:00 PM", q.deadlineTime)
+        assertEquals("Pagare la bolletta", q.title)
+        val r = TaskParse("Mandare il modulo domani entro le 5 di pomeriggio", now = now).toTask(0)
+        assertEquals(1, r.deadline)
+        assertEquals("5:00 PM", r.deadlineTime)
+        assertEquals("Mandare il modulo", r.title)
+        assertEquals("6:30 PM", TaskParse("Iscriversi all'esame scadenza lunedì ore 18:30", now = now).toTask(0).deadlineTime)
+        // an hour that doesn't exist isn't the deadline's
+        assertEquals("", TaskParse("Consegnare entro venerdì alle 25", now = now).toTask(0).deadlineTime)
+        assertEquals("", TaskParse("Chiamare il notaio domani alle 17.30 entro venerdì !!! #docs", now = now).toTask(0).deadlineTime)
+    }
+
+    @Test
     fun anHourAloneIsInTheAfternoonUnlessSaidOtherwise() {
         assertEquals("5:00 PM", TaskParse("Dentista alle 5").toTask(0).time)
         assertEquals("5:00 AM", TaskParse("Treno alle 5 di mattina").toTask(0).time)

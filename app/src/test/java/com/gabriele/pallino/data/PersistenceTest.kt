@@ -38,7 +38,7 @@ class PersistenceTest {
     @Test
     fun changesSurviveARestart() {
         val a = demoStore(db())
-        a.addTask(Task(0, 2, "Buy flowers", day = 1, time = "6:00 PM", deadline = 3, prio = 2, tags = listOf("a", "b"), who = "Luca", location = "Market"))
+        a.addTask(Task(0, 2, "Buy flowers", day = 1, time = "6:00 PM", deadline = 3, deadlineTime = "11:59 PM", prio = 2, tags = listOf("a", "b"), who = "Luca", location = "Market"))
         a.addTask(Task(0, 1, "Someday: learn the guitar"))
         a.toggleTask(1)
         val groceries = a.addNote(Note("", 1, "Groceries", "- [ ] milk\n- ==eggs== #shopping", pinned = true))
@@ -57,6 +57,7 @@ class PersistenceTest {
         val t = b.tasks.first { it.title == "Buy flowers" }
         assertEquals(1, t.day)
         assertEquals(3, t.deadline)
+        assertEquals("11:59 PM", t.deadlineTime)
         assertEquals(listOf("a", "b"), t.tags)
         assertNull(b.tasks.first { it.title.startsWith("Someday") }.day) // no date stays no date
         assertTrue(b.tasks.first { it.id == 1 }.done)
@@ -176,8 +177,56 @@ class PersistenceTest {
         assertEquals(ME, s.task(12)!!.who)
         assertEquals(listOf(Person("Luca")), Spaces[2].people)
         assertTrue(Spaces[0].people.isEmpty())
-        // and v12: nothing in the archive
+        // and v12 (v13): deadlines had no time, nothing in the archive
+        assertTrue(s.tasks.all { it.deadlineTime.isEmpty() })
         assertFalse(note.archived)
+    }
+
+    @Test
+    fun aDatabaseFromTheArchiveBuildsOpensAndKeepsItsArchive() {
+        // builds 45 to 47 left a v12 with the archive of notes and no deadline's time: build 48 crashed opening it
+        val a = AppStore(db())
+        val t = a.addTask(Task(0, 0, "Hand in the report", deadline = 2))
+        val old = a.addNote(Note("", 0, "Old plan", "Done with it"))
+        db().writableDatabase.use { db ->
+            db.execSQL("ALTER TABLE tasks DROP COLUMN deadline_time")
+            db.execSQL("UPDATE notes SET archived = 1 WHERE id = ?", arrayOf(old.id))
+            db.version = 12
+        }
+        val b = AppStore(db())
+        assertEquals(2, b.task(t.id)!!.deadline)
+        assertEquals("", b.task(t.id)!!.deadlineTime)
+        assertTrue(b.note(old.id)!!.archived)
+    }
+
+    @Test
+    fun aDatabaseFromTheDeadlineBuildsGetsTheArchive() {
+        // builds 48 and 49 left a v12 without the archive: v13 has it, so the builds with the archive open it too
+        AppStore(db()).addNote(Note("", 0, "Plan", "Text"))
+        db().writableDatabase.use { db ->
+            db.execSQL("ALTER TABLE notes DROP COLUMN archived")
+            db.version = 12
+        }
+        val note = AppStore(db()).notes.single()
+        assertEquals("Plan", note.title)
+        assertFalse(note.archived)
+    }
+
+    @Test
+    fun aColumnOfAnotherBuildSurvivesASave() {
+        // a test build from a branch added a column this build doesn't know, then this build went over it
+        val a = AppStore(db())
+        val n = a.addNote(Note("", 0, "Plan", "Text"))
+        db().writableDatabase.use { db ->
+            db.execSQL("ALTER TABLE notes ADD COLUMN votes INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE notes SET votes = 3 WHERE id = ?", arrayOf(n.id))
+        }
+        val b = AppStore(db())
+        val new = b.addNote(Note("", 0, "Other plan", "More")) // saving rewrites the notes
+        val votes = db().readableDatabase.rawQuery("SELECT id, votes FROM notes", null).use { c ->
+            buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1)) }
+        }
+        assertEquals(mapOf(n.id to 3, new.id to 0), votes)
     }
 
     @Test

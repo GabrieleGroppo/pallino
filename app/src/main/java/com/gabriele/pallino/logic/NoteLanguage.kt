@@ -61,7 +61,7 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
                     ?: numberedRe.matchEntire(line)?.groupValues?.get(2)
                     ?: line
                 val p = TaskParse(content, places)
-                if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineWord != null) content else null
+                if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineSet) content else null
             }
         }
         val task = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places).toTask(note.space).copy(noteId = note.id) }

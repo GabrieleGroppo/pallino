@@ -134,7 +134,7 @@ import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.whenLabel
-import com.gabriele.pallino.data.dateLabel
+import com.gabriele.pallino.data.deadlineLabel
 import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.NoteType
@@ -504,7 +504,7 @@ fun CaptureScreen(
     }
     // ";…" being typed in a task: reminders to pick from
     val typingReminder = if (isNote || typingProject != null) null else activeField?.let { reminderTokenAtCursor(it.text, it.selection.end) }
-    val reminderOptions = typingReminder?.let { reminderSuggestions(it, hasDate = parse.dateSet || parse.deadlineWord != null) }.orEmpty()
+    val reminderOptions = typingReminder?.let { reminderSuggestions(it, hasDate = parse.dateSet) }.orEmpty()
     // what is typed after ";" may be a whole reminder already: say when it goes off
     val typedReminder = typingReminder?.let { reminderTyped(it) }
     fun completeReminder(token: String) {
@@ -1242,7 +1242,7 @@ private fun TaskPreview(task: Task, project: String?, h: Header, modifier: Modif
         }
         val facts = buildList {
             whenLabel(task)?.let { add(AppIcons.Cal to it) }
-            task.deadline?.let { add(AppIcons.Alarm to "Deadline ${dateLabel(it)}") }
+            deadlineLabel(task)?.let { add(AppIcons.Alarm to "Deadline $it") }
             if (task.prio < 4) add(AppIcons.FlagFilled to prioLabel(task.prio))
             project?.let { add(AppIcons.Folder to it) }
             task.tags.forEach { add(AppIcons.Tag to "#$it") }

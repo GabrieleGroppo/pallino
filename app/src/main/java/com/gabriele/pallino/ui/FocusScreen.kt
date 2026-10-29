@@ -64,7 +64,7 @@ import com.gabriele.pallino.data.Appearance
 import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.data.dateLabel
+import com.gabriele.pallino.data.deadlineLabel
 import com.gabriele.pallino.logic.Bucket
 import com.gabriele.pallino.logic.MeetingScripts
 import com.gabriele.pallino.logic.Ranked
@@ -478,7 +478,7 @@ private fun TaskCard(t: Task, r: Ranked, position: Int, total: Int, modifier: Mo
             if (t.desc.isNotEmpty()) Text(t.desc, color = h.fg.copy(alpha = 0.9f), fontSize = 16.sp, lineHeight = 22.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, t.time, h)
-                t.deadline?.let { CardMeta(AppIcons.CalSmall, "Deadline " + dateLabel(it), h) }
+                deadlineLabel(t)?.let { CardMeta(AppIcons.CalSmall, "Deadline $it", h) }
                 if (t.prio < 4) CardMeta(AppIcons.FlagFilled, prioMarks(t.prio), h)
                 t.tags.forEach { Text("#$it", color = h.fg, fontSize = 14.sp) }
             }

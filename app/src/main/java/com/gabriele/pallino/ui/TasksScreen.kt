@@ -69,6 +69,7 @@ import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.dateLabel
+import com.gabriele.pallino.data.deadlineLabel
 import com.gabriele.pallino.data.dayLabel
 import com.gabriele.pallino.logic.DayFilter
 import com.gabriele.pallino.logic.NO_PRIORITY
@@ -112,8 +113,9 @@ fun TasksScreen(
     // subtasks sit indented under their parent; one whose parent is filtered out shows at the top level
     val visibleIds = visible.map { it.id }.toSet()
     val roots = visible.filter { it.parentId == null || it.parentId !in visibleIds }
-    // tasks with no date first, as the Inbox; then by day
+    // tasks with no date first, as the Inbox (the nearest deadline at the top); then by day
     val groups = roots.groupBy { it.day }.toSortedMap(nullsFirst())
+        .mapValues { (day, list) -> if (day == null) list.sortedWith(compareBy(nullsLast()) { it.deadline }) else list }
     var collapsed by remember { mutableStateOf(setOf<Int>()) }
     var confirmComplete by remember { mutableStateOf<Task?>(null) }
     fun tree(t: Task, level: Int, seen: MutableSet<Int> = mutableSetOf()): List<Pair<Task, Int>> {
@@ -367,8 +369,10 @@ fun TasksScreen(
             initial = if (isDay) t.day else (t.deadline ?: t.day),
             onPick = { offset ->
                 val before = store.task(t.id) ?: return@DayPickerDialog
-                store.updateTask(if (isDay) before.copy(day = offset) else before.copy(deadline = offset))
-                toaster.show(if (isDay) "“${t.title}”: " + dayLabel(offset).lowercase() else "Deadline " + dateLabel(offset), "Undo") { store.updateTask(before) }
+                // a new deadline day keeps its time
+                val after = if (isDay) before.copy(day = offset) else before.copy(deadline = offset)
+                store.updateTask(after)
+                toaster.show(if (isDay) "“${t.title}”: " + dayLabel(offset).lowercase() else "Deadline " + deadlineLabel(after), "Undo") { store.updateTask(before) }
             },
             onDismiss = { picking = null },
         )
@@ -499,10 +503,10 @@ private fun TaskRow(
                             Icon(AppIcons.Clock, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
                             Text(t.time, color = Ink.Muted, fontSize = 13.sp)
                         }
-                        t.deadline?.let { d ->
+                        deadlineLabel(t)?.let { d ->
                             Meta {
                                 Icon(AppIcons.CalSmall, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
-                                Text("Deadline ${dateLabel(d)}", color = Ink.Muted, fontSize = 13.sp)
+                                Text("Deadline $d", color = Ink.Muted, fontSize = 13.sp)
                             }
                         }
                         if (t.prio < 4) Meta {

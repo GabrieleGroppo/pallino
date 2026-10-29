@@ -40,7 +40,7 @@ fun demoProjects() = listOf(
 )
 
 fun demoTasks() = listOf(
-    Task(1, 0, "Submit Machine Learning assignment", "Report + notebook, PDF only", 0, "9:00 PM", deadline = 2, prio = 1, tags = listOf("ml"), projectId = PROJECT_EXAMS),
+    Task(1, 0, "Submit Machine Learning assignment", "Report + notebook, PDF only", 0, "9:00 PM", deadline = 2, deadlineTime = "11:59 PM", prio = 1, tags = listOf("ml"), projectId = PROJECT_EXAMS),
     Task(2, 2, "Finalize charity dinner menu", "Confirm vegetarian options with the caterer", 0, "6:00 PM", prio = 1, tags = listOf("dinner"), who = "Luca", noteId = NOTE_DINNER, projectId = PROJECT_DINNER),
     Task(3, 1, "Call the dentist", day = 0, time = "5:30 PM", prio = 3),
     Task(4, 0, "Study for Algorithms midterm", "Chapters 4–7 and past papers", 1, "10:00 AM", deadline = 3, prio = 2, tags = listOf("exam"), noteId = NOTE_ALGO, projectId = PROJECT_EXAMS),

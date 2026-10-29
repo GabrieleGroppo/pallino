@@ -71,6 +71,7 @@ menu vanno provati sul dispositivo.
 | B3 | Importare un backup (anche la demo o un file da un'altra app) cancellava tutte le task e le note del telefono. | Profilo → *Import*, benvenuto | **Risolto.** Un backup importato si aggiunge (`AppStore.importBackup`): spazi e progetti si uniscono per nome, task e note già uguali non si duplicano, le preferenze restano (dal benvenuto arrivano con il backup). Solo il ripristino di un *Automatic backup* sostituisce ancora tutto, perché torna a quel giorno. |
 | B4 | Si potevano avere due progetti con lo stesso nome nello stesso spazio. | Impostazioni dello spazio (rinomina), eliminazione di uno spazio spostandone il contenuto, cestino | **Risolto.** Il nome è unico nello spazio, confrontato come lo legge `&` (`sameProjectName`): rinominare con un nome già usato è rifiutato (il dialogo lo dice e *Save* è spento), e il campo *New project* lo dice mentre si scrive. `AppStore.addProject` restituisce quello che c'è già. Progetti con lo stesso nome già nel database, in un backup, spostati da uno spazio eliminato o tornati dal cestino diventano uno, con le task e le note di tutti. |
 | B5 | Gli swipe sulle task scattavano senza volerlo. | Tasks | **Risolto.** `SwipeToDismissBox` faceva partire l'azione anche con un colpetto veloce (soglia di velocità molto bassa), e prendeva anche i trascinamenti in diagonale. Ora `SwipeRow` è scritta apposta: la riga si muove solo con un trascinamento ben orizzontale (almeno il doppio in orizzontale che in verticale), conta solo la distanza (40% della larghezza, non la velocità) e una vibrazione dice quando lasciando parte l'azione. |
+| B6 | La build 48 (orario delle scadenze) si chiudeva all'avvio su un telefono che aveva avuto una build tra la 45 e la 47 (archivio delle note). | Avvio | **Risolto** (database v13). I due branch avevano chiamato v12 due cambi diversi: il telefono era già a v12, la colonna `deadline_time` non veniva aggiunta e leggere le task falliva. La v13 aggiunge tutte e due le colonne, qualunque v12 ci fosse, e una tabella riscritta tiene le colonne che la build non conosce (una nota archiviata resta archiviata per le build che hanno l'archivio). |
 
 ## Giro di controllo (0.13)
 
@@ -158,4 +159,14 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Aggiornamento dal package `com.gabriele.taskapp` del codice a `com.gabriele.pallino` (stesso applicationId): l'APK si
   installa sopra il precedente e tiene task, note e preferenze; i promemoria arrivano ancora (si rimettono da soli
   all'aggiornamento). Le notifiche già mostrate prima dell'aggiornamento possono non rispondere a *Done* / *In 1 h*.
+- [ ] Orario delle scadenze (database v12): su Add `Consegnare la relazione entro venerdì alle 12` → chip "Deadline
+  Venerdì · 12:00", anteprima "Deadline Fri …, 12:00 PM" e nessuna data; salvata, sta nella Inbox (in cima se è la
+  scadenza più vicina), la pagina della task e la riga in Tasks mostrano l'ora, e nessuna notifica arriva a quell'ora.
+  In Focus: con la scadenza oggi è in *Do now* ("Deadline today 12:00 PM", "Deadline passed" dopo mezzogiorno), domani
+  in cima a *Up next*.
+  Nell'editor *Deadline time* compare solo con una scadenza (*Any time*, tre orari, *Pick a time…*); *None* la toglie
+  con la sua ora. Lo swipe *Deadline* cambia il giorno e tiene l'ora. Aggiornamento dalla build precedente: le scadenze
+  restano, senza ora.
+- [ ] Database v13: sopra una build tra la 45 e la 47 (con una nota archiviata) l'app si apre con task e note, e la nota è
+  ancora nell'archivio; sopra una tra la 48 e la 50 si apre con le scadenze e i loro orari.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

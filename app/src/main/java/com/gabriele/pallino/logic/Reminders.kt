@@ -171,6 +171,13 @@ fun alarms(tasks: List<Task>, today: LocalDate, lead: Int?, morningAt: LocalTime
     return (reminders + summaries(morningAt, AlarmKind.Morning) + summaries(eveningAt, AlarmKind.Evening)).sortedBy { it.at }
 }
 
+/** Deadlines by day, then by time; one without a time is due by the end of its day. */
+private val byDeadline = compareBy<Task>({ it.deadline }, { timeOf(it.deadlineTime) ?: LocalTime.MAX })
+
+/** "Deadline today 5:00 PM · Renew passport", for a summary (deadlines of today and tomorrow). */
+private fun deadlineLine(t: Task) =
+    "Deadline " + (if (t.deadline == 0) "today" else "tomorrow") + (if (t.deadlineTime.isEmpty()) "" else " ${t.deadlineTime}") + " · " + t.title
+
 /** The morning summary: a title, and a line per thing. */
 data class Summary(val title: String, val text: String, val lines: List<String>)
 
@@ -183,7 +190,7 @@ fun morningSummary(tasks: List<Task>): Summary {
     val open = tasks.filter { !it.done }
     val today = open.filter { it.day == 0 }.sortedBy { timeOf(it.time) ?: LocalTime.MAX }
     val overdue = open.filter { (it.day ?: 0) < 0 }
-    val deadlines = open.filter { it.deadline == 0 || it.deadline == 1 }.sortedBy { it.deadline }
+    val deadlines = open.filter { it.deadline == 0 || it.deadline == 1 }.sortedWith(byDeadline)
     if (today.isEmpty() && overdue.isEmpty() && deadlines.isEmpty()) {
         return Summary("Nothing planned for today", "Nothing overdue, and no deadlines today or tomorrow.", emptyList())
     }
@@ -193,7 +200,7 @@ fun morningSummary(tasks: List<Task>): Summary {
         deadlines.size.takeIf { it > 0 }?.let { "$it " + if (it == 1) "deadline" else "deadlines" },
     ).joinToString(" · ").ifEmpty { today.joinToString(", ") { it.title } }
     val lines = today.map { t -> if (t.time.isEmpty()) t.title else "${t.time} · ${t.title}" } +
-        deadlines.map { "Deadline " + (if (it.deadline == 0) "today" else "tomorrow") + " · " + it.title } +
+        deadlines.map(::deadlineLine) +
         overdue.map { "Overdue · " + it.title }
     return Summary(title, text, if (lines.size > 7) lines.take(6) + "and ${lines.size - 6} more" else lines)
 }
@@ -207,7 +214,7 @@ fun eveningSummary(tasks: List<Task>): Summary {
     val left = open.filter { it.day == 0 }
     val overdue = open.filter { (it.day ?: 0) < 0 }
     val tomorrow = open.filter { it.day == 1 }.sortedBy { timeOf(it.time) ?: LocalTime.MAX }
-    val deadlines = open.filter { it.deadline == 1 }
+    val deadlines = open.filter { it.deadline == 1 }.sortedWith(byDeadline)
     fun tasks(n: Int) = "$n " + if (n == 1) "task" else "tasks"
     val title = when {
         left.isNotEmpty() -> "Still open today: ${tasks(left.size)}"
@@ -221,7 +228,7 @@ fun eveningSummary(tasks: List<Task>): Summary {
     ).joinToString(" · ").ifEmpty { if (tomorrow.isEmpty() && left.isEmpty()) "Nothing planned for tomorrow either." else tomorrow.joinToString(", ") { it.title } }
     val lines = left.map { "Today · " + it.title } +
         tomorrow.map { t -> "Tomorrow" + (if (t.time.isEmpty()) "" else " ${t.time}") + " · " + t.title } +
-        deadlines.map { "Deadline tomorrow · " + it.title } +
+        deadlines.map(::deadlineLine) +
         overdue.map { "Overdue · " + it.title }
     return Summary(title, text, if (lines.size > 7) lines.take(6) + "and ${lines.size - 6} more" else lines)
 }
