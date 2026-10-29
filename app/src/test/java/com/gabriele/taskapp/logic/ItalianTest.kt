@@ -41,7 +41,8 @@ class ItalianTest {
         assertEquals("Consegnare la relazione", p.toTask(0).title)
         assertEquals(dayOffset("fri"), p.toTask(0).deadline)
         assertEquals("12:00 PM", p.toTask(0).deadlineTime)
-        assertEquals("12:00 PM", p.toTask(0).time) // the task is on its deadline, at its time
+        assertNull(p.toTask(0).day) // by when, not when
+        assertEquals("", p.toTask(0).time)
         // a time alone: today, or the task's day; an hour from 1 to 6 is in the afternoon, as for a task
         val q = TaskParse("Pagare la bolletta entro le 17", now = now).toTask(0)
         assertEquals(0, q.deadline)

@@ -18,11 +18,12 @@ nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa 
   `alle 17`, `alle ore 18.30`, `alle 5 di pomeriggio` (un'ora da 1 a 6 da sola è di pomeriggio: `alle 5` sono le 17),
   `entro venerdì` / `scadenza venerdì`, i luoghi noti con `a`, `al`, `alla`, `all'`, `in`, `presso`; e i promemoria:
   `;domani mattina`, `;stasera`, `;venerdì alle 18`. L'interfaccia resta in inglese.
-- **Orario della scadenza**: un'ora subito dopo la scadenza è sua, `by fri 5pm`, `by friday at 17:30`, `entro venerdì
-  alle 12`, `scadenza lunedì ore 18.30`; un'ora da sola è una scadenza nel giorno della task, o oggi: `by 5pm`, `domani
-  entro le 12`, `entro le 5 di pomeriggio`. Con solo la scadenza la task sta nel suo giorno e alla sua ora (e avvisa
-  come ogni task con un'ora); un'ora scritta prima (`domani alle 9 entro venerdì alle 12`) resta della task. Senza ora,
-  una scadenza vale per tutto il giorno, come prima.
+- **Scadenza**: dice entro quando fare la task, non quando farla: la task non ne prende né il giorno né l'ora, e non
+  avvisa. Con solo la scadenza la task resta senza data, nella Inbox (le scadenze più vicine in cima); `domani alle 9
+  entro venerdì alle 12` è da fare domani alle 9, entro venerdì alle 12. Può avere un'**ora**: quella subito dopo è sua,
+  `by fri 5pm`, `by friday at 17:30`, `entro venerdì alle 12`, `scadenza lunedì ore 18.30`; un'ora da sola è una
+  scadenza nel giorno della task, o oggi: `by 5pm`, `domani entro le 12`, `entro le 5 di pomeriggio`. Senza ora vale per
+  tutto il giorno. Il suo effetto è in Focus, che la porta in alto da sola, e nei riepiloghi del mattino e della sera.
 - Scrivendo `&` la barra sopra la tastiera suggerisce i progetti dello spazio (o "New …"); un `&nome`
   che non esiste ancora crea il progetto al salvataggio. Vale anche nelle note.
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
@@ -55,7 +56,8 @@ task vengono attaccate a quella nota. Con il cloud spento (Profilo) l'app è sol
 pulsante Meeting sparisce.
 
 **Focus** (stella): le task aperte raggruppate per importanza in *Do now*, *Up next* e *Later*,
-ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Nel prototipo la
+ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Una scadenza basta da sola: scaduta (anche
+oggi, passata la sua ora) o di oggi è *Do now*, di domani in cima a *Up next*, entro tre giorni in *Up next*. Nel prototipo la
 "scelta dell'AI" è un punteggio a regole. **Review today** passa le task di oggi una alla volta,
 in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scarta, in su = domani
 (o i tre pulsanti), con Annulla per l'ultima scelta.
@@ -281,7 +283,8 @@ domande tipo "What's due this week?", "Rotaract tasks assigned to me".
 Swipe a sinistra o il tasto indietro per tornare.
 
 **Tasks**: elenco raggruppato per giorno, con in cima **Inbox** per le task senza data (una task senza
-data resta senza data: non diventa "oggi"; solo un orario da solo, "at 6pm", vuol dire oggi), filtro per spazio, task spuntabili,
+data resta senza data, anche con una scadenza: non diventa "oggi"; solo un orario da solo, "at 6pm", vuol dire oggi;
+nella Inbox le task con la scadenza più vicina stanno in cima), filtro per spazio, task spuntabili,
 foglio Filtri (priorità, "Assigned to me", "Hide completed").
 
 **Non implementato**: impostazioni spazio, account e sync, riconoscimento vocale e AI reali.

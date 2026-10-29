@@ -504,7 +504,7 @@ fun CaptureScreen(
     }
     // ";…" being typed in a task: reminders to pick from
     val typingReminder = if (isNote || typingProject != null) null else activeField?.let { reminderTokenAtCursor(it.text, it.selection.end) }
-    val reminderOptions = typingReminder?.let { reminderSuggestions(it, hasDate = parse.dateSet || parse.deadlineSet) }.orEmpty()
+    val reminderOptions = typingReminder?.let { reminderSuggestions(it, hasDate = parse.dateSet) }.orEmpty()
     // what is typed after ";" may be a whole reminder already: say when it goes off
     val typedReminder = typingReminder?.let { reminderTyped(it) }
     fun completeReminder(token: String) {

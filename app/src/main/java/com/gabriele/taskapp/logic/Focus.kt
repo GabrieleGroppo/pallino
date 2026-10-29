@@ -2,6 +2,7 @@ package com.gabriele.taskapp.logic
 
 import com.gabriele.taskapp.data.ME
 import com.gabriele.taskapp.data.Task
+import java.time.LocalDateTime
 
 /**
  * The "AI" ranking behind the Focus page. In the prototype it is a transparent score built from
@@ -34,6 +35,8 @@ data class FocusContext(
     val guides: List<SpaceGuide> = emptyList(),
     val projectNames: Map<String, String> = emptyMap(),
     val spaceNames: List<String> = emptyList(),
+    /** For a deadline today: whether its time has passed. */
+    val now: LocalDateTime = LocalDateTime.now(),
 )
 
 private val laterMarkers = listOf(
@@ -91,14 +94,17 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
             day <= 7 -> score += 5
         }
     }
+    // the deadline isn't when the task is done (it gives no day), so on its own it brings the task forward:
+    // passed or today is Do now, tomorrow the top of Up next
     t.deadline?.let { d ->
+        val at = if (t.deadlineTime.isEmpty()) "" else " ${t.deadlineTime}"
+        val passed = d < 0 || (d == 0 && timeOf(t.deadlineTime)?.isBefore(context.now.toLocalTime()) == true)
         when {
-            d <= 1 -> {
-                score += 25
-                reasons += (if (d <= 0) "Deadline today" else "Deadline tomorrow") + if (t.deadlineTime.isNotEmpty()) " ${t.deadlineTime}" else ""
-            }
-            d <= 3 -> { score += 15; reasons += "Deadline in $d days" }
-            d <= 7 -> score += 5
+            passed -> { score += 60; reasons += "Deadline passed" }
+            d == 0 -> { score += 55; reasons += "Deadline today$at" }
+            d == 1 -> { score += 40; reasons += "Deadline tomorrow$at" }
+            d <= 3 -> { score += 25; reasons += "Deadline in $d days" }
+            d <= 7 -> score += 10
         }
     }
     when (t.who) {
@@ -141,5 +147,5 @@ fun rankAll(tasks: List<Task>, context: FocusContext = FocusContext()): List<Ran
             val score = maxOf(r.score, rank(parent, context).score - 5)
             r.copy(score = score, reasons = listOf("Part of “${parent.title}”") + r.reasons, bucket = bucketFor(score))
         }
-        .sortedWith(compareByDescending<Ranked> { it.score }.thenBy(nullsLast()) { it.task.day })
+        .sortedWith(compareByDescending<Ranked> { it.score }.thenBy(nullsLast()) { it.task.day }.thenBy(nullsLast()) { it.task.deadline })
 }

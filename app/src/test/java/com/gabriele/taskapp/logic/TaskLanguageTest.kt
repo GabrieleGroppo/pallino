@@ -75,7 +75,9 @@ class TaskLanguageTest {
     fun noDateMeansNoDate() {
         assertNull(TaskParse("Buy milk #home").toTask(0).day) // Inbox, not today
         assertEquals(0, TaskParse("Buy milk at 6pm").toTask(0).day) // a time alone means today
-        assertEquals(TaskParse("Buy milk by fri").toTask(0).deadline, TaskParse("Buy milk by fri").toTask(0).day)
+        // a deadline is by when, not when: alone, the task has no date
+        assertNull(TaskParse("Buy milk by fri").toTask(0).day)
+        assertEquals(dayOffset("fri"), TaskParse("Buy milk by fri").toTask(0).deadline)
     }
 
     @Test
@@ -87,9 +89,9 @@ class TaskLanguageTest {
         assertEquals("Submit the report", t.title)
         assertEquals(dayOffset("fri"), t.deadline)
         assertEquals("5:00 PM", t.deadlineTime)
-        // with only a deadline, the task is on its day and at its time
-        assertEquals(t.deadline, t.day)
-        assertEquals("5:00 PM", t.time)
+        // the deadline's day and time aren't the task's
+        assertNull(t.day)
+        assertEquals("", t.time)
         assertEquals("5:30 PM", TaskParse("Submit the report by friday at 17:30").toTask(0).deadlineTime)
         // a time of its own stays the task's; the menus don't touch the deadline's
         val q = TaskParse("Call the notary tomorrow at 9am by next week 6pm")
@@ -99,7 +101,6 @@ class TaskLanguageTest {
         assertEquals("6:00 PM", q.toTask(0).deadlineTime)
         assertEquals("Call the notary tomorrow by next week 6pm at 10am", q.withTime("10am"))
         assertEquals("Call the notary by next week 6pm", q.withoutDate())
-        // on another day than the deadline, a task without a time stays without one
         assertEquals("", TaskParse("Study tomorrow by next week 6pm").toTask(0).time)
         // no time after the deadline: any time that day, as before
         assertEquals("", TaskParse(text).toTask(0).deadlineTime)
@@ -112,12 +113,14 @@ class TaskLanguageTest {
         assertEquals("Buy milk", t.title)
         assertEquals(0, t.deadline) // today
         assertEquals("5:00 PM", t.deadlineTime)
-        assertEquals(0, t.day)
+        assertNull(t.day)
         assertNull(TaskParse("Buy milk by 5pm").deadlineWord)
         assertTrue("Deadline Today · 5pm" in TaskParse("Buy milk by 5pm").chips)
         val u = TaskParse("Send the form tomorrow by 12:00").toTask(0)
         assertEquals(1, u.deadline)
         assertEquals("12:00 PM", u.deadlineTime)
+        assertEquals(1, u.day)
+        assertEquals("", u.time)
         assertEquals("Send the form", u.title)
         // a number that isn't a time isn't a deadline
         assertFalse(TaskParse("Read 2 chapters by 5").deadlineSet)

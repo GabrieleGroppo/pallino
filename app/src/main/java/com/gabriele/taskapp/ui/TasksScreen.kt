@@ -107,8 +107,9 @@ fun TasksScreen(
     // subtasks sit indented under their parent; one whose parent is filtered out shows at the top level
     val visibleIds = visible.map { it.id }.toSet()
     val roots = visible.filter { it.parentId == null || it.parentId !in visibleIds }
-    // tasks with no date first, as the Inbox; then by day
+    // tasks with no date first, as the Inbox (the nearest deadline at the top); then by day
     val groups = roots.groupBy { it.day }.toSortedMap(nullsFirst())
+        .mapValues { (day, list) -> if (day == null) list.sortedWith(compareBy(nullsLast()) { it.deadline }) else list }
     var collapsed by remember { mutableStateOf(setOf<Int>()) }
     var confirmComplete by remember { mutableStateOf<Task?>(null) }
     fun tree(t: Task, level: Int, seen: MutableSet<Int> = mutableSetOf()): List<Pair<Task, Int>> {

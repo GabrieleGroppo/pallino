@@ -12,8 +12,9 @@ import java.time.LocalDateTime
  * Natural-language pick-up for the task field, in English or Italian:
  * "Call the notary tomorrow at 5pm by friday !!! #docs @luca &paperwork at the office",
  * "Chiamare il notaio domani alle 17 entro venerdì !!! #docs".
- * A time right after the deadline is the deadline's ("by fri 5pm", "entro venerdì alle 12"); a time alone is a
- * deadline on the task's day, or today ("tomorrow by 5pm", "entro le 17").
+ * The deadline is by when, not when the task is done: it never gives the task its day or time. A time right after
+ * it is the deadline's ("by fri 5pm", "entro venerdì alle 12"); a time alone is a deadline on the task's day, or
+ * today ("tomorrow by 5pm", "entro le 17").
  * Priority is one to three exclamation marks on their own (!!! urgent, !! high, ! medium); &word is the
  * project, matched against the space's projects by [projectKey]; ";" starts a reminder (";tomorrow morning",
  * ";30m"), whose day and time are the reminder's, not the task's.
@@ -85,8 +86,6 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
     private val deadlineDayWord: String? = deadlineWord ?: dateWord.takeIf { deadlineSet }
     val deadlineVal: String = if (deadlineSet) listOfNotNull(deadlineDayWord?.cap() ?: "Today", deadlineTime).joinToString(" · ") else ""
     private val deadlineDay: Int? = if (deadlineSet) deadlineDayWord?.let(::dayOffset) ?: 0 else null
-    // with only a deadline, the task shows up on its deadline day; a time alone means today; nothing: no date
-    private val taskDay: Int? = dateWord?.let(::dayOffset) ?: deadlineDay ?: time?.let { 0 }
 
     /** Reminders written with ";", in the order they were typed. */
     val reminders: List<Reminder> = reminderMatches.mapNotNull { parseReminder(it.groupValues[1], now) }
@@ -148,9 +147,9 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
         id = 0,
         space = space,
         title = cleanTitle.ifBlank { "Untitled task" },
-        day = taskDay,
-        // on its deadline's day, a task without a time of its own is at the deadline's
-        time = (time ?: deadlineTime.takeIf { taskDay == deadlineDay })?.let(::formatTime) ?: "",
+        // a time alone means today; nothing (a deadline alone too): no date
+        day = dateWord?.let(::dayOffset) ?: time?.let { 0 },
+        time = time?.let(::formatTime) ?: "",
         deadline = deadlineDay,
         deadlineTime = deadlineTime?.let(::formatTime) ?: "",
         prio = prio ?: 4,
