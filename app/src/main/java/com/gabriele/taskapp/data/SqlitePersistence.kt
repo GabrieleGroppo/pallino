@@ -14,11 +14,12 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 11), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 12), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         createTasks(db, "tasks")
         db.execSQL("ALTER TABLE tasks ADD COLUMN reminders TEXT NOT NULL DEFAULT ''")
+        addDeadlineTime(db)
         createNotes(db, "notes")
         db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
         addNoteType(db)
@@ -125,6 +126,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         if (oldVersion < 9) createTrash(db)
         if (oldVersion < 10) addNoteType(db)
         if (oldVersion < 11) peopleByName(db)
+        if (oldVersion < 12) addDeadlineTime(db)
     }
 
     /**
@@ -142,6 +144,9 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
      * changes only add columns, which this build doesn't read. Migrations stay safe to run twice ([addColumn]).
      */
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    /** v12: a deadline can have a time ("5:00 PM", like a task's); empty, as for every deadline before, is any time that day. */
+    private fun addDeadlineTime(db: SQLiteDatabase) = addColumn(db, "tasks", "deadline_time", "TEXT NOT NULL DEFAULT ''")
 
     /** Notes know whether they are text or a list ("note", "list"). */
     private fun addNoteType(db: SQLiteDatabase) = addColumn(db, "notes", "type", "TEXT NOT NULL DEFAULT 'note'")
@@ -189,6 +194,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             day = if (c.isNull(dueCol)) null else (c.getLong(dueCol) - today).toInt(),
                             time = c.getString(c.getColumnIndexOrThrow("time")),
                             deadline = if (c.isNull(deadlineCol)) null else (c.getLong(deadlineCol) - today).toInt(),
+                            deadlineTime = c.getString(c.getColumnIndexOrThrow("deadline_time")),
                             prio = c.getInt(c.getColumnIndexOrThrow("prio")),
                             tags = c.getString(c.getColumnIndexOrThrow("tags")).split(',').filter { it.isNotBlank() },
                             who = c.getString(c.getColumnIndexOrThrow("who")),
@@ -302,6 +308,7 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 if (t.day != null) put("due", today + t.day) else putNull("due")
                 put("time", t.time)
                 if (t.deadline != null) put("deadline", today + t.deadline) else putNull("deadline")
+                put("deadline_time", t.deadlineTime)
                 put("prio", t.prio)
                 put("tags", t.tags.joinToString(","))
                 put("who", t.who)

@@ -136,4 +136,9 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   nell'editor mostra You e le persone dello spazio; in Tasks il badge ha le iniziali.
 - [ ] Ruolo: toccare una persona → *Role in …* "Prefetto" → la riga dice "Prefetto · N open tasks", la pagina di una
   sua task "Luca · Prefetto"; dopo un riavvio e un backup/ripristino il ruolo c'è ancora.
+- [ ] Orario delle scadenze (database v12): su Add `Consegnare la relazione entro venerdì alle 12` → chip "Deadline
+  Venerdì · 12:00", anteprima "Deadline Fri …, 12:00 PM"; salvata, la pagina della task e la riga in Tasks lo mostrano.
+  Nell'editor *Deadline time* compare solo con una scadenza (*Any time*, tre orari, *Pick a time…*); *None* la toglie
+  con la sua ora. Lo swipe *Deadline* cambia il giorno e tiene l'ora. Aggiornamento dalla build precedente: le scadenze
+  restano, senza ora.
 - [ ] Profilo → Known locations: aggiungere "Main library", poi scrivere "Return books at the main library" → luogo riconosciuto; `at ` propone i luoghi.

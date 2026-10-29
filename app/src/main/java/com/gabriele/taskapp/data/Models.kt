@@ -186,6 +186,8 @@ data class Task(
     val time: String = "",
     /** Days from today, like [day], or null when there is no deadline. */
     val deadline: Int? = null,
+    /** The deadline's time, written like [time] ("5:00 PM"); empty for any time that day. */
+    val deadlineTime: String = "",
     /** 1 (urgent) to 4 (none). */
     val prio: Int = 4,
     val tags: List<String> = emptyList(),
@@ -302,6 +304,10 @@ fun whenLabel(t: Task): String? = when {
     t.day == null -> t.time.ifEmpty { null }
     else -> dayLabel(t.day) + if (t.time.isNotEmpty()) ", ${t.time}" else ""
 }
+
+/** A task's deadline, as one line ("Fri 30 Oct", "Fri 30 Oct, 5:00 PM"), or null when it has none. */
+fun deadlineLabel(t: Task): String? =
+    t.deadline?.let { dateLabel(it) + if (t.deadlineTime.isNotEmpty()) ", ${t.deadlineTime}" else "" }
 
 /** Where the store keeps its data between launches (SQLite on the phone, nothing in previews). */
 interface Persistence {

@@ -81,12 +81,13 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
     var day by remember { mutableStateOf(task.day) }
     var time by remember { mutableStateOf(task.time) }
     var deadline by remember { mutableStateOf(task.deadline) }
+    var deadlineTime by remember { mutableStateOf(task.deadlineTime) }
     var prio by remember { mutableIntStateOf(task.prio) }
     var who by remember { mutableStateOf(task.who) }
     var tags by remember { mutableStateOf(task.tags.joinToString(" ") { "#$it" }) }
     var location by remember { mutableStateOf(task.location) }
     var reminders by remember { mutableStateOf(task.reminders) }
-    // which picker dialog is open: "day", "deadline", "time", or "remindDay" then "remindTime" for a reminder
+    // which picker dialog is open: "day", "deadline", "time", "deadlineTime", or "remindDay" then "remindTime" for a reminder
     var picker by remember { mutableStateOf<String?>(null) }
     var remindDate by remember { mutableStateOf(LocalDate.now()) }
     val c = Spaces[space]
@@ -100,6 +101,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 day = day,
                 time = time,
                 deadline = deadline,
+                deadlineTime = if (deadline == null) "" else deadlineTime,
                 prio = prio,
                 who = who,
                 tags = Regex("[\\p{L}\\p{N}_-]+").findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList(),
@@ -195,6 +197,16 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 Choice(deadline?.let { "By " + dateLabel(it) } ?: "Pick a date…", deadline != null, c.main, icon = AppIcons.Alarm) { picker = "deadline" }
             }
 
+            // only with a deadline; without a time, it's any time that day
+            if (deadline != null) {
+                Field("Deadline time") {
+                    Choice("Any time", deadlineTime.isEmpty(), c.main) { deadlineTime = "" }
+                    DEADLINE_TIMES.forEach { t -> Choice(t, deadlineTime == t, c.main) { deadlineTime = t } }
+                    val custom = deadlineTime.isNotEmpty() && deadlineTime !in DEADLINE_TIMES
+                    Choice(if (custom) deadlineTime else "Pick a time…", custom, c.main, icon = AppIcons.Clock) { picker = "deadlineTime" }
+                }
+            }
+
             Field("Reminders") {
                 // the usual ones switch on and off (counting back from the task needs a date); any other is shown
                 // chosen, and a tap takes it off
@@ -288,15 +300,17 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 text = { TimePicker(state = state) },
             )
         }
-        "time" -> {
-            // the picker opens on the time already set, 9:00 when there is none
-            val (h, m) = hourMinute(time) ?: (9 to 0)
+        "time", "deadlineTime" -> {
+            // the picker opens on the time already set, 9:00 when there is none (noon for a deadline)
+            val isTime = picker == "time"
+            val (h, m) = hourMinute(if (isTime) time else deadlineTime) ?: (if (isTime) 9 to 0 else 12 to 0)
             val state = rememberTimePickerState(initialHour = h, initialMinute = m)
             AlertDialog(
                 onDismissRequest = { picker = null },
                 confirmButton = {
                     TextButton(onClick = {
-                        time = formatTime("%d:%02d".format(state.hour, state.minute))
+                        val picked = formatTime("%d:%02d".format(state.hour, state.minute))
+                        if (isTime) time = picked else deadlineTime = picked
                         picker = null
                     }) { Text("Set") }
                 },
@@ -306,6 +320,9 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
         }
     }
 }
+
+/** The deadline times offered as they are: noon, the end of the afternoon, the last minute of the day. */
+private val DEADLINE_TIMES = listOf("12:00 PM", "6:00 PM", "11:59 PM")
 
 /** "5:30 PM" → 17 to 30. */
 private fun hourMinute(time: String): Pair<Int, Int>? {

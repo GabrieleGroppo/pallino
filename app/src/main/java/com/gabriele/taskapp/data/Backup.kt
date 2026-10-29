@@ -39,6 +39,7 @@ object Backup {
     fun taskJson(t: Task, today: Long): JSONObject = JSONObject()
         .put("id", t.id).put("space", t.space).put("title", t.title).put("desc", t.desc)
         .put("due", t.day?.let { today + it } ?: JSONObject.NULL).put("time", t.time).put("deadline", t.deadline?.let { today + it } ?: JSONObject.NULL)
+        .put("deadlineTime", t.deadlineTime)
         .put("prio", t.prio).put("tags", JSONArray(t.tags)).put("who", t.who).put("location", t.location)
         .put("done", t.done).put("noteId", t.noteId ?: JSONObject.NULL).put("parentId", t.parentId ?: JSONObject.NULL)
         .put("projectId", t.projectId ?: JSONObject.NULL)
@@ -73,6 +74,8 @@ object Backup {
         day = if (o.isNull("due")) null else (o.getLong("due") - today).toInt(),
         time = o.optString("time"),
         deadline = if (o.isNull("deadline")) null else (o.getLong("deadline") - today).toInt(),
+        // older backups have deadlines without a time
+        deadlineTime = o.optString("deadlineTime"),
         prio = o.optInt("prio", 4),
         tags = strings(o.optJSONArray("tags")),
         // older backups have codes ("G" for you)

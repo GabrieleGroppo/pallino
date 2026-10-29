@@ -93,7 +93,10 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
     }
     t.deadline?.let { d ->
         when {
-            d <= 1 -> { score += 25; reasons += if (d <= 0) "Deadline today" else "Deadline tomorrow" }
+            d <= 1 -> {
+                score += 25
+                reasons += (if (d <= 0) "Deadline today" else "Deadline tomorrow") + if (t.deadlineTime.isNotEmpty()) " ${t.deadlineTime}" else ""
+            }
             d <= 3 -> { score += 15; reasons += "Deadline in $d days" }
             d <= 7 -> score += 5
         }

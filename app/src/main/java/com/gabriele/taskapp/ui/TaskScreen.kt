@@ -62,6 +62,7 @@ import com.gabriele.taskapp.data.Reminder
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
+import com.gabriele.taskapp.data.deadlineLabel
 import com.gabriele.taskapp.data.dayLabel
 import com.gabriele.taskapp.data.whenLabel
 import com.gabriele.taskapp.logic.TaskParse
@@ -196,7 +197,7 @@ fun TaskScreen(
             t.day?.let { day ->
                 Detail(AppIcons.Cal, "When", dayLabel(day).let { d -> if (day > 1 || day < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
             }
-            t.deadline?.let { Detail(AppIcons.Alarm, "Deadline", dateLabel(it)) }
+            deadlineLabel(t)?.let { Detail(AppIcons.Alarm, "Deadline", it) }
             // the ones set on the task, and the one at its time from Profile
             val reminders = (t.reminders + listOfNotNull(store.reminderLead?.takeIf { t.day != null && t.time.isNotEmpty() }?.let { Reminder.Before(it) })).distinct()
             if (reminders.isNotEmpty()) Detail(AppIcons.Bell, "Reminders", reminders.joinToString(" · ") { reminderLabel(it) })

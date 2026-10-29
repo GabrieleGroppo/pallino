@@ -2,7 +2,7 @@ package com.gabriele.taskapp.logic
 
 import com.gabriele.taskapp.data.ME
 import com.gabriele.taskapp.data.Task
-import com.gabriele.taskapp.data.dateLabel
+import com.gabriele.taskapp.data.deadlineLabel
 import com.gabriele.taskapp.data.whenLabel
 import com.gabriele.taskapp.data.dayLabel
 
@@ -79,7 +79,7 @@ val MeetingScripts = listOf(
 /** "Luca, by Fri 30 Oct" style suffix for an action item. */
 fun taskMeta(t: Task): String = listOfNotNull(
     t.who.ifEmpty { null }?.let { if (it == ME) "You" else it },
-    t.deadline?.let { "by " + dateLabel(it) } ?: whenLabel(t),
+    deadlineLabel(t)?.let { "by $it" } ?: whenLabel(t),
 ).joinToString(" · ")
 
 /** The minutes the meeting mode writes, as a Markdown note body. Tasks aren't repeated here: they are saved as tasks attached to it. */

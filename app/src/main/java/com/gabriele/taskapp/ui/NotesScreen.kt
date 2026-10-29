@@ -70,7 +70,7 @@ import com.gabriele.taskapp.data.Note
 import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.whenLabel
 import com.gabriele.taskapp.data.Task
-import com.gabriele.taskapp.data.dateLabel
+import com.gabriele.taskapp.data.deadlineLabel
 import com.gabriele.taskapp.data.dayLabel
 import com.gabriele.taskapp.logic.extractTasks
 import com.gabriele.taskapp.logic.Proposed
@@ -733,7 +733,7 @@ private fun ExtractSheet(note: Note, candidates: List<Proposed>, onDismiss: () -
                             Text(t.title, color = if (on) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             val meta = listOfNotNull(
                                 whenLabel(t),
-                                t.deadline?.let { "by " + dateLabel(it) },
+                                deadlineLabel(t)?.let { "by $it" },
                                 if (t.prio < 4) prioMarks(t.prio) else null,
                             )
                             if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)

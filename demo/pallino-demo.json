@@ -1,7 +1,7 @@
 {
   "format": "pallino-backup",
   "version": 3,
-  "exportedAt": "2026-10-28T00:13:44.641914289Z",
+  "exportedAt": "2026-10-29T13:03:40.847989421Z",
   "relativeDates": true,
   "spaces": [
     {
@@ -77,6 +77,7 @@
       "due": 0,
       "time": "9:00 PM",
       "deadline": 2,
+      "deadlineTime": "11:59 PM",
       "prio": 1,
       "tags": [
         "ml"
@@ -97,6 +98,7 @@
       "due": 0,
       "time": "6:00 PM",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 1,
       "tags": [
         "dinner"
@@ -117,6 +119,7 @@
       "due": 0,
       "time": "5:30 PM",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 3,
       "tags": [],
       "who": "",
@@ -135,6 +138,7 @@
       "due": 1,
       "time": "10:00 AM",
       "deadline": 3,
+      "deadlineTime": "",
       "prio": 2,
       "tags": [
         "exam"
@@ -155,6 +159,7 @@
       "due": 1,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 2,
       "tags": [
         "sponsors"
@@ -175,6 +180,7 @@
       "due": 4,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 2,
       "tags": [
         "admin"
@@ -195,6 +201,7 @@
       "due": 4,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 3,
       "tags": [
         "thesis"
@@ -215,6 +222,7 @@
       "due": null,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 4,
       "tags": [],
       "who": "",
@@ -233,6 +241,7 @@
       "due": null,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 4,
       "tags": [
         "meetings"
@@ -253,6 +262,7 @@
       "due": 3,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 4,
       "tags": [
         "reading"
@@ -273,6 +283,7 @@
       "due": 2,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 3,
       "tags": [],
       "who": "",
@@ -291,6 +302,7 @@
       "due": 0,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 4,
       "tags": [
         "exam"
@@ -311,6 +323,7 @@
       "due": 0,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 4,
       "tags": [
         "exam"
@@ -331,6 +344,7 @@
       "due": 1,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 2,
       "tags": [
         "exam"
@@ -351,6 +365,7 @@
       "due": 0,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 4,
       "tags": [
         "dinner"
@@ -371,6 +386,7 @@
       "due": 0,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 4,
       "tags": [
         "dinner"
@@ -391,6 +407,7 @@
       "due": 0,
       "time": "",
       "deadline": null,
+      "deadlineTime": "",
       "prio": 4,
       "tags": [
         "dinner"

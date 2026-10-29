@@ -35,7 +35,7 @@ class PersistenceTest {
     @Test
     fun changesSurviveARestart() {
         val a = demoStore(db())
-        a.addTask(Task(0, 2, "Buy flowers", day = 1, time = "6:00 PM", deadline = 3, prio = 2, tags = listOf("a", "b"), who = "Luca", location = "Market"))
+        a.addTask(Task(0, 2, "Buy flowers", day = 1, time = "6:00 PM", deadline = 3, deadlineTime = "11:59 PM", prio = 2, tags = listOf("a", "b"), who = "Luca", location = "Market"))
         a.addTask(Task(0, 1, "Someday: learn the guitar"))
         a.toggleTask(1)
         val groceries = a.addNote(Note("", 1, "Groceries", "- [ ] milk\n- ==eggs== #shopping", pinned = true))
@@ -54,6 +54,7 @@ class PersistenceTest {
         val t = b.tasks.first { it.title == "Buy flowers" }
         assertEquals(1, t.day)
         assertEquals(3, t.deadline)
+        assertEquals("11:59 PM", t.deadlineTime)
         assertEquals(listOf("a", "b"), t.tags)
         assertNull(b.tasks.first { it.title.startsWith("Someday") }.day) // no date stays no date
         assertTrue(b.tasks.first { it.id == 1 }.done)
@@ -173,6 +174,8 @@ class PersistenceTest {
         assertEquals(ME, s.task(12)!!.who)
         assertEquals(listOf(Person("Luca")), Spaces[2].people)
         assertTrue(Spaces[0].people.isEmpty())
+        // and v12: deadlines had no time
+        assertTrue(s.tasks.all { it.deadlineTime.isEmpty() })
     }
 
     @Test

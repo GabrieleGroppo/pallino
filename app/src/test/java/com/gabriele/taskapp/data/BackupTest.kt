@@ -182,6 +182,15 @@ class BackupTest {
     }
 
     @Test
+    fun aDeadlineKeepsItsTime() {
+        val t = Task(3, 0, "Hand in the thesis", day = 2, deadline = 4, deadlineTime = "11:59 PM")
+        assertEquals(t, Backup.taskFrom(Backup.taskJson(t, 20_000), 20_000))
+        // older backups have no time for it: any time that day
+        val old = Backup.taskJson(t, 0).apply { remove("deadlineTime") }
+        assertEquals("", Backup.taskFrom(old, 0).deadlineTime)
+    }
+
+    @Test
     fun aNoteFromAnOlderBackupIsText() {
         val old = org.json.JSONObject("{\"id\":\"n-1\",\"space\":0,\"title\":\"Old\",\"body\":\"- [ ] milk\",\"pinned\":false,\"tags\":[],\"projectId\":null}")
         assertEquals(NoteType.Note, Backup.noteFrom(old).type)

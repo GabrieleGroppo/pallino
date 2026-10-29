@@ -69,6 +69,7 @@ import com.gabriele.taskapp.data.Spaces
 import com.gabriele.taskapp.data.SwipeAction
 import com.gabriele.taskapp.data.Task
 import com.gabriele.taskapp.data.dateLabel
+import com.gabriele.taskapp.data.deadlineLabel
 import com.gabriele.taskapp.data.dayLabel
 import com.gabriele.taskapp.logic.prioMarks
 import java.time.LocalDateTime
@@ -360,8 +361,10 @@ fun TasksScreen(
             initial = if (isDay) t.day else (t.deadline ?: t.day),
             onPick = { offset ->
                 val before = store.task(t.id) ?: return@DayPickerDialog
-                store.updateTask(if (isDay) before.copy(day = offset) else before.copy(deadline = offset))
-                toaster.show(if (isDay) "“${t.title}”: " + dayLabel(offset).lowercase() else "Deadline " + dateLabel(offset), "Undo") { store.updateTask(before) }
+                // a new deadline day keeps its time
+                val after = if (isDay) before.copy(day = offset) else before.copy(deadline = offset)
+                store.updateTask(after)
+                toaster.show(if (isDay) "“${t.title}”: " + dayLabel(offset).lowercase() else "Deadline " + deadlineLabel(after), "Undo") { store.updateTask(before) }
             },
             onDismiss = { picking = null },
         )
@@ -488,10 +491,10 @@ private fun TaskRow(
                             Icon(AppIcons.Clock, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
                             Text(t.time, color = Ink.Muted, fontSize = 13.sp)
                         }
-                        t.deadline?.let { d ->
+                        deadlineLabel(t)?.let { d ->
                             Meta {
                                 Icon(AppIcons.CalSmall, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
-                                Text("Deadline ${dateLabel(d)}", color = Ink.Muted, fontSize = 13.sp)
+                                Text("Deadline $d", color = Ink.Muted, fontSize = 13.sp)
                             }
                         }
                         if (t.prio < 4) Meta {
