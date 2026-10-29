@@ -2,7 +2,7 @@
 # Tests and lint, summed up in a few lines. Usage: scripts/check.sh [--install]  (--install: debug APK on the emulator)
 set -uo pipefail
 cd "$(dirname "$0")/.."
-# Gradle 8.14 doesn't run on JDK 25: use Android Studio's JDK when JAVA_HOME isn't set
+# Android Studio's JDK (25) when JAVA_HOME isn't set: the one Studio and CI build with too
 : "${JAVA_HOME:=$HOME/.local/share/JetBrains/Toolbox/apps/android-studio/jbr}"
 export JAVA_HOME
 tasks=(:app:testDebugUnitTest :app:lintDebug)

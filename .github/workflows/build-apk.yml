@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25" # the same as Android Studio's, which scripts/check.sh uses
       # The Ubuntu runner ships with the Android SDK (ANDROID_HOME is already set).
       - uses: gradle/actions/setup-gradle@v4
 

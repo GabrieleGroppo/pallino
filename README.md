@@ -332,7 +332,7 @@ e file con più problemi. Il profilo Kotlin del progetto è *Sonar way comprehen
 127.0.0.1:9000:9000 -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true docker.io/library/sonarqube:community`, poi un token
 utente in `~/.sonar/pallino-token`. Le versioni delle dipendenze sono in `gradle/libs.versions.toml`.
 
-Serve JDK 17+ e l'Android SDK (API 35).
+Serve un JDK 25 (quello di Android Studio, che usano anche gli script e la CI) e l'Android SDK (API 35, build tools 36).
 
 Il codice sta nel package `com.gabriele.pallino` (il progetto Gradle è *Pallino*). L'`applicationId`, cioè l'identità
 dell'app per Android, resta `com.gabriele.taskapp`, il nome di quando si chiamava TaskApp: cambiarlo farebbe un'altra app,

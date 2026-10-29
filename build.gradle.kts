@@ -1,6 +1,12 @@
+// AGP 9 compiles Kotlin by itself, with its own Kotlin version unless the build asks for a newer one
+buildscript {
+    dependencies {
+        classpath(libs.kotlin.gradle.plugin)
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application) apply false
-    alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
     // static analysis on a local SonarQube: scripts/sonar.sh
     alias(libs.plugins.sonarqube)
