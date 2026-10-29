@@ -65,7 +65,7 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 **Subtask** (due livelli: task e subtask, una subtask non ha subtask): nella lista Tasks stanno rientrate
 sotto il genitore, che mostra "2/3" e si può chiudere. Le subtask si fanno **per associazione**: si scrive
 la task come sempre, poi nella sua pagina *Make it a subtask of…* (o, dal genitore, *Attach a task as
-subtask*). *Parent task* mostra il genitore con *Change* e *Remove*. Una subtask prende i tag e il progetto del genitore (se il
+subtask*). *Parent task* mostra il genitore con *Change* e *Remove*. Una subtask prende i tag (prima quelli del genitore, tre in tutto) e il progetto del genitore (se il
 genitore non ne ha, tiene il suo); quando il genitore cambia progetto, le subtask che erano nel suo lo seguono. Alberi più profondi delle versioni precedenti
 vengono appiattiti sotto la task principale. Completare un genitore con subtask aperte chiede se completarle
 tutte; eliminarlo chiede se eliminarle o tenerle un livello sopra. Focus propone le subtask al posto
@@ -81,7 +81,7 @@ filtrata su quella nota. Le to-do della nota restano testo: non si sincronizzano
 **Note simili e unione**: nella pagina della nota, *Similar notes* elenca le note dello stesso spazio
 che si somigliano (coseno tra vettori di parole + tag in comune: un sostituto offline degli
 embedding). *Open* la apre, *Merge* chiede quale tenere, mostra l'anteprima e unisce: le righe già
-presenti non si ripetono, i tag si sommano, le task della nota assorbita passano a quella tenuta.
+presenti non si ripetono, i tag si sommano (fino a tre), le task della nota assorbita passano a quella tenuta.
 
 **Modifica delle task**: dalla pagina della task, *Edit* apre il modulo con titolo, descrizione,
 spazio, data, ora, scadenza e la sua ora (*Deadline time*: *Any time*, 12:00 PM, 6:00 PM, 11:59 PM o un'ora scelta),
@@ -90,6 +90,10 @@ priorità, assegnatario, tag e luogo.
 
 **Tag delle note**: `#tag` scritti nel testo vengono spostati, al salvataggio, sotto la nota, come chip
 nella riga in fondo alla pagina (toccandone uno lo si toglie).
+
+**Tre tag al massimo** per nota, lista o task: restano i primi, quelli scritti dopo escono dal testo lo stesso. Nella
+pagina della nota, mentre scrivi, in trasparenza compaiono solo quelli che entrano; nell'editor della task il campo
+*Tags* diventa rosso oltre il terzo. Dati di prima con più tag li tengono finché non vengono modificati.
 
 **Export**: dalla nota (menu ⋯: condividi, salva `.md`, salva `.pallino`) e "Export all notes" (zip, si sceglie il
 formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta.

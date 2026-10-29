@@ -57,6 +57,8 @@ import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.MAX_TAGS
+import com.gabriele.pallino.data.capTags
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.dateLabel
@@ -85,6 +87,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
     var prio by remember { mutableIntStateOf(task.prio) }
     var who by remember { mutableStateOf(task.who) }
     var tags by remember { mutableStateOf(task.tags.joinToString(" ") { "#$it" }) }
+    val tagList = remember(tags) { Regex("[\\p{L}\\p{N}_-]+").findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList() }
     var location by remember { mutableStateOf(task.location) }
     var reminders by remember { mutableStateOf(task.reminders) }
     // which picker dialog is open: "day", "deadline", "time", "deadlineTime", or "remindDay" then "remindTime" for a reminder
@@ -104,7 +107,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 deadlineTime = if (deadline == null) "" else deadlineTime,
                 prio = prio,
                 who = who,
-                tags = Regex("[\\p{L}\\p{N}_-]+").findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList(),
+                tags = capTags(tagList),
                 location = location.trim(),
                 reminders = reminders,
                 // a task moved to another space can't keep a note or project from the old one
@@ -238,9 +241,12 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 }
             }
 
+            // more than three: only the first ones are kept
+            val tooManyTags = tagList.size > MAX_TAGS
             OutlinedTextField(
                 value = tags, onValueChange = { tags = it }, label = { Text("Tags") }, placeholder = { Text("#exam #thesis") },
-                colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                colors = fieldColors, modifier = Modifier.fillMaxWidth(), singleLine = true, isError = tooManyTags,
+                supportingText = if (tooManyTags) ({ Text("$MAX_TAGS tags at most: the first ones are kept") }) else null,
             )
             OutlinedTextField(
                 value = location, onValueChange = { location = it }, label = { Text("Location") },

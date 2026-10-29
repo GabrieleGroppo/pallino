@@ -3,6 +3,7 @@ package com.gabriele.pallino.logic
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.capTags
 import com.gabriele.pallino.data.dateLabel
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -73,7 +74,8 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
     /** The word after &, as typed; the store turns it into a project of the space. */
     val projectToken: String? = projectMatch?.groupValues?.get(1)
 
-    val tags: List<String> = tagMatches.map { it.groupValues[1] }.filter { it.isNotEmpty() }
+    /** The first #tags written, three at most ([capTags]); the others leave the title all the same. */
+    val tags: List<String> = capTags(tagMatches.map { it.groupValues[1] }.filter { it.isNotEmpty() })
     val tagVal: String = if (tags.isEmpty()) "" else "#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else ""
 
     val who: String? = whoMatch?.groupValues?.get(1)

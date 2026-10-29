@@ -72,6 +72,7 @@ import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.whenLabel
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.MAX_TAGS
 import com.gabriele.pallino.data.deadlineLabel
 import com.gabriele.pallino.data.dayLabel
 import com.gabriele.pallino.logic.extractTasks
@@ -485,9 +486,11 @@ fun NoteDetailScreen(
             // one row under the text, so the text keeps the room: project, tags and tasks on the left (it scrolls
             // sideways when they don't fit), Preview ↔ Edit on the right
             val notesProjects = store.projectsIn(note.space)
-            // the note's tags live here, apart from the text; while editing, the ones just written show faded
+            // the note's tags live here, apart from the text; while editing, the ones just written show faded, those
+            // that fit (three at most)
             val pendingTags = if (editing) noteTags(title.text + " " + body.text) else emptyList()
-            val shownTags = (note.tags + pendingTags).distinctBy { it.lowercase() }
+            val room = (MAX_TAGS - note.tags.size).coerceAtLeast(0)
+            val shownTags = note.tags + pendingTags.filterNot { p -> note.tags.any { it.equals(p, true) } }.take(room)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val chipsScroll = rememberScrollState()
                 Row(

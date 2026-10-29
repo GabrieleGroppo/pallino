@@ -221,6 +221,12 @@ data class Task(
 /** A task and its subtasks; subtasks can't have their own. */
 const val MAX_TASK_LEVELS = 2
 
+/** Tags of a task, note or list: three at most. */
+const val MAX_TAGS = 3
+
+/** [tags] without repeats (whatever the case), the first [MAX_TAGS] of them: the ones written later are left out. */
+fun capTags(tags: List<String>): List<String> = tags.distinctBy { it.lowercase() }.take(MAX_TAGS)
+
 /** A note: a title, a Markdown body and its tags (kept apart from the text). [id] is a UUID. */
 data class Note(
     val id: String,
@@ -1209,9 +1215,13 @@ class AppStore(private val persistence: Persistence? = null) {
         return entry
     }
 
-    /** A project belongs to one space: a task or note moved elsewhere leaves it. */
-    private fun fit(t: Task) = if (t.projectId == null || project(t.projectId)?.space == t.space) t else t.copy(projectId = null)
-    private fun fit(n: Note) = if (n.projectId == null || project(n.projectId)?.space == n.space) n else n.copy(projectId = null)
+    /** A project belongs to one space: a task or note moved elsewhere leaves it. Tags are [MAX_TAGS] at most. */
+    private fun fit(task: Task) = task.copy(tags = capTags(task.tags)).let { t ->
+        if (t.projectId == null || project(t.projectId)?.space == t.space) t else t.copy(projectId = null)
+    }
+    private fun fit(note: Note) = note.copy(tags = capTags(note.tags)).let { n ->
+        if (n.projectId == null || project(n.projectId)?.space == n.space) n else n.copy(projectId = null)
+    }
 
     /** What Focus ranks with: each space's prompt and the project names. */
     fun focusContext() = FocusContext(Spaces.map { spaceGuide(it.prompt) }, projects.associate { it.id to it.name }, Spaces.map { it.name })
@@ -1257,14 +1267,15 @@ class AppStore(private val persistence: Persistence? = null) {
     }
 
     /**
-     * Settles a note after it has been written or edited: #tags in the title or text move to [Note.tags], and
-     * an &project puts the note in that project (made if the space doesn't have it yet).
+     * Settles a note after it has been written or edited: #tags in the title or text move to [Note.tags] (while there
+     * is room, [MAX_TAGS]; the others leave the text all the same), and an &project puts the note in that project
+     * (made if the space doesn't have it yet).
      */
     fun commitNote(id: String) {
         val i = notes.indexOfFirst { it.id == id }
         if (i < 0) return
         val n = notes[i]
-        val tags = (n.tags + noteTags(n.title + " " + n.body)).distinctBy { it.lowercase() }
+        val tags = capTags(n.tags + noteTags(n.title + " " + n.body))
         val projectId = noteProjectToken(n.title + "\n" + n.body)?.let { resolveProject(n.space, it).id } ?: n.projectId
         val title = stripProjects(stripTags(n.title)).ifBlank { n.title.trim() }
         notes[i] = fit(n.copy(title = title, body = stripProjects(stripTags(n.body)), tags = tags, projectId = projectId))
@@ -1470,7 +1481,7 @@ class AppStore(private val persistence: Persistence? = null) {
         if (parentId == childId || parent.parentId != null || children(childId).isNotEmpty()) return false
         tasks[i] = child.copy(
             parentId = parentId, projectId = parent.projectId?.takeIf { parent.space == child.space } ?: child.projectId,
-            tags = (parent.tags + child.tags).distinctBy { it.lowercase() },
+            tags = capTags(parent.tags + child.tags),
         )
         saveTasks()
         return true
@@ -1500,7 +1511,7 @@ class AppStore(private val persistence: Persistence? = null) {
         return addTask(
             sub.copy(
                 parentId = parentId, space = parent.space, projectId = parent.projectId,
-                tags = (parent.tags + sub.tags).distinctBy { it.lowercase() },
+                tags = capTags(parent.tags + sub.tags),
             ),
         )
     }

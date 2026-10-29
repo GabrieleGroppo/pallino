@@ -138,6 +138,7 @@ import com.gabriele.pallino.data.deadlineLabel
 import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.NoteType
+import com.gabriele.pallino.data.capTags
 import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.prioLabel
@@ -579,7 +580,7 @@ fun CaptureScreen(
                 if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
                 if (stats.hasHeading) add("Headings")
             }
-            val tags = noteTags("$title $noteText")
+            val tags = capTags(noteTags("$title $noteText"))
             if (tags.isNotEmpty()) add("#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else "")
         }
         else -> parse.chips

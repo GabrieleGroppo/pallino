@@ -16,7 +16,7 @@ menu vanno provati sul dispositivo.
 - **Known locations** nel Profilo: luoghi anche di più parole ("Main library") riconosciuti dopo `at`,
   proposti nell'editor della task, inclusi nel backup.
 - **Task**: modifica completa, subtask a due livelli per associazione, collegamento a una nota, progetto.
-- **Note**: Markdown con preview, `#tag` e `&progetto` che si spostano sotto la nota, note simili e unione,
+- **Note**: Markdown con preview, `#tag` (tre al massimo, anche per liste e task) e `&progetto` che si spostano sotto la nota, note simili e unione,
   estrazione di task, export `.md` / `.zip`, archivio (database v12).
 - **Spazi**: creazione, colore, prompt, progetti, eliminazione (con spostamento o cancellazione del contenuto).
 - **Focus**: classifica a regole (priorità, date, scadenze, prompt dello spazio) e Review today.
@@ -117,7 +117,10 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] `!!!` / `!!` / `!` riconosciuti, `Ciao!` no.
 - [ ] Add mostra solo Preview e Project; dal Profilo si spengono sotto il testo e sopra la tastiera.
 - [ ] Pagina della nota: sotto il testo una sola riga (progetto con menu, tag, Extract tasks, N tasks, Edit/Preview);
-  con molti tag la riga scorre di lato e Edit/Preview resta fermo a destra.
+  con molti chip la riga scorre di lato e Edit/Preview resta fermo a destra.
+- [ ] Tre tag al massimo: in Add `#a #b #c #d` dà "#a +2" e una task con tre tag; in una nota con tre tag un `#quarto`
+  scritto non compare in trasparenza ed esce dal testo al salvataggio; nell'editor della task *Tags* diventa rosso oltre
+  il terzo e salva i primi tre.
 - [ ] Cursore a inizio riga: toccando il margine sinistro accanto a una riga (Add, task e nota; pagina della nota, titolo e
   testo) il cursore va prima della prima lettera.
 - [ ] Add, nota: titolo vuoto → in trasparenza il titolo preso dal testo (25 caratteri al più, con "…"); salvando, la
