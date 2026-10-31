@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -75,6 +76,9 @@ import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.MAX_TAGS
 import com.gabriele.pallino.data.deadlineLabel
 import com.gabriele.pallino.data.dayLabel
+import com.gabriele.pallino.logic.NoteFilters
+import com.gabriele.pallino.logic.NO_PROJECT
+import com.gabriele.pallino.logic.filterTags
 import com.gabriele.pallino.logic.extractTasks
 import com.gabriele.pallino.logic.Proposed
 import com.gabriele.pallino.logic.mergeNotes
@@ -108,27 +112,50 @@ fun NotesScreen(
     onOpenTemplates: () -> Unit = {},
     onCreateTemplate: (Int) -> Unit = {},
 ) {
-    var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
-    val sp = if (scope >= 0) Spaces[scope] else null
+    var templateScope by remember { mutableIntStateOf(-1) }
+    var templateTag by remember { mutableStateOf<String?>(null) }
+    var templateProject by remember { mutableStateOf<String?>(null) }
+    val scope = if (templates) templateScope else store.notesSpace.takeIf { it in Spaces.indices } ?: -1
+    val sp = Spaces.getOrNull(scope)
     val h = sp?.header ?: NeutralHeader
     val main by animateColorAsState(h.bg, tween(300), label = "scope")
-    var tag by remember { mutableStateOf<String?>(null) }
-    var projectFilter by remember { mutableStateOf<String?>(null) }
     val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
     val inScope = store.notes.filter {
-        (if (templates) it.isTemplate else !it.isTemplate && it.archived == archive) &&
-            (scope < 0 || it.space == scope) && (projectFilter == null || it.projectId == projectFilter)
+        (if (templates) it.isTemplate else !it.isTemplate && it.archived == archive) && (scope < 0 || it.space == scope)
     }
-    // tags used in this space, most used first
-    val tagsHere = inScope.flatMap { (it.tags + noteTags(it.title + " " + it.body)).map(String::lowercase) }
+    // Options don't disappear merely because another filter narrowed the results.
+    val tagsHere = inScope.flatMap { it.filterTags().map(String::lowercase) }
         .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-    val activeTag = tag?.takeIf { it in tagsHere }
-    val visible = inScope.filter { n -> activeTag == null || (n.tags + noteTags(n.title + " " + n.body)).any { it.equals(activeTag, true) } }
+    val filters = store.noteFilters.keeping(spaceProjects.map { it.id }, tagsHere)
+    var sheet by remember { mutableStateOf(false) }
+    val projectFilter = if (templates) templateProject else filters.project
+    val activeTag = if (templates) templateTag?.takeIf { it in tagsHere } else filters.tag
+    fun pickProject(id: String?) {
+        if (templates) templateProject = id else store.noteFilters = filters.copy(project = id)
+    }
+    fun pickTag(tag: String?) {
+        if (templates) templateTag = tag else store.noteFilters = filters.copy(tag = tag)
+    }
+    fun pickScope(i: Int) {
+        if (templates) {
+            templateScope = i
+            templateProject = null
+            templateTag = null
+        } else {
+            if (scope != i) store.noteFilters = filters.forOtherSpace()
+            store.notesSpace = i
+        }
+    }
+    val visible = inScope.filter { n ->
+        if (templates) (projectFilter == null || n.projectId == projectFilter) &&
+            (activeTag == null || n.filterTags().any { it.equals(activeTag, true) }) else filters.matches(n)
+    }
     // in the archive a pin doesn't count: it is kept for when the note comes back
     val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }
     val others = if (archive || templates) visible else visible.filter { !it.pinned }
 
-    Column(Modifier.fillMaxSize().background(main)) {
+    Box(Modifier.fillMaxSize().background(main)) {
+    Column(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding()) {
             Row(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
@@ -139,12 +166,18 @@ fun NotesScreen(
                     Text(
                         "${visible.size} " + (if (templates) { if (visible.size == 1) "template" else "templates" } else if (visible.size == 1) "note" else "notes") +
                             (if (archive) " archived" else "") +
-                            (activeTag?.let { " tagged #$it" } ?: ""),
+                            (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: ""),
                         color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
                     )
                 }
                 // a little lighter than the other buttons on a header, as the Filters one in Tasks
                 val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
+                if (!templates) Box {
+                    RoundIconButton(AppIcons.Filter, if (filters.any) "Filters (active)" else "Filters", { sheet = true },
+                        iconSize = 24.dp, background = fill, tint = h.fg)
+                    if (filters.any) Box(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = 8.dp)
+                        .size(10.dp).background(h.accent, CircleShape).border(2.dp, h.bg, CircleShape))
+                }
                 if (templates) {
                     RoundIconButton(AppIcons.Plus, "New template", { onCreateTemplate(if (scope >= 0) scope else store.space) }, iconSize = 22.dp, background = fill, tint = h.fg)
                     RoundIconButton(AppIcons.Close, "Close templates", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
@@ -165,9 +198,9 @@ fun NotesScreen(
                     .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ScopeChip("All", scope == -1, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { scope = -1; projectFilter = null }
+                ScopeChip("All", scope == -1, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(-1) }
                 Spaces.forEachIndexed { i, s ->
-                    SpaceScopeChip(s, scope == i, h) { scope = i; projectFilter = null }
+                    SpaceScopeChip(s, scope == i, h) { pickScope(i) }
                 }
             }
             if (spaceProjects.isNotEmpty() && sp != null) {
@@ -177,9 +210,10 @@ fun NotesScreen(
                         .padding(start = 24.dp, end = 24.dp, bottom = if (tagsHere.isEmpty()) 24.dp else 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ScopeChip("All projects", projectFilter == null, null, h.strong, h.onStrong, h, height = 36.dp) { projectFilter = null }
+                    ScopeChip("All projects", projectFilter == null, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(null) }
+                    if (!templates) ScopeChip("No project", projectFilter == NO_PROJECT, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(NO_PROJECT) }
                     spaceProjects.forEach { p ->
-                        ScopeChip(p.name, projectFilter == p.id, null, h.strong, h.onStrong, h, height = 36.dp) { projectFilter = p.id }
+                        ScopeChip(p.name, projectFilter == p.id, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(p.id) }
                     }
                 }
             }
@@ -193,7 +227,7 @@ fun NotesScreen(
                     tagsHere.forEach { t ->
                         val on = activeTag == t
                         Pill(
-                            onClick = { tag = if (on) null else t },
+                            onClick = { pickTag(if (on) null else t) },
                             background = if (on) h.strong else h.fill,
                             height = 36.dp,
                             startPad = 12.dp,
@@ -221,6 +255,7 @@ fun NotesScreen(
                 Text(
                     when {
                         templates -> "No templates yet. Tap + to write a reusable Markdown note, or save a note as a template from its menu."
+                        filters.any -> "Nothing here. Try changing the filters."
                         !archive -> "No notes here yet. Write one from Add."
                         store.notes.none { it.archived } ->
                             "Nothing archived. A note or a list you archive from its page waits here, out of the way."
@@ -250,6 +285,11 @@ fun NotesScreen(
             onSelect = onNav,
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+    if (sheet && !templates) NoteFiltersSheet(
+        filters = filters, projects = spaceProjects, tags = tagsHere, space = sp,
+        count = visible.size, onChange = { store.noteFilters = it }, onDismiss = { sheet = false },
+    )
     }
 }
 

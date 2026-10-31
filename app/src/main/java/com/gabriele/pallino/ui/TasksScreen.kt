@@ -573,7 +573,7 @@ private fun Meta(content: @Composable () -> Unit) {
 /** A filter's choices as a row of chips (wrapping), [selected] filled with [accent]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> FilterChoices(title: String, choices: List<Pair<String, T>>, selected: T, accent: Color, onAccent: Color, onPick: (T) -> Unit) {
+internal fun <T> FilterChoices(title: String, choices: List<Pair<String, T>>, selected: T, accent: Color, onAccent: Color, onPick: (T) -> Unit) {
     Column {
         Text(title, color = Ink.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))

@@ -176,6 +176,15 @@ modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto *Pin*, 
 pagina: il progetto (un chip con il suo menu, se lo spazio ha progetti), i tag, *Extract tasks* e *N tasks*, che
 scorrono di lato quando non ci stanno, e a destra Edit ↔ Preview.
 
+**Filtri delle note**: il pulsante **Filters** in Notes e nell'archivio apre un foglio come quello delle task.
+Si combinano **Type** (Any, Text notes, Lists), **Pinned** (Any, Pinned, Not pinned), **Project** (Any,
+No project e i progetti dello spazio selezionato), **Tags** (Any, No tags o un tag) e **Content** (Any,
+With a checklist, With unchecked items, All items checked, No checklist). Una lista a puntini non è una checklist;
+“All items checked” richiede almeno una casella. **Reset** toglie tutti i filtri, il bottone in fondo mostra
+quante note restano e un pallino indica i filtri attivi. Spazio e filtri sono salvati anche dopo il riavvio e nei
+backup; cambiando spazio si tolgono progetto e tag specifici, mentre No project e No tags restano. Le righe di
+progetti e tag sono scorciatoie degli stessi filtri. Notes e archivio li condividono; Templates resta indipendente.
+
 **Template per le note**: in alto in Notes, accanto all'archivio, **Templates** apre la raccolta di
 note Markdown riutilizzabili, filtrabile per spazio, progetto e tag. **New template** (il +) crea un modello
 nello spazio selezionato, oppure nello spazio corrente di Add se si stanno guardando tutti gli spazi, e apre

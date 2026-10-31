@@ -1,0 +1,50 @@
+package com.gabriele.pallino.logic
+
+import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteType
+
+/** Empty is a deliberate 'no tags' choice; null means any. */
+const val NO_TAG = ""
+
+enum class NoteKind(val label: String) { Any("Any"), Text("Text notes"), Lists("Lists") }
+enum class NotePin(val label: String) { Any("Any"), Pinned("Pinned"), Unpinned("Not pinned") }
+enum class NoteContent(val label: String) {
+    Any("Any"), Checklist("With a checklist"), Open("With unchecked items"), Done("All items checked"), NoChecklist("No checklist");
+
+    fun matches(note: Note): Boolean {
+        if (this == Any) return true
+        val stats = NoteStats(note.body)
+        return when (this) {
+            Any -> true
+            Checklist -> stats.todos > 0
+            Open -> stats.todosOpen > 0
+            Done -> stats.todos > 0 && stats.todosOpen == 0
+            NoChecklist -> stats.todos == 0
+        }
+    }
+}
+
+fun Note.filterTags(): List<String> = (tags + noteTags(title + " " + body)).distinctBy { it.lowercase() }
+
+/** Composable filters for Notes and its archive; templates have their own library. */
+data class NoteFilters(
+    val kind: NoteKind = NoteKind.Any,
+    val pin: NotePin = NotePin.Any,
+    val project: String? = null,
+    val tag: String? = null,
+    val content: NoteContent = NoteContent.Any,
+) {
+    fun matches(note: Note): Boolean = !note.isTemplate &&
+        (kind == NoteKind.Any || note.type == if (kind == NoteKind.Lists) NoteType.List else NoteType.Note) &&
+        (pin == NotePin.Any || note.pinned == (pin == NotePin.Pinned)) &&
+        (project == null || (note.projectId ?: NO_PROJECT) == project) &&
+        (tag == null || if (tag == NO_TAG) note.filterTags().isEmpty() else note.filterTags().any { it.equals(tag, true) }) &&
+        content.matches(note)
+
+    val any: Boolean get() = this != NoteFilters()
+    fun forOtherSpace() = copy(project = project.takeIf { it == NO_PROJECT }, tag = tag.takeIf { it == NO_TAG })
+    fun keeping(projects: List<String>, tags: List<String>) = copy(
+        project = project.takeIf { it == null || it == NO_PROJECT || it in projects },
+        tag = tag.takeIf { it == null || it == NO_TAG || tags.any { t -> t.equals(it, true) } },
+    )
+}

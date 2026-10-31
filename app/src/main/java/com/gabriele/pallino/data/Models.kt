@@ -10,6 +10,10 @@ import androidx.compose.ui.graphics.lerp
 import com.gabriele.pallino.logic.DayFilter
 import com.gabriele.pallino.logic.FocusContext
 import com.gabriele.pallino.logic.NO_PRIORITY
+import com.gabriele.pallino.logic.NoteFilters
+import com.gabriele.pallino.logic.NoteKind
+import com.gabriele.pallino.logic.NotePin
+import com.gabriele.pallino.logic.NoteContent
 import com.gabriele.pallino.logic.TaskFilters
 import com.gabriele.pallino.logic.noteProjectToken
 import com.gabriele.pallino.logic.noteTags
@@ -399,6 +403,8 @@ class AppStore(private val persistence: Persistence? = null) {
     private var autoBackupState by mutableStateOf(true)
     private var speechLanguageState by mutableStateOf("")
     private var swipeLeftState by mutableStateOf(SwipeAction.Snooze)
+    private var notesSpaceState by mutableIntStateOf(-1)
+    private var noteFiltersState by mutableStateOf(NoteFilters())
     private var tasksSpaceState by mutableIntStateOf(-1)
     private var taskFiltersState by mutableStateOf(TaskFilters())
 
@@ -555,6 +561,27 @@ class AppStore(private val persistence: Persistence? = null) {
             persistence?.setSetting("tasksHideDone", v.hideDone.toString())
         }
 
+    /** Notes and archive share their last chosen space and filters; templates stay independent. */
+    var notesSpace: Int
+        get() = notesSpaceState
+        set(v) {
+            notesSpaceState = v.takeIf { it in Spaces.indices } ?: -1
+            persistence?.setSetting("notesSpace", notesSpaceState.toString())
+        }
+
+    var noteFilters: NoteFilters
+        get() = noteFiltersState
+        set(v) {
+            noteFiltersState = v
+            noteFilterSettings().forEach { (k, value) -> persistence?.setSetting(k, value) }
+        }
+
+    private fun noteFilterSettings() = mapOf(
+        "notesKind" to noteFiltersState.kind.name, "notesPin" to noteFiltersState.pin.name,
+        "notesProject" to choice(noteFiltersState.project), "notesTag" to choice(noteFiltersState.tag),
+        "notesContent" to noteFiltersState.content.name,
+    )
+
     /** A filter that may be "any" (null), as a setting: "*" for any, "=" and the value otherwise ("=" alone is empty). */
     private fun choice(v: String?) = if (v == null) "*" else "=$v"
     private fun choiceOf(s: String?) = s?.takeIf { it.startsWith("=") }?.substring(1)
@@ -694,6 +721,13 @@ class AppStore(private val persistence: Persistence? = null) {
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
         autoBackupState = get("autoBackup") != "false"
         speechLanguageState = get("speechLanguage").orEmpty()
+        notesSpaceState = get("notesSpace")?.toIntOrNull()?.takeIf { it in Spaces.indices } ?: -1
+        noteFiltersState = NoteFilters(
+            kind = NoteKind.entries.firstOrNull { it.name == get("notesKind") } ?: NoteKind.Any,
+            pin = NotePin.entries.firstOrNull { it.name == get("notesPin") } ?: NotePin.Any,
+            project = choiceOf(get("notesProject")), tag = choiceOf(get("notesTag")),
+            content = NoteContent.entries.firstOrNull { it.name == get("notesContent") } ?: NoteContent.Any,
+        )
         tasksSpaceState = get("tasksSpace")?.toIntOrNull()?.takeIf { it in Spaces.indices } ?: -1
         val none = TaskFilters()
         taskFiltersState = TaskFilters(
@@ -754,6 +788,8 @@ class AppStore(private val persistence: Persistence? = null) {
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())
         put("speechLanguage", speechLanguageState)
+        put("notesSpace", notesSpaceState.toString())
+        putAll(noteFilterSettings())
     }
 
     /**
@@ -1000,6 +1036,7 @@ class AppStore(private val persistence: Persistence? = null) {
         meetingJobs.forEachIndexed { i, j -> meetingJobs[i] = j.copy(space = map(j.space)) }
         space = map(spaceState)
         if (tasksSpaceState >= 0) tasksSpace = map(tasksSpaceState)
+        if (notesSpaceState >= 0) notesSpace = map(notesSpaceState)
         saveSpaces()
         saveTasks()
         saveNotes()
@@ -1068,6 +1105,7 @@ class AppStore(private val persistence: Persistence? = null) {
         space = if (spaceState == index) shift(moveTo ?: 0) else shift(spaceState)
         // Tasks showing the space that went shows them all
         if (tasksSpaceState >= 0) tasksSpace = if (tasksSpaceState == index) -1 else shift(tasksSpaceState)
+        if (notesSpaceState >= 0) notesSpace = if (notesSpaceState == index) -1 else shift(notesSpaceState)
         saveTasks()
         saveNotes()
         saveProjects()
