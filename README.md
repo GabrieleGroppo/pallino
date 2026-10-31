@@ -281,8 +281,9 @@ sul lato destro. Tocco o trascinamento sui pallini cambiano spazio con una vibra
 aggiorna il colore dell'intestazione e filtra i contenuti, inclusa la review di Focus. Il primo pallino è **All spaces**
 nelle viste d'insieme; aprendo Add da All si torna all'ultimo spazio concreto, dove si salverà ciò che si scrive.
 Anche archivio e raccolta Templates usano il selettore. Le pagine di dettaglio mantengono lo spazio della nota o della
-task aperta: cambiare vista non sposta i dati. I contenuti lasciano spazio alla barra, e lo scorrimento delle liste
-resta verticale: si cambia spazio solo toccando la barra. Con TalkBack sono disponibili Next space e Previous space.
+task aperta: cambiare vista non sposta i dati. La pillola resta sovrapposta alle task e alle note sul lato destro,
+senza restringere le righe o le schede. Lo scorrimento delle liste resta verticale: si cambia spazio solo toccando
+la pillola. Con TalkBack sono disponibili Next space e Previous space.
 Cambiando spazio si tolgono i filtri specifici per progetto, persona e tag; quelli generici restano. La scelta e
 l'interruttore restano dopo il riavvio e nei backup. Spegnendo l'interruttore tornano le righe di spazi e le selezioni
 indipendenti delle schermate.

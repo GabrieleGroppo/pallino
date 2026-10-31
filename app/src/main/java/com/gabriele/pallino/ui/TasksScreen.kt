@@ -238,7 +238,7 @@ fun TasksScreen(
                     .fillMaxWidth()
                     .background(Ink.Surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
-                contentPadding = PaddingValues(start = 12.dp, end = if (store.sharedSpaceNavigation) 64.dp else 12.dp, top = 8.dp, bottom = 16.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
             ) {
                 if (groups.isEmpty()) {
                     item {

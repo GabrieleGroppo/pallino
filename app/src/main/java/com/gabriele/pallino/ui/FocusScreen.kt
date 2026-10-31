@@ -206,7 +206,7 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Ink.Surface)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 12.dp, end = if (store.sharedSpaceNavigation) 64.dp else 12.dp, top = 8.dp, bottom = 16.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
         ) {
             if (ranked.isEmpty()) {
                 Text(

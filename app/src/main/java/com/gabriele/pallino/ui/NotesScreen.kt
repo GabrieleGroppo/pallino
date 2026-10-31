@@ -254,7 +254,7 @@ fun NotesScreen(
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Ink.Surface)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = if (store.sharedSpaceNavigation) 64.dp else 16.dp, top = 20.dp, bottom = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (visible.isEmpty()) {
