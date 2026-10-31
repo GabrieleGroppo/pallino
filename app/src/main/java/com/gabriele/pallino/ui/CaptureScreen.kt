@@ -85,11 +85,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -150,7 +147,6 @@ import com.gabriele.pallino.logic.listItems
 import com.gabriele.pallino.logic.toggleTodoLine
 import java.time.Instant
 import java.time.ZoneOffset
-import kotlin.math.abs
 
 /** What is being written on Capture; kept above the screen so it survives a trip to Search or Tasks. */
 class CaptureState {
@@ -198,13 +194,6 @@ private sealed class MenuEntry {
     data object Divider : MenuEntry()
 }
 
-private class Coords {
-    var area: LayoutCoordinates? = null
-    var writing: LayoutCoordinates? = null
-    var dots: LayoutCoordinates? = null
-}
-
-
 private fun TextFieldValue.withText(s: String) = TextFieldValue(s, TextRange(s.length))
 
 private fun firstLine(s: String) =
@@ -231,7 +220,6 @@ fun CaptureScreen(
     var taskFocused by remember { mutableStateOf(false) }
     var titleFocused by remember { mutableStateOf(false) }
     var bodyFocused by remember { mutableStateOf(false) }
-    val coords = remember { Coords() }
 
     val meeting = state.meeting && store.cloudConnected
     // a note or a list: both have a title and no microphone, and are saved as notes
@@ -594,12 +582,9 @@ fun CaptureScreen(
 
     // Values the long-lived gesture handlers read.
     val hasText = if (isNote) title.isNotEmpty() || noteText.isNotEmpty() else text.isNotEmpty()
-    val latestHasText by rememberUpdatedState(hasText)
     val latestCanAdd by rememberUpdatedState(canAdd)
     val latestIsNote by rememberUpdatedState(isNote)
     val latestMeeting by rememberUpdatedState(meeting)
-    val onSwipeRight by rememberUpdatedState({ clearFocus(); cancelListening(); onOpenSearch() })
-    val onSwipeVertical by rememberUpdatedState({ d: Int -> go(d) })
     val onAddAction by rememberUpdatedState({ add() })
     val onStartListening by rememberUpdatedState({ startListening() })
     val onFinishListening by rememberUpdatedState({ finishListening() })
@@ -612,43 +597,11 @@ fun CaptureScreen(
             .background(main)
             .imePadding(),
     ) {
-        // ---------- the coloured area: swipe up/down for spaces, right for search ----------
+        // ---------- writing area: space gestures belong exclusively to the side selector ----------
         Box(
             Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .onGloballyPositioned { coords.area = it }
-                .pointerInput(Unit) {
-                    val swipeX = 60.dp.toPx()
-                    val swipeY = 40.dp.toPx()
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        val start = down.position
-                        var end = start
-                        var consumed = false
-                        while (true) {
-                            val ev = awaitPointerEvent(PointerEventPass.Final)
-                            val c = ev.changes.firstOrNull { it.id == down.id } ?: break
-                            end = c.position
-                            if (!c.pressed) {
-                                consumed = c.isConsumed
-                                break
-                            }
-                        }
-                        val area = coords.area
-                        fun inside(c: LayoutCoordinates?) = area != null && c != null && area.isAttached && c.isAttached &&
-                            area.localBoundingBoxOf(c).contains(start)
-                        // the side dots handle their own drags; a field with text keeps its own gestures
-                        val blocked = inside(coords.dots) || (inside(coords.writing) && latestHasText) || consumed
-                        val dx = end.x - start.x
-                        val dy = end.y - start.y
-                        when {
-                            blocked -> Unit
-                            abs(dx) > swipeX && abs(dx) > abs(dy) -> if (dx > 0) onSwipeRight()
-                            abs(dy) > swipeY && abs(dy) > abs(dx) -> onSwipeVertical(if (dy < 0) 1 else -1)
-                        }
-                    }
-                },
+                .fillMaxWidth(),
         ) {
             Column(
                 Modifier
@@ -703,10 +656,9 @@ fun CaptureScreen(
                 Box(
                     Modifier
                         .weight(1f)
-                        .fillMaxWidth()
-                        .onGloballyPositioned { coords.writing = it },
+                        .fillMaxWidth(),
                 ) {
-                    val endPad = 36.dp
+                    val endPad = if (store.sharedSpaceNavigation) 0.dp else 36.dp
                     when {
                         meeting -> MeetingIntro(cur, h, store.meetingTasks, store.meetingMinutes)
                         listening || state.transcribing -> ListeningView(locked, state.transcribing, state.heard, h)
@@ -941,21 +893,22 @@ fun CaptureScreen(
                 }
             }
 
-            SpaceDots(
-                count = Spaces.size,
-                current = idx,
-                color = h.accent,
-                names = Spaces.map { it.name },
-                onPick = { i ->
-                    store.space = i
-                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                },
-                // halfway down the screen, where the thumb reaches
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 8.dp)
-                    .onGloballyPositioned { coords.dots = it },
-            )
+            val selectorModifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)
+            if (store.sharedSpaceNavigation) {
+                SpaceNavigationRail(
+                    scope = idx,
+                    onPick = { store.space = it },
+                    modifier = selectorModifier,
+                    // Add always needs a concrete destination for the task or note being written.
+                    includeAllSpaces = false,
+                )
+            } else {
+                SpaceDots(
+                    count = Spaces.size, current = idx, color = h.accent, names = Spaces.map { it.name },
+                    onPick = { i -> store.space = i; haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
+                    modifier = selectorModifier,
+                )
+            }
         }
 
         // ---------- below: quick-settings tiles + navigation, or the bar above the keyboard ----------

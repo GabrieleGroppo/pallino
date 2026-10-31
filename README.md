@@ -30,9 +30,10 @@ nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa 
 - **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, titolo e testo della
   nota, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
 - Task / Note / List si sceglie con i pulsanti in alto (niente più doppio tap).
-- Swipe verticale per cambiare spazio, oppure tap o trascinamento sui pallini a destra, con una
-  vibrazione a ogni cambio.
-- Swipe verso destra (o tap sulla barra di ricerca) per aprire Search.
+- Tap o trascinamento sui pallini a destra per cambiare spazio, con una vibrazione a ogni cambio.
+  Con la navigazione sperimentale di Labs anche Add usa la stessa pillola flottante delle altre pagine.
+  Gli swipe fuori dal selettore non cambiano spazio né aprono Search.
+- Tap sulla barra di ricerca per aprire Search.
 - Note in Markdown, scritte direttamente: `# titolo`, `- elenco`, `1. elenco`, `- [ ] to-do`, `> citazione`,
   `**grassetto**`, `*corsivo*`, `_sottolineato_`, `==evidenziato==`, e `#tag` ovunque nel testo (filtrabili in Notes). Con Invio su un elemento di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
@@ -277,13 +278,15 @@ test coincidano, e lo riscrive con `WRITE_DEMO=1`.
 
 **Navigazione per spazio (sperimentale, spenta di default)**: Profilo → *Labs* → **Shared space navigation
 (experimental)**. Porta la barra verticale di pallini di Add anche in **Tasks, Notes e Focus**, a metà schermo
-sul lato destro. Tocco o trascinamento sui pallini cambiano spazio con una vibrazione; la scelta segue i tab,
+sul lato destro, con la stessa pillola anche su **Add** (senza All spaces, perché serve uno spazio in cui salvare).
+Tocco o trascinamento sui pallini cambiano spazio con una vibrazione; la scelta segue i tab,
 aggiorna il colore dell'intestazione e filtra i contenuti, inclusa la review di Focus. Il primo pallino è **All spaces**
 nelle viste d'insieme; aprendo Add da All si torna all'ultimo spazio concreto, dove si salverà ciò che si scrive.
 Anche archivio e raccolta Templates usano il selettore. Le pagine di dettaglio mantengono lo spazio della nota o della
 task aperta: cambiare vista non sposta i dati. La pillola resta sovrapposta alle task e alle note sul lato destro,
 senza restringere le righe o le schede. Lo scorrimento delle liste resta verticale: si cambia spazio solo toccando
-la pillola. Con TalkBack sono disponibili Next space e Previous space.
+la pillola. Su Add sono rimossi anche gli swipe di pagina: la ricerca si apre dalla barra in alto.
+Con TalkBack sono disponibili Next space e Previous space.
 Cambiando spazio si tolgono i filtri specifici per progetto, persona e tag; quelli generici restano. La scelta e
 l'interruttore restano dopo il riavvio e nei backup. Spegnendo l'interruttore tornano le righe di spazi e le selezioni
 indipendenti delle schermate.
