@@ -98,7 +98,7 @@ fun FocusScreen(
     if (reviewing) {
         ReviewDeck(store, toaster, onExit = { reviewing = false })
     } else {
-        FocusList(store, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, onOpenMeeting = onOpenMeeting)
+        FocusList(store, toaster, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, onOpenMeeting = onOpenMeeting)
     }
 }
 
@@ -109,7 +109,7 @@ private fun dueByToday(t: Task) = t.day?.let { it <= 0 } == true
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit, onOpenMeeting: (String) -> Unit) {
+private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit, onOpenMeeting: (String) -> Unit) {
     val ranked = rankAll(store.tasks, store.focusContext())
     val today = ranked.count { dueByToday(it.task) }
 
@@ -221,7 +221,11 @@ private fun FocusList(store: AppStore, onReview: () -> Unit, onNav: (NavTab) -> 
                     }
                     items.forEach { r ->
                         n++
-                        FocusRow(n, r, onOpen = { onOpenTask(r.task.id) }) { store.toggleTask(r.task.id) }
+                        FocusRow(n, r, onOpen = { onOpenTask(r.task.id) }) {
+                            val before = listOf(r.task) + store.descendants(r.task.id)
+                            store.toggleTask(r.task.id)
+                            toaster.show("“${r.task.title}” done", "Undo") { store.restoreTasks(before) }
+                        }
                     }
                 }
             }
@@ -295,7 +299,7 @@ private fun FocusRow(n: Int, r: Ranked, onOpen: () -> Unit, onToggle: () -> Unit
 
 private enum class Decision { Done, Snooze, Discard }
 
-private class Undo(val decision: Decision, val before: Task, val trashed: Long?)
+private class Undo(val decision: Decision, val before: List<Task>, val trashed: Long?)
 
 @Composable
 private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
@@ -314,19 +318,20 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
     fun decide(d: Decision) {
         val t = current ?: return
         var trashed: Long? = null
+        val before = listOf(t) + store.descendants(t.id)
         when (d) {
-            Decision.Done -> store.updateTask(t.copy(done = true))
+            Decision.Done -> store.setDone(t.id)
             Decision.Snooze -> store.updateTask(t.copy(day = max(t.day ?: 0, 0) + 1))
             Decision.Discard -> trashed = store.deleteTask(t.id)
         }
-        history.add(Undo(d, t, trashed))
+        history.add(Undo(d, before, trashed))
         index++
     }
 
     fun undo() {
         if (history.isEmpty() || busy) return
         val u = history.removeAt(history.lastIndex)
-        if (u.decision == Decision.Discard) store.restore(u.trashed) else store.updateTask(u.before)
+        if (u.decision == Decision.Discard) store.restore(u.trashed) else store.restoreTasks(u.before)
         index--
         toaster.show("Undone")
     }

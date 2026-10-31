@@ -104,6 +104,9 @@ fun NotesScreen(
     archive: Boolean = false,
     onOpenArchive: () -> Unit = {},
     onBack: () -> Unit = {},
+    templates: Boolean = false,
+    onOpenTemplates: () -> Unit = {},
+    onCreateTemplate: (Int) -> Unit = {},
 ) {
     var scope by remember { mutableIntStateOf(-1) } // -1 = all spaces
     val sp = if (scope >= 0) Spaces[scope] else null
@@ -113,7 +116,8 @@ fun NotesScreen(
     var projectFilter by remember { mutableStateOf<String?>(null) }
     val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
     val inScope = store.notes.filter {
-        it.archived == archive && (scope < 0 || it.space == scope) && (projectFilter == null || it.projectId == projectFilter)
+        (if (templates) it.isTemplate else !it.isTemplate && it.archived == archive) &&
+            (scope < 0 || it.space == scope) && (projectFilter == null || it.projectId == projectFilter)
     }
     // tags used in this space, most used first
     val tagsHere = inScope.flatMap { (it.tags + noteTags(it.title + " " + it.body)).map(String::lowercase) }
@@ -121,29 +125,34 @@ fun NotesScreen(
     val activeTag = tag?.takeIf { it in tagsHere }
     val visible = inScope.filter { n -> activeTag == null || (n.tags + noteTags(n.title + " " + n.body)).any { it.equals(activeTag, true) } }
     // in the archive a pin doesn't count: it is kept for when the note comes back
-    val pinned = if (archive) emptyList() else visible.filter { it.pinned }
-    val others = if (archive) visible else visible.filter { !it.pinned }
+    val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }
+    val others = if (archive || templates) visible else visible.filter { !it.pinned }
 
     Column(Modifier.fillMaxSize().background(main)) {
         Column(Modifier.statusBarsPadding()) {
-            Row(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (archive) "Archive" else sp?.name ?: "All notes",
+                        if (templates) "Templates" else if (archive) "Archive" else sp?.name ?: "All notes",
                         color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
                     )
                     Text(
-                        "${visible.size} " + (if (visible.size == 1) "note" else "notes") + (if (archive) " archived" else "") +
+                        "${visible.size} " + (if (templates) { if (visible.size == 1) "template" else "templates" } else if (visible.size == 1) "note" else "notes") +
+                            (if (archive) " archived" else "") +
                             (activeTag?.let { " tagged #$it" } ?: ""),
                         color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
                     )
                 }
                 // a little lighter than the other buttons on a header, as the Filters one in Tasks
                 val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
-                if (archive) {
+                if (templates) {
+                    RoundIconButton(AppIcons.Plus, "New template", { onCreateTemplate(if (scope >= 0) scope else store.space) }, iconSize = 22.dp, background = fill, tint = h.fg)
+                    RoundIconButton(AppIcons.Close, "Close templates", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
+                } else if (archive) {
                     RoundIconButton(AppIcons.Close, "Close the archive", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
                 } else {
-                    val archived = store.notes.count { it.archived }
+                    RoundIconButton(AppIcons.Template, "Templates", onOpenTemplates, iconSize = 22.dp, background = fill, tint = h.fg)
+                    val archived = store.notes.count { !it.isTemplate && it.archived }
                     RoundIconButton(
                         AppIcons.Archive, if (archived == 0) "Archive" else "Archive, $archived " + if (archived == 1) "note" else "notes",
                         onOpenArchive, iconSize = 22.dp, background = fill, tint = h.fg,
@@ -211,6 +220,7 @@ fun NotesScreen(
             if (visible.isEmpty()) {
                 Text(
                     when {
+                        templates -> "No templates yet. Tap + to write a reusable Markdown note, or save a note as a template from its menu."
                         !archive -> "No notes here yet. Write one from Add."
                         store.notes.none { it.archived } ->
                             "Nothing archived. A note or a list you archive from its page waits here, out of the way."
@@ -257,6 +267,8 @@ fun NoteDetailScreen(
     onBack: () -> Unit,
     onOpenTasksForNote: (String) -> Unit = {},
     onOpenNote: (String) -> Unit = {},
+    initialEditing: Boolean = false,
+    onUseTemplate: (String) -> Unit = {},
 ) {
     val note = store.notes.firstOrNull { it.id == noteId }
     if (note == null) {
@@ -265,15 +277,15 @@ fun NoteDetailScreen(
     }
     val c = Spaces[note.space]
     val exporter = rememberExporter(toaster)
-    var editing by remember { mutableStateOf(false) }
-    var moreMenu by remember { mutableStateOf(false) }
-    var projectMenu by remember { mutableStateOf(false) }
+    var editing by remember(noteId) { mutableStateOf(false) }
+    var moreMenu by remember(noteId) { mutableStateOf(false) }
+    var projectMenu by remember(noteId) { mutableStateOf(false) }
     // tasks proposed by "Extract tasks", while the sheet is open
-    var candidates by remember { mutableStateOf<List<Proposed>?>(null) }
+    var candidates by remember(noteId) { mutableStateOf<List<Proposed>?>(null) }
     val linkedCount = store.tasks.count { it.noteId == noteId }
     // the note to merge with, while the merge sheet is open
-    var merging by remember { mutableStateOf<Note?>(null) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    var merging by remember(noteId) { mutableStateOf<Note?>(null) }
+    var confirmDelete by remember(noteId) { mutableStateOf(false) }
     var title by remember(noteId) { mutableStateOf(TextFieldValue(note.title, TextRange(note.title.length))) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
     // a list being edited: its items, one per row
@@ -297,6 +309,8 @@ fun NoteDetailScreen(
         listDraft = if (isList) ListDraft(note.body) else null
         editing = true
     }
+
+    LaunchedEffect(noteId) { if (initialEditing) startEditing() }
 
     fun finishEditing() {
         editing = false
@@ -324,11 +338,11 @@ fun NoteDetailScreen(
                 RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
                 Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
                     Box(Modifier.size(8.dp).background(h.accent, RoundedCornerShape(4.dp)))
-                    Text(c.name + if (note.archived) " · Archived" else "", color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(c.name + if (note.isTemplate) " · Template" else if (note.archived) " · Archived" else "", color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.weight(1f))
                 // an archived note isn't pinned while it is in the archive (its pin waits for it)
-                if (!note.archived) {
+                if (!note.archived && !note.isTemplate) {
                     RoundIconButton(
                         AppIcons.Pin,
                         if (note.pinned) "Unpin" else "Pin",
@@ -337,8 +351,8 @@ fun NoteDetailScreen(
                         tint = if (note.pinned) h.onStrong else h.fg,
                     )
                 }
-                val what = if (isList) "List" else "Note"
-                RoundIconButton(
+                val what = if (note.isTemplate) "Template" else if (isList) "List" else "Note"
+                if (!note.isTemplate) RoundIconButton(
                     AppIcons.Archive,
                     if (note.archived) "Unarchive" else "Archive",
                     {
@@ -390,6 +404,16 @@ fun NoteDetailScreen(
                                 }
                             },
                         )
+                        if (!note.isTemplate) DropdownMenuItem(
+                            text = { Text("Save as template", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.Template, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                moreMenu = false
+                                store.saveNoteAsTemplate(noteId)?.let { template ->
+                                    toaster.show("Template saved", "Open") { onOpenNote(template.id) }
+                                }
+                            },
+                        )
                         HorizontalDivider(color = Ink.Line)
                         DropdownMenuItem(
                             text = { Text("Delete ${what.lowercase()}", color = Ink.Danger) },
@@ -403,6 +427,20 @@ fun NoteDetailScreen(
                 }
             }
 
+            if (note.isTemplate) {
+                Pill(
+                    onClick = {
+                        if (editing) finishEditing()
+                        onUseTemplate(noteId)
+                    },
+                    background = h.strong, height = 44.dp,
+                    startPad = 16.dp, endPad = 16.dp,
+                ) {
+                    Icon(AppIcons.Template, null, tint = h.onStrong, modifier = Modifier.size(18.dp))
+                    Text("Use template", color = h.onStrong, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
             if (editing) {
                 val titleStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
                 BasicTextField(
@@ -413,7 +451,7 @@ fun NoteDetailScreen(
                     cursorBrush = SolidColor(h.fg),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
-                    modifier = Modifier.reachIntoMargin().fillMaxWidth(),
+                    modifier = Modifier.reachIntoMargin().fillMaxWidth().semantics { contentDescription = if (note.isTemplate) "Template title" else "Note title" },
                     decorationBox = { inner ->
                         Box(Modifier.padding(start = WritingGutter)) {
                             // emptied, the title the note will take from its text
@@ -434,7 +472,7 @@ fun NoteDetailScreen(
                     textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
                     cursorBrush = SolidColor(h.fg),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.reachIntoMargin().fillMaxWidth().weight(1f),
+                    modifier = Modifier.reachIntoMargin().fillMaxWidth().weight(1f).semantics { contentDescription = if (note.isTemplate) "Template Markdown" else "Note Markdown" },
                     decorationBox = { inner ->
                         Box(Modifier.padding(start = WritingGutter)) {
                             if (body.text.isEmpty()) Text("Write freely. Markdown works here.", color = h.fg.copy(alpha = 0.8f), fontSize = 17.sp)
@@ -572,24 +610,26 @@ fun NoteDetailScreen(
                             if (saved) Icon(AppIcons.Close, null, tint = h.fg.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
                         }
                     }
-                    // tasks attached to this note: make them from the text, or see them in Tasks
-                    Pill(
-                        onClick = {
-                            if (editing) finishEditing()
-                            candidates = store.note(noteId)?.let { extractTasks(it, store.tasks, store.placeNames) }
-                        },
-                        background = h.fill,
-                        height = 36.dp,
-                        startPad = 12.dp,
-                        endPad = 14.dp,
-                    ) {
-                        Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(16.dp))
-                        Text("Extract tasks", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    }
-                    if (linkedCount > 0) {
-                        Pill(onClick = { onOpenTasksForNote(noteId) }, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                            Icon(AppIcons.ListCheck, null, tint = h.fg, modifier = Modifier.size(16.dp))
-                            Text("$linkedCount " + (if (linkedCount == 1) "task" else "tasks"), color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    // Template to-dos become tasks only after creating a real note from the template.
+                    if (!note.isTemplate) {
+                        Pill(
+                            onClick = {
+                                if (editing) finishEditing()
+                                candidates = store.note(noteId)?.let { extractTasks(it, store.tasks, store.placeNames) }
+                            },
+                            background = h.fill,
+                            height = 36.dp,
+                            startPad = 12.dp,
+                            endPad = 14.dp,
+                        ) {
+                            Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                            Text("Extract tasks", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        }
+                        if (linkedCount > 0) {
+                            Pill(onClick = { onOpenTasksForNote(noteId) }, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                                Icon(AppIcons.ListCheck, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                                Text("$linkedCount " + (if (linkedCount == 1) "task" else "tasks"), color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -614,13 +654,14 @@ fun NoteDetailScreen(
                 text = {
                     Text(
                         if (linkedCount > 0) "Its $linkedCount " + (if (linkedCount == 1) "task stays" else "tasks stay") + ", without the link to the note."
+                        else if (note.isTemplate) "The template goes to Trash. Notes already created from it stay as they are."
                         else "The note is removed from this phone.",
                     )
                 },
                 confirmButton = {
                     TextButton(onClick = {
                         confirmDelete = false
-                        toaster.deleted("Note deleted", store, store.deleteNote(note.id))
+                        toaster.deleted(if (note.isTemplate) "Template deleted" else "Note deleted", store, store.deleteNote(note.id))
                         onBack()
                     }) { Text("Delete", color = Ink.Danger) }
                 },

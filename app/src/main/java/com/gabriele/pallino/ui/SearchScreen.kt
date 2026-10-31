@@ -100,7 +100,7 @@ private class SearchResult(query: String, typeChoice: String, spaceChoice: Int, 
         (space < 0 || t.space == space) && (pred?.invoke(t) ?: true) && hit(t.title + " " + t.desc + " " + t.tags.joinToString(" ") { "#$it" })
     }
     val noteMatches = if (type == "tasks" || pred != null) emptyList() else notes.filter { n ->
-        (space < 0 || n.space == space) && hit(n.title + " " + n.body + " " + n.tags.joinToString(" ") { "#$it" })
+        !n.isTemplate && (space < 0 || n.space == space) && hit(n.title + " " + n.body + " " + n.tags.joinToString(" ") { "#$it" })
     }.sortedWith(compareBy({ it.archived }, { !it.pinned })) // archived ones too, after the others
 
     val noQuery = q.isEmpty()

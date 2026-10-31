@@ -23,7 +23,7 @@ object Backup {
         val today = if (relativeDates) 0L else store.today.toEpochDay()
         val root = JSONObject()
         root.put("format", FORMAT)
-        root.put("version", 3)
+        root.put("version", 4)
         root.put("exportedAt", Instant.now().toString())
         if (relativeDates) root.put("relativeDates", true)
         if (withSettings) root.put("settings", JSONObject(store.settingsSnapshot()))
@@ -44,6 +44,8 @@ object Backup {
         .put("done", t.done).put("noteId", t.noteId ?: JSONObject.NULL).put("parentId", t.parentId ?: JSONObject.NULL)
         .put("projectId", t.projectId ?: JSONObject.NULL)
         .put("reminders", JSONArray(t.reminders.map { it.encode() }))
+        .put("recurrence", t.recurrence?.let(RecurrenceCodec::json) ?: JSONObject.NULL)
+        .put("habit", HabitCodec.json(t.habit))
 
     fun spaceJson(s: Space): JSONObject = JSONObject()
         .put("name", s.name).put("palette", s.palette).put("prompt", s.prompt)
@@ -86,6 +88,8 @@ object Backup {
         parentId = if (o.isNull("parentId")) null else o.getInt("parentId"),
         projectId = o.stringOrNull("projectId"),
         reminders = strings(o.optJSONArray("reminders")).mapNotNull(::decodeReminder),
+        recurrence = RecurrenceCodec.read(o.optJSONObject("recurrence")),
+        habit = HabitCodec.read(o.optJSONObject("habit")),
     )
 
     fun noteFrom(o: JSONObject) = Note(

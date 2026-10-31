@@ -39,7 +39,7 @@ class ItalianTest {
         val p = TaskParse("Consegnare la relazione entro venerdì alle 12", now = now)
         assertEquals("venerdì", p.deadlineWord)
         assertEquals("Consegnare la relazione", p.toTask(0).title)
-        assertEquals(dayOffset("fri"), p.toTask(0).deadline)
+        assertEquals(dayOffset("fri", today), p.toTask(0).deadline)
         assertEquals("12:00 PM", p.toTask(0).deadlineTime)
         assertNull(p.toTask(0).day) // by when, not when
         assertEquals("", p.toTask(0).time)

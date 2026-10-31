@@ -31,7 +31,7 @@ enum class NoteFormat(val ext: String, val mime: String) {
  * only for a list (a note without it is text).
  */
 fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String = buildString {
-    val linked = tasks.filter { it.noteId == note.id }
+    val linked = if (note.isTemplate) emptyList() else tasks.filter { it.noteId == note.id }
     append("---\n")
     append("Title: ").append(note.title.replace('\n', ' ')).append('\n')
     if (note.type != NoteType.Note) append("Type: ").append(note.type.key).append('\n')

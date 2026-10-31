@@ -59,13 +59,15 @@ import androidx.core.view.WindowCompat
 import com.gabriele.pallino.PallinoApp
 import com.gabriele.pallino.data.Appearance
 import com.gabriele.pallino.data.Ink
+import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.logic.alarms
 import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Note, Task, Meeting, MeetingReview, Profile, Space }
+enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Meeting, MeetingReview, Profile, Space }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast, with an [action] such as Undo. */
 class Toaster {
@@ -110,6 +112,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val toaster = remember { Toaster() }
     var screen by remember { mutableStateOf(Screen.Capture) }
     var openNote by remember { mutableStateOf("") }
+    var noteStartEditing by remember { mutableStateOf(false) }
     var tasksNoteFilter by remember { mutableStateOf<String?>(null) }
     var noteBack by remember { mutableStateOf(Screen.Notes) }
     var openTask by remember { mutableIntStateOf(-1) }
@@ -134,8 +137,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
 
-    fun openNoteFrom(from: Screen, id: String) {
+    fun openNoteFrom(from: Screen, id: String, edit: Boolean = false) {
         openNote = id
+        noteStartEditing = edit
         noteBack = from
         screen = Screen.Note
     }
@@ -243,7 +247,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
             Screen.MeetingReview -> screen = Screen.Focus
             Screen.Space -> screen = Screen.Profile
-            Screen.Archive -> screen = Screen.Notes
+            Screen.Archive, Screen.Templates -> screen = Screen.Notes
             Screen.Meeting -> endMeeting()
             else -> screen = Screen.Capture
         }
@@ -345,11 +349,20 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 Screen.Notes -> NotesScreen(
                     store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) },
                     onOpenArchive = { screen = Screen.Archive },
+                    onOpenTemplates = { screen = Screen.Templates },
                 )
                 // the archived notes and lists: a note opened from here comes back here
                 Screen.Archive -> NotesScreen(
                     store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it.id) },
                     archive = true, onBack = { screen = Screen.Notes },
+                )
+                Screen.Templates -> NotesScreen(
+                    store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it.id) },
+                    templates = true, onBack = { screen = Screen.Notes },
+                    onCreateTemplate = { space ->
+                        val template = store.addNote(Note("", space, "New template", "", type = NoteType.Template))
+                        openNoteFrom(Screen.Templates, template.id, edit = true)
+                    },
                 )
                 Screen.Note -> NoteDetailScreen(
                     store = store,
@@ -360,7 +373,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                         tasksNoteFilter = id
                         screen = Screen.Tasks
                     },
-                    onOpenNote = { id -> openNote = id },
+                    onOpenNote = { id -> openNoteFrom(if (store.note(id)?.isTemplate == true) Screen.Templates else noteBack, id) },
+                    initialEditing = noteStartEditing,
+                    onUseTemplate = { id ->
+                        store.useTemplate(id)?.let { created ->
+                            openNoteFrom(Screen.Notes, created.id, edit = true)
+                            toaster.show("Note created from template")
+                        }
+                    },
                 )
                 Screen.MeetingReview -> MeetingReviewScreen(store = store, jobId = openMeeting, toaster = toaster, onDone = { screen = Screen.Focus })
                 Screen.Meeting -> MeetingScreen(

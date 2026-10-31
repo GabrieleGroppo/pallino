@@ -46,7 +46,7 @@ const val SIMILAR_THRESHOLD = 0.3
 /** The notes in the same space that look like [note], most similar first. */
 fun similarNotes(note: Note, all: List<Note>, limit: Int = 3): List<Pair<Note, Double>> =
     all.asSequence()
-        .filter { it.id != note.id && it.space == note.space }
+        .filter { !note.isTemplate && !it.isTemplate && it.id != note.id && it.space == note.space }
         .map { it to similarity(note, it) }
         .filter { it.second >= SIMILAR_THRESHOLD }
         .sortedByDescending { it.second }

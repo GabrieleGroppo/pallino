@@ -62,6 +62,7 @@ import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.dateLabel
+import com.gabriele.pallino.data.currentStreak
 import com.gabriele.pallino.data.deadlineLabel
 import com.gabriele.pallino.data.dayLabel
 import com.gabriele.pallino.data.whenLabel
@@ -103,9 +104,15 @@ fun TaskScreen(
     val openBelow = store.descendants(t.id).count { !it.done }
     val path = store.ancestors(t.id)
 
+    fun complete(all: Boolean = false) {
+        val before = listOf(t) + store.descendants(t.id)
+        if (all) store.completeTree(t.id) else store.toggleTask(t.id)
+        if (!t.done && t.recurrence != null) toaster.show("Done · Next: ${dayLabel(store.task(t.id)?.day)}", "Undo") { store.restoreTasks(before) }
+    }
+
     // ticking a task with open subtasks asks first
     fun toggleDone() {
-        if (!t.done && openBelow > 0) confirmComplete = true else store.toggleTask(t.id)
+        if (!t.done && openBelow > 0) confirmComplete = true else complete()
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -197,6 +204,10 @@ fun TaskScreen(
             t.day?.let { day ->
                 Detail(AppIcons.Cal, "When", dayLabel(day).let { d -> if (day > 1 || day < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
             }
+            t.recurrence?.let { repeat ->
+                Detail(AppIcons.Repeat, "Repeat", repeat.label)
+                Detail(AppIcons.TaskCircle, "Habit", "${t.habit.total} completed · Streak ${t.currentStreak()} · Best ${t.habit.best}")
+            }
             deadlineLabel(t)?.let { Detail(AppIcons.Alarm, "Deadline", it) }
             // the ones set on the task, and the one at its time from Profile
             val reminders = (t.reminders + listOfNotNull(store.reminderLead?.takeIf { t.day != null && t.time.isNotEmpty() }?.let { Reminder.Before(it) })).distinct()
@@ -227,7 +238,7 @@ fun TaskScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("All subtasks are done", color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                        Pill(onClick = { store.toggleTask(t.id) }, background = c.main, height = 40.dp, startPad = 14.dp, endPad = 14.dp) {
+                        Pill(onClick = { complete() }, background = c.main, height = 40.dp, startPad = 14.dp, endPad = 14.dp) {
                             Text("Complete it", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -247,7 +258,8 @@ fun TaskScreen(
                                 .size(44.dp)
                                 .clip(CircleShape)
                                 .clickable(role = Role.Checkbox) {
-                                    if (!sub.done && store.descendants(sub.id).any { !it.done }) store.completeTree(sub.id) else store.toggleTask(sub.id)
+                                    store.toggleTask(sub.id)
+                                    if (!sub.done && sub.recurrence != null) toaster.show("Done · Next: ${dayLabel(store.task(sub.id)?.day)}", "Undo") { store.restoreTasks(listOf(sub)) }
                                 }
                                 .semantics { contentDescription = (if (sub.done) "Mark as not done: " else "Complete: ") + sub.title },
                             contentAlignment = Alignment.Center,
@@ -410,8 +422,8 @@ fun TaskScreen(
     if (confirmComplete) {
         CompleteParentDialog(
             t, openBelow,
-            onAll = { store.completeTree(t.id); confirmComplete = false },
-            onOnlyThis = { store.toggleTask(t.id); confirmComplete = false },
+            onAll = { complete(all = true); confirmComplete = false },
+            onOnlyThis = { complete(); confirmComplete = false },
             onDismiss = { confirmComplete = false },
         )
     }
@@ -498,7 +510,7 @@ fun CompleteParentDialog(t: Task, openSubtasks: Int, onAll: () -> Unit, onOnlyTh
 @Composable
 private fun NotePicker(store: AppStore, space: Int, current: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val c = Spaces[space]
-    val notes = store.notes.filter { it.space == space && (!it.archived || it.id == current) }.sortedByDescending { it.pinned }
+    val notes = store.notes.filter { !it.isTemplate && it.space == space && (!it.archived || it.id == current) }.sortedByDescending { it.pinned }
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         Box(

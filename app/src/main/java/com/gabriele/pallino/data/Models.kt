@@ -216,6 +216,8 @@ data class Task(
     val projectId: String? = null,
     /** Reminders set for this task (";…" when it was written); the one at its time comes from the settings. */
     val reminders: List<Reminder> = emptyList(),
+    val recurrence: Recurrence? = null,
+    val habit: HabitProgress = HabitProgress(),
 )
 
 /** A task and its subtasks; subtasks can't have their own. */
@@ -239,16 +241,19 @@ data class Note(
     val type: NoteType = NoteType.Note,
     /** In the archive: out of Notes (and of the lists that pick a note), still searched. A pinned one stays pinned for when it comes back. */
     val archived: Boolean = false,
-)
+) {
+    /** A reusable Markdown note, listed in Templates rather than Notes or the archive. */
+    val isTemplate: Boolean get() = type == NoteType.Template
+}
 
 /**
  * What a note is, saved with it ("type" in the database, the backup and the .pallino front matter): text, or a
- * list. A list's body is Markdown too (one "- " or "- [ ] " per item), edited one item per row.
+ * list, or a reusable Markdown template. A list's body is Markdown too (one "- " or "- [ ] " per item), edited one item per row.
  */
 enum class NoteType {
-    Note, List;
+    Note, List, Template;
 
-    /** As written in the database and in files: "note", "list". */
+    /** As written in the database and in files: "note", "list", "template". */
     val key: String get() = name.lowercase()
 
     companion object {
@@ -890,7 +895,7 @@ class AppStore(private val persistence: Persistence? = null) {
         imported.forEach { m ->
             val project = m.project?.let { name -> addProject(space, name) }
             val n = addNote(Note("", space, m.title, m.body, tags = m.tags, projectId = project?.id, type = m.type))
-            m.tasks.forEach { title ->
+            (if (n.isTemplate) emptyList() else m.tasks).forEach { title ->
                 val i = tasks.indexOfFirst { it.space == space && it.title.equals(title, true) && it.noteId == null }
                 if (i >= 0) tasks[i] = tasks[i].copy(noteId = n.id) else tasks.add(0, Task(nextId++, space, title, day = 0, noteId = n.id, projectId = project?.id))
             }
@@ -1216,10 +1221,20 @@ class AppStore(private val persistence: Persistence? = null) {
     }
 
     /** A project belongs to one space: a task or note moved elsewhere leaves it. Tags are [MAX_TAGS] at most. */
-    private fun fit(task: Task) = task.copy(tags = capTags(task.tags)).let { t ->
+    private fun fit(task: Task) = task.copy(tags = capTags(task.tags)).let { original ->
+        val r = original.recurrence
+        val date = r?.let { original.day?.let { offset -> today.plusDays(offset.toLong()) } ?: it.first(today) }
+        val t = if (r == null) original else original.copy(
+            day = (date!!.toEpochDay() - today.toEpochDay()).toInt(),
+            recurrence = r.copy(anchorDay = r.anchorDay ?: date.dayOfMonth),
+        )
         if (t.projectId == null || project(t.projectId)?.space == t.space) t else t.copy(projectId = null)
     }
-    private fun fit(note: Note) = note.copy(tags = capTags(note.tags)).let { n ->
+    private fun fit(note: Note) = note.copy(
+        tags = capTags(note.tags),
+        archived = note.archived && !note.isTemplate,
+        pinned = note.pinned && !note.isTemplate,
+    ).let { n ->
         if (n.projectId == null || project(n.projectId)?.space == n.space) n else n.copy(projectId = null)
     }
 
@@ -1244,6 +1259,18 @@ class AppStore(private val persistence: Persistence? = null) {
         return notes.first { it.id == n.id }
     }
 
+    /** Saves a separate reusable Markdown copy; the source note and its linked tasks stay as they are. */
+    fun saveNoteAsTemplate(id: String): Note? {
+        val source = note(id)?.takeUnless { it.isTemplate } ?: return null
+        return addNote(source.copy(type = NoteType.Template, pinned = false, archived = false))
+    }
+
+    /** Each use gets a new id and independent text, with the template's space, project and tags. */
+    fun useTemplate(id: String): Note? {
+        val source = note(id)?.takeIf { it.isTemplate } ?: return null
+        return addNote(source.copy(type = NoteType.Note, pinned = false, archived = false))
+    }
+
     /**
      * Folds note [otherId] into [keepId] (see [mergeNotes]); the other note's tasks move to the kept one and the
      * other note goes to the trash (restoring it takes its tasks back). Returns the kept note.
@@ -1251,6 +1278,7 @@ class AppStore(private val persistence: Persistence? = null) {
     fun mergeNotes(keepId: String, otherId: String): Note? {
         val keep = note(keepId) ?: return null
         val other = note(otherId) ?: return null
+        if (keep.isTemplate || other.isTemplate) return null
         toTrash(
             Trashed(
                 "Note “${other.title.ifBlank { "Untitled" }}”, merged into “${keep.title.ifBlank { "Untitled" }}”",
@@ -1292,7 +1320,7 @@ class AppStore(private val persistence: Persistence? = null) {
     /** Attaches a task to a note, or detaches it with null. */
     fun attachTask(taskId: Int, noteId: String?) {
         val i = tasks.indexOfFirst { it.id == taskId }
-        if (i < 0) return
+        if (i < 0 || note(noteId)?.isTemplate == true) return
         tasks[i] = tasks[i].copy(noteId = noteId)
         saveTasks()
     }
@@ -1314,7 +1342,7 @@ class AppStore(private val persistence: Persistence? = null) {
     /** Puts a note (or a list) in the archive, or back in Notes with false; the rest stays as it is, its pin too. */
     fun archiveNote(id: String, archived: Boolean = true) {
         val i = notes.indexOfFirst { it.id == id }
-        if (i < 0 || notes[i].archived == archived) return
+        if (i < 0 || notes[i].isTemplate || notes[i].archived == archived) return
         notes[i] = notes[i].copy(archived = archived)
         saveNotes()
     }
@@ -1325,7 +1353,8 @@ class AppStore(private val persistence: Persistence? = null) {
         if (i < 0) return null
         val n = notes[i]
         val relinks = tasks.filter { it.noteId == id }.map { Relink(LinkField.Note, id, null, taskId = it.id) }
-        val entry = toTrash(Trashed("Note “${n.title.ifBlank { "Untitled" }}”", notes = listOf(n), noteIndex = i, relinks = relinks))
+        val what = if (n.isTemplate) "Template" else "Note"
+        val entry = toTrash(Trashed("$what “${n.title.ifBlank { "Untitled" }}”", notes = listOf(n), noteIndex = i, relinks = relinks))
         notes.removeAt(i)
         var changed = false
         tasks.forEachIndexed { i, t ->
@@ -1344,7 +1373,9 @@ class AppStore(private val persistence: Persistence? = null) {
         val i = tasks.indexOfFirst { it.id == task.id }
         if (i >= 0) {
             val before = tasks[i]
-            val now = fit(knowWho(task))
+            val edited = if (task.day != before.day && task.recurrence == before.recurrence)
+                task.copy(recurrence = task.recurrence?.copy(anchorDay = null)) else task
+            val now = fit(knowWho(edited))
             tasks[i] = now
             if (now.projectId != before.projectId) {
                 tasks.forEachIndexed { j, c ->
@@ -1367,17 +1398,52 @@ class AppStore(private val persistence: Persistence? = null) {
     }
 
     fun toggleTask(id: Int) {
-        val i = tasks.indexOfFirst { it.id == id }
-        if (i < 0) return
-        tasks[i] = tasks[i].copy(done = !tasks[i].done)
-        saveTasks()
+        val t = task(id) ?: return
+        if (!t.done) setDone(id) else updateTask(t.copy(done = false))
     }
 
-    /** Marks a task done (from a notification: only this one, its subtasks stay as they are). */
+    /** Completes this occurrence; a habit stays open with the same id and its next date. */
     fun setDone(id: Int) {
+        keepDates()
+        if (completeOccurrence(id)) saveTasks()
+    }
+
+    /** Mutates one occurrence in memory; tree completion persists the whole change together. */
+    private fun completeOccurrence(id: Int): Boolean {
+        val t = task(id) ?: return false
+        if (t.done) return false
         val i = tasks.indexOfFirst { it.id == id }
-        if (i < 0 || tasks[i].done) return
-        tasks[i] = tasks[i].copy(done = true)
+        val r = t.recurrence
+        if (r == null) {
+            tasks[i] = t.copy(done = true)
+        } else {
+            val scheduled = today.plusDays((t.day ?: 0).toLong())
+            val next = r.next(scheduled, today)
+            val nextDay = (next.toEpochDay() - today.toEpochDay()).toInt()
+            tasks[i] = t.copy(
+                day = nextDay, done = false,
+                habit = t.habit.completed(r, scheduled, today),
+                // Absolute reminders belong to this occurrence; relative ones follow the next date.
+                reminders = t.reminders.filterIsInstance<Reminder.Before>(),
+            )
+            // Non-recurring subtasks start again with their parent; independent habits keep their own cadence.
+            val shift = nextDay - (t.day ?: 0)
+            tasks.forEachIndexed { j, child ->
+                if (child.parentId == id && child.recurrence == null) tasks[j] = child.copy(
+                    done = false, day = child.day?.plus(shift),
+                    reminders = child.reminders.filterIsInstance<Reminder.Before>(),
+                )
+            }
+        }
+        return true
+    }
+
+    /** Restores a completion snapshot, including habit dates/statistics and subtasks, in one write. */
+    fun restoreTasks(before: List<Task>) {
+        before.forEach { t ->
+            val i = tasks.indexOfFirst { it.id == t.id }
+            if (i >= 0) tasks[i] = fit(t)
+        }
         saveTasks()
     }
 
@@ -1385,7 +1451,7 @@ class AppStore(private val persistence: Persistence? = null) {
     fun moveToTomorrow(id: Int) {
         val i = tasks.indexOfFirst { it.id == id }
         if (i < 0) return
-        tasks[i] = tasks[i].copy(day = maxOf(tasks[i].day ?: 0, 0) + 1)
+        tasks[i] = fit(tasks[i].copy(day = maxOf(tasks[i].day ?: 0, 0) + 1, recurrence = tasks[i].recurrence?.copy(anchorDay = null)))
         saveTasks()
     }
 
@@ -1518,9 +1584,11 @@ class AppStore(private val persistence: Persistence? = null) {
 
     /** Ticks a task and everything below it. */
     fun completeTree(id: Int) {
-        val ids = (descendants(id).map { it.id } + id).toSet()
-        tasks.forEachIndexed { i, t -> if (t.id in ids && !t.done) tasks[i] = t.copy(done = true) }
-        saveTasks()
+        // Children first, so a recurring parent can reset them for the next occurrence.
+        keepDates()
+        var changed = false
+        (descendants(id).map { it.id }.reversed() + id).forEach { if (completeOccurrence(it)) changed = true }
+        if (changed) saveTasks()
     }
 
     /** Deletes a task with all its subtasks. */

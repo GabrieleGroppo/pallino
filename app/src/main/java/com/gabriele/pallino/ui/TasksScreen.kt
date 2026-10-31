@@ -125,8 +125,12 @@ fun TasksScreen(
     }
     /** Ticks [t] (or unticks it) with [tickAll]; with completed tasks hidden it leaves the list, so the toast has Undo for [ids]. */
     fun tick(t: Task, ids: List<Int>, tickAll: () -> Unit) {
+        val before = (ids + store.descendants(t.id).map { it.id }).distinct().mapNotNull(store::task)
         tickAll()
-        if (!t.done && filters.hideDone) toaster.show("“${t.title}” done", "Undo") { ids.forEach(store::toggleTask) }
+        if (!t.done && (filters.hideDone || t.recurrence != null)) {
+            val message = if (t.recurrence != null) "“${t.title}” done · Next: ${dayLabel(store.task(t.id)?.day)}" else "“${t.title}” done"
+            toaster.show(message, "Undo") { store.restoreTasks(before) }
+        }
     }
     fun toggle(t: Task) {
         if (!t.done && store.descendants(t.id).any { !it.done }) confirmComplete = t else tick(t, listOf(t.id)) { store.toggleTask(t.id) }
@@ -498,6 +502,12 @@ private fun TaskRow(
                         if (showDay) Meta {
                             Icon(AppIcons.CalSmall, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
                             Text(dayLabel(t.day), color = Ink.Muted, fontSize = 13.sp) // only shown when it has a date
+                        }
+                        t.recurrence?.let { repeat ->
+                            Meta {
+                                Icon(AppIcons.Repeat, null, tint = c.ink, modifier = Modifier.size(14.dp))
+                                Text(repeat.label, color = c.ink, fontSize = 13.sp)
+                            }
                         }
                         if (t.time.isNotEmpty()) Meta {
                             Icon(AppIcons.Clock, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))

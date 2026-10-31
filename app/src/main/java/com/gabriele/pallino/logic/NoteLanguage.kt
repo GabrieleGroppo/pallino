@@ -44,6 +44,7 @@ data class Proposed(val task: Task, val parent: Int? = null)
  * smarter job later behind the same button.
  */
 fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList()): List<Proposed> {
+    if (note.isTemplate) return emptyList()
     val known = existing.filter { it.noteId == note.id }.map { it.title.lowercase() }.toMutableSet()
     val out = mutableListOf<Proposed>()
     // the last top item proposed, for the items under it

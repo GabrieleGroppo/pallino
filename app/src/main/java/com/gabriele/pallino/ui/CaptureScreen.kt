@@ -1243,6 +1243,7 @@ private fun TaskPreview(task: Task, project: String?, h: Header, modifier: Modif
         }
         val facts = buildList {
             whenLabel(task)?.let { add(AppIcons.Cal to it) }
+            task.recurrence?.let { add(AppIcons.Repeat to it.label) }
             deadlineLabel(task)?.let { add(AppIcons.Alarm to "Deadline $it") }
             if (task.prio < 4) add(AppIcons.FlagFilled to prioLabel(task.prio))
             project?.let { add(AppIcons.Folder to it) }

@@ -15,12 +15,13 @@ import java.util.UUID
  * keeps the on-screen order. Due days are stored as absolute dates (epoch days): a task due "today"
  * shows as overdue tomorrow instead of moving along with the calendar.
  */
-class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 13), Persistence {
+class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.db", null, 14), Persistence {
 
     override fun onCreate(db: SQLiteDatabase) {
         createTasks(db, "tasks")
         db.execSQL("ALTER TABLE tasks ADD COLUMN reminders TEXT NOT NULL DEFAULT ''")
         addDeadlineTime(db)
+        addHabits(db)
         createNotes(db, "notes")
         db.execSQL("ALTER TABLE notes ADD COLUMN project_id TEXT")
         addNoteType(db)
@@ -134,6 +135,12 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
             addDeadlineTime(db)
             addNoteArchived(db)
         }
+        if (oldVersion < 14) addHabits(db)
+    }
+
+    private fun addHabits(db: SQLiteDatabase) {
+        addColumn(db, "tasks", "recurrence", "TEXT NOT NULL DEFAULT ''")
+        addColumn(db, "tasks", "habit", "TEXT NOT NULL DEFAULT ''")
     }
 
     /**
@@ -215,6 +222,8 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             noteId = if (c.isNull(noteCol)) null else c.getString(noteCol),
                             parentId = if (c.isNull(parentCol)) null else c.getInt(parentCol),
                             projectId = if (c.isNull(projectCol)) null else c.getString(projectCol),
+                            recurrence = RecurrenceCodec.decode(c.getString(c.getColumnIndexOrThrow("recurrence"))),
+                            habit = HabitCodec.decode(c.getString(c.getColumnIndexOrThrow("habit"))),
                             reminders = decodeReminders(c.getString(c.getColumnIndexOrThrow("reminders"))),
                         ),
                     )
@@ -331,6 +340,8 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 if (t.parentId != null) put("parent_id", t.parentId) else putNull("parent_id")
                 if (t.projectId != null) put("project_id", t.projectId) else putNull("project_id")
                 put("reminders", encodeReminders(t.reminders))
+                put("recurrence", RecurrenceCodec.encode(t.recurrence))
+                put("habit", HabitCodec.encode(t.habit))
             }
         })
     }

@@ -4,6 +4,15 @@ Things agreed on but not built yet. Newest requests first.
 
 ## Next up
 
+- **Refactor Compose screens to MVVM, starting from the Models.** Separate the domain models (`Task`,
+  `Recurrence`, `HabitProgress`, `Note`, `Space`, `Project`) from Compose state and persistence; move `AppStore`
+  operations behind repositories and use cases (including completion/rescheduling of habits). Introduce a
+  `ViewModel` per screen exposing an immutable `UiState` via `StateFlow`, collected with
+  `collectAsStateWithLifecycle`, and explicit user actions/events. Keep Composables focused on rendering and
+  state hoisting, replacing direct store writes and global mutable state (`Spaces`, `Appearance`). Migrate
+  incrementally (Tasks and TaskEditor first, then Capture, Focus, Notes and Profile), preserving SQLite and
+  backup compatibility and covering ViewModels/domain behaviour with tests. (Requested 2026-10-31.)
+
 - **Completed tasks that don't pile up.** Hidden by default in Tasks is not enough: in a year there can be a
   thousand of them. Ideas to choose from: archive them (an archive for tasks, like the one for notes, by hand or
   on their own after N days), or gather them into a note (a "done" list per space, project or week, as a log of
@@ -32,7 +41,6 @@ Things agreed on but not built yet. Newest requests first.
   Profile (on/off, local or cloud).
 - An AI-centric Focus: an on-device ranking model instead of rules, with a short reason per task.
 - Semantic Ask: search by meaning (embeddings) for tasks and notes, not just words.
-- Habits: recurring tasks with streaks.
 - Location from Wi-Fi (home, university) to bring up tasks with "at …".
 - A chat assistant inside Focus.
 - Check what Gemini Nano (AICore) can do on a Pixel 10a; keep an `AiProvider` abstraction with local,

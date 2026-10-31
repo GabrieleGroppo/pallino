@@ -88,6 +88,29 @@ spazio, data, ora, scadenza e la sua ora (*Deadline time*: *Any time*, 12:00 PM,
 promemoria (all'ora della task, 10 min, 1 h o 1 giorno prima, o un momento scelto),
 priorità, assegnatario, tag e luogo.
 
+**Habits (task ricorrenti)**: su Add si scrive `Leggere ogni giorno`, `Palestra ogni lunedì`,
+`Pulire ogni 2 settimane`, `Report ogni mese`, `Rinnovo ogni anno`, `Camminare ogni giorno lavorativo`
+(o `every day`, `every Monday`, `every 2 weeks`, `every month`, `every year`, `every weekday`).
+Si può aggiungere una data di partenza (`ogni settimana a partire da domani` / `every week starting tomorrow`),
+ora, priorità, progetto, tag e promemoria come per le altre task. Senza data si parte oggi, o il prossimo giorno
+indicato; i giorni lavorativi sono da lunedì a venerdì. Preview e chip mostrano la ricorrenza.
+In *Edit task → Repeat* si sceglie Daily, Weekdays, Weekly, Monthly o Yearly, con intervallo da 1 a 999
+(eccetto Weekdays), e *Scheduled date* o *Completion date*.
+
+Completare una habit dalla lista, dal dettaglio, da Focus/review o da una notifica aggiorna **la stessa task**:
+resta aperta, con il suo id e i suoi collegamenti, alla prossima data. La cadenza fissa conta dalla data pianificata
+(`ogni 3 giorni`); quella dal completamento conta da oggi (`ogni! 3 giorni` / `every! 3 days`). Le date già passate
+si saltano; fine mese e 29 febbraio mantengono il giorno originale quando torna disponibile. I promemoria relativi
+seguono la prossima occorrenza, quelli a un momento preciso valgono una volta sola. La scadenza resta quella scelta,
+come limite dell'intera task. Le subtasks senza ricorrenza ripartono aperte insieme al genitore, con le date
+spostate dello stesso intervallo; quelle ricorrenti hanno la propria cadenza.
+
+Nel dettaglio si vedono **completamenti, serie corrente e record**: una serie continua completando le occorrenze
+consecutive entro il loro giorno; un'occorrenza in ritardo azzera la serie corrente, e completarla ne inizia una nuova.
+Undo ripristina data, statistiche e subtasks. Per terminare una habit si mette *Repeat → Never*, poi la si completa;
+per eliminarla si usa il cestino come per le altre task. Regola e statistiche restano nel database (v14), nei backup
+manuali e automatici e nel cestino; i vecchi dati restano task ordinarie.
+
 **Tag delle note**: `#tag` scritti nel testo vengono spostati, al salvataggio, sotto la nota, come chip
 nella riga in fondo alla pagina (toccandone uno lo si toglie).
 
@@ -103,7 +126,7 @@ formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta
 - **`.pallino`**, per non perdere nulla e reimportare: in alto titolo, progetto, tag e task collegate (e `Type: list`
   per una lista), poi il testo così com'è.
 
-Ogni nota ha un **tipo**, salvato con lei nel database, nel backup e nel `.pallino`: `note` (testo) o `list`. Un
+Ogni nota ha un **tipo**, salvato con lei nel database, nel backup e nel `.pallino`: `note` (testo), `list` o `template`. Un
 backup o un file senza tipo dà note di testo.
 
 **Liste**: la terza modalità di Add, *List* (icona a elenco puntato). Si scrive un elemento per riga: Invio passa al
@@ -152,6 +175,22 @@ modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto *Pin*, 
 *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
 pagina: il progetto (un chip con il suo menu, se lo spazio ha progetti), i tag, *Extract tasks* e *N tasks*, che
 scorrono di lato quando non ci stanno, e a destra Edit ↔ Preview.
+
+**Template per le note**: in alto in Notes, accanto all'archivio, **Templates** apre la raccolta di
+note Markdown riutilizzabili, filtrabile per spazio, progetto e tag. **New template** (il +) crea un modello
+nello spazio selezionato, oppure nello spazio corrente di Add se si stanno guardando tutti gli spazi, e apre
+subito l'editor Markdown. Titolo e testo si modificano come nelle note, con **Edit / Preview** e salvataggio
+automatico. Dal menu ⋯ di una nota (anche archiviata, o di una lista) **Save as template** ne salva una copia
+nella raccolta: la nota originale e le sue task restano dove sono.
+
+Aprendo un template, **Use template** crea una nuova nota nello stesso spazio, con titolo, Markdown, progetto
+e tag del modello, e la apre già in modifica per completarla. Ogni utilizzo ha un nuovo UUID: modificare o
+eliminare la nota non cambia il template, e modificare o eliminare il template non cambia le note già create.
+I template stanno nella raccolta, fuori da Notes, dall'archivio e dalla ricerca delle note; non si collegano
+alle task e non si uniscono alle note simili. Dopo l'utilizzo, la nuova nota ha tutti i normali comandi,
+compreso **Extract tasks**. Il modello si elimina dal suo menu ⋯, con conferma, cestino e **Undo**.
+Il tipo `template` usa la colonna `type` già esistente: resta nel database, nei backup manuali e automatici,
+nel cestino e nell'export/import `.pallino` (anche nello zip); un `.md` è una normale nota Markdown.
 
 **Archivio**: una nota o una lista che non serve più ma non si vuole perdere si **archivia** dalla sua pagina
 (*Archive*, la scatola in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal pulsante

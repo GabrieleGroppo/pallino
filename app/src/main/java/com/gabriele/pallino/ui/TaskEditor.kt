@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,6 +61,8 @@ import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.MAX_TAGS
 import com.gabriele.pallino.data.capTags
 import com.gabriele.pallino.data.Project
+import com.gabriele.pallino.data.Recurrence
+import com.gabriele.pallino.data.RepeatUnit
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.dateLabel
 import com.gabriele.pallino.logic.TaskParse
@@ -90,12 +93,16 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
     val tagList = remember(tags) { Regex("[\\p{L}\\p{N}_-]+").findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList() }
     var location by remember { mutableStateOf(task.location) }
     var reminders by remember { mutableStateOf(task.reminders) }
+    var recurrence by remember { mutableStateOf(task.recurrence) }
+    var interval by remember { mutableStateOf((task.recurrence?.interval ?: 1).toString()) }
+    val intervalValid = recurrence == null || recurrence?.unit == RepeatUnit.Weekday || interval.toIntOrNull() in 1..999
     // which picker dialog is open: "day", "deadline", "time", "deadlineTime", or "remindDay" then "remindTime" for a reminder
     var picker by remember { mutableStateOf<String?>(null) }
     var remindDate by remember { mutableStateOf(LocalDate.now()) }
     val c = Spaces[space]
 
     fun save() {
+        if (!intervalValid) return
         onSave(
             task.copy(
                 title = title.trim().ifEmpty { task.title },
@@ -110,6 +117,10 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 tags = capTags(tagList),
                 location = location.trim(),
                 reminders = reminders,
+                recurrence = recurrence?.let { it.copy(
+                    interval = if (it.unit == RepeatUnit.Weekday) 1 else interval.toInt(),
+                    anchorDay = if (day == task.day && it == task.recurrence) it.anchorDay else null,
+                ) },
                 // a task moved to another space can't keep a note or project from the old one
                 noteId = if (space == task.space) task.noteId else null,
                 projectId = projectId?.takeIf { id -> projects.any { it.id == id && it.space == space } },
@@ -186,6 +197,43 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 // a date other than the ones above
                 val custom = day?.takeIf { it !in setOf(0, 1, 7, weekend) }
                 Choice(custom?.let(::dateLabel) ?: "Pick a date…", custom != null, c.main, icon = AppIcons.CalSmall) { picker = "day" }
+            }
+
+            Field("Repeat") {
+                Choice("Never", recurrence == null, c.main) { recurrence = null }
+                RepeatUnit.entries.forEach { unit ->
+                    val label = when (unit) {
+                        RepeatUnit.Day -> "Daily"
+                        RepeatUnit.Week -> "Weekly"
+                        RepeatUnit.Month -> "Monthly"
+                        RepeatUnit.Year -> "Yearly"
+                        RepeatUnit.Weekday -> "Weekdays"
+                    }
+                    Choice(label, recurrence?.unit == unit, c.main, icon = AppIcons.Repeat) {
+                        recurrence = Recurrence(unit, fromCompletion = recurrence?.fromCompletion ?: false)
+                        if (unit == RepeatUnit.Weekday) interval = "1"
+                        if (day == null) day = (recurrence!!.first(LocalDate.now()).toEpochDay() - LocalDate.now().toEpochDay()).toInt()
+                    }
+                }
+            }
+            recurrence?.let { repeat ->
+                if (repeat.unit != RepeatUnit.Weekday) {
+                    OutlinedTextField(
+                        value = interval, onValueChange = { interval = it },
+                        label = { Text("Repeat every N ${repeat.unit.label}(s)") },
+                        supportingText = if (!intervalValid) ({ Text("Choose a number from 1 to 999") }) else null,
+                        isError = !intervalValid, singleLine = true, colors = fieldColors,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth(),
+                    )
+                    Field("Repeat based on") {
+                        Choice("Scheduled date", !repeat.fromCompletion, c.main) { recurrence = repeat.copy(fromCompletion = false) }
+                        Choice("Completion date", repeat.fromCompletion, c.main) { recurrence = repeat.copy(fromCompletion = true) }
+                    }
+                }
+                Text(
+                    "Completing this task schedules the next occurrence. Relative reminders repeat; fixed reminders fire once. Turn Repeat off to finish the habit.",
+                    color = Ink.Muted, fontSize = 13.sp,
+                )
             }
 
             Field("Time") {
