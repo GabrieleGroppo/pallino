@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+      ON_DEV: ${{ github.ref == 'refs/heads/dev' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -39,7 +40,7 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "PALLINO_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          elif [ "$ON_MAIN" = "true" ]; then
+          elif [ "$ON_MAIN" = "true" ] || [ "$ON_DEV" = "true" ]; then
             echo "::error::No release key (secret PALLINO_KEYSTORE_BASE64): a published APK must be signed with it"
             exit 1
           fi
@@ -53,7 +54,11 @@ jobs:
       - name: Name the APK
         run: |
           version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
-          apk="pallino-$version-build${{ github.run_number }}.apk"
+          if [ "$ON_DEV" = "true" ]; then
+            apk="pallino-$version-dev-build${{ github.run_number }}.apk"
+          else
+            apk="pallino-$version-build${{ github.run_number }}.apk"
+          fi
           cp app/build/outputs/apk/release/app-release.apk "$apk"
           echo "APK=$apk" >> "$GITHUB_ENV"
           echo "VERSION=$version" >> "$GITHUB_ENV"
@@ -90,4 +95,33 @@ jobs:
         run: |
           gh release list --limit 100 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+            while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
+
+      - name: Publish the development prerelease
+        if: env.ON_DEV == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'dev-build-*' HEAD^ 2>/dev/null || true)
+          {
+            echo "Pallino $VERSION, experimental dev build ${{ github.run_number }} (${GITHUB_SHA::7})."
+            echo
+            echo "Install the signed APK over the previous build to keep your data. pallino-demo.json is the optional demo."
+            echo
+            echo "Changes:"
+            if [ -n "$previous" ]; then git log --no-merges --pretty='- %s' "$previous..HEAD"; else git log --no-merges --pretty='- %s' -n 20; fi
+          } > notes.md
+          gh release create "dev-build-${{ github.run_number }}" "$APK" demo/pallino-demo.json \
+            --target "$GITHUB_SHA" \
+            --title "Pallino $VERSION · dev build ${{ github.run_number }}" \
+            --notes-file notes.md \
+            --prerelease --latest=false
+
+      - name: Keep the last 5 development prereleases
+        if: env.ON_DEV == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("dev-build-"))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
             while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
