@@ -109,6 +109,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     LaunchedEffect(Unit) { ProfilePhoto.load(context) }
     val store = remember { (context.applicationContext as PallinoApp).store }
     val capture = remember { CaptureState() }
+    val search = remember { SearchState() }
+    var searchBack by remember { mutableStateOf(Screen.Capture) }
     val toaster = remember { Toaster() }
     var screen by remember { mutableStateOf(Screen.Capture) }
     var openNote by remember { mutableStateOf("") }
@@ -128,13 +130,16 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     var openSpace by remember { mutableIntStateOf(0) }
 
     fun nav(tab: NavTab) {
+        if (tab == NavTab.Search && screen == Screen.Search) { search.requestFocus(); return }
         if (tab == NavTab.Add && store.sharedSpaceNavigation && store.sharedSpaceScope < 0) store.selectSpaceScope(store.space)
+        if (tab == NavTab.Search && screen != Screen.Search) searchBack = screen
         tasksNoteFilter = null
         screen = when (tab) {
             NavTab.Add -> Screen.Capture
             NavTab.Tasks -> Screen.Tasks
             NavTab.Focus -> Screen.Focus
             NavTab.Notes -> Screen.Notes
+            NavTab.Search -> Screen.Search
         }
     }
 
@@ -244,6 +249,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     BackHandler(enabled = store.hasUser && screen != Screen.Capture) {
         when (screen) {
             Screen.Note -> screen = noteBack
+            Screen.Search -> screen = searchBack
             Screen.Task -> taskBackStep()
             Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
             Screen.MeetingReview -> screen = Screen.Focus
@@ -291,14 +297,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     store = store,
                     state = capture,
                     toaster = toaster,
-                    onOpenSearch = { screen = Screen.Search },
                     onNav = ::nav,
                     onStartMeeting = { screen = Screen.Meeting },
                     onOpenProfile = { screen = Screen.Profile },
                 )
                 Screen.Search -> SearchScreen(
                     store = store,
-                    onClose = { screen = Screen.Capture },
+                    onNav = ::nav,
+                    state = search,
                     onOpenNote = { openNoteFrom(Screen.Search, it.id) },
                     onOpenTask = { openTaskFrom(Screen.Search, it) },
                 )

@@ -403,6 +403,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private var autoBackupState by mutableStateOf(true)
     private var speechLanguageState by mutableStateOf("")
     private var swipeLeftState by mutableStateOf(SwipeAction.Snooze)
+    private var navigationState by mutableStateOf(NavigationPreferences())
     private var sharedSpaceNavigationState by mutableStateOf(false)
     private var notesSpaceState by mutableIntStateOf(-1)
     private var noteFiltersState by mutableStateOf(NoteFilters())
@@ -417,6 +418,14 @@ class AppStore(private val persistence: Persistence? = null) {
                 spaceState = v
                 persistence?.setSetting("space", v.toString())
             }
+        }
+
+    /** Order and visibility of the primary navigation, shared by all screens and included in backups. */
+    var navigation: NavigationPreferences
+        get() = navigationState
+        set(v) {
+            navigationState = v.normalized()
+            navigationState.settings().forEach { (k, value) -> persistence?.setSetting(k, value) }
         }
 
     /** Labs: opt-in trial of one space selection across Add, Tasks, Notes and Focus. */
@@ -730,6 +739,7 @@ class AppStore(private val persistence: Persistence? = null) {
 
     /** Reads every preference from the database (defaults where none is saved). */
     private fun loadSettings(get: (String) -> String? = { persistence?.getSetting(it) }) {
+        navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"))
         spaceState = get("space")?.toIntOrNull()?.takeIf { it in Spaces.indices } ?: 0
         keyboardBarState = get("keyboardBar") != "false"
         firstNameState = get("user_first").orEmpty()
@@ -824,6 +834,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("tasksSpace", tasksSpaceState.toString())
         put("notesSpace", notesSpaceState.toString())
         putAll(noteFilterSettings())
+        putAll(navigationState.settings())
     }
 
     /**

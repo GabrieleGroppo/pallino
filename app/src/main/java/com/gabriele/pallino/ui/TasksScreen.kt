@@ -282,6 +282,7 @@ fun TasksScreen(
 
             // navigation
             BottomNav(
+                preferences = store.navigation,
                 selected = NavTab.Tasks,
                 activeBg = sp?.container ?: Ink.NeutralContainer,
                 activeFg = sp?.ink ?: Ink.Text,

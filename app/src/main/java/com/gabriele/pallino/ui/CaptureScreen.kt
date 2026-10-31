@@ -205,7 +205,6 @@ fun CaptureScreen(
     store: AppStore,
     state: CaptureState,
     toaster: Toaster,
-    onOpenSearch: () -> Unit,
     onNav: (NavTab) -> Unit,
     onStartMeeting: () -> Unit,
     onOpenProfile: () -> Unit,
@@ -613,10 +612,7 @@ fun CaptureScreen(
                 // top bar
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PallinoLogo()
-                    Pill(onClick = { clearFocus(); onOpenSearch() }, background = h.fill, modifier = Modifier.weight(1f)) {
-                        Icon(AppIcons.Search, null, tint = h.fg, modifier = Modifier.size(18.dp))
-                        Text("Search notes & tasks", color = h.fg, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    Spacer(Modifier.weight(1f))
                     Box(
                         Modifier
                             .size(44.dp)
@@ -927,6 +923,7 @@ fun CaptureScreen(
                     }
                 }
                 BottomNav(
+                    preferences = store.navigation,
                     selected = NavTab.Add,
                     activeBg = cur.container,
                     activeFg = cur.ink,

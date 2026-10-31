@@ -242,6 +242,7 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
         }
 
         BottomNav(
+            preferences = store.navigation,
             selected = NavTab.Focus,
             activeBg = selectedSpace?.container ?: Ink.NeutralContainer,
             activeFg = selectedSpace?.ink ?: Ink.Text,

@@ -103,6 +103,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     var confirmErase by remember { mutableStateOf(false) }
     var showTrash by remember { mutableStateOf(false) }
     var showAutoBackups by remember { mutableStateOf(false) }
+    var showNavigation by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
     var pendingBackup by remember { mutableStateOf<Backup.Contents?>(null) }
@@ -327,6 +328,10 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             ) { store.lowColour = it }
 
             Spacer(Modifier.height(8.dp))
+            Section("Navigation")
+            ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder tabs or choose which ones to show") { showNavigation = true }
+
+            Spacer(Modifier.height(8.dp))
             Section("Quick toggles on Add")
             SettingSwitch(
                 "Under the text",
@@ -390,6 +395,10 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             )
         }
     }
+
+    if (showNavigation) NavigationSettingsSheet(
+        preferences = store.navigation, onChange = { store.navigation = it }, onDismiss = { showNavigation = false },
+    )
 
     if (exportNotes) {
         fun export(format: NoteFormat) {

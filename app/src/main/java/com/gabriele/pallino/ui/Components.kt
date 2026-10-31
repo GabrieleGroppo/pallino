@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.Brand
 import com.gabriele.pallino.data.Ink
+import com.gabriele.pallino.data.NavDestination
+import com.gabriele.pallino.data.NavigationPreferences
 
 /** Translucent black used for controls drawn on a space colour. */
 val OnColorFill = Color.Black.copy(alpha = 0.18f)
@@ -139,9 +141,17 @@ fun Pill(
     )
 }
 
-enum class NavTab { Add, Focus, Tasks, Notes }
+typealias NavTab = NavDestination
 
-/** Material 3 navigation bar: Add (Capture), Focus, Tasks and Notes, labels under the icons. It pads for the system bar itself. */
+internal fun navigationIcon(destination: NavTab, selected: Boolean = false): ImageVector = when (destination) {
+    NavTab.Add -> AppIcons.Plus
+    NavTab.Focus -> if (selected) AppIcons.StarFilled else AppIcons.Star
+    NavTab.Tasks -> AppIcons.ListCheck
+    NavTab.Notes -> AppIcons.NoteDoc
+    NavTab.Search -> AppIcons.Search
+}
+
+/** One renderer for all primary destinations, in the user's chosen order and visibility. */
 @Composable
 fun BottomNav(
     selected: NavTab,
@@ -149,17 +159,15 @@ fun BottomNav(
     activeFg: Color,
     onSelect: (NavTab) -> Unit,
     modifier: Modifier = Modifier,
+    preferences: NavigationPreferences = NavigationPreferences(),
 ) {
     NavigationBar(modifier = modifier, containerColor = Ink.Surface, tonalElevation = 0.dp) {
-        listOf(
-            Triple(NavTab.Add, "Add", AppIcons.Plus),
-            Triple(NavTab.Focus, "Focus", if (selected == NavTab.Focus) AppIcons.StarFilled else AppIcons.Star),
-            Triple(NavTab.Tasks, "Tasks", AppIcons.ListCheck),
-            Triple(NavTab.Notes, "Notes", AppIcons.NoteDoc),
-        ).forEach { (tab, label, icon) ->
+        preferences.visible.forEach { tab ->
+            val label = tab.label
+            val icon = navigationIcon(tab, selected == tab)
             NavigationBarItem(
                 selected = selected == tab,
-                onClick = { if (selected != tab) onSelect(tab) },
+                onClick = { if (selected != tab || tab == NavTab.Search) onSelect(tab) },
                 icon = { Icon(icon, null, modifier = Modifier.size(24.dp)) },
                 label = { Text(label, fontSize = 12.sp, fontWeight = if (selected == tab) FontWeight.Bold else FontWeight.Medium) },
                 alwaysShowLabel = true,

@@ -3,8 +3,6 @@ package com.gabriele.pallino.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,9 +41,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -64,7 +61,6 @@ import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.whenLabel
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.dayLabel
-import kotlin.math.abs
 
 private val STOP = listOf(
     "what", "whats", "is", "are", "the", "a", "an", "about", "for", "of", "in", "on", "to", "me", "my", "mine",
@@ -115,45 +111,43 @@ private class SearchResult(query: String, typeChoice: String, spaceChoice: Int, 
         } else ""
 }
 
+/** Kept by the app so opening a search result and coming back doesn't lose the query or scope. */
+class SearchState {
+    var query by mutableStateOf("")
+    var typeChoice by mutableStateOf("all")
+    var spaceChoice by mutableIntStateOf(-1)
+    var focusRequest by mutableIntStateOf(0)
+        private set
+    fun requestFocus() { focusRequest++ }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (Int) -> Unit = {}) {
-    var query by remember { mutableStateOf("") }
-    var typeChoice by remember { mutableStateOf("all") }
-    var spaceChoice by remember { mutableIntStateOf(-1) }
+fun SearchScreen(
+    store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (Int) -> Unit = {},
+    state: SearchState = remember { SearchState() },
+) {
+    val query = state.query
+    val typeChoice = state.typeChoice
+    val spaceChoice = state.spaceChoice
     val focus = remember { FocusRequester() }
     val r = SearchResult(query, typeChoice, spaceChoice, store.tasks, store.notes)
-    val latestClose by rememberUpdatedState(onClose)
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
 
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(state.focusRequest) {
+        runCatching { focus.requestFocus(); keyboard?.show() }
+    }
 
     Column(
         Modifier
             .fillMaxSize()
             .background(Ink.Backdrop)
-            .pointerInput(Unit) {
-                // swipe left to go back to Capture
-                val dist = 60.dp.toPx()
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    var end = down.position
-                    while (true) {
-                        val ev = awaitPointerEvent(PointerEventPass.Final)
-                        val c = ev.changes.firstOrNull { it.id == down.id } ?: break
-                        end = c.position
-                        if (!c.pressed) break
-                    }
-                    val dx = end.x - down.position.x
-                    val dy = end.y - down.position.y
-                    if (dx < -dist && abs(dx) > abs(dy) * 1.2f) latestClose()
-                }
-            }
             .statusBarsPadding()
             .imePadding(),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                RoundIconButton(AppIcons.Back, "Back to capture", onClose, background = Color.Transparent, tint = Ink.Text, iconSize = 22.dp)
                 Row(
                     Modifier
                         .weight(1f)
@@ -167,7 +161,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                     Icon(AppIcons.Search, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
                     BasicTextField(
                         value = query,
-                        onValueChange = { query = it },
+                        onValueChange = { state.query = it },
                         singleLine = true,
                         textStyle = TextStyle(color = Ink.Text, fontSize = 17.sp),
                         cursorBrush = SolidColor(Ink.Text),
@@ -184,14 +178,14 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                         },
                     )
                     if (query.isNotEmpty()) {
-                        RoundIconButton(AppIcons.Close, "Clear search", { query = "" }, size = 40.dp, iconSize = 16.dp, background = Ink.Chip, tint = Ink.Text)
+                        RoundIconButton(AppIcons.Close, "Clear search", { state.query = "" }, size = 40.dp, iconSize = 16.dp, background = Ink.Chip, tint = Ink.Text)
                     }
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("All" to "all", "Tasks" to "tasks", "Notes" to "notes").forEach { (name, v) ->
-                    FilterChip(name, r.type == v, if (r.type == v) Ink.Text else null, onFg = Ink.Surface) { typeChoice = v }
+                    FilterChip(name, r.type == v, if (r.type == v) Ink.Text else null, onFg = Ink.Surface) { state.typeChoice = v }
                 }
             }
 
@@ -200,13 +194,13 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip("All spaces", r.space == -1, if (r.space == -1) Ink.Text else null, onFg = Ink.Surface) {
-                    spaceChoice = -1
-                    if (r.spaceFromQuery >= 0) query = ""
+                    state.spaceChoice = -1
+                    if (r.spaceFromQuery >= 0) state.query = ""
                 }
                 Spaces.forEachIndexed { i, s ->
                     FilterChip(s.name, r.space == i, if (r.space == i) s.main else null, dot = if (r.space == i) Color.White else s.main) {
-                        spaceChoice = i
-                        if (r.spaceFromQuery >= 0) query = ""
+                        state.spaceChoice = i
+                        if (r.spaceFromQuery >= 0) state.query = ""
                     }
                 }
             }
@@ -216,7 +210,6 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
@@ -226,7 +219,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                     Spacer(Modifier.height(10.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("What’s due this week?", "Notes about the thesis", "Rotaract tasks assigned to me").forEach { a ->
-                            Pill(onClick = { query = a }, background = Ink.Elevated, height = 40.dp, startPad = 12.dp, endPad = 14.dp,
+                            Pill(onClick = { state.query = a }, background = Ink.Elevated, height = 40.dp, startPad = 12.dp, endPad = 14.dp,
                                 modifier = Modifier.shadow(1.dp, RoundedCornerShape(20.dp))) {
                                 Icon(AppIcons.Sparkle, null, tint = Ink.Text, modifier = Modifier.size(16.dp))
                                 Text(a, color = Ink.Text, fontSize = 14.sp)
@@ -242,7 +235,7 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { query = t }
+                                .clickable { state.query = t }
                                 .padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -318,6 +311,15 @@ fun SearchScreen(store: AppStore, onClose: () -> Unit, onOpenNote: (Note) -> Uni
                 )
             }
         }
+        BottomNav(
+            selected = NavTab.Search, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
+            preferences = store.navigation,
+            onSelect = { tab ->
+                if (tab != NavTab.Search) { focusManager.clearFocus(); keyboard?.hide() }
+                onNav(tab)
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

@@ -285,6 +285,7 @@ fun NotesScreen(
         }
 
         BottomNav(
+            preferences = store.navigation,
             selected = NavTab.Notes,
             activeBg = sp?.container ?: Ink.NeutralContainer,
             activeFg = sp?.ink ?: Ink.Text,

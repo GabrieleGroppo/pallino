@@ -1,0 +1,78 @@
+package com.gabriele.pallino.ui
+
+import androidx.compose.runtime.*
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import com.gabriele.pallino.data.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w400dp-h900dp")
+class NavigationScreenTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun settingsReorderHideEnforceLimitsAndReset() {
+        val store = AppStore()
+        var dismissed = false
+        rule.setContent { NavigationSettingsSheet(store.navigation, { store.navigation = it }, { dismissed = true }) }
+        rule.onNodeWithContentDescription("Move Search up").performScrollTo().performClick()
+        assertEquals(3, store.navigation.order.indexOf(NavDestination.Search))
+        rule.onNodeWithContentDescription("Show Focus").performScrollTo().performClick()
+        assertFalse(NavDestination.Focus in store.navigation.visible)
+        rule.onNodeWithContentDescription("Show Tasks").performScrollTo().performClick()
+        assertEquals(3, store.navigation.visible.size)
+        rule.onNodeWithContentDescription("Show Notes").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Show Add").assertIsNotEnabled()
+        rule.onNodeWithText("Reset").performClick()
+        assertEquals(NavigationPreferences(), store.navigation)
+        rule.onNodeWithText("Done").performClick()
+        assertTrue(dismissed)
+    }
+
+    @Test fun theBarUsesTheSameOrderAndVisibilityAndSearchFocusesImmediately() {
+        val store = AppStore()
+        store.navigation = NavigationPreferences().move(NavDestination.Search, -4).showing(NavDestination.Focus, false)
+        val search = SearchState()
+        var selected by mutableStateOf(NavTab.Tasks)
+        rule.setContent {
+            if (selected == NavTab.Search) SearchScreen(store, onNav = { selected = it }, onOpenNote = {}, state = search)
+            else TasksScreen(store, Toaster(), onNav = { selected = it })
+        }
+        rule.onAllNodesWithText("Focus").assertCountEquals(0)
+        val first = rule.onNode(isSelectable() and hasText("Search")).getUnclippedBoundsInRoot()
+        val add = rule.onNode(isSelectable() and hasText("Add")).getUnclippedBoundsInRoot()
+        assertTrue(first.left < add.left)
+        rule.onNode(isSelectable() and hasText("Search")).performClick()
+        rule.onNodeWithContentDescription("Search notes and tasks").assertIsFocused().performTextInput("needle")
+        rule.onNode(isSelectable() and hasText("Tasks")).performClick()
+        rule.onNode(isSelectable() and hasText("Search")).performClick()
+        rule.onNodeWithContentDescription("Search notes and tasks").assertTextEquals("needle")
+    }
+
+    @Test fun pressingTheSearchLensAgainRefocusesWithoutClearingTheQuery() {
+        val store = AppStore()
+        val search = SearchState().apply { query = "keep my query" }
+        rule.setContent { SearchScreen(store, onNav = { if (it == NavTab.Search) search.requestFocus() }, onOpenNote = {}, state = search) }
+        val input = rule.onNodeWithContentDescription("Search notes and tasks")
+        input.assertIsFocused()
+        rule.onNode(isSelectable() and hasText("Search")).performClick().performClick()
+        input.assertIsFocused().assertTextEquals("keep my query")
+        assertEquals(2, search.focusRequest)
+    }
+
+    @Test fun addHasOneSearchEntryAndKeepsItsDraftWhenNavigatingThere() {
+        val store = AppStore()
+        val draft = CaptureState().apply { text = androidx.compose.ui.text.input.TextFieldValue("A draft task") }
+        var destination: NavTab? = null
+        rule.setContent { CaptureScreen(store, draft, Toaster(), onNav = { destination = it }, onStartMeeting = {}, onOpenProfile = {}) }
+        rule.onAllNodesWithText("Search notes & tasks").assertCountEquals(0)
+        rule.onNode(isSelectable() and hasText("Search")).performClick()
+        assertEquals(NavTab.Search, destination)
+        assertEquals("A draft task", draft.text.text)
+    }
+}

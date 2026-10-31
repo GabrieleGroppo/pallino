@@ -33,7 +33,7 @@ nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa 
 - Tap o trascinamento sui pallini a destra per cambiare spazio, con una vibrazione a ogni cambio.
   Con la navigazione sperimentale di Labs anche Add usa la stessa pillola flottante delle altre pagine.
   Gli swipe fuori dal selettore non cambiano spazio né aprono Search.
-- Tap sulla barra di ricerca per aprire Search.
+- **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
 - Note in Markdown, scritte direttamente: `# titolo`, `- elenco`, `1. elenco`, `- [ ] to-do`, `> citazione`,
   `**grassetto**`, `*corsivo*`, `_sottolineato_`, `==evidenziato==`, e `#tag` ovunque nel testo (filtrabili in Notes). Con Invio su un elemento di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
@@ -285,7 +285,7 @@ nelle viste d'insieme; aprendo Add da All si torna all'ultimo spazio concreto, d
 Anche archivio e raccolta Templates usano il selettore. Le pagine di dettaglio mantengono lo spazio della nota o della
 task aperta: cambiare vista non sposta i dati. La pillola resta sovrapposta alle task e alle note sul lato destro,
 senza restringere le righe o le schede. Lo scorrimento delle liste resta verticale: si cambia spazio solo toccando
-la pillola. Su Add sono rimossi anche gli swipe di pagina: la ricerca si apre dalla barra in alto.
+la pillola. Su Add sono rimossi anche gli swipe di pagina: la ricerca si apre dalla voce Search in basso.
 Con TalkBack sono disponibili Next space e Previous space.
 Cambiando spazio si tolgono i filtri specifici per progetto, persona e tag; quelli generici restano. La scelta e
 l'interruttore restano dopo il riavvio e nei backup. Spegnendo l'interruttore tornano le righe di spazi e le selezioni
@@ -363,9 +363,21 @@ scaricata offline si passa al riconoscimento online di Google invece di fallire.
 - *project / progetto* + nome → `&nome` (un progetto dello spazio anche di più parole, se no una parola);
 - *assign to / assegna a* + nome → `@nome`; *hashtag / etichetta* + parola → `#parola`.
 
+**Barra di navigazione personalizzabile**: Profilo → *Navigation* → **Navigation bar**. Cinque voci iniziali:
+Add, Focus, Tasks, Notes e Search. Le frecce spostano le voci su e giù, gli interruttori le mostrano o nascondono;
+l'anteprima si aggiorna subito, **Done** chiude e **Reset** ripristina l'ordine iniziale con tutte le voci visibili.
+Restano almeno tre voci e Add è sempre visibile, anche se lo si può spostare, per conservare un accesso a creazione
+e impostazioni. Nascondere una voce cambia solo la barra: i suoi dati e i collegamenti interni restano. Ordine e
+visibilità sono salvati nel database e nei backup; impostazioni vecchie o incomplete vengono normalizzate.
+La configurazione è un modello immutabile (`NavigationPreferences`), con un unico renderer `BottomNav` per tutte
+le schermate, e non una serie di condizioni replicate per ogni tab.
+
 **Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
-Swipe a sinistra o il tasto indietro per tornare.
+È una destinazione della barra inferiore, accessibile da tutte le pagine principali con un solo tap: campo e
+tastiera si aprono subito. Non c'è più l'accesso duplicato in alto su Add né lo swipe di ricerca. Si torna usando
+la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
+testo e filtri restano come erano.
 
 **Tasks**: elenco raggruppato per giorno, con in cima **Inbox** per le task senza data (una task senza
 data resta senza data, anche con una scadenza: non diventa "oggi"; solo un orario da solo, "at 6pm", vuol dire oggi;
