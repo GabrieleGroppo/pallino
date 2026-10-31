@@ -403,6 +403,8 @@ class AppStore(private val persistence: Persistence? = null) {
     private var autoBackupState by mutableStateOf(true)
     private var speechLanguageState by mutableStateOf("")
     private var swipeLeftState by mutableStateOf(SwipeAction.Snooze)
+    private var spaceOpeningState by mutableStateOf(SpaceOpeningPreferences())
+    private var applyingOpening = false
     private var navigationState by mutableStateOf(NavigationPreferences())
     private var sharedSpaceNavigationState by mutableStateOf(false)
     private var notesSpaceState by mutableIntStateOf(-1)
@@ -415,10 +417,40 @@ class AppStore(private val persistence: Persistence? = null) {
         get() = spaceState
         set(v) {
             if (sharedSpaceNavigationState) selectSpaceScope(v) else {
+                val changed = spaceState != v
                 spaceState = v
                 persistence?.setSetting("space", v.toString())
+                if (changed) recordSpaceChoice(v)
             }
         }
+
+    var spaceOpening: SpaceOpeningPreferences
+        get() = spaceOpeningState
+        set(v) {
+            spaceOpeningState = v.remap { it.takeIf { index -> index in Spaces.indices } }
+            persistence?.setSetting("spaceOpening", spaceOpeningState.encode())
+        }
+
+    private fun recordSpaceChoice(index: Int, now: LocalDateTime = LocalDateTime.now()) {
+        if (!applyingOpening && index in Spaces.indices) {
+            val updated = spaceOpeningState.record(index, now)
+            if (updated != spaceOpeningState) spaceOpening = updated
+        }
+    }
+
+    /** Notification target > explicit schedule > local habit classifier > unchanged last space. */
+    fun applyOpeningSpace(notificationTaskId: Int? = null, now: LocalDateTime = LocalDateTime.now()): Int? {
+        val notificationSpace = task(notificationTaskId)?.space
+        val chosen = notificationSpace ?: spaceOpeningState.choose(now, Spaces.indices.toSet())
+        if (chosen != null && chosen in Spaces.indices) {
+            applyingOpening = true
+            try { selectSpaceScope(chosen) } finally { applyingOpening = false }
+        }
+        // A task notification is explicit user intent. Predictions/rules do not train themselves.
+        if (notificationSpace != null) recordSpaceChoice(notificationSpace, now)
+        else if (chosen == null) recordSpaceChoice(space, now)
+        return chosen
+    }
 
     /** Order and visibility of the primary navigation, shared by all screens and included in backups. */
     var navigation: NavigationPreferences
@@ -447,8 +479,10 @@ class AppStore(private val persistence: Persistence? = null) {
         tasksSpace = chosen
         notesSpace = chosen
         if (chosen >= 0) {
+            val changed = spaceState != chosen
             spaceState = chosen
             persistence?.setSetting("space", chosen.toString())
+            if (changed) recordSpaceChoice(chosen)
         }
     }
 
@@ -739,6 +773,7 @@ class AppStore(private val persistence: Persistence? = null) {
 
     /** Reads every preference from the database (defaults where none is saved). */
     private fun loadSettings(get: (String) -> String? = { persistence?.getSetting(it) }) {
+        spaceOpeningState = SpaceOpeningPreferences.read(get("spaceOpening")).remap { it.takeIf { index -> index in Spaces.indices } }
         navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"))
         spaceState = get("space")?.toIntOrNull()?.takeIf { it in Spaces.indices } ?: 0
         keyboardBarState = get("keyboardBar") != "false"
@@ -835,6 +870,7 @@ class AppStore(private val persistence: Persistence? = null) {
         put("notesSpace", notesSpaceState.toString())
         putAll(noteFilterSettings())
         putAll(navigationState.settings())
+        put("spaceOpening", spaceOpeningState.encode())
     }
 
     /**
@@ -1079,6 +1115,7 @@ class AppStore(private val persistence: Persistence? = null) {
         notes.forEachIndexed { i, n -> notes[i] = n.copy(space = map(n.space)) }
         projects.forEachIndexed { i, p -> projects[i] = p.copy(space = map(p.space)) }
         meetingJobs.forEachIndexed { i, j -> meetingJobs[i] = j.copy(space = map(j.space)) }
+        spaceOpening = spaceOpeningState.remap { map(it) }
         spaceState = map(spaceState)
         persistence?.setSetting("space", spaceState.toString())
         if (tasksSpaceState >= 0) tasksSpace = map(tasksSpaceState)
@@ -1148,6 +1185,7 @@ class AppStore(private val persistence: Persistence? = null) {
         meetingJobs.removeAll { it.space == index }
         meetingJobs.forEachIndexed { i, j -> if (j.space > index) meetingJobs[i] = j.copy(space = shift(j.space)) }
         Spaces.removeAt(index)
+        spaceOpening = spaceOpeningState.remap { if (it == index) null else shift(it) }
         spaceState = if (spaceState == index) shift(moveTo ?: 0) else shift(spaceState)
         persistence?.setSetting("space", spaceState.toString())
         // Tasks showing the space that went shows them all

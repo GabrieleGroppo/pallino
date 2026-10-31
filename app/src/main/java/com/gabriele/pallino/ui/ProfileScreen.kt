@@ -104,6 +104,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     var showTrash by remember { mutableStateOf(false) }
     var showAutoBackups by remember { mutableStateOf(false) }
     var showNavigation by remember { mutableStateOf(false) }
+    var showSpaceSchedules by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
     var pendingBackup by remember { mutableStateOf<Backup.Contents?>(null) }
@@ -378,6 +379,12 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             Spacer(Modifier.height(8.dp))
             Section("Labs")
             SettingSwitch(
+                "Orari di space (experimental)",
+                "Open a space by weekday and time. Task notifications always take precedence.",
+                store.spaceOpening.enabled,
+            ) { store.spaceOpening = store.spaceOpening.copy(enabled = it) }
+            ActionRow(AppIcons.Clock, "Configure space schedules", "${store.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
+            SettingSwitch(
                 "Shared space navigation (experimental)",
                 "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All spaces is available in the overviews. Turn off to return to separate selections.",
                 store.sharedSpaceNavigation,
@@ -395,6 +402,8 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             )
         }
     }
+
+    if (showSpaceSchedules) SpaceSchedulesSheet(store, toaster) { showSpaceSchedules = false }
 
     if (showNavigation) NavigationSettingsSheet(
         preferences = store.navigation, onChange = { store.navigation = it }, onDismiss = { showNavigation = false },

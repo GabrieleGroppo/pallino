@@ -20,6 +20,7 @@ import com.gabriele.pallino.ui.Pallino
 class MainActivity : ComponentActivity() {
     /** Where a notification sends the app (a task, Tasks, Focus's review); the app clears it once there. */
     private val toOpen = mutableStateOf<Open?>(null)
+    private var pendingOpening: Open? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -29,7 +30,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // the activity is recreated when the phone switches between light and dark, so reading it here is enough
         Appearance.systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        if (savedInstanceState == null) toOpen.value = openIn(intent)
+        if (savedInstanceState == null) pendingOpening = openIn(intent) ?: Open.App
         setContent {
             PallinoTheme {
                 Pallino(open = toOpen.value, onOpened = { toOpen.value = null })
@@ -40,11 +41,17 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        openIn(intent)?.let { toOpen.value = it }
+        pendingOpening = openIn(intent) ?: Open.App
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        if (pendingOpening == null) pendingOpening = Open.App
     }
 
     override fun onResume() {
         super.onResume()
+        pendingOpening?.let { toOpen.value = it; pendingOpening = null }
         // back after midnight: "Today" is the new day; and the next reminder is set (after an update, say)
         val store = (application as PallinoApp).store
         store.keepDates()

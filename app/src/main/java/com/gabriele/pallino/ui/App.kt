@@ -97,6 +97,7 @@ fun Toaster.deleted(msg: String, store: AppStore, trashed: Long?) {
 
 /** Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening). */
 sealed interface Open {
+    data object App : Open
     data class Task(val id: Int) : Open
     data object Tasks : Open
     data object Review : Open
@@ -183,7 +184,17 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     LaunchedEffect(open, store.hasUser) {
         if (open != null && store.hasUser) {
             when (open) {
-                is Open.Task -> if (store.task(open.id) != null) openTaskFrom(Screen.Capture, open.id)
+                Open.App -> {
+                    val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
+                    val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Archive, Screen.Templates)
+                    if (overview && !hasDraft && !capture.listening && !capture.meeting) {
+                        if (store.applyOpeningSpace() != null) screen = Screen.Capture
+                    }
+                }
+                is Open.Task -> if (store.task(open.id) != null) {
+                    store.applyOpeningSpace(notificationTaskId = open.id)
+                    openTaskFrom(Screen.Capture, open.id)
+                }
                 Open.Tasks -> {
                     tasksNoteFilter = null
                     screen = Screen.Tasks

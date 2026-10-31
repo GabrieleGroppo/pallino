@@ -276,6 +276,23 @@ oggi), e non ha preferenze, quindi importarlo tiene il tuo nome e le tue imposta
 a quello che c'è: i suoi spazi si uniscono a quelli con lo stesso nome. Nei test è lo stesso contenuto (`DemoData.kt`); `DemoFileTest` controlla che file e
 test coincidano, e lo riscrive con `WRITE_DEMO=1`.
 
+**Orari di space (sperimentale, spento di default)**: Profilo → *Labs* → **Orari di space (experimental)**,
+poi **Configure space schedules**. Ogni regola sceglie spazio, giorni, ora iniziale e finale (oppure All day), con
+un proprio interruttore. Si possono modificare o eliminare le regole, con Undo; la prima corrispondente nell'elenco
+vince. L'ora finale è esclusa; una fascia 22:00–06:00 del lunedì comprende la notte fra lunedì e martedì.
+All'avvio e tornando in primo piano da una vista principale, l'app sceglie lo spazio corrispondente. Bozze in Add,
+riunioni, ricerca, impostazioni e dettagli già aperti vengono conservati.
+
+Una **notifica di task ha sempre la precedenza**, anche con gli orari spenti: apre quella task e seleziona il suo
+spazio. Senza notifica valgono nell'ordine regola oraria, previsione locale facoltativa, ultimo spazio scelto.
+**Learn habits on this device** abilita un piccolo classificatore contestuale basato sulle frequenze di giorno
+e ora, sulle scelte esplicite di spazio e sulle notifiche di task toccate. Non memorizza testo delle task o un
+registro delle singole aperture: solo conteggi per spazio, giorno della settimana e ora (168 celle per spazio).
+Predice solo con almeno quattro campioni nell'ora corrente o adiacente dello stesso giorno e almeno il 70% di
+preferenza per uno spazio; altrimenti si astiene. Le scelte automatiche non alimentano il modello. **Forget learned
+habits** cancella i conteggi. Tutto è locale e facoltativo, senza rete. Regole, interruttori e conteggi sono inclusi
+nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spazio viene eliminato.
+
 **Navigazione per spazio (sperimentale, spenta di default)**: Profilo → *Labs* → **Shared space navigation
 (experimental)**. Porta la barra verticale di pallini di Add anche in **Tasks, Notes e Focus**, a metà schermo
 sul lato destro, con la stessa pillola anche su **Add** (senza All spaces, perché serve uno spazio in cui salvare).
@@ -375,7 +392,8 @@ le schermate, e non una serie di condizioni replicate per ogni tab.
 **Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
 È una destinazione della barra inferiore, accessibile da tutte le pagine principali con un solo tap: campo e
-tastiera si aprono subito. Non c'è più l'accesso duplicato in alto su Add né lo swipe di ricerca. Si torna usando
+tastiera si aprono subito. Un secondo tap sulla lente Search riapre la tastiera e rimette a fuoco il campo
+senza cancellare il testo già scritto. Non c'è più l'accesso duplicato in alto su Add né lo swipe di ricerca. Si torna usando
 la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 
