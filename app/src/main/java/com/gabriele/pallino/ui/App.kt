@@ -128,6 +128,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     var openSpace by remember { mutableIntStateOf(0) }
 
     fun nav(tab: NavTab) {
+        if (tab == NavTab.Add && store.sharedSpaceNavigation && store.sharedSpaceScope < 0) store.selectSpaceScope(store.space)
         tasksNoteFilter = null
         screen = when (tab) {
             NavTab.Add -> Screen.Capture

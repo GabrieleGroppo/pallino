@@ -403,6 +403,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private var autoBackupState by mutableStateOf(true)
     private var speechLanguageState by mutableStateOf("")
     private var swipeLeftState by mutableStateOf(SwipeAction.Snooze)
+    private var sharedSpaceNavigationState by mutableStateOf(false)
     private var notesSpaceState by mutableIntStateOf(-1)
     private var noteFiltersState by mutableStateOf(NoteFilters())
     private var tasksSpaceState by mutableIntStateOf(-1)
@@ -412,9 +413,35 @@ class AppStore(private val persistence: Persistence? = null) {
     var space: Int
         get() = spaceState
         set(v) {
-            spaceState = v
-            persistence?.setSetting("space", v.toString())
+            if (sharedSpaceNavigationState) selectSpaceScope(v) else {
+                spaceState = v
+                persistence?.setSetting("space", v.toString())
+            }
         }
+
+    /** Labs: opt-in trial of one space selection across Add, Tasks, Notes and Focus. */
+    var sharedSpaceNavigation: Boolean
+        get() = sharedSpaceNavigationState
+        set(v) {
+            sharedSpaceNavigationState = v
+            persistence?.setSetting("sharedSpaceNavigation", v.toString())
+            if (v) selectSpaceScope(spaceState)
+        }
+
+    /** Overview screens allow All (-1); Add keeps its last concrete destination until it is opened. */
+    val sharedSpaceScope: Int get() = tasksSpaceState.takeIf { it in Spaces.indices } ?: -1
+
+    fun selectSpaceScope(index: Int) {
+        val chosen = index.takeIf { it in Spaces.indices } ?: -1
+        if (chosen != tasksSpaceState) taskFilters = taskFiltersState.forOtherSpace()
+        if (chosen != notesSpaceState) noteFilters = noteFiltersState.forOtherSpace()
+        tasksSpace = chosen
+        notesSpace = chosen
+        if (chosen >= 0) {
+            spaceState = chosen
+            persistence?.setSetting("space", chosen.toString())
+        }
+    }
 
     /** Keyboard toolbar variant for tasks: A = one scrollable row, B = tiles on top. */
     /** The quick toggles in the bar above the keyboard on Add. */
@@ -737,6 +764,11 @@ class AppStore(private val persistence: Persistence? = null) {
             day = DayFilter.entries.firstOrNull { it.name == get("tasksDay") } ?: none.day,
             hideDone = get("tasksHideDone")?.toBooleanStrictOrNull() ?: none.hideDone,
         )
+        sharedSpaceNavigationState = get("sharedSpaceNavigation") == "true"
+        if (sharedSpaceNavigationState) {
+            if (notesSpaceState != tasksSpaceState) noteFiltersState = noteFiltersState.forOtherSpace()
+            notesSpaceState = tasksSpaceState
+        }
     }
 
     /**
@@ -788,6 +820,8 @@ class AppStore(private val persistence: Persistence? = null) {
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())
         put("speechLanguage", speechLanguageState)
+        put("sharedSpaceNavigation", sharedSpaceNavigationState.toString())
+        put("tasksSpace", tasksSpaceState.toString())
         put("notesSpace", notesSpaceState.toString())
         putAll(noteFilterSettings())
     }
@@ -1034,7 +1068,8 @@ class AppStore(private val persistence: Persistence? = null) {
         notes.forEachIndexed { i, n -> notes[i] = n.copy(space = map(n.space)) }
         projects.forEachIndexed { i, p -> projects[i] = p.copy(space = map(p.space)) }
         meetingJobs.forEachIndexed { i, j -> meetingJobs[i] = j.copy(space = map(j.space)) }
-        space = map(spaceState)
+        spaceState = map(spaceState)
+        persistence?.setSetting("space", spaceState.toString())
         if (tasksSpaceState >= 0) tasksSpace = map(tasksSpaceState)
         if (notesSpaceState >= 0) notesSpace = map(notesSpaceState)
         saveSpaces()
@@ -1102,7 +1137,8 @@ class AppStore(private val persistence: Persistence? = null) {
         meetingJobs.removeAll { it.space == index }
         meetingJobs.forEachIndexed { i, j -> if (j.space > index) meetingJobs[i] = j.copy(space = shift(j.space)) }
         Spaces.removeAt(index)
-        space = if (spaceState == index) shift(moveTo ?: 0) else shift(spaceState)
+        spaceState = if (spaceState == index) shift(moveTo ?: 0) else shift(spaceState)
+        persistence?.setSetting("space", spaceState.toString())
         // Tasks showing the space that went shows them all
         if (tasksSpaceState >= 0) tasksSpace = if (tasksSpaceState == index) -1 else shift(tasksSpaceState)
         if (notesSpaceState >= 0) notesSpace = if (notesSpaceState == index) -1 else shift(notesSpaceState)

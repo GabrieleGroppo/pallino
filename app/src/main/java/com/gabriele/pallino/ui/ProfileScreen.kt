@@ -373,6 +373,11 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             Spacer(Modifier.height(8.dp))
             Section("Labs")
             SettingSwitch(
+                "Shared space navigation (experimental)",
+                "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All spaces is available in the overviews. Turn off to return to separate selections.",
+                store.sharedSpaceNavigation,
+            ) { store.sharedSpaceNavigation = it }
+            SettingSwitch(
                 "Pallino Cloud (simulated)",
                 "Not part of the offline beta. Turns on Meeting on Add, with a recorded sample instead of real transcription and AI.",
                 store.cloudConnected,

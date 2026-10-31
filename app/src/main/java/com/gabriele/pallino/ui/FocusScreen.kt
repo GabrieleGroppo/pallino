@@ -102,7 +102,8 @@ fun FocusScreen(
     }
 }
 
-private fun todayQueue(store: AppStore) = rankAll(store.tasks, store.focusContext()).filter { dueByToday(it.task) }
+private fun focusTasks(store: AppStore) = store.tasks.filter { !store.sharedSpaceNavigation || store.sharedSpaceScope < 0 || it.space == store.sharedSpaceScope }
+private fun todayQueue(store: AppStore) = rankAll(focusTasks(store), store.focusContext()).filter { dueByToday(it.task) }
 
 /** Due today or overdue; tasks with no date aren't. */
 private fun dueByToday(t: Task) = t.day?.let { it <= 0 } == true
@@ -110,11 +111,14 @@ private fun dueByToday(t: Task) = t.day?.let { it <= 0 } == true
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit, onOpenMeeting: (String) -> Unit) {
-    val ranked = rankAll(store.tasks, store.focusContext())
+    val scope = if (store.sharedSpaceNavigation) store.sharedSpaceScope else -1
+    val selectedSpace = Spaces.getOrNull(scope)
+    val ranked = rankAll(focusTasks(store), store.focusContext())
     val today = ranked.count { dueByToday(it.task) }
 
-    val h = NeutralHeader
-    Column(Modifier.fillMaxSize().background(h.bg)) {
+    val h = selectedSpace?.header ?: NeutralHeader
+    Box(Modifier.fillMaxSize().background(h.bg)) {
+    Column(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .statusBarsPadding()
@@ -123,13 +127,14 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
         ) {
             Column {
                 Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+                if (store.sharedSpaceNavigation) Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
                     Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
                     Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
                 }
             }
             // meetings coming back from the remote AI
-            store.meetingJobs.forEach { job ->
+            store.meetingJobs.filter { scope < 0 || it.space == scope }.forEach { job ->
                 val title = MeetingScripts[job.space].title
                 val jh = Spaces[job.space].header
                 Row(
@@ -201,7 +206,7 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Ink.Surface)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
+                .padding(start = 12.dp, end = if (store.sharedSpaceNavigation) 64.dp else 12.dp, top = 8.dp, bottom = 16.dp),
         ) {
             if (ranked.isEmpty()) {
                 Text(
@@ -238,11 +243,13 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
 
         BottomNav(
             selected = NavTab.Focus,
-            activeBg = Ink.NeutralContainer,
-            activeFg = Ink.Text,
+            activeBg = selectedSpace?.container ?: Ink.NeutralContainer,
+            activeFg = selectedSpace?.ink ?: Ink.Text,
             onSelect = onNav,
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+    if (store.sharedSpaceNavigation) SpaceNavigationRail(scope, store::selectSpaceScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
     }
 }
 

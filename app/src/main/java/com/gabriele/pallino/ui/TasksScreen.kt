@@ -98,6 +98,7 @@ fun TasksScreen(
     val filters = store.taskFilters.keeping(spaceProjects.map { it.id }, sp?.people.orEmpty().map { it.name })
     var sheet by remember { mutableStateOf(false) }
     fun pickScope(i: Int) {
+        if (store.sharedSpaceNavigation) { store.selectSpaceScope(i); return }
         if (i != scope) store.taskFilters = filters.forOtherSpace()
         store.tasksSpace = i
     }
@@ -161,7 +162,7 @@ fun TasksScreen(
             // header
             Column(Modifier.statusBarsPadding()) {
                 Row(
-                    Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp),
+                    Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = if (store.sharedSpaceNavigation) 24.dp else 0.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -204,7 +205,7 @@ fun TasksScreen(
                         }
                     }
                 }
-                Row(
+                if (!store.sharedSpaceNavigation) Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (spaceProjects.isEmpty()) 24.dp else 10.dp),
@@ -237,7 +238,7 @@ fun TasksScreen(
                     .fillMaxWidth()
                     .background(Ink.Surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = if (store.sharedSpaceNavigation) 64.dp else 12.dp, top = 8.dp, bottom = 16.dp),
             ) {
                 if (groups.isEmpty()) {
                     item {
@@ -288,6 +289,8 @@ fun TasksScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+
+        if (store.sharedSpaceNavigation) SpaceNavigationRail(scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
 
         // filter sheet
         AnimatedVisibility(sheet, enter = fadeIn(), exit = fadeOut()) {

@@ -275,6 +275,18 @@ oggi), e non ha preferenze, quindi importarlo tiene il tuo nome e le tue imposta
 a quello che c'è: i suoi spazi si uniscono a quelli con lo stesso nome. Nei test è lo stesso contenuto (`DemoData.kt`); `DemoFileTest` controlla che file e
 test coincidano, e lo riscrive con `WRITE_DEMO=1`.
 
+**Navigazione per spazio (sperimentale, spenta di default)**: Profilo → *Labs* → **Shared space navigation
+(experimental)**. Porta la barra verticale di pallini di Add anche in **Tasks, Notes e Focus**, a metà schermo
+sul lato destro. Tocco o trascinamento sui pallini cambiano spazio con una vibrazione; la scelta segue i tab,
+aggiorna il colore dell'intestazione e filtra i contenuti, inclusa la review di Focus. Il primo pallino è **All spaces**
+nelle viste d'insieme; aprendo Add da All si torna all'ultimo spazio concreto, dove si salverà ciò che si scrive.
+Anche archivio e raccolta Templates usano il selettore. Le pagine di dettaglio mantengono lo spazio della nota o della
+task aperta: cambiare vista non sposta i dati. I contenuti lasciano spazio alla barra, e lo scorrimento delle liste
+resta verticale: si cambia spazio solo toccando la barra. Con TalkBack sono disponibili Next space e Previous space.
+Cambiando spazio si tolgono i filtri specifici per progetto, persona e tag; quelli generici restano. La scelta e
+l'interruttore restano dopo il riavvio e nei backup. Spegnendo l'interruttore tornano le righe di spazi e le selezioni
+indipendenti delle schermate.
+
 **Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o
 **Dark**. Al buio diventano scuri pagine, fogli, menu e schede; le intestazioni restano del colore dello spazio
 (e Focus e Profilo grigio antracite), con il bianco sopra come prima. I toni scuri degli spazi sono mescolati dal

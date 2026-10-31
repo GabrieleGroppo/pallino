@@ -115,7 +115,7 @@ fun NotesScreen(
     var templateScope by remember { mutableIntStateOf(-1) }
     var templateTag by remember { mutableStateOf<String?>(null) }
     var templateProject by remember { mutableStateOf<String?>(null) }
-    val scope = if (templates) templateScope else store.notesSpace.takeIf { it in Spaces.indices } ?: -1
+    val scope = if (store.sharedSpaceNavigation) store.sharedSpaceScope else if (templates) templateScope else store.notesSpace.takeIf { it in Spaces.indices } ?: -1
     val sp = Spaces.getOrNull(scope)
     val h = sp?.header ?: NeutralHeader
     val main by animateColorAsState(h.bg, tween(300), label = "scope")
@@ -137,6 +137,12 @@ fun NotesScreen(
         if (templates) templateTag = tag else store.noteFilters = filters.copy(tag = tag)
     }
     fun pickScope(i: Int) {
+        if (store.sharedSpaceNavigation) {
+            templateProject = null
+            templateTag = null
+            store.selectSpaceScope(i)
+            return
+        }
         if (templates) {
             templateScope = i
             templateProject = null
@@ -157,7 +163,7 @@ fun NotesScreen(
     Box(Modifier.fillMaxSize().background(main)) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding()) {
-            Row(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = if (store.sharedSpaceNavigation) 24.dp else 0.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (templates) "Templates" else if (archive) "Archive" else sp?.name ?: "All notes",
@@ -192,7 +198,7 @@ fun NotesScreen(
                     )
                 }
             }
-            Row(
+            if (!store.sharedSpaceNavigation) Row(
                 Modifier
                     .horizontalScroll(rememberScrollState())
                     .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
@@ -248,7 +254,7 @@ fun NotesScreen(
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Ink.Surface)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
+                .padding(start = 16.dp, end = if (store.sharedSpaceNavigation) 64.dp else 16.dp, top = 20.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (visible.isEmpty()) {
@@ -286,6 +292,7 @@ fun NotesScreen(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+    if (store.sharedSpaceNavigation) SpaceNavigationRail(scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
     if (sheet && !templates) NoteFiltersSheet(
         filters = filters, projects = spaceProjects, tags = tagsHere, space = sp,
         count = visible.size, onChange = { store.noteFilters = it }, onDismiss = { sheet = false },

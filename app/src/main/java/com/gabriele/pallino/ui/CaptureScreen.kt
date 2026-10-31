@@ -21,7 +21,6 @@ import kotlinx.coroutines.delay
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -1127,62 +1126,6 @@ private fun Segment(label: String, icon: ImageVector, on: Boolean, h: Header, on
 /**
  * The dots on the right, one per space. Tap one, or slide along them, to change space; each change ticks.
  */
-@Composable
-private fun SpaceDots(count: Int, current: Int, color: Color, names: List<String>, onPick: (Int) -> Unit, modifier: Modifier) {
-    val slot = 24.dp
-    val gap = 6.dp
-    val latestCurrent by rememberUpdatedState(current)
-    val latestPick by rememberUpdatedState(onPick)
-    Column(
-        modifier
-            .width(36.dp)
-            .pointerInput(count) {
-                val step = (slot + gap).toPx()
-                fun at(y: Float) = (y / step).toInt().coerceIn(0, count - 1)
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    down.consume()
-                    var shown = latestCurrent
-                    fun pick(y: Float) {
-                        val i = at(y)
-                        if (i != shown) {
-                            shown = i
-                            latestPick(i)
-                        }
-                    }
-                    pick(down.position.y)
-                    while (true) {
-                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        pick(c.position.y)
-                        c.consume()
-                        if (!c.pressed) break
-                    }
-                }
-            }
-            .semantics {
-                contentDescription = "Space: ${names.getOrNull(current)}, ${current + 1} of $count. Tap or slide to change."
-                onClick(label = "Next space") {
-                    latestPick((latestCurrent + 1) % count)
-                    true
-                }
-            },
-        verticalArrangement = Arrangement.spacedBy(gap),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        repeat(count) { i ->
-            Box(Modifier.height(slot).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val h by animateDpAsState(if (i == current) 24.dp else 8.dp, label = "dot")
-                Box(
-                    Modifier
-                        .width(8.dp)
-                        .height(h)
-                        .background(if (i == current) color else color.copy(alpha = 0.6f), RoundedCornerShape(4.dp)),
-                )
-            }
-        }
-    }
-}
-
 /** Runs the tile's action on tap, or opens its context menu when it has one. */
 @Composable
 private fun WithMenu(t: Tile, modifier: Modifier, keepKeyboard: Boolean = false, content: @Composable (tap: () -> Unit) -> Unit) {
