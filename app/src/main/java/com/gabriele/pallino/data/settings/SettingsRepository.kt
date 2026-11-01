@@ -2,7 +2,9 @@ package com.gabriele.pallino.data.settings
 
 import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.logic.NoteFilters
+import com.gabriele.pallino.logic.TaskFilters
 import kotlinx.coroutines.flow.Flow
 
 /** What Search remembers: the last searches, and the order of the navigation bar it draws. */
@@ -23,6 +25,22 @@ data class NotesPreferences(
     val navigation: NavigationPreferences = NavigationPreferences(),
 )
 
+/**
+ * How Tasks was left (the space shown, null for all, and the filters), and what the task lists need: the swipe
+ * actions, the reminder every task with a time gets ([reminderLead] minutes before, null for none) and the user's
+ * initials for the tasks assigned to them.
+ */
+data class TasksPreferences(
+    val space: SpaceId? = null,
+    val filters: TaskFilters = TaskFilters(),
+    val sharedNavigation: Boolean = false,
+    val swipeRight: SwipeAction = SwipeAction.Complete,
+    val swipeLeft: SwipeAction = SwipeAction.Snooze,
+    val reminderLead: Int? = 0,
+    val initials: String = "",
+    val navigation: NavigationPreferences = NavigationPreferences(),
+)
+
 /** The user's preferences. Grows with the screens that move to it. */
 interface SettingsRepository {
     fun observeSearchPreferences(): Flow<SearchPreferences>
@@ -39,4 +57,11 @@ interface SettingsRepository {
     suspend fun showNotesOf(space: SpaceId?)
 
     suspend fun setNoteFilters(filters: NoteFilters)
+
+    fun observeTasksPreferences(): Flow<TasksPreferences>
+
+    /** Shows [space] in Tasks (null: all), or in every overview with the shared navigation; filters as for notes. */
+    suspend fun showTasksOf(space: SpaceId?)
+
+    suspend fun setTaskFilters(filters: TaskFilters)
 }

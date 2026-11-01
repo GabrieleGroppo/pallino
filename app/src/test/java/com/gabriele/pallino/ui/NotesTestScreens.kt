@@ -16,6 +16,12 @@ import com.gabriele.pallino.ui.notes.NoteViewModel
 import com.gabriele.pallino.ui.notes.NotesMode
 import com.gabriele.pallino.ui.notes.NotesRoute
 import com.gabriele.pallino.ui.notes.NotesViewModel
+import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.ui.tasks.TaskCommands
+import com.gabriele.pallino.ui.tasks.TaskRoute
+import com.gabriele.pallino.ui.tasks.TaskViewModel
+import com.gabriele.pallino.ui.tasks.TasksRoute
+import com.gabriele.pallino.ui.tasks.TasksViewModel
 
 /* The notes screens as the app shows them, with their ViewModels on a store's repositories, for screen tests. */
 
@@ -55,4 +61,29 @@ fun NoteDetailScreen(
         NoteViewModel.factory(container, noteId), noteId, toaster, onBack, onOpenNote = onOpenNote,
         initialEditing = initialEditing, onUseTemplate = onUseTemplate,
     )
+}
+
+@Composable
+fun TasksScreen(
+    store: AppStore, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, noteFilter: NoteId? = null,
+    onClearNoteFilter: () -> Unit = {},
+) {
+    val container = remember(store) { AppContainer(store) }
+    ShowMessages(container, toaster)
+    val model = remember(container) {
+        TasksViewModel(
+            container.tasks, container.notes, container.spaces, container.projects, container.settings, container.today,
+            TaskCommands(container.tasks, container.messages),
+        )
+    }
+    TasksRoute(model, onNav, onOpenTask, noteFilter, onClearNoteFilter)
+}
+
+@Composable
+fun TaskScreen(
+    store: AppStore, taskId: TaskId, toaster: Toaster, onBack: () -> Unit, onOpenNote: (NoteId) -> Unit = {}, onOpenTask: (TaskId) -> Unit = {},
+) {
+    val container = remember(store) { AppContainer(store) }
+    ShowMessages(container, toaster)
+    TaskRoute(TaskViewModel.factory(container, taskId), taskId, onBack, onOpenNote, onOpenTask)
 }

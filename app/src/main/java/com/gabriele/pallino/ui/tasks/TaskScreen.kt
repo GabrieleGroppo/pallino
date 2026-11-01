@@ -1,5 +1,6 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.tasks
 
+import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
 
@@ -56,14 +57,19 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.data.Reminder
-import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.Space
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gabriele.pallino.logic.focusContextOf
+import com.gabriele.pallino.logic.tasks.*
+import com.gabriele.pallino.ui.common.EntryScope
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.TaskId
-import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.logic.dateLabel
 import com.gabriele.pallino.data.currentStreak
@@ -81,39 +87,52 @@ import com.gabriele.pallino.logic.rank
 import kotlin.math.max
 
 /** Overview of one task: its details, its subtasks (with the path up to the top-level task) and its note. */
+/** A task's page, with its own [TaskViewModel] while it is open ([EntryScope]). */
+@Composable
+fun TaskRoute(
+    factory: ViewModelProvider.Factory,
+    taskId: TaskId,
+    onBack: () -> Unit,
+    onOpenNote: (NoteId) -> Unit,
+    onOpenTask: (TaskId) -> Unit = {},
+) = EntryScope("task:${taskId.value}") {
+    val viewModel: TaskViewModel = viewModel(factory = factory)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    TaskScreen(state, viewModel::onAction, onBack, onOpenNote, onOpenTask)
+}
+
 @Composable
 fun TaskScreen(
-    store: AppStore,
-    taskId: TaskId,
-    toaster: Toaster,
+    state: TaskUiState,
+    onAction: (TaskAction) -> Unit,
     onBack: () -> Unit,
     onOpenNote: (NoteId) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
 ) {
-    val t = store.tasks.firstOrNull { it.id == taskId }
-    if (t == null) {
+    if (state.isLoading) return
+    val t = state.task
+    val c = t?.let { task -> state.spaces.firstOrNull { it.id == task.space } }
+    if (t == null || c == null) {
         LaunchedEffect(Unit) { onBack() }
         return
     }
-    val c = spaceFor(t.space)
-    val note = store.noteForTask(t.id)
+    val taskId = t.id
+    val tasks = state.tasks
+    val byId = remember(tasks) { tasks.associateBy { it.id } }
+    val note = state.notes.firstOrNull { it.id == t.noteId }
     var picking by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var confirmComplete by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     // "parent": choose the task this goes under; "sub": choose a task to put under this one
     var taskPicker by remember(taskId) { mutableStateOf<String?>(null) }
-    val reasons = rank(t, store.focusContext()).reasons
-    val project = store.project(t.projectId)
-    val subtasks = store.children(t.id)
-    val openBelow = store.descendants(t.id).count { !it.done }
-    val path = store.ancestors(t.id)
+    val reasons = rank(t, focusContextOf(state.spaces, state.projects)).reasons
+    val project = state.projects.firstOrNull { it.id == t.projectId }
+    val subtasks = tasks.childrenOf(t.id)
+    val openBelow = tasks.descendantsOf(t.id).count { !it.done }
+    val path = tasks.ancestorsOf(t.id)
 
-    fun complete(all: Boolean = false) {
-        val before = listOf(t) + store.descendants(t.id)
-        if (all) store.completeTree(t.id) else store.toggleTask(t.id)
-        if (!t.done && t.recurrence != null) toaster.show("Done · Next: ${dayLabel(store.task(t.id)?.day, store.today)}", "Undo") { store.restoreTasks(before) }
-    }
+    fun complete(all: Boolean = false) = onAction(TaskAction.Completed(all))
 
     // ticking a task with open subtasks asks first
     fun toggleDone() {
@@ -146,7 +165,7 @@ fun TaskScreen(
                     if (subtasks.isNotEmpty()) {
                         confirmDelete = true
                     } else {
-                        toaster.deleted("Task deleted", store, store.deleteTask(t.id))
+                        onAction(TaskAction.Deleted)
                         onBack()
                     }
                 }, background = h.fill, tint = h.fg)
@@ -215,19 +234,19 @@ fun TaskScreen(
             }
             deadlineLabel(t)?.let { Detail(AppIcons.Alarm, "Deadline", it) }
             // the ones set on the task, and the one at its time from Profile
-            val reminders = (t.reminders + listOfNotNull(store.reminderLead?.takeIf { t.day != null && t.time.isNotEmpty() }?.let { Reminder.Before(it) })).distinct()
+            val reminders = (t.reminders + listOfNotNull(state.reminderLead?.takeIf { t.day != null && t.time.isNotEmpty() }?.let { Reminder.Before(it) })).distinct()
             if (reminders.isNotEmpty()) Detail(AppIcons.Bell, "Reminders", reminders.joinToString(" · ") { reminderLabel(it) })
             if (t.prio < 4) Detail(AppIcons.FlagFilled, "Priority", prioLabel(t.prio))
             project?.let { Detail(AppIcons.Folder, "Project", it.name) }
             if (t.tags.isNotEmpty()) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
-            if (t.who.isNotEmpty()) Detail(AppIcons.Person, "Assigned to", listOfNotNull(whoLabel(t.who), store.personIn(t.space, t.who)?.role?.ifBlank { null }).joinToString(" · "))
+            if (t.who.isNotEmpty()) Detail(AppIcons.Person, "Assigned to", listOfNotNull(whoLabel(t.who), c.people.firstOrNull { it.name == t.who }?.role?.ifBlank { null }).joinToString(" · "))
             if (t.location.isNotEmpty()) Detail(AppIcons.Place, "Location", t.location)
             if (reasons.isNotEmpty()) Detail(AppIcons.Sparkle, "Why it ranks where it does", reasons.joinToString(" · "))
 
-            if (store.canHaveSubtasks(t.id)) {
+            if (tasks.canHaveSubtasks(t.id)) {
                 // subtasks: the direct ones, each opening its own page. Only top-level tasks have them (two levels).
                 Spacer(Modifier.height(12.dp))
-                val (doneBelow, totalBelow) = store.progress(t.id)
+                val (doneBelow, totalBelow) = tasks.progressOf(t.id)
                 Text(
                     if (totalBelow > 0) "Subtasks · $doneBelow/$totalBelow" else "Subtasks",
                     color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp),
@@ -249,7 +268,7 @@ fun TaskScreen(
                     }
                 }
                 subtasks.forEach { sub ->
-                    val (sd, st) = store.progress(sub.id)
+                    val (sd, st) = tasks.progressOf(sub.id)
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -263,8 +282,7 @@ fun TaskScreen(
                                 .size(44.dp)
                                 .clip(CircleShape)
                                 .clickable(role = Role.Checkbox) {
-                                    store.toggleTask(sub.id)
-                                    if (!sub.done && sub.recurrence != null) toaster.show("Done · Next: ${dayLabel(store.task(sub.id)?.day, store.today)}", "Undo") { store.restoreTasks(listOf(sub)) }
+                                    onAction(TaskAction.SubtaskToggled(sub.id))
                                 }
                                 .semantics { contentDescription = (if (sub.done) "Mark as not done: " else "Complete: ") + sub.title },
                             contentAlignment = Alignment.Center,
@@ -299,7 +317,7 @@ fun TaskScreen(
             // the task above this one, if any: set it, change it or take it away
             Spacer(Modifier.height(12.dp))
             Text("Parent task", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
-            val parent = store.task(t.parentId)
+            val parent = byId[t.parentId]
             when {
                 parent != null -> Row(
                     Modifier
@@ -323,8 +341,7 @@ fun TaskScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(role = Role.Button) {
-                                store.setParent(t.id, null)
-                                toaster.show("Now a task on its own")
+                                onAction(TaskAction.Detached)
                             }
                             .padding(8.dp),
                     )
@@ -347,12 +364,12 @@ fun TaskScreen(
                     )
                     Text(
                         "Remove", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { store.attachTask(t.id, null) }.padding(8.dp),
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onAction(TaskAction.NoteDetached) }.padding(8.dp),
                     )
                 }
             }
             if (note != null) {
-                val nc = spaceFor(note.space)
+                val nc = state.spaces.firstOrNull { it.id == note.space } ?: c
                 Row(
                     Modifier
                         .padding(top = 2.dp)
@@ -407,9 +424,7 @@ fun TaskScreen(
                 if (!t.done) {
                     Pill(
                         onClick = {
-                            val next = maxOf(t.day ?: store.today, store.today).plusDays(1)
-                            store.updateTask(t.copy(day = next))
-                            toaster.show("Moved to " + dayLabel(next, store.today).lowercase())
+                            onAction(TaskAction.Tomorrow)
                         },
                         background = Ink.Chip,
                         height = 52.dp,
@@ -433,7 +448,7 @@ fun TaskScreen(
         )
     }
     if (confirmDelete) {
-        val n = store.descendants(t.id).size
+        val n = tasks.descendantsOf(t.id).size
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete “${t.title}”?") },
@@ -441,14 +456,14 @@ fun TaskScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
-                    toaster.deleted("Deleted with its subtasks", store, store.deleteTree(t.id))
+                    onAction(TaskAction.TreeDeleted)
                     onBack()
                 }) { Text("Delete all") }
             },
             dismissButton = {
                 TextButton(onClick = {
                     confirmDelete = false
-                    toaster.deleted("Deleted; subtasks kept", store, store.deleteKeepingSubtasks(t.id))
+                    onAction(TaskAction.DeletedKeepingSubtasks)
                     onBack()
                 }) { Text("Keep subtasks") }
             },
@@ -457,14 +472,14 @@ fun TaskScreen(
     if (editing) {
         TaskEditor(
             task = t,
-            projects = store.projects,
-            places = store.placeNames,
+            projects = state.projects,
+            places = state.placeNames,
             onSave = {
-                store.updateTask(it)
+                onAction(TaskAction.Saved(it))
                 editing = false
-                toaster.show("Task saved")
             },
             onCancel = { editing = false },
+            spaces = state.spaces,
         )
     }
     taskPicker?.let { mode ->
@@ -472,26 +487,24 @@ fun TaskScreen(
         TaskPicker(
             title = if (asParent) "Make it a subtask of…" else "Attach a task as subtask",
             subtitle = if (asParent) "Top-level tasks in ${c.name}" else "Tasks in ${c.name} without subtasks of their own",
-            tasks = if (asParent) store.parentCandidates(t.id) else store.subtaskCandidates(t.id),
+            tasks = if (asParent) tasks.parentCandidates(t.id) else tasks.subtaskCandidates(t.id),
             current = if (asParent) t.parentId else null,
-            space = t.space,
+            space = c,
             onPick = { id ->
                 taskPicker = null
-                val ok = if (asParent) store.setParent(t.id, id) else store.setParent(id, t.id)
-                toaster.show(if (ok) (if (asParent) "Now a subtask" else "Subtask attached") else "Can't nest it: two levels only")
+                onAction(TaskAction.Nested(id, asParent))
             },
             onDismiss = { taskPicker = null },
         )
     }
     if (picking) {
         NotePicker(
-            store = store,
-            space = t.space,
+            notes = state.notes,
+            space = c,
             current = t.noteId,
             onPick = { id ->
-                store.attachTask(t.id, id)
+                onAction(TaskAction.NotePicked(id))
                 picking = false
-                toaster.show("Attached to “${store.note(id)?.title}”")
             },
             onDismiss = { picking = false },
         )
@@ -513,9 +526,9 @@ fun CompleteParentDialog(t: Task, openSubtasks: Int, onAll: () -> Unit, onOnlyTh
 
 /** The notes of the task's space, to attach the task to one; archived ones only if it is attached to it already. */
 @Composable
-private fun NotePicker(store: AppStore, space: SpaceId, current: NoteId?, onPick: (NoteId) -> Unit, onDismiss: () -> Unit) {
-    val c = spaceFor(space)
-    val notes = store.notes.filter { !it.isTemplate && it.space == space && (!it.archived || it.id == current) }.sortedByDescending { it.pinned }
+private fun NotePicker(notes: List<Note>, space: Space, current: NoteId?, onPick: (NoteId) -> Unit, onDismiss: () -> Unit) {
+    val c = space
+    val notes = notes.filter { !it.isTemplate && it.space == space.id && (!it.archived || it.id == current) }.sortedByDescending { it.pinned }
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -586,8 +599,8 @@ private fun LinkRow(icon: ImageVector, label: String, tint: Color, onClick: () -
 
 /** Bottom sheet to choose a task, for parent ↔ subtask links. */
 @Composable
-private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, current: TaskId?, space: SpaceId, onPick: (TaskId) -> Unit, onDismiss: () -> Unit) {
-    val c = spaceFor(space)
+private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, current: TaskId?, space: Space, onPick: (TaskId) -> Unit, onDismiss: () -> Unit) {
+    val c = space
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         Box(

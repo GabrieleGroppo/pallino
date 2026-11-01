@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.ME
+import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.data.Task
@@ -79,7 +80,7 @@ import java.time.ZoneOffset
 /** Full-screen form to change every field of a task; nothing is saved until "Save". */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave: (Task) -> Unit, onCancel: () -> Unit) {
+fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave: (Task) -> Unit, onCancel: () -> Unit, spaces: List<Space> = Spaces) {
     var title by remember { mutableStateOf(task.title) }
     var desc by remember { mutableStateOf(task.desc) }
     var space by remember { mutableStateOf(task.space) }
@@ -100,7 +101,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
     // which picker dialog is open: "day", "deadline", "time", "deadlineTime", or "remindDay" then "remindTime" for a reminder
     var picker by remember { mutableStateOf<String?>(null) }
     var remindDate by remember { mutableStateOf(LocalDate.now()) }
-    val c = spaceFor(space)
+    val c = spaces.firstOrNull { it.id == space } ?: spaces.first()
 
     fun save() {
         if (!intervalValid) return
@@ -170,7 +171,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
             )
 
             Field("Space") {
-                Spaces.forEach { s ->
+                spaces.forEach { s ->
                     Choice(s.name, space == s.id, s.main, dot = s.main) {
                         if (space != s.id) projectId = null
                         space = s.id

@@ -19,8 +19,8 @@ class ArchitectureTest {
     /** Screens still built on AppStore and the shared globals; they leave this list as they move to ViewModels. */
     private val legacyScreens = setOf(
         "ui/App.kt", "ui/CaptureScreen.kt", "ui/FocusScreen.kt", "ui/ImportFlow.kt", "ui/MeetingScreen.kt",
-        "ui/PallinoInfoSheet.kt", "ui/ProfileScreen.kt", "ui/SpaceSchedulesSheet.kt", "ui/SpaceScreen.kt", "ui/TaskScreen.kt",
-        "ui/TasksScreen.kt", "ui/TrashDialog.kt", "ui/WelcomeScreen.kt", "ui/NoteShortcuts.kt", "ui/NoteViews.kt",
+        "ui/PallinoInfoSheet.kt", "ui/ProfileScreen.kt", "ui/SpaceSchedulesSheet.kt", "ui/SpaceScreen.kt",
+        "ui/TrashDialog.kt", "ui/WelcomeScreen.kt", "ui/NoteShortcuts.kt", "ui/NoteViews.kt",
         "ui/SpaceNavigation.kt", "ui/TaskEditor.kt",
     )
 

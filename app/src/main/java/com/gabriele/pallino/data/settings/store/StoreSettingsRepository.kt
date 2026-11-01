@@ -6,7 +6,9 @@ import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.settings.NotesPreferences
 import com.gabriele.pallino.data.settings.SearchPreferences
 import com.gabriele.pallino.data.settings.SettingsRepository
+import com.gabriele.pallino.data.settings.TasksPreferences
 import com.gabriele.pallino.logic.NoteFilters
+import com.gabriele.pallino.logic.TaskFilters
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -41,4 +43,21 @@ class StoreSettingsRepository(
     }
 
     override suspend fun setNoteFilters(filters: NoteFilters) = withContext(main) { store.noteFilters = filters }
+
+    override fun observeTasksPreferences(): Flow<TasksPreferences> = snapshotFlow {
+        TasksPreferences(
+            space = store.tasksSpace, filters = store.taskFilters, sharedNavigation = store.sharedSpaceNavigation,
+            swipeRight = store.swipeRight, swipeLeft = store.swipeLeft, reminderLead = store.reminderLead,
+            initials = store.initials, navigation = store.navigation,
+        )
+    }
+
+    override suspend fun showTasksOf(space: SpaceId?) = withContext(main) {
+        if (store.sharedSpaceNavigation) store.selectSpaceScope(space) else {
+            if (store.tasksSpace != space) store.taskFilters = store.taskFilters.forOtherSpace()
+            store.tasksSpace = space
+        }
+    }
+
+    override suspend fun setTaskFilters(filters: TaskFilters) = withContext(main) { store.taskFilters = filters }
 }

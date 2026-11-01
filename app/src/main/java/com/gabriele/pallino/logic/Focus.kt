@@ -153,3 +153,7 @@ fun rankAll(tasks: List<Task>, context: FocusContext = FocusContext()): List<Ran
         }
         .sortedWith(compareByDescending<Ranked> { it.score }.thenBy(nullsLast()) { it.task.day }.thenBy(nullsLast()) { it.task.deadline })
 }
+
+/** What [rank] reads beyond the task: each space's prompt and name, the projects' names. */
+fun focusContextOf(spaces: List<com.gabriele.pallino.data.Space>, projects: List<com.gabriele.pallino.data.Project>, now: LocalDateTime = LocalDateTime.now()) =
+    FocusContext(spaces.associate { it.id to spaceGuide(it.prompt) }, projects.associate { it.id to it.name }, spaces.associate { it.id to it.name }, now)

@@ -1,5 +1,6 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.tasks
 
+import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -59,17 +60,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.personInitials
 import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.data.Space
-import com.gabriele.pallino.data.Spaces
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.gabriele.pallino.logic.tasks.descendantsOf
+import com.gabriele.pallino.logic.tasks.progressOf
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.TaskId
-import com.gabriele.pallino.data.spaceFor
-import com.gabriele.pallino.data.spaceOf
 import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.logic.dateLabel
@@ -84,11 +84,24 @@ import com.gabriele.pallino.logic.prioMarks
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
+/** Tasks ([TasksViewModel]); the lifecycle boundary. */
+@Composable
+fun TasksRoute(
+    viewModel: TasksViewModel,
+    onNav: (NavTab) -> Unit,
+    onOpenTask: (TaskId) -> Unit = {},
+    noteFilter: NoteId? = null,
+    onClearNoteFilter: () -> Unit = {},
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    TasksScreen(state, viewModel::onAction, onNav, onOpenTask, noteFilter, onClearNoteFilter)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TasksScreen(
-    store: AppStore,
-    toaster: Toaster,
+    state: TasksUiState,
+    onAction: (TasksAction) -> Unit,
     onNav: (NavTab) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
     /** Show only the tasks attached to this note (from the note's "tasks" button). */
@@ -96,25 +109,20 @@ fun TasksScreen(
     onClearNoteFilter: () -> Unit = {},
 ) {
     // the space and the filters stay as they were left, also after closing the app
-    val sp = spaceOf(store.tasksSpace)
+    val sp = state.space
     val scope = sp?.id // null: all spaces
-    val spaceProjects = if (scope != null) store.projectsIn(scope) else emptyList()
-    // a project or a person saved and no longer there counts as any
-    val filters = store.taskFilters.keeping(spaceProjects.map { it.id.value }, sp?.people.orEmpty().map { it.name })
+    val spaceProjects = state.projects
+    val filters = state.filters
     var sheet by remember { mutableStateOf(false) }
-    fun pickScope(id: SpaceId?) {
-        if (store.sharedSpaceNavigation) { store.selectSpaceScope(id); return }
-        if (id != scope) store.taskFilters = filters.forOtherSpace()
-        store.tasksSpace = id
-    }
+    fun pickScope(id: SpaceId?) = onAction(TasksAction.ScopePicked(id))
+    fun setFilters(f: TaskFilters) = onAction(TasksAction.FiltersChanged(f))
 
     val h = sp?.header ?: NeutralHeader
     val main by animateColorAsState(h.bg, tween(300), label = "scope")
 
-    val filterNote = store.note(noteFilter)
-    val visible = store.tasks.filter { t ->
-        (scope == null || t.space == scope) && (filterNote == null || t.noteId == filterNote.id) && filters.matches(t, store.today)
-    }
+    val filterNoteTitle = noteFilter?.let { state.noteTitles[it] }
+    val visible = if (filterNoteTitle == null) state.visible else state.visible.filter { it.noteId == noteFilter }
+    val byId = remember(state.tasks) { state.tasks.associateBy { it.id } }
     val openCount = visible.count { !it.done }
     // subtasks sit indented under their parent; one whose parent is filtered out shows at the top level
     val visibleIds = visible.map { it.id }.toSet()
@@ -129,17 +137,8 @@ fun TasksScreen(
         val kids = if (t.id in collapsed) emptyList() else visible.filter { it.parentId == t.id }
         return listOf(t to level) + kids.flatMap { tree(it, level + 1, seen) }
     }
-    /** Ticks [t] (or unticks it) with [tickAll]; with completed tasks hidden it leaves the list, so the toast has Undo for [ids]. */
-    fun tick(t: Task, ids: List<TaskId>, tickAll: () -> Unit) {
-        val before = (ids + store.descendants(t.id).map { it.id }).distinct().mapNotNull(store::task)
-        tickAll()
-        if (!t.done && (filters.hideDone || t.recurrence != null)) {
-            val message = if (t.recurrence != null) "“${t.title}” done · Next: ${dayLabel(store.task(t.id)?.day, store.today)}" else "“${t.title}” done"
-            toaster.show(message, "Undo") { store.restoreTasks(before) }
-        }
-    }
     fun toggle(t: Task) {
-        if (!t.done && store.descendants(t.id).any { !it.done }) confirmComplete = t else tick(t, listOf(t.id)) { store.toggleTask(t.id) }
+        if (!t.done && state.tasks.descendantsOf(t.id).any { !it.done }) confirmComplete = t else onAction(TasksAction.Toggled(t.id))
     }
 
     // a swipe on a task (Profile → Swipe on a task); a day or a deadline is picked on the calendar first
@@ -148,15 +147,8 @@ fun TasksScreen(
         when (a) {
             SwipeAction.Off -> Unit
             SwipeAction.Complete -> toggle(t)
-            SwipeAction.Snooze -> {
-                store.moveToTomorrow(t.id)
-                toaster.show("“${t.title}”: " + dayLabel(store.task(t.id)?.day, store.today).lowercase(), "Undo") { store.updateTask(t) }
-            }
-            SwipeAction.RemindLater -> {
-                val at = LocalDateTime.now().plusHours(1).truncatedTo(ChronoUnit.MINUTES)
-                store.remindAgain(t.id, at)
-                toaster.show("Reminder at %d:%02d".format(at.hour, at.minute), "Undo") { store.updateTask(t) }
-            }
+            SwipeAction.Snooze -> onAction(TasksAction.Snoozed(t.id))
+            SwipeAction.RemindLater -> onAction(TasksAction.RemindLater(t.id))
             SwipeAction.Day, SwipeAction.Deadline -> picking = t to a
         }
     }
@@ -167,23 +159,23 @@ fun TasksScreen(
             // header
             Column(Modifier.statusBarsPadding()) {
                 Row(
-                    Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = if (store.sharedSpaceNavigation) 24.dp else 0.dp),
+                    Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = if (state.sharedNavigation) 24.dp else 0.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(sp?.name ?: "All tasks", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
                         Text("$openCount open", color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
-                        if (filterNote != null) {
+                        if (filterNoteTitle != null) {
                             Pill(
                                 onClick = onClearNoteFilter,
                                 background = Ink.Elevated,
                                 height = 36.dp,
                                 startPad = 12.dp,
                                 endPad = 10.dp,
-                                modifier = Modifier.padding(top = 10.dp).semantics { contentDescription = "Showing tasks of “${filterNote.title}”. Tap to show all" },
+                                modifier = Modifier.padding(top = 10.dp).semantics { contentDescription = "Showing tasks of “$filterNoteTitle”. Tap to show all" },
                             ) {
                                 Icon(AppIcons.NoteDoc, null, tint = Ink.Text, modifier = Modifier.size(16.dp))
-                                Text(filterNote.title, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                                Text(filterNoteTitle, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                                 Icon(AppIcons.Close, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
                             }
                         }
@@ -210,14 +202,14 @@ fun TasksScreen(
                         }
                     }
                 }
-                if (!store.sharedSpaceNavigation) Row(
+                if (!state.sharedNavigation) Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (spaceProjects.isEmpty()) 24.dp else 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
-                    Spaces.forEach { s ->
+                    state.spaces.forEach { s ->
                         SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
                     }
                 }
@@ -230,7 +222,7 @@ fun TasksScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         (listOf("All projects" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id.value }).forEach { (name, id) ->
-                            ScopeChip(name, filters.project == id, null, h.strong, h.onStrong, h, height = 36.dp) { store.taskFilters = filters.copy(project = id) }
+                            ScopeChip(name, filters.project == id, null, h.strong, h.onStrong, h, height = 36.dp) { setFilters(filters.copy(project = id)) }
                         }
                     }
                 }
@@ -263,22 +255,23 @@ fun TasksScreen(
                         }
                     }
                     items(tasks.flatMap { tree(it, 0) }, key = { it.first.id.value }) { (t, level) ->
-                        val (subDone, subTotal) = store.progress(t.id)
+                        val (subDone, subTotal) = state.tasks.progressOf(t.id)
                         // a subtask under its parent only says where it is when that differs from the parent
-                        val parent = if (level > 0) store.task(t.parentId) else null
-                        SwipeRow(store.swipeRight, store.swipeLeft, spaceFor(t.space).main, onSwipe = { swiped(t, it) }) {
+                        val parent = if (level > 0) byId[t.parentId] else null
+                        val space = state.spaces.firstOrNull { it.id == t.space } ?: return@items
+                        SwipeRow(state.swipeRight, state.swipeLeft, space.main, onSwipe = { swiped(t, it) }) {
                             TaskRow(
-                                t,
+                                t, space,
                                 showSpace = scope == null && parent?.space != t.space,
-                                project = if (filters.project == null && (parent == null || parent.projectId != t.projectId)) store.project(t.projectId)?.name else null,
+                                project = if (filters.project == null && (parent == null || parent.projectId != t.projectId)) t.projectId?.let(state.projectNames::get) else null,
                                 level = level,
-                                parentTitle = if (level == 0) store.task(t.parentId)?.title else null,
+                                parentTitle = if (level == 0) byId[t.parentId]?.title else null,
                                 showDay = level > 0 && t.day != day && t.day != null,
                                 progress = if (subTotal > 0) subDone to subTotal else null,
                                 expanded = t.id !in collapsed,
                                 onExpand = { collapsed = if (t.id in collapsed) collapsed - t.id else collapsed + t.id },
                                 onOpen = { onOpenTask(t.id) },
-                                myInitials = store.initials,
+                                myInitials = state.initials,
                             ) { toggle(t) }
                         }
                     }
@@ -287,7 +280,7 @@ fun TasksScreen(
 
             // navigation
             BottomNav(
-                preferences = store.navigation,
+                preferences = state.navigation,
                 selected = NavTab.Tasks,
                 activeBg = sp?.container ?: Ink.NeutralContainer,
                 activeFg = sp?.ink ?: Ink.Text,
@@ -296,7 +289,7 @@ fun TasksScreen(
             )
         }
 
-        if (store.sharedSpaceNavigation) SpaceNavigationRail(scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+        if (state.sharedNavigation) SpaceNavigationRail(scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
 
         // filter sheet
         AnimatedVisibility(sheet, enter = fadeIn(), exit = fadeOut()) {
@@ -334,7 +327,7 @@ fun TasksScreen(
                 Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Filters", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                    Pill(onClick = { store.taskFilters = TaskFilters() }, background = Color.Transparent, startPad = 8.dp, endPad = 8.dp) {
+                    Pill(onClick = { setFilters(TaskFilters()) }, background = Color.Transparent, startPad = 8.dp, endPad = 8.dp) {
                         Text("Reset", color = if (Appearance.dark) sp?.ink ?: Ink.Text else accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
@@ -346,18 +339,18 @@ fun TasksScreen(
                     FilterChoices(
                         "Priority", listOf("Any" to 0, "!!! Urgent" to 1, "!! High" to 2, "! Medium" to 3, "No priority" to NO_PRIORITY),
                         filters.prio, accent, onAccent,
-                    ) { store.taskFilters = filters.copy(prio = it) }
-                    FilterChoices("When", DayFilter.entries.map { it.label to it }, filters.day, accent, onAccent) { store.taskFilters = filters.copy(day = it) }
+                    ) { setFilters(filters.copy(prio = it)) }
+                    FilterChoices("When", DayFilter.entries.map { it.label to it }, filters.day, accent, onAccent) { setFilters(filters.copy(day = it)) }
                     // a space's own projects once one is chosen; "no project" across all of them too
                     FilterChoices(
                         "Project", listOf("Any" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id.value },
                         filters.project, accent, onAccent,
-                    ) { store.taskFilters = filters.copy(project = it) }
+                    ) { setFilters(filters.copy(project = it)) }
                     FilterChoices(
                         "Assigned to", listOf("Anyone" to null, "Me" to ME, "Nobody" to "") + sp?.people.orEmpty().map { it.name to it.name },
                         filters.who, accent, onAccent,
-                    ) { store.taskFilters = filters.copy(who = it) }
-                    SwitchRow("Hide completed", filters.hideDone, accent, onAccent) { store.taskFilters = filters.copy(hideDone = !filters.hideDone) }
+                    ) { setFilters(filters.copy(who = it)) }
+                    SwitchRow("Hide completed", filters.hideDone, accent, onAccent) { setFilters(filters.copy(hideDone = !filters.hideDone)) }
                 }
                 Box(
                     Modifier
@@ -380,66 +373,30 @@ fun TasksScreen(
         val isDay = a == SwipeAction.Day
         DayPickerDialog(
             initial = if (isDay) t.day else (t.deadline ?: t.day),
-            onPick = { offset ->
-                val before = store.task(t.id) ?: return@DayPickerDialog
-                // a new deadline day keeps its time
-                val after = if (isDay) before.copy(day = offset) else before.copy(deadline = offset)
-                store.updateTask(after)
-                toaster.show(if (isDay) "“${t.title}”: " + dayLabel(offset, store.today).lowercase() else "Deadline " + deadlineLabel(after), "Undo") { store.updateTask(before) }
-            },
+            // a new deadline day keeps its time
+            onPick = { date -> onAction(TasksAction.DatePicked(t.id, date, isDay)) },
             onDismiss = { picking = null },
         )
     }
 
     confirmComplete?.let { t ->
         CompleteParentDialog(
-            t, store.descendants(t.id).count { !it.done },
+            t, state.tasks.descendantsOf(t.id).count { !it.done },
             onAll = {
-                val open = (store.descendants(t.id) + t).filter { !it.done }.map { it.id }
-                tick(t, open) { store.completeTree(t.id) }
+                onAction(TasksAction.TreeCompleted(t.id))
                 confirmComplete = null
             },
-            onOnlyThis = { tick(t, listOf(t.id)) { store.toggleTask(t.id) }; confirmComplete = null },
+            onOnlyThis = { onAction(TasksAction.Toggled(t.id)); confirmComplete = null },
             onDismiss = { confirmComplete = null },
         )
     }
-}
-
-@Composable
-fun ScopeChip(name: String, on: Boolean, dot: Color?, strong: Color, onStrong: Color, h: Header, height: Dp = 44.dp, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
-    Row(
-        Modifier
-            .height(height)
-            .clip(shape)
-            .background(if (on) strong else Color.Transparent)
-            .border(1.dp, if (on) strong else h.line, shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = if (on) "$name, selected" else name }
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (dot != null) Box(Modifier.size(10.dp).background(dot, CircleShape))
-        Text(name, color = if (on) onStrong else h.fg, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
-    }
-}
-
-/** A space's chip on header [h]: chosen, it takes the space's own colours, so it shows them on any header. */
-@Composable
-fun SpaceScopeChip(s: Space, on: Boolean, h: Header, onClick: () -> Unit) {
-    val dot = when {
-        !Appearance.lowColour -> if (on) s.main else s.pale
-        on -> Color.White
-        else -> s.main
-    }
-    ScopeChip(s.name, on, dot, s.header.strong, s.header.onStrong, h, onClick = onClick)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskRow(
     t: Task,
+    c: Space,
     showSpace: Boolean,
     project: String?,
     level: Int,
@@ -453,7 +410,6 @@ private fun TaskRow(
     myInitials: String,
     onToggle: () -> Unit,
 ) {
-    val c = spaceFor(t.space)
     Row(
         Modifier.padding(start = (minOf(level, 4) * 24).dp),
         verticalAlignment = Alignment.Top,
@@ -580,33 +536,6 @@ private fun Meta(content: @Composable () -> Unit) {
 }
 
 /** A filter's choices as a row of chips (wrapping), [selected] filled with [accent]. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun <T> FilterChoices(title: String, choices: List<Pair<String, T>>, selected: T, accent: Color, onAccent: Color, onPick: (T) -> Unit) {
-    Column {
-        Text(title, color = Ink.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            choices.forEach { (n, v) ->
-                val on = selected == v
-                Box(
-                    Modifier
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (on) accent else Color.Transparent)
-                        .border(1.dp, if (on) accent else Ink.Outline, RoundedCornerShape(12.dp))
-                        .clickable(role = Role.Button) { onPick(v) }
-                        .semantics { contentDescription = "$title: " + if (on) "$n, selected" else n }
-                        .padding(horizontal = 18.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(n, color = if (on) onAccent else Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun SwitchRow(label: String, on: Boolean, accent: Color, onAccent: Color, onToggle: () -> Unit) {
     Row(

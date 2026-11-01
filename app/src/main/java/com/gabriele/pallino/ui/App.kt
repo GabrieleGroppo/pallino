@@ -6,6 +6,10 @@ import com.gabriele.pallino.ui.notes.NotesMode
 import com.gabriele.pallino.ui.notes.NotesRoute
 import com.gabriele.pallino.ui.notes.NotesViewModel
 import com.gabriele.pallino.ui.search.SearchRoute
+import com.gabriele.pallino.ui.tasks.TaskRoute
+import com.gabriele.pallino.ui.tasks.TaskViewModel
+import com.gabriele.pallino.ui.tasks.TasksRoute
+import com.gabriele.pallino.ui.tasks.TasksViewModel
 import com.gabriele.pallino.ui.search.SearchViewModel
 import com.gabriele.pallino.ui.theme.*
 import android.Manifest
@@ -122,6 +126,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val notesModel: NotesViewModel = viewModel(key = "notes", factory = NotesViewModel.factory(container, NotesMode.Notes))
     val archiveModel: NotesViewModel = viewModel(key = "archive", factory = NotesViewModel.factory(container, NotesMode.Archive))
     val templatesModel: NotesViewModel = viewModel(key = "templates", factory = NotesViewModel.factory(container, NotesMode.Templates))
+    val tasksModel: TasksViewModel = viewModel(factory = TasksViewModel.factory(container))
     var searchFocusRequest by remember { mutableIntStateOf(0) }
     var searchBack by remember { mutableStateOf(Screen.Capture) }
     val toaster = remember { Toaster() }
@@ -333,18 +338,16 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onOpenNote = { openNoteFrom(Screen.Search, it.id) },
                     onOpenTask = { openTaskFrom(Screen.Search, it) },
                 )
-                Screen.Tasks -> TasksScreen(
-                    store = store,
-                    toaster = toaster,
+                Screen.Tasks -> TasksRoute(
+                    viewModel = tasksModel,
                     onNav = ::nav,
                     onOpenTask = { openTaskFrom(Screen.Tasks, it) },
                     noteFilter = tasksNoteFilter,
                     onClearNoteFilter = { tasksNoteFilter = null },
                 )
-                Screen.Task -> TaskScreen(
-                    store = store,
+                Screen.Task -> TaskRoute(
+                    factory = TaskViewModel.factory(container, openTask),
                     taskId = openTask,
-                    toaster = toaster,
                     onBack = ::taskBackStep,
                     onOpenNote = { openNoteFrom(Screen.Task, it) },
                     onOpenTask = { id ->

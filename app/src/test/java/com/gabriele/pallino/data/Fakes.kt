@@ -16,6 +16,19 @@ class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     override fun observeTasks() = tasks
     override suspend fun addProposed(proposed: List<com.gabriele.pallino.logic.Proposed>, picked: List<Int>, projectId: ProjectId?) =
         picked.mapNotNull { proposed.getOrNull(it)?.task?.copy(id = TaskId.new(), projectId = projectId) }.also { tasks.value = it + tasks.value }
+    // plain changes in memory: the rules (habits, projects following, trash) are AppStore's, tested there
+    private fun change(id: TaskId, f: (Task) -> Task) { tasks.value = tasks.value.map { if (it.id == id) f(it) else it } }
+    override suspend fun update(task: Task) = change(task.id) { task }
+    override suspend fun toggle(id: TaskId) = change(id) { it.copy(done = !it.done) }
+    override suspend fun completeTree(id: TaskId) { tasks.value = tasks.value.map { if (it.id == id || it.parentId == id) it.copy(done = true) else it } }
+    override suspend fun restore(before: List<Task>) { before.forEach { b -> change(b.id) { b } } }
+    override suspend fun moveToTomorrow(id: TaskId) = change(id) { it.copy(day = LocalDate.now().plusDays(1)) }
+    override suspend fun remindAgain(id: TaskId, at: java.time.LocalDateTime) = change(id) { it.copy(reminders = it.reminders + Reminder.At(at)) }
+    override suspend fun setParent(child: TaskId, parent: TaskId?): Boolean { change(child) { it.copy(parentId = parent) }; return true }
+    override suspend fun attachToNote(task: TaskId, note: NoteId?) = change(task) { it.copy(noteId = note) }
+    override suspend fun delete(id: TaskId): Long? { tasks.value = tasks.value.filterNot { it.id == id }; return 1L }
+    override suspend fun deleteTree(id: TaskId): Long? { tasks.value = tasks.value.filterNot { it.id == id || it.parentId == id }; return 1L }
+    override suspend fun deleteKeepingSubtasks(id: TaskId): Long? = delete(id)
 }
 
 class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
@@ -41,6 +54,10 @@ class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {
 class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : SettingsRepository {
     val search = MutableStateFlow(search)
     override fun observeSearchPreferences() = search
+    val tasksPreferences = MutableStateFlow(com.gabriele.pallino.data.settings.TasksPreferences())
+    override fun observeTasksPreferences() = tasksPreferences
+    override suspend fun showTasksOf(space: SpaceId?) { tasksPreferences.value = tasksPreferences.value.copy(space = space) }
+    override suspend fun setTaskFilters(filters: com.gabriele.pallino.logic.TaskFilters) { tasksPreferences.value = tasksPreferences.value.copy(filters = filters) }
     val notesPreferences = MutableStateFlow(com.gabriele.pallino.data.settings.NotesPreferences())
     override fun observeNotesPreferences() = notesPreferences
     override suspend fun showNotesOf(space: SpaceId?) { notesPreferences.value = notesPreferences.value.copy(space = space) }

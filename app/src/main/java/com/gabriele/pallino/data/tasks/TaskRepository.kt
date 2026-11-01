@@ -1,9 +1,12 @@
 package com.gabriele.pallino.data.tasks
 
+import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.logic.Proposed
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDateTime
 
 /** The tasks of every space. Grows with the screens that move to it. */
 interface TaskRepository {
@@ -15,4 +18,37 @@ interface TaskRepository {
      * becomes its subtask when that one is created too. Returns them.
      */
     suspend fun addProposed(proposed: List<Proposed>, picked: List<Int>, projectId: ProjectId?): List<Task>
+
+    /** Saves a change to a task; its subtasks in its project follow it to a new one. */
+    suspend fun update(task: Task)
+
+    /** Ticks a task (a habit moves to its next date instead), or unticks it. */
+    suspend fun toggle(id: TaskId)
+
+    /** Ticks a task and everything below it. */
+    suspend fun completeTree(id: TaskId)
+
+    /** Puts tasks back as they were before a completion (dates, habit statistics, subtasks), in one write. */
+    suspend fun restore(before: List<Task>)
+
+    /** Moves a task to tomorrow: the day after its own, or after today when it was overdue or had no date. */
+    suspend fun moveToTomorrow(id: TaskId)
+
+    /** Adds a reminder at [at]. */
+    suspend fun remindAgain(id: TaskId, at: LocalDateTime)
+
+    /** Puts [child] under [parent], or makes it top-level with null; false when that would break the two levels. */
+    suspend fun setParent(child: TaskId, parent: TaskId?): Boolean
+
+    /** Attaches a task to a note, or detaches it with null. */
+    suspend fun attachToNote(task: TaskId, note: NoteId?)
+
+    /** Moves one task to the trash (its subtasks stay); returns the trash entry. */
+    suspend fun delete(id: TaskId): Long?
+
+    /** Moves a task and all its subtasks to the trash. */
+    suspend fun deleteTree(id: TaskId): Long?
+
+    /** Moves a task to the trash, its subtasks up one level. */
+    suspend fun deleteKeepingSubtasks(id: TaskId): Long?
 }
