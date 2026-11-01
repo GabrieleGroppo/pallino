@@ -1,10 +1,11 @@
-package com.gabriele.pallino.logic
+package com.gabriele.pallino.logic.search
 
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.logic.daysFrom
 import java.time.LocalDate
 
 private val STOP = listOf(
@@ -13,10 +14,34 @@ private val STOP = listOf(
     "deadline", "deadlines", "assigned", "show", "all", "with", "and", "i", "have",
 )
 
+/**
+ * What a search shows. [type] is "all", "tasks" or "notes"; [space] the space searched (null for all), which the
+ * query can name ([spaceFromQuery]); [interpretation] says how a question was understood, or is empty.
+ */
+data class SearchResults(
+    val type: String = "all",
+    val space: SpaceId? = null,
+    val spaceFromQuery: SpaceId? = null,
+    val taskMatches: List<Task> = emptyList(),
+    val noteMatches: List<Note> = emptyList(),
+    val noQuery: Boolean = true,
+    val showTasks: Boolean = false,
+    val showNotes: Boolean = false,
+    val nothing: Boolean = false,
+    val interpretation: String = "",
+)
+
 /** The design's "ask" search: keywords plus a few understood phrases (due this week, assigned to me, a space name). */
-class SearchResult(
+fun search(
     query: String, typeChoice: String, spaceChoice: SpaceId?, tasks: List<Task>, notes: List<Note>, spaces: List<Space>,
-    today: LocalDate = LocalDate.now(),
+    today: LocalDate,
+): SearchResults = Search(query, typeChoice, spaceChoice, tasks, notes, spaces, today).let {
+    SearchResults(it.type, it.space, it.spaceFromQuery, it.taskMatches, it.noteMatches, it.noQuery, it.showTasks, it.showNotes, it.nothing, it.interpretation)
+}
+
+private class Search(
+    query: String, typeChoice: String, spaceChoice: SpaceId?, tasks: List<Task>, notes: List<Note>, spaces: List<Space>,
+    today: LocalDate,
 ) {
     private val q = query.trim().lowercase()
     val spaceFromQuery: SpaceId? = spaces.lastOrNull { q.contains(it.name.lowercase()) }?.id

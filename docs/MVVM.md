@@ -155,10 +155,10 @@ automatici interni stanno nei file privati dell'app: sopravvivono a un aggiornam
 ## Fondamenta e Search
 
 - Modelli e `AppStore` sono in file separati.
-- `AppRepositories` fornisce adapter per task, note, space e impostazioni sullo stesso `AppStore` dell'app.
-  Le interfacce crescono con le schermate migrate; le operazioni continuano a usare le regole di persistenza dell'archivio.
-- Il repository di Search osserva task, note, space e preferenze in un unico snapshot, così la rinumerazione
-  degli space non combina risultati provenienti da versioni diverse delle raccolte.
+- `AppRepositories` forniva adapter per task, note, space e impostazioni sullo stesso `AppStore` dell'app
+  (sostituito da `AppContainer` nella fase 1).
+- Il repository di Search osservava task, note, space e preferenze in un unico snapshot, così la rinumerazione
+  degli space non combinava risultati provenienti da versioni diverse delle raccolte (non serve più con gli ID).
 - `SearchViewModel` espone `SearchUiState` tramite `StateFlow` e riceve `SearchAction`. Query, filtri e
   registrazione delle ricerche recenti appartengono al ViewModel. Il focus rimane nello strato Compose.
 - `SearchRoute` raccoglie lo stato con `collectAsStateWithLifecycle`; `SearchScreen` riceve stato e callback.
@@ -172,6 +172,33 @@ Verifica del 1 novembre 2026: `testDebugUnitTest` (247 test, zero errori), `lint
 dettagli, mantenimento dei filtri, cancellazione, riapertura di una ricerca recente e persistenza della
 cronologia dopo il riavvio. Schermate ispezionate; nessun crash di Pallino durante la prova. Non sono state
 create o modificate note o task. Ricerche di prova rimaste nella cronologia: `SumUp` e `Ciao`.
+
+## Avanzamento della fase 1 (1 novembre 2026)
+
+Ordine cambiato rispetto al piano, per non usare due modelli in parallelo: dare ID stabili a task e space richiede
+una persistenza che li possa salvare, quindi lo schema Room e l'importer sono arrivati subito, come archivio di
+`AppStore`. I repository su DAO (Room fonte di verità) sostituiranno `AppStore` quando tutte le schermate saranno
+sui repository; lo schema e i test di contratto restano gli stessi.
+
+- Tema, palette, `Ink`, `Brand` e `Appearance` sono in `ui/theme`; `Space` non ha più colori.
+- `Task.day` e `Task.deadline` sono `LocalDate`; "oggi" viene da un `Clock` (`AppStore.refreshToday`), senza
+  riscrivere le task al cambio di giorno. Le etichette delle date sono in `logic/Dates.kt`.
+- ID opachi tipizzati (`TaskId`, `SpaceId`, `NoteId`, `ProjectId`, `PlaceId`): space e task non si indicano più per
+  posizione. Le notifiche portano l'ID come testo; il numero per Android viene da `TaskId.notificationKey`.
+- Database Room `pallino-room.db` (schema in `app/schemas`), scritto da `AppStore` tramite `RoomPersistence`
+  (solo le righe cambiate). `LegacyImporter` sposta una volta il vecchio `pallino.db` (copia, ID, verifica,
+  file conservato come `pallino-legacy.db`). Backup in versione 5 con ID; le versioni 1–4 restano leggibili.
+- Contratti per dominio in `data/<dominio>` (`TaskRepository`, `NoteRepository`, `SpaceRepository`,
+  `SettingsRepository`, `TodayRepository`) con adapter `store`; `AppContainer` li crea una volta per processo.
+- Search: use case `ObserveSearchData`, ricerca come funzione pura (`SearchResults`), `SearchViewModel` con
+  `SavedStateHandle` e stato iniziale in caricamento. Transizione come le altre schermate; con la tastiera aperta la
+  barra di navigazione resta in basso e solo i risultati lasciano spazio.
+- `ArchitectureTest` controlla gli import fra layer; le schermate ancora su `AppStore` sono elencate per nome.
+
+Verifica: 260 test, lint senza errori. Pixel 10 (`emulator-5554`, Android 17), build debug installata sopra i dati
+della build 18: il vecchio database è stato importato (23 task aperte, 1 completata, 6 note, preferenze e sottotask
+come prima), file legacy conservato. Search provata con la barra ridotta di Gboard (l'AVD ha una tastiera fisica):
+la tastiera a schermo intero non si apre su questo emulatore. Ricerca di prova rimasta nella cronologia: `thesis`.
 
 ## Fasi successive
 

@@ -8,7 +8,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.After
 import androidx.lifecycle.ViewModelStore
-import com.gabriele.pallino.data.AppRepositories
+import androidx.lifecycle.SavedStateHandle
+import com.gabriele.pallino.AppContainer
+import com.gabriele.pallino.ui.search.SearchRoute
+import com.gabriele.pallino.ui.search.SearchViewModel
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -18,7 +21,7 @@ import org.robolectric.annotation.Config
 class RecentSearchScreenTest {
     @get:Rule val rule = createComposeRule()
     private val models = ViewModelStore()
-    private fun searchModel(store: AppStore) = SearchViewModel(AppRepositories(store).search).also { models.put("search", it) }
+    private fun searchModel(store: AppStore) = SearchViewModel(AppContainer(store).observeSearchData, AppContainer(store).settings, SavedStateHandle()).also { models.put("search", it) }
     @After fun clearModels() { models.clear() }
 
     @Test fun searchAndClearShowsRealRecentQueriesAndSelectingOneRunsItAgain() {

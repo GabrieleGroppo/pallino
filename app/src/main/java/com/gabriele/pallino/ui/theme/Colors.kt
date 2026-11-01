@@ -55,7 +55,7 @@ val Space.pale get() = tones.container
 
 /**
  * How the app looks. [Ink] and the spaces' tones read it, so every screen follows a change at once.
- * [theme] is the user's choice (saved by [AppStore.theme]); [systemDark] comes from the phone (MainActivity).
+ * [theme] is the user's choice (a preference); [systemDark] comes from the phone (MainActivity).
  */
 object Appearance {
     var theme by mutableStateOf(ThemeMode.System)

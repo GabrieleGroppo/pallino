@@ -1,5 +1,6 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.search
 
+import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,6 +17,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -89,8 +94,7 @@ fun SearchScreen(
         Modifier
             .fillMaxSize()
             .background(Ink.Backdrop)
-            .statusBarsPadding()
-            .imePadding(),
+            .statusBarsPadding(),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -151,9 +155,13 @@ fun SearchScreen(
             }
         }
 
+        // the keyboard covers the navigation bar, which stays where it is: only the results make room for it
         Column(
             Modifier
                 .weight(1f)
+                .consumeWindowInsets(WindowInsets.navigationBars)
+                .consumeWindowInsets(PaddingValues(bottom = NAV_BAR_HEIGHT))
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -267,6 +275,9 @@ fun SearchScreen(
         )
     }
 }
+
+/** The height of the navigation bar's items (Material's), above the phone's own bar. */
+private val NAV_BAR_HEIGHT = 80.dp
 
 @Composable
 private fun SectionTitle(text: String) {

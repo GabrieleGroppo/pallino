@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.search.SearchRoute
+import com.gabriele.pallino.ui.search.SearchViewModel
 import com.gabriele.pallino.ui.theme.*
 import android.Manifest
 import android.app.Activity
@@ -15,8 +17,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -111,7 +111,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     LaunchedEffect(Unit) { ProfilePhoto.load(context) }
     val store = remember { (context.applicationContext as PallinoApp).store }
     val capture = remember { CaptureState() }
-    val search: SearchViewModel = viewModel(factory = SearchViewModel.factory((context.applicationContext as PallinoApp).repositories))
+    val search: SearchViewModel = viewModel(factory = SearchViewModel.factory((context.applicationContext as PallinoApp).container))
     var searchFocusRequest by remember { mutableIntStateOf(0) }
     var searchBack by remember { mutableStateOf(Screen.Capture) }
     val toaster = remember { Toaster() }
@@ -294,15 +294,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         if (!store.hasUser) WelcomeScreen(store, toaster) else AnimatedContent(
             targetState = screen,
-            transitionSpec = {
-                when {
-                    targetState == Screen.Search ->
-                        slideInHorizontally { -it / 6 } + fadeIn() togetherWith fadeOut()
-                    initialState == Screen.Search ->
-                        fadeIn() togetherWith slideOutHorizontally { -it / 6 } + fadeOut()
-                    else -> fadeIn() togetherWith fadeOut()
-                }
-            },
+            // every screen, Search too, comes in the same way
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
             label = "screen",
         ) { s ->
             when (s) {
