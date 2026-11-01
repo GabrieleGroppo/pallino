@@ -327,7 +327,7 @@ schermata prende i colori dell'intestazione da `Header` (`Space.header`, `Neutra
 stanno in un posto solo.
 
 **Logo e colore dell'app**: il pallino bianco su beige (marrone chiaro, `#CBAE8B`), come l'icona. Il logo sta
-in alto a sinistra su Add; il beige è anche il colore del benvenuto e della schermata d'avvio. I colori sono
+in alto a sinistra su Add: toccandolo si apre una scheda con versione e conteggi di task, note, template, spazi e progetti; il beige è anche il colore del benvenuto e della schermata d'avvio. I colori sono
 in `Brand` (codice) e `@color/brand` (icona).
 
 **Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:

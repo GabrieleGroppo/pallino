@@ -209,6 +209,7 @@ fun CaptureScreen(
     onStartMeeting: () -> Unit,
     onOpenProfile: () -> Unit,
 ) {
+    var showPallinoInfo by remember { mutableStateOf(false) }
     val idx = store.space
     val cur = Spaces[idx]
     val h = cur.header
@@ -611,7 +612,7 @@ fun CaptureScreen(
             ) {
                 // top bar
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PallinoLogo()
+                    PallinoLogo(Modifier.clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Pallino information") { showPallinoInfo = true })
                     Spacer(Modifier.weight(1f))
                     Box(
                         Modifier
@@ -1043,6 +1044,8 @@ fun CaptureScreen(
             }
         }
     }
+
+    if (showPallinoInfo) PallinoInfoSheet(store) { showPallinoInfo = false }
 
     heardTasks?.let { tasks ->
         HeardTasksSheet(

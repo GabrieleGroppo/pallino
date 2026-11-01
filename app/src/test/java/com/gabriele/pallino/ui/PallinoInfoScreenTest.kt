@@ -1,0 +1,28 @@
+package com.gabriele.pallino.ui
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import com.gabriele.pallino.data.AppStore
+import com.gabriele.pallino.data.Task
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w400dp-h900dp")
+class PallinoInfoScreenTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun logoOpensInformationAndReturnsToTheDraft() {
+        val store = AppStore()
+        store.addTask(Task(0, 0, "Example"))
+        val capture = CaptureState().apply { text = androidx.compose.ui.text.input.TextFieldValue("Draft") }
+        rule.setContent { CaptureScreen(store, capture, Toaster(), onNav = {}, onStartMeeting = {}, onOpenProfile = {}) }
+        rule.onNodeWithContentDescription("Pallino").performClick()
+        rule.onNodeWithText("Tasks: 1 open · 0 completed").assertExists()
+        rule.onNodeWithText("Done").performClick()
+        rule.onNodeWithText("Draft").assertExists()
+    }
+}
