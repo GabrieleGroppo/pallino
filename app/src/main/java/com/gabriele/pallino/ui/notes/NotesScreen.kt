@@ -1,5 +1,6 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
 
@@ -68,13 +69,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.AppStore
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.gabriele.pallino.data.Note
-import com.gabriele.pallino.data.spaceOf
+import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.ui.common.EntryScope
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.NoteId
-import com.gabriele.pallino.data.Spaces
-import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.logic.whenLabel
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.MAX_TAGS
@@ -100,81 +104,66 @@ import com.gabriele.pallino.logic.NoteFormat
 import com.gabriele.pallino.logic.noteMarkdown
 import com.gabriele.pallino.logic.notePallino
 
-/**
- * The notes and lists of a space, or of all of them, pinned first; with [archive], the archived ones instead (the
- * Archive, opened from its button here, left with [onBack]).
- */
+/** Notes, the archive or the templates ([NotesViewModel]); the lifecycle boundary. */
 @Composable
-fun NotesScreen(
-    store: AppStore,
+fun NotesRoute(
+    viewModel: NotesViewModel,
     onNav: (NavTab) -> Unit,
     onOpenNote: (Note) -> Unit,
-    archive: Boolean = false,
     onOpenArchive: () -> Unit = {},
     onBack: () -> Unit = {},
-    templates: Boolean = false,
     onOpenTemplates: () -> Unit = {},
     onCreateTemplate: (SpaceId) -> Unit = {},
 ) {
-    var templateScope by remember { mutableStateOf<SpaceId?>(null) }
-    var templateTag by remember { mutableStateOf<String?>(null) }
-    var templateProject by remember { mutableStateOf<String?>(null) }
-    val sp = spaceOf(if (store.sharedSpaceNavigation) store.sharedSpaceScope else if (templates) templateScope else store.notesSpace)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    NotesScreen(state, viewModel::onAction, onNav, onOpenNote, onOpenArchive, onBack, onOpenTemplates, onCreateTemplate)
+}
+
+/**
+ * The notes and lists of a space, or of all of them, pinned first; in the archive, the archived ones instead (opened
+ * from its button here, left with [onBack]); or the templates.
+ */
+@Composable
+fun NotesScreen(
+    state: NotesUiState,
+    onAction: (NotesAction) -> Unit,
+    onNav: (NavTab) -> Unit,
+    onOpenNote: (Note) -> Unit,
+    onOpenArchive: () -> Unit = {},
+    onBack: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
+    onCreateTemplate: (SpaceId) -> Unit = {},
+) {
+    val archive = state.mode == NotesMode.Archive
+    val templates = state.mode == NotesMode.Templates
+    val sp = state.space
     val scope = sp?.id // null: all spaces
     val h = sp?.header ?: NeutralHeader
     val main by animateColorAsState(h.bg, tween(300), label = "scope")
-    val spaceProjects = if (scope != null) store.projectsIn(scope) else emptyList()
-    val inScope = store.notes.filter {
-        (if (templates) it.isTemplate else !it.isTemplate && it.archived == archive) && (scope == null || it.space == scope)
-    }
-    // Options don't disappear merely because another filter narrowed the results.
-    val tagsHere = inScope.flatMap { it.filterTags().map(String::lowercase) }
-        .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-    val filters = store.noteFilters.keeping(spaceProjects.map { it.id.value }, tagsHere)
+    val spaceProjects = state.projects
+    val tagsHere = state.tags
+    val filters = state.filters
     var sheet by remember { mutableStateOf(false) }
-    val projectFilter = if (templates) templateProject else filters.project
-    val activeTag = if (templates) templateTag?.takeIf { it in tagsHere } else filters.tag
-    fun pickProject(id: String?) {
-        if (templates) templateProject = id else store.noteFilters = filters.copy(project = id)
-    }
-    fun pickTag(tag: String?) {
-        if (templates) templateTag = tag else store.noteFilters = filters.copy(tag = tag)
-    }
-    fun pickScope(id: SpaceId?) {
-        if (store.sharedSpaceNavigation) {
-            templateProject = null
-            templateTag = null
-            store.selectSpaceScope(id)
-            return
-        }
-        if (templates) {
-            templateScope = id
-            templateProject = null
-            templateTag = null
-        } else {
-            if (scope != id) store.noteFilters = filters.forOtherSpace()
-            store.notesSpace = id
-        }
-    }
-    val visible = inScope.filter { n ->
-        if (templates) (projectFilter == null || (n.projectId?.value ?: NO_PROJECT) == projectFilter) &&
-            (activeTag == null || n.filterTags().any { it.equals(activeTag, true) }) else filters.matches(n)
-    }
-    // in the archive a pin doesn't count: it is kept for when the note comes back
-    val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }
-    val others = if (archive || templates) visible else visible.filter { !it.pinned }
+    val projectFilter = state.projectFilter
+    val activeTag = state.activeTag
+    fun pickProject(id: String?) = onAction(NotesAction.ProjectPicked(id))
+    fun pickTag(tag: String?) = onAction(NotesAction.TagPicked(tag))
+    fun pickScope(id: SpaceId?) = onAction(NotesAction.ScopePicked(id))
+    val pinned = state.pinned
+    val others = state.others
+    val count = state.count
 
     Box(Modifier.fillMaxSize().background(main)) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding()) {
-            Row(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = if (store.sharedSpaceNavigation) 24.dp else 0.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = if (state.sharedNavigation) 24.dp else 0.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (templates) "Templates" else if (archive) "Archive" else sp?.name ?: "All notes",
                         color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
                     )
                     Text(
-                        "${visible.size} " + (if (templates) { if (visible.size == 1) "template" else "templates" } else if (visible.size == 1) "note" else "notes") +
+                        "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +
                             (if (archive) " archived" else "") +
                             (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: ""),
                         color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
@@ -189,27 +178,27 @@ fun NotesScreen(
                         .size(10.dp).background(h.accent, CircleShape).border(2.dp, h.bg, CircleShape))
                 }
                 if (templates) {
-                    RoundIconButton(AppIcons.Plus, "New template", { onCreateTemplate(scope ?: store.space) }, iconSize = 22.dp, background = fill, tint = h.fg)
+                    RoundIconButton(AppIcons.Plus, "New template", { state.newTemplateSpace?.let(onCreateTemplate) }, iconSize = 22.dp, background = fill, tint = h.fg)
                     RoundIconButton(AppIcons.Close, "Close templates", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
                 } else if (archive) {
                     RoundIconButton(AppIcons.Close, "Close the archive", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
                 } else {
                     RoundIconButton(AppIcons.Template, "Templates", onOpenTemplates, iconSize = 22.dp, background = fill, tint = h.fg)
-                    val archived = store.notes.count { !it.isTemplate && it.archived }
+                    val archived = state.archivedCount
                     RoundIconButton(
                         AppIcons.Archive, if (archived == 0) "Archive" else "Archive, $archived " + if (archived == 1) "note" else "notes",
                         onOpenArchive, iconSize = 22.dp, background = fill, tint = h.fg,
                     )
                 }
             }
-            if (!store.sharedSpaceNavigation) Row(
+            if (!state.sharedNavigation) Row(
                 Modifier
                     .horizontalScroll(rememberScrollState())
                     .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
-                Spaces.forEach { s ->
+                state.spaces.forEach { s ->
                     SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
                 }
             }
@@ -261,13 +250,13 @@ fun NotesScreen(
                 .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (visible.isEmpty()) {
+            if (!state.isLoading && count == 0) {
                 Text(
                     when {
                         templates -> "No templates yet. Tap + to write a reusable Markdown note, or save a note as a template from its menu."
                         filters.any -> "Nothing here. Try changing the filters."
                         !archive -> "No notes here yet. Write one from Add."
-                        store.notes.none { it.archived } ->
+                        state.archivedCount == 0 ->
                             "Nothing archived. A note or a list you archive from its page waits here, out of the way."
                         else -> "Nothing archived here."
                     },
@@ -277,19 +266,19 @@ fun NotesScreen(
             }
             if (pinned.isNotEmpty()) {
                 Text("Pinned", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
-                NoteGrid(pinned, onOpenNote)
+                NoteGrid(pinned, onOpenNote, state.spaces)
                 Spacer(Modifier.height(4.dp))
             }
             if (others.isNotEmpty()) {
                 if (pinned.isNotEmpty()) {
                     Text("Others", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
                 }
-                NoteGrid(others, onOpenNote)
+                NoteGrid(others, onOpenNote, state.spaces)
             }
         }
 
         BottomNav(
-            preferences = store.navigation,
+            preferences = state.navigation,
             selected = NavTab.Notes,
             activeBg = sp?.container ?: Ink.NeutralContainer,
             activeFg = sp?.ink ?: Ink.Text,
@@ -297,10 +286,10 @@ fun NotesScreen(
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (store.sharedSpaceNavigation) SpaceNavigationRail(scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+    if (state.sharedNavigation) SpaceNavigationRail(scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
     if (sheet && !templates) NoteFiltersSheet(
         filters = filters, projects = spaceProjects, tags = tagsHere, space = sp,
-        count = visible.size, onChange = { store.noteFilters = it }, onDismiss = { sheet = false },
+        count = count, onChange = { onAction(NotesAction.FiltersChanged(it)) }, onDismiss = { sheet = false },
     )
     }
 }
@@ -310,10 +299,13 @@ fun NotesScreen(
  * note's #tags to the Tags section underneath. To-dos are just text; tasks can be attached to the note
  * ("Extract tasks" makes them from the text), and "Tasks from this note" opens Tasks filtered on it.
  */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * A note's page, with its own [NoteViewModel] while it is open ([EntryScope]). Making a template and merging lead
+ * to another note, so they are done here, where the navigation is.
+ */
 @Composable
-fun NoteDetailScreen(
-    store: AppStore,
+fun NoteRoute(
+    factory: ViewModelProvider.Factory,
     noteId: NoteId,
     toaster: Toaster,
     onBack: () -> Unit,
@@ -321,20 +313,52 @@ fun NoteDetailScreen(
     onOpenNote: (NoteId) -> Unit = {},
     initialEditing: Boolean = false,
     onUseTemplate: (NoteId) -> Unit = {},
+) = EntryScope("note:${noteId.value}") {
+    val viewModel: NoteViewModel = viewModel(factory = factory)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    NoteDetailScreen(
+        state, viewModel::onAction, toaster, onBack, onOpenTasksForNote, onOpenNote, initialEditing, onUseTemplate,
+        onSaveAsTemplate = {
+            scope.launch { viewModel.saveAsTemplate()?.let { template -> toaster.show("Template saved", "Open") { onOpenNote(template.id) } } }
+        },
+        onMerge = { other, keepCurrent ->
+            scope.launch {
+                val kept = viewModel.merge(other, keepCurrent)
+                // keeping the other note: this one is gone, go to the one that stays
+                if (!keepCurrent && kept != null) onOpenNote(kept.id)
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun NoteDetailScreen(
+    state: NoteUiState,
+    onAction: (NoteAction) -> Unit,
+    toaster: Toaster,
+    onBack: () -> Unit,
+    onOpenTasksForNote: (NoteId) -> Unit = {},
+    onOpenNote: (NoteId) -> Unit = {},
+    initialEditing: Boolean = false,
+    onUseTemplate: (NoteId) -> Unit = {},
+    onSaveAsTemplate: () -> Unit = {},
+    onMerge: (other: Note, keepCurrent: Boolean) -> Unit = { _, _ -> },
 ) {
-    val note = store.notes.firstOrNull { it.id == noteId }
-    if (note == null) {
+    if (state.isLoading) return
+    val note = state.note
+    val c = state.space
+    if (note == null || c == null) {
         LaunchedEffect(Unit) { onBack() }
         return
     }
-    val c = spaceFor(note.space)
+    val noteId = note.id
     val exporter = rememberExporter(toaster)
     var editing by remember(noteId) { mutableStateOf(false) }
     var moreMenu by remember(noteId) { mutableStateOf(false) }
     var projectMenu by remember(noteId) { mutableStateOf(false) }
-    // tasks proposed by "Extract tasks", while the sheet is open
-    var candidates by remember(noteId) { mutableStateOf<List<Proposed>?>(null) }
-    val linkedCount = store.tasks.count { it.noteId == noteId }
+    val linkedCount = state.linkedTasks
     // the note to merge with, while the merge sheet is open
     var merging by remember(noteId) { mutableStateOf<Note?>(null) }
     var confirmDelete by remember(noteId) { mutableStateOf(false) }
@@ -348,7 +372,7 @@ fun NoteDetailScreen(
 
     fun save(t: String = title.text, b: String = body.text) {
         // a title left empty is taken from the text (or a list's items), as on Add
-        store.updateNote(note.copy(title = t.ifBlank { autoTitle(note.type, b) }, body = b))
+        onAction(NoteAction.Edited(t, b))
     }
 
     /** The list's text, after a change in its editor. */
@@ -369,12 +393,12 @@ fun NoteDetailScreen(
     fun finishEditing() {
         editing = false
         listDraft = null
-        store.commitNote(noteId)
+        onAction(NoteAction.FinishedEditing)
     }
 
     // leaving the page while editing settles the note too
     val stillEditing by rememberUpdatedState(editing)
-    DisposableEffect(noteId) { onDispose { if (stillEditing) store.commitNote(noteId) } }
+    DisposableEffect(noteId) { onDispose { if (stillEditing) onAction(NoteAction.FinishedEditing) } }
 
     val h = c.header
     Box(Modifier.fillMaxSize()) {
@@ -400,7 +424,7 @@ fun NoteDetailScreen(
                     RoundIconButton(
                         AppIcons.Pin,
                         if (note.pinned) "Unpin" else "Pin",
-                        { store.updateNote(note.copy(pinned = !note.pinned)) },
+                        { onAction(NoteAction.TogglePin) },
                         background = if (note.pinned) h.strong else h.fill,
                         tint = if (note.pinned) h.onStrong else h.fg,
                     )
@@ -411,15 +435,9 @@ fun NoteDetailScreen(
                     if (note.archived) "Unarchive" else "Archive",
                     {
                         if (editing) finishEditing()
-                        if (note.archived) {
-                            store.archiveNote(noteId, false)
-                            toaster.show("$what back in Notes")
-                        } else {
-                            // out of the way: back to where it was opened from, with Undo
-                            store.archiveNote(noteId)
-                            toaster.show("$what archived", "Undo") { store.archiveNote(noteId, false) }
-                            onBack()
-                        }
+                        onAction(NoteAction.Archive(!note.archived))
+                        // out of the way: back to where it was opened from, with Undo
+                        if (!note.archived) onBack()
                     },
                     background = if (note.archived) h.strong else h.fill,
                     tint = if (note.archived) h.onStrong else h.fg,
@@ -430,7 +448,7 @@ fun NoteDetailScreen(
                         moreMenu = true
                     }, background = h.fill, tint = h.fg)
                     DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
-                        val current = { store.notes.firstOrNull { it.id == noteId } }
+                        val current = { state.note }
                         // Markdown for other apps (clean), .pallino to keep everything (title, project, tags, tasks)
                         DropdownMenuItem(
                             text = { Text("Share as Markdown", color = Ink.Text) },
@@ -454,7 +472,7 @@ fun NoteDetailScreen(
                             onClick = {
                                 moreMenu = false
                                 current()?.let {
-                                    exporter.savePallino(noteFileName(it, NoteFormat.Pallino), notePallino(it, store.tasks, store.project(it.projectId)?.name))
+                                    exporter.savePallino(noteFileName(it, NoteFormat.Pallino), state.pallino)
                                 }
                             },
                         )
@@ -463,9 +481,7 @@ fun NoteDetailScreen(
                             leadingIcon = { Icon(AppIcons.Template, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                             onClick = {
                                 moreMenu = false
-                                store.saveNoteAsTemplate(noteId)?.let { template ->
-                                    toaster.show("Template saved", "Open") { onOpenNote(template.id) }
-                                }
+                                onSaveAsTemplate()
                             },
                         )
                         HorizontalDivider(color = Ink.Line)
@@ -537,17 +553,17 @@ fun NoteDetailScreen(
                         }
                     },
                     )
-                    if (bodyFocused) NoteShortcuts(body, store.notes.filter { it.id != noteId }) { body = it; save(b = it.text) }
+                    if (bodyFocused) NoteShortcuts(body, state.templates) { body = it; save(b = it.text) }
                 }
             } else {
                 Text(note.title, color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
                 TitleRule(h.fg.copy(alpha = 0.28f))
-                NotePreview(note.body, h, Modifier.weight(1f)) { line -> store.toggleTodo(noteId, line) }
+                NotePreview(note.body, h, Modifier.weight(1f)) { line -> onAction(NoteAction.TodoToggled(line)) }
             }
 
             // notes in the same space that look like this one, to open or merge
             if (!editing) {
-                val similar = similarNotes(note, store.notes)
+                val similar = state.similar
                 if (similar.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Similar notes", color = h.fg.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -582,7 +598,7 @@ fun NoteDetailScreen(
 
             // one row under the text, so the text keeps the room: project, tags and tasks on the left (it scrolls
             // sideways when they don't fit), Preview ↔ Edit on the right
-            val notesProjects = store.projectsIn(note.space)
+            val notesProjects = state.projects
             // the note's tags live here, apart from the text; while editing, the ones just written show faded, those
             // that fit (three at most)
             val pendingTags = if (editing) noteTags(title.text + " " + body.text) else emptyList()
@@ -609,14 +625,7 @@ fun NoteDetailScreen(
                     if (!editing && isList) {
                         val stats = NoteStats(note.body)
                         if (stats.todos > stats.todosOpen) {
-                            RowChip(AppIcons.Check, "Clear done", h) {
-                                val before = note
-                                store.updateNote(note.copy(body = clearDone(note.body)))
-                                toaster.show("Done items cleared", "Undo") {
-                                    store.updateNote(before)
-                                    toaster.show("Put back")
-                                }
-                            }
+                            RowChip(AppIcons.Check, "Clear done", h) { onAction(NoteAction.ClearDone) }
                         }
                     }
                     // the project, if the space has any: one chip, changed from its menu
@@ -648,7 +657,7 @@ fun NoteDetailScreen(
                                         trailingIcon = if (on) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
                                         onClick = {
                                             projectMenu = false
-                                            store.updateNote(note.copy(projectId = p?.id))
+                                            onAction(NoteAction.ProjectPicked(p?.id))
                                         },
                                     )
                                 }
@@ -658,7 +667,7 @@ fun NoteDetailScreen(
                     shownTags.forEach { t ->
                         val saved = note.tags.any { it.equals(t, true) }
                         Pill(
-                            onClick = if (saved) ({ store.updateNote(note.copy(tags = note.tags.filterNot { it.equals(t, true) })) }) else null,
+                            onClick = if (saved) ({ onAction(NoteAction.TagRemoved(t)) }) else null,
                             background = if (saved) h.fill else h.fg.copy(alpha = 0.12f),
                             height = 36.dp,
                             startPad = 12.dp,
@@ -674,7 +683,7 @@ fun NoteDetailScreen(
                         Pill(
                             onClick = {
                                 if (editing) finishEditing()
-                                candidates = store.note(noteId)?.let { extractTasks(it, store.tasks, store.placeNames) }
+                                onAction(NoteAction.ExtractTasks)
                             },
                             background = h.fill,
                             height = 36.dp,
@@ -720,7 +729,7 @@ fun NoteDetailScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         confirmDelete = false
-                        toaster.deleted(if (note.isTemplate) "Template deleted" else "Note deleted", store, store.deleteNote(note.id))
+                        onAction(NoteAction.Delete)
                         onBack()
                     }) { Text("Delete", color = Ink.Danger) }
                 },
@@ -731,34 +740,21 @@ fun NoteDetailScreen(
             MergeSheet(
                 current = note,
                 other = other,
+                space = c,
                 onDismiss = { merging = null },
                 onMerge = { keepCurrent ->
                     merging = null
-                    // Undo: the absorbed note back (with its tasks), and the kept one as it was
-                    val keptBefore = if (keepCurrent) note else other
-                    val kept = if (keepCurrent) store.mergeNotes(note.id, other.id) else store.mergeNotes(other.id, note.id)
-                    val trashed = store.trash.firstOrNull()?.id
-                    toaster.show("Merged into “${kept?.title}”", "Undo") {
-                        if (store.restore(trashed)) {
-                            store.updateNote(keptBefore)
-                            toaster.show("Put back")
-                        }
-                    }
-                    // keeping the other note: this one is gone, go to the one that stays
-                    if (!keepCurrent && kept != null) onOpenNote(kept.id)
+                    onMerge(other, keepCurrent)
                 },
             )
         }
-        candidates?.let { list ->
+        state.candidates?.let { list ->
             ExtractSheet(
                 note = note,
                 candidates = list,
-                onDismiss = { candidates = null },
-                onCreate = { picked ->
-                    store.addProposed(list, picked, note.projectId)
-                    candidates = null
-                    toaster.show("${picked.size} " + (if (picked.size == 1) "task" else "tasks") + " attached to this note")
-                },
+                space = c,
+                onDismiss = { onAction(NoteAction.CandidatesDismissed) },
+                onCreate = { picked -> onAction(NoteAction.CreateTasks(picked)) },
             )
         }
     }
@@ -766,11 +762,11 @@ fun NoteDetailScreen(
 
 /** Choose which of two similar notes stays, see the result, merge. */
 @Composable
-private fun MergeSheet(current: Note, other: Note, onDismiss: () -> Unit, onMerge: (keepCurrent: Boolean) -> Unit) {
+private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -> Unit, onMerge: (keepCurrent: Boolean) -> Unit) {
     var keepCurrent by remember(other.id) { mutableStateOf(true) }
     val keep = if (keepCurrent) current else other
     val merged = mergeNotes(keep, if (keepCurrent) other else current)
-    val c = spaceFor(current.space)
+    val c = space
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -845,8 +841,8 @@ private fun MergeSheet(current: Note, other: Note, onDismiss: () -> Unit, onMerg
 
 /** The tasks "Extract tasks" found, to pick before creating them. */
 @Composable
-private fun ExtractSheet(note: Note, candidates: List<Proposed>, onDismiss: () -> Unit, onCreate: (picked: List<Int>) -> Unit) {
-    val c = spaceFor(note.space)
+private fun ExtractSheet(note: Note, candidates: List<Proposed>, space: Space, onDismiss: () -> Unit, onCreate: (picked: List<Int>) -> Unit) {
+    val c = space
     var skipped by remember(candidates) { mutableStateOf(setOf<Int>()) }
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {

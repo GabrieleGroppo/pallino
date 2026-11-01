@@ -1,5 +1,10 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.notes.NoteRoute
+import com.gabriele.pallino.ui.notes.NoteViewModel
+import com.gabriele.pallino.ui.notes.NotesMode
+import com.gabriele.pallino.ui.notes.NotesRoute
+import com.gabriele.pallino.ui.notes.NotesViewModel
 import com.gabriele.pallino.ui.search.SearchRoute
 import com.gabriele.pallino.ui.search.SearchViewModel
 import com.gabriele.pallino.ui.theme.*
@@ -10,6 +15,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
@@ -111,7 +117,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     LaunchedEffect(Unit) { ProfilePhoto.load(context) }
     val store = remember { (context.applicationContext as PallinoApp).store }
     val capture = remember { CaptureState() }
-    val search: SearchViewModel = viewModel(factory = SearchViewModel.factory((context.applicationContext as PallinoApp).container))
+    val container = remember { (context.applicationContext as PallinoApp).container }
+    val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))
+    val notesModel: NotesViewModel = viewModel(key = "notes", factory = NotesViewModel.factory(container, NotesMode.Notes))
+    val archiveModel: NotesViewModel = viewModel(key = "archive", factory = NotesViewModel.factory(container, NotesMode.Archive))
+    val templatesModel: NotesViewModel = viewModel(key = "templates", factory = NotesViewModel.factory(container, NotesMode.Templates))
     var searchFocusRequest by remember { mutableIntStateOf(0) }
     var searchBack by remember { mutableStateOf(Screen.Capture) }
     val toaster = remember { Toaster() }
@@ -283,6 +293,15 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
 
+    // the messages ViewModels post (with Undo, Open…): shown here, where they outlive the screen that posted them
+    val message by container.messages.current.collectAsStateWithLifecycle()
+    LaunchedEffect(message) {
+        message?.let { m ->
+            if (m.action == null) toaster.show(m.text) else toaster.show(m.text, m.action) { container.messages.act(m.id) }
+            container.messages.shown(m.id)
+        }
+    }
+
     LaunchedEffect(toaster.key) {
         if (toaster.message != null) {
             // longer with an action, to reach it
@@ -359,26 +378,26 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                         screen = Screen.MeetingReview
                     },
                 )
-                Screen.Notes -> NotesScreen(
-                    store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) },
+                Screen.Notes -> NotesRoute(
+                    notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) },
                     onOpenArchive = { screen = Screen.Archive },
                     onOpenTemplates = { screen = Screen.Templates },
                 )
                 // the archived notes and lists: a note opened from here comes back here
-                Screen.Archive -> NotesScreen(
-                    store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it.id) },
-                    archive = true, onBack = { screen = Screen.Notes },
+                Screen.Archive -> NotesRoute(
+                    archiveModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it.id) },
+                    onBack = { screen = Screen.Notes },
                 )
-                Screen.Templates -> NotesScreen(
-                    store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it.id) },
-                    templates = true, onBack = { screen = Screen.Notes },
+                Screen.Templates -> NotesRoute(
+                    templatesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it.id) },
+                    onBack = { screen = Screen.Notes },
                     onCreateTemplate = { space ->
                         val template = store.addNote(Note(NoteId.new(), space, "New template", "", type = NoteType.Template))
                         openNoteFrom(Screen.Templates, template.id, edit = true)
                     },
                 )
-                Screen.Note -> NoteDetailScreen(
-                    store = store,
+                Screen.Note -> NoteRoute(
+                    factory = NoteViewModel.factory(container, openNote),
                     noteId = openNote,
                     toaster = toaster,
                     onBack = { screen = noteBack },

@@ -63,6 +63,7 @@ class ArchiveScreenTest {
         rule.onNodeWithContentDescription("Archive").performClick()
         assertTrue(store.note(NOTE_THESIS)!!.archived)
         assertEquals(1, back)
+        rule.waitForIdle() // the message comes through the app's channel, on the next frame
         assertEquals("Note archived", toaster.message)
         toaster.action!!.second() // Undo
         assertFalse(store.note(NOTE_THESIS)!!.archived)
@@ -79,6 +80,7 @@ class ArchiveScreenTest {
         rule.onNodeWithContentDescription("Unarchive").performClick()
         assertFalse(store.note(NOTE_THESIS)!!.archived)
         assertTrue(store.note(NOTE_THESIS)!!.pinned) // pinned again, as before
+        rule.waitForIdle()
         assertEquals("Note back in Notes", toaster.message)
         rule.onNodeWithContentDescription("Unpin").assertExists()
         // delete is in the menu now
