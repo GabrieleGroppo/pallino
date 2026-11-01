@@ -5,6 +5,9 @@ description: Install, launch and drive Pallino on the test devices (the emulator
 
 # Pallino on the test devices
 
+Use the user's preferred Pixel 10 (AVD `Pixel_10`) for routine emulator checks, and only one emulator per change.
+Use the Pixel 7 only when the user requests installation or diagnosis.
+
 Every device adb sees is for **testing**: the emulators above all (AVD `Pixel_10`, `emulator-5554`), and the Pixel 7
 (Android 17, 1080x2400, density 420) over wireless adb. The user doesn't care what runs on them or what data they hold.
 So, on any of them:

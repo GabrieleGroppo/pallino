@@ -4,7 +4,7 @@
   `git config user.email` before committing; never use a ChatGPT/Codex identity or add AI co-authors.
 - For changes to app behaviour or UI, also test the relevant flow on an Android emulator whenever
   one is available. Read `.claude/skills/test-devices/SKILL.md` for the project's device workflow.
-  Use only one emulator per change: the user's preferred Pixel 10a. Do not repeat routine checks on
+  Use only one emulator per change: the user's preferred Pixel 10 (AVD `Pixel_10`). Do not repeat routine checks on
   other emulators or on the Pixel 7; use the phone only when the user requests installation or diagnosis.
   If the preferred emulator is unavailable, verify the actual AVD name/profile and report the mismatch.
   Install the current build, exercise the changed flow,
