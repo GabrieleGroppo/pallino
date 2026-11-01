@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.capture.CaptureState
 import com.gabriele.pallino.ui.search.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*

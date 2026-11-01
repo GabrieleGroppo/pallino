@@ -1,0 +1,125 @@
+package com.gabriele.pallino.ui.capture
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.gabriele.pallino.AppContainer
+import com.gabriele.pallino.data.NavigationPreferences
+import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.Project
+import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.notes.NoteRepository
+import com.gabriele.pallino.data.places.PlaceRepository
+import com.gabriele.pallino.data.projects.ProjectRepository
+import com.gabriele.pallino.data.settings.CapturePreferences
+import com.gabriele.pallino.data.settings.SettingsRepository
+import com.gabriele.pallino.data.spaces.SpaceRepository
+import com.gabriele.pallino.data.tasks.TaskRepository
+import com.gabriele.pallino.logic.TaskParse
+import com.gabriele.pallino.logic.personFor
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** What the sheet behind the logo counts. */
+data class Counts(
+    val openTasks: Int = 0, val doneTasks: Int = 0, val notes: Int = 0, val archived: Int = 0, val templates: Int = 0,
+    val spaces: Int = 0, val projects: Int = 0,
+)
+
+data class CaptureUiState(
+    val isLoading: Boolean = true,
+    val spaces: List<Space> = emptyList(),
+    /** The space being written to. */
+    val space: Space? = null,
+    /** Its projects. */
+    val projects: List<Project> = emptyList(),
+    val placeNames: List<String> = emptyList(),
+    /** Every note, for the template shortcuts ("@name"). */
+    val notes: List<Note> = emptyList(),
+    val preferences: CapturePreferences = CapturePreferences(),
+    val counts: Counts = Counts(),
+) {
+    val navigation: NavigationPreferences get() = preferences.navigation
+
+    /** [task] with its person as the space knows them ("@anna" for Anna Maria, "@ada" for you). */
+    fun withPerson(task: Task): Task = space?.let { task.copy(who = personFor(it, preferences.firstName, task.who)) } ?: task
+}
+
+sealed interface CaptureAction {
+    data class SpacePicked(val space: SpaceId) : CaptureAction
+    /** The next space ([step] 1) or the previous one (-1), going round. */
+    data class SpaceStepped(val step: Int) : CaptureAction
+    /** A task written on Add; an "&project" in it is the project, made if the space doesn't have it. */
+    data class TaskWritten(val task: Task, val projectToken: String?) : CaptureAction
+    data class NoteWritten(val note: Note) : CaptureAction
+    /** Tasks heard by voice, as written: each is parsed like a typed one. */
+    data class TasksHeard(val texts: List<String>) : CaptureAction
+    data object MeetingTasksToggled : CaptureAction
+    data object MeetingMinutesToggled : CaptureAction
+}
+
+/** Add: where what is written goes, and what is needed to write it (projects, places, people, templates). */
+class CaptureViewModel(
+    private val tasks: TaskRepository,
+    private val notes: NoteRepository,
+    spaces: SpaceRepository,
+    private val projects: ProjectRepository,
+    places: PlaceRepository,
+    private val settings: SettingsRepository,
+) : ViewModel() {
+    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces()) {
+        taskList, noteList, spaceList, projectList, placeList -> Lists(taskList, noteList, spaceList, projectList, placeList.map { it.name })
+    }
+
+    private data class Lists(val tasks: List<Task>, val notes: List<Note>, val spaces: List<Space>, val projects: List<Project>, val places: List<String>)
+
+    val uiState: StateFlow<CaptureUiState> = combine(lists, settings.observeCapturePreferences()) { l, prefs ->
+        val space = l.spaces.firstOrNull { it.id == prefs.currentSpace } ?: l.spaces.firstOrNull()
+        CaptureUiState(
+            isLoading = false, spaces = l.spaces, space = space, projects = l.projects.filter { it.space == space?.id },
+            placeNames = l.places, notes = l.notes, preferences = prefs,
+            counts = Counts(
+                l.tasks.count { !it.done }, l.tasks.count { it.done }, l.notes.count { !it.isTemplate && !it.archived },
+                l.notes.count { !it.isTemplate && it.archived }, l.notes.count { it.isTemplate }, l.spaces.size, l.projects.size,
+            ),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CaptureUiState())
+
+    fun onAction(action: CaptureAction) {
+        val s = uiState.value
+        viewModelScope.launch {
+            when (action) {
+                is CaptureAction.SpacePicked -> settings.setCurrentSpace(action.space)
+                is CaptureAction.SpaceStepped -> {
+                    val i = s.spaces.indexOfFirst { it.id == s.space?.id }
+                    if (s.spaces.isNotEmpty()) settings.setCurrentSpace(s.spaces[(i + action.step + s.spaces.size) % s.spaces.size].id)
+                }
+                is CaptureAction.TaskWritten -> tasks.add(withProject(action.task, action.projectToken))
+                is CaptureAction.NoteWritten -> notes.add(action.note)
+                is CaptureAction.TasksHeard -> s.space?.let { space ->
+                    action.texts.forEach { text ->
+                        val parse = TaskParse(text, s.placeNames)
+                        tasks.add(withProject(parse.toTask(space.id), parse.projectToken))
+                    }
+                }
+                CaptureAction.MeetingTasksToggled -> settings.setMeetingTasks(!s.preferences.meetingTasks)
+                CaptureAction.MeetingMinutesToggled -> settings.setMeetingMinutes(!s.preferences.meetingMinutes)
+            }
+        }
+    }
+
+    private suspend fun withProject(task: Task, token: String?): Task =
+        token?.let { task.copy(projectId = projects.resolve(task.space, it).id) } ?: task
+
+    companion object {
+        fun factory(container: AppContainer) = viewModelFactory {
+            initializer { CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings) }
+        }
+    }
+}

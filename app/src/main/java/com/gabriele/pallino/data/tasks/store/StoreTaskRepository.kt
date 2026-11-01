@@ -22,8 +22,10 @@ class StoreTaskRepository(
     override fun observeTasks(): Flow<List<Task>> = snapshotFlow { store.tasks.toList() }
     override suspend fun addProposed(proposed: List<Proposed>, picked: List<Int>, projectId: ProjectId?) =
         withContext(main) { store.addProposed(proposed, picked, projectId) }
+    override suspend fun add(task: Task) = withContext(main) { store.addTask(task) }
     override suspend fun update(task: Task) = withContext(main) { store.updateTask(task) }
     override suspend fun toggle(id: TaskId) = withContext(main) { store.toggleTask(id) }
+    override suspend fun complete(id: TaskId) = withContext(main) { store.setDone(id) }
     override suspend fun completeTree(id: TaskId) = withContext(main) { store.completeTree(id) }
     override suspend fun restore(before: List<Task>) = withContext(main) { store.restoreTasks(before) }
     override suspend fun moveToTomorrow(id: TaskId) = withContext(main) { store.moveToTomorrow(id) }

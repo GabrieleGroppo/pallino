@@ -19,16 +19,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.AppStore
-import com.gabriele.pallino.data.Spaces
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PallinoInfoSheet(store: AppStore, onDismiss: () -> Unit) {
+internal fun PallinoInfoSheet(counts: com.gabriele.pallino.ui.capture.Counts, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty() }
-    val notes = store.notes.count { !it.isTemplate && !it.archived }
-    val archived = store.notes.count { !it.isTemplate && it.archived }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Ink.Elevated) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
 
@@ -48,9 +44,9 @@ internal fun PallinoInfoSheet(store: AppStore, onDismiss: () -> Unit) {
             //Text("Pallino", color = Ink.Text, fontSize = 24.sp, fontWeight = FontWeight.Medium)
             Text("Version $version", color = Ink.Muted)
             Text("Your data on this device", color = Ink.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            Text("Tasks: ${store.tasks.count { !it.done }} open · ${store.tasks.count { it.done }} completed", color = Ink.Muted)
-            Text("$notes notes · $archived archived · ${store.notes.count { it.isTemplate }} templates", color = Ink.Muted)
-            Text("${Spaces.size} spaces · ${store.projects.size} projects", color = Ink.Muted)
+            Text("Tasks: ${counts.openTasks} open · ${counts.doneTasks} completed", color = Ink.Muted)
+            Text("${counts.notes} notes · ${counts.archived} archived · ${counts.templates} templates", color = Ink.Muted)
+            Text("${counts.spaces} spaces · ${counts.projects} projects", color = Ink.Muted)
             Pill(onClick = onDismiss, background = Ink.Accent, height = 48.dp, modifier = Modifier.fillMaxWidth()) {
                 Spacer(Modifier.weight(1f)); Text("Done", color = Ink.OnAccent); Spacer(Modifier.weight(1f))
             }

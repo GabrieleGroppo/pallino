@@ -1,5 +1,6 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.meeting
 
+import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -47,14 +48,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.Note
-import com.gabriele.pallino.data.spaceIndex
+import com.gabriele.pallino.data.Space
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.SpaceId
-import com.gabriele.pallino.data.Space
-import com.gabriele.pallino.data.Spaces
-import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.logic.dateLabel
 import com.gabriele.pallino.logic.MeetingScripts
@@ -69,20 +67,21 @@ import kotlinx.coroutines.delay
  * back as a card in Focus to review ([MeetingReviewScreen]). Simulated with a scripted meeting per space.
  */
 /** The sample meeting of a space (the prototype has one per position, the last for the spaces after). */
-internal fun meetingScriptFor(space: SpaceId) = MeetingScripts[spaceIndex(space).coerceIn(0, MeetingScripts.lastIndex)]
+fun meetingScriptFor(space: SpaceId, spaces: List<Space>) = MeetingScripts[spaces.indexOfFirst { it.id == space }.coerceIn(0, MeetingScripts.lastIndex)]
 
 @Composable
 fun MeetingScreen(
-    store: AppStore,
+    viewModel: MeetingViewModel,
     space: SpaceId,
     pullTasks: Boolean,
     writeMinutes: Boolean,
     toaster: Toaster,
     onDone: () -> Unit,
 ) {
-    val c = spaceFor(space)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val c = state.spaces.firstOrNull { it.id == space } ?: return
     val h = c.header
-    val script = meetingScriptFor(space)
+    val script = meetingScriptFor(space, state.spaces)
     var heardCount by remember { mutableIntStateOf(0) }
     var seconds by remember { mutableIntStateOf(0) }
 
@@ -146,8 +145,7 @@ fun MeetingScreen(
             }
             Pill(
                 onClick = {
-                    store.submitMeeting(space, heardCount, pullTasks, writeMinutes)
-                    toaster.show("Sent. Tasks and minutes will show up in Focus")
+                    viewModel.onAction(MeetingAction.Submitted(space, heardCount, pullTasks, writeMinutes))
                     onDone()
                 },
                 background = Ink.Toast,
@@ -165,15 +163,17 @@ fun MeetingScreen(
 
 /** What the remote AI sent back for a meeting: tasks to tick and the minutes, saved together. */
 @Composable
-fun MeetingReviewScreen(store: AppStore, jobId: String, toaster: Toaster, onDone: () -> Unit) {
-    val job = store.meetingJobs.firstOrNull { it.id == jobId }
-    if (job == null) {
+fun MeetingReviewScreen(viewModel: MeetingViewModel, jobId: String, onDone: () -> Unit) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    if (state.isLoading) return
+    val job = state.meetings.firstOrNull { it.id == jobId }
+    val c = job?.let { j -> state.spaces.firstOrNull { it.id == j.space } }
+    if (job == null || c == null) {
         LaunchedEffect(Unit) { onDone() }
         return
     }
-    val c = spaceFor(job.space)
     val h = c.header
-    val script = meetingScriptFor(job.space)
+    val script = meetingScriptFor(job.space, state.spaces)
     val heard = script.lines.take(job.heard)
     val tasks = remember(job.id) { if (job.pullTasks) heard.mapNotNull { it.task }.map { TaskParse(it).toTask(job.space) } else emptyList() }
     val skipped = remember { mutableStateListOf<Int>() } // indices of tasks the user unticked
@@ -187,8 +187,7 @@ fun MeetingReviewScreen(store: AppStore, jobId: String, toaster: Toaster, onDone
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RoundIconButton(AppIcons.Close, "Discard meeting", {
-                    store.dismissMeeting(job.id)
-                    toaster.show("Meeting discarded")
+                    viewModel.onAction(MeetingAction.Discarded(job.id))
                     onDone()
                 }, background = h.fill, tint = h.fg)
                 Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
@@ -207,14 +206,7 @@ fun MeetingReviewScreen(store: AppStore, jobId: String, toaster: Toaster, onDone
             minutes = minutesMarkdown(script, heard),
             modifier = Modifier.weight(1f),
             onSave = {
-                val keep = tasks.filterIndexed { i, _ -> i !in skipped }
-                // the minutes become a note, and the tasks are attached to it
-                val note = if (job.writeMinutes) {
-                    store.addNote(Note(NoteId.new(), job.space, "${script.title} – ${dateLabel(store.today)}", minutesMarkdown(script, heard)))
-                } else null
-                keep.forEach { store.addTask(it.copy(noteId = note?.id)) }
-                store.dismissMeeting(job.id)
-                toaster.show("Saved " + keep.size + (if (keep.size == 1) " task" else " tasks") + if (job.writeMinutes) " + minutes" else "")
+                viewModel.onAction(MeetingAction.Saved(job.id, tasks.filterIndexed { i, _ -> i !in skipped }))
                 onDone()
             },
         )

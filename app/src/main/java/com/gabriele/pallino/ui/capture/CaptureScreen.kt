@@ -1,5 +1,6 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.capture
 
+import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import android.Manifest
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -111,7 +112,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.logic.projectTokenAtCursor
 import com.gabriele.pallino.logic.projectSlug
 import com.gabriele.pallino.logic.projectNameFrom
@@ -127,9 +127,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.gabriele.pallino.data.Space
-import com.gabriele.pallino.data.Spaces
-import com.gabriele.pallino.data.spaceFor
-import com.gabriele.pallino.data.spaceIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.logic.whenLabel
 import com.gabriele.pallino.logic.deadlineLabel
@@ -201,10 +199,25 @@ private fun TextFieldValue.withText(s: String) = TextFieldValue(s, TextRange(s.l
 private fun firstLine(s: String) =
     (s.split('\n').firstOrNull { it.isNotBlank() } ?: "").replace(Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?"), "")
 
+@Composable
+fun CaptureRoute(
+    viewModel: CaptureViewModel,
+    state: CaptureState,
+    toaster: Toaster,
+    onNav: (NavTab) -> Unit,
+    onStartMeeting: () -> Unit,
+    onOpenProfile: () -> Unit,
+) {
+    val ui by viewModel.uiState.collectAsStateWithLifecycle()
+    CaptureScreen(ui, viewModel::onAction, state, toaster, onNav, onStartMeeting, onOpenProfile)
+}
+
+/** Add. What is being written lives in [state] (kept while other screens are open); the rest comes from [ui]. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun CaptureScreen(
-    store: AppStore,
+    ui: CaptureUiState,
+    onAction: (CaptureAction) -> Unit,
     state: CaptureState,
     toaster: Toaster,
     onNav: (NavTab) -> Unit,
@@ -212,8 +225,9 @@ fun CaptureScreen(
     onOpenProfile: () -> Unit,
 ) {
     var showPallinoInfo by remember { mutableStateOf(false) }
-    val idx = store.space
-    val cur = spaceFor(idx)
+    val cur = ui.space ?: return
+    val idx = cur.id
+    val prefs = ui.preferences
     val h = cur.header
     val main by animateColorAsState(h.bg, tween(300), label = "space")
     val focusManager = LocalFocusManager.current
@@ -223,7 +237,7 @@ fun CaptureScreen(
     var titleFocused by remember { mutableStateOf(false) }
     var bodyFocused by remember { mutableStateOf(false) }
 
-    val meeting = state.meeting && store.cloudConnected
+    val meeting = state.meeting && prefs.cloudConnected
     // a note or a list: both have a title and no microphone, and are saved as notes
     val isNote = state.isNote && !meeting
     val isList = isNote && state.isList
@@ -239,18 +253,18 @@ fun CaptureScreen(
     val showKb = WindowInsets.isImeVisible && (taskFocused || titleFocused || bodyFocused) && !listening && !meeting
     val haptic = LocalHapticFeedback.current
 
-    val placeNames = store.placeNames
+    val placeNames = ui.placeNames
     val context = LocalContext.current
     // several tasks heard at once: picked on a sheet before they're added
     var heardTasks by remember { mutableStateOf<List<String>?>(null) }
     val parse = remember(isNote, text, title, noteText, placeNames) { TaskParse(if (isNote) "$title $noteText" else text, placeNames) }
-    val projectsHere = store.projectsIn(idx)
+    val projectsHere = ui.projects
     // notes can also take a project from the tile; tasks keep it in the text (&project)
     val chosenProject = if (isNote) projectsHere.firstOrNull { it.id == state.projectId } else null
     val stats = remember(body) { NoteStats(body) }
 
     fun go(d: Int) {
-        store.space = Spaces[(spaceIndex(idx) + d + Spaces.size) % Spaces.size].id
+        onAction(CaptureAction.SpaceStepped(d))
         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
 
@@ -318,7 +332,7 @@ fun CaptureScreen(
     }
     val voice = remember {
         // in the language picked in Profile
-        VoiceInput(context, { store.speechLanguage }, onText = { state.heard = it }, onDone = { onHeard(it) }, onFailed = { onVoiceFailed(it) })
+        VoiceInput(context, { ui.preferences.speechLanguage }, onText = { state.heard = it }, onDone = { onHeard(it) }, onFailed = { onVoiceFailed(it) })
     }
     DisposableEffect(Unit) { onDispose { voice.destroy() } }
     val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -386,11 +400,11 @@ fun CaptureScreen(
     fun add() {
         if (!canAdd) return
         if (isNote) {
-            // an &project written in the note wins over the one picked from the tile (see AppStore.commitNote);
+            // an &project written in the note wins over the one picked from the tile (it settles when the note is saved);
             // a title left empty is taken from the text, or from a list's items (buildNote)
-            store.addNote(buildNote(idx, title, noteText, if (isList) NoteType.List else NoteType.Note).copy(projectId = chosenProject?.id))
+            onAction(CaptureAction.NoteWritten(buildNote(idx, title, noteText, if (isList) NoteType.List else NoteType.Note).copy(projectId = chosenProject?.id)))
         } else {
-            store.addTask(parse.toTask(idx).copy(projectId = parse.projectToken?.let { store.resolveProject(idx, it).id }))
+            onAction(CaptureAction.TaskWritten(parse.toTask(idx), parse.projectToken))
         }
         state.projectId = null
         state.text = TextFieldValue("")
@@ -532,11 +546,11 @@ fun CaptureScreen(
     }
     val tiles: List<Tile> = if (meeting) {
         listOf(
-            Tile("Tasks", AppIcons.TaskCircle, store.meetingTasks, sub = if (store.meetingTasks) "Automatic" else "Off") {
-                store.meetingTasks = !store.meetingTasks
+            Tile("Tasks", AppIcons.TaskCircle, prefs.meetingTasks, sub = if (prefs.meetingTasks) "Automatic" else "Off") {
+                onAction(CaptureAction.MeetingTasksToggled)
             },
-            Tile("Minutes", AppIcons.NoteDoc, store.meetingMinutes, sub = if (store.meetingMinutes) "Automatic" else "Off") {
-                store.meetingMinutes = !store.meetingMinutes
+            Tile("Minutes", AppIcons.NoteDoc, prefs.meetingMinutes, sub = if (prefs.meetingMinutes) "Automatic" else "Off") {
+                onAction(CaptureAction.MeetingMinutesToggled)
             },
         )
     } else {
@@ -638,7 +652,7 @@ fun CaptureScreen(
                             .semantics { contentDescription = "Profile and settings" },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (!ProfilePhotoImage(44.dp)) Text(store.initials, color = h.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        if (!ProfilePhotoImage(44.dp)) Text(prefs.initials, color = h.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     }
                 }
 
@@ -660,7 +674,7 @@ fun CaptureScreen(
                         Segment("Note", AppIcons.NoteDoc, isNote && !isList, h) { setMode(AddMode.Note) }
                         Segment("List", AppIcons.Bullets, isList, h) { setMode(AddMode.List) }
                         // meetings need the remote AI: without a cloud account the app is offline-only and hides them
-                        if (store.cloudConnected) Segment("Meeting", AppIcons.Sparkle, meeting, h) { setMeeting() }
+                        if (prefs.cloudConnected) Segment("Meeting", AppIcons.Sparkle, meeting, h) { setMeeting() }
                     }
                 }
 
@@ -670,13 +684,13 @@ fun CaptureScreen(
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
-                    val endPad = if (store.sharedSpaceNavigation) 0.dp else 36.dp
+                    val endPad = if (prefs.sharedNavigation) 0.dp else 36.dp
                     when {
-                        meeting -> MeetingIntro(cur, h, store.meetingTasks, store.meetingMinutes)
+                        meeting -> MeetingIntro(cur, h, prefs.meetingTasks, prefs.meetingMinutes)
                         listening || state.transcribing -> ListeningView(locked, state.transcribing, state.heard, h)
                         !isNote && state.preview -> TaskPreview(
                             // who as the space knows them (@anna → Anna Maria), before the task is saved
-                            parse.toTask(idx).let { it.copy(who = store.personFor(idx, it.who)) }, projectNow?.name, h,
+                            ui.withPerson(parse.toTask(idx)), projectNow?.name, h,
                             Modifier.fillMaxSize().padding(top = 4.dp, end = endPad),
                         ) { state.preview = false }
                         !isNote -> BasicTextField(
@@ -772,7 +786,7 @@ fun CaptureScreen(
                                         }
                                     },
                                 )
-                                if (bodyFocused) NoteShortcuts(state.body, store.notes) { state.body = it }
+                                if (bodyFocused) NoteShortcuts(state.body, ui.notes) { state.body = it }
                             } else {
                                 NotePreview(body, h, Modifier.weight(1f).padding(top = 10.dp)) { line ->
                                     state.body = state.body.withText(toggleTodoLine(state.body.text, line))
@@ -908,18 +922,18 @@ fun CaptureScreen(
             }
 
             val selectorModifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)
-            if (store.sharedSpaceNavigation) {
+            if (prefs.sharedNavigation) {
                 SpaceNavigationRail(
                     scope = idx,
-                    onPick = { id -> id?.let { store.space = it } },
+                    onPick = { id -> id?.let { onAction(CaptureAction.SpacePicked(it)) } },
                     modifier = selectorModifier,
                     // Add always needs a concrete destination for the task or note being written.
                     includeAllSpaces = false,
                 )
             } else {
                 SpaceDots(
-                    count = Spaces.size, current = spaceIndex(idx), color = h.accent, names = Spaces.map { it.name },
-                    onPick = { i -> store.space = Spaces[i].id; haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
+                    count = ui.spaces.size, current = ui.spaces.indexOfFirst { it.id == idx }, color = h.accent, names = ui.spaces.map { it.name },
+                    onPick = { i -> onAction(CaptureAction.SpacePicked(ui.spaces[i].id)); haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
                     modifier = selectorModifier,
                 )
             }
@@ -935,13 +949,13 @@ fun CaptureScreen(
             ) {
                 // the quick options for tasks can be turned off in Profile
                 // Preview and Project can be turned off in Profile
-                if (meeting || store.showAddTiles) {
+                if (meeting || prefs.addTiles) {
                     Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
                         TileGrid(tiles, cur, onColor = false)
                     }
                 }
                 BottomNav(
-                    preferences = store.navigation,
+                    preferences = prefs.navigation,
                     selected = NavTab.Add,
                     activeBg = cur.container,
                     activeFg = cur.ink,
@@ -1034,7 +1048,7 @@ fun CaptureScreen(
                     Text("Like tomorrow 9am, fri evening or 30m (before the task)", color = Ink.Faint, fontSize = 13.sp)
                 }
             }
-        } else if (store.showKeyboardBar) {
+        } else if (prefs.keyboardBar) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -1060,7 +1074,7 @@ fun CaptureScreen(
         }
     }
 
-    if (showPallinoInfo) PallinoInfoSheet(store) { showPallinoInfo = false }
+    if (showPallinoInfo) PallinoInfoSheet(ui.counts) { showPallinoInfo = false }
 
     heardTasks?.let { tasks ->
         HeardTasksSheet(
@@ -1074,7 +1088,7 @@ fun CaptureScreen(
             },
             onAdd = { picked ->
                 heardTasks = null
-                picked.forEach { t -> store.addTask(TaskParse(t, placeNames).toTask(idx).copy(projectId = TaskParse(t).projectToken?.let { store.resolveProject(idx, it).id })) }
+                onAction(CaptureAction.TasksHeard(picked))
                 toaster.show("${picked.size} " + (if (picked.size == 1) "task" else "tasks") + " added to ${cur.name}")
             },
         )
@@ -1360,7 +1374,7 @@ private fun HeardTasksSheet(
                             if (on) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(14.dp))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(t.toTask(Spaces.first().id).title, color = if (on) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(t.toTask(cur.id).title, color = if (on) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             if (t.chips.isNotEmpty()) Text(t.chips.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
                         }
                     }

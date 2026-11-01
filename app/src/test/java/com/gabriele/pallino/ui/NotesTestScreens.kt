@@ -16,6 +16,11 @@ import com.gabriele.pallino.ui.notes.NoteViewModel
 import com.gabriele.pallino.ui.notes.NotesMode
 import com.gabriele.pallino.ui.notes.NotesRoute
 import com.gabriele.pallino.ui.notes.NotesViewModel
+import com.gabriele.pallino.ui.capture.CaptureRoute
+import com.gabriele.pallino.ui.capture.CaptureState
+import com.gabriele.pallino.ui.capture.CaptureViewModel
+import com.gabriele.pallino.ui.focus.FocusRoute
+import com.gabriele.pallino.ui.focus.FocusViewModel
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.ui.tasks.TaskCommands
 import com.gabriele.pallino.ui.tasks.TaskRoute
@@ -86,4 +91,29 @@ fun TaskScreen(
     val container = remember(store) { AppContainer(store) }
     ShowMessages(container, toaster)
     TaskRoute(TaskViewModel.factory(container, taskId), taskId, onBack, onOpenNote, onOpenTask)
+}
+
+@Composable
+fun CaptureScreen(
+    store: AppStore, state: CaptureState, toaster: Toaster, onNav: (NavTab) -> Unit, onStartMeeting: () -> Unit, onOpenProfile: () -> Unit,
+) {
+    val container = remember(store) { AppContainer(store) }
+    ShowMessages(container, toaster)
+    val model = remember(container) {
+        CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings)
+    }
+    CaptureRoute(model, state, toaster, onNav, onStartMeeting, onOpenProfile)
+}
+
+@Composable
+fun FocusScreen(store: AppStore, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}) {
+    val container = remember(store) { AppContainer(store) }
+    ShowMessages(container, toaster)
+    val model = remember(container) {
+        FocusViewModel(
+            container.tasks, container.spaces, container.projects, container.meetings, container.settings, container.today,
+            container.trash, container.messages,
+        )
+    }
+    FocusRoute(model, onNav, onOpenTask)
 }

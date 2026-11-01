@@ -3,6 +3,7 @@ package com.gabriele.pallino.data.settings.store
 import androidx.compose.runtime.snapshotFlow
 import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.settings.CapturePreferences
 import com.gabriele.pallino.data.settings.NotesPreferences
 import com.gabriele.pallino.data.settings.SearchPreferences
 import com.gabriele.pallino.data.settings.SettingsRepository
@@ -60,4 +61,19 @@ class StoreSettingsRepository(
     }
 
     override suspend fun setTaskFilters(filters: TaskFilters) = withContext(main) { store.taskFilters = filters }
+
+    override fun observeCapturePreferences(): Flow<CapturePreferences> = snapshotFlow {
+        CapturePreferences(
+            currentSpace = store.space, sharedNavigation = store.sharedSpaceNavigation, keyboardBar = store.showKeyboardBar,
+            addTiles = store.showAddTiles, meetingTasks = store.meetingTasks, meetingMinutes = store.meetingMinutes,
+            cloudConnected = store.cloudConnected, speechLanguage = store.speechLanguage, firstName = store.firstName,
+            initials = store.initials, navigation = store.navigation,
+        )
+    }
+
+    override suspend fun setCurrentSpace(space: SpaceId) = withContext(main) { store.space = space }
+
+    override suspend fun setMeetingTasks(on: Boolean) = withContext(main) { store.meetingTasks = on }
+
+    override suspend fun setMeetingMinutes(on: Boolean) = withContext(main) { store.meetingMinutes = on }
 }

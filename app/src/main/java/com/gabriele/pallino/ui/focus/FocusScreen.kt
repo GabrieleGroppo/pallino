@@ -1,6 +1,8 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.focus
 
 import java.time.LocalDate
+import com.gabriele.pallino.ui.*
+import com.gabriele.pallino.ui.meeting.meetingScriptFor
 import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -61,11 +63,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.AppStore
-import com.gabriele.pallino.data.Spaces
-import com.gabriele.pallino.data.spaceFor
+import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.data.spaceOf
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.Bucket
@@ -75,14 +74,28 @@ import com.gabriele.pallino.logic.rank
 import com.gabriele.pallino.logic.prioMarks
 import com.gabriele.pallino.logic.rankAll
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.abs
 import kotlin.math.max
 
 /** Focus: open tasks grouped by the AI's sense of importance, plus a swipe review of today's tasks. */
 @Composable
+fun FocusRoute(
+    viewModel: FocusViewModel,
+    onNav: (NavTab) -> Unit,
+    onOpenTask: (TaskId) -> Unit = {},
+    onOpenMeeting: (String) -> Unit = {},
+    startReview: Boolean = false,
+    onReviewStarted: () -> Unit = {},
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    FocusScreen(state, viewModel, onNav, onOpenTask, onOpenMeeting, startReview, onReviewStarted)
+}
+
+@Composable
 fun FocusScreen(
-    store: AppStore,
-    toaster: Toaster,
+    state: FocusUiState,
+    viewModel: FocusViewModel,
     onNav: (NavTab) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
     onOpenMeeting: (String) -> Unit = {},
@@ -98,26 +111,22 @@ fun FocusScreen(
         }
     }
     BackHandler(enabled = reviewing) { reviewing = false }
+    if (state.isLoading) return
     if (reviewing) {
-        ReviewDeck(store, toaster, onExit = { reviewing = false })
+        ReviewDeck(state, viewModel, onExit = { reviewing = false })
     } else {
-        FocusList(store, toaster, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, onOpenMeeting = onOpenMeeting)
+        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, onOpenMeeting = onOpenMeeting)
     }
 }
 
-private fun focusTasks(store: AppStore) = store.tasks.filter { !store.sharedSpaceNavigation || store.sharedSpaceScope == null || it.space == store.sharedSpaceScope }
-private fun todayQueue(store: AppStore) = rankAll(focusTasks(store), store.focusContext()).filter { dueByToday(it.task, store.today) }
-
-/** Due today or overdue; tasks with no date aren't. */
-private fun dueByToday(t: Task, today: LocalDate) = t.day?.let { !it.isAfter(today) } == true
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit, onOpenMeeting: (String) -> Unit) {
-    val scope = if (store.sharedSpaceNavigation) store.sharedSpaceScope else null
-    val selectedSpace = spaceOf(scope)
-    val ranked = rankAll(focusTasks(store), store.focusContext())
-    val today = ranked.count { dueByToday(it.task, store.today) }
+private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit, onOpenMeeting: (String) -> Unit) {
+    val selectedSpace = state.space
+    val scope = selectedSpace?.id
+    val ranked = state.ranked
+    val today = state.todayQueue.size
 
     val h = selectedSpace?.header ?: NeutralHeader
     Box(Modifier.fillMaxSize().background(h.bg)) {
@@ -130,16 +139,16 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
         ) {
             Column {
                 Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                if (store.sharedSpaceNavigation) Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                if (state.sharedNavigation) Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
                     Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
                     Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
                 }
             }
             // meetings coming back from the remote AI
-            store.meetingJobs.filter { scope == null || it.space == scope }.forEach { job ->
-                val title = meetingScriptFor(job.space).title
-                val jh = spaceFor(job.space).header
+            state.meetings.forEach { job ->
+                val title = meetingScriptFor(job.space, state.spaces).title
+                val jh = state.spaceOf(job.space).header
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -229,11 +238,7 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
                     }
                     items.forEach { r ->
                         n++
-                        FocusRow(n, r, onOpen = { onOpenTask(r.task.id) }) {
-                            val before = listOf(r.task) + store.descendants(r.task.id)
-                            store.toggleTask(r.task.id)
-                            toaster.show("“${r.task.title}” done", "Undo") { store.restoreTasks(before) }
-                        }
+                        FocusRow(n, r, state.spaceOf(r.task.space), onOpen = { onOpenTask(r.task.id) }) { onAction(FocusAction.Toggled(r.task.id)) }
                     }
                 }
             }
@@ -245,7 +250,7 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
         }
 
         BottomNav(
-            preferences = store.navigation,
+            preferences = state.navigation,
             selected = NavTab.Focus,
             activeBg = selectedSpace?.container ?: Ink.NeutralContainer,
             activeFg = selectedSpace?.ink ?: Ink.Text,
@@ -253,15 +258,14 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (store.sharedSpaceNavigation) SpaceNavigationRail(scope, store::selectSpaceScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+    if (state.sharedNavigation) SpaceNavigationRail(scope, { onAction(FocusAction.ScopePicked(it)) }, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusRow(n: Int, r: Ranked, onOpen: () -> Unit, onToggle: () -> Unit) {
+private fun FocusRow(n: Int, r: Ranked, c: Space, onOpen: () -> Unit, onToggle: () -> Unit) {
     val t = r.task
-    val c = spaceFor(t.space)
     Row(verticalAlignment = Alignment.Top) {
         Text(
             "$n", color = Ink.Faint, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End,
@@ -308,43 +312,33 @@ private fun FocusRow(n: Int, r: Ranked, onOpen: () -> Unit, onToggle: () -> Unit
 
 // ---------------------------------------------------------------- swipe review
 
-private enum class Decision { Done, Snooze, Discard }
 
-private class Undo(val decision: Decision, val before: List<Task>, val trashed: Long?)
 
 @Composable
-private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
+private fun ReviewDeck(state: FocusUiState, viewModel: FocusViewModel, onExit: () -> Unit) {
     // Fixed when the review starts, so the order doesn't reshuffle under the user's thumb.
-    val queue = remember { todayQueue(store).map { it.task.id } }
+    val queue = remember { state.todayQueue.map { it.task.id } }
     var index by remember { mutableIntStateOf(0) }
-    val history = remember { mutableStateListOf<Undo>() }
+    val history = remember { mutableStateListOf<FocusViewModel.Undo>() }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val current: Task? = queue.getOrNull(index)?.let { id -> store.tasks.firstOrNull { it.id == id } }
-    val next: Task? = queue.getOrNull(index + 1)?.let { id -> store.tasks.firstOrNull { it.id == id } }
+    val current: Task? = queue.getOrNull(index)?.let { id -> state.tasks.firstOrNull { it.id == id } }
+    val next: Task? = queue.getOrNull(index + 1)?.let { id -> state.tasks.firstOrNull { it.id == id } }
     val offset = remember(current?.id) { Animatable(Offset.Zero, Offset.VectorConverter) }
     var deckSize by remember { mutableStateOf(IntSize.Zero) }
 
     fun decide(d: Decision) {
         val t = current ?: return
-        var trashed: Long? = null
-        val before = listOf(t) + store.descendants(t.id)
-        when (d) {
-            Decision.Done -> store.setDone(t.id)
-            Decision.Snooze -> store.updateTask(t.copy(day = maxOf(t.day ?: store.today, store.today).plusDays(1)))
-            Decision.Discard -> trashed = store.deleteTask(t.id)
-        }
-        history.add(Undo(d, before, trashed))
         index++
+        scope.launch { history.add(viewModel.decide(t, d)) }
     }
 
     fun undo() {
         if (history.isEmpty() || busy) return
         val u = history.removeAt(history.lastIndex)
-        if (u.decision == Decision.Discard) store.restore(u.trashed) else store.restoreTasks(u.before)
         index--
-        toaster.show("Undone")
+        scope.launch { viewModel.undo(u) }
     }
 
     val h = NeutralHeader
@@ -402,7 +396,7 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
                 // the next card waits underneath
                 if (next != null) {
                     TaskCard(
-                        next, rank(next, store.focusContext()), index + 2, queue.size,
+                        next, state.spaceOf(next.space), rank(next, state.context), index + 2, queue.size,
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer {
@@ -415,7 +409,7 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
                     )
                 }
                 TaskCard(
-                    current, rank(current, store.focusContext()), index + 1, queue.size,
+                    current, state.spaceOf(current.space), rank(current, state.context), index + 1, queue.size,
                     Modifier
                         .fillMaxSize()
                         .padding(bottom = 16.dp)
@@ -455,7 +449,7 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
                 onDiscard = { fling(Decision.Discard) },
                 onSnooze = { fling(Decision.Snooze) },
                 onDone = { fling(Decision.Done) },
-                doneColor = spaceFor(current.space).main,
+                doneColor = state.spaceOf(current.space).main,
                 h = h,
             )
             Text(
@@ -471,8 +465,7 @@ private class Stamp(val label: String, val icon: ImageVector, val strength: Floa
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskCard(t: Task, r: Ranked, position: Int, total: Int, modifier: Modifier, stamp: Stamp? = null) {
-    val c = spaceFor(t.space)
+private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, modifier: Modifier, stamp: Stamp? = null) {
     val h = c.header
     Box(
         modifier
@@ -559,7 +552,7 @@ private fun DeckButton(icon: ImageVector, label: String, size: Dp, bg: Color, fg
 }
 
 @Composable
-private fun ReviewDone(history: List<Undo>, h: Header, modifier: Modifier, onExit: () -> Unit) {
+private fun ReviewDone(history: List<FocusViewModel.Undo>, h: Header, modifier: Modifier, onExit: () -> Unit) {
     val done = history.count { it.decision == Decision.Done }
     val snoozed = history.count { it.decision == Decision.Snooze }
     val discarded = history.count { it.decision == Decision.Discard }
@@ -582,3 +575,6 @@ private fun ReviewDone(history: List<Undo>, h: Header, modifier: Modifier, onExi
         }
     }
 }
+
+/** The space with [id] (the first one if it has gone meanwhile). */
+private fun FocusUiState.spaceOf(id: com.gabriele.pallino.data.SpaceId): Space = spaces.firstOrNull { it.id == id } ?: spaces.first()

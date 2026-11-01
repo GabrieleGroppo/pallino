@@ -1,6 +1,8 @@
 package com.gabriele.pallino
 
 import com.gabriele.pallino.data.AppStore
+import com.gabriele.pallino.data.meetings.MeetingRepository
+import com.gabriele.pallino.data.meetings.store.StoreMeetingRepository
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.notes.store.StoreNoteRepository
 import com.gabriele.pallino.data.places.PlaceRepository
@@ -39,6 +41,7 @@ class AppContainer(store: AppStore) {
     val places: PlaceRepository = StorePlaceRepository(store)
     val trash: TrashRepository = StoreTrashRepository(store)
     val settings: SettingsRepository = StoreSettingsRepository(store)
+    val meetings: MeetingRepository = StoreMeetingRepository(store)
     val today: TodayRepository = StoreTodayRepository(store)
 
     /** The toasts ViewModels post; the root of the UI shows them. */

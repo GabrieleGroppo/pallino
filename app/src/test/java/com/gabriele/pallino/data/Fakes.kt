@@ -18,8 +18,10 @@ class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
         picked.mapNotNull { proposed.getOrNull(it)?.task?.copy(id = TaskId.new(), projectId = projectId) }.also { tasks.value = it + tasks.value }
     // plain changes in memory: the rules (habits, projects following, trash) are AppStore's, tested there
     private fun change(id: TaskId, f: (Task) -> Task) { tasks.value = tasks.value.map { if (it.id == id) f(it) else it } }
+    override suspend fun add(task: Task) = task.copy(id = TaskId.new()).also { tasks.value = listOf(it) + tasks.value }
     override suspend fun update(task: Task) = change(task.id) { task }
     override suspend fun toggle(id: TaskId) = change(id) { it.copy(done = !it.done) }
+    override suspend fun complete(id: TaskId) = change(id) { it.copy(done = true) }
     override suspend fun completeTree(id: TaskId) { tasks.value = tasks.value.map { if (it.id == id || it.parentId == id) it.copy(done = true) else it } }
     override suspend fun restore(before: List<Task>) { before.forEach { b -> change(b.id) { b } } }
     override suspend fun moveToTomorrow(id: TaskId) = change(id) { it.copy(day = LocalDate.now().plusDays(1)) }
@@ -54,6 +56,11 @@ class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {
 class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : SettingsRepository {
     val search = MutableStateFlow(search)
     override fun observeSearchPreferences() = search
+    val capturePreferences = MutableStateFlow(com.gabriele.pallino.data.settings.CapturePreferences())
+    override fun observeCapturePreferences() = capturePreferences
+    override suspend fun setCurrentSpace(space: SpaceId) { capturePreferences.value = capturePreferences.value.copy(currentSpace = space) }
+    override suspend fun setMeetingTasks(on: Boolean) { capturePreferences.value = capturePreferences.value.copy(meetingTasks = on) }
+    override suspend fun setMeetingMinutes(on: Boolean) { capturePreferences.value = capturePreferences.value.copy(meetingMinutes = on) }
     val tasksPreferences = MutableStateFlow(com.gabriele.pallino.data.settings.TasksPreferences())
     override fun observeTasksPreferences() = tasksPreferences
     override suspend fun showTasksOf(space: SpaceId?) { tasksPreferences.value = tasksPreferences.value.copy(space = space) }

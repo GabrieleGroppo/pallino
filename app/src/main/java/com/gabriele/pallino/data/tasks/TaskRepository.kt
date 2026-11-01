@@ -19,11 +19,17 @@ interface TaskRepository {
      */
     suspend fun addProposed(proposed: List<Proposed>, picked: List<Int>, projectId: ProjectId?): List<Task>
 
+    /** Adds a task with a new id (its person known by name in its space, tags capped); returns it as saved. */
+    suspend fun add(task: Task): Task
+
     /** Saves a change to a task; its subtasks in its project follow it to a new one. */
     suspend fun update(task: Task)
 
     /** Ticks a task (a habit moves to its next date instead), or unticks it. */
     suspend fun toggle(id: TaskId)
+
+    /** Completes a task (a habit moves to its next date instead); nothing for one done already. */
+    suspend fun complete(id: TaskId)
 
     /** Ticks a task and everything below it. */
     suspend fun completeTree(id: TaskId)

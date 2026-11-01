@@ -5,6 +5,14 @@ import com.gabriele.pallino.ui.notes.NoteViewModel
 import com.gabriele.pallino.ui.notes.NotesMode
 import com.gabriele.pallino.ui.notes.NotesRoute
 import com.gabriele.pallino.ui.notes.NotesViewModel
+import com.gabriele.pallino.ui.capture.CaptureRoute
+import com.gabriele.pallino.ui.capture.CaptureState
+import com.gabriele.pallino.ui.capture.CaptureViewModel
+import com.gabriele.pallino.ui.focus.FocusRoute
+import com.gabriele.pallino.ui.focus.FocusViewModel
+import com.gabriele.pallino.ui.meeting.MeetingReviewScreen
+import com.gabriele.pallino.ui.meeting.MeetingScreen
+import com.gabriele.pallino.ui.meeting.MeetingViewModel
 import com.gabriele.pallino.ui.search.SearchRoute
 import com.gabriele.pallino.ui.tasks.TaskRoute
 import com.gabriele.pallino.ui.tasks.TaskViewModel
@@ -127,6 +135,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val archiveModel: NotesViewModel = viewModel(key = "archive", factory = NotesViewModel.factory(container, NotesMode.Archive))
     val templatesModel: NotesViewModel = viewModel(key = "templates", factory = NotesViewModel.factory(container, NotesMode.Templates))
     val tasksModel: TasksViewModel = viewModel(factory = TasksViewModel.factory(container))
+    val captureModel: CaptureViewModel = viewModel(factory = CaptureViewModel.factory(container))
+    val focusModel: FocusViewModel = viewModel(factory = FocusViewModel.factory(container))
+    val meetingModel: MeetingViewModel = viewModel(factory = MeetingViewModel.factory(container))
     var searchFocusRequest by remember { mutableIntStateOf(0) }
     var searchBack by remember { mutableStateOf(Screen.Capture) }
     val toaster = remember { Toaster() }
@@ -323,8 +334,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             label = "screen",
         ) { s ->
             when (s) {
-                Screen.Capture -> CaptureScreen(
-                    store = store,
+                Screen.Capture -> CaptureRoute(
+                    viewModel = captureModel,
                     state = capture,
                     toaster = toaster,
                     onNav = ::nav,
@@ -369,11 +380,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onBack = { screen = Screen.Profile },
                     onCreated = { openSpace = it },
                 )
-                Screen.Focus -> FocusScreen(
-                    store = store,
+                Screen.Focus -> FocusRoute(
+                    viewModel = focusModel,
                     startReview = reviewNow,
                     onReviewStarted = { reviewNow = false },
-                    toaster = toaster,
                     onNav = ::nav,
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },
                     onOpenMeeting = { id ->
@@ -417,9 +427,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                         }
                     },
                 )
-                Screen.MeetingReview -> MeetingReviewScreen(store = store, jobId = openMeeting, toaster = toaster, onDone = { screen = Screen.Focus })
+                Screen.MeetingReview -> MeetingReviewScreen(meetingModel, jobId = openMeeting, onDone = { screen = Screen.Focus })
                 Screen.Meeting -> MeetingScreen(
-                    store = store,
+                    viewModel = meetingModel,
                     space = store.space,
                     pullTasks = store.meetingTasks,
                     writeMinutes = store.meetingMinutes,

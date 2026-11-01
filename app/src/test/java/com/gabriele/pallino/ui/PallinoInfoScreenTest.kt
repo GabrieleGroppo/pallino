@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.capture.CaptureState
 import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.tid
 import androidx.compose.ui.test.*

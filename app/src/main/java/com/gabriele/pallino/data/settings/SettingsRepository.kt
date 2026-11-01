@@ -41,6 +41,24 @@ data class TasksPreferences(
     val navigation: NavigationPreferences = NavigationPreferences(),
 )
 
+/**
+ * What Add needs: the space being written to ([currentSpace]), the quick toggles shown, the meeting options (with
+ * the cloud connected), the language of dictation and who the user is.
+ */
+data class CapturePreferences(
+    val currentSpace: SpaceId? = null,
+    val sharedNavigation: Boolean = false,
+    val keyboardBar: Boolean = true,
+    val addTiles: Boolean = true,
+    val meetingTasks: Boolean = true,
+    val meetingMinutes: Boolean = true,
+    val cloudConnected: Boolean = false,
+    val speechLanguage: String = "",
+    val firstName: String = "",
+    val initials: String = "",
+    val navigation: NavigationPreferences = NavigationPreferences(),
+)
+
 /** The user's preferences. Grows with the screens that move to it. */
 interface SettingsRepository {
     fun observeSearchPreferences(): Flow<SearchPreferences>
@@ -64,4 +82,13 @@ interface SettingsRepository {
     suspend fun showTasksOf(space: SpaceId?)
 
     suspend fun setTaskFilters(filters: TaskFilters)
+
+    fun observeCapturePreferences(): Flow<CapturePreferences>
+
+    /** The space Add writes to (with the shared navigation, every overview's). */
+    suspend fun setCurrentSpace(space: SpaceId)
+
+    suspend fun setMeetingTasks(on: Boolean)
+
+    suspend fun setMeetingMinutes(on: Boolean)
 }
