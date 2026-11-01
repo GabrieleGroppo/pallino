@@ -24,3 +24,6 @@
   API types stay inside data implementations. Adding cloud data sources must preserve existing feature
   contracts wherever their behavior is unchanged.
 - Organize migrated code by layer, then domain (for example `ui/notes`, `logic/notes`, `data/notes`).
+- Before creating or changing Kotlin classes, interfaces, models, ViewModels, repositories, use cases,
+  Room entities/DAOs or import/export formats, read `.claude/skills/architecture/SKILL.md` and the
+  reference it points to.

@@ -78,6 +78,8 @@ trovato questi punti, ora integrati nelle sezioni seguenti e nelle fasi:
   asincrono usa `goAsync()` con uno scope applicativo del contenitore (o WorkManager), entro i limiti di Android.
 - Organizzare i package per layer e poi dominio: `ui/notes`, `logic/notes`, `data/notes`, ecc.
   I temi e le palette appartengono alla UI; le interfacce applicative restano separate dalle implementazioni locali.
+  Package, nomi, forma dei tipi, esempi e test sono nella skill `.claude/skills/architecture/`; se non concorda
+  con questo documento vale il documento, e la skill va corretta.
 - Un test di architettura controlla gli import fra package (UI e logica non importano implementazioni, Room
   o `android.database`; data e logica non importano Compose), con un elenco di file legacy ammessi che si
   riduce a ogni fase.
