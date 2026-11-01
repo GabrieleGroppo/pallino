@@ -14,11 +14,23 @@ import java.time.LocalDate
 class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     val tasks = MutableStateFlow(tasks)
     override fun observeTasks() = tasks
+    override suspend fun addProposed(proposed: List<com.gabriele.pallino.logic.Proposed>, picked: List<Int>, projectId: ProjectId?) =
+        picked.mapNotNull { proposed.getOrNull(it)?.task?.copy(id = TaskId.new(), projectId = projectId) }.also { tasks.value = it + tasks.value }
 }
 
 class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     val notes = MutableStateFlow(notes)
     override fun observeNotes() = notes
+    private fun change(id: NoteId, f: (Note) -> Note) { notes.value = notes.value.map { if (it.id == id) f(it) else it } }
+    override suspend fun add(note: Note) = note.copy(id = NoteId.new()).also { notes.value = listOf(it) + notes.value }
+    override suspend fun update(note: Note) = change(note.id) { note }
+    override suspend fun commit(id: NoteId) = Unit
+    override suspend fun archive(id: NoteId, archived: Boolean) = change(id) { it.copy(archived = archived && !it.isTemplate) }
+    override suspend fun delete(id: NoteId): Long? = notes.value.firstOrNull { it.id == id }?.let { notes.value -= it; 1L }
+    override suspend fun merge(keepId: NoteId, otherId: NoteId): com.gabriele.pallino.data.notes.MergeResult? = null
+    override suspend fun saveAsTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && !it.isTemplate }?.let { add(it.copy(type = NoteType.Template)) }
+    override suspend fun useTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && it.isTemplate }?.let { add(it.copy(type = NoteType.Note)) }
+    override suspend fun toggleTodo(id: NoteId, line: Int) = change(id) { it.copy(body = com.gabriele.pallino.logic.toggleTodoLine(it.body, line)) }
 }
 
 class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {
@@ -29,6 +41,10 @@ class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {
 class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : SettingsRepository {
     val search = MutableStateFlow(search)
     override fun observeSearchPreferences() = search
+    val notesPreferences = MutableStateFlow(com.gabriele.pallino.data.settings.NotesPreferences())
+    override fun observeNotesPreferences() = notesPreferences
+    override suspend fun showNotesOf(space: SpaceId?) { notesPreferences.value = notesPreferences.value.copy(space = space) }
+    override suspend fun setNoteFilters(filters: com.gabriele.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
     override suspend fun recordSearch(query: String) {
         val text = query.trim().takeIf { it.isNotEmpty() } ?: return
         val before = search.value
