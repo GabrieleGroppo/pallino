@@ -23,7 +23,9 @@ class SpaceSchedulesScreenTest {
         val store = AppStore()
         val work = store.addSpace("Work", 0)
         val toaster = Toaster()
-        rule.setContent { SpaceSchedulesSheet(store, toaster, onDismiss = {}) }
+        rule.setContent {
+            SpaceSchedulesSheet(store.spaceOpening, Spaces.toList(), store.space, toaster, onChange = { store.spaceOpening = it }, onDismiss = {})
+        }
         rule.onNodeWithContentDescription("Enable space schedules").performClick()
         rule.onNodeWithText("New schedule").performClick()
         rule.onNodeWithContentDescription("Space: Work").performScrollTo().performClick()

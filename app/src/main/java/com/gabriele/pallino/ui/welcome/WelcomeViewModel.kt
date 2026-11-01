@@ -1,0 +1,86 @@
+package com.gabriele.pallino.ui.welcome
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.gabriele.pallino.AppContainer
+import com.gabriele.pallino.data.notes.NoteRepository
+import com.gabriele.pallino.data.settings.SettingsRepository
+import com.gabriele.pallino.data.spaces.SpaceRepository
+import com.gabriele.pallino.data.tasks.TaskRepository
+import com.gabriele.pallino.data.transfer.TransferRepository
+import com.gabriele.pallino.logic.transfer.ImportPickedFile
+import com.gabriele.pallino.logic.transfer.PickedFile
+import com.gabriele.pallino.logic.transfer.addedMessage
+import com.gabriele.pallino.ui.common.Messages
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class WelcomeUiState(
+    val isLoading: Boolean = true,
+    /** A name typed before 0.9, to start the field with. */
+    val legacyName: String = "",
+    /** Tasks and notes already here (an old install, a backup or the demo just restored): they stay. */
+    val tasks: Int = 0,
+    val notes: Int = 0,
+) {
+    val hasOwnData: Boolean get() = tasks > 0 || notes > 0
+}
+
+sealed interface WelcomeAction {
+    /** Start: who the user is; the app opens. */
+    data class Started(val firstName: String, val lastName: String) : WelcomeAction
+    /** A backup (or the demo) picked here is added at once; notes go to the first space. */
+    class FileImported(val name: String, val bytes: ByteArray) : WelcomeAction
+}
+
+/** The first launch, or after Erase all data: the app asks who you are before anything else. */
+class WelcomeViewModel(
+    tasks: TaskRepository,
+    notes: NoteRepository,
+    private val spaces: SpaceRepository,
+    private val settings: SettingsRepository,
+    private val transfer: TransferRepository,
+    private val messages: Messages,
+    private val appScope: CoroutineScope,
+) : ViewModel() {
+    private val importPicked = ImportPickedFile(transfer)
+
+    val uiState: StateFlow<WelcomeUiState> = combine(tasks.observeTasks(), notes.observeNotes(), settings.observeSettings()) { t, n, s ->
+        WelcomeUiState(isLoading = false, legacyName = s.legacyName.orEmpty(), tasks = t.size, notes = n.size)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WelcomeUiState())
+
+    fun onAction(action: WelcomeAction) {
+        appScope.launch {
+            when (action) {
+                is WelcomeAction.Started -> settings.updateSettings { it.copy(firstName = action.firstName.trim(), lastName = action.lastName.trim()) }
+                is WelcomeAction.FileImported -> {
+                    val all = spaces.observeSpaces().first()
+                    val current = settings.observeSettings().first().currentSpace
+                    val space = all.firstOrNull { it.id == current } ?: all.firstOrNull() ?: return@launch
+                    when (val picked = importPicked(action.name, action.bytes, space)) {
+                        is PickedFile.BackupFound -> messages.show(addedMessage(transfer.importBackup(picked.contents)))
+                        is PickedFile.Message -> messages.show(picked.text)
+                    }
+                }
+            }
+        }
+    }
+
+    companion object {
+        fun factory(container: AppContainer) = viewModelFactory {
+            initializer {
+                WelcomeViewModel(
+                    container.tasks, container.notes, container.spaces, container.settings, container.transfer, container.messages,
+                    container.appScope,
+                )
+            }
+        }
+    }
+}

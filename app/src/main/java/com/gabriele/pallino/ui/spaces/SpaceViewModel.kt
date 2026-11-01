@@ -1,0 +1,219 @@
+package com.gabriele.pallino.ui.spaces
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.gabriele.pallino.AppContainer
+import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.PALETTE_COUNT
+import com.gabriele.pallino.data.Project
+import com.gabriele.pallino.data.ProjectId
+import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.notes.NoteRepository
+import com.gabriele.pallino.data.projects.ProjectRepository
+import com.gabriele.pallino.data.sameProjectName
+import com.gabriele.pallino.data.sameSpaceName
+import com.gabriele.pallino.data.spaces.SpaceRepository
+import com.gabriele.pallino.data.tasks.TaskRepository
+import com.gabriele.pallino.data.trash.TrashRepository
+import com.gabriele.pallino.logic.Ranked
+import com.gabriele.pallino.logic.focusContextOf
+import com.gabriele.pallino.logic.rankAll
+import com.gabriele.pallino.ui.common.Messages
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** The page of a space not made yet: a draft until Create. */
+val NEW_SPACE = SpaceId("new")
+
+/** A project of the space, with what it holds. */
+data class ProjectRow(val project: Project, val openTasks: Int, val notes: Int)
+
+data class SpaceUiState(
+    val isLoading: Boolean = true,
+    /** The space (a draft for a new one); null once it is gone. */
+    val space: Space? = null,
+    val isNew: Boolean = false,
+    val spaces: List<Space> = emptyList(),
+    val projects: List<ProjectRow> = emptyList(),
+    val openTasks: Int = 0,
+    val notes: Int = 0,
+    /** No task (done or not) and no note: deleting it takes only its projects. */
+    val isEmpty: Boolean = true,
+    /** Open tasks per person of the space. */
+    val openByPerson: Map<String, Int> = emptyMap(),
+    /** The first three of Focus in this space. */
+    val top: List<Ranked> = emptyList(),
+) {
+    /** Another space has this name. */
+    fun nameTaken(name: String): Boolean = spaces.any { it.id != space?.id && sameSpaceName(it.name, name) }
+
+    /** Another project of the space has this name ("Charity dinner" and "charity-dinner" are the same). */
+    fun projectTaken(name: String, except: ProjectId? = null): Boolean =
+        name.isNotBlank() && projects.any { it.project.id != except && sameProjectName(it.project.name, name) }
+}
+
+sealed interface SpaceAction {
+    /** The name as it is when editing ends: saved unless another space has it. */
+    data class Renamed(val name: String) : SpaceAction
+    data class PaletteChanged(val palette: Int) : SpaceAction
+    data class PromptChanged(val prompt: String) : SpaceAction
+    /** Takes a person out, with Undo; their tasks stay, for nobody. */
+    data class PersonRemoved(val name: String) : SpaceAction
+    data class ProjectAdded(val name: String) : SpaceAction
+    data class ProjectRenamed(val id: ProjectId, val name: String) : SpaceAction
+    /** Into the trash, with Undo. */
+    data class ProjectDeleted(val id: ProjectId) : SpaceAction
+}
+
+/** A space's page: its name, colour, prompt, projects and people; or, for [NEW_SPACE], the draft of a new one. */
+class SpaceViewModel(
+    private val spaceId: SpaceId,
+    tasks: TaskRepository,
+    notes: NoteRepository,
+    private val spaces: SpaceRepository,
+    private val projects: ProjectRepository,
+    private val trash: TrashRepository,
+    private val messages: Messages,
+    private val appScope: CoroutineScope,
+) : ViewModel() {
+    private val isNew = spaceId == NEW_SPACE
+    /** The new space's colour and prompt, until Create; its palette is picked once the spaces are known. */
+    private val draft = MutableStateFlow<Space?>(null)
+
+    private data class Lists(val tasks: List<Task>, val notes: List<Note>, val spaces: List<Space>, val projects: List<Project>)
+
+    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), ::Lists)
+
+    val uiState: StateFlow<SpaceUiState> = combine(lists, draft) { l, d -> state(l, d) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceUiState())
+
+    private fun state(l: Lists, d: Space?): SpaceUiState {
+        val space = if (isNew) d ?: Space("", firstFreePalette(l.spaces), id = NEW_SPACE) else l.spaces.firstOrNull { it.id == spaceId }
+        val inSpace = l.tasks.filter { it.space == spaceId }
+        return SpaceUiState(
+            isLoading = false, space = space, isNew = isNew, spaces = l.spaces,
+            projects = l.projects.filter { it.space == spaceId }.map { p ->
+                ProjectRow(p, l.tasks.count { it.projectId == p.id && !it.done }, l.notes.count { it.projectId == p.id })
+            },
+            openTasks = inSpace.count { !it.done }, notes = l.notes.count { it.space == spaceId },
+            isEmpty = inSpace.isEmpty() && l.notes.none { it.space == spaceId },
+            openByPerson = inSpace.filter { !it.done && it.who != null }.groupingBy { it.who!! }.eachCount(),
+            top = if (isNew) emptyList() else rankAll(inSpace, focusContextOf(l.spaces, l.projects)).take(3),
+        )
+    }
+
+    /** The first colour no space uses yet. */
+    private fun firstFreePalette(all: List<Space>): Int {
+        val used = all.map { it.palette }.toSet()
+        return (0 until PALETTE_COUNT).firstOrNull { it !in used } ?: (all.size % PALETTE_COUNT)
+    }
+
+    private fun current(): Space? = uiState.value.space
+
+    fun onAction(action: SpaceAction) {
+        val s = uiState.value
+        val space = s.space ?: return
+        // what is typed is saved even when the page is being left
+        appScope.launch {
+            when (action) {
+                is SpaceAction.Renamed -> rename(action.name)
+                is SpaceAction.PaletteChanged -> change(space.copy(palette = action.palette))
+                is SpaceAction.PromptChanged -> change((current() ?: space).copy(prompt = action.prompt))
+                is SpaceAction.PersonRemoved -> spaces.removePerson(spaceId, action.name)?.let { r ->
+                    messages.show(
+                        if (r.taskIds.isEmpty()) "${action.name} removed" else "${action.name} removed; their tasks are for nobody now", "Undo",
+                    ) { spaces.restorePerson(r) }
+                }
+                is SpaceAction.ProjectAdded -> {
+                    val name = action.name.trim()
+                    when {
+                        name.isEmpty() -> Unit
+                        s.projectTaken(name) -> messages.show("“$name” is already a project here")
+                        else -> projects.add(spaceId, name)
+                    }
+                }
+                is SpaceAction.ProjectRenamed -> projects.rename(action.id, action.name)
+                is SpaceAction.ProjectDeleted -> deleted("Project deleted", projects.delete(action.id))
+            }
+        }
+    }
+
+    /** A colour or a prompt: kept in the draft of a new space, saved at once for one that exists. */
+    private suspend fun change(space: Space) {
+        if (isNew) draft.value = space else spaces.update(space)
+    }
+
+    /**
+     * Saves [name] as the space's name unless it is empty or another space's (a message says so). Returns the name
+     * the space has now, for the field to show.
+     */
+    suspend fun rename(name: String): String = appScope.async {
+        val space = current()
+        if (isNew || space == null || name == space.name) return@async name
+        if (!spaces.update(space.copy(name = name)) && name.isNotBlank()) messages.show("“${name.trim()}” is already a space")
+        spaces.observeSpaces().first().firstOrNull { it.id == spaceId }?.name ?: space.name
+    }.await()
+
+    /** Makes the new space with [name] and the colour and prompt chosen; returns it, or null (a message says why). */
+    suspend fun create(name: String): SpaceId? {
+        val n = name.trim()
+        val s = uiState.value
+        val draft = s.space ?: return null
+        return when {
+            n.isEmpty() -> null.also { messages.show("Give the space a name first") }
+            s.nameTaken(n) -> null.also { messages.show("“$n” is already a space") }
+            else -> appScope.async {
+                val id = spaces.add(n, draft.palette)
+                if (draft.prompt.isNotBlank()) spaces.update(draft.copy(name = n, id = id))
+                messages.show("$n created")
+                id
+            }.await()
+        }
+    }
+
+    /** Adds a person to the space; false, with a message, if someone there has the name. */
+    suspend fun addPerson(name: String): Boolean =
+        spaces.addPerson(spaceId, name.trim()).also { if (!it) messages.show("“${name.trim()}” is already here") }
+
+    /** Saves a person's new name (their tasks follow) and role; false, with a message, if someone else has the name. */
+    suspend fun editPerson(old: String, name: String, role: String): Boolean =
+        spaces.editPerson(spaceId, old, name, role).also { if (!it) messages.show("“${name.trim()}” is already here") }
+
+    /** Deletes the space, moving what is in it to [moveTo] (null: with it); true when it went. */
+    suspend fun delete(moveTo: SpaceId?): Boolean {
+        val s = uiState.value
+        val space = s.space ?: return false
+        return appScope.async {
+            val entry = spaces.delete(spaceId, moveTo) ?: return@async false
+            val target = s.spaces.firstOrNull { it.id == moveTo }
+            deleted(if (target == null || s.isEmpty) "${space.name} deleted" else "${space.name} deleted, everything moved to ${target.name}", entry)
+            true
+        }.await()
+    }
+
+    private fun deleted(text: String, entry: Long?) {
+        if (entry == null) messages.show(text) else messages.show(text, "Undo") { if (trash.restore(entry)) messages.show("Put back") }
+    }
+
+    companion object {
+        fun factory(container: AppContainer, space: SpaceId) = viewModelFactory {
+            initializer {
+                SpaceViewModel(
+                    space, container.tasks, container.notes, container.spaces, container.projects, container.trash,
+                    container.messages, container.appScope,
+                )
+            }
+        }
+    }
+}

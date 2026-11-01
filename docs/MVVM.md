@@ -200,6 +200,33 @@ della build 18: il vecchio database è stato importato (23 task aperte, 1 comple
 come prima), file legacy conservato. Search provata con la barra ridotta di Gboard (l'AVD ha una tastiera fisica):
 la tastiera a schermo intero non si apre su questo emulatore. Ricerca di prova rimasta nella cronologia: `thesis`.
 
+## Avanzamento delle fasi 2–5 (1 novembre 2026)
+
+- Messaggi: `ui/common/Messages` (nel container) raccoglie i toast dei ViewModel; l'azione del pulsante (Undo) gira
+  nello scope dell'app, così resta valida anche dopo aver lasciato la pagina. La radice della UI li mostra.
+- Scope per voce: `EntryScope(key)` dà a una pagina (nota, task, profilo, space, benvenuto) il suo `ViewModelStore`,
+  conservato alla rotazione e liberato quando la pagina si chiude.
+- Notes, archivio e template (`NotesViewModel` con `NotesMode`), pagina della nota (`NoteViewModel`).
+- Tasks (`TasksViewModel`), pagina della task (`TaskViewModel`); azioni condivise in `TaskCommands`; albero delle
+  sottotask come funzioni pure in `logic/tasks/TaskTree.kt`.
+- Add (`CaptureViewModel`; il testo digitato resta in `CaptureState`), Focus e revisione (`FocusViewModel`, con
+  decisione e annullamento per carta), riunioni (`MeetingViewModel` su `MeetingRepository`, in memoria come prima).
+- Profilo (`ProfileViewModel`): tutte le preferenze come `AppSettings`, salvate con un solo
+  `SettingsRepository.updateSettings`; luoghi, ordine degli space, cestino, backup, import e cancellazione.
+  `TransferRepository` (in `data/transfer`) esporta e importa; `ImportFiles` riconosce il file scelto e
+  `logic/transfer/ImportPickedFile` lo importa, condiviso con il benvenuto. Le operazioni sui dati finiscono nello
+  scope dell'app anche se si lascia la pagina. `ui/ImportFlow.kt` non c'è più.
+- Pagina di uno space (`SpaceViewModel`): nome (salvato a fine modifica, rifiutato se già usato), colore, prompt,
+  progetti, persone (con Undo), creazione di un nuovo space come bozza ed eliminazione con spostamento e Undo.
+- Benvenuto (`WelcomeViewModel`). Foglio degli orari degli space e cestino ora senza stato: ricevono dati e callback.
+- Restano su `AppStore` e sui globali: `ui/App.kt` (navigazione, receiver, apertura dell'app) e i componenti con
+  `Spaces` come valore predefinito (`NoteShortcuts`, `NoteViews`, `SpaceNavigation`, `TaskEditor`): fasi 6 e 7.
+
+Verifica: 272 test, lint senza errori. Pixel 10 (`emulator-5554`): Add (task scritta, poi eliminata), revisione di
+Focus (Tomorrow e Undo), Profilo (conteggi, tema scuro e ritorno a System), nuovo space con colore e progetto, nome
+già usato rifiutato, eliminazione, ripristino dal cestino e nuova eliminazione. Nel cestino restano lo space di prova
+e la task di prova.
+
 ## Fasi successive
 
 1. Consolidare i contratti: interfacce con `Flow` e `suspend` senza `current()`, ID opachi per dominio,

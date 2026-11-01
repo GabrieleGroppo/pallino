@@ -1,6 +1,11 @@
 package com.gabriele.pallino.data
 
 import com.gabriele.pallino.data.notes.NoteRepository
+import com.gabriele.pallino.data.places.PlaceRepository
+import com.gabriele.pallino.data.projects.ProjectRepository
+import com.gabriele.pallino.data.transfer.ImportResult
+import com.gabriele.pallino.data.transfer.TransferRepository
+import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.data.settings.SearchPreferences
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
@@ -51,6 +56,94 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
 class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {
     val spaces = MutableStateFlow(spaces)
     override fun observeSpaces() = spaces
+    private fun change(id: SpaceId, f: (Space) -> Space) { spaces.value = spaces.value.map { if (it.id == id) f(it) else it } }
+    private fun taken(name: String, except: SpaceId?) = spaces.value.any { it.id != except && sameSpaceName(it.name, name) }
+    override suspend fun add(name: String, palette: Int) = Space(name.trim(), palette).also { spaces.value += it }.id
+    override suspend fun update(space: Space): Boolean {
+        val ok = space.name.isNotBlank() && !taken(space.name, space.id)
+        change(space.id) { old -> space.copy(name = if (ok) space.name.trim() else old.name) }
+        return ok
+    }
+    override suspend fun move(from: Int, to: Int) {
+        if (to !in spaces.value.indices) return
+        spaces.value = spaces.value.toMutableList().apply { add(to, removeAt(from)) }
+    }
+    override suspend fun delete(id: SpaceId, moveTo: SpaceId?): Long? {
+        if (spaces.value.size <= 1) return null
+        spaces.value = spaces.value.filterNot { it.id == id }
+        return 1L
+    }
+    override suspend fun addPerson(space: SpaceId, name: String, role: String): Boolean {
+        val s = spaces.value.first { it.id == space }
+        if (name.isBlank() || s.people.any { it.name.equals(name.trim(), true) }) return false
+        change(space) { it.copy(people = it.people + Person(name.trim(), role)) }
+        return true
+    }
+    override suspend fun editPerson(space: SpaceId, old: String, name: String, role: String): Boolean {
+        val s = spaces.value.first { it.id == space }
+        if (s.people.any { it.name != old && it.name.equals(name.trim(), true) }) return false
+        change(space) { sp -> sp.copy(people = sp.people.map { if (it.name == old) Person(name.trim(), role) else it }) }
+        return true
+    }
+    override suspend fun removePerson(space: SpaceId, name: String): RemovedPerson? {
+        val s = spaces.value.first { it.id == space }
+        val at = s.people.indexOfFirst { it.name == name }.takeIf { it >= 0 } ?: return null
+        change(space) { it.copy(people = it.people.filterNot { p -> p.name == name }) }
+        return RemovedPerson(space, s.people[at], at, emptyList())
+    }
+    override suspend fun restorePerson(removed: RemovedPerson) =
+        change(removed.space) { it.copy(people = it.people.toMutableList().apply { add(removed.at.coerceAtMost(size), removed.person) }) }
+}
+
+class FakeProjectRepository(projects: List<Project> = emptyList()) : ProjectRepository {
+    val projects = MutableStateFlow(projects)
+    override fun observeProjects() = projects
+    override suspend fun resolve(space: SpaceId, token: String) = add(space, com.gabriele.pallino.logic.projectNameFrom(token))
+    override suspend fun add(space: SpaceId, name: String) =
+        projects.value.firstOrNull { it.space == space && sameProjectName(it.name, name) }
+            ?: Project(ProjectId.new(), space, name.trim()).also { projects.value += it }
+    override suspend fun rename(id: ProjectId, name: String): Boolean {
+        projects.value = projects.value.map { if (it.id == id) it.copy(name = name.trim()) else it }
+        return true
+    }
+    override suspend fun delete(id: ProjectId): Long? { projects.value = projects.value.filterNot { it.id == id }; return 1L }
+}
+
+class FakePlaceRepository(places: List<Place> = emptyList()) : PlaceRepository {
+    val places = MutableStateFlow(places)
+    override fun observePlaces() = places
+    override suspend fun add(name: String): Boolean {
+        if (name.isBlank() || places.value.any { it.name.equals(name.trim(), true) }) return false
+        places.value += Place(PlaceId.new(), name.trim())
+        return true
+    }
+    override suspend fun rename(id: PlaceId, name: String) { places.value = places.value.map { if (it.id == id) it.copy(name = name) else it } }
+    override suspend fun delete(id: PlaceId) { places.value = places.value.filterNot { it.id == id } }
+}
+
+class FakeTrashRepository : TrashRepository {
+    val trash = MutableStateFlow(emptyList<Trashed>())
+    val restored = mutableListOf<Long>()
+    override fun observeTrash() = trash
+    override suspend fun restore(id: Long): Boolean { restored += id; return true }
+    override suspend fun forget(id: Long) = Unit
+    override suspend fun empty() { trash.value = emptyList() }
+}
+
+/** Records what was imported, restored or erased. */
+class FakeTransferRepository : TransferRepository {
+    val imported = mutableListOf<Backup.Contents>()
+    val restored = mutableListOf<Backup.Contents>()
+    val notes = mutableListOf<Pair<SpaceId, List<ImportedNote>>>()
+    var erased = false
+    override suspend fun exportBackup() = "{}"
+    override suspend fun importBackup(contents: Backup.Contents): ImportResult {
+        imported += contents
+        return ImportResult(contents.tasks.size, contents.notes.size)
+    }
+    override suspend fun restoreBackup(contents: Backup.Contents) { restored += contents }
+    override suspend fun importNotes(notes: List<ImportedNote>, space: SpaceId): Int { this.notes += space to notes; return notes.size }
+    override suspend fun eraseAll() { erased = true }
 }
 
 class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : SettingsRepository {
@@ -69,6 +162,11 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     override fun observeNotesPreferences() = notesPreferences
     override suspend fun showNotesOf(space: SpaceId?) { notesPreferences.value = notesPreferences.value.copy(space = space) }
     override suspend fun setNoteFilters(filters: com.gabriele.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
+    val settings = MutableStateFlow(com.gabriele.pallino.data.settings.AppSettings())
+    override fun observeSettings() = settings
+    override suspend fun updateSettings(change: (com.gabriele.pallino.data.settings.AppSettings) -> com.gabriele.pallino.data.settings.AppSettings) {
+        settings.value = change(settings.value)
+    }
     override suspend fun recordSearch(query: String) {
         val text = query.trim().takeIf { it.isNotEmpty() } ?: return
         val before = search.value

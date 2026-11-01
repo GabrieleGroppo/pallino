@@ -27,10 +27,12 @@ private fun LocalTime.clockLabel() = "%02d:%02d".format(hour, minute)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SpaceSchedulesSheet(store: AppStore, toaster: Toaster, onDismiss: () -> Unit) {
+internal fun SpaceSchedulesSheet(
+    preferences: SpaceOpeningPreferences, spaces: List<Space>, currentSpace: SpaceId, toaster: Toaster,
+    onChange: (SpaceOpeningPreferences) -> Unit, onDismiss: () -> Unit,
+) {
     var editing by remember { mutableStateOf<SpaceSchedule?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
-    val preferences = store.spaceOpening
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Ink.Elevated) {
         Column(Modifier.fillMaxWidth().heightIn(max = 650.dp).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -38,24 +40,24 @@ internal fun SpaceSchedulesSheet(store: AppStore, toaster: Toaster, onDismiss: (
             Text("Only when opening the app. A task notification always opens its task and space. Otherwise the first matching schedule wins, then learned habits, then the last space. Drafts and open details are kept.", color = Ink.Muted, fontSize = 14.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Enable space schedules", color = Ink.Text, modifier = Modifier.weight(1f))
-                Switch(preferences.enabled, { store.spaceOpening = preferences.copy(enabled = it) }, modifier = Modifier.semantics { contentDescription = "Enable space schedules" })
+                Switch(preferences.enabled, { onChange(preferences.copy(enabled = it)) }, modifier = Modifier.semantics { contentDescription = "Enable space schedules" })
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 preferences.rules.forEach { rule ->
                     Column(Modifier.fillMaxWidth().background(Ink.Chip, RoundedCornerShape(16.dp)).padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(spaceOf(rule.space)?.name ?: "Missing space", color = Ink.Text, fontWeight = FontWeight.Medium)
+                                Text(spaces.firstOrNull { it.id == rule.space }?.name ?: "Missing space", color = Ink.Text, fontWeight = FontWeight.Medium)
                                 Text(rule.days.sortedBy { it.value }.joinToString(" · ") { it.shortName() }, color = Ink.Muted, fontSize = 12.sp)
                                 Text(if (rule.allDay) "All day" else "${rule.start.clockLabel()} – ${rule.end.clockLabel()}" + if (rule.start > rule.end) " (next day)" else "", color = Ink.Muted, fontSize = 13.sp)
                             }
-                            Switch(rule.enabled, { enabled -> store.spaceOpening = preferences.copy(rules = preferences.rules.map { if (it.id == rule.id) it.copy(enabled = enabled) else it }) },
-                                modifier = Modifier.semantics { contentDescription = "Schedule for ${spaceOf(rule.space)?.name}" })
-                            IconButton(onClick = { editing = rule; editorOpen = true }) { Icon(AppIcons.Edit, "Edit schedule for ${spaceOf(rule.space)?.name}", tint = Ink.Text) }
+                            Switch(rule.enabled, { enabled -> onChange(preferences.copy(rules = preferences.rules.map { if (it.id == rule.id) it.copy(enabled = enabled) else it })) },
+                                modifier = Modifier.semantics { contentDescription = "Schedule for ${spaces.firstOrNull { it.id == rule.space }?.name}" })
+                            IconButton(onClick = { editing = rule; editorOpen = true }) { Icon(AppIcons.Edit, "Edit schedule for ${spaces.firstOrNull { it.id == rule.space }?.name}", tint = Ink.Text) }
                             IconButton(onClick = {
-                                store.spaceOpening = preferences.copy(rules = preferences.rules.filterNot { it.id == rule.id })
-                                toaster.show("Schedule deleted", "Undo") { store.spaceOpening = preferences }
-                            }) { Icon(AppIcons.Trash, "Delete schedule for ${spaceOf(rule.space)?.name}", tint = Ink.Danger) }
+                                onChange(preferences.copy(rules = preferences.rules.filterNot { it.id == rule.id }))
+                                toaster.show("Schedule deleted", "Undo") { onChange(preferences) }
+                            }) { Icon(AppIcons.Trash, "Delete schedule for ${spaces.firstOrNull { it.id == rule.space }?.name}", tint = Ink.Danger) }
                         }
                     }
                 }
@@ -66,26 +68,26 @@ internal fun SpaceSchedulesSheet(store: AppStore, toaster: Toaster, onDismiss: (
                         Text("Learn habits on this device", color = Ink.Text, fontWeight = FontWeight.Medium)
                         Text("Learns which space you use by weekday and time, including task notifications you open. Runs on this device and fills gaps between your schedules once a clear pattern emerges.", color = Ink.Muted, fontSize = 12.sp)
                     }
-                    Switch(preferences.learnHabits, { store.spaceOpening = preferences.copy(learnHabits = it) }, modifier = Modifier.semantics { contentDescription = "Learn habits on this device" })
+                    Switch(preferences.learnHabits, { onChange(preferences.copy(learnHabits = it)) }, modifier = Modifier.semantics { contentDescription = "Learn habits on this device" })
                 }
                 Text("Learning from ${preferences.habits.sumOf { it.count.toLong() }} choices · active only while schedules are enabled", color = Ink.Faint, fontSize = 12.sp)
-                TextButton(onClick = { store.spaceOpening = preferences.copy(habits = emptyList()) }, enabled = preferences.habits.isNotEmpty()) { Text("Forget learned habits") }
+                TextButton(onClick = { onChange(preferences.copy(habits = emptyList())) }, enabled = preferences.habits.isNotEmpty()) { Text("Forget learned habits") }
             }
             Pill(onClick = onDismiss, background = Ink.Accent, modifier = Modifier.fillMaxWidth(), height = 48.dp) {
                 Spacer(Modifier.weight(1f)); Text("Done", color = Ink.OnAccent); Spacer(Modifier.weight(1f))
             }
         }
     }
-    if (editorOpen) SpaceScheduleEditor(editing, store.space, onSave = { rule ->
-        val latest = store.spaceOpening
-        store.spaceOpening = latest.copy(rules = if (latest.rules.any { it.id == rule.id }) latest.rules.map { if (it.id == rule.id) rule else it } else latest.rules + rule)
+    if (editorOpen) SpaceScheduleEditor(editing, currentSpace, spaces, onSave = { rule ->
+        val latest = preferences
+        onChange(latest.copy(rules = if (latest.rules.any { it.id == rule.id }) latest.rules.map { if (it.id == rule.id) rule else it } else latest.rules + rule))
         editorOpen = false
     }, onDismiss = { editorOpen = false })
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun SpaceScheduleEditor(original: SpaceSchedule?, defaultSpace: SpaceId, onSave: (SpaceSchedule) -> Unit, onDismiss: () -> Unit) {
+internal fun SpaceScheduleEditor(original: SpaceSchedule?, defaultSpace: SpaceId, spaces: List<Space>, onSave: (SpaceSchedule) -> Unit, onDismiss: () -> Unit) {
     val initial = remember { original ?: SpaceSchedule(space = defaultSpace, days = setOf(LocalDate.now().dayOfWeek)) }
     var space by remember { mutableStateOf(initial.space) }
     var days by remember { mutableStateOf(initial.days) }
@@ -97,7 +99,7 @@ internal fun SpaceScheduleEditor(original: SpaceSchedule?, defaultSpace: SpaceId
         title = { Text(if (original == null) "New schedule" else "Edit schedule", color = Ink.Text) },
         text = {
             Column(Modifier.heightIn(max = 450.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                FilterChoices("Space", Spaces.map { s -> s.name to s.id }, space, Ink.Accent, Ink.OnAccent) { space = it }
+                FilterChoices("Space", spaces.map { s -> s.name to s.id }, space, Ink.Accent, Ink.OnAccent) { space = it }
                 Text("Days (start day for overnight windows)", color = Ink.Muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DayOfWeek.entries.forEach { day ->

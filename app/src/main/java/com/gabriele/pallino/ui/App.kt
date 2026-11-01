@@ -10,6 +10,13 @@ import com.gabriele.pallino.ui.capture.CaptureState
 import com.gabriele.pallino.ui.capture.CaptureViewModel
 import com.gabriele.pallino.ui.focus.FocusRoute
 import com.gabriele.pallino.ui.focus.FocusViewModel
+import com.gabriele.pallino.ui.profile.ProfileRoute
+import com.gabriele.pallino.ui.profile.ProfileViewModel
+import com.gabriele.pallino.ui.spaces.NEW_SPACE
+import com.gabriele.pallino.ui.welcome.WelcomeRoute
+import com.gabriele.pallino.ui.welcome.WelcomeViewModel
+import com.gabriele.pallino.ui.spaces.SpaceRoute
+import com.gabriele.pallino.ui.spaces.SpaceViewModel
 import com.gabriele.pallino.ui.meeting.MeetingReviewScreen
 import com.gabriele.pallino.ui.meeting.MeetingScreen
 import com.gabriele.pallino.ui.meeting.MeetingViewModel
@@ -327,7 +334,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
-        if (!store.hasUser) WelcomeScreen(store, toaster) else AnimatedContent(
+        if (!store.hasUser) WelcomeRoute(WelcomeViewModel.factory(container), toaster) else AnimatedContent(
             targetState = screen,
             // every screen, Search too, comes in the same way
             transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -366,8 +373,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                         openTask = id
                     },
                 )
-                Screen.Profile -> ProfileScreen(
-                    store = store,
+                Screen.Profile -> ProfileRoute(
+                    factory = ProfileViewModel.factory(container),
                     toaster = toaster,
                     onBack = { screen = Screen.Capture },
                     onOpenSpace = {
@@ -375,8 +382,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                         screen = Screen.Space
                     },
                 )
-                Screen.Space -> SpaceScreen(
-                    store = store, spaceId = openSpace, toaster = toaster,
+                Screen.Space -> SpaceRoute(
+                    factory = SpaceViewModel.factory(container, openSpace), spaceId = openSpace,
                     onBack = { screen = Screen.Profile },
                     onCreated = { openSpace = it },
                 )

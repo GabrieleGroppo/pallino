@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.TRASH_DAYS
 import com.gabriele.pallino.data.Trashed
 import java.time.LocalDateTime
@@ -41,23 +40,23 @@ fun trashedWhen(e: Trashed, now: LocalDateTime = LocalDateTime.now()): String {
 
 /** Profile → Trash: what has been deleted in the last 30 days, each with Restore; and Empty trash, asked twice. */
 @Composable
-fun TrashDialog(store: AppStore, toaster: Toaster, onClose: () -> Unit) {
+fun TrashDialog(trash: List<Trashed>, onRestore: (Long) -> Unit, onEmpty: () -> Unit, onClose: () -> Unit) {
     var confirmEmpty by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Trash") },
         text = {
-            if (store.trash.isEmpty()) {
+            if (trash.isEmpty()) {
                 Text("Nothing here. What you delete stays $TRASH_DAYS days, to put it back.")
             } else {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    store.trash.forEach { e ->
+                    trash.forEach { e ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(e.label, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                                 Text(trashedWhen(e), color = Ink.Muted, fontSize = 13.sp)
                             }
-                            TextButton(onClick = { if (store.restore(e.id)) toaster.show("Put back") }) { Text("Restore") }
+                            TextButton(onClick = { onRestore(e.id) }) { Text("Restore") }
                         }
                     }
                 }
@@ -65,18 +64,18 @@ fun TrashDialog(store: AppStore, toaster: Toaster, onClose: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
         dismissButton = {
-            if (store.trash.isNotEmpty()) TextButton(onClick = { confirmEmpty = true }) { Text("Empty trash", color = Ink.Danger) }
+            if (trash.isNotEmpty()) TextButton(onClick = { confirmEmpty = true }) { Text("Empty trash", color = Ink.Danger) }
         },
     )
     if (confirmEmpty) {
         AlertDialog(
             onDismissRequest = { confirmEmpty = false },
             title = { Text("Empty the trash?") },
-            text = { Text("${store.trash.size} deleted " + (if (store.trash.size == 1) "thing goes" else "things go") + " for good.") },
+            text = { Text("${trash.size} deleted " + (if (trash.size == 1) "thing goes" else "things go") + " for good.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmEmpty = false
-                    store.emptyTrash()
+                    onEmpty()
                 }) { Text("Empty", color = Ink.Danger) }
             },
             dismissButton = { TextButton(onClick = { confirmEmpty = false }) { Text("Cancel") } },

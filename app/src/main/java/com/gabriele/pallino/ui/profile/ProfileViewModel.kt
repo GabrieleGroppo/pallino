@@ -1,0 +1,177 @@
+package com.gabriele.pallino.ui.profile
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.gabriele.pallino.AppContainer
+import com.gabriele.pallino.data.Backup
+import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.Place
+import com.gabriele.pallino.data.PlaceId
+import com.gabriele.pallino.data.Project
+import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.Trashed
+import com.gabriele.pallino.data.notes.NoteRepository
+import com.gabriele.pallino.data.places.PlaceRepository
+import com.gabriele.pallino.data.projects.ProjectRepository
+import com.gabriele.pallino.data.settings.AppSettings
+import com.gabriele.pallino.data.settings.SettingsRepository
+import com.gabriele.pallino.data.spaces.SpaceRepository
+import com.gabriele.pallino.data.tasks.TaskRepository
+import com.gabriele.pallino.data.transfer.TransferRepository
+import com.gabriele.pallino.data.trash.TrashRepository
+import com.gabriele.pallino.logic.NoteFormat
+import com.gabriele.pallino.logic.notesZip
+import com.gabriele.pallino.logic.transfer.ImportPickedFile
+import com.gabriele.pallino.logic.transfer.PickedFile
+import com.gabriele.pallino.logic.transfer.addedMessage
+import com.gabriele.pallino.ui.common.Messages
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** A backup picked, waiting to be confirmed: added to what is here, or (an automatic one, [restoring]) replacing it. */
+data class PendingBackup(val contents: Backup.Contents, val restoring: Boolean)
+
+/** What a space holds, for its row in Profile. */
+data class SpaceCounts(val openTasks: Int = 0, val notes: Int = 0, val projects: Int = 0)
+
+data class ProfileUiState(
+    val isLoading: Boolean = true,
+    val settings: AppSettings = AppSettings(),
+    val spaces: List<Space> = emptyList(),
+    val counts: Map<com.gabriele.pallino.data.SpaceId, SpaceCounts> = emptyMap(),
+    val openTasks: Int = 0,
+    val doneTasks: Int = 0,
+    val notes: Int = 0,
+    val places: List<Place> = emptyList(),
+    val trash: List<Trashed> = emptyList(),
+    val pendingBackup: PendingBackup? = null,
+    /** Goes up each time a backup replaces everything, so the name fields take the restored name. */
+    val restored: Int = 0,
+)
+
+sealed interface ProfileAction {
+    /** Any preference: [change] gets them as they are and gives them back as they should be. */
+    class Settings(val change: (AppSettings) -> AppSettings) : ProfileAction
+    data class SpaceMoved(val from: Int, val to: Int) : ProfileAction
+    data class PlaceAdded(val name: String) : ProfileAction
+    data class PlaceRenamed(val id: PlaceId, val name: String) : ProfileAction
+    data class PlaceDeleted(val id: PlaceId) : ProfileAction
+    /** A file picked with Import: notes go to Add's space at once, a backup waits to be confirmed. */
+    class FileImported(val name: String, val bytes: ByteArray) : ProfileAction
+    data class AutoBackupPicked(val contents: Backup.Contents) : ProfileAction
+    data object BackupConfirmed : ProfileAction
+    data object BackupDismissed : ProfileAction
+    data class TrashRestored(val id: Long) : ProfileAction
+    data object TrashEmptied : ProfileAction
+    data object EraseAll : ProfileAction
+}
+
+/** Profile: who the user is, the numbers, the spaces, the preferences and the data on this phone. */
+class ProfileViewModel(
+    private val tasks: TaskRepository,
+    private val notes: NoteRepository,
+    private val spaces: SpaceRepository,
+    private val projects: ProjectRepository,
+    private val places: PlaceRepository,
+    private val trash: TrashRepository,
+    private val settings: SettingsRepository,
+    private val transfer: TransferRepository,
+    private val messages: Messages,
+    private val appScope: CoroutineScope,
+) : ViewModel() {
+    private val pending = MutableStateFlow<PendingBackup?>(null)
+    private val restored = MutableStateFlow(0)
+    private var latest = Lists()
+
+    private data class Lists(
+        val tasks: List<Task> = emptyList(), val notes: List<Note> = emptyList(), val spaces: List<Space> = emptyList(),
+        val projects: List<Project> = emptyList(), val places: List<Place> = emptyList(),
+    )
+
+    private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces(), ::Lists)
+
+    val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), trash.observeTrash(), pending, restored) { l, s, t, p, r ->
+        latest = l
+        ProfileUiState(
+            isLoading = false, settings = s, spaces = l.spaces,
+            counts = l.spaces.associate { sp ->
+                sp.id to SpaceCounts(l.tasks.count { it.space == sp.id && !it.done }, l.notes.count { it.space == sp.id }, l.projects.count { it.space == sp.id })
+            },
+            openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size, places = l.places,
+            trash = t, pendingBackup = p, restored = r,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState())
+
+    fun onAction(action: ProfileAction) {
+        val s = uiState.value
+        // what moves data in or out finishes even if Profile is left meanwhile
+        val scope = when (action) {
+            is ProfileAction.FileImported, ProfileAction.BackupConfirmed, ProfileAction.EraseAll -> appScope
+            else -> viewModelScope
+        }
+        scope.launch {
+            when (action) {
+                is ProfileAction.Settings -> settings.updateSettings(action.change)
+                is ProfileAction.SpaceMoved -> spaces.move(action.from, action.to)
+                is ProfileAction.PlaceAdded -> {
+                    val name = action.name.trim()
+                    if (name.isNotEmpty() && !places.add(name)) messages.show("“$name” is already there")
+                }
+                is ProfileAction.PlaceRenamed -> places.rename(action.id, action.name)
+                is ProfileAction.PlaceDeleted -> places.delete(action.id)
+                is ProfileAction.FileImported -> imported(action.name, action.bytes, s)
+                is ProfileAction.AutoBackupPicked -> pending.value = PendingBackup(action.contents, restoring = true)
+                ProfileAction.BackupConfirmed -> pending.value?.let { p ->
+                    pending.value = null
+                    if (p.restoring) {
+                        transfer.restoreBackup(p.contents)
+                        restored.value++
+                        messages.show("Backup restored")
+                    } else {
+                        messages.show(addedMessage(transfer.importBackup(p.contents)))
+                    }
+                }
+                ProfileAction.BackupDismissed -> pending.value = null
+                is ProfileAction.TrashRestored -> if (trash.restore(action.id)) messages.show("Put back")
+                ProfileAction.TrashEmptied -> trash.empty()
+                ProfileAction.EraseAll -> transfer.eraseAll()
+            }
+        }
+    }
+
+    private val importPicked = ImportPickedFile(transfer)
+
+    private suspend fun imported(name: String, bytes: ByteArray, s: ProfileUiState) {
+        val space = s.spaces.firstOrNull { it.id == s.settings.currentSpace } ?: s.spaces.firstOrNull() ?: return
+        when (val picked = importPicked(name, bytes, space)) {
+            is PickedFile.BackupFound -> pending.value = PendingBackup(picked.contents, restoring = false)
+            is PickedFile.Message -> messages.show(picked.text)
+        }
+    }
+
+    /** A full backup, to save as a file. */
+    suspend fun backup(): String = transfer.exportBackup()
+
+    /** Every note as a file in one zip. */
+    fun notesZip(format: NoteFormat): ByteArray =
+        latest.let { l -> notesZip(l.notes, l.tasks, format) { id -> l.projects.firstOrNull { it.id == id }?.name } }
+
+    companion object {
+        fun factory(container: AppContainer) = viewModelFactory {
+            initializer {
+                ProfileViewModel(
+                    container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
+                    container.settings, container.transfer, container.messages, container.appScope,
+                )
+            }
+        }
+    }
+}

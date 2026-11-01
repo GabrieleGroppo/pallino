@@ -17,6 +17,8 @@ import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.tasks.store.StoreTaskRepository
 import com.gabriele.pallino.data.time.TodayRepository
 import com.gabriele.pallino.data.time.store.StoreTodayRepository
+import com.gabriele.pallino.data.transfer.TransferRepository
+import com.gabriele.pallino.data.transfer.store.StoreTransferRepository
 import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.data.trash.store.StoreTrashRepository
 import com.gabriele.pallino.logic.search.ObserveSearchData
@@ -36,12 +38,13 @@ class AppContainer(store: AppStore) {
 
     val tasks: TaskRepository = StoreTaskRepository(store)
     val notes: NoteRepository = StoreNoteRepository(store)
-    val spaces: SpaceRepository = StoreSpaceRepository()
+    val spaces: SpaceRepository = StoreSpaceRepository(store)
     val projects: ProjectRepository = StoreProjectRepository(store)
     val places: PlaceRepository = StorePlaceRepository(store)
     val trash: TrashRepository = StoreTrashRepository(store)
     val settings: SettingsRepository = StoreSettingsRepository(store)
     val meetings: MeetingRepository = StoreMeetingRepository(store)
+    val transfer: TransferRepository = StoreTransferRepository(store)
     val today: TodayRepository = StoreTodayRepository(store)
 
     /** The toasts ViewModels post; the root of the UI shows them. */

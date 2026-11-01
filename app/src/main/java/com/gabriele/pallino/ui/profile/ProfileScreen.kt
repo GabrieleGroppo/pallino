@@ -1,5 +1,6 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.profile
 
+import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import android.content.Intent
 import android.os.Build
@@ -80,7 +81,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.gabriele.pallino.notify.Notifier
 import java.time.LocalTime
 import com.gabriele.pallino.notify.ReminderAlarms
-import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.Backup
 import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.logic.dictationLanguage
@@ -89,19 +89,37 @@ import com.gabriele.pallino.logic.speechLanguageName
 import com.gabriele.pallino.voice.phoneLocales
 import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.Place
-import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.SpaceId
-import com.gabriele.pallino.data.spaceFor
+import com.gabriele.pallino.data.settings.AppSettings
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gabriele.pallino.ui.common.EntryScope
+import com.gabriele.pallino.ui.spaces.NEW_SPACE
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.gabriele.pallino.logic.NoteFormat
 import com.gabriele.pallino.logic.notesZip
 import java.time.LocalDate
 
 /** The profile: name, a few numbers, the spaces, the settings and the data on this phone. */
 @Composable
-fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}) {
+fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}) =
+    // its dialogs (a backup waiting to be confirmed) go when Profile is left
+    EntryScope("profile") {
+        val viewModel: ProfileViewModel = viewModel(factory = factory)
+        val state by viewModel.uiState.collectAsStateWithLifecycle()
+        ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace)
+    }
+
+@Composable
+fun ProfileScreen(state: ProfileUiState, viewModel: ProfileViewModel, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}) {
+    if (state.isLoading) return
     val focus = LocalFocusManager.current
-    var first by remember { mutableStateOf(store.firstName) }
-    var last by remember { mutableStateOf(store.lastName) }
+    val settings = state.settings
+    fun change(f: (AppSettings) -> AppSettings) = viewModel.onAction(ProfileAction.Settings(f))
+    var first by remember(state.restored) { mutableStateOf(settings.firstName) }
+    var last by remember(state.restored) { mutableStateOf(settings.lastName) }
     var confirmErase by remember { mutableStateOf(false) }
     var showTrash by remember { mutableStateOf(false) }
     var showAutoBackups by remember { mutableStateOf(false) }
@@ -109,12 +127,9 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
     var showSpaceSchedules by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
-    var pendingBackup by remember { mutableStateOf<Backup.Contents?>(null) }
-    // an automatic backup takes the place of what's here; an imported one is added to it
-    var restoring by remember { mutableStateOf(false) }
     val exporter = rememberExporter(toaster)
-    val open = store.tasks.count { !it.done }
-    val done = store.tasks.count { it.done }
+    val open = state.openTasks
+    val done = state.doneTasks
     // "0.14-beta (build 23)": which APK this is
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
@@ -163,7 +178,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                             .semantics { contentDescription = "Profile photo" },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (!ProfilePhotoImage(72.dp)) Text(store.initials, color = h.onStrong, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        if (!ProfilePhotoImage(72.dp)) Text(settings.initials, color = h.onStrong, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                     }
                     DropdownMenu(photoMenu, onDismissRequest = { photoMenu = false }) {
                         DropdownMenuItem(text = { Text("Change photo") }, onClick = { photoMenu = false; choosePhoto() })
@@ -173,11 +188,11 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 Column(Modifier.weight(1f)) {
                     NameField(first, "First name", h, 28.sp, ImeAction.Next, { focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }) {
                         first = it
-                        if (it.isNotBlank()) store.firstName = it.trim()
+                        if (it.isNotBlank()) change { s -> s.copy(firstName = it.trim()) }
                     }
                     NameField(last, "Last name", h, 22.sp, ImeAction.Done, { focus.clearFocus() }) {
                         last = it
-                        store.lastName = it.trim()
+                        change { s -> s.copy(lastName = it.trim()) }
                     }
                     Text("Tap your name to edit it, the circle for a photo", color = h.fg.copy(alpha = 0.7f), fontSize = 13.sp)
                 }
@@ -185,7 +200,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Stat("$open", "open", h, Modifier.weight(1f))
                 Stat("$done", "done", h, Modifier.weight(1f))
-                Stat("${store.notes.size}", "notes", h, Modifier.weight(1f))
+                Stat("${state.notes}", "notes", h, Modifier.weight(1f))
             }
         }
 
@@ -204,17 +219,18 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             // the order here is the order of the dots on Add; "Reorder" swaps the arrow for up/down buttons
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { Section("Spaces") }
-                if (Spaces.size > 1) {
+                if (state.spaces.size > 1) {
                     Text(
                         if (reordering) "Done" else "Reorder", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { reordering = !reordering }.padding(8.dp),
                     )
                 }
             }
-            Spaces.forEachIndexed { i, s ->
-                val tasks = store.tasks.count { it.space == s.id && !it.done }
-                val notes = store.notes.count { it.space == s.id }
-                val projects = store.projectsIn(s.id).size
+            state.spaces.forEachIndexed { i, s ->
+                val counts = state.counts[s.id] ?: SpaceCounts()
+                val tasks = counts.openTasks
+                val notes = counts.notes
+                val projects = counts.projects
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -239,13 +255,13 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                     }
                     if (reordering) {
                         RoundIconButton(
-                            AppIcons.ChevronUp, "Move ${s.name} up", { store.moveSpace(i, i - 1) },
+                            AppIcons.ChevronUp, "Move ${s.name} up", { viewModel.onAction(ProfileAction.SpaceMoved(i, i - 1)) },
                             size = 40.dp, iconSize = 18.dp, background = Ink.Surface.copy(alpha = if (i > 0) 1f else 0.4f), tint = if (i > 0) s.ink else Ink.Faint,
                         )
                         RoundIconButton(
-                            AppIcons.ChevronDown, "Move ${s.name} down", { store.moveSpace(i, i + 1) },
-                            size = 40.dp, iconSize = 18.dp, background = Ink.Surface.copy(alpha = if (i < Spaces.lastIndex) 1f else 0.4f),
-                            tint = if (i < Spaces.lastIndex) s.ink else Ink.Faint,
+                            AppIcons.ChevronDown, "Move ${s.name} down", { viewModel.onAction(ProfileAction.SpaceMoved(i, i + 1)) },
+                            size = 40.dp, iconSize = 18.dp, background = Ink.Surface.copy(alpha = if (i < state.spaces.lastIndex) 1f else 0.4f),
+                            tint = if (i < state.spaces.lastIndex) s.ink else Ink.Faint,
                         )
                     } else {
                         Icon(AppIcons.ChevronRight, null, tint = Ink.Faint, modifier = Modifier.size(18.dp))
@@ -269,7 +285,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
 
             Spacer(Modifier.height(8.dp))
             Section("Known locations")
-            KnownLocations(store, toaster)
+            KnownLocations(state.places, viewModel::onAction)
 
             Spacer(Modifier.height(8.dp))
             Section("Reminders")
@@ -282,16 +298,16 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 "At a task's time",
                 "A task with a day and a time reminds you, unless this is off. Others with ; when you write: ;30m, ;tomorrow 9am.",
                 listOf(null to "Off", 0 to "On time", 10 to "10 min", 30 to "30 min"),
-                store.reminderLead,
-            ) { store.reminderLead = it }
+                settings.reminderLead,
+            ) { change { s -> s.copy(reminderLead = it) } }
             SummaryCard(
                 "Morning summary", "Once a day: today's tasks, the overdue ones, and the deadlines of today and tomorrow.",
-                store.summaryAt, LocalTime.of(8, 30),
-            ) { store.summaryAt = it }
+                settings.summaryAt, LocalTime.of(8, 30),
+            ) { change { s -> s.copy(summaryAt = it) } }
             SummaryCard(
                 "Evening summary", "Once a day: what's still open today, tomorrow's tasks, and tomorrow's deadlines.",
-                store.eveningAt, LocalTime.of(21, 0),
-            ) { store.eveningAt = it }
+                settings.eveningAt, LocalTime.of(21, 0),
+            ) { change { s -> s.copy(eveningAt = it) } }
             if (!exactOn && Build.VERSION.SDK_INT >= 31) {
                 ActionRow(AppIcons.Clock, "Allow exact time", "Without it Android may show a reminder up to 10 minutes late") {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri()))
@@ -306,15 +322,15 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 "Language",
                 "The language you speak to Pallino in. The phone's speech recognizer does it: on the phone when the language is downloaded, else online.",
                 spoken.map { it to speechLanguageName(it) },
-                dictationLanguage(store.speechLanguage, phone),
+                dictationLanguage(settings.speechLanguage, phone),
                 wrap = spoken.size > 3,
-            ) { store.speechLanguage = it }
+            ) { change { s -> s.copy(speechLanguage = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Swipe on a task")
             val swipeOptions = SwipeAction.entries.map { it to it.label }
-            OptionsCard("Swipe right", "In the task list, from left to right.", swipeOptions, store.swipeRight, wrap = true) { store.swipeRight = it }
-            OptionsCard("Swipe left", "From right to left. Pick a day and Deadline open the calendar.", swipeOptions, store.swipeLeft, wrap = true) { store.swipeLeft = it }
+            OptionsCard("Swipe right", "In the task list, from left to right.", swipeOptions, settings.swipeRight, wrap = true) { change { s -> s.copy(swipeRight = it) } }
+            OptionsCard("Swipe left", "From right to left. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Appearance")
@@ -322,13 +338,13 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 "Theme",
                 "Light or dark lists, sheets and menus; headers keep their space's colour. System follows the phone.",
                 listOf(ThemeMode.System to "System", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark"),
-                store.theme,
-            ) { store.theme = it }
+                settings.theme,
+            ) { change { s -> s.copy(theme = it) } }
             SettingSwitch(
                 "Low colour",
                 "Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.",
-                store.lowColour,
-            ) { store.lowColour = it }
+                settings.lowColour,
+            ) { change { s -> s.copy(lowColour = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Navigation")
@@ -339,13 +355,13 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             SettingSwitch(
                 "Under the text",
                 "Preview and Project, for tasks and notes. Everything else is typed: tomorrow 5pm, !!!, #tag, &project.",
-                store.showAddTiles,
-            ) { store.showAddTiles = it }
+                settings.addTiles,
+            ) { change { s -> s.copy(addTiles = it) } }
             SettingSwitch(
                 "Above the keyboard",
                 "Preview and Project in one row while you type. Suggestions for & show up anyway.",
-                store.showKeyboardBar,
-            ) { store.showKeyboardBar = it }
+                settings.keyboardBar,
+            ) { change { s -> s.copy(keyboardBar = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Data")
@@ -353,26 +369,21 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 exportNotes = true
             }
             ActionRow(AppIcons.Export, "Export backup", "One .json file with every task, note and preference") {
-                exporter.saveJson("pallino-backup-${LocalDate.now()}.json", Backup.write(store))
+                scope.launch { exporter.saveJson("pallino-backup-${LocalDate.now()}.json", viewModel.backup()) }
             }
-            ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) is added to what's here; notes (.md, .pallino or a .zip of them) to ${spaceFor(store.space).name}") {
-                exporter.openFile { name, bytes ->
-                    importFile(store, toaster, name, bytes) {
-                        restoring = false
-                        pendingBackup = it
-                    }
-                }
+            ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) is added to what's here; notes (.md, .pallino or a .zip of them) to ${state.spaces.firstOrNull { it.id == settings.currentSpace }?.name.orEmpty()}") {
+                exporter.openFile { name, bytes -> viewModel.onAction(ProfileAction.FileImported(name, bytes)) }
             }
             SettingSwitch(
                 "Automatic backup",
                 "Once a day, as Pallino opens: a full backup on this phone, the last 7 kept. Export backup for a copy elsewhere.",
-                store.autoBackup,
-            ) { store.autoBackup = it }
+                settings.autoBackup,
+            ) { change { s -> s.copy(autoBackup = it) } }
             ActionRow(AppIcons.History, "Automatic backups", "Restore one from the last 7 days") { showAutoBackups = true }
             ActionRow(
                 AppIcons.Trash, "Trash",
-                if (store.trash.isEmpty()) "Empty. What you delete stays 30 days, to put it back"
-                else "${store.trash.size} deleted " + (if (store.trash.size == 1) "thing" else "things") + ", each kept 30 days",
+                if (state.trash.isEmpty()) "Empty. What you delete stays 30 days, to put it back"
+                else "${state.trash.size} deleted " + (if (state.trash.size == 1) "thing" else "things") + ", each kept 30 days",
             ) { showTrash = true }
             ActionRow(AppIcons.Trash, "Erase all data", "Deletes everything on this phone: tasks, notes, spaces, projects, places and preferences", danger = true) {
                 confirmErase = true
@@ -383,19 +394,19 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             SettingSwitch(
                 "Orari di space (experimental)",
                 "Open a space by weekday and time. Task notifications always take precedence.",
-                store.spaceOpening.enabled,
-            ) { store.spaceOpening = store.spaceOpening.copy(enabled = it) }
-            ActionRow(AppIcons.Clock, "Configure space schedules", "${store.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
+                settings.spaceOpening.enabled,
+            ) { change { s -> s.copy(spaceOpening = s.spaceOpening.copy(enabled = it)) } }
+            ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
             SettingSwitch(
                 "Shared space navigation (experimental)",
                 "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All spaces is available in the overviews. Turn off to return to separate selections.",
-                store.sharedSpaceNavigation,
-            ) { store.sharedSpaceNavigation = it }
+                settings.sharedNavigation,
+            ) { change { s -> s.copy(sharedNavigation = it) } }
             SettingSwitch(
                 "Pallino Cloud (simulated)",
                 "Not part of the offline beta. Turns on Meeting on Add, with a recorded sample instead of real transcription and AI.",
-                store.cloudConnected,
-            ) { store.cloudConnected = it }
+                settings.cloudConnected,
+            ) { change { s -> s.copy(cloudConnected = it) } }
 
             Text(
                 "Pallino $version · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
@@ -405,16 +416,19 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
         }
     }
 
-    if (showSpaceSchedules) SpaceSchedulesSheet(store, toaster) { showSpaceSchedules = false }
+    if (showSpaceSchedules) SpaceSchedulesSheet(
+        settings.spaceOpening, state.spaces, settings.currentSpace ?: state.spaces.first().id, toaster,
+        onChange = { opening -> change { s -> s.copy(spaceOpening = opening) } }, onDismiss = { showSpaceSchedules = false },
+    )
 
     if (showNavigation) NavigationSettingsSheet(
-        preferences = store.navigation, onChange = { store.navigation = it }, onDismiss = { showNavigation = false },
+        preferences = settings.navigation, onChange = { n -> change { s -> s.copy(navigation = n) } }, onDismiss = { showNavigation = false },
     )
 
     if (exportNotes) {
         fun export(format: NoteFormat) {
             exportNotes = false
-            exporter.saveZip("pallino-notes-${format.ext}.zip", notesZip(store.notes, store.tasks, format) { store.project(it)?.name })
+            exporter.saveZip("pallino-notes-${format.ext}.zip", viewModel.notesZip(format))
         }
         AlertDialog(
             onDismissRequest = { exportNotes = false },
@@ -442,7 +456,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             confirmButton = {
                 TextButton(onClick = {
                     confirmErase = false
-                    store.eraseAll()
+                    viewModel.onAction(ProfileAction.EraseAll)
                     ProfilePhoto.remove(context)
                 }) { Text("Erase", color = Ink.Danger) }
             },
@@ -450,18 +464,21 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
         )
     }
 
-    if (showTrash) TrashDialog(store, toaster) { showTrash = false }
+    if (showTrash) TrashDialog(
+        state.trash, onRestore = { viewModel.onAction(ProfileAction.TrashRestored(it)) }, onEmpty = { viewModel.onAction(ProfileAction.TrashEmptied) },
+    ) { showTrash = false }
     if (showAutoBackups) {
         AutoBackupsDialog(onRestore = {
             showAutoBackups = false
-            restoring = true
-            pendingBackup = it
+            viewModel.onAction(ProfileAction.AutoBackupPicked(it))
         }) { showAutoBackups = false }
     }
 
-    pendingBackup?.let { b ->
+    state.pendingBackup?.let { pending ->
+        val b = pending.contents
+        val restoring = pending.restoring
         AlertDialog(
-            onDismissRequest = { pendingBackup = null },
+            onDismissRequest = { viewModel.onAction(ProfileAction.BackupDismissed) },
             title = { Text(if (restoring) "Restore this backup?" else "Import these tasks and notes?") },
             text = {
                 // the demo has no date: it isn't a backup of anyone's phone
@@ -473,17 +490,9 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    pendingBackup = null
-                    if (restoring) {
-                        store.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
-                        first = store.firstName
-                        last = store.lastName
-                        toaster.show("Backup restored")
-                    } else addBackup(store, toaster, b)
-                }) { Text(if (restoring) "Restore" else "Import") }
+                TextButton(onClick = { viewModel.onAction(ProfileAction.BackupConfirmed) }) { Text(if (restoring) "Restore" else "Import") }
             },
-            dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { viewModel.onAction(ProfileAction.BackupDismissed) }) { Text("Cancel") } },
         )
     }
 }
@@ -493,19 +502,20 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
  * offers them as choices.
  */
 @Composable
-private fun KnownLocations(store: AppStore, toaster: Toaster) {
+private fun KnownLocations(places: List<Place>, onAction: (ProfileAction) -> Unit) {
     var newPlace by remember { mutableStateOf("") }
     var renaming by remember { mutableStateOf<Place?>(null) }
     fun add() {
         val n = newPlace.trim()
         if (n.isEmpty()) return
-        if (store.addPlace(n)) newPlace = "" else toaster.show("“$n” is already there")
+        onAction(ProfileAction.PlaceAdded(n))
+        newPlace = ""
     }
     Text(
-        "Write “at ${store.places.firstOrNull()?.name ?: "Main library"}” in a task and Pallino knows the place, even with more than one word.",
+        "Write “at ${places.firstOrNull()?.name ?: "Main library"}” in a task and Pallino knows the place, even with more than one word.",
         color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp),
     )
-    store.places.forEach { p ->
+    places.forEach { p ->
         Row(
             Modifier
                 .fillMaxWidth()
@@ -518,7 +528,7 @@ private fun KnownLocations(store: AppStore, toaster: Toaster) {
         ) {
             Icon(AppIcons.Place, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
             Text(p.name, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            RoundIconButton(AppIcons.Trash, "Remove ${p.name}", { store.deletePlace(p.id) }, background = Color.Transparent, tint = Ink.Muted)
+            RoundIconButton(AppIcons.Trash, "Remove ${p.name}", { onAction(ProfileAction.PlaceDeleted(p.id)) }, background = Color.Transparent, tint = Ink.Muted)
         }
     }
     Row(
@@ -557,7 +567,7 @@ private fun KnownLocations(store: AppStore, toaster: Toaster) {
             text = { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(onClick = {
-                    store.renamePlace(p.id, text)
+                    onAction(ProfileAction.PlaceRenamed(p.id, text))
                     renaming = null
                 }) { Text("Save") }
             },

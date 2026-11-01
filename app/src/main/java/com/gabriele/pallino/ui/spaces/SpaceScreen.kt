@@ -1,4 +1,4 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.spaces
 
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
@@ -57,36 +57,43 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.Person
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Space
-import com.gabriele.pallino.data.Spaces
-import com.gabriele.pallino.data.spaceFor
-import com.gabriele.pallino.data.spaceOf
 import com.gabriele.pallino.data.SpaceId
-import com.gabriele.pallino.logic.rankAll
+import com.gabriele.pallino.ui.*
+import com.gabriele.pallino.ui.common.EntryScope
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.launch
 import com.gabriele.pallino.logic.spaceGuide
 
 /** The index that opens [SpaceScreen] on a new space, not created until its Create button. */
-val NEW_SPACE = SpaceId("new")
 
 /**
  * One space's settings: name, colour, the prompt that tells the AI what matters here, its projects and its people.
  * Everything is saved as it is changed; the name when you finish editing it, and only if no other space has it.
  */
+@Composable
+fun SpaceRoute(factory: ViewModelProvider.Factory, spaceId: SpaceId, onBack: () -> Unit, onCreated: (SpaceId) -> Unit = {}) =
+    EntryScope("space:${spaceId.value}") {
+        val viewModel: SpaceViewModel = viewModel(factory = factory)
+        val state by viewModel.uiState.collectAsStateWithLifecycle()
+        if (!state.isLoading) SpaceScreen(state, viewModel, onBack, onCreated)
+    }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () -> Unit, onCreated: (SpaceId) -> Unit = {}) {
-    val index = spaceId
+fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Unit, onCreated: (SpaceId) -> Unit = {}) {
+    val index = state.space?.id ?: NEW_SPACE
     // a new space is a draft until Create: leaving the page without it makes nothing
-    val isNew = index == NEW_SPACE
-    var draft by remember(index) {
-        // the first colour no space uses yet
-        val used = Spaces.map { it.palette }.toSet()
-        mutableStateOf(Space("", Palettes.indices.firstOrNull { it !in used } ?: (Spaces.size % Palettes.size), id = NEW_SPACE))
-    }
-    val space = if (isNew) draft else spaceOf(index)
+    val isNew = state.isNew
+    val space = state.space
+    val scope = rememberCoroutineScope()
+    fun act(action: SpaceAction) = viewModel.onAction(action)
     if (space == null) {
         LaunchedEffect(Unit) { onBack() }
         return
@@ -102,64 +109,40 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
     var removing by remember { mutableStateOf<Project?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var deleted by remember { mutableStateOf(false) }
-    val projects = store.projectsIn(index)
-    val tasks = store.tasks.count { it.space == index && !it.done }
-    val notes = store.notes.count { it.space == index }
-    val nameTaken = store.spaceNameTaken(name, except = index)
+    val projects = state.projects
+    val tasks = state.openTasks
+    val notes = state.notes
+    val nameTaken = state.nameTaken(name)
 
     // The name is saved when editing ends (Done, leaving the field or the page), not letter by letter: on the way
     // to "Personal" the space would otherwise be left called "Persona". A name in use goes back to the saved one.
     fun saveName() {
-        if (isNew) return
-        val saved = spaceOf(index)?.name ?: return
-        if (deleted || name == saved) return
-        if (!store.updateSpace(index, spaceFor(index).copy(name = name)) && name.isNotBlank()) {
-            toaster.show("“${name.trim()}” is already a space")
-        }
-        name = spaceFor(index).name
+        if (isNew || deleted || name == space.name) return
+        val typed = name
+        scope.launch { name = viewModel.rename(typed) }
     }
-    DisposableEffect(index) { onDispose { saveName() } }
+    // leaving the page: saved all the same (the ViewModel finishes it after the page has gone)
+    val latestName by rememberUpdatedState(name)
+    DisposableEffect(index) { onDispose { if (!isNew && !deleted) viewModel.onAction(SpaceAction.Renamed(latestName)) } }
 
     fun create() {
-        val n = name.trim()
-        when {
-            n.isEmpty() -> toaster.show("Give the space a name first")
-            nameTaken -> toaster.show("“$n” is already a space")
-            else -> {
-                val i = store.addSpace(n, draft.palette)
-                if (prompt.isNotBlank()) store.updateSpace(i, spaceFor(i).copy(prompt = prompt))
-                toaster.show("$n created")
-                onCreated(i)
-            }
-        }
-    }
-
-    /** A change of colour or prompt: kept in the draft, or saved at once for a space that exists. */
-    fun change(s: Space) {
-        if (isNew) draft = s else store.updateSpace(index, s)
+        scope.launch { viewModel.create(name)?.let(onCreated) }
     }
 
     fun addPerson() {
         val n = newPerson.trim()
         if (n.isEmpty()) return
-        if (!store.addPerson(index, n)) {
-            toaster.show("“$n” is already here")
-            return
-        }
-        newPerson = ""
+        // a name already here stays in the field, and a message says so
+        scope.launch { if (viewModel.addPerson(n)) newPerson = "" }
     }
 
     // names are unique in a space ("Charity dinner" and "charity-dinner" are the same project)
-    val projectTaken = newProject.isNotBlank() && store.projectNameTaken(index, newProject)
+    val projectTaken = state.projectTaken(newProject)
     fun addProject() {
         val n = newProject.trim()
         if (n.isEmpty()) return
-        if (projectTaken) {
-            toaster.show("“$n” is already a project here")
-            return
-        }
-        store.addProject(index, n)
-        newProject = ""
+        if (!projectTaken) newProject = ""
+        act(SpaceAction.ProjectAdded(n))
     }
 
     val h = space.header
@@ -237,7 +220,7 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
                             .clip(CircleShape)
                             .background(p.main)
                             .border(if (on) 3.dp else 0.dp, if (on) p.container else Color.Transparent, CircleShape)
-                            .clickable(role = Role.RadioButton) { change(space.copy(palette = i)) }
+                            .clickable(role = Role.RadioButton) { act(SpaceAction.PaletteChanged(i)) }
                             .semantics { contentDescription = if (on) "Colour ${i + 1}, selected" else "Colour ${i + 1}" },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -256,7 +239,7 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
                 value = prompt,
                 onValueChange = {
                     prompt = it
-                    change(space.copy(prompt = it))
+                    act(SpaceAction.PromptChanged(it))
                 },
                 placeholder = { Text("e.g. The thesis comes first. Reading groups can wait.") },
                 minLines = 3,
@@ -277,7 +260,7 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
                     guide.focus.values.forEach { WordChip(it, "first", filled = true, color = space.main) }
                     guide.later.values.forEach { WordChip(it, "can wait", filled = false, color = space.ink) }
                 }
-                val top = rankAll(store.tasks.filter { it.space == index }, store.focusContext()).take(3)
+                val top = state.top
                 if (top.isNotEmpty()) {
                     Text("Top of Focus in ${space.name} now", color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
                     top.forEachIndexed { i, r ->
@@ -313,9 +296,10 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
             if (projects.isEmpty()) {
                 Text("Group tasks and notes of this space. A project has no subprojects.", color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
-            projects.forEach { p ->
-                val pt = store.tasks.count { it.projectId == p.id && !it.done }
-                val pn = store.notes.count { it.projectId == p.id }
+            projects.forEach { row ->
+                val p = row.project
+                val pt = row.openTasks
+                val pn = row.notes
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -378,7 +362,7 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
             }
             space.people.forEach { p ->
                 val person = p.name
-                val open = store.tasks.count { it.space == index && it.who == person && !it.done }
+                val open = state.openByPerson[person] ?: 0
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -399,12 +383,7 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
                         )
                     }
                     RoundIconButton(AppIcons.Trash, "Remove $person", {
-                        store.removePerson(index, person)?.let { r ->
-                            toaster.show(
-                                if (r.taskIds.isEmpty()) "$person removed" else "$person removed; their tasks are for nobody now",
-                                "Undo",
-                            ) { store.restorePerson(r) }
-                        }
+                        act(SpaceAction.PersonRemoved(person))
                     }, background = Color.Transparent, tint = Ink.Muted)
                 }
             }
@@ -438,7 +417,7 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
             }
 
             Spacer(Modifier.height(8.dp))
-            val canDelete = Spaces.size > 1
+            val canDelete = state.spaces.size > 1
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -456,7 +435,7 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
                     Text(
                         when {
                             !canDelete -> "You need at least one space"
-                            store.spaceIsEmpty(index) -> "It's empty: its projects go with it"
+                            state.isEmpty -> "It's empty: its projects go with it"
                             else -> "Move what's in it to another space, or delete it all"
                         },
                         color = Ink.Muted, fontSize = 13.sp,
@@ -468,7 +447,7 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
 
     renaming?.let { p ->
         var text by remember(p.id) { mutableStateOf(p.name) }
-        val taken = store.projectNameTaken(index, text, except = p.id)
+        val taken = state.projectTaken(text, except = p.id)
         AlertDialog(
             onDismissRequest = { renaming = null },
             title = { Text("Rename project") },
@@ -481,7 +460,7 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
             },
             confirmButton = {
                 TextButton(enabled = text.isNotBlank() && !taken, onClick = {
-                    store.renameProject(p.id, text)
+                    act(SpaceAction.ProjectRenamed(p.id, text))
                     renaming = null
                 }) { Text("Save") }
             },
@@ -509,7 +488,7 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
             },
             confirmButton = {
                 TextButton(onClick = {
-                    if (store.editPerson(index, p.name, name, role)) editingPerson = null else toaster.show("“${name.trim()}” is already here")
+                    scope.launch { if (viewModel.editPerson(p.name, name, role)) editingPerson = null }
                 }) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { editingPerson = null }) { Text("Cancel") } },
@@ -523,28 +502,21 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
             confirmButton = {
                 TextButton(onClick = {
                     removing = null
-                    toaster.deleted("Project deleted", store, store.deleteProject(p.id))
+                    act(SpaceAction.ProjectDeleted(p.id))
                 }) { Text("Delete", color = Ink.Danger) }
             },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
         )
     }
     if (confirmDelete) {
-        val empty = store.spaceIsEmpty(index)
-        val others = Spaces.map { it.id }.filter { it != index }
+        val empty = state.isEmpty
+        val others = state.spaces.filter { it.id != index }
         // where its tasks, notes and projects go; null deletes them with the space
-        var moveTo by remember(index) { mutableStateOf<SpaceId?>(others.firstOrNull()) }
+        var moveTo by remember(index) { mutableStateOf<SpaceId?>(others.firstOrNull()?.id) }
         fun delete(target: SpaceId?) {
             confirmDelete = false
-            val gone = space.name
-            if (store.deleteSpace(index, target)) {
-                deleted = true
-                toaster.deleted(
-                    if (target == null || empty) "$gone deleted" else "$gone deleted, everything moved to ${spaceFor(target).name}",
-                    store, store.trash.firstOrNull()?.id,
-                )
-                onBack()
-            }
+            deleted = true
+            scope.launch { if (viewModel.delete(target)) onBack() else deleted = false }
         }
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -556,8 +528,8 @@ fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () 
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("It has $tasks open tasks, $notes " + (if (notes == 1) "note" else "notes") + " and ${projects.size} " + (if (projects.size == 1) "project" else "projects") + ". Move them to:")
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            others.forEach { i ->
-                                val s = spaceFor(i)
+                            others.forEach { s ->
+                                val i = s.id
                                 val on = moveTo == i
                                 Row(
                                     Modifier

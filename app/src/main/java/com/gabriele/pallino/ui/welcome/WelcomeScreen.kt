@@ -1,4 +1,4 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.welcome
 
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
@@ -31,13 +31,24 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.AppStore
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.gabriele.pallino.ui.*
+import com.gabriele.pallino.ui.common.EntryScope
 
 /** First launch, or after "Erase data": the app asks who you are before anything else. */
 @Composable
-fun WelcomeScreen(store: AppStore, toaster: Toaster) {
+fun WelcomeRoute(factory: ViewModelProvider.Factory, toaster: Toaster) = EntryScope("welcome") {
+    val viewModel: WelcomeViewModel = viewModel(factory = factory)
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    if (!state.isLoading) WelcomeScreen(state, viewModel::onAction, toaster)
+}
+
+@Composable
+fun WelcomeScreen(state: WelcomeUiState, onAction: (WelcomeAction) -> Unit, toaster: Toaster) {
     val exporter = rememberExporter(toaster)
-    var first by remember { mutableStateOf(store.legacyName.orEmpty()) }
+    var first by remember { mutableStateOf(state.legacyName) }
     var last by remember { mutableStateOf("") }
     // the app's own colours: dark brown on beige, like the icon; in the dark theme the other way round
     val dark = Appearance.dark
@@ -78,9 +89,9 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         )
         // tasks of an old install, or a backup (or the demo) just restored: they stay
-        if (store.hasOwnData) {
+        if (state.hasOwnData) {
             Text(
-                "Your ${store.tasks.size} tasks and ${store.notes.size} notes are already here and stay as they are.",
+                "Your ${state.tasks} tasks and ${state.notes} notes are already here and stay as they are.",
                 color = ink, fontSize = 15.sp, lineHeight = 21.sp,
                 modifier = Modifier.fillMaxWidth().background(fill, RoundedCornerShape(16.dp)).padding(16.dp),
             )
@@ -88,7 +99,7 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
         Spacer(Modifier.height(8.dp))
         val ready = first.isNotBlank()
         Pill(
-            onClick = if (ready) ({ store.completeOnboarding(first, last) }) else null,
+            onClick = if (ready) ({ onAction(WelcomeAction.Started(first, last)) }) else null,
             background = if (ready) ink else ink.copy(alpha = 0.15f),
             height = 56.dp,
             modifier = Modifier.fillMaxWidth(),
@@ -99,9 +110,7 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
         }
         Pill(
             onClick = {
-                exporter.openFile { name, bytes ->
-                    importFile(store, toaster, name, bytes) { addBackup(store, toaster, it) }
-                }
+                exporter.openFile { name, bytes -> onAction(WelcomeAction.FileImported(name, bytes)) }
             },
             background = Color.Transparent,
             height = 52.dp,

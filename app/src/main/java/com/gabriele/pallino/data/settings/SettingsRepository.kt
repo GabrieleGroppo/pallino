@@ -91,4 +91,12 @@ interface SettingsRepository {
     suspend fun setMeetingTasks(on: Boolean)
 
     suspend fun setMeetingMinutes(on: Boolean)
+
+    fun observeSettings(): Flow<AppSettings>
+
+    /**
+     * Changes the preferences [change] changes; the rest stay as they are. Turning on the shared space navigation
+     * aligns every overview on Add's space; times of reminders and summaries set the alarms again.
+     */
+    suspend fun updateSettings(change: (AppSettings) -> AppSettings)
 }

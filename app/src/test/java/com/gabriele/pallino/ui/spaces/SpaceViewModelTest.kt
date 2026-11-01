@@ -1,0 +1,123 @@
+package com.gabriele.pallino.ui.spaces
+
+import androidx.lifecycle.ViewModelStore
+import com.gabriele.pallino.data.*
+import com.gabriele.pallino.ui.common.Messages
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.*
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SpaceViewModelTest {
+    private val models = ViewModelStore()
+    @Before fun setMain() { Dispatchers.setMain(StandardTestDispatcher()) }
+    @After fun cleanUp() { models.clear(); Dispatchers.resetMain() }
+
+    private class Repositories {
+        val tasks = FakeTaskRepository(listOf(
+            Task(tid(1), UNIVERSITY, "Read thesis", who = "Anna"), Task(tid(2), UNIVERSITY, "Print thesis", done = true),
+            Task(tid(3), PERSONAL, "Call Luca"),
+        ))
+        val notes = FakeNoteRepository(listOf(Note(NoteId("a"), UNIVERSITY, "Thesis", "", projectId = ProjectId("p"))))
+        val spaces = FakeSpaceRepository(listOf(
+            Space("University", palette = 0, people = listOf(Person("Anna")), id = UNIVERSITY), Space("Personal", palette = 1, id = PERSONAL),
+        ))
+        val projects = FakeProjectRepository(listOf(Project(ProjectId("p"), UNIVERSITY, "Thesis")))
+        val trash = FakeTrashRepository()
+    }
+
+    private lateinit var messages: Messages
+
+    private fun TestScope.model(r: Repositories, space: SpaceId): SpaceViewModel {
+        messages = Messages(backgroundScope)
+        val model = SpaceViewModel(space, r.tasks, r.notes, r.spaces, r.projects, r.trash, messages, backgroundScope)
+        models.put("space", model)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        runCurrent()
+        return model
+    }
+
+    @Test fun showsWhatTheSpaceHolds() = runTest {
+        val state = model(Repositories(), UNIVERSITY).uiState.value
+        assertEquals("University", state.space?.name)
+        assertEquals(1, state.openTasks)
+        assertEquals(1, state.notes)
+        assertFalse(state.isEmpty)
+        assertEquals(mapOf("Anna" to 1), state.openByPerson)
+        assertEquals(ProjectRow(Project(ProjectId("p"), UNIVERSITY, "Thesis"), openTasks = 0, notes = 1), state.projects.single())
+        assertEquals(listOf(tid(1)), state.top.map { it.task.id })
+        assertTrue(state.nameTaken("personal"))
+        assertTrue(state.projectTaken("thesis"))
+        assertFalse(state.projectTaken("thesis", except = ProjectId("p")))
+    }
+
+    @Test fun aNameInUseIsRefusedAndTheSavedOneComesBack() = runTest {
+        val r = Repositories()
+        val model = model(r, UNIVERSITY)
+        assertEquals("University", model.rename("Personal"))
+        assertEquals("“Personal” is already a space", messages.current.value?.text)
+        assertEquals("Studies", model.rename("Studies"))
+        runCurrent()
+        assertEquals("Studies", model.uiState.value.space?.name)
+    }
+
+    @Test fun colourPromptProjectsAndPeopleAreSaved() = runTest {
+        val r = Repositories()
+        val model = model(r, UNIVERSITY)
+        model.onAction(SpaceAction.PaletteChanged(4))
+        runCurrent()
+        model.onAction(SpaceAction.PromptChanged("Exams first"))
+        model.onAction(SpaceAction.ProjectAdded("Exams"))
+        runCurrent()
+        assertEquals(4, model.uiState.value.space?.palette)
+        assertEquals("Exams first", model.uiState.value.space?.prompt)
+        assertEquals(listOf("Thesis", "Exams"), model.uiState.value.projects.map { it.project.name })
+        model.onAction(SpaceAction.ProjectAdded("exams"))
+        runCurrent()
+        assertEquals("“exams” is already a project here", messages.current.value?.text)
+        assertFalse(model.addPerson("anna"))
+        assertTrue(model.addPerson("Marco"))
+        model.onAction(SpaceAction.PersonRemoved("Anna"))
+        runCurrent()
+        assertEquals(listOf("Marco"), model.uiState.value.space?.people?.map { it.name })
+        // its Undo puts Anna back where she was
+        messages.act(messages.current.value!!.id)
+        runCurrent()
+        assertEquals(listOf("Anna", "Marco"), model.uiState.value.space?.people?.map { it.name })
+    }
+
+    @Test fun aNewSpaceIsADraftUntilCreated() = runTest {
+        val r = Repositories()
+        val model = model(r, NEW_SPACE)
+        val draft = model.uiState.value.space!!
+        assertTrue(model.uiState.value.isNew)
+        assertEquals(2, draft.palette) // the first colour no space has
+        model.onAction(SpaceAction.PromptChanged("Clients first"))
+        runCurrent()
+        assertEquals(2, r.spaces.spaces.value.size)
+        assertNull(model.create(" "))
+        assertEquals("Give the space a name first", messages.current.value?.text)
+        assertNull(model.create("university"))
+        assertEquals("“university” is already a space", messages.current.value?.text)
+        val id = model.create("Work")!!
+        val work = r.spaces.spaces.value.single { it.id == id }
+        assertEquals(Space("Work", 2, "Clients first", id = id), work)
+        assertEquals("Work created", messages.current.value?.text)
+    }
+
+    @Test fun deletingMovesWhatIsInItAndCanBeUndone() = runTest {
+        val r = Repositories()
+        val model = model(r, UNIVERSITY)
+        assertTrue(model.delete(PERSONAL))
+        assertEquals(listOf(PERSONAL), r.spaces.spaces.value.map { it.id })
+        assertEquals("University deleted, everything moved to Personal", messages.current.value?.text)
+        messages.act(messages.current.value!!.id)
+        runCurrent()
+        assertEquals(listOf(1L), r.trash.restored)
+    }
+}
