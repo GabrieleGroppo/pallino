@@ -2,6 +2,154 @@
 
 Base: `dev-build-56` (`ffaf640`). La migrazione procede per schermata, mantenendo l'archivio esistente come unica fonte di verità.
 
+## Decisione aggiornata: schema locale libero, contratti applicativi stabili
+
+Il 1 novembre 2026 il proprietario ha autorizzato la prossima versione Room a rompere la compatibilità
+con il database SQLite precedente: non serve migrare in-place tutte le versioni del vecchio database.
+Room userà un file nuovo; al primo avvio la release importa una sola volta il vecchio `pallino.db` da una
+copia, verifica il trasferimento e conserva il file originale finché il proprietario non conferma (vedi
+"Passaggio a Room senza reinstallazione"). Così restano anche cestino, foto profilo e backup automatici.
+Una reinstallazione resta possibile solo dopo un export completo verificato, e l'importazione dei file
+`.pallino` e dei backup esistenti deve continuare a funzionare.
+La separazione fra fase MVVM e introduzione di Room resta utile per verificare ciascun cambiamento.
+
+Il contratto stabile è quello dei repository e dei formati di scambio. Lo schema SQL può essere
+riprogettato per migliorare integrità, prestazioni e supporto a future fonti cloud. I vecchi adapter di
+`AppStore` restano una soluzione di transizione fino alla sostituzione del backend.
+
+## Verifica del piano (1 novembre 2026)
+
+Il piano segue le linee guida Android (data layer, offline-first) e affronta i problemi reali del codice:
+space indicati per posizione e rinumerati da `AppStore.deleteSpace`, date relative riallineate da
+`AppStore.keepDates()` (bug B2), tabelle riscritte per intero a ogni salvataggio. Il controllo sul codice ha
+trovato questi punti, ora integrati nelle sezioni seguenti e nelle fasi:
+
+- Le interfacce di `data/Repositories.kt` non seguono ancora il contratto: `current()` sincrono, scritture
+  non `suspend`, space per indice, `delete(): Long?` con l'ID grezzo del cestino, `snapshotFlow` (Compose)
+  nel data layer. `SearchViewModel` legge `current()` per lo stato iniziale e in `SpaceSelected`.
+- `SearchRepository` aggrega più domini per una sola schermata: va considerato transitorio.
+- `data/Models.kt` contiene `Palette`, `Ink`, `Brand`, `Appearance` e i colori calcolati di `Space`; il globale
+  `Spaces` è letto da 23 file. `Task.day` e `Task.deadline` sono giorni da oggi (circa 60 usi in 13 file).
+- `suspend` sopra `AppStore` non sposta l'I/O, e un dispatcher di I/O creerebbe corse con le schermate legacy.
+- Senza libreria di navigazione ogni ViewModel vive quanto l'activity; la factory manuale non fornisce
+  `SavedStateHandle`.
+- Allarmi, receiver, backup automatico e `MainActivity.onResume` leggono `AppStore` in modo sincrono;
+  ID delle notifiche e request code dei `PendingIntent` derivano dall'ID intero delle task.
+- Le bozze non sono persistite (`CaptureState` vive in memoria); il backup JSON esclude cestino e foto profilo.
+- `android:allowBackup="true"` è attivo senza regole; KSP e plugin Room non sono ancora nella build.
+- `docs/BACKLOG.md` chiedeva ancora compatibilità SQLite e Tasks come prima schermata: ora rimanda qui.
+
+## Contratti dei repository
+
+- ViewModel e use case dipendono da interfacce per dominio, con dipendenze fornite dal contenitore
+  dell'app. UI e logica applicativa non accedono direttamente al database o ai client remoti.
+- I contratti espongono modelli applicativi immutabili e ID stabili, indipendenti da Room, Compose e
+  protocolli di rete. Entity, DAO, DTO remoti, query SQL ed eccezioni del backend restano nelle implementazioni.
+- Gli ID nei contratti sono tipi opachi per dominio (per esempio value class `TaskId`, `SpaceId` su `String`),
+  mai posizioni in una lista. Fino a Room l'adapter codifica gli ID interi e gli indici attuali; con Room
+  diventano UUID senza cambiare le firme usate dai ViewModel già migrati.
+- Le letture osservabili usano `Flow`; letture puntuali e scritture persistenti usano funzioni `suspend`
+  sicure da chiamare dal thread principale. L'implementazione sceglie i dispatcher e serializza le modifiche
+  dove necessario. Il solo modificatore `suspend` non sposta l'I/O su un altro thread. Le nuove interfacce
+  non offrono letture sincrone come `current()`: lo stato iniziale di una schermata è "in caricamento".
+- Nella fase transitoria gli adapter mutano `AppStore` sul thread principale, perché le schermate non migrate
+  modificano le stesse liste: niente `withContext(Dispatchers.IO)` attorno ad `AppStore`. Le scritture restano
+  piccole e sincrone come oggi; la main-safety reale arriva con l'implementazione Room.
+- I metodi rappresentano operazioni applicative, per esempio completare una task o usare un template.
+  Definire esiti ed errori significativi, ordine degli aggiornamenti e comportamento alla cancellazione.
+  Non basare i contratti sulla riscrittura di intere tabelle o sulla disponibilità sincrona di tutti i dati.
+- Le operazioni fra domini hanno confini espliciti: eliminazione/spostamento di uno space, ripristino e
+  importazione devono mantenere coerenti tutte le relazioni. Un unico snapshot di lettura non sostituisce
+  una transazione di scrittura. La transazione è implementata nel data layer, senza esporre Room alla UI.
+- Un repository che aggrega più domini per una schermata (oggi `SearchRepository`) è ammesso solo finché la
+  rinumerazione degli space obbliga a leggere tutto in un unico snapshot; con ID stabili diventa uno use case
+  in `logic/<dominio>` che combina i flussi dei domini.
+- Query e filtri, scope dei ViewModel, recupero della navigazione e conservazione delle bozze sono
+  definiti per schermata. Usare stato salvato per gli elementi minimi e persistenza locale per le bozze
+  che devono sopravvivere alla chiusura; evitare ViewModel globali per tutti gli editor.
+- Le factory usano `viewModelFactory { initializer { … } }`, così ogni ViewModel può ricevere
+  `SavedStateHandle`. Prima di migrare editor per singolo elemento va scelto lo scope per voce: raccomandato
+  Navigation 3 con ViewModel per voce, se l'aggiornamento di Compose e lifecycle lo consente; altrimenti
+  ViewModel con chiave e pulizia esplicita all'uscita.
+- I modelli non contengono colori, etichette o stato Compose: `Palette`, `Ink`, `Brand`, `Appearance` e i
+  colori calcolati di `Space` vanno in `ui/theme`. Il nuovo codice non legge i globali `Spaces` e `Appearance`.
+  Il tempo arriva da un `java.time.Clock` fornito dal contenitore, così "oggi" è una proiezione testabile.
+- Anche receiver, allarmi e backup automatici usano i repository: nei `BroadcastReceiver` il lavoro
+  asincrono usa `goAsync()` con uno scope applicativo del contenitore (o WorkManager), entro i limiti di Android.
+- Organizzare i package per layer e poi dominio: `ui/notes`, `logic/notes`, `data/notes`, ecc.
+  I temi e le palette appartengono alla UI; le interfacce applicative restano separate dalle implementazioni locali.
+- Un test di architettura controlla gli import fra package (UI e logica non importano implementazioni, Room
+  o `android.database`; data e logica non importano Compose), con un elenco di file legacy ammessi che si
+  riduce a ogni fase.
+
+## Nuovo schema Room e futura sincronizzazione
+
+- Usare ID stabili generabili localmente, per esempio UUID, anche per space e task. L'ordine di
+  visualizzazione è un campo separato: riordinare uno space non deve cambiarne l'identità o i collegamenti.
+  Gli importatori rimappano gli ID legacy preservando le relazioni, inclusi parent, note, progetti e preferenze.
+- Il database Room usa un nuovo nome di file (non `pallino.db`) e parte dalla versione 1, con schema esportato
+  e versionato nel repository. Mai `fallbackToDestructiveMigration*`: ogni evoluzione successiva ha una
+  migrazione esplicita testata.
+- Definire regole esplicite per il backup Android (`allowBackup`): quali file vengono copiati e cosa succede se
+  un ripristino riporta il vecchio `pallino.db`. Provare il ripristino.
+- Aggiungere KSP e il plugin Room in versioni compatibili con il Kotlin integrato di AGP 9, insieme a `room-testing`.
+- Scegliere tabelle, chiavi esterne, indici e transazioni in base alle operazioni effettive. Per dati
+  ricercabili o collegati (tag, persone, promemoria) valutare relazioni e tabelle di associazione;
+  usare converter per valori composti trattati come un insieme. Testo Markdown e strutture opache
+  possono restare testo/valori serializzati quando non serve interrogarne i componenti.
+- Definire esplicitamente le politiche di cancellazione e conservazione del cestino; le cascade SQL
+  devono rispettare le regole dell'app, comprese le task che restano dopo la rimozione di una nota.
+- Conservare date assolute e la semantica di orari e ricorrenze; il calcolo di "oggi" appartiene alle
+  proiezioni applicative. Evitare aggiornamenti massivi dei dati soltanto perché cambia giorno.
+- Con gli UUID delle task, ID delle notifiche e request code dei `PendingIntent` (oggi `id * 4 + azione`
+  sull'ID intero) richiedono un intero stabile per task; gli extra delle intent diventano stringhe e quelli
+  interi rimasti da prima vanno tollerati.
+- Per il futuro cloud, adottare un comportamento offline-first: il repository espone la vista locale
+  persistente; la sincronizzazione aggiorna quella vista e trasferisce le modifiche alle fonti remote.
+  Il successo di una scrittura locale non deve significare implicitamente che sia già sincronizzata.
+- Aggiungere il cloud richiederà implementazioni di sorgenti remote e sincronizzazione (retry,
+  idempotenza, conflitti, revisioni e cancellazioni). Questi dettagli restano dietro i repository.
+  Autenticazione, condivisione o interazioni sui conflitti potranno richiedere nuove funzionalità UI;
+  cambiare la fonte di dati non deve imporre una riscrittura dei flussi esistenti.
+- Non implementare ora un motore di sincronizzazione ipotetico. Stabilizzare identità, semantica delle
+  operazioni e contratti; scegliere i dettagli della sincronizzazione quando si definirà il servizio cloud.
+
+## Conservazione delle informazioni e formati di scambio
+
+Il file `.pallino` attuale è un formato per note: titolo, tipo, progetto, tag, testo e titoli delle task
+collegate. Non include spazio originale, pin/archivio della nota o tutti i dettagli delle task, come date,
+ricorrenze e promemoria. Anche lo zip di `.pallino` conserva soltanto ciò che ogni file contiene.
+L'import di questi file deve continuare a interpretare correttamente tutte le informazioni presenti.
+
+Il backup JSON contiene task complete, note, space, persone, progetti, luoghi e impostazioni, ma oggi
+esclude cestino e foto profilo. Le bozze non sono persistite (`CaptureState` vive solo in memoria), quindi
+non c'è nulla da trasferire; la loro persistenza è una funzione nuova da decidere in fase 1. I backup
+automatici interni stanno nei file privati dell'app: sopravvivono a un aggiornamento, non a una reinstallazione.
+
+- Separare parser/serializer dei formati dal database: file -> modello di trasferimento -> repository.
+- Mantenere lettori per `.pallino`, Markdown, zip e backup JSON precedenti. Eventuali nuovi formati
+  devono essere versionati; le informazioni assenti in un vecchio file non sono ricostruibili dal parser.
+- Definire e testare distintamente importazione che aggiunge/unisce dati e ripristino completo,
+  incluso il trattamento delle impostazioni e delle collisioni tra identità.
+- Prima di azzerare il vecchio archivio, verificare il trasferimento su un database nuovo: campi,
+  cardinalità, relazioni, ordine e date; ricreare correttamente promemoria e destinazioni delle notifiche.
+  La libertà di cambiare schema non autorizza cancellazioni automatiche senza una copia recuperabile verificata.
+- Dopo il nuovo schema di partenza, gestire e testare le evoluzioni Room successive con migrazioni esplicite.
+
+### Passaggio a Room senza reinstallazione
+
+- Al primo avvio, se il database Room è vuoto ed esiste `pallino.db`, l'importer copia il file e apre la
+  copia con `SqlitePersistence` (gli eventuali upgrade toccano solo la copia); l'originale non viene modificato.
+- I dati letti passano dallo stesso modello di trasferimento dei backup: ID interi delle task e indici degli
+  space diventano UUID, preservando parent, note, progetti, persone, cestino e preferenze che indicano uno
+  space (`space`, `tasksSpace`, `notesSpace`, `spaceOpening`).
+- L'import avviene in una sola transazione, seguito da una verifica di conteggi, relazioni, ordine e date
+  rispetto alla sorgente; poi si registra il completamento e si ricreano allarmi e notifiche.
+- Se qualcosa fallisce, il database Room resta vuoto e si riprova al prossimo avvio. Dopo il successo il
+  vecchio file viene rinominato e conservato; si elimina solo su conferma del proprietario.
+- Il backup JSON va comunque esteso (cestino, foto profilo) e versionato: è la rete di sicurezza e serve
+  per passare i dati ad altri dispositivi.
+
 ## Fondamenta e Search
 
 - Modelli e `AppStore` sono in file separati.
@@ -14,7 +162,7 @@ Base: `dev-build-56` (`ffaf640`). La migrazione procede per schermata, mantenend
 - `SearchRoute` raccoglie lo stato con `collectAsStateWithLifecycle`; `SearchScreen` riceve stato e callback.
   La factory esplicita usa i repository dell'app e il ViewModel dura quanto l'activity, preservando la ricerca
   quando si apre un risultato e si torna indietro.
-- SQLite, versione del database e formato dei backup restano quelli esistenti.
+- In questa prima fase SQLite, versione del database e formato dei backup sono rimasti quelli esistenti.
 
 Verifica del 1 novembre 2026: `testDebugUnitTest` (247 test, zero errori), `lintDebug` (zero errori) e
 `assembleDebug` riusciti. Prova su Pixel 10, AVD `Pixel_10`, `emulator-5554`, Android 17, build debug
@@ -25,13 +173,30 @@ create o modificate note o task. Ricerche di prova rimaste nella cronologia: `Su
 
 ## Fasi successive
 
-1. Notes, archivio, template e dettagli delle note (incluse le bozze).
-2. Tasks, dettagli, filtri e ricorrenze.
-3. Add e Focus.
-4. Profilo, space e impostazioni.
-5. Backup, notifiche, promemoria, navigazione tra space e operazioni trasversali sui repository.
-6. Rimozione degli accessi diretti delle schermate ad `AppStore` e riduzione degli stati globali.
-7. Room sul database esistente, in una fase separata, con test delle migrazioni e dei backup e senza
-   fallback che cancellino il database.
+1. Consolidare i contratti: interfacce con `Flow` e `suspend` senza `current()`, ID opachi per dominio,
+   esiti/errori e confini transazionali; modelli senza Compose (tema e palette in `ui/theme`) e date assolute
+   con `Clock`; factory con `SavedStateHandle` e scelta dello scope per voce; decisione sulle bozze; test di
+   architettura sugli import. Riallineare Search a questi contratti.
+2. Notes, archivio, template e dettagli delle note, organizzati per dominio nei rispettivi layer.
+3. Tasks, dettagli, filtri e ricorrenze.
+4. Add e Focus.
+5. Profilo, space e impostazioni.
+6. Backup, notifiche, promemoria, navigazione tra space e operazioni trasversali sui repository: receiver e
+   allarmi sui repository, osservazione dei dati al posto di `onRemindersChanged`, ID delle notifiche
+   indipendenti dall'ID intero delle task.
+7. Rimozione degli accessi diretti delle schermate ad `AppStore` e degli stati globali dei dati applicativi.
+8. Trasferimento completo: backup JSON esteso (cestino, foto profilo) e versionato, importer del vecchio
+   `pallino.db` con test su fixture, verifica dell'importazione dei formati precedenti.
+9. Implementazione Room con schema nuovo in un file nuovo e sostituzione degli adapter dietro le interfacce
+   repository, in una fase separata, con l'importer al primo avvio. L'aggiornamento in-place del vecchio
+   SQLite non è un requisito.
 
-Ogni fase richiede suite automatica e prova del flusso sul Pixel 10 prima dell'integrazione in `dev`.
+Ogni fase di codice richiede suite automatica e prova del flusso sul Pixel 10 prima dell'integrazione in `dev`.
+Aggiungere test di contratto dei repository riutilizzabili per le diverse implementazioni e test di
+ricreazione/ripristino, errori di salvataggio e atomicità. La fase Room verifica integrità dello schema,
+DAO, importer del vecchio database e importazione su installazione pulita, invece della matrice delle
+versioni SQLite legacy.
+
+Riferimenti: [data layer](https://developer.android.com/topic/architecture/data-layer),
+[offline-first](https://developer.android.com/topic/architecture/data-layer/offline-first),
+[relazioni Room](https://developer.android.com/training/data-storage/room/relationships).

@@ -10,8 +10,10 @@ Things agreed on but not built yet. Newest requests first.
   `ViewModel` per screen exposing an immutable `UiState` via `StateFlow`, collected with
   `collectAsStateWithLifecycle`, and explicit user actions/events. Keep Composables focused on rendering and
   state hoisting, replacing direct store writes and global mutable state (`Spaces`, `Appearance`). Migrate
-  incrementally (Tasks and TaskEditor first, then Capture, Focus, Notes and Profile), preserving SQLite and
-  backup compatibility and covering ViewModels/domain behaviour with tests. (Requested 2026-10-31.)
+  incrementally, covering ViewModels/domain behaviour with tests. Search is done; the phases, their order
+  (contracts first, then Notes, Tasks, Add and Focus, Profile) and the decisions are in `docs/MVVM.md`: the
+  Room release uses a new schema and imports the legacy database once, while `.pallino` files and older
+  backups stay importable. (Requested 2026-10-31; plan updated 2026-11-01.)
 
 - **Completed tasks that don't pile up.** Hidden by default in Tasks is not enough: in a year there can be a
   thousand of them. Ideas to choose from: archive them (an archive for tasks, like the one for notes, by hand or
@@ -50,10 +52,11 @@ Things agreed on but not built yet. Newest requests first.
 ## Data and sync
 
 - A note archive, so merging notes can be undone.
-- UUIDs for tasks too, as notes already have.
+- UUIDs for tasks too, as notes already have (part of the Room phase in `docs/MVVM.md`).
 - Sync foundations: `updatedAt`/`deletedAt` per row, an outbox of changes, and per-row writes instead of
-  rewriting whole tables.
-- Space ids and members (spaces are still referred to by position), for sync and shared spaces.
+  rewriting whole tables (per-row writes come with the Room phase; the sync details wait for the cloud service).
+- Space ids and members (spaces are still referred to by position), for sync and shared spaces (space ids
+  are part of the Room phase).
 - Reordering spaces and projects; archiving a space instead of deleting it.
 - Meeting jobs saved to the database, since they are lost if the app is killed.
 

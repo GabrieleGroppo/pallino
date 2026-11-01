@@ -11,3 +11,16 @@
   and inspect screenshots and crashes. Automated unit/Compose tests supplement this device check.
   Report which device/build was tested and any test data left behind; if device testing is blocked,
   explain what prevented it rather than claiming it passed.
+
+# Architecture and data compatibility
+
+- The next Room release may intentionally break compatibility with the legacy SQLite database: no in-place
+  migration. It uses a new database file and imports the legacy `pallino.db` once, from a copy, verifying the
+  transfer; the legacy file is kept until the user confirms. Never use a destructive fallback or delete user
+  data without a verified recoverable copy. Existing `.pallino` files and older backups must remain importable.
+  See `docs/MVVM.md` for the importer and the distinction between note files and complete data transfer.
+- Keep persistence behind domain-specific repository interfaces. ViewModels and application logic use
+  plain application models, observable flows and main-safe operations; Room entities, DAOs and remote
+  API types stay inside data implementations. Adding cloud data sources must preserve existing feature
+  contracts wherever their behavior is unchanged.
+- Organize migrated code by layer, then domain (for example `ui/notes`, `logic/notes`, `data/notes`).
