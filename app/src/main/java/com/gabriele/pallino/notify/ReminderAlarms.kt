@@ -9,7 +9,10 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.content.edit
 import com.gabriele.pallino.PallinoApp
-import com.gabriele.pallino.data.AppStore
+import com.gabriele.pallino.AppContainer
+import com.gabriele.pallino.logic.Alarm
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import com.gabriele.pallino.logic.AlarmKind
 import com.gabriele.pallino.logic.alarms
 import com.gabriele.pallino.logic.eveningSummary
@@ -36,7 +39,13 @@ object ReminderAlarms {
     /** Reminders missed while the phone was off still show when it comes back, if they're this recent. */
     private val KEPT_WHEN_MISSED: Duration = Duration.ofHours(24)
 
-    fun store(context: Context): AppStore = (context.applicationContext as PallinoApp).store
+    private fun container(context: Context): AppContainer = (context.applicationContext as PallinoApp).container
+
+    /** Every alarm still to come from the tasks and the preferences as they are now. */
+    private suspend fun alarmsNow(c: AppContainer): List<Alarm> {
+        val s = c.settings.observeSettings().first()
+        return alarms(c.tasks.observeTasks().first(), c.today.observeToday().first(), s.reminderLead, s.summaryAt, s.eveningAt)
+    }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -74,10 +83,9 @@ object ReminderAlarms {
         )
 
     /** Sets the alarm for the next reminder still to show, or clears it when there is none. */
-    fun reschedule(context: Context, now: LocalDateTime = LocalDateTime.now()) {
-        val store = store(context)
+    suspend fun reschedule(context: Context, now: LocalDateTime = LocalDateTime.now()) {
         val after = checkedUntil(context, now)
-        val next = alarms(store.tasks, store.today, store.reminderLead, store.summaryAt, store.eveningAt).firstOrNull { it.at.isAfter(after) }
+        val next = alarmsNow(container(context)).firstOrNull { it.at.isAfter(after) }
         val am = context.getSystemService(AlarmManager::class.java)
         if (next == null) {
             am.cancel(pending(context, 0))
@@ -99,30 +107,44 @@ object ReminderAlarms {
     }
 
     /** Shows the reminders due since the last check (not older than a day), then sets the next alarm. */
-    fun fireDue(context: Context, now: LocalDateTime = LocalDateTime.now()) {
-        val store = store(context)
-        store.refreshToday(now.toLocalDate())
+    suspend fun fireDue(context: Context, now: LocalDateTime = LocalDateTime.now()) {
+        val c = container(context)
+        c.today.refresh(now.toLocalDate())
+        val tasks = c.tasks.observeTasks().first()
+        val spaces = c.spaces.observeSpaces().first()
+        val today = c.today.observeToday().first()
         val after = checkedUntil(context, now)
         val oldest = now.minus(KEPT_WHEN_MISSED)
-        alarms(store.tasks, store.today, store.reminderLead, store.summaryAt, store.eveningAt)
+        alarmsNow(c)
             .filter { it.at.isAfter(after) && !it.at.isAfter(now) && !it.at.isBefore(oldest) }
             .groupBy { it.kind to it.taskId }
             .forEach { (key, due) ->
                 when (key.first) {
-                    AlarmKind.Morning -> Notifier.showSummary(context, morningSummary(store.tasks, store.today), evening = false)
-                    AlarmKind.Evening -> Notifier.showSummary(context, eveningSummary(store.tasks, store.today), evening = true)
-                    AlarmKind.Reminder -> store.task(key.second)?.let { Notifier.showReminder(context, it, due.last().at) }
+                    AlarmKind.Morning -> Notifier.showSummary(context, morningSummary(tasks, today), evening = false)
+                    AlarmKind.Evening -> Notifier.showSummary(context, eveningSummary(tasks, today), evening = true)
+                    AlarmKind.Reminder -> tasks.firstOrNull { it.id == key.second }?.let { t ->
+                        Notifier.showReminder(context, t, spaces.firstOrNull { it.id == t.space }, due.last().at)
+                    }
                 }
             }
         prefs(context).edit { putLong(CHECKED, now.millis()) }
-        store.dropPastReminders(now)
+        c.tasks.dropPastReminders(now)
         reschedule(context, now)
+    }
+
+    /** Runs [block] in the app's scope, keeping [receiver] alive until it ends (receivers must not block). */
+    internal fun inBackground(receiver: BroadcastReceiver, context: Context, block: suspend () -> Unit) {
+        // null when called directly, as tests do
+        val result: BroadcastReceiver.PendingResult? = receiver.goAsync()
+        container(context).appScope.launch {
+            try { block() } finally { result?.finish() }
+        }
     }
 }
 
 /** The system alarm going off: show what is due. */
 class AlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = ReminderAlarms.fireDue(context)
+    override fun onReceive(context: Context, intent: Intent) = ReminderAlarms.inBackground(this, context) { ReminderAlarms.fireDue(context) }
 }
 
 /**
@@ -132,7 +154,7 @@ class AlarmReceiver : BroadcastReceiver() {
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // it is exported for the system's broadcasts: anything else is ignored
-        if (intent.action in ACTIONS) ReminderAlarms.fireDue(context)
+        if (intent.action in ACTIONS) ReminderAlarms.inBackground(this, context) { ReminderAlarms.fireDue(context) }
     }
 
     private companion object {
@@ -153,14 +175,16 @@ class ReminderActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // a notification from before task ids were text has a number: there is nothing to do with it
         val id = Notifier.taskIn(intent) ?: return
-        val store = ReminderAlarms.store(context)
-        store.refreshToday()
-        when (intent.action) {
-            DONE -> store.setDone(id)
-            LATER -> store.remindAgain(id, LocalDateTime.now().plusHours(1).withSecond(0).withNano(0))
-            TOMORROW -> store.moveToTomorrow(id)
+        val action = intent.action
+        ReminderAlarms.inBackground(this, context) {
+            val tasks = (context.applicationContext as PallinoApp).container.let { c -> c.today.refresh(); c.tasks }
+            when (action) {
+                DONE -> tasks.complete(id)
+                LATER -> tasks.remindAgain(id, LocalDateTime.now().plusHours(1).withSecond(0).withNano(0))
+                TOMORROW -> tasks.moveToTomorrow(id)
+            }
+            Notifier.cancel(context, id)
         }
-        Notifier.cancel(context, id)
     }
 
     companion object {

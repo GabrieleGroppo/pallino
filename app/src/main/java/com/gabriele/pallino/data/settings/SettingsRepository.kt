@@ -2,6 +2,7 @@ package com.gabriele.pallino.data.settings
 
 import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.logic.NoteFilters
 import com.gabriele.pallino.logic.TaskFilters
@@ -93,6 +94,15 @@ interface SettingsRepository {
     suspend fun setMeetingMinutes(on: Boolean)
 
     fun observeSettings(): Flow<AppSettings>
+
+    /**
+     * The app is opened: Add (and, with the shared navigation, every overview) goes to the space a notification's
+     * [task] is in, or to the one the space schedules pick now. Returns that space, or null when none applies.
+     */
+    suspend fun applyOpeningSpace(task: TaskId? = null): SpaceId?
+
+    /** Going to Add with the shared navigation on All spaces: the overviews take Add's space, as Add has one. */
+    suspend fun alignOverviewsOnAdd()
 
     /**
      * Changes the preferences [change] changes; the rest stay as they are. Turning on the shared space navigation

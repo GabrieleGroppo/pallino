@@ -1,6 +1,5 @@
 package com.gabriele.pallino.data
 
-import com.gabriele.pallino.ui.theme.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,9 +61,6 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     fun refreshToday(now: LocalDate = LocalDate.now(clock)) {
         if (now != todayState) todayState = now
     }
-
-    /** Called after tasks or reminder settings change, so the next alarm can be set (the app wires it up). */
-    var onRemindersChanged: () -> Unit = {}
 
     private var spaceState by mutableStateOf(Spaces.first().id)
     private var keyboardBarState by mutableStateOf(true)
@@ -238,11 +234,13 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
             persistence?.setSetting("meetingMinutes", v.toString())
         }
 
-    /** Neutral headers instead of space colours ([Appearance.lowColour]). */
+    private var lowColourState by mutableStateOf(false)
+
+    /** Neutral headers instead of space colours; the UI applies it. */
     var lowColour: Boolean
-        get() = Appearance.lowColour
+        get() = lowColourState
         set(v) {
-            Appearance.lowColour = v
+            lowColourState = v
             persistence?.setSetting("lowColour", v.toString())
         }
 
@@ -255,7 +253,6 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         set(v) {
             reminderLeadState = v
             persistence?.setSetting("reminderLead", v?.toString() ?: "off")
-            onRemindersChanged()
         }
 
     /** When the morning summary comes (today's tasks, the overdue ones, the deadlines), or null: off, the default. */
@@ -264,7 +261,6 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         set(v) {
             summaryAtState = v
             persistence?.setSetting("summary", v?.toString() ?: "off")
-            onRemindersChanged()
         }
 
     /** When the evening summary comes (what's left today, tomorrow's tasks and deadlines), or null: off, the default. */
@@ -273,7 +269,6 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         set(v) {
             eveningAtState = v
             persistence?.setSetting("evening", v?.toString() ?: "off")
-            onRemindersChanged()
         }
 
     /** A backup a day on the phone, the last 7 ([AutoBackup]): on by default. */
@@ -353,11 +348,13 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     private fun choice(v: String?) = if (v == null) "*" else "=$v"
     private fun choiceOf(s: String?) = s?.takeIf { it.startsWith("=") }?.substring(1)
 
-    /** Light, dark or as the phone (the default). [Appearance] holds it, so every screen follows. */
+    private var themeState by mutableStateOf(ThemeMode.System)
+
+    /** Light, dark or as the phone (the default); the UI applies it. */
     var theme: ThemeMode
-        get() = Appearance.theme
+        get() = themeState
         set(v) {
-            Appearance.theme = v
+            themeState = v
             persistence?.setSetting("theme", v.name.lowercase())
         }
 
@@ -479,8 +476,8 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         cloudState = get("cloud") == "true"
         meetingTasksState = get("meetingTasks") != "false"
         meetingMinutesState = get("meetingMinutes") != "false"
-        Appearance.theme = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
-        Appearance.lowColour = get("lowColour") == "true"
+        themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
+        lowColourState = get("lowColour") == "true"
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
@@ -550,8 +547,8 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         put("cloud", cloudState.toString())
         put("meetingTasks", meetingTasksState.toString())
         put("meetingMinutes", meetingMinutesState.toString())
-        put("theme", Appearance.theme.name.lowercase())
-        put("lowColour", Appearance.lowColour.toString())
+        put("theme", themeState.name.lowercase())
+        put("lowColour", lowColourState.toString())
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")
         put("evening", eveningAtState?.toString() ?: "off")
@@ -715,7 +712,6 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
 
     private fun saveTasks() {
         persistence?.saveTasks(tasks.toList())
-        onRemindersChanged()
     }
 
     private fun saveNotes() = persistence?.saveNotes(notes.toList())

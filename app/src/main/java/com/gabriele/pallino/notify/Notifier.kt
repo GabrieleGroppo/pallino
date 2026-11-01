@@ -19,7 +19,7 @@ import com.gabriele.pallino.R
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.notificationKey
-import com.gabriele.pallino.data.spaceOf
+import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.logic.whenLabel
 import java.time.LocalDate
 import com.gabriele.pallino.logic.Summary
@@ -57,9 +57,8 @@ object Notifier {
             (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
     @SuppressLint("MissingPermission") // checked by canNotify
-    fun showReminder(context: Context, t: Task, at: LocalDateTime) {
+    fun showReminder(context: Context, t: Task, space: Space?, at: LocalDateTime) {
         if (!canNotify(context)) return
-        val space = spaceOf(t.space)
         val n = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(t.title)

@@ -35,7 +35,7 @@ enum class DayFilter(val label: String) {
 
 /**
  * The filters of Tasks, beyond the space and the note it can be showing: each one is "any" by default, but completed
- * tasks are hidden until they are asked for. They are kept as they were left ([com.gabriele.pallino.data.AppStore.taskFilters]).
+ * tasks are hidden until they are asked for. They are kept as they were left (in the preferences).
  * A subtask is shown or not on its own, like any task.
  */
 data class TaskFilters(

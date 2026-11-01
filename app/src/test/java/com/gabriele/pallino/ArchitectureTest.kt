@@ -16,15 +16,13 @@ class ArchitectureTest {
     private fun File.path() = relativeTo(root).path
     private fun File.imports() = readLines().filter { it.startsWith("import ") }
 
-    /** Screens still built on AppStore and the shared globals; they leave this list as they move to ViewModels. */
-    private val legacyScreens = setOf(
-        "ui/App.kt", "ui/NoteShortcuts.kt", "ui/NoteViews.kt", "ui/SpaceNavigation.kt", "ui/TaskEditor.kt",
-    )
+    /** Screens still built on AppStore and the shared globals: none left. */
+    private val legacyScreens = emptySet<String>()
 
     @Test
     fun theUiNeverReachesTheDatabaseOrTheStore() {
-        val forbidden = Regex("^import (com\\.gabriele\\.pallino\\.data\\.(AppStore|Spaces|local\\.|legacy\\.)|com\\.gabriele\\.pallino\\.data\\.\\w+\\.store\\.|androidx\\.room|android\\.database)")
-        val offenders = sources("ui").filter { it.path() !in legacyScreens }
+        val forbidden = Regex("^import (com\\.gabriele\\.pallino\\.data\\.(AppStore|Spaces|spaceOf|spaceFor|spaceIndex|local\\.|legacy\\.)|com\\.gabriele\\.pallino\\.data\\.\\w+\\.store\\.|androidx\\.room|android\\.database)")
+        val offenders = (sources("ui") + sources("logic") + sources("notify")).filter { it.path() !in legacyScreens }
             .filter { f -> f.imports().any(forbidden::containsMatchIn) || f.readText().contains("AppStore") }
         assertTrue("UI files reaching the store or the database: ${offenders.map { it.path() }}", offenders.isEmpty())
     }

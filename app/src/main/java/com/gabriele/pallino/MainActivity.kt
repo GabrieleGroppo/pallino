@@ -10,7 +10,12 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.lifecycleScope
 import com.gabriele.pallino.data.AutoBackup
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
 import com.gabriele.pallino.ui.Open
@@ -51,12 +56,17 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         pendingOpening?.let { toOpen.value = it; pendingOpening = null }
-        // back after midnight: "Today" is the new day; and the next reminder is set (after an update, say)
-        val store = (application as PallinoApp).store
-        store.refreshToday()
-        ReminderAlarms.reschedule(this)
-        // the day's automatic backup, written off the main thread
-        AutoBackup.due(this, store)?.let { p -> Thread { runCatching { AutoBackup.write(applicationContext, p) } }.start() }
+        val c = (application as PallinoApp).container
+        lifecycleScope.launch {
+            // back after midnight: "Today" is the new day; and the next reminder is set (after an update, say)
+            c.today.refresh()
+            ReminderAlarms.reschedule(this@MainActivity)
+            // the day's automatic backup, written off the main thread
+            val hasOwnData = c.tasks.observeTasks().first().isNotEmpty() || c.notes.observeNotes().first().isNotEmpty()
+            AutoBackup.due(this@MainActivity, c.settings.observeSettings().first(), hasOwnData) { c.transfer.exportBackup() }?.let { p ->
+                withContext(Dispatchers.IO) { runCatching { AutoBackup.write(applicationContext, p) } }
+            }
+        }
     }
 
     private fun openIn(intent: Intent?): Open? = when {

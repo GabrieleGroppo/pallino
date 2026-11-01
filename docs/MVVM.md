@@ -227,6 +227,27 @@ Focus (Tomorrow e Undo), Profilo (conteggi, tema scuro e ritorno a System), nuov
 già usato rifiutato, eliminazione, ripristino dal cestino e nuova eliminazione. Nel cestino restano lo space di prova
 e la task di prova.
 
+## Avanzamento delle fasi 6–7 (1 novembre 2026)
+
+- Radice dell'app (`AppViewModel`): chi è l'utente, tema e colori ridotti, apertura dall'app o da una notifica
+  (`SettingsRepository.applyOpeningSpace`), allineamento degli space andando su Add, template nuovi e usati, riunioni
+  simulate. `Appearance` resta in `ui/theme` come stato del tema per la UI ed è impostato solo dalla radice:
+  `AppStore` non conosce più il tema dell'interfaccia.
+- Promemoria: `ReminderAlarms` legge task, preferenze e giorno dai repository; i receiver (`AlarmReceiver`,
+  `RescheduleReceiver`, `ReminderActionReceiver`) lavorano con `goAsync()` nello scope dell'app. Il prossimo allarme
+  si reimposta osservando task e preferenze (in `PallinoApp`), al posto di `AppStore.onRemindersChanged`, che non c'è
+  più. `Notifier` riceve lo space della task invece di cercarlo nel globale.
+- Ritorno all'app (`MainActivity.onResume`): giorno, allarme e backup automatico tramite repository
+  (`TodayRepository.refresh`, `TransferRepository.exportBackup`); `AutoBackup.due` riceve preferenze e testo.
+- Transizione: i flussi degli adapter `store` (snapshotFlow) ricevono le modifiche anche senza schermate grazie a
+  `data/store/SnapshotNotifications`, che va via con `AppStore`.
+- Nessun file UI, logic o notify usa più `AppStore`, `Spaces` o `spaceOf/spaceFor/spaceIndex`: i componenti
+  ricevono l'elenco degli space come parametro e `ArchitectureTest` non ha più eccezioni.
+
+Verifica: 275 test, lint senza errori. Pixel 10 (`emulator-5554`): avvio, task con orario aggiunta da Add, allarme
+impostato subito (osservazione), notifica arrivata all'ora con l'app in background, Done dalla notifica (task
+completata, notifica rimossa), poi task eliminata. Nella cronologia di Search resta `promemoria`.
+
 ## Fasi successive
 
 1. Consolidare i contratti: interfacce con `Flow` e `suspend` senza `current()`, ID opachi per dominio,

@@ -36,6 +36,9 @@ class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     override suspend fun delete(id: TaskId): Long? { tasks.value = tasks.value.filterNot { it.id == id }; return 1L }
     override suspend fun deleteTree(id: TaskId): Long? { tasks.value = tasks.value.filterNot { it.id == id || it.parentId == id }; return 1L }
     override suspend fun deleteKeepingSubtasks(id: TaskId): Long? = delete(id)
+    override suspend fun dropPastReminders(now: java.time.LocalDateTime) {
+        tasks.value = tasks.value.map { t -> t.copy(reminders = t.reminders.filterNot { it is Reminder.At && !it.time.isAfter(now) }) }
+    }
 }
 
 class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
@@ -164,6 +167,10 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     override suspend fun setNoteFilters(filters: com.gabriele.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
     val settings = MutableStateFlow(com.gabriele.pallino.data.settings.AppSettings())
     override fun observeSettings() = settings
+    /** The space [applyOpeningSpace] picks, as the schedules would. */
+    var openingSpace: SpaceId? = null
+    override suspend fun applyOpeningSpace(task: TaskId?): SpaceId? = openingSpace
+    override suspend fun alignOverviewsOnAdd() = Unit
     override suspend fun updateSettings(change: (com.gabriele.pallino.data.settings.AppSettings) -> com.gabriele.pallino.data.settings.AppSettings) {
         settings.value = change(settings.value)
     }
@@ -177,4 +184,5 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
 class FakeTodayRepository(day: LocalDate = LocalDate.now()) : TodayRepository {
     val today = MutableStateFlow(day)
     override fun observeToday() = today
+    override suspend fun refresh(day: LocalDate?) { today.value = day ?: LocalDate.now() }
 }

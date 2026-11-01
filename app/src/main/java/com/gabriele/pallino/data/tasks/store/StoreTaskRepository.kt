@@ -30,6 +30,7 @@ class StoreTaskRepository(
     override suspend fun restore(before: List<Task>) = withContext(main) { store.restoreTasks(before) }
     override suspend fun moveToTomorrow(id: TaskId) = withContext(main) { store.moveToTomorrow(id) }
     override suspend fun remindAgain(id: TaskId, at: LocalDateTime) = withContext(main) { store.remindAgain(id, at) }
+    override suspend fun dropPastReminders(now: LocalDateTime) = withContext(main) { store.dropPastReminders(now) }
     override suspend fun setParent(child: TaskId, parent: TaskId?) = withContext(main) { store.setParent(child, parent) }
     override suspend fun attachToNote(task: TaskId, note: NoteId?) = withContext(main) { store.attachTask(task, note) }
     override suspend fun delete(id: TaskId) = withContext(main) { store.deleteTask(id) }

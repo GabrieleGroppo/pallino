@@ -60,7 +60,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import com.gabriele.pallino.data.AppStore
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
@@ -87,10 +86,11 @@ import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.TaskId
-import com.gabriele.pallino.logic.alarms
 import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import java.time.LocalDateTime
 
 enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Meeting, MeetingReview, Profile, Space }
@@ -117,9 +117,6 @@ class Toaster {
 }
 
 /** "[msg]" with Undo, which puts trash entry [trashed] back (Profile → Trash keeps it 30 days otherwise). */
-fun Toaster.deleted(msg: String, store: AppStore, trashed: Long?) {
-    if (trashed == null) show(msg) else show(msg, "Undo") { if (store.restore(trashed)) show("Put back") }
-}
 
 /** Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening). */
 sealed interface Open {
@@ -134,9 +131,16 @@ sealed interface Open {
 fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { ProfilePhoto.load(context) }
-    val store = remember { (context.applicationContext as PallinoApp).store }
     val capture = remember { CaptureState() }
     val container = remember { (context.applicationContext as PallinoApp).container }
+    val appModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
+    val app by appModel.uiState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    // the theme and low colour chosen in Profile: set before the screens below read them, so none draws with the old
+    if (!app.isLoading) {
+        if (Appearance.theme != app.theme) Appearance.theme = app.theme
+        if (Appearance.lowColour != app.lowColour) Appearance.lowColour = app.lowColour
+    }
     val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))
     val notesModel: NotesViewModel = viewModel(key = "notes", factory = NotesViewModel.factory(container, NotesMode.Notes))
     val archiveModel: NotesViewModel = viewModel(key = "archive", factory = NotesViewModel.factory(container, NotesMode.Archive))
@@ -163,11 +167,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     var openMeeting by remember { mutableStateOf("") }
-    var openSpace by remember { mutableStateOf(store.space) }
+    var openSpace by remember { mutableStateOf(NEW_SPACE) }
 
     fun nav(tab: NavTab) {
         if (tab == NavTab.Search && screen == Screen.Search) { searchFocusRequest++; return }
-        if (tab == NavTab.Add && store.sharedSpaceNavigation && store.sharedSpaceScope == null) store.selectSpaceScope(store.space)
+        if (tab == NavTab.Add) appModel.goingToAdd()
         if (tab == NavTab.Search && screen != Screen.Search) searchBack = screen
         tasksNoteFilter = null
         screen = when (tab) {
@@ -203,7 +207,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // header in low colour; the navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
     val dark = Appearance.dark
-    val lightTop = Appearance.lowColour || !store.hasUser || screen == Screen.Search
+    val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
@@ -216,20 +220,17 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // a reminder's notification was tapped: its task's page, with Back going to Add
     // (named apart from openTask above: the same name hid it, and a tapped reminder never opened its task)
     var reviewNow by remember { mutableStateOf(false) }
-    LaunchedEffect(open, store.hasUser) {
-        if (open != null && store.hasUser) {
+    LaunchedEffect(open, app.isLoading, app.hasUser) {
+        if (open != null && !app.isLoading && app.hasUser) {
             when (open) {
                 Open.App -> {
                     val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
                     val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Archive, Screen.Templates)
                     if (overview && !hasDraft && !capture.listening && !capture.meeting) {
-                        if (store.applyOpeningSpace() != null) screen = Screen.Capture
+                        if (appModel.openApp()) screen = Screen.Capture
                     }
                 }
-                is Open.Task -> if (store.task(open.id) != null) {
-                    store.applyOpeningSpace(notificationTaskId = open.id)
-                    openTaskFrom(Screen.Capture, open.id)
-                }
+                is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(Screen.Capture, open.id)
                 Open.Tasks -> {
                     tasksNoteFilter = null
                     screen = Screen.Tasks
@@ -255,8 +256,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) maybeOfferExact() else toaster.show("Reminders are off: you can allow notifications in Profile")
     }
-    val needsNotifications = store.hasUser &&
-        alarms(store.tasks, store.today, store.reminderLead, store.summaryAt, store.eveningAt).any { it.at.isAfter(LocalDateTime.now()) }
+    val needsNotifications = app.needsNotifications
     LaunchedEffect(needsNotifications) {
         if (!needsNotifications) return@LaunchedEffect
         if (Build.VERSION.SDK_INT >= 33 && !Notifier.canNotify(context) && !ReminderAlarms.askedForPermission(context)) {
@@ -282,8 +282,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     // No name saved (first launch, or after Erase data): start over from the welcome screen.
-    LaunchedEffect(store.hasUser) {
-        if (!store.hasUser) {
+    LaunchedEffect(app.isLoading, app.hasUser) {
+        if (!app.isLoading && !app.hasUser) {
             screen = Screen.Capture
             tasksNoteFilter = null
             taskTrail.clear()
@@ -292,7 +292,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
 
-    BackHandler(enabled = store.hasUser && screen != Screen.Capture) {
+    BackHandler(enabled = app.hasUser && screen != Screen.Capture) {
         when (screen) {
             Screen.Note -> screen = noteBack
             Screen.Search -> screen = searchBack
@@ -303,16 +303,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
             Screen.Meeting -> endMeeting()
             else -> screen = Screen.Capture
-        }
-    }
-
-    // Pallino Cloud, simulated: each meeting sent comes back processed after a few seconds.
-    val processing = store.meetingJobs.filter { !it.ready }.map { it.id }
-    LaunchedEffect(processing) {
-        processing.forEach { id ->
-            delay(6000)
-            store.markMeetingReady(id)
-            toaster.show("Meeting processed: review it in Focus")
         }
     }
 
@@ -334,7 +324,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
-        if (!store.hasUser) WelcomeRoute(WelcomeViewModel.factory(container), toaster) else AnimatedContent(
+        if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container), toaster) else AnimatedContent(
             targetState = screen,
             // every screen, Search too, comes in the same way
             transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -412,8 +402,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     templatesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it.id) },
                     onBack = { screen = Screen.Notes },
                     onCreateTemplate = { space ->
-                        val template = store.addNote(Note(NoteId.new(), space, "New template", "", type = NoteType.Template))
-                        openNoteFrom(Screen.Templates, template.id, edit = true)
+                        scope.launch { openNoteFrom(Screen.Templates, appModel.newTemplate(space), edit = true) }
                     },
                 )
                 Screen.Note -> NoteRoute(
@@ -425,21 +414,18 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                         tasksNoteFilter = id
                         screen = Screen.Tasks
                     },
-                    onOpenNote = { id -> openNoteFrom(if (store.note(id)?.isTemplate == true) Screen.Templates else noteBack, id) },
+                    onOpenNote = { id -> scope.launch { openNoteFrom(if (appModel.isTemplate(id)) Screen.Templates else noteBack, id) } },
                     initialEditing = noteStartEditing,
                     onUseTemplate = { id ->
-                        store.useTemplate(id)?.let { created ->
-                            openNoteFrom(Screen.Notes, created.id, edit = true)
-                            toaster.show("Note created from template")
-                        }
+                        scope.launch { appModel.useTemplate(id)?.let { created -> openNoteFrom(Screen.Notes, created, edit = true) } }
                     },
                 )
                 Screen.MeetingReview -> MeetingReviewScreen(meetingModel, jobId = openMeeting, onDone = { screen = Screen.Focus })
                 Screen.Meeting -> MeetingScreen(
                     viewModel = meetingModel,
-                    space = store.space,
-                    pullTasks = store.meetingTasks,
-                    writeMinutes = store.meetingMinutes,
+                    space = app.currentSpace ?: return@AnimatedContent,
+                    pullTasks = app.meetingTasks,
+                    writeMinutes = app.meetingMinutes,
                     toaster = toaster,
                     onDone = ::endMeeting,
                 )

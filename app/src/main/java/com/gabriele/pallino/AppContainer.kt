@@ -10,6 +10,7 @@ import com.gabriele.pallino.data.places.store.StorePlaceRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.projects.store.StoreProjectRepository
 import com.gabriele.pallino.data.settings.SettingsRepository
+import com.gabriele.pallino.data.store.SnapshotNotifications
 import com.gabriele.pallino.data.settings.store.StoreSettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.spaces.store.StoreSpaceRepository
@@ -51,4 +52,9 @@ class AppContainer(store: AppStore) {
     val messages = Messages(appScope)
 
     val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
+
+    init {
+        // the adapters' flows also move with no screen open (a reminder's Done, an alarm)
+        SnapshotNotifications.start()
+    }
 }

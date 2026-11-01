@@ -286,7 +286,7 @@ fun NotesScreen(
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (state.sharedNavigation) SpaceNavigationRail(scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+    if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
     if (sheet && !templates) NoteFiltersSheet(
         filters = filters, projects = spaceProjects, tags = tagsHere, space = sp,
         count = count, onChange = { onAction(NotesAction.FiltersChanged(it)) }, onDismiss = { sheet = false },
@@ -553,7 +553,7 @@ fun NoteDetailScreen(
                         }
                     },
                     )
-                    if (bodyFocused) NoteShortcuts(body, state.templates) { body = it; save(b = it.text) }
+                    if (bodyFocused) NoteShortcuts(body, state.templates, state.spaces) { body = it; save(b = it.text) }
                 }
             } else {
                 Text(note.title, color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)

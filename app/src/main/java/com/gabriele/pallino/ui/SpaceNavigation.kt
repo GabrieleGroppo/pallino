@@ -21,10 +21,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
-import com.gabriele.pallino.data.Spaces
-import com.gabriele.pallino.data.spaceIndex
-import com.gabriele.pallino.data.spaceOf
 
 @Composable
 internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<String>, onPick: (Int) -> Unit, modifier: Modifier) {
@@ -89,19 +87,19 @@ internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<Strin
 /** A narrow, dedicated gesture target: list scrolling and task swipes outside it keep their usual meaning. */
 @Composable
 internal fun SpaceNavigationRail(
-    scope: SpaceId?, onPick: (SpaceId?) -> Unit, modifier: Modifier = Modifier, includeAllSpaces: Boolean = true,
+    spaces: List<Space>, scope: SpaceId?, onPick: (SpaceId?) -> Unit, modifier: Modifier = Modifier, includeAllSpaces: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
-    val color = spaceOf(scope)?.ink ?: Ink.Accent
+    val current = spaces.indexOfFirst { it.id == scope }
+    val color = spaces.getOrNull(current)?.ink ?: Ink.Accent
     val offset = if (includeAllSpaces) 1 else 0
-    val current = spaceIndex(scope)
     SpaceDots(
-        count = Spaces.size + offset, current = current + offset, color = color,
-        names = (if (includeAllSpaces) listOf("All spaces") else emptyList()) + Spaces.map { it.name },
+        count = spaces.size + offset, current = current + offset, color = color,
+        names = (if (includeAllSpaces) listOf("All spaces") else emptyList()) + spaces.map { it.name },
         onPick = { index ->
             val chosen = index - offset
             if (chosen != current) {
-                onPick(Spaces.getOrNull(chosen)?.id)
+                onPick(spaces.getOrNull(chosen)?.id)
                 haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
             }
         },

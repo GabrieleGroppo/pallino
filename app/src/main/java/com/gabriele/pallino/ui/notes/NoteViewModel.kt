@@ -38,6 +38,8 @@ data class NoteUiState(
     /** null once loaded: the note isn't there (deleted, merged away). */
     val note: Note? = null,
     val space: Space? = null,
+    /** Every space, to tell apart templates with the same name. */
+    val spaces: List<Space> = emptyList(),
     /** The projects of the note's space. */
     val projects: List<Project> = emptyList(),
     /** How many tasks are attached to the note. */
@@ -99,7 +101,7 @@ class NoteViewModel(
         latestTasks = taskItems
         val note = all.firstOrNull { it.id == id }
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
-            isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space },
+            isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
             projects = projectList.filter { it.space == note.space }, linkedTasks = taskItems.count { it.noteId == id },
             similar = similarNotes(note, all), templates = all.filter { it.id != id }, candidates = proposed,
             pallino = notePallino(note, taskItems, projectList.firstOrNull { it.id == note.projectId }?.name),

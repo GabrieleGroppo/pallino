@@ -23,6 +23,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import android.os.Looper
+import kotlinx.coroutines.runBlocking
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -36,8 +38,12 @@ class ReminderAlarmsTest {
     private fun LocalDateTime.millis() = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val now = LocalDateTime.now().withSecond(0).withNano(0)
 
+    /** The app's container watches the tasks and preferences and sets the alarm again; this lets it run. */
+    private fun settle() = repeat(3) { shadowOf(Looper.getMainLooper()).idle() }
+
     @Before
     fun setUp() {
+        (context as PallinoApp).container // starts watching the reminders
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         store.tasks.toList().forEach { store.deleteTask(it.id) } // no sample tasks: only the test's
         context.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().clear().commit() // never checked yet
@@ -45,25 +51,26 @@ class ReminderAlarmsTest {
 
     @Test
     fun theNextReminderIsTheAlarm() {
-        ReminderAlarms.reschedule(context, now)
+        runBlocking { ReminderAlarms.reschedule(context, now) }
         assertNull(shadowOf(alarmManager).nextScheduledAlarm) // nothing to remind
         store.addTask(Task(tid(0), sid(0), "Call the dentist", reminders = listOf(Reminder.At(now.plusHours(2)))))
         store.addTask(Task(tid(0), sid(0), "Water the plants", reminders = listOf(Reminder.At(now.plusHours(1)))))
-        // adding a task sets the alarm already (the app's hook); the earlier one comes first
+        settle()
+        // adding a task sets the alarm already (the app watches the tasks); the earlier one comes first
         assertEquals(now.plusHours(1).millis(), shadowOf(alarmManager).nextScheduledAlarm!!.triggerAtTime)
     }
 
     @Test
     fun dueRemindersShowAndGoAway() {
-        ReminderAlarms.reschedule(context, now.minusMinutes(5)) // checked until five minutes ago
+        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5)) } // checked until five minutes ago
         val t = store.addTask(Task(tid(0), sid(0), "Call the dentist", reminders = listOf(Reminder.At(now.minusMinutes(1)), Reminder.Before(30))))
-        ReminderAlarms.fireDue(context, now)
+        runBlocking { ReminderAlarms.fireDue(context, now) }
         assertEquals(1, notifications.size)
         assertEquals("Call the dentist", shadowOf(notifications.single()).contentTitle)
         // gone off: taken off the task, while one counting back from the task stays
         assertEquals(listOf(Reminder.Before(30)), store.task(t.id)!!.reminders)
         // nothing new: nothing more shows
-        ReminderAlarms.fireDue(context, now.plusMinutes(1))
+        runBlocking { ReminderAlarms.fireDue(context, now.plusMinutes(1)) }
         assertEquals(1, notifications.size)
     }
 
@@ -71,11 +78,13 @@ class ReminderAlarmsTest {
     fun aTaskWithATimeRemindsAtItsTimeUnlessOff() {
         val inAnHour = now.plusHours(1)
         if (inAnHour.toLocalDate() != now.toLocalDate()) return // too close to midnight for "today"
-        ReminderAlarms.reschedule(context, now)
+        runBlocking { ReminderAlarms.reschedule(context, now) }
         val time = "%d:%02d %s".format((inAnHour.hour + 11) % 12 + 1, inAnHour.minute, if (inAnHour.hour < 12) "AM" else "PM")
         store.addTask(Task(tid(0), sid(0), "Dinner", day = inDays(0), time = time))
+        settle()
         assertEquals(inAnHour.millis(), shadowOf(alarmManager).nextScheduledAlarm!!.triggerAtTime)
         store.reminderLead = null
+        settle()
         assertNull(shadowOf(alarmManager).nextScheduledAlarm)
     }
 
@@ -84,7 +93,10 @@ class ReminderAlarmsTest {
         val a = store.addTask(Task(tid(0), sid(0), "Call the dentist", day = inDays(0)))
         val b = store.addTask(Task(tid(0), sid(0), "Water the plants", day = inDays(0)))
         val c = store.addTask(Task(tid(0), sid(0), "Buy a gift"))
-        fun tap(action: String, id: TaskId) = ReminderActionReceiver().onReceive(context, Intent(action).putExtra(Notifier.EXTRA_TASK, id.value))
+        fun tap(action: String, id: TaskId) {
+            ReminderActionReceiver().onReceive(context, Intent(action).putExtra(Notifier.EXTRA_TASK, id.value))
+            settle()
+        }
         tap(ReminderActionReceiver.DONE, a.id)
         assertTrue(store.task(a.id)!!.done)
         tap(ReminderActionReceiver.LATER, b.id)
@@ -98,13 +110,13 @@ class ReminderAlarmsTest {
     fun theMorningSummaryComesWhenItIsOn() {
         store.addTask(Task(tid(0), sid(0), "Call the dentist", day = inDays(0)))
         val at = now.minusMinutes(1)
-        ReminderAlarms.reschedule(context, now.minusMinutes(5))
-        ReminderAlarms.fireDue(context, now)
+        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5)) }
+        runBlocking { ReminderAlarms.fireDue(context, now) }
         assertTrue(notifications.isEmpty()) // off by default
         store.summaryAt = at.toLocalTime()
         context.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().clear().commit()
-        ReminderAlarms.reschedule(context, now.minusMinutes(5))
-        ReminderAlarms.fireDue(context, now)
+        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5)) }
+        runBlocking { ReminderAlarms.fireDue(context, now) }
         if (at.toLocalDate() == now.toLocalDate()) {
             assertEquals("Today: 1 task", shadowOf(notifications.single()).contentTitle)
         }
@@ -118,8 +130,8 @@ class ReminderAlarmsTest {
         store.summaryAt = at.toLocalTime()
         store.eveningAt = at.toLocalTime()
         context.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().clear().commit()
-        ReminderAlarms.reschedule(context, now.minusMinutes(5))
-        ReminderAlarms.fireDue(context, now)
+        runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5)) }
+        runBlocking { ReminderAlarms.fireDue(context, now) }
         val titles = notifications.map { shadowOf(it).contentTitle.toString() }.toSet()
         assertEquals(setOf("Today: 1 task", "Still open today: 1 task"), titles)
     }

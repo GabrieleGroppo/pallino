@@ -10,8 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gabriele.pallino.data.Note
-import com.gabriele.pallino.data.Spaces
-import com.gabriele.pallino.data.spaceOf
+import com.gabriele.pallino.data.Space
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -27,7 +26,7 @@ internal fun templateShortcut(title: String): String = title.trim().lowercase(Lo
     .replace(Regex("[^\\p{L}\\p{N}_-]+"), "-").trim('-')
 
 @Composable
-internal fun NoteShortcuts(value: TextFieldValue, templates: List<Note> = emptyList(), onChange: (TextFieldValue) -> Unit) {
+internal fun NoteShortcuts(value: TextFieldValue, templates: List<Note> = emptyList(), spaces: List<Space> = emptyList(), onChange: (TextFieldValue) -> Unit) {
     if (!value.selection.collapsed) return
     val cursor = value.selection.start
     val match = shortcutToken.find(value.text.substring(0, cursor)) ?: return
@@ -47,7 +46,7 @@ internal fun NoteShortcuts(value: TextFieldValue, templates: List<Note> = emptyL
             TextButton(onClick = { insert(LocalDateTime.now().format(formatter)) }) { Text("@$name") }
         }
         snippets.forEach { (name, note) ->
-            val space = if (snippets.count { it.first == name } > 1) spaceOf(note.space)?.name?.let { " · $it" }.orEmpty() else ""
+            val space = if (snippets.count { it.first == name } > 1) spaces.firstOrNull { it.id == note.space }?.name?.let { " · $it" }.orEmpty() else ""
             TextButton(onClick = { insert(note.body) }) { Text("@$name · ${note.title}$space") }
         }
     }

@@ -258,7 +258,7 @@ private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onRe
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (state.sharedNavigation) SpaceNavigationRail(scope, { onAction(FocusAction.ScopePicked(it)) }, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+    if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, { onAction(FocusAction.ScopePicked(it)) }, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
     }
 }
 

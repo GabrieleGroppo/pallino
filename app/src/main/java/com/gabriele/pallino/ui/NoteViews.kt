@@ -42,8 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Space
-import com.gabriele.pallino.data.Spaces
-import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.logic.BlockKind
 import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.NoteStats
@@ -149,7 +147,7 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, onToggle
 /** Compact card used in the Notes grid and in Search results. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NoteCard(n: Note, space: Space = spaceFor(n.space), onClick: () -> Unit) {
+fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
     val c = space
     // tag-only lines become chips at the bottom instead of text
     val blocks = remember(n.body) { parseBlocks(n.body).filterNot { isTagLine(it.text) }.take(6) }
@@ -226,7 +224,7 @@ fun NoteCard(n: Note, space: Space = spaceFor(n.space), onClick: () -> Unit) {
 
 /** Two-column masonry of note cards. */
 @Composable
-fun NoteGrid(notes: List<Note>, onOpen: (Note) -> Unit, spaces: List<Space> = Spaces) {
+fun NoteGrid(notes: List<Note>, onOpen: (Note) -> Unit, spaces: List<Space>) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(0, 1).forEach { col ->
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -58,7 +58,7 @@ class SharedSpaceScreenTest {
         store.addSpace("Work", 0)
         val third = store.addSpace("Third", 1)
         store.sharedSpaceNavigation = true
-        rule.setContent { SpaceNavigationRail(store.sharedSpaceScope, store::selectSpaceScope, Modifier) }
+        rule.setContent { SpaceNavigationRail(Spaces.toList(), store.sharedSpaceScope, store::selectSpaceScope, Modifier) }
         rail().performTouchInput { swipe(start = center.copy(y = height - 4f), end = center.copy(y = 4f), durationMillis = 500) }
         assertNull(store.sharedSpaceScope)
         rail().performTouchInput { swipe(start = center.copy(y = 4f), end = center.copy(y = height - 4f), durationMillis = 500) }

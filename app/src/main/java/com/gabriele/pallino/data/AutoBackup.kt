@@ -1,6 +1,7 @@
 package com.gabriele.pallino.data
 
 import android.content.Context
+import com.gabriele.pallino.data.settings.AppSettings
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -29,14 +30,16 @@ object AutoBackup {
     class Pending(val file: File, val text: String)
 
     /**
-     * Today's backup, if it's on and not made yet; null when nothing is due. The text is made here, with the store, on
-     * the caller's thread; [write] can go off the main thread.
+     * Today's backup, if it's on ([settings]), there is a user and something to keep, and it isn't made yet; null when
+     * nothing is due. [backup] makes the text; [write] can go off the main thread.
      */
-    fun due(context: Context, store: AppStore, today: LocalDate = LocalDate.now()): Pending? {
-        if (!store.autoBackup || !store.hasUser || !store.hasOwnData) return null
+    suspend fun due(
+        context: Context, settings: AppSettings, hasOwnData: Boolean, today: LocalDate = LocalDate.now(), backup: suspend () -> String,
+    ): Pending? {
+        if (!settings.autoBackup || !settings.hasUser || !hasOwnData) return null
         val file = File(dir(context), "$PREFIX$today.json")
         if (file.exists()) return null
-        return Pending(file, Backup.write(store))
+        return Pending(file, backup())
     }
 
     /** Writes [p] whole or not at all (it throws, and the old file stays), then keeps only the newest [KEEP]. */

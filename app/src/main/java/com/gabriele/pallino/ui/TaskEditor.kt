@@ -57,8 +57,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Space
-import com.gabriele.pallino.data.Spaces
-import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.MAX_TAGS
 import com.gabriele.pallino.data.capTags
@@ -80,7 +78,7 @@ import java.time.ZoneOffset
 /** Full-screen form to change every field of a task; nothing is saved until "Save". */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave: (Task) -> Unit, onCancel: () -> Unit, spaces: List<Space> = Spaces) {
+fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave: (Task) -> Unit, onCancel: () -> Unit, spaces: List<Space>) {
     var title by remember { mutableStateOf(task.title) }
     var desc by remember { mutableStateOf(task.desc) }
     var space by remember { mutableStateOf(task.space) }
@@ -289,7 +287,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
             Field("Assigned to") {
                 Choice("Nobody", who.isEmpty(), c.main) { who = "" }
                 Choice("You", who == ME, c.main, icon = AppIcons.Person) { who = ME }
-                val names = spaceFor(space).people.map { it.name }
+                val names = c.people.map { it.name }
                 (names + listOf(who).filter { it.isNotEmpty() && it != ME && it !in names }).forEach { name ->
                     Choice(name, who == name, c.main, icon = AppIcons.Person) { who = name }
                 }

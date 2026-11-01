@@ -786,7 +786,7 @@ fun CaptureScreen(
                                         }
                                     },
                                 )
-                                if (bodyFocused) NoteShortcuts(state.body, ui.notes) { state.body = it }
+                                if (bodyFocused) NoteShortcuts(state.body, ui.notes, ui.spaces) { state.body = it }
                             } else {
                                 NotePreview(body, h, Modifier.weight(1f).padding(top = 10.dp)) { line ->
                                     state.body = state.body.withText(toggleTodoLine(state.body.text, line))
@@ -924,6 +924,7 @@ fun CaptureScreen(
             val selectorModifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)
             if (prefs.sharedNavigation) {
                 SpaceNavigationRail(
+                    spaces = ui.spaces,
                     scope = idx,
                     onPick = { id -> id?.let { onAction(CaptureAction.SpacePicked(it)) } },
                     modifier = selectorModifier,

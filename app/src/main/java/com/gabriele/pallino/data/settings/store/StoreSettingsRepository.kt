@@ -3,6 +3,7 @@ package com.gabriele.pallino.data.settings.store
 import androidx.compose.runtime.snapshotFlow
 import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.settings.AppSettings
 import com.gabriele.pallino.data.settings.CapturePreferences
 import com.gabriele.pallino.data.settings.NotesPreferences
@@ -88,6 +89,12 @@ class StoreSettingsRepository(
     )
 
     override fun observeSettings(): Flow<AppSettings> = snapshotFlow { current() }
+
+    override suspend fun applyOpeningSpace(task: TaskId?) = withContext(main) { store.applyOpeningSpace(notificationTaskId = task) }
+
+    override suspend fun alignOverviewsOnAdd() = withContext(main) {
+        if (store.sharedSpaceNavigation && store.sharedSpaceScope == null) store.selectSpaceScope(store.space)
+    }
 
     override suspend fun updateSettings(change: (AppSettings) -> AppSettings): Unit = withContext(main) {
         val before = current()
