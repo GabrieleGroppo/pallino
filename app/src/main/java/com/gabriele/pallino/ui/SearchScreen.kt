@@ -31,11 +31,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,98 +53,34 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.AppStore
-import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.Note
-import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.whenLabel
-import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.data.dayLabel
-import kotlinx.coroutines.delay
 
-private val STOP = listOf(
-    "what", "whats", "is", "are", "the", "a", "an", "about", "for", "of", "in", "on", "to", "me", "my", "mine",
-    "notes", "note", "tasks", "task", "todo", "todos", "to-do", "to-dos", "due", "this", "week", "upcoming",
-    "deadline", "deadlines", "assigned", "show", "all", "with", "and", "i", "have",
-) + Spaces.map { it.name.lowercase() }
-
-/** The design's "ask" search: keywords plus a few understood phrases (due this week, assigned to me, a space name). */
-private class SearchResult(query: String, typeChoice: String, spaceChoice: Int, tasks: List<Task>, notes: List<Note>) {
-    private val q = query.trim().lowercase()
-    val spaceFromQuery = Spaces.indexOfLast { q.contains(it.name.lowercase()) }
-    val space = if (spaceFromQuery >= 0) spaceFromQuery else spaceChoice
-    private var qType = ""
-    private var pred: ((Task) -> Boolean)? = null
-    private var what = ""
-
-    init {
-        if (Regex("\\bnotes?\\b").containsMatchIn(q)) qType = "notes"
-        if (Regex("\\btasks?\\b|\\bto-?dos?\\b").containsMatchIn(q)) qType = "tasks"
-        if (Regex("\\b(due|this week|upcoming|deadlines?)\\b").containsMatchIn(q)) {
-            pred = { t -> listOfNotNull(t.day, t.deadline).any { it <= 7 } }; what = "tasks due this week"; qType = "tasks"
-        }
-        if (Regex("assigned to me|\\bmine\\b|\\bmy tasks\\b").containsMatchIn(q)) {
-            pred = { it.who == ME }; what = "tasks assigned to you"; qType = "tasks"
-        }
-    }
-
-    val type = if (typeChoice == "all" && qType.isNotEmpty()) qType else typeChoice
-    private val words = q.replace(Regex("[?!.,’']"), "").split(Regex("\\s+")).filter { it.length > 1 && it !in STOP }
-    private fun hit(hay: String) = words.all { hay.lowercase().contains(it) }
-
-    val taskMatches = if (type == "notes") emptyList() else tasks.filter { t ->
-        (space < 0 || t.space == space) && (pred?.invoke(t) ?: true) && hit(t.title + " " + t.desc + " " + t.tags.joinToString(" ") { "#$it" })
-    }
-    val noteMatches = if (type == "tasks" || pred != null) emptyList() else notes.filter { n ->
-        !n.isTemplate && (space < 0 || n.space == space) && hit(n.title + " " + n.body + " " + n.tags.joinToString(" ") { "#$it" })
-    }.sortedWith(compareBy({ it.archived }, { !it.pinned })) // archived ones too, after the others
-
-    val noQuery = q.isEmpty()
-    val showTasks = taskMatches.isNotEmpty() && (!noQuery || type == "tasks")
-    val showNotes = noteMatches.isNotEmpty() && (!noQuery || type != "tasks")
-    val nothing = !noQuery && taskMatches.isEmpty() && noteMatches.isEmpty()
-    val interpretation: String =
-        if (q.isNotEmpty() && (pred != null || qType.isNotEmpty() || spaceFromQuery >= 0)) {
-            "Showing " + what.ifEmpty { if (qType == "notes") "notes" else if (qType == "tasks") "tasks" else "everything" } +
-                (if (spaceFromQuery >= 0) " in " + Spaces[spaceFromQuery].name else "") +
-                (if (words.isNotEmpty()) " matching “" + words.joinToString(" ") + "”" else "")
-        } else ""
-}
-
-/** Kept by the app so opening a search result and coming back doesn't lose the query or scope. */
-class SearchState {
-    var query by mutableStateOf("")
-    var typeChoice by mutableStateOf("all")
-    var spaceChoice by mutableIntStateOf(-1)
-    var focusRequest by mutableIntStateOf(0)
-        private set
-    fun requestFocus() { focusRequest++ }
+/** Lifecycle boundary; the content below depends only on immutable state and callbacks. */
+@Composable
+fun SearchRoute(
+    viewModel: SearchViewModel, focusRequest: Int,
+    onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (Int) -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    DisposableEffect(viewModel) { onDispose { viewModel.onHidden() } }
+    SearchScreen(state, viewModel::onAction, focusRequest, onNav, onOpenNote, onOpenTask)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
-    store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (Int) -> Unit = {},
-    state: SearchState = remember { SearchState() },
+    state: SearchUiState, onAction: (SearchAction) -> Unit, focusRequest: Int = 0,
+    onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (Int) -> Unit = {},
 ) {
     val query = state.query
-    val typeChoice = state.typeChoice
-    val spaceChoice = state.spaceChoice
+    val r = state.results
+    val spaces = state.spaces
     val focus = remember { FocusRequester() }
-    val r = SearchResult(query, typeChoice, spaceChoice, store.tasks, store.notes)
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-
-    // Search results update while typing; wait until the user pauses before recording a query.
-    LaunchedEffect(query) {
-        if (query.isNotBlank()) { delay(1000); store.recordSearch(query) }
-    }
-    DisposableEffect(store, state) {
-        onDispose { store.recordSearch(state.query) }
-    }
-
-    LaunchedEffect(state.focusRequest) {
+    LaunchedEffect(focusRequest) {
         runCatching { focus.requestFocus(); keyboard?.show() }
     }
 
@@ -172,12 +106,12 @@ fun SearchScreen(
                     Icon(AppIcons.Search, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
                     BasicTextField(
                         value = query,
-                        onValueChange = { state.query = it },
+                        onValueChange = { onAction(SearchAction.QueryChanged(it)) },
                         singleLine = true,
                         textStyle = TextStyle(color = Ink.Text, fontSize = 17.sp),
                         cursorBrush = SolidColor(Ink.Text),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { store.recordSearch(state.query); keyboard?.hide() }),
+                        keyboardActions = KeyboardActions(onSearch = { onAction(SearchAction.Submit); keyboard?.hide() }),
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(focus)
@@ -190,14 +124,14 @@ fun SearchScreen(
                         },
                     )
                     if (query.isNotEmpty()) {
-                        RoundIconButton(AppIcons.Close, "Clear search", { store.recordSearch(state.query); state.query = "" }, size = 40.dp, iconSize = 16.dp, background = Ink.Chip, tint = Ink.Text)
+                        RoundIconButton(AppIcons.Close, "Clear search", { onAction(SearchAction.Clear) }, size = 40.dp, iconSize = 16.dp, background = Ink.Chip, tint = Ink.Text)
                     }
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("All" to "all", "Tasks" to "tasks", "Notes" to "notes").forEach { (name, v) ->
-                    FilterChip(name, r.type == v, if (r.type == v) Ink.Text else null, onFg = Ink.Surface) { state.typeChoice = v }
+                    FilterChip(name, r.type == v, if (r.type == v) Ink.Text else null, onFg = Ink.Surface) { onAction(SearchAction.TypeSelected(v)) }
                 }
             }
 
@@ -206,13 +140,11 @@ fun SearchScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilterChip("All spaces", r.space == -1, if (r.space == -1) Ink.Text else null, onFg = Ink.Surface) {
-                    state.spaceChoice = -1
-                    if (r.spaceFromQuery >= 0) { store.recordSearch(state.query); state.query = "" }
+                    onAction(SearchAction.SpaceSelected(-1))
                 }
-                Spaces.forEachIndexed { i, s ->
+                spaces.forEachIndexed { i, s ->
                     FilterChip(s.name, r.space == i, if (r.space == i) s.main else null, dot = if (r.space == i) Color.White else s.main) {
-                        state.spaceChoice = i
-                        if (r.spaceFromQuery >= 0) { store.recordSearch(state.query); state.query = "" }
+                        onAction(SearchAction.SpaceSelected(i))
                     }
                 }
             }
@@ -231,7 +163,7 @@ fun SearchScreen(
                     Spacer(Modifier.height(10.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("What’s due this week?", "Notes about the thesis", "Rotaract tasks assigned to me").forEach { a ->
-                            Pill(onClick = { state.query = a }, background = Ink.Elevated, height = 40.dp, startPad = 12.dp, endPad = 14.dp,
+                            Pill(onClick = { onAction(SearchAction.QueryChanged(a)) }, background = Ink.Elevated, height = 40.dp, startPad = 12.dp, endPad = 14.dp,
                                 modifier = Modifier.shadow(1.dp, RoundedCornerShape(20.dp))) {
                                 Icon(AppIcons.Sparkle, null, tint = Ink.Text, modifier = Modifier.size(16.dp))
                                 Text(a, color = Ink.Text, fontSize = 14.sp)
@@ -239,15 +171,15 @@ fun SearchScreen(
                         }
                     }
                 }
-                if (store.recentSearches.isNotEmpty()) Column {
+                if (state.recentSearches.isNotEmpty()) Column {
                     SectionTitle("Recent")
-                    store.recentSearches.forEach { t ->
+                    state.recentSearches.forEach { t ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { store.recordSearch(t); state.query = t }
+                                .clickable { onAction(SearchAction.RecentSelected(t)) }
                                 .padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -278,7 +210,7 @@ fun SearchScreen(
                             .padding(horizontal = 14.dp),
                     ) {
                         r.taskMatches.forEachIndexed { i, t ->
-                            val c = Spaces[t.space]
+                            val c = spaces.getOrNull(t.space) ?: return@forEachIndexed
                             Row(
                                 Modifier.fillMaxWidth().clickable(onClickLabel = "Open task") { onOpenTask(t.id) }.padding(vertical = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -310,7 +242,7 @@ fun SearchScreen(
                 Column {
                     SectionTitle(if (r.noQuery) "Notes" else "Notes · ${r.noteMatches.size}")
                     Spacer(Modifier.height(10.dp))
-                    NoteGrid(r.noteMatches, onOpenNote)
+                    NoteGrid(r.noteMatches, onOpenNote, spaces)
                 }
             }
 
@@ -325,7 +257,7 @@ fun SearchScreen(
         }
         BottomNav(
             selected = NavTab.Search, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
-            preferences = store.navigation,
+            preferences = state.navigation,
             onSelect = { tab ->
                 if (tab != NavTab.Search) { focusManager.clearFocus(); keyboard?.hide() }
                 onNav(tab)

@@ -1,0 +1,56 @@
+package com.gabriele.pallino.logic
+
+import com.gabriele.pallino.data.ME
+import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.Space
+
+private val STOP = listOf(
+    "what", "whats", "is", "are", "the", "a", "an", "about", "for", "of", "in", "on", "to", "me", "my", "mine",
+    "notes", "note", "tasks", "task", "todo", "todos", "to-do", "to-dos", "due", "this", "week", "upcoming",
+    "deadline", "deadlines", "assigned", "show", "all", "with", "and", "i", "have",
+)
+
+/** The design's "ask" search: keywords plus a few understood phrases (due this week, assigned to me, a space name). */
+class SearchResult(query: String, typeChoice: String, spaceChoice: Int, tasks: List<Task>, notes: List<Note>, spaces: List<Space>) {
+    private val q = query.trim().lowercase()
+    val spaceFromQuery = spaces.indexOfLast { q.contains(it.name.lowercase()) }
+    val space = if (spaceFromQuery >= 0) spaceFromQuery else spaceChoice
+    private var qType = ""
+    private var pred: ((Task) -> Boolean)? = null
+    private var what = ""
+
+    init {
+        if (Regex("\\bnotes?\\b").containsMatchIn(q)) qType = "notes"
+        if (Regex("\\btasks?\\b|\\bto-?dos?\\b").containsMatchIn(q)) qType = "tasks"
+        if (Regex("\\b(due|this week|upcoming|deadlines?)\\b").containsMatchIn(q)) {
+            pred = { t -> listOfNotNull(t.day, t.deadline).any { it <= 7 } }; what = "tasks due this week"; qType = "tasks"
+        }
+        if (Regex("assigned to me|\\bmine\\b|\\bmy tasks\\b").containsMatchIn(q)) {
+            pred = { it.who == ME }; what = "tasks assigned to you"; qType = "tasks"
+        }
+    }
+
+    val type = if (typeChoice == "all" && qType.isNotEmpty()) qType else typeChoice
+    private val words = q.replace(Regex("[?!.,’']"), "").split(Regex("\\s+")).filter { it.length > 1 && it !in STOP && it !in spaces.map { s -> s.name.lowercase() } }
+    private fun hit(hay: String) = words.all { hay.lowercase().contains(it) }
+
+    val taskMatches = if (type == "notes") emptyList() else tasks.filter { t ->
+        (space < 0 || t.space == space) && (pred?.invoke(t) ?: true) && hit(t.title + " " + t.desc + " " + t.tags.joinToString(" ") { "#$it" })
+    }
+    val noteMatches = if (type == "tasks" || pred != null) emptyList() else notes.filter { n ->
+        !n.isTemplate && (space < 0 || n.space == space) && hit(n.title + " " + n.body + " " + n.tags.joinToString(" ") { "#$it" })
+    }.sortedWith(compareBy({ it.archived }, { !it.pinned })) // archived ones too, after the others
+
+    val noQuery = q.isEmpty()
+    val showTasks = taskMatches.isNotEmpty() && (!noQuery || type == "tasks")
+    val showNotes = noteMatches.isNotEmpty() && (!noQuery || type != "tasks")
+    val nothing = !noQuery && taskMatches.isEmpty() && noteMatches.isEmpty()
+    val interpretation: String =
+        if (q.isNotEmpty() && (pred != null || qType.isNotEmpty() || spaceFromQuery >= 0)) {
+            "Showing " + what.ifEmpty { if (qType == "notes") "notes" else if (qType == "tasks") "tasks" else "everything" } +
+                (if (spaceFromQuery >= 0) " in " + spaces[spaceFromQuery].name else "") +
+                (if (words.isNotEmpty()) " matching “" + words.joinToString(" ") + "”" else "")
+        } else ""
+}
+

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
@@ -110,7 +111,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     LaunchedEffect(Unit) { ProfilePhoto.load(context) }
     val store = remember { (context.applicationContext as PallinoApp).store }
     val capture = remember { CaptureState() }
-    val search = remember { SearchState() }
+    val search: SearchViewModel = viewModel(factory = SearchViewModel.factory((context.applicationContext as PallinoApp).repositories))
+    var searchFocusRequest by remember { mutableIntStateOf(0) }
     var searchBack by remember { mutableStateOf(Screen.Capture) }
     val toaster = remember { Toaster() }
     var screen by remember { mutableStateOf(Screen.Capture) }
@@ -131,7 +133,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     var openSpace by remember { mutableIntStateOf(0) }
 
     fun nav(tab: NavTab) {
-        if (tab == NavTab.Search && screen == Screen.Search) { search.requestFocus(); return }
+        if (tab == NavTab.Search && screen == Screen.Search) { searchFocusRequest++; return }
         if (tab == NavTab.Add && store.sharedSpaceNavigation && store.sharedSpaceScope < 0) store.selectSpaceScope(store.space)
         if (tab == NavTab.Search && screen != Screen.Search) searchBack = screen
         tasksNoteFilter = null
@@ -312,10 +314,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onStartMeeting = { screen = Screen.Meeting },
                     onOpenProfile = { screen = Screen.Profile },
                 )
-                Screen.Search -> SearchScreen(
-                    store = store,
+                Screen.Search -> SearchRoute(
+                    viewModel = search,
                     onNav = ::nav,
-                    state = search,
+                    focusRequest = searchFocusRequest,
                     onOpenNote = { openNoteFrom(Screen.Search, it.id) },
                     onOpenTask = { openTaskFrom(Screen.Search, it) },
                 )

@@ -7,6 +7,9 @@ import com.gabriele.pallino.data.*
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
+import org.junit.After
+import androidx.lifecycle.ViewModelStore
+import com.gabriele.pallino.data.AppRepositories
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -15,6 +18,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "w400dp-h900dp")
 class NavigationScreenTest {
     @get:Rule val rule = createComposeRule()
+    private val models = ViewModelStore()
+    private fun searchModel(store: AppStore) = SearchViewModel(AppRepositories(store).search).also { models.put("search", it) }
+    @After fun clearModels() { models.clear() }
 
     @Test fun settingsReorderHideEnforceLimitsAndReset() {
         val store = AppStore()
@@ -37,10 +43,10 @@ class NavigationScreenTest {
     @Test fun theBarUsesTheSameOrderAndVisibilityAndSearchFocusesImmediately() {
         val store = AppStore()
         store.navigation = NavigationPreferences().move(NavDestination.Search, -4).showing(NavDestination.Focus, false)
-        val search = SearchState()
+        val search = searchModel(store)
         var selected by mutableStateOf(NavTab.Tasks)
         rule.setContent {
-            if (selected == NavTab.Search) SearchScreen(store, onNav = { selected = it }, onOpenNote = {}, state = search)
+            if (selected == NavTab.Search) SearchRoute(search, 0, onNav = { selected = it }, onOpenNote = {}, onOpenTask = {})
             else TasksScreen(store, Toaster(), onNav = { selected = it })
         }
         rule.onAllNodesWithText("Focus").assertCountEquals(0)
@@ -56,13 +62,14 @@ class NavigationScreenTest {
 
     @Test fun pressingTheSearchLensAgainRefocusesWithoutClearingTheQuery() {
         val store = AppStore()
-        val search = SearchState().apply { query = "keep my query" }
-        rule.setContent { SearchScreen(store, onNav = { if (it == NavTab.Search) search.requestFocus() }, onOpenNote = {}, state = search) }
+        val search = searchModel(store).apply { onAction(SearchAction.QueryChanged("keep my query")) }
+        var focusRequest by mutableIntStateOf(0)
+        rule.setContent { SearchRoute(search, focusRequest, onNav = { if (it == NavTab.Search) focusRequest++ }, onOpenNote = {}, onOpenTask = {}) }
         val input = rule.onNodeWithContentDescription("Search notes and tasks")
         input.assertIsFocused()
         rule.onNode(isSelectable() and hasText("Search")).performClick().performClick()
         input.assertIsFocused().assertTextEquals("keep my query")
-        assertEquals(2, search.focusRequest)
+        assertEquals(2, focusRequest)
     }
 
     @Test fun addHasOneSearchEntryAndKeepsItsDraftWhenNavigatingThere() {
