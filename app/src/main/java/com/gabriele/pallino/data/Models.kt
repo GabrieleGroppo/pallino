@@ -31,6 +31,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
+import org.json.JSONArray
 
 /** The dark theme's page, which the spaces' dark tones are mixed with (declared before [Palettes], which uses it). */
 private val DarkSurface = Color(0xFF131317)
@@ -405,6 +406,25 @@ class AppStore(private val persistence: Persistence? = null) {
     private var swipeLeftState by mutableStateOf(SwipeAction.Snooze)
     private var spaceOpeningState by mutableStateOf(SpaceOpeningPreferences())
     private var applyingOpening = false
+    private var recentSearchesState by mutableStateOf<List<String>>(emptyList())
+    val recentSearches: List<String> get() = recentSearchesState
+
+    fun recordSearch(query: String) {
+        val cleaned = query.trim()
+        if (cleaned.isEmpty()) return
+        val next = (listOf(cleaned) + recentSearchesState.filterNot { it.equals(cleaned, ignoreCase = true) }).take(3)
+        if (next != recentSearchesState) {
+            recentSearchesState = next
+            persistence?.setSetting("recentSearches", JSONArray(next).toString())
+        }
+    }
+
+    private fun readRecentSearches(value: String?): List<String> = runCatching {
+        val array = JSONArray(value ?: "[]")
+        (0 until array.length()).mapNotNull { array.optString(it).trim().takeIf(String::isNotEmpty) }
+            .distinctBy { it.lowercase(Locale.ROOT) }.take(3)
+    }.getOrDefault(emptyList())
+
     private var navigationState by mutableStateOf(NavigationPreferences())
     private var sharedSpaceNavigationState by mutableStateOf(false)
     private var notesSpaceState by mutableIntStateOf(-1)
@@ -775,6 +795,7 @@ class AppStore(private val persistence: Persistence? = null) {
     private fun loadSettings(get: (String) -> String? = { persistence?.getSetting(it) }) {
         spaceOpeningState = SpaceOpeningPreferences.read(get("spaceOpening")).remap { it.takeIf { index -> index in Spaces.indices } }
         navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"))
+        recentSearchesState = readRecentSearches(get("recentSearches"))
         spaceState = get("space")?.toIntOrNull()?.takeIf { it in Spaces.indices } ?: 0
         keyboardBarState = get("keyboardBar") != "false"
         firstNameState = get("user_first").orEmpty()
@@ -871,6 +892,7 @@ class AppStore(private val persistence: Persistence? = null) {
         putAll(noteFilterSettings())
         putAll(navigationState.settings())
         put("spaceOpening", spaceOpeningState.encode())
+        put("recentSearches", JSONArray(recentSearchesState).toString())
     }
 
     /**

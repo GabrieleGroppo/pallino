@@ -24,11 +24,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +63,7 @@ import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.whenLabel
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.dayLabel
+import kotlinx.coroutines.delay
 
 private val STOP = listOf(
     "what", "whats", "is", "are", "the", "a", "an", "about", "for", "of", "in", "on", "to", "me", "my", "mine",
@@ -135,6 +138,14 @@ fun SearchScreen(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
 
+    // Search results update while typing; wait until the user pauses before recording a query.
+    LaunchedEffect(query) {
+        if (query.isNotBlank()) { delay(1000); store.recordSearch(query) }
+    }
+    DisposableEffect(store, state) {
+        onDispose { store.recordSearch(state.query) }
+    }
+
     LaunchedEffect(state.focusRequest) {
         runCatching { focus.requestFocus(); keyboard?.show() }
     }
@@ -166,6 +177,7 @@ fun SearchScreen(
                         textStyle = TextStyle(color = Ink.Text, fontSize = 17.sp),
                         cursorBrush = SolidColor(Ink.Text),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { store.recordSearch(state.query); keyboard?.hide() }),
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(focus)
@@ -178,7 +190,7 @@ fun SearchScreen(
                         },
                     )
                     if (query.isNotEmpty()) {
-                        RoundIconButton(AppIcons.Close, "Clear search", { state.query = "" }, size = 40.dp, iconSize = 16.dp, background = Ink.Chip, tint = Ink.Text)
+                        RoundIconButton(AppIcons.Close, "Clear search", { store.recordSearch(state.query); state.query = "" }, size = 40.dp, iconSize = 16.dp, background = Ink.Chip, tint = Ink.Text)
                     }
                 }
             }
@@ -195,12 +207,12 @@ fun SearchScreen(
             ) {
                 FilterChip("All spaces", r.space == -1, if (r.space == -1) Ink.Text else null, onFg = Ink.Surface) {
                     state.spaceChoice = -1
-                    if (r.spaceFromQuery >= 0) state.query = ""
+                    if (r.spaceFromQuery >= 0) { store.recordSearch(state.query); state.query = "" }
                 }
                 Spaces.forEachIndexed { i, s ->
                     FilterChip(s.name, r.space == i, if (r.space == i) s.main else null, dot = if (r.space == i) Color.White else s.main) {
                         state.spaceChoice = i
-                        if (r.spaceFromQuery >= 0) state.query = ""
+                        if (r.spaceFromQuery >= 0) { store.recordSearch(state.query); state.query = "" }
                     }
                 }
             }
@@ -227,15 +239,15 @@ fun SearchScreen(
                         }
                     }
                 }
-                Column {
+                if (store.recentSearches.isNotEmpty()) Column {
                     SectionTitle("Recent")
-                    listOf("passport", "sponsors", "machine learning").forEach { t ->
+                    store.recentSearches.forEach { t ->
                         Row(
                             Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable { state.query = t }
+                                .clickable { store.recordSearch(t); state.query = t }
                                 .padding(horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp),

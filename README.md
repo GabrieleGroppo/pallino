@@ -395,6 +395,9 @@ visibilità sono salvati nel database e nei backup; impostazioni vecchie o incom
 La configurazione è un modello immutabile (`NavigationPreferences`), con un unico renderer `BottomNav` per tutte
 le schermate, e non una serie di condizioni replicate per ogni tab.
 
+Le ultime tre ricerche non vuote sono memorizzate localmente nella sezione **Recent**, dalla più recente; una ricerca
+ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla conferma, cancellazione o uscita.
+
 **Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
 È una destinazione della barra inferiore, accessibile da tutte le pagine principali con un solo tap: campo e
