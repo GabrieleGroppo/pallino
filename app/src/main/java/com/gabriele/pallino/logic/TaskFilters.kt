@@ -49,7 +49,7 @@ data class TaskFilters(
     val hideDone: Boolean = true,
 ) {
     fun matches(t: Task, today: LocalDate): Boolean =
-        (project == null || (t.projectId ?: NO_PROJECT) == project) && (prio == 0 || t.prio == prio) &&
+        (project == null || (t.projectId?.value ?: NO_PROJECT) == project) && (prio == 0 || t.prio == prio) &&
             (who == null || t.who == who) && day.matches(t, today) && (!hideDone || !t.done)
 
     /** Whether a filter is changed from how they start (with completed tasks hidden). */

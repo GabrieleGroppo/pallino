@@ -1,5 +1,8 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.ProjectId
+import com.gabriele.pallino.data.sid
+import com.gabriele.pallino.data.tid
 import java.time.LocalDate
 import com.gabriele.pallino.data.inDays
 import com.gabriele.pallino.data.ME
@@ -11,12 +14,12 @@ import org.junit.Test
 
 class TaskFiltersTest {
     private val tasks = listOf(
-        Task(1, 0, "Thesis chapter", day = inDays(0), prio = 1, projectId = "thesis", who = ME),
-        Task(2, 0, "Late reading", day = inDays(-2), prio = 3),
-        Task(3, 0, "Inbox idea"),
-        Task(4, 0, "Exam", day = inDays(5), deadline = inDays(-1), prio = 2, projectId = "exams", who = "Luca"),
-        Task(5, 0, "Old one", day = inDays(-3), done = true, projectId = "thesis"),
-        Task(6, 0, "Next month", day = inDays(30), deadline = inDays(31)),
+        Task(tid(1), sid(0), "Thesis chapter", day = inDays(0), prio = 1, projectId = ProjectId("thesis"), who = ME),
+        Task(tid(2), sid(0), "Late reading", day = inDays(-2), prio = 3),
+        Task(tid(3), sid(0), "Inbox idea"),
+        Task(tid(4), sid(0), "Exam", day = inDays(5), deadline = inDays(-1), prio = 2, projectId = ProjectId("exams"), who = "Luca"),
+        Task(tid(5), sid(0), "Old one", day = inDays(-3), done = true, projectId = ProjectId("thesis")),
+        Task(tid(6), sid(0), "Next month", day = inDays(30), deadline = inDays(31)),
     )
 
     private fun ids(f: TaskFilters) = tasks.filter { f.matches(it, LocalDate.now()) }.map { it.id }
@@ -26,7 +29,7 @@ class TaskFiltersTest {
 
     @Test
     fun completedTasksAreHiddenUntilAskedFor() {
-        assertEquals(listOf(1, 2, 3, 4, 6), ids(TaskFilters()))
+        assertEquals(listOf(tid(1), tid(2), tid(3), tid(4), tid(6)), ids(TaskFilters()))
         assertFalse(TaskFilters().any)
         assertEquals(tasks.map { it.id }, ids(all))
         assertTrue(all.any) // the dot on the button
@@ -34,52 +37,52 @@ class TaskFiltersTest {
 
     @Test
     fun byProject() {
-        assertEquals(listOf(2, 3, 6), ids(all.copy(project = NO_PROJECT)))
-        assertEquals(listOf(1, 5), ids(all.copy(project = "thesis")))
+        assertEquals(listOf(tid(2), tid(3), tid(6)), ids(all.copy(project = NO_PROJECT)))
+        assertEquals(listOf(tid(1), tid(5)), ids(all.copy(project = "thesis")))
         assertTrue(TaskFilters(project = NO_PROJECT).any)
-        assertEquals(listOf(1), ids(TaskFilters(project = "thesis"))) // the completed one hidden
+        assertEquals(listOf(tid(1)), ids(TaskFilters(project = "thesis"))) // the completed one hidden
     }
 
     @Test
     fun byPriority() {
-        assertEquals(listOf(3, 5, 6), ids(all.copy(prio = NO_PRIORITY)))
-        assertEquals(listOf(4), ids(all.copy(prio = 2)))
+        assertEquals(listOf(tid(3), tid(5), tid(6)), ids(all.copy(prio = NO_PRIORITY)))
+        assertEquals(listOf(tid(4)), ids(all.copy(prio = 2)))
     }
 
     @Test
     fun byWho() {
-        assertEquals(listOf(1), ids(all.copy(who = ME)))
-        assertEquals(listOf(2, 3, 5, 6), ids(all.copy(who = "")))
-        assertEquals(listOf(4), ids(all.copy(who = "Luca")))
+        assertEquals(listOf(tid(1)), ids(all.copy(who = ME)))
+        assertEquals(listOf(tid(2), tid(3), tid(5), tid(6)), ids(all.copy(who = "")))
+        assertEquals(listOf(tid(4)), ids(all.copy(who = "Luca")))
     }
 
     @Test
     fun byDay() {
         // overdue: open, with the day or the deadline gone (a done task isn't)
-        assertEquals(listOf(2, 4), ids(all.copy(day = DayFilter.Overdue)))
-        assertEquals(listOf(1), ids(all.copy(day = DayFilter.Today)))
-        assertEquals(listOf(1, 4), ids(all.copy(day = DayFilter.Week)))
-        assertEquals(listOf(4, 6), ids(all.copy(day = DayFilter.Deadline)))
-        assertEquals(listOf(3), ids(all.copy(day = DayFilter.NoDate)))
+        assertEquals(listOf(tid(2), tid(4)), ids(all.copy(day = DayFilter.Overdue)))
+        assertEquals(listOf(tid(1)), ids(all.copy(day = DayFilter.Today)))
+        assertEquals(listOf(tid(1), tid(4)), ids(all.copy(day = DayFilter.Week)))
+        assertEquals(listOf(tid(4), tid(6)), ids(all.copy(day = DayFilter.Deadline)))
+        assertEquals(listOf(tid(3)), ids(all.copy(day = DayFilter.NoDate)))
     }
 
     @Test
     fun aDeadlineIsForTodayAndTheWeekToo() {
         // a deadline doesn't give the task a day: it stays in the Inbox, and it's due today or in four days
-        val bill = Task(7, 0, "Pay the bill", deadline = inDays(0))
-        val rent = Task(8, 0, "Pay the rent", deadline = inDays(4))
+        val bill = Task(tid(7), sid(0), "Pay the bill", deadline = inDays(0))
+        val rent = Task(tid(8), sid(0), "Pay the rent", deadline = inDays(4))
         fun matching(d: DayFilter) = listOf(bill, rent).filter { all.copy(day = d).matches(it, LocalDate.now()) }.map { it.id }
-        assertEquals(listOf(7), matching(DayFilter.Today))
-        assertEquals(listOf(7, 8), matching(DayFilter.Week))
-        assertEquals(listOf(7, 8), matching(DayFilter.NoDate))
+        assertEquals(listOf(tid(7)), matching(DayFilter.Today))
+        assertEquals(listOf(tid(7), tid(8)), matching(DayFilter.Week))
+        assertEquals(listOf(tid(7), tid(8)), matching(DayFilter.NoDate))
         assertEquals(emptyList<Int>(), matching(DayFilter.Overdue))
     }
 
     @Test
     fun filtersAddUp() {
-        assertEquals(listOf(2, 3, 6), ids(TaskFilters(project = NO_PROJECT, who = "", hideDone = true)))
-        assertEquals(listOf(2), ids(TaskFilters(project = NO_PROJECT, day = DayFilter.Overdue)))
-        assertEquals(listOf(1, 2, 3, 4, 6), ids(TaskFilters(hideDone = true)))
+        assertEquals(listOf(tid(2), tid(3), tid(6)), ids(TaskFilters(project = NO_PROJECT, who = "", hideDone = true)))
+        assertEquals(listOf(tid(2)), ids(TaskFilters(project = NO_PROJECT, day = DayFilter.Overdue)))
+        assertEquals(listOf(tid(1), tid(2), tid(3), tid(4), tid(6)), ids(TaskFilters(hideDone = true)))
     }
 
     @Test

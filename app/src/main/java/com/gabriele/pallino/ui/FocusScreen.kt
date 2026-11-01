@@ -63,7 +63,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.Spaces
+import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.spaceOf
+import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.Bucket
 import com.gabriele.pallino.logic.MeetingScripts
@@ -81,7 +84,7 @@ fun FocusScreen(
     store: AppStore,
     toaster: Toaster,
     onNav: (NavTab) -> Unit,
-    onOpenTask: (Int) -> Unit = {},
+    onOpenTask: (TaskId) -> Unit = {},
     onOpenMeeting: (String) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
@@ -102,7 +105,7 @@ fun FocusScreen(
     }
 }
 
-private fun focusTasks(store: AppStore) = store.tasks.filter { !store.sharedSpaceNavigation || store.sharedSpaceScope < 0 || it.space == store.sharedSpaceScope }
+private fun focusTasks(store: AppStore) = store.tasks.filter { !store.sharedSpaceNavigation || store.sharedSpaceScope == null || it.space == store.sharedSpaceScope }
 private fun todayQueue(store: AppStore) = rankAll(focusTasks(store), store.focusContext()).filter { dueByToday(it.task, store.today) }
 
 /** Due today or overdue; tasks with no date aren't. */
@@ -110,9 +113,9 @@ private fun dueByToday(t: Task, today: LocalDate) = t.day?.let { !it.isAfter(tod
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (Int) -> Unit, onOpenMeeting: (String) -> Unit) {
-    val scope = if (store.sharedSpaceNavigation) store.sharedSpaceScope else -1
-    val selectedSpace = Spaces.getOrNull(scope)
+private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit, onOpenMeeting: (String) -> Unit) {
+    val scope = if (store.sharedSpaceNavigation) store.sharedSpaceScope else null
+    val selectedSpace = spaceOf(scope)
     val ranked = rankAll(focusTasks(store), store.focusContext())
     val today = ranked.count { dueByToday(it.task, store.today) }
 
@@ -134,9 +137,9 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
                 }
             }
             // meetings coming back from the remote AI
-            store.meetingJobs.filter { scope < 0 || it.space == scope }.forEach { job ->
-                val title = MeetingScripts[job.space].title
-                val jh = Spaces[job.space].header
+            store.meetingJobs.filter { scope == null || it.space == scope }.forEach { job ->
+                val title = meetingScriptFor(job.space).title
+                val jh = spaceFor(job.space).header
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -258,7 +261,7 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
 @Composable
 private fun FocusRow(n: Int, r: Ranked, onOpen: () -> Unit, onToggle: () -> Unit) {
     val t = r.task
-    val c = Spaces[t.space]
+    val c = spaceFor(t.space)
     Row(verticalAlignment = Alignment.Top) {
         Text(
             "$n", color = Ink.Faint, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End,
@@ -452,7 +455,7 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
                 onDiscard = { fling(Decision.Discard) },
                 onSnooze = { fling(Decision.Snooze) },
                 onDone = { fling(Decision.Done) },
-                doneColor = Spaces[current.space].main,
+                doneColor = spaceFor(current.space).main,
                 h = h,
             )
             Text(
@@ -469,7 +472,7 @@ private class Stamp(val label: String, val icon: ImageVector, val strength: Floa
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskCard(t: Task, r: Ranked, position: Int, total: Int, modifier: Modifier, stamp: Stamp? = null) {
-    val c = Spaces[t.space]
+    val c = spaceFor(t.space)
     val h = c.header
     Box(
         modifier

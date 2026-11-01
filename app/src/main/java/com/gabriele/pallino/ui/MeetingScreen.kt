@@ -49,8 +49,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.spaceIndex
+import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Spaces
+import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.logic.dateLabel
 import com.gabriele.pallino.logic.MeetingScripts
@@ -64,18 +68,21 @@ import kotlinx.coroutines.delay
  * transcript goes to the remote AI, which pulls out tasks and minutes asynchronously; the result comes
  * back as a card in Focus to review ([MeetingReviewScreen]). Simulated with a scripted meeting per space.
  */
+/** The sample meeting of a space (the prototype has one per position, the last for the spaces after). */
+internal fun meetingScriptFor(space: SpaceId) = MeetingScripts[spaceIndex(space).coerceIn(0, MeetingScripts.lastIndex)]
+
 @Composable
 fun MeetingScreen(
     store: AppStore,
-    space: Int,
+    space: SpaceId,
     pullTasks: Boolean,
     writeMinutes: Boolean,
     toaster: Toaster,
     onDone: () -> Unit,
 ) {
-    val c = Spaces[space]
+    val c = spaceFor(space)
     val h = c.header
-    val script = MeetingScripts[space]
+    val script = meetingScriptFor(space)
     var heardCount by remember { mutableIntStateOf(0) }
     var seconds by remember { mutableIntStateOf(0) }
 
@@ -164,9 +171,9 @@ fun MeetingReviewScreen(store: AppStore, jobId: String, toaster: Toaster, onDone
         LaunchedEffect(Unit) { onDone() }
         return
     }
-    val c = Spaces[job.space]
+    val c = spaceFor(job.space)
     val h = c.header
-    val script = MeetingScripts[job.space]
+    val script = meetingScriptFor(job.space)
     val heard = script.lines.take(job.heard)
     val tasks = remember(job.id) { if (job.pullTasks) heard.mapNotNull { it.task }.map { TaskParse(it).toTask(job.space) } else emptyList() }
     val skipped = remember { mutableStateListOf<Int>() } // indices of tasks the user unticked
@@ -203,7 +210,7 @@ fun MeetingReviewScreen(store: AppStore, jobId: String, toaster: Toaster, onDone
                 val keep = tasks.filterIndexed { i, _ -> i !in skipped }
                 // the minutes become a note, and the tasks are attached to it
                 val note = if (job.writeMinutes) {
-                    store.addNote(Note("", job.space, "${script.title} – ${dateLabel(store.today)}", minutesMarkdown(script, heard)))
+                    store.addNote(Note(NoteId.new(), job.space, "${script.title} – ${dateLabel(store.today)}", minutesMarkdown(script, heard)))
                 } else null
                 keep.forEach { store.addTask(it.copy(noteId = note?.id)) }
                 store.dismissMeeting(job.id)

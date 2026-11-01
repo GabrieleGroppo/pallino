@@ -2,6 +2,7 @@ package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.TaskId
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -151,7 +152,7 @@ fun reminderSuggestions(typed: String, hasDate: Boolean, now: LocalTime = LocalT
 enum class AlarmKind { Reminder, Morning, Evening }
 
 /** Something to go off: a task's reminder ([taskId]), or a summary. */
-data class Alarm(val taskId: Int?, val at: LocalDateTime, val kind: AlarmKind = AlarmKind.Reminder)
+data class Alarm(val taskId: TaskId?, val at: LocalDateTime, val kind: AlarmKind = AlarmKind.Reminder)
 
 /**
  * Every reminder of the open tasks, in time order: the ones set on each task, and for a task with a day and a time

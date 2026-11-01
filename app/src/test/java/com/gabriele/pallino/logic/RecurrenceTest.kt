@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.inDays
 import com.gabriele.pallino.data.Recurrence
 import com.gabriele.pallino.data.RepeatUnit
@@ -54,12 +55,12 @@ class RecurrenceTest {
         )
         cases.forEach { (text, expected) ->
             val parsed = TaskParse(text, now = monday.atTime(10, 0))
-            assertEquals(text, expected, parsed.toTask(0).recurrence)
+            assertEquals(text, expected, parsed.toTask(sid(0)).recurrence)
             assertTrue(text, parsed.chips.any { it == expected.label })
-            assertNotNull(parsed.toTask(0).day)
-            assertEquals(text.substringBefore(" every").substringBefore(" ogni").substringBefore(" tutti").substringBefore(" daily").substringBefore(" yearly"), parsed.toTask(0).title)
+            assertNotNull(parsed.toTask(sid(0)).day)
+            assertEquals(text.substringBefore(" every").substringBefore(" ogni").substringBefore(" tutti").substringBefore(" daily").substringBefore(" yearly"), parsed.toTask(sid(0)).title)
         }
-        val task = TaskParse("Leggere ogni giorno starting domani alle 17 entro venerdì ;1h #book !!", now = monday.atTime(10, 0)).toTask(0)
+        val task = TaskParse("Leggere ogni giorno starting domani alle 17 entro venerdì ;1h #book !!", now = monday.atTime(10, 0)).toTask(sid(0))
         assertEquals("Leggere", task.title)
         assertEquals(monday.plusDays(1), task.day)
         assertEquals("5:00 PM", task.time)
@@ -71,19 +72,19 @@ class RecurrenceTest {
     @Test fun namedWeekdaysAndAnExplicitStartDateWork() {
         val now = monday.atTime(10, 0)
         for (text in listOf("Call every Friday", "Call ogni venerdì")) {
-            val task = TaskParse(text, now = now).toTask(0)
+            val task = TaskParse(text, now = now).toTask(sid(0))
             assertEquals("Call", task.title)
             assertEquals(monday.plusDays(4), task.day)
             assertEquals(RepeatUnit.Week, task.recurrence!!.unit)
         }
-        assertEquals(monday.plusDays(1), TaskParse("Read every week starting tomorrow", now = now).toTask(0).day)
-        assertEquals(monday.plusDays(7), TaskParse("Read every week starting next week", now = now).toTask(0).day)
-        assertEquals(monday.plusDays(7), TaskParse("Work every weekday", now = monday.plusDays(5).atTime(10, 0)).toTask(0).day)
+        assertEquals(monday.plusDays(1), TaskParse("Read every week starting tomorrow", now = now).toTask(sid(0)).day)
+        assertEquals(monday.plusDays(7), TaskParse("Read every week starting next week", now = now).toTask(sid(0)).day)
+        assertEquals(monday.plusDays(7), TaskParse("Work every weekday", now = monday.plusDays(5).atTime(10, 0)).toTask(sid(0)).day)
     }
 
     @Test fun invalidIntervalsAndUnrelatedWordsStayInTheTitle() {
         for (text in listOf("Read every 0 days", "Read every 1000 days", "Read everydayness", "Call someone")) {
-            assertNull(text, TaskParse(text).toTask(0).recurrence)
+            assertNull(text, TaskParse(text).toTask(sid(0)).recurrence)
         }
     }
 }

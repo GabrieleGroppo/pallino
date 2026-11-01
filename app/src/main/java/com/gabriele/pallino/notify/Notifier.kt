@@ -16,8 +16,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.gabriele.pallino.MainActivity
 import com.gabriele.pallino.R
-import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.data.notificationKey
+import com.gabriele.pallino.data.spaceOf
 import com.gabriele.pallino.logic.whenLabel
 import java.time.LocalDate
 import com.gabriele.pallino.logic.Summary
@@ -57,7 +59,7 @@ object Notifier {
     @SuppressLint("MissingPermission") // checked by canNotify
     fun showReminder(context: Context, t: Task, at: LocalDateTime) {
         if (!canNotify(context)) return
-        val space = Spaces.getOrNull(t.space)
+        val space = spaceOf(t.space)
         val n = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(t.title)
@@ -73,7 +75,7 @@ object Notifier {
             .addAction(0, "In 1 h", action(context, ReminderActionReceiver.LATER, t.id))
             .addAction(0, "Tomorrow", action(context, ReminderActionReceiver.TOMORROW, t.id))
             .build()
-        NotificationManagerCompat.from(context).notify(TAG_TASK, t.id, n)
+        NotificationManagerCompat.from(context).notify(TAG_TASK, t.id.notificationKey, n)
     }
 
     /** A summary, morning or [evening]: it comes also on a day with nothing planned (it says so). */
@@ -101,19 +103,22 @@ object Notifier {
         NotificationManagerCompat.from(context).notify(TAG_SUMMARY, if (evening) 1 else 0, n)
     }
 
-    fun cancel(context: Context, taskId: Int) = NotificationManagerCompat.from(context).cancel(TAG_TASK, taskId)
+    fun cancel(context: Context, taskId: TaskId) = NotificationManagerCompat.from(context).cancel(TAG_TASK, taskId.notificationKey)
 
-    private fun openTask(context: Context, id: Int): PendingIntent {
+    /** The task an intent from a notification is about; null for none, or one from before task ids were text. */
+    fun taskIn(intent: Intent?): TaskId? = intent?.getStringExtra(EXTRA_TASK)?.let(::TaskId)
+
+    private fun openTask(context: Context, id: TaskId): PendingIntent {
         val intent = Intent(context, MainActivity::class.java)
-            .putExtra(EXTRA_TASK, id)
+            .putExtra(EXTRA_TASK, id.value)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        return PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        return PendingIntent.getActivity(context, id.notificationKey, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private fun action(context: Context, what: String, id: Int): PendingIntent {
-        val intent = Intent(context, ReminderActionReceiver::class.java).setAction(what).putExtra(EXTRA_TASK, id)
+    private fun action(context: Context, what: String, id: TaskId): PendingIntent {
+        val intent = Intent(context, ReminderActionReceiver::class.java).setAction(what).putExtra(EXTRA_TASK, id.value)
         // one per task and action, so they don't replace each other
-        val code = id * 4 + ReminderActionReceiver.ACTIONS.indexOf(what)
+        val code = (id.notificationKey and 0x03FFFFFF) * 4 + ReminderActionReceiver.ACTIONS.indexOf(what)
         return PendingIntent.getBroadcast(context, code, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 }

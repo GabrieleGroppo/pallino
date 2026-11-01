@@ -3,6 +3,7 @@ package com.gabriele.pallino.ui
 import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.Backup
 import com.gabriele.pallino.data.Spaces
+import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.logic.isNoteFile
 import com.gabriele.pallino.logic.notesFromZip
 import com.gabriele.pallino.logic.parseNoteMarkdown
@@ -18,7 +19,7 @@ fun importFile(store: AppStore, toaster: Toaster, name: String, bytes: ByteArray
             val notes = notesFromZip(bytes)
             if (notes.isEmpty()) toaster.show("No notes (.md or .pallino) in this zip") else {
                 store.importNotes(notes, store.space)
-                toaster.show("${notes.size} " + (if (notes.size == 1) "note" else "notes") + " imported into ${Spaces[store.space].name}")
+                toaster.show("${notes.size} " + (if (notes.size == 1) "note" else "notes") + " imported into ${spaceFor(store.space).name}")
             }
             return
         }
@@ -28,7 +29,7 @@ fun importFile(store: AppStore, toaster: Toaster, name: String, bytes: ByteArray
             isNoteFile(name) -> {
                 val title = name.substringBeforeLast('.').replace('-', ' ').replaceFirstChar { it.uppercase() }
                 store.importNotes(listOf(parseNoteMarkdown(text, title)), store.space)
-                toaster.show("Note imported into ${Spaces[store.space].name}")
+                toaster.show("Note imported into ${spaceFor(store.space).name}")
             }
             else -> toaster.show("Pick a Pallino backup (.json), a note (.md or .pallino) or a zip of notes")
         }

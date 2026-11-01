@@ -18,9 +18,9 @@ class NotesFiltersScreenTest {
 
     @Test fun filtersCombineFromTheSheetAndResetRestoresTheNotes() {
         val store = AppStore()
-        store.addNote(Note("", 0, "Shopping", "- [ ] Milk", type = NoteType.List, pinned = true))
-        store.addNote(Note("", 0, "Reading list", "- [ ] Book", type = NoteType.List))
-        store.addNote(Note("", 0, "Thoughts", "Text"))
+        store.addNote(Note(NoteId(""), sid(0), "Shopping", "- [ ] Milk", type = NoteType.List, pinned = true))
+        store.addNote(Note(NoteId(""), sid(0), "Reading list", "- [ ] Book", type = NoteType.List))
+        store.addNote(Note(NoteId(""), sid(0), "Thoughts", "Text"))
         rule.setContent { NotesScreen(store, onNav = {}, onOpenNote = {}) }
         rule.onNodeWithContentDescription("Filters").performClick()
         rule.onNodeWithContentDescription("Type: Lists").performScrollTo().performClick()
@@ -39,11 +39,11 @@ class NotesFiltersScreenTest {
     @Test fun choosingAnotherSpaceClearsItsSpecificProjectAndTag() {
         val store = AppStore()
         val work = store.addSpace("Work", 0)
-        val project = store.addProject(0, "Home")
-        store.addNote(Note("", 0, "Shopping", "Text", tags = listOf("home"), projectId = project.id))
-        store.addNote(Note("", work, "Meeting", "Text"))
-        store.notesSpace = 0
-        store.noteFilters = NoteFilters(project = project.id, tag = "home")
+        val project = store.addProject(sid(0), "Home")
+        store.addNote(Note(NoteId(""), sid(0), "Shopping", "Text", tags = listOf("home"), projectId = project.id))
+        store.addNote(Note(NoteId(""), work, "Meeting", "Text"))
+        store.notesSpace = sid(0)
+        store.noteFilters = NoteFilters(project = project.id.value, tag = "home")
         rule.setContent { NotesScreen(store, onNav = {}, onOpenNote = {}) }
         rule.onNodeWithContentDescription("Work").performClick()
         rule.onNodeWithText("Meeting").assertExists()

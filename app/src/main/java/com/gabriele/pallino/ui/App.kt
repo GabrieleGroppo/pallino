@@ -60,6 +60,8 @@ import androidx.core.view.WindowCompat
 import com.gabriele.pallino.PallinoApp
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
+import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.logic.alarms
 import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
@@ -97,7 +99,7 @@ fun Toaster.deleted(msg: String, store: AppStore, trashed: Long?) {
 /** Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening). */
 sealed interface Open {
     data object App : Open
-    data class Task(val id: Int) : Open
+    data class Task(val id: TaskId) : Open
     data object Tasks : Open
     data object Review : Open
 }
@@ -114,25 +116,25 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     var searchBack by remember { mutableStateOf(Screen.Capture) }
     val toaster = remember { Toaster() }
     var screen by remember { mutableStateOf(Screen.Capture) }
-    var openNote by remember { mutableStateOf("") }
+    var openNote by remember { mutableStateOf(NoteId("")) }
     var noteStartEditing by remember { mutableStateOf(false) }
-    var tasksNoteFilter by remember { mutableStateOf<String?>(null) }
+    var tasksNoteFilter by remember { mutableStateOf<NoteId?>(null) }
     var noteBack by remember { mutableStateOf(Screen.Notes) }
-    var openTask by remember { mutableIntStateOf(-1) }
+    var openTask by remember { mutableStateOf(TaskId("")) }
     var taskBack by remember { mutableStateOf(Screen.Tasks) }
     // task pages opened from task pages (parent ↔ subtask), so Back walks the same way
-    val taskTrail = remember { mutableStateListOf<Int>() }
+    val taskTrail = remember { mutableStateListOf<TaskId>() }
 
     fun taskBackStep() {
         if (taskTrail.isNotEmpty()) openTask = taskTrail.removeAt(taskTrail.lastIndex) else screen = taskBack
     }
 
     var openMeeting by remember { mutableStateOf("") }
-    var openSpace by remember { mutableIntStateOf(0) }
+    var openSpace by remember { mutableStateOf(store.space) }
 
     fun nav(tab: NavTab) {
         if (tab == NavTab.Search && screen == Screen.Search) { searchFocusRequest++; return }
-        if (tab == NavTab.Add && store.sharedSpaceNavigation && store.sharedSpaceScope < 0) store.selectSpaceScope(store.space)
+        if (tab == NavTab.Add && store.sharedSpaceNavigation && store.sharedSpaceScope == null) store.selectSpaceScope(store.space)
         if (tab == NavTab.Search && screen != Screen.Search) searchBack = screen
         tasksNoteFilter = null
         screen = when (tab) {
@@ -144,14 +146,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
 
-    fun openNoteFrom(from: Screen, id: String, edit: Boolean = false) {
+    fun openNoteFrom(from: Screen, id: NoteId, edit: Boolean = false) {
         openNote = id
         noteStartEditing = edit
         noteBack = from
         screen = Screen.Note
     }
 
-    fun openTaskFrom(from: Screen, id: Int) {
+    fun openTaskFrom(from: Screen, id: TaskId) {
         taskTrail.clear()
         openTask = id
         taskBack = from
@@ -348,7 +350,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     },
                 )
                 Screen.Space -> SpaceScreen(
-                    store = store, index = openSpace, toaster = toaster,
+                    store = store, spaceId = openSpace, toaster = toaster,
                     onBack = { screen = Screen.Profile },
                     onCreated = { openSpace = it },
                 )
@@ -378,7 +380,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     store = store, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it.id) },
                     templates = true, onBack = { screen = Screen.Notes },
                     onCreateTemplate = { space ->
-                        val template = store.addNote(Note("", space, "New template", "", type = NoteType.Template))
+                        val template = store.addNote(Note(NoteId.new(), space, "New template", "", type = NoteType.Template))
                         openNoteFrom(Screen.Templates, template.id, edit = true)
                     },
                 )

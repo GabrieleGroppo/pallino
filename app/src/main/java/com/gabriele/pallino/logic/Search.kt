@@ -4,6 +4,7 @@ import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.SpaceId
 import java.time.LocalDate
 
 private val STOP = listOf(
@@ -14,12 +15,13 @@ private val STOP = listOf(
 
 /** The design's "ask" search: keywords plus a few understood phrases (due this week, assigned to me, a space name). */
 class SearchResult(
-    query: String, typeChoice: String, spaceChoice: Int, tasks: List<Task>, notes: List<Note>, spaces: List<Space>,
+    query: String, typeChoice: String, spaceChoice: SpaceId?, tasks: List<Task>, notes: List<Note>, spaces: List<Space>,
     today: LocalDate = LocalDate.now(),
 ) {
     private val q = query.trim().lowercase()
-    val spaceFromQuery = spaces.indexOfLast { q.contains(it.name.lowercase()) }
-    val space = if (spaceFromQuery >= 0) spaceFromQuery else spaceChoice
+    val spaceFromQuery: SpaceId? = spaces.lastOrNull { q.contains(it.name.lowercase()) }?.id
+    /** The space searched, or null for all of them. */
+    val space: SpaceId? = spaceFromQuery ?: spaceChoice
     private var qType = ""
     private var pred: ((Task) -> Boolean)? = null
     private var what = ""
@@ -40,10 +42,10 @@ class SearchResult(
     private fun hit(hay: String) = words.all { hay.lowercase().contains(it) }
 
     val taskMatches = if (type == "notes") emptyList() else tasks.filter { t ->
-        (space < 0 || t.space == space) && (pred?.invoke(t) ?: true) && hit(t.title + " " + t.desc + " " + t.tags.joinToString(" ") { "#$it" })
+        (space == null || t.space == space) && (pred?.invoke(t) ?: true) && hit(t.title + " " + t.desc + " " + t.tags.joinToString(" ") { "#$it" })
     }
     val noteMatches = if (type == "tasks" || pred != null) emptyList() else notes.filter { n ->
-        !n.isTemplate && (space < 0 || n.space == space) && hit(n.title + " " + n.body + " " + n.tags.joinToString(" ") { "#$it" })
+        !n.isTemplate && (space == null || n.space == space) && hit(n.title + " " + n.body + " " + n.tags.joinToString(" ") { "#$it" })
     }.sortedWith(compareBy({ it.archived }, { !it.pinned })) // archived ones too, after the others
 
     val noQuery = q.isEmpty()
@@ -51,9 +53,9 @@ class SearchResult(
     val showNotes = noteMatches.isNotEmpty() && (!noQuery || type != "tasks")
     val nothing = !noQuery && taskMatches.isEmpty() && noteMatches.isEmpty()
     val interpretation: String =
-        if (q.isNotEmpty() && (pred != null || qType.isNotEmpty() || spaceFromQuery >= 0)) {
+        if (q.isNotEmpty() && (pred != null || qType.isNotEmpty() || spaceFromQuery != null)) {
             "Showing " + what.ifEmpty { if (qType == "notes") "notes" else if (qType == "tasks") "tasks" else "everything" } +
-                (if (spaceFromQuery >= 0) " in " + spaces[spaceFromQuery].name else "") +
+                (spaces.firstOrNull { it.id == spaceFromQuery }?.let { " in " + it.name } ?: "") +
                 (if (words.isNotEmpty()) " matching “" + words.joinToString(" ") + "”" else "")
         } else ""
 }

@@ -37,7 +37,7 @@ data class NoteFilters(
     fun matches(note: Note): Boolean = !note.isTemplate &&
         (kind == NoteKind.Any || note.type == if (kind == NoteKind.Lists) NoteType.List else NoteType.Note) &&
         (pin == NotePin.Any || note.pinned == (pin == NotePin.Pinned)) &&
-        (project == null || (note.projectId ?: NO_PROJECT) == project) &&
+        (project == null || (note.projectId?.value ?: NO_PROJECT) == project) &&
         (tag == null || if (tag == NO_TAG) note.filterTags().isEmpty() else note.filterTags().any { it.equals(tag, true) }) &&
         content.matches(note)
 

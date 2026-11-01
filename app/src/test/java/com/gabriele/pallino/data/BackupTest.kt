@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class BackupTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
-    private fun db() = SqlitePersistence(context)
+    private fun db() = testPersistence(context)
 
     @Test
     fun newPhoneAsksForTheNameFirst() {
@@ -36,7 +36,7 @@ class BackupTest {
         assertEquals("Ada", again.firstName)
         assertTrue(again.tasks.isEmpty())
         assertEquals(listOf("Personal"), Spaces.map { it.name })
-        assertEquals(0, again.space)
+        assertEquals(sid(0), again.space)
     }
 
     @Test
@@ -61,11 +61,11 @@ class BackupTest {
         a.completeOnboarding("Ada", "Lovelace")
         a.showKeyboardBar = false
         val work = a.addSpace("Work", 5)
-        a.updateSpace(work, Spaces[work].copy(prompt = "Clients first"))
+        a.updateSpace(work, spaceFor(work).copy(prompt = "Clients first"))
         val clients = a.addProject(work, "Clients")
         a.addPlace("Office")
-        val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(0, 0, "Child", day = inDays(0), reminders = listOf(Reminder.Before(10))))!!
-        val list = a.addNote(Note("", 0, "Shopping", "- milk\n- bread", type = NoteType.List))
+        val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(tid(0), sid(0), "Child", day = inDays(0), reminders = listOf(Reminder.Before(10))))!!
+        val list = a.addNote(Note(NoteId(""), sid(0), "Shopping", "- milk\n- bread", type = NoteType.List))
         val text = Backup.write(a)
         assertTrue(Backup.isBackup(text))
 
@@ -83,17 +83,17 @@ class BackupTest {
         assertEquals(NoteType.Note, reopened.note(NOTE_THESIS)!!.type)
         assertEquals(a.tasks.map { it.noteId }, reopened.tasks.map { it.noteId })
         assertFalse(reopened.showKeyboardBar)
-        assertEquals("Clients first", Spaces[work].prompt)
+        assertEquals("Clients first", spaceFor(work).prompt)
         assertEquals(clients, reopened.project(clients.id))
         assertEquals(demoPlaces().map { it.name } + "Office", reopened.placeNames)
-        assertEquals(PROJECT_EXAMS, reopened.task(4)!!.projectId)
-        assertEquals(null, reopened.task(8)!!.day) // a task with no date
+        assertEquals(PROJECT_EXAMS, reopened.task(tid(4))!!.projectId)
+        assertEquals(null, reopened.task(tid(8))!!.day) // a task with no date
         assertEquals(PROJECT_THESIS, reopened.note(NOTE_THESIS)!!.projectId)
     }
 
     /** Each task as "space · title < parent · note · project", to compare stores whatever their ids. */
     private fun shapes(s: AppStore) = s.tasks.map {
-        "${Spaces[it.space].name} · ${it.title} < ${s.task(it.parentId)?.title} · ${s.note(it.noteId)?.title} · ${s.project(it.projectId)?.name}"
+        "${spaceFor(it.space).name} · ${it.title} < ${s.task(it.parentId)?.title} · ${s.note(it.noteId)?.title} · ${s.project(it.projectId)?.name}"
     }.toSet()
 
     @Test
@@ -103,10 +103,10 @@ class BackupTest {
         val text = Backup.write(demo, withSettings = false)
         val phone = AppStore(db())
         phone.completeOnboarding("Ada", "")
-        phone.updateSpace(0, Spaces[0].copy(prompt = "Me first"))
+        phone.updateSpace(sid(0), Spaces[0].copy(prompt = "Me first"))
         val work = phone.addSpace("Work", 5)
-        val mine = phone.addNote(Note("", 0, "Mine", "keep me"))
-        phone.addTask(Task(0, work, "Mine too"))
+        val mine = phone.addNote(Note(NoteId(""), sid(0), "Mine", "keep me"))
+        phone.addTask(Task(tid(0), work, "Mine too"))
         val ours = shapes(phone)
 
         assertEquals(demoTasks().size to demoNotes().size, phone.importBackup(Backup.read(text)))
@@ -178,12 +178,12 @@ class BackupTest {
         assertEquals(space, Backup.spaceFrom(Backup.spaceJson(space)))
         // build 39 wrote plain names
         val old = org.json.JSONObject("{\"name\":\"Club\",\"people\":[\"Luca\"]}")
-        assertEquals(listOf(Person("Luca")), Backup.spaceFrom(old).people)
+        assertEquals(listOf(Person("Luca")), com.gabriele.pallino.data.legacy.LegacyBackup.space(old).people)
     }
 
     @Test
     fun aDeadlineKeepsItsTime() {
-        val t = Task(3, 0, "Hand in the thesis", day = inDays(2), deadline = inDays(4), deadlineTime = "11:59 PM")
+        val t = Task(tid(3), sid(0), "Hand in the thesis", day = inDays(2), deadline = inDays(4), deadlineTime = "11:59 PM")
         assertEquals(t, Backup.taskFrom(Backup.taskJson(t, 20_000), 20_000))
         // older backups have no time for it: any time that day
         val old = Backup.taskJson(t, 0).apply { remove("deadlineTime") }
@@ -213,11 +213,11 @@ class BackupTest {
         assertEquals(store.notes.size, fromZip.size)
 
         val before = store.tasks.size
-        store.importNotes(listOf(parsed.copy(tasks = parsed.tasks + "Brand new task")), space = 2)
-        val note = store.notes.first { it.title == source.title && it.space == 2 }
+        store.importNotes(listOf(parsed.copy(tasks = parsed.tasks + "Brand new task")), sid(2))
+        val note = store.notes.first { it.title == source.title && it.space == sid(2) }
         // the linked tasks live in another space, so they are created in space 2 too
         assertEquals(before + linked.size + 1, store.tasks.size)
-        assertTrue(store.tasksForNote(note.id).any { it.title == "Brand new task" && it.space == 2 })
+        assertTrue(store.tasksForNote(note.id).any { it.title == "Brand new task" && it.space == sid(2) })
     }
 
     @Test

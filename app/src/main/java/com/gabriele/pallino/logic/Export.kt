@@ -3,6 +3,7 @@ package com.gabriele.pallino.logic
 import com.gabriele.pallino.data.ImportedNote
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Task
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
@@ -66,7 +67,7 @@ fun noteFileName(note: Note, format: NoteFormat = NoteFormat.Markdown): String {
         .replace(Regex("[^\\p{L}\\p{N}]+"), "-")
         .trim('-')
         .take(60)
-        .ifEmpty { "note-${note.id.take(8)}" }
+        .ifEmpty { "note-${note.id.value.take(8)}" }
     return "$slug.${format.ext}"
 }
 
@@ -75,14 +76,14 @@ fun notesZip(
     notes: List<Note>,
     tasks: List<Task>,
     format: NoteFormat = NoteFormat.Markdown,
-    projectName: (String?) -> String? = { null },
+    projectName: (ProjectId?) -> String? = { null },
 ): ByteArray {
     val out = ByteArrayOutputStream()
     ZipOutputStream(out).use { zip ->
         val used = mutableSetOf<String>()
         notes.forEach { n ->
             var name = noteFileName(n, format)
-            if (name in used) name = name.removeSuffix(".${format.ext}") + "-${n.id.take(8)}.${format.ext}"
+            if (name in used) name = name.removeSuffix(".${format.ext}") + "-${n.id.value.take(8)}.${format.ext}"
             used += name
             zip.putNextEntry(ZipEntry(name))
             zip.write(noteExport(n, tasks, projectName(n.projectId), format).toByteArray(Charsets.UTF_8))

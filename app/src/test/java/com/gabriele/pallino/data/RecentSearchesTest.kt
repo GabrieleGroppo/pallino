@@ -13,12 +13,12 @@ import org.robolectric.annotation.Config
 class RecentSearchesTest {
     @Test fun recentSearchesPersistDeduplicateAndKeepOnlyThree() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        SqlitePersistence(context).use { db ->
+        testPersistence(context).use { db ->
             val store = AppStore(db)
             listOf("  alpha  ", "beta", "gamma", "delta", "BETA", "  ").forEach(store::recordSearch)
             assertEquals(listOf("BETA", "delta", "gamma"), store.recentSearches)
         }
-        SqlitePersistence(context).use { db ->
+        testPersistence(context).use { db ->
             val store = AppStore(db)
             assertEquals(listOf("BETA", "delta", "gamma"), store.recentSearches)
             val backup = Backup.read(Backup.write(store))

@@ -1,5 +1,8 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.sid
+import com.gabriele.pallino.data.tid
+import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.inDays
 import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.NOTE_DINNER
@@ -15,7 +18,7 @@ import org.junit.Test
 
 class SimilarityTest {
     private val notes = demoNotes()
-    private fun n(id: String) = notes.first { it.id == id }
+    private fun n(id: NoteId) = notes.first { it.id == id }
 
     @Test
     fun demoDinnerNotesFindEachOtherAndNothingElse() {
@@ -28,8 +31,8 @@ class SimilarityTest {
 
     @Test
     fun onlyTheSameSpaceCounts() {
-        val a = Note("a", 0, "Dinner menu", "- vegetarian main\n- dessert")
-        val b = a.copy(id = "b", space = 1)
+        val a = Note(NoteId("a"), sid(0), "Dinner menu", "- vegetarian main\n- dessert")
+        val b = a.copy(id = NoteId("b"), space = sid(1))
         assertTrue(similarity(a, b) > 0.9)
         assertTrue(similarNotes(a, listOf(a, b)).isEmpty())
     }
@@ -50,7 +53,7 @@ class SimilarityTest {
     @Test
     fun storeMergeMovesTasksAndRemovesTheOtherNote() {
         val s = demoStore()
-        val t = s.addTask(com.gabriele.pallino.data.Task(0, 2, "Book a tasting", day = inDays(1), noteId = NOTE_DINNER_IDEAS))
+        val t = s.addTask(com.gabriele.pallino.data.Task(tid(0), sid(2), "Book a tasting", day = inDays(1), noteId = NOTE_DINNER_IDEAS))
         val kept = s.mergeNotes(NOTE_DINNER, NOTE_DINNER_IDEAS)!!
         assertEquals(NOTE_DINNER, kept.id)
         assertNull(s.note(NOTE_DINNER_IDEAS))

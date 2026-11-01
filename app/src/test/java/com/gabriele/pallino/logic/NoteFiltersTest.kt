@@ -1,12 +1,15 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.ProjectId
+import com.gabriele.pallino.data.sid
+import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
 import org.junit.Assert.*
 import org.junit.Test
 
 class NoteFiltersTest {
-    private val list = Note("list", 0, "Shopping", "- [ ] Milk\n- [x] Bread", pinned = true, tags = listOf("Home"), projectId = "p", type = NoteType.List)
+    private val list = Note(NoteId("list"), sid(0), "Shopping", "- [ ] Milk\n- [x] Bread", pinned = true, tags = listOf("Home"), projectId = ProjectId("p"), type = NoteType.List)
 
     @Test fun filtersCombineAndDistinguishNotesListsAndTemplates() {
         val filters = NoteFilters(NoteKind.Lists, NotePin.Pinned, "p", "home", NoteContent.Open)

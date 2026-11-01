@@ -44,7 +44,7 @@ internal fun NoteFiltersSheet(
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 FilterChoices("Type", NoteKind.entries.map { it.label to it }, filters.kind, accent, onAccent) { onChange(filters.copy(kind = it)) }
                 FilterChoices("Pinned", NotePin.entries.map { it.label to it }, filters.pin, accent, onAccent) { onChange(filters.copy(pin = it)) }
-                FilterChoices("Project", listOf("Any" to null, "No project" to NO_PROJECT) + projects.map { it.name to it.id },
+                FilterChoices("Project", listOf("Any" to null, "No project" to NO_PROJECT) + projects.map { it.name to it.id.value },
                     filters.project, accent, onAccent) { onChange(filters.copy(project = it)) }
                 FilterChoices("Tags", listOf("Any" to null, "No tags" to NO_TAG) + tags.map { "#$it" to it },
                     filters.tag, accent, onAccent) { onChange(filters.copy(tag = it)) }

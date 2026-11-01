@@ -19,7 +19,7 @@ class HabitsScreenTest {
 
     @Test fun completingAHabitLeavesTodayAndUndoRestoresItsDateAndStats() {
         val store = AppStore()
-        val t = store.addTask(Task(0, 0, "Read", day = inDays(0), recurrence = Recurrence()))
+        val t = store.addTask(Task(tid(0), sid(0), "Read", day = inDays(0), recurrence = Recurrence()))
         store.taskFilters = store.taskFilters.copy(day = DayFilter.Today)
         val toaster = Toaster()
         rule.setContent { TasksScreen(store, toaster, onNav = {}) }
@@ -35,7 +35,7 @@ class HabitsScreenTest {
 
     @Test fun editorCanSetACustomCompletionCadence() {
         val store = AppStore()
-        val t = store.addTask(Task(0, 0, "Water plants"))
+        val t = store.addTask(Task(tid(0), sid(0), "Water plants"))
         var saved: Task? = null
         rule.setContent { TaskEditor(t, emptyList(), emptyList(), onSave = { saved = it }, onCancel = {}) }
         rule.onNodeWithContentDescription("Daily").performScrollTo().performClick()

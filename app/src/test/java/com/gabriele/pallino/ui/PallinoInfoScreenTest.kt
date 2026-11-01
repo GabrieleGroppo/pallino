@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.sid
+import com.gabriele.pallino.data.tid
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.gabriele.pallino.data.AppStore
@@ -17,7 +19,7 @@ class PallinoInfoScreenTest {
 
     @Test fun logoOpensInformationAndReturnsToTheDraft() {
         val store = AppStore()
-        store.addTask(Task(0, 0, "Example"))
+        store.addTask(Task(tid(0), sid(0), "Example"))
         val capture = CaptureState().apply { text = androidx.compose.ui.text.input.TextFieldValue("Draft") }
         rule.setContent { CaptureScreen(store, capture, Toaster(), onNav = {}, onStartMeeting = {}, onOpenProfile = {}) }
         rule.onNodeWithContentDescription("Pallino").performClick()

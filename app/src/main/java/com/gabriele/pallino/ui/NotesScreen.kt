@@ -70,7 +70,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.spaceOf
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Spaces
+import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.logic.whenLabel
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.MAX_TAGS
@@ -110,23 +114,23 @@ fun NotesScreen(
     onBack: () -> Unit = {},
     templates: Boolean = false,
     onOpenTemplates: () -> Unit = {},
-    onCreateTemplate: (Int) -> Unit = {},
+    onCreateTemplate: (SpaceId) -> Unit = {},
 ) {
-    var templateScope by remember { mutableIntStateOf(-1) }
+    var templateScope by remember { mutableStateOf<SpaceId?>(null) }
     var templateTag by remember { mutableStateOf<String?>(null) }
     var templateProject by remember { mutableStateOf<String?>(null) }
-    val scope = if (store.sharedSpaceNavigation) store.sharedSpaceScope else if (templates) templateScope else store.notesSpace.takeIf { it in Spaces.indices } ?: -1
-    val sp = Spaces.getOrNull(scope)
+    val sp = spaceOf(if (store.sharedSpaceNavigation) store.sharedSpaceScope else if (templates) templateScope else store.notesSpace)
+    val scope = sp?.id // null: all spaces
     val h = sp?.header ?: NeutralHeader
     val main by animateColorAsState(h.bg, tween(300), label = "scope")
-    val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
+    val spaceProjects = if (scope != null) store.projectsIn(scope) else emptyList()
     val inScope = store.notes.filter {
-        (if (templates) it.isTemplate else !it.isTemplate && it.archived == archive) && (scope < 0 || it.space == scope)
+        (if (templates) it.isTemplate else !it.isTemplate && it.archived == archive) && (scope == null || it.space == scope)
     }
     // Options don't disappear merely because another filter narrowed the results.
     val tagsHere = inScope.flatMap { it.filterTags().map(String::lowercase) }
         .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-    val filters = store.noteFilters.keeping(spaceProjects.map { it.id }, tagsHere)
+    val filters = store.noteFilters.keeping(spaceProjects.map { it.id.value }, tagsHere)
     var sheet by remember { mutableStateOf(false) }
     val projectFilter = if (templates) templateProject else filters.project
     val activeTag = if (templates) templateTag?.takeIf { it in tagsHere } else filters.tag
@@ -136,24 +140,24 @@ fun NotesScreen(
     fun pickTag(tag: String?) {
         if (templates) templateTag = tag else store.noteFilters = filters.copy(tag = tag)
     }
-    fun pickScope(i: Int) {
+    fun pickScope(id: SpaceId?) {
         if (store.sharedSpaceNavigation) {
             templateProject = null
             templateTag = null
-            store.selectSpaceScope(i)
+            store.selectSpaceScope(id)
             return
         }
         if (templates) {
-            templateScope = i
+            templateScope = id
             templateProject = null
             templateTag = null
         } else {
-            if (scope != i) store.noteFilters = filters.forOtherSpace()
-            store.notesSpace = i
+            if (scope != id) store.noteFilters = filters.forOtherSpace()
+            store.notesSpace = id
         }
     }
     val visible = inScope.filter { n ->
-        if (templates) (projectFilter == null || n.projectId == projectFilter) &&
+        if (templates) (projectFilter == null || (n.projectId?.value ?: NO_PROJECT) == projectFilter) &&
             (activeTag == null || n.filterTags().any { it.equals(activeTag, true) }) else filters.matches(n)
     }
     // in the archive a pin doesn't count: it is kept for when the note comes back
@@ -185,7 +189,7 @@ fun NotesScreen(
                         .size(10.dp).background(h.accent, CircleShape).border(2.dp, h.bg, CircleShape))
                 }
                 if (templates) {
-                    RoundIconButton(AppIcons.Plus, "New template", { onCreateTemplate(if (scope >= 0) scope else store.space) }, iconSize = 22.dp, background = fill, tint = h.fg)
+                    RoundIconButton(AppIcons.Plus, "New template", { onCreateTemplate(scope ?: store.space) }, iconSize = 22.dp, background = fill, tint = h.fg)
                     RoundIconButton(AppIcons.Close, "Close templates", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
                 } else if (archive) {
                     RoundIconButton(AppIcons.Close, "Close the archive", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
@@ -204,9 +208,9 @@ fun NotesScreen(
                     .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ScopeChip("All", scope == -1, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(-1) }
-                Spaces.forEachIndexed { i, s ->
-                    SpaceScopeChip(s, scope == i, h) { pickScope(i) }
+                ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
+                Spaces.forEach { s ->
+                    SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
                 }
             }
             if (spaceProjects.isNotEmpty() && sp != null) {
@@ -219,7 +223,7 @@ fun NotesScreen(
                     ScopeChip("All projects", projectFilter == null, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(null) }
                     if (!templates) ScopeChip("No project", projectFilter == NO_PROJECT, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(NO_PROJECT) }
                     spaceProjects.forEach { p ->
-                        ScopeChip(p.name, projectFilter == p.id, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(p.id) }
+                        ScopeChip(p.name, projectFilter == p.id.value, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(p.id.value) }
                     }
                 }
             }
@@ -310,20 +314,20 @@ fun NotesScreen(
 @Composable
 fun NoteDetailScreen(
     store: AppStore,
-    noteId: String,
+    noteId: NoteId,
     toaster: Toaster,
     onBack: () -> Unit,
-    onOpenTasksForNote: (String) -> Unit = {},
-    onOpenNote: (String) -> Unit = {},
+    onOpenTasksForNote: (NoteId) -> Unit = {},
+    onOpenNote: (NoteId) -> Unit = {},
     initialEditing: Boolean = false,
-    onUseTemplate: (String) -> Unit = {},
+    onUseTemplate: (NoteId) -> Unit = {},
 ) {
     val note = store.notes.firstOrNull { it.id == noteId }
     if (note == null) {
         LaunchedEffect(Unit) { onBack() }
         return
     }
-    val c = Spaces[note.space]
+    val c = spaceFor(note.space)
     val exporter = rememberExporter(toaster)
     var editing by remember(noteId) { mutableStateOf(false) }
     var moreMenu by remember(noteId) { mutableStateOf(false) }
@@ -766,7 +770,7 @@ private fun MergeSheet(current: Note, other: Note, onDismiss: () -> Unit, onMerg
     var keepCurrent by remember(other.id) { mutableStateOf(true) }
     val keep = if (keepCurrent) current else other
     val merged = mergeNotes(keep, if (keepCurrent) other else current)
-    val c = Spaces[current.space]
+    val c = spaceFor(current.space)
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -842,7 +846,7 @@ private fun MergeSheet(current: Note, other: Note, onDismiss: () -> Unit, onMerg
 /** The tasks "Extract tasks" found, to pick before creating them. */
 @Composable
 private fun ExtractSheet(note: Note, candidates: List<Proposed>, onDismiss: () -> Unit, onCreate: (picked: List<Int>) -> Unit) {
-    val c = Spaces[note.space]
+    val c = spaceFor(note.space)
     var skipped by remember(candidates) { mutableStateOf(setOf<Int>()) }
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {

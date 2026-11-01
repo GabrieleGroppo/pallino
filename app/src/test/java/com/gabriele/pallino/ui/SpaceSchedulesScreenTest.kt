@@ -43,8 +43,8 @@ class SpaceSchedulesScreenTest {
         val store = app.store
         store.completeOnboarding("Ada", "")
         val work = store.addSpace("Work", 0)
-        val task = store.addTask(Task(0, work, "Notification target"))
-        store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = 0, days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
+        val task = store.addTask(Task(tid(0), work, "Notification target"))
+        store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = sid(0), days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
         rule.setContent { Pallino(open = Open.Task(task.id)) }
         rule.onNodeWithText("Notification target").assertExists()
         assertEquals(work, store.space)
@@ -75,6 +75,6 @@ class SpaceSchedulesScreenTest {
             opening = Open.App
         }
         rule.onNode(hasSetTextAction()).assertTextEquals("Keep this draft")
-        assertEquals(0, store.space)
+        assertEquals(sid(0), store.space)
     }
 }

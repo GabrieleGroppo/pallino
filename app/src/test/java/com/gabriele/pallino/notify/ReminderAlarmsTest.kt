@@ -1,5 +1,8 @@
 package com.gabriele.pallino.notify
 
+import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.data.sid
+import com.gabriele.pallino.data.tid
 import com.gabriele.pallino.data.inDays
 import android.Manifest
 import android.app.AlarmManager
@@ -44,8 +47,8 @@ class ReminderAlarmsTest {
     fun theNextReminderIsTheAlarm() {
         ReminderAlarms.reschedule(context, now)
         assertNull(shadowOf(alarmManager).nextScheduledAlarm) // nothing to remind
-        store.addTask(Task(0, 0, "Call the dentist", reminders = listOf(Reminder.At(now.plusHours(2)))))
-        store.addTask(Task(0, 0, "Water the plants", reminders = listOf(Reminder.At(now.plusHours(1)))))
+        store.addTask(Task(tid(0), sid(0), "Call the dentist", reminders = listOf(Reminder.At(now.plusHours(2)))))
+        store.addTask(Task(tid(0), sid(0), "Water the plants", reminders = listOf(Reminder.At(now.plusHours(1)))))
         // adding a task sets the alarm already (the app's hook); the earlier one comes first
         assertEquals(now.plusHours(1).millis(), shadowOf(alarmManager).nextScheduledAlarm!!.triggerAtTime)
     }
@@ -53,7 +56,7 @@ class ReminderAlarmsTest {
     @Test
     fun dueRemindersShowAndGoAway() {
         ReminderAlarms.reschedule(context, now.minusMinutes(5)) // checked until five minutes ago
-        val t = store.addTask(Task(0, 0, "Call the dentist", reminders = listOf(Reminder.At(now.minusMinutes(1)), Reminder.Before(30))))
+        val t = store.addTask(Task(tid(0), sid(0), "Call the dentist", reminders = listOf(Reminder.At(now.minusMinutes(1)), Reminder.Before(30))))
         ReminderAlarms.fireDue(context, now)
         assertEquals(1, notifications.size)
         assertEquals("Call the dentist", shadowOf(notifications.single()).contentTitle)
@@ -70,7 +73,7 @@ class ReminderAlarmsTest {
         if (inAnHour.toLocalDate() != now.toLocalDate()) return // too close to midnight for "today"
         ReminderAlarms.reschedule(context, now)
         val time = "%d:%02d %s".format((inAnHour.hour + 11) % 12 + 1, inAnHour.minute, if (inAnHour.hour < 12) "AM" else "PM")
-        store.addTask(Task(0, 0, "Dinner", day = inDays(0), time = time))
+        store.addTask(Task(tid(0), sid(0), "Dinner", day = inDays(0), time = time))
         assertEquals(inAnHour.millis(), shadowOf(alarmManager).nextScheduledAlarm!!.triggerAtTime)
         store.reminderLead = null
         assertNull(shadowOf(alarmManager).nextScheduledAlarm)
@@ -78,10 +81,10 @@ class ReminderAlarmsTest {
 
     @Test
     fun doneLaterAndTomorrowFromTheNotification() {
-        val a = store.addTask(Task(0, 0, "Call the dentist", day = inDays(0)))
-        val b = store.addTask(Task(0, 0, "Water the plants", day = inDays(0)))
-        val c = store.addTask(Task(0, 0, "Buy a gift"))
-        fun tap(action: String, id: Int) = ReminderActionReceiver().onReceive(context, Intent(action).putExtra(Notifier.EXTRA_TASK, id))
+        val a = store.addTask(Task(tid(0), sid(0), "Call the dentist", day = inDays(0)))
+        val b = store.addTask(Task(tid(0), sid(0), "Water the plants", day = inDays(0)))
+        val c = store.addTask(Task(tid(0), sid(0), "Buy a gift"))
+        fun tap(action: String, id: TaskId) = ReminderActionReceiver().onReceive(context, Intent(action).putExtra(Notifier.EXTRA_TASK, id.value))
         tap(ReminderActionReceiver.DONE, a.id)
         assertTrue(store.task(a.id)!!.done)
         tap(ReminderActionReceiver.LATER, b.id)
@@ -93,7 +96,7 @@ class ReminderAlarmsTest {
 
     @Test
     fun theMorningSummaryComesWhenItIsOn() {
-        store.addTask(Task(0, 0, "Call the dentist", day = inDays(0)))
+        store.addTask(Task(tid(0), sid(0), "Call the dentist", day = inDays(0)))
         val at = now.minusMinutes(1)
         ReminderAlarms.reschedule(context, now.minusMinutes(5))
         ReminderAlarms.fireDue(context, now)
@@ -111,7 +114,7 @@ class ReminderAlarmsTest {
     fun theEveningSummaryComesBesideTheMorningOne() {
         val at = now.minusMinutes(1)
         if (at.toLocalDate() != now.toLocalDate()) return // too close to midnight
-        store.addTask(Task(0, 0, "Water the plants", day = inDays(0)))
+        store.addTask(Task(tid(0), sid(0), "Water the plants", day = inDays(0)))
         store.summaryAt = at.toLocalTime()
         store.eveningAt = at.toLocalTime()
         context.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().clear().commit()

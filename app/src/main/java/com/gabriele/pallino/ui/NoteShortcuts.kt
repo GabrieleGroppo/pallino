@@ -11,6 +11,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Spaces
+import com.gabriele.pallino.data.spaceOf
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -46,7 +47,7 @@ internal fun NoteShortcuts(value: TextFieldValue, templates: List<Note> = emptyL
             TextButton(onClick = { insert(LocalDateTime.now().format(formatter)) }) { Text("@$name") }
         }
         snippets.forEach { (name, note) ->
-            val space = if (snippets.count { it.first == name } > 1) Spaces.getOrNull(note.space)?.name?.let { " · $it" }.orEmpty() else ""
+            val space = if (snippets.count { it.first == name } > 1) spaceOf(note.space)?.name?.let { " · $it" }.orEmpty() else ""
             TextButton(onClick = { insert(note.body) }) { Text("@$name · ${note.title}$space") }
         }
     }

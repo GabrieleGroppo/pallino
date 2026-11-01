@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.sid
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.NoteId
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,10 +27,10 @@ class NoteTemplateScreenTest {
     @Test fun theButtonNextToArchiveOpensOnlyTemplatesAndCanCreateOneInTheSelectedSpace() {
         val store = AppStore()
         val work = store.addSpace("Work", 0)
-        store.addNote(Note("", 0, "An ordinary note", "Body"))
-        store.addNote(Note("", 0, "Meeting template", markdown, type = NoteType.Template))
+        store.addNote(Note(NoteId(""), sid(0), "An ordinary note", "Body"))
+        store.addNote(Note(NoteId(""), sid(0), "Meeting template", markdown, type = NoteType.Template))
         var templates by mutableStateOf(false)
-        var createdIn = -1
+        var createdIn: SpaceId? = null
         rule.setContent {
             NotesScreen(store, onNav = {}, onOpenNote = {}, templates = templates,
                 onOpenTemplates = { templates = true }, onBack = { templates = false },
@@ -53,7 +56,7 @@ class NoteTemplateScreenTest {
 
     @Test fun savingAnExistingNoteFromItsMenuMakesATemplate() {
         val store = AppStore()
-        val note = store.addNote(Note("", 0, "Meeting", markdown))
+        val note = store.addNote(Note(NoteId(""), sid(0), "Meeting", markdown))
         val toaster = Toaster()
         rule.setContent { NoteDetailScreen(store, note.id, toaster, onBack = {}) }
         rule.onNodeWithContentDescription("More: export, delete").performClick()
@@ -66,7 +69,7 @@ class NoteTemplateScreenTest {
 
     @Test fun aNewTemplateCanBeEditedUsedAndFilledWithoutChangingTheOriginal() {
         val store = AppStore()
-        val template = store.addNote(Note("", 0, "New template", "", type = NoteType.Template))
+        val template = store.addNote(Note(NoteId(""), sid(0), "New template", "", type = NoteType.Template))
         var noteId by mutableStateOf(template.id)
         rule.setContent {
             NoteDetailScreen(store, noteId, Toaster(), onBack = {}, initialEditing = true,
@@ -91,7 +94,7 @@ class NoteTemplateScreenTest {
 
     @Test fun deletingATemplateCanBeUndoneAndKeepsNotesCreatedFromIt() {
         val store = AppStore()
-        val template = store.addNote(Note("", 0, "Meeting template", markdown, type = NoteType.Template))
+        val template = store.addNote(Note(NoteId(""), sid(0), "Meeting template", markdown, type = NoteType.Template))
         val note = store.useTemplate(template.id)!!
         val toaster = Toaster()
         var wentBack = false

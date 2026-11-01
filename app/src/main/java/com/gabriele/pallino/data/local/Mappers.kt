@@ -1,0 +1,86 @@
+package com.gabriele.pallino.data.local
+
+import com.gabriele.pallino.data.HabitCodec
+import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.NoteType
+import com.gabriele.pallino.data.Person
+import com.gabriele.pallino.data.Place
+import com.gabriele.pallino.data.PlaceId
+import com.gabriele.pallino.data.Project
+import com.gabriele.pallino.data.ProjectId
+import com.gabriele.pallino.data.RecurrenceCodec
+import com.gabriele.pallino.data.Reminder
+import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.TaskId
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+/*
+ * The only place where rows and models meet. A task, note or space is one row and its child rows (tags,
+ * reminders, people), in their order.
+ */
+
+/** A task as its rows. */
+data class TaskRows(val task: TaskEntity, val tags: List<TaskTagEntity>, val reminders: List<ReminderEntity>)
+
+fun Task.toRows(position: Int) = TaskRows(
+    TaskEntity(
+        id = id.value, spaceId = space.value, position = position, title = title, description = desc,
+        dueDay = day?.toEpochDay(), time = time, deadlineDay = deadline?.toEpochDay(), deadlineTime = deadlineTime,
+        priority = prio, who = who, location = location, done = done, noteId = noteId?.value, parentId = parentId?.value,
+        projectId = projectId?.value, recurrence = recurrence?.let(RecurrenceCodec::encode), habit = HabitCodec.encode(habit),
+    ),
+    tags.mapIndexed { i, tag -> TaskTagEntity(id.value, i, tag) },
+    reminders.mapIndexed { i, r ->
+        when (r) {
+            is Reminder.At -> ReminderEntity(id.value, i, r.time.toString(), null)
+            is Reminder.Before -> ReminderEntity(id.value, i, null, r.minutes)
+        }
+    },
+)
+
+fun TaskRows.toModel() = Task(
+    id = TaskId(task.id), space = SpaceId(task.spaceId), title = task.title, desc = task.description,
+    day = task.dueDay?.let(LocalDate::ofEpochDay), time = task.time, deadline = task.deadlineDay?.let(LocalDate::ofEpochDay),
+    deadlineTime = task.deadlineTime, prio = task.priority, tags = tags.map { it.tag }, who = task.who, location = task.location,
+    done = task.done, noteId = task.noteId?.let(::NoteId), parentId = task.parentId?.let(::TaskId),
+    projectId = task.projectId?.let(::ProjectId),
+    reminders = reminders.mapNotNull { r ->
+        r.at?.let { Reminder.At(LocalDateTime.parse(it)) } ?: r.minutesBefore?.let { Reminder.Before(it) }
+    },
+    recurrence = task.recurrence?.let(RecurrenceCodec::decode), habit = HabitCodec.decode(task.habit),
+)
+
+/** A note as its rows. */
+data class NoteRows(val note: NoteEntity, val tags: List<NoteTagEntity>)
+
+fun Note.toRows(position: Int) = NoteRows(
+    NoteEntity(id.value, space.value, position, title, body, pinned, projectId?.value, type.key, archived),
+    tags.mapIndexed { i, tag -> NoteTagEntity(id.value, i, tag) },
+)
+
+fun NoteRows.toModel() = Note(
+    NoteId(note.id), SpaceId(note.spaceId), note.title, note.body, note.pinned, tags.map { it.tag },
+    note.projectId?.let(::ProjectId), NoteType.of(note.type), note.archived,
+)
+
+/** A space as its rows. */
+data class SpaceRows(val space: SpaceEntity, val people: List<PersonEntity>)
+
+fun Space.toRows(position: Int) = SpaceRows(
+    SpaceEntity(id.value, position, name, palette, prompt),
+    people.mapIndexed { i, p -> PersonEntity(id.value, i, p.name, p.role) },
+)
+
+fun SpaceRows.toModel() = Space(space.name, space.palette, space.prompt, people.map { Person(it.name, it.role) }, SpaceId(space.id))
+
+fun Project.toEntity(position: Int) = ProjectEntity(id.value, space.value, position, name)
+
+fun ProjectEntity.toModel() = Project(ProjectId(id), SpaceId(spaceId), name)
+
+fun Place.toEntity(position: Int) = PlaceEntity(id.value, position, name)
+
+fun PlaceEntity.toModel() = Place(PlaceId(id), name)

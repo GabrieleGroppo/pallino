@@ -60,6 +60,10 @@ import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.Spaces
+import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.logic.dateLabel
 import com.gabriele.pallino.data.currentStreak
@@ -80,18 +84,18 @@ import kotlin.math.max
 @Composable
 fun TaskScreen(
     store: AppStore,
-    taskId: Int,
+    taskId: TaskId,
     toaster: Toaster,
     onBack: () -> Unit,
-    onOpenNote: (String) -> Unit,
-    onOpenTask: (Int) -> Unit = {},
+    onOpenNote: (NoteId) -> Unit,
+    onOpenTask: (TaskId) -> Unit = {},
 ) {
     val t = store.tasks.firstOrNull { it.id == taskId }
     if (t == null) {
         LaunchedEffect(Unit) { onBack() }
         return
     }
-    val c = Spaces[t.space]
+    val c = spaceFor(t.space)
     val note = store.noteForTask(t.id)
     var picking by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
@@ -348,7 +352,7 @@ fun TaskScreen(
                 }
             }
             if (note != null) {
-                val nc = Spaces[note.space]
+                val nc = spaceFor(note.space)
                 Row(
                     Modifier
                         .padding(top = 2.dp)
@@ -509,8 +513,8 @@ fun CompleteParentDialog(t: Task, openSubtasks: Int, onAll: () -> Unit, onOnlyTh
 
 /** The notes of the task's space, to attach the task to one; archived ones only if it is attached to it already. */
 @Composable
-private fun NotePicker(store: AppStore, space: Int, current: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val c = Spaces[space]
+private fun NotePicker(store: AppStore, space: SpaceId, current: NoteId?, onPick: (NoteId) -> Unit, onDismiss: () -> Unit) {
+    val c = spaceFor(space)
     val notes = store.notes.filter { !it.isTemplate && it.space == space && (!it.archived || it.id == current) }.sortedByDescending { it.pinned }
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
@@ -582,8 +586,8 @@ private fun LinkRow(icon: ImageVector, label: String, tint: Color, onClick: () -
 
 /** Bottom sheet to choose a task, for parent ↔ subtask links. */
 @Composable
-private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, current: Int?, space: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
-    val c = Spaces[space]
+private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, current: TaskId?, space: SpaceId, onPick: (TaskId) -> Unit, onDismiss: () -> Unit) {
+    val c = spaceFor(space)
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         Box(

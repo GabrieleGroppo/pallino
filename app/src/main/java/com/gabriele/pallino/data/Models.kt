@@ -3,14 +3,19 @@ package com.gabriele.pallino.data
 import androidx.compose.runtime.mutableStateListOf
 import com.gabriele.pallino.logic.projectKey
 import java.time.LocalDate
-import java.util.UUID
 
 /**
- * A space (University, Personal…). Spaces are referred to by their position in [Spaces]. [prompt] tells the AI what
- * matters in this space (Focus ranks with it); [people] are the ones its tasks can be assigned to. How it is drawn
- * (its palette's tones) belongs to the UI (`ui/theme`).
+ * A space (University, Personal…), known by its [id]; its place among the spaces is its position in [Spaces]. [prompt]
+ * tells the AI what matters in this space (Focus ranks with it); [people] are the ones its tasks can be assigned to.
+ * How it is drawn (its palette's tones) belongs to the UI (`ui/theme`).
  */
-data class Space(val name: String, val palette: Int = 0, val prompt: String = "", val people: List<Person> = emptyList())
+data class Space(
+    val name: String,
+    val palette: Int = 0,
+    val prompt: String = "",
+    val people: List<Person> = emptyList(),
+    val id: SpaceId = SpaceId.new(),
+)
 
 /** How many colour palettes a space can have ([Space.palette] is one of 0 until this); the UI draws them. */
 const val PALETTE_COUNT = 8
@@ -31,17 +36,23 @@ fun defaultSpaces() = listOf(Space("Personal", 1))
 /** The three fixed spaces before spaces could be made (before 0.10): data from then counts on them by position. */
 fun legacySpaces() = listOf(Space("University", 0), Space("Personal", 1), Space("Rotaract", 2))
 
-/**
- * The spaces, shared by the whole UI and kept in step with the database by [AppStore]. They are only
- * added at the end or removed through [AppStore.deleteSpace], which renumbers what comes after.
- */
+/** The spaces in their order, shared by the whole UI and kept in step with the database by [AppStore]. */
 val Spaces = mutableStateListOf<Space>().apply { addAll(defaultSpaces()) }
 
-/** A place the user goes often ("Home", "Main library"). Tasks name it with "at …". [id] is a UUID. */
-data class Place(val id: String, val name: String)
+/** The space with [id], if there is one. */
+fun spaceOf(id: SpaceId?): Space? = id?.let { sid -> Spaces.firstOrNull { it.id == sid } }
 
-/** A project inside a space (no subprojects). Tasks and notes can belong to one. [id] is a UUID. */
-data class Project(val id: String, val space: Int, val name: String)
+/** The space with [id], or the first one if it has gone (a screen still showing something deleted meanwhile). */
+fun spaceFor(id: SpaceId): Space = spaceOf(id) ?: Spaces.first()
+
+/** Where space [id] is among the spaces, or -1. */
+fun spaceIndex(id: SpaceId?): Int = Spaces.indexOfFirst { it.id == id }
+
+/** A place the user goes often ("Home", "Main library"). Tasks name it with "at …". */
+data class Place(val id: PlaceId, val name: String)
+
+/** A project inside a space (no subprojects). Tasks and notes can belong to one. */
+data class Project(val id: ProjectId, val space: SpaceId, val name: String)
 
 /**
  * Two project names are the same project when they differ only in case, spaces or punctuation, as "&" reads them
@@ -67,8 +78,8 @@ enum class SwipeAction(val label: String) {
 }
 
 data class Task(
-    val id: Int,
-    val space: Int,
+    val id: TaskId,
+    val space: SpaceId,
     val title: String,
     val desc: String = "",
     /** The day it is planned for, or null when the task has no date (it sits in the Inbox). */
@@ -86,11 +97,11 @@ data class Task(
     val location: String = "",
     val done: Boolean = false,
     /** The note this task belongs to. The link goes one way: the note's text knows nothing about it. */
-    val noteId: String? = null,
+    val noteId: NoteId? = null,
     /** The task this is a subtask of. Two levels only: a subtask has no subtasks ([MAX_TASK_LEVELS]). */
-    val parentId: Int? = null,
+    val parentId: TaskId? = null,
     /** The project in its space, if any. */
-    val projectId: String? = null,
+    val projectId: ProjectId? = null,
     /** Reminders set for this task (";…" when it was written); the one at its time comes from the settings. */
     val reminders: List<Reminder> = emptyList(),
     val recurrence: Recurrence? = null,
@@ -106,15 +117,15 @@ const val MAX_TAGS = 3
 /** [tags] without repeats (whatever the case), the first [MAX_TAGS] of them: the ones written later are left out. */
 fun capTags(tags: List<String>): List<String> = tags.distinctBy { it.lowercase() }.take(MAX_TAGS)
 
-/** A note: a title, a Markdown body and its tags (kept apart from the text). [id] is a UUID. */
+/** A note: a title, a Markdown body and its tags (kept apart from the text). */
 data class Note(
-    val id: String,
-    val space: Int,
+    val id: NoteId,
+    val space: SpaceId,
     val title: String,
     val body: String,
     val pinned: Boolean = false,
     val tags: List<String> = emptyList(),
-    val projectId: String? = null,
+    val projectId: ProjectId? = null,
     val type: NoteType = NoteType.Note,
     /** In the archive: out of Notes (and of the lists that pick a note), still searched. A pinned one stays pinned for when it comes back. */
     val archived: Boolean = false,
@@ -153,12 +164,12 @@ data class ImportedNote(
 data class Person(val name: String, val role: String = "")
 
 /** A person taken out of a space ([AppStore.removePerson]): where they were, and the tasks that were theirs. */
-data class RemovedPerson(val space: Int, val person: Person, val at: Int, val taskIds: List<Int>)
+data class RemovedPerson(val space: SpaceId, val person: Person, val at: Int, val taskIds: List<TaskId>)
 
 /** A recorded meeting waiting for the remote AI to pull out its tasks and minutes. */
 data class MeetingJob(
     val id: String,
-    val space: Int,
+    val space: SpaceId,
     /** How many lines of the (sample) transcript were recorded. */
     val heard: Int,
     val pullTasks: Boolean,
@@ -216,4 +227,3 @@ interface Persistence {
     }
 }
 
-fun newNoteId(): String = UUID.randomUUID().toString()

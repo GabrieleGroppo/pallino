@@ -1,5 +1,8 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.sid
+import com.gabriele.pallino.data.tid
+import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.inDays
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,8 +25,8 @@ class NoteLanguageTest {
         assertEquals("Call Luca, Marta, Giulia…", noteTitleFrom("Call Luca, Marta, Giulia, and Paolo"))
         assertEquals("New note", noteTitleFrom("  \n#tag"))
         // a title written stays
-        assertEquals("Mine", buildNote(0, "Mine", "Some text here and more").title)
-        assertEquals("Some text here and more", buildNote(0, "  ", "Some text here and more").title)
+        assertEquals("Mine", buildNote(sid(0), "Mine", "Some text here and more").title)
+        assertEquals("Some text here and more", buildNote(sid(0), "  ", "Some text here and more").title)
     }
 
     @Test
@@ -65,13 +68,13 @@ class ExportTest {
     @Test
     fun pallinoHasFrontMatterWithAttachedTasks() {
         val note = com.gabriele.pallino.data.Note(
-            "n-1", 2, "Charity dinner – menu", "- [x] Taste the starters\n- [ ] Choose the vegetarian main",
+            NoteId("n-1"), sid(2), "Charity dinner – menu", "- [x] Taste the starters\n- [ ] Choose the vegetarian main",
             tags = listOf("dinner", "rotaract"),
         )
         val tasks = listOf(
-            com.gabriele.pallino.data.Task(11, 2, "Choose the vegetarian main", day = inDays(1), noteId = "n-1"),
-            com.gabriele.pallino.data.Task(12, 2, "Unrelated", day = inDays(0)),
-            com.gabriele.pallino.data.Task(13, 2, "Finalize the menu", day = inDays(0), noteId = "n-1"),
+            com.gabriele.pallino.data.Task(tid(11), sid(2), "Choose the vegetarian main", day = inDays(1), noteId = NoteId("n-1")),
+            com.gabriele.pallino.data.Task(tid(12), sid(2), "Unrelated", day = inDays(0)),
+            com.gabriele.pallino.data.Task(tid(13), sid(2), "Finalize the menu", day = inDays(0), noteId = NoteId("n-1")),
         )
         assertEquals(
             """
@@ -94,7 +97,7 @@ class ExportTest {
     @Test
     fun markdownIsCleanForOtherApps() {
         val note = com.gabriele.pallino.data.Note(
-            "n-2", 0, "Thesis ideas", "- Privacy ==trade-offs==\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays",
+            NoteId("n-2"), sid(0), "Thesis ideas", "- Privacy ==trade-offs==\n- [ ] Ask _Rossi_ about **datasets**, *soon*\nsnake_case stays",
             tags = listOf("thesis"),
         )
         val md = noteMarkdown(note)
@@ -108,7 +111,7 @@ class ExportTest {
 
     @Test
     fun aListKeepsItsTypeInThePallinoFile() {
-        val list = com.gabriele.pallino.data.Note("n-4", 0, "Shopping", "- milk\n- bread", type = com.gabriele.pallino.data.NoteType.List)
+        val list = com.gabriele.pallino.data.Note(NoteId("n-4"), sid(0), "Shopping", "- milk\n- bread", type = com.gabriele.pallino.data.NoteType.List)
         val file = notePallino(list, emptyList())
         assertTrue(file.contains("Type: list"))
         assertEquals(com.gabriele.pallino.data.NoteType.List, parseNoteMarkdown(file).type)
@@ -120,8 +123,8 @@ class ExportTest {
 
     @Test
     fun pallinoKeepsEverything() {
-        val note = com.gabriele.pallino.data.Note("n-3", 0, "Reading", "Read _this_ and ==that==", tags = listOf("thesis"))
-        val tasks = listOf(com.gabriele.pallino.data.Task(1, 0, "Order the books", noteId = "n-3"))
+        val note = com.gabriele.pallino.data.Note(NoteId("n-3"), sid(0), "Reading", "Read _this_ and ==that==", tags = listOf("thesis"))
+        val tasks = listOf(com.gabriele.pallino.data.Task(tid(1), sid(0), "Order the books", noteId = NoteId("n-3")))
         val back = parseNoteMarkdown(notePallino(note, tasks, "Thesis"))
         assertEquals("Reading", back.title)
         assertEquals("Thesis", back.project)
@@ -166,9 +169,9 @@ class ExportTest {
         assertEquals("milk, bread, eggs", listTitleFrom("- [ ] milk\n  - [ ] skimmed\n- [x] **bread**\n- [ ] eggs #shop"))
         assertEquals("milk, bread, eggs, flour…", listTitleFrom("- milk\n- bread\n- eggs\n- flour\n- sugar"))
         assertEquals("New list", listTitleFrom("- #shop"))
-        assertEquals("milk, bread", buildNote(0, "", "- milk\n- bread", com.gabriele.pallino.data.NoteType.List).title)
+        assertEquals("milk, bread", buildNote(sid(0), "", "- milk\n- bread", com.gabriele.pallino.data.NoteType.List).title)
         // a text note made of the same lines takes its first line
-        assertEquals("milk", buildNote(0, "", "- milk\n- bread").title)
+        assertEquals("milk", buildNote(sid(0), "", "- milk\n- bread").title)
     }
 
     @Test
@@ -191,7 +194,7 @@ class ExportTest {
 
     @Test
     fun aToDoUnderAnotherInATextNoteIsProposedAsItsSubtask() {
-        val note = com.gabriele.pallino.data.Note("n-5", 0, "Move", "Boxes\n- [ ] Buy boxes\n  - [ ] Tape too\nJust a thought")
+        val note = com.gabriele.pallino.data.Note(NoteId("n-5"), sid(0), "Move", "Boxes\n- [ ] Buy boxes\n  - [ ] Tape too\nJust a thought")
         val p = extractTasks(note, emptyList())
         assertEquals(listOf("Buy boxes", "Tape too"), p.map { it.task.title })
         assertEquals(listOf(null, 0), p.map { it.parent })

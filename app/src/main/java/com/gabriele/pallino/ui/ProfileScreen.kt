@@ -90,13 +90,15 @@ import com.gabriele.pallino.voice.phoneLocales
 import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.Place
 import com.gabriele.pallino.data.Spaces
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.logic.NoteFormat
 import com.gabriele.pallino.logic.notesZip
 import java.time.LocalDate
 
 /** The profile: name, a few numbers, the spaces, the settings and the data on this phone. */
 @Composable
-fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (Int) -> Unit = {}) {
+fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}) {
     val focus = LocalFocusManager.current
     var first by remember { mutableStateOf(store.firstName) }
     var last by remember { mutableStateOf(store.lastName) }
@@ -210,15 +212,15 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
                 }
             }
             Spaces.forEachIndexed { i, s ->
-                val tasks = store.tasks.count { it.space == i && !it.done }
-                val notes = store.notes.count { it.space == i }
-                val projects = store.projectsIn(i).size
+                val tasks = store.tasks.count { it.space == s.id && !it.done }
+                val notes = store.notes.count { it.space == s.id }
+                val projects = store.projectsIn(s.id).size
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(s.rowBg)
-                        .clickable(enabled = !reordering, onClickLabel = "Open ${s.name} settings") { onOpenSpace(i) }
+                        .clickable(enabled = !reordering, onClickLabel = "Open ${s.name} settings") { onOpenSpace(s.id) }
                         .padding(start = 14.dp, end = if (reordering) 4.dp else 10.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -353,7 +355,7 @@ fun ProfileScreen(store: AppStore, toaster: Toaster, onBack: () -> Unit, onOpenS
             ActionRow(AppIcons.Export, "Export backup", "One .json file with every task, note and preference") {
                 exporter.saveJson("pallino-backup-${LocalDate.now()}.json", Backup.write(store))
             }
-            ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) is added to what's here; notes (.md, .pallino or a .zip of them) to ${Spaces[store.space].name}") {
+            ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) is added to what's here; notes (.md, .pallino or a .zip of them) to ${spaceFor(store.space).name}") {
                 exporter.openFile { name, bytes ->
                     importFile(store, toaster, name, bytes) {
                         restoring = false

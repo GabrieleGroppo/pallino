@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.sid
+import com.gabriele.pallino.data.NoteId
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,7 +22,7 @@ class NoteShortcutsTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun insertsTemplateBodyAtCursorWithoutTitleAndPreservesFollowingText() {
-        val snippet = Note("1", 0, "Event", "**Evento**\n- 📍 %luogo%", type = NoteType.Template)
+        val snippet = Note(NoteId("1"), sid(0), "Event", "**Evento**\n- 📍 %luogo%", type = NoteType.Template)
         var value by mutableStateOf(TextFieldValue("Before @ev after", TextRange(10)))
         rule.setContent { NoteShortcuts(value, listOf(snippet)) { value = it } }
         rule.onNodeWithText("@event · Event").performClick()
@@ -30,7 +32,7 @@ class NoteShortcutsTest {
 
     @Test fun matchesTemplateTitlesAndAvoidsOverridingBuiltIns() {
         assertEquals("riunione-team", templateShortcut("Riunione team"))
-        val templates = listOf(Note("1", 0, "date", "body", type = NoteType.Template))
+        val templates = listOf(Note(NoteId("1"), sid(0), "date", "body", type = NoteType.Template))
         var value by mutableStateOf(TextFieldValue("@date", TextRange(5)))
         rule.setContent { NoteShortcuts(value, templates) { value = it } }
         rule.onAllNodesWithText("@date · date").assertCountEquals(0)

@@ -28,13 +28,13 @@ class SharedSpaceTest {
         assertEquals(TaskFilters(prio = 1), store.taskFilters)
         assertEquals(NoteFilters(kind = NoteKind.Lists), store.noteFilters)
         // Capture's existing dots and space menu use the same selection.
-        store.space = 0
-        assertEquals(0, store.sharedSpaceScope)
-        assertEquals(0, store.notesSpace)
+        store.space = sid(0)
+        assertEquals(sid(0), store.sharedSpaceScope)
+        assertEquals(sid(0), store.notesSpace)
         store.sharedSpaceNavigation = false
         store.space = work
-        assertEquals(0, store.notesSpace)
-        assertEquals(0, store.tasksSpace)
+        assertEquals(sid(0), store.notesSpace)
+        assertEquals(sid(0), store.tasksSpace)
     }
 
     @Test fun allSpacesKeepsTheLastCaptureDestinationAndReorderingDoesNotDoubleMap() {
@@ -43,41 +43,41 @@ class SharedSpaceTest {
         val third = store.addSpace("Third", 2)
         store.sharedSpaceNavigation = true
         store.selectSpaceScope(third)
-        store.moveSpace(third, 0)
-        assertEquals("Third", Spaces[store.space].name)
-        assertEquals(0, store.sharedSpaceScope)
-        assertEquals(0, store.notesSpace)
-        store.selectSpaceScope(-1)
-        assertEquals(0, store.space)
-        assertEquals(-1, store.notesSpace)
-        store.selectSpaceScope(0)
-        assertTrue(store.deleteSpace(0, moveTo = 1))
-        assertEquals(-1, store.sharedSpaceScope)
-        assertEquals(-1, store.notesSpace)
-        assertTrue(store.space in Spaces.indices)
+        store.moveSpace(spaceIndex(third), 0)
+        assertEquals("Third", spaceFor(store.space).name)
+        assertEquals(sid(0), store.sharedSpaceScope)
+        assertEquals(sid(0), store.notesSpace)
+        store.selectSpaceScope(null)
+        assertEquals(sid(0), store.space)
+        assertNull(store.notesSpace)
+        store.selectSpaceScope(sid(0))
+        assertTrue(store.deleteSpace(sid(0), moveTo = sid(1)))
+        assertNull(store.sharedSpaceScope)
+        assertNull(store.notesSpace)
+        assertTrue(spaceOf(store.space) != null)
     }
 
     @Test fun theTrialAndTheAllSpacesChoiceSurviveRestartAndBackup() {
-        SqlitePersistence(context).use { db ->
+        testPersistence(context).use { db ->
             val store = AppStore(db)
             store.sharedSpaceNavigation = true
-            store.selectSpaceScope(-1)
+            store.selectSpaceScope(null)
         }
-        SqlitePersistence(context).use { db ->
+        testPersistence(context).use { db ->
             val store = AppStore(db)
             assertTrue(store.sharedSpaceNavigation)
-            assertEquals(-1, store.sharedSpaceScope)
-            assertEquals(-1, store.notesSpace)
+            assertNull(store.sharedSpaceScope)
+            assertNull(store.notesSpace)
             val backup = Backup.read(Backup.write(store))
             store.eraseAll()
             assertFalse(store.sharedSpaceNavigation)
             store.replaceAll(backup.tasks, backup.notes, backup.settings, backup.spaces, backup.projects, backup.places)
             assertTrue(store.sharedSpaceNavigation)
-            assertEquals(-1, store.sharedSpaceScope)
+            assertNull(store.sharedSpaceScope)
         }
-        val memory = AppStore().apply { sharedSpaceNavigation = true; selectSpaceScope(-1) }
+        val memory = AppStore().apply { sharedSpaceNavigation = true; selectSpaceScope(null) }
         val settings = Backup.read(Backup.write(memory)).settings!!
         assertEquals("true", settings["sharedSpaceNavigation"])
-        assertEquals("-1", settings["tasksSpace"])
+        assertEquals("", settings["tasksSpace"])
     }
 }

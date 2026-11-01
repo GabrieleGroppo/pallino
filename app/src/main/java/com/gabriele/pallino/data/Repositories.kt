@@ -9,7 +9,7 @@ interface TaskRepository {
     val changes: Flow<List<Task>>
     fun add(task: Task): Task
     fun update(task: Task)
-    fun delete(id: Int): Long?
+    fun delete(id: TaskId): Long?
 }
 
 interface NoteRepository {
@@ -17,15 +17,15 @@ interface NoteRepository {
     val changes: Flow<List<Note>>
     fun add(note: Note): Note
     fun update(note: Note)
-    fun delete(id: String): Long?
+    fun delete(id: NoteId): Long?
 }
 
 interface SpaceRepository {
     fun current(): List<Space>
     val changes: Flow<List<Space>>
-    fun add(name: String, palette: Int): Int
-    fun update(index: Int, space: Space): Boolean
-    fun delete(index: Int, moveTo: Int? = null): Boolean
+    fun add(name: String, palette: Int): SpaceId
+    fun update(id: SpaceId, space: Space): Boolean
+    fun delete(id: SpaceId, moveTo: SpaceId? = null): Boolean
 }
 
 /** Preferences required by the first migrated screen; other preferences will move with their screens. */
@@ -57,21 +57,21 @@ class AppRepositories(store: AppStore) {
         override val changes = snapshotFlow { current() }
         override fun add(task: Task) = store.addTask(task)
         override fun update(task: Task) = store.updateTask(task)
-        override fun delete(id: Int) = store.deleteTask(id)
+        override fun delete(id: TaskId) = store.deleteTask(id)
     }
     val notes: NoteRepository = object : NoteRepository {
         override fun current() = store.notes.toList()
         override val changes = snapshotFlow { current() }
         override fun add(note: Note) = store.addNote(note)
         override fun update(note: Note) = store.updateNote(note)
-        override fun delete(id: String) = store.deleteNote(id)
+        override fun delete(id: NoteId) = store.deleteNote(id)
     }
     val spaces: SpaceRepository = object : SpaceRepository {
         override fun current() = Spaces.toList()
         override val changes = snapshotFlow { current() }
         override fun add(name: String, palette: Int) = store.addSpace(name, palette)
-        override fun update(index: Int, space: Space) = store.updateSpace(index, space)
-        override fun delete(index: Int, moveTo: Int?) = store.deleteSpace(index, moveTo)
+        override fun update(id: SpaceId, space: Space) = store.updateSpace(id, space)
+        override fun delete(id: SpaceId, moveTo: SpaceId?) = store.deleteSpace(id, moveTo)
     }
     val settings: SettingsRepository = object : SettingsRepository {
         override fun current() = SearchPreferences(store.recentSearches.toList(), store.navigation)

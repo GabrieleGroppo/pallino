@@ -24,10 +24,10 @@ class SharedSpaceScreenTest {
     @Test fun theRailFiltersTasksNotesFocusAndItsReviewAcrossTabs() {
         val store = AppStore()
         val work = store.addSpace("Work", 0)
-        store.addTask(Task(0, 0, "Personal task", day = inDays(0)))
-        store.addTask(Task(0, work, "Work task", day = inDays(0)))
-        store.addNote(Note("", 0, "Personal note", "Body"))
-        store.addNote(Note("", work, "Work note", "Body"))
+        store.addTask(Task(tid(0), sid(0), "Personal task", day = inDays(0)))
+        store.addTask(Task(tid(0), work, "Work task", day = inDays(0)))
+        store.addNote(Note(NoteId(""), sid(0), "Personal note", "Body"))
+        store.addNote(Note(NoteId(""), work, "Work note", "Body"))
         store.sharedSpaceNavigation = true
         var tab by mutableStateOf(NavTab.Tasks)
         rule.setContent {
@@ -59,7 +59,7 @@ class SharedSpaceScreenTest {
         store.sharedSpaceNavigation = true
         rule.setContent { SpaceNavigationRail(store.sharedSpaceScope, store::selectSpaceScope, Modifier) }
         rail().performTouchInput { swipe(start = center.copy(y = height - 4f), end = center.copy(y = 4f), durationMillis = 500) }
-        assertEquals(-1, store.sharedSpaceScope)
+        assertNull(store.sharedSpaceScope)
         rail().performTouchInput { swipe(start = center.copy(y = 4f), end = center.copy(y = height - 4f), durationMillis = 500) }
         assertEquals(third, store.sharedSpaceScope)
         assertEquals(third, store.notesSpace)
@@ -79,7 +79,7 @@ class SharedSpaceScreenTest {
         assertEquals(work, store.tasksSpace)
         assertEquals("Keep this draft", draft.text.text)
         rail().performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(0, store.space)
+        assertEquals(sid(0), store.space)
         rule.onAllNodes(hasContentDescription("All spaces", substring = true)).assertCountEquals(0)
     }
 
@@ -92,11 +92,11 @@ class SharedSpaceScreenTest {
         rule.onRoot().performTouchInput {
             swipe(Offset(width * 0.2f, height * 0.7f), Offset(width * 0.2f, height * 0.35f), 500)
         }
-        assertEquals(0, store.space)
+        assertEquals(sid(0), store.space)
         rule.onRoot().performTouchInput {
             swipe(Offset(width * 0.2f, height * 0.35f), Offset(width * 0.2f, height * 0.7f), 500)
         }
-        assertEquals(0, store.space)
+        assertEquals(sid(0), store.space)
         rule.onRoot().performTouchInput {
             swipe(Offset(width * 0.15f, height * 0.4f), Offset(width * 0.8f, height * 0.4f), 500)
         }

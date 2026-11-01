@@ -20,10 +20,10 @@ class NoteTemplateTest {
 
     @Test fun savingATemplateCopiesTheNoteWithoutMovingItOrItsTasks() {
         val store = AppStore()
-        val project = store.addProject(0, "Meetings")
-        val source = store.addNote(Note("", 0, "Meeting", markdown, pinned = true, archived = true,
+        val project = store.addProject(sid(0), "Meetings")
+        val source = store.addNote(Note(NoteId(""), sid(0), "Meeting", markdown, pinned = true, archived = true,
             projectId = project.id, tags = listOf("work")))
-        val task = store.addTask(Task(0, 0, "Discuss the proposal", noteId = source.id))
+        val task = store.addTask(Task(tid(0), sid(0), "Discuss the proposal", noteId = source.id))
         val template = store.saveNoteAsTemplate(source.id)!!
         assertNotEquals(source.id, template.id)
         assertTrue(template.isTemplate)
@@ -42,7 +42,7 @@ class NoteTemplateTest {
         val store = AppStore()
         val space = store.addSpace("Work", 0)
         val project = store.addProject(space, "Meetings")
-        val template = store.addNote(Note("", space, "Meeting", markdown, tags = listOf("work"), projectId = project.id, type = NoteType.Template))
+        val template = store.addNote(Note(NoteId(""), space, "Meeting", markdown, tags = listOf("work"), projectId = project.id, type = NoteType.Template))
         val first = store.useTemplate(template.id)!!
         val second = store.useTemplate(template.id)!!
         assertEquals(3, setOf(template.id, first.id, second.id).size)
@@ -64,11 +64,11 @@ class NoteTemplateTest {
     }
 
     @Test fun templatesPersistThroughDatabaseBackupAndTrash() {
-        val db = SqlitePersistence(context)
+        val db = testPersistence(context)
         val store = AppStore(db)
-        val template = store.addNote(Note("", 0, "Meeting", markdown, type = NoteType.Template))
+        val template = store.addNote(Note(NoteId(""), sid(0), "Meeting", markdown, type = NoteType.Template))
         db.close()
-        val reopened = AppStore(SqlitePersistence(context))
+        val reopened = AppStore(testPersistence(context))
         assertEquals(template, reopened.note(template.id))
         val backup = Backup.read(Backup.write(reopened))
         assertEquals(template, backup.notes.single())
@@ -77,7 +77,7 @@ class NoteTemplateTest {
         assertEquals(0 to 0, reopened.importBackup(backup))
         assertEquals(template, reopened.note(template.id))
         val deleted = reopened.deleteNote(template.id)
-        val afterDeletion = AppStore(SqlitePersistence(context))
+        val afterDeletion = AppStore(testPersistence(context))
         assertTrue(afterDeletion.restore(deleted))
         assertEquals(template, afterDeletion.note(template.id))
         assertTrue(afterDeletion.useTemplate(template.id) != null)
@@ -85,14 +85,14 @@ class NoteTemplateTest {
 
     @Test fun pallinoExportAndImportRetainTheTemplateType() {
         val store = AppStore()
-        val template = store.addNote(Note("", 0, "Meeting", markdown, type = NoteType.Template))
+        val template = store.addNote(Note(NoteId(""), sid(0), "Meeting", markdown, type = NoteType.Template))
         val exported = notePallino(template, emptyList())
         assertTrue(exported.contains("Type: template"))
         val imported = parseNoteMarkdown(exported)
         assertEquals(NoteType.Template, imported.type)
         assertEquals(markdown, imported.body)
         store.eraseAll()
-        store.importNotes(listOf(imported), 0)
+        store.importNotes(listOf(imported), sid(0))
         assertTrue(store.notes.single().isTemplate)
         assertEquals(markdown, store.notes.single().body)
         assertEquals(NoteType.Note, NoteType.of(null))
@@ -101,9 +101,9 @@ class NoteTemplateTest {
 
     @Test fun aTemplateDoesNotBecomeAnArchiveEntryOrReceiveTasksOrMergeIntoANote() {
         val store = AppStore()
-        val template = store.addNote(Note("", 0, "Meeting", markdown, type = NoteType.Template))
+        val template = store.addNote(Note(NoteId(""), sid(0), "Meeting", markdown, type = NoteType.Template))
         val note = store.useTemplate(template.id)!!
-        val task = store.addTask(Task(0, 0, "Discuss the proposal", noteId = note.id))
+        val task = store.addTask(Task(tid(0), sid(0), "Discuss the proposal", noteId = note.id))
         store.attachTask(task.id, template.id)
         assertEquals(note.id, store.task(task.id)!!.noteId)
         assertTrue(extractTasks(template, store.tasks).isEmpty())

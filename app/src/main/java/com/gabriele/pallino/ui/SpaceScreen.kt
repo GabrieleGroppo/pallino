@@ -62,11 +62,14 @@ import com.gabriele.pallino.data.Person
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Spaces
+import com.gabriele.pallino.data.spaceFor
+import com.gabriele.pallino.data.spaceOf
+import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.logic.rankAll
 import com.gabriele.pallino.logic.spaceGuide
 
 /** The index that opens [SpaceScreen] on a new space, not created until its Create button. */
-const val NEW_SPACE = -1
+val NEW_SPACE = SpaceId("new")
 
 /**
  * One space's settings: name, colour, the prompt that tells the AI what matters here, its projects and its people.
@@ -74,15 +77,16 @@ const val NEW_SPACE = -1
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Unit, onCreated: (Int) -> Unit = {}) {
+fun SpaceScreen(store: AppStore, spaceId: SpaceId, toaster: Toaster, onBack: () -> Unit, onCreated: (SpaceId) -> Unit = {}) {
+    val index = spaceId
     // a new space is a draft until Create: leaving the page without it makes nothing
     val isNew = index == NEW_SPACE
     var draft by remember(index) {
         // the first colour no space uses yet
         val used = Spaces.map { it.palette }.toSet()
-        mutableStateOf(Space("", Palettes.indices.firstOrNull { it !in used } ?: (Spaces.size % Palettes.size)))
+        mutableStateOf(Space("", Palettes.indices.firstOrNull { it !in used } ?: (Spaces.size % Palettes.size), id = NEW_SPACE))
     }
-    val space = if (isNew) draft else Spaces.getOrNull(index)
+    val space = if (isNew) draft else spaceOf(index)
     if (space == null) {
         LaunchedEffect(Unit) { onBack() }
         return
@@ -107,12 +111,12 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
     // to "Personal" the space would otherwise be left called "Persona". A name in use goes back to the saved one.
     fun saveName() {
         if (isNew) return
-        val saved = Spaces.getOrNull(index)?.name ?: return
+        val saved = spaceOf(index)?.name ?: return
         if (deleted || name == saved) return
-        if (!store.updateSpace(index, Spaces[index].copy(name = name)) && name.isNotBlank()) {
+        if (!store.updateSpace(index, spaceFor(index).copy(name = name)) && name.isNotBlank()) {
             toaster.show("“${name.trim()}” is already a space")
         }
-        name = Spaces[index].name
+        name = spaceFor(index).name
     }
     DisposableEffect(index) { onDispose { saveName() } }
 
@@ -123,7 +127,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
             nameTaken -> toaster.show("“$n” is already a space")
             else -> {
                 val i = store.addSpace(n, draft.palette)
-                if (prompt.isNotBlank()) store.updateSpace(i, Spaces[i].copy(prompt = prompt))
+                if (prompt.isNotBlank()) store.updateSpace(i, spaceFor(i).copy(prompt = prompt))
                 toaster.show("$n created")
                 onCreated(i)
             }
@@ -527,16 +531,16 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
     }
     if (confirmDelete) {
         val empty = store.spaceIsEmpty(index)
-        val others = Spaces.indices.filter { it != index }
+        val others = Spaces.map { it.id }.filter { it != index }
         // where its tasks, notes and projects go; null deletes them with the space
-        var moveTo by remember(index) { mutableStateOf<Int?>(others.firstOrNull()) }
-        fun delete(target: Int?) {
+        var moveTo by remember(index) { mutableStateOf<SpaceId?>(others.firstOrNull()) }
+        fun delete(target: SpaceId?) {
             confirmDelete = false
             val gone = space.name
             if (store.deleteSpace(index, target)) {
                 deleted = true
                 toaster.deleted(
-                    if (target == null || empty) "$gone deleted" else "$gone deleted, everything moved to ${Spaces[if (target > index) target - 1 else target].name}",
+                    if (target == null || empty) "$gone deleted" else "$gone deleted, everything moved to ${spaceFor(target).name}",
                     store, store.trash.firstOrNull()?.id,
                 )
                 onBack()
@@ -553,7 +557,7 @@ fun SpaceScreen(store: AppStore, index: Int, toaster: Toaster, onBack: () -> Uni
                         Text("It has $tasks open tasks, $notes " + (if (notes == 1) "note" else "notes") + " and ${projects.size} " + (if (projects.size == 1) "project" else "projects") + ". Move them to:")
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             others.forEach { i ->
-                                val s = Spaces[i]
+                                val s = spaceFor(i)
                                 val on = moveTo == i
                                 Row(
                                     Modifier

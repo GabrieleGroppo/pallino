@@ -18,15 +18,15 @@ import org.robolectric.annotation.Config
 class RepositoriesTest {
     @Test fun bothOldAndMigratedCallersShareTheSameDataAndPersistence() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        SqlitePersistence(context).use { db ->
+        testPersistence(context).use { db ->
             val store = AppStore(db)
             val repositories = AppRepositories(store)
             var observed = repositories.search.current()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 repositories.search.changes.collect { observed = it }
             }
-            val task = repositories.tasks.add(Task(0, 0, "Repository task"))
-            val note = store.addNote(Note("", 0, "Legacy note", "Still shared"))
+            val task = repositories.tasks.add(Task(tid(0), sid(0), "Repository task"))
+            val note = store.addNote(Note(NoteId(""), sid(0), "Legacy note", "Still shared"))
             repositories.settings.recordSearch("shared")
             Snapshot.sendApplyNotifications(); runCurrent()
             assertEquals(listOf(task), observed.tasks)
@@ -41,7 +41,7 @@ class RepositoriesTest {
             assertEquals(store.tasks.toList(), restored.tasks)
             assertEquals(store.notes.toList(), restored.notes)
         }
-        SqlitePersistence(context).use { db ->
+        testPersistence(context).use { db ->
             val repositories = AppRepositories(AppStore(db))
             assertEquals("Edited by legacy screen", repositories.tasks.current().single().title)
             assertEquals("Edited by migrated screen", repositories.notes.current().single().title)

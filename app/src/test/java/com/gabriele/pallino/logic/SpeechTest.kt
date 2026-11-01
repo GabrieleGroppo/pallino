@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.Reminder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,7 +39,7 @@ class SpeechTest {
         // and the parser reads them
         val p = TaskParse(said("chiamare Luca ricordami domani mattina"), now = now)
         assertEquals(listOf(Reminder.At(now.toLocalDate().plusDays(1).atTime(9, 0))), p.reminders)
-        assertEquals("Chiamare Luca", p.toTask(0).title)
+        assertEquals("Chiamare Luca", p.toTask(sid(0)).title)
     }
 
     @Test

@@ -16,11 +16,11 @@ class NoteFiltersPersistenceTest {
     private val filters = NoteFilters(NoteKind.Lists, NotePin.Pinned, NO_PROJECT, NO_TAG, NoteContent.Open)
 
     @Test fun spaceAndFiltersSurviveARestartAndABackup() {
-        val a = AppStore(SqlitePersistence(context))
+        val a = AppStore(testPersistence(context))
         val work = a.addSpace("Work", 0)
         a.notesSpace = work
         a.noteFilters = filters
-        val b = AppStore(SqlitePersistence(context))
+        val b = AppStore(testPersistence(context))
         assertEquals(work, b.notesSpace)
         assertEquals(filters, b.noteFilters)
         val backup = Backup.read(Backup.write(b))
@@ -29,7 +29,7 @@ class NoteFiltersPersistenceTest {
         assertEquals(work, b.notesSpace)
         assertEquals(filters, b.noteFilters)
         b.eraseAll()
-        assertEquals(-1, b.notesSpace)
+        assertNull(b.notesSpace)
         assertEquals(NoteFilters(), b.noteFilters)
     }
 
@@ -38,12 +38,12 @@ class NoteFiltersPersistenceTest {
         val work = store.addSpace("Work", 0)
         store.notesSpace = work
         store.noteFilters = filters
-        store.moveSpace(work, 0)
-        assertEquals(0, store.notesSpace)
+        store.moveSpace(spaceIndex(work), 0)
+        assertEquals(sid(0), store.notesSpace)
         val settings = Backup.read(Backup.write(store)).settings!!
-        assertEquals("0", settings["notesSpace"])
+        assertEquals(sid(0).value, settings["notesSpace"])
         assertEquals("Lists", settings["notesKind"])
-        store.deleteSpace(0, moveTo = 1)
-        assertEquals(-1, store.notesSpace)
+        store.deleteSpace(sid(0), moveTo = sid(1))
+        assertNull(store.notesSpace)
     }
 }

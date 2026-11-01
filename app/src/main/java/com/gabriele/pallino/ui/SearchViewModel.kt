@@ -8,6 +8,7 @@ import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.SearchData
 import com.gabriele.pallino.data.SearchRepository
 import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.logic.SearchResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -22,18 +23,18 @@ import java.time.LocalDate
 data class SearchUiState(
     val query: String = "",
     val typeChoice: String = "all",
-    val spaceChoice: Int = -1,
+    val spaceChoice: SpaceId? = null,
     val spaces: List<Space> = emptyList(),
     val recentSearches: List<String> = emptyList(),
     val navigation: NavigationPreferences = NavigationPreferences(),
-    val results: SearchResult = SearchResult("", "all", -1, emptyList(), emptyList(), emptyList()),
+    val results: SearchResult = SearchResult("", "all", null, emptyList(), emptyList(), emptyList()),
     val today: LocalDate = LocalDate.now(),
 )
 
 sealed interface SearchAction {
     data class QueryChanged(val query: String) : SearchAction
     data class TypeSelected(val type: String) : SearchAction
-    data class SpaceSelected(val space: Int) : SearchAction
+    data class SpaceSelected(val space: SpaceId?) : SearchAction
     data class RecentSelected(val query: String) : SearchAction
     data object Clear : SearchAction
     data object Submit : SearchAction
@@ -43,7 +44,7 @@ sealed interface SearchAction {
 class SearchViewModel(
     private val repository: SearchRepository,
 ) : ViewModel() {
-    private data class Input(val query: String = "", val type: String = "all", val space: Int = -1)
+    private data class Input(val query: String = "", val type: String = "all", val space: SpaceId? = null)
     private val input = MutableStateFlow(Input())
     private var pendingHistory: Job? = null
 
@@ -66,7 +67,7 @@ class SearchViewModel(
                 val value = input.value
                 val interpreted = SearchResult(value.query, value.type, value.space, emptyList(), emptyList(), repository.current().spaces)
                 input.value = value.copy(space = action.space)
-                if (interpreted.spaceFromQuery >= 0) { recordQuery(); changeQuery("") }
+                if (interpreted.spaceFromQuery != null) { recordQuery(); changeQuery("") }
             }
             is SearchAction.RecentSelected -> { repository.recordSearch(action.query); changeQuery(action.query) }
             SearchAction.Clear -> { recordQuery(); changeQuery("") }

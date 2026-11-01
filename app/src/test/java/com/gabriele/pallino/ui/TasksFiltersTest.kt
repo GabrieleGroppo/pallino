@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.sid
+import com.gabriele.pallino.data.tid
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import com.gabriele.pallino.data.demoStore
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,7 +47,7 @@ class TasksFiltersTest {
         assertEquals("“Buy a birthday gift for Marta” done", toaster.message)
         toaster.action!!.second()
         rule.onNodeWithText("Buy a birthday gift for Marta").assertExists()
-        assertFalse(store.task(8)!!.done)
+        assertFalse(store.task(tid(8))!!.done)
 
         // shown on purpose, they stay shown
         rule.onNodeWithContentDescription("Filters").performClick()
@@ -59,14 +62,14 @@ class TasksFiltersTest {
     @Test
     fun theSpaceAndFiltersAreThoseLeft() {
         val store = demoStore()
-        store.tasksSpace = 2
+        store.tasksSpace = sid(2)
         store.taskFilters = store.taskFilters.copy(prio = 1)
         rule.setContent { TasksScreen(store, Toaster(), onNav = {}) }
         rule.onNodeWithContentDescription("Rotaract, selected").assertExists()
         rule.onNodeWithText("Finalize charity dinner menu").assertExists() // !!! in Rotaract
         rule.onAllNodesWithText("Send sponsor reminder emails").assertCountEquals(0) // !!
         rule.onNodeWithContentDescription("All").performClick()
-        assertEquals(-1, store.tasksSpace)
+        assertNull(store.tasksSpace)
         assertTrue(store.taskFilters.prio == 1) // a filter that isn't of a space stays
     }
 }

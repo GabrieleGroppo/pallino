@@ -3,6 +3,8 @@ package com.gabriele.pallino.logic
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Task
 
@@ -253,8 +255,8 @@ fun shortTitle(s: String): String {
 }
 
 /** Turns what was written in the note fields into a note; the store gives it an id and moves its tags. */
-fun buildNote(space: Int, title: String, body: String, type: NoteType = NoteType.Note): Note =
-    Note("", space, title.trim().ifEmpty { autoTitle(type, body) }, body.trimEnd(), type = type)
+fun buildNote(space: SpaceId, title: String, body: String, type: NoteType = NoteType.Note): Note =
+    Note(NoteId.new(), space, title.trim().ifEmpty { autoTitle(type, body) }, body.trimEnd(), type = type)
 
 /** The title a note takes when none is written: a list's items, or the first line of a text. */
 fun autoTitle(type: NoteType, body: String): String = if (type == NoteType.List) listTitleFrom(body) else noteTitleFrom(body)

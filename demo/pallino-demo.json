@@ -1,22 +1,25 @@
 {
   "format": "pallino-backup",
-  "version": 3,
-  "exportedAt": "2026-10-29T13:03:40.847989421Z",
+  "version": 5,
+  "exportedAt": "2026-11-01T16:39:59.846277033Z",
   "relativeDates": true,
   "spaces": [
     {
+      "id": "5e0a1c2d-0000-4000-8000-000000000001",
       "name": "University",
       "palette": 0,
       "prompt": "The thesis comes first. Exams matter in the weeks before them. Reading groups can wait.",
       "people": []
     },
     {
+      "id": "5e0a1c2d-0000-4000-8000-000000000002",
       "name": "Personal",
       "palette": 1,
       "prompt": "Health and paperwork with a deadline first. Shopping can wait.",
       "people": []
     },
     {
+      "id": "5e0a1c2d-0000-4000-8000-000000000003",
       "name": "Rotaract",
       "palette": 2,
       "prompt": "The charity dinner is the priority this month. Club meetings can wait.",
@@ -35,22 +38,22 @@
   "projects": [
     {
       "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
-      "space": 0,
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "name": "Thesis"
     },
     {
       "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
-      "space": 0,
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "name": "Exams"
     },
     {
       "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
-      "space": 1,
+      "space": "5e0a1c2d-0000-4000-8000-000000000002",
       "name": "Paperwork"
     },
     {
       "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
-      "space": 2,
+      "space": "5e0a1c2d-0000-4000-8000-000000000003",
       "name": "Charity dinner"
     }
   ],
@@ -70,8 +73,8 @@
   ],
   "tasks": [
     {
-      "id": 1,
-      "space": 0,
+      "id": "1",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "title": "Submit Machine Learning assignment",
       "desc": "Report + notebook, PDF only",
       "due": 0,
@@ -88,11 +91,19 @@
       "noteId": null,
       "parentId": null,
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 2,
-      "space": 2,
+      "id": "2",
+      "space": "5e0a1c2d-0000-4000-8000-000000000003",
       "title": "Finalize charity dinner menu",
       "desc": "Confirm vegetarian options with the caterer",
       "due": 0,
@@ -109,11 +120,19 @@
       "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a02",
       "parentId": null,
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 3,
-      "space": 1,
+      "id": "3",
+      "space": "5e0a1c2d-0000-4000-8000-000000000002",
       "title": "Call the dentist",
       "desc": "",
       "due": 0,
@@ -128,11 +147,19 @@
       "noteId": null,
       "parentId": null,
       "projectId": null,
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 4,
-      "space": 0,
+      "id": "4",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "title": "Study for Algorithms midterm",
       "desc": "Chapters 4–7 and past papers",
       "due": 1,
@@ -149,11 +176,19 @@
       "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a04",
       "parentId": null,
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 5,
-      "space": 2,
+      "id": "5",
+      "space": "5e0a1c2d-0000-4000-8000-000000000003",
       "title": "Send sponsor reminder emails",
       "desc": "",
       "due": 1,
@@ -170,11 +205,19 @@
       "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a05",
       "parentId": null,
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 6,
-      "space": 1,
+      "id": "6",
+      "space": "5e0a1c2d-0000-4000-8000-000000000002",
       "title": "Renew passport",
       "desc": "Book a slot online, bring two photos",
       "due": 4,
@@ -191,11 +234,19 @@
       "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a03",
       "parentId": null,
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 7,
-      "space": 0,
+      "id": "7",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "title": "Email Prof. Rossi about thesis topic",
       "desc": "",
       "due": 4,
@@ -212,11 +263,19 @@
       "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a01",
       "parentId": null,
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 8,
-      "space": 1,
+      "id": "8",
+      "space": "5e0a1c2d-0000-4000-8000-000000000002",
       "title": "Buy a birthday gift for Marta",
       "desc": "",
       "due": null,
@@ -231,11 +290,19 @@
       "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a06",
       "parentId": null,
       "projectId": null,
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 9,
-      "space": 2,
+      "id": "9",
+      "space": "5e0a1c2d-0000-4000-8000-000000000003",
       "title": "Book venue for club meeting",
       "desc": "",
       "due": null,
@@ -252,11 +319,19 @@
       "noteId": null,
       "parentId": null,
       "projectId": null,
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 17,
-      "space": 0,
+      "id": "17",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "title": "Prepare slides for the reading group",
       "desc": "",
       "due": 3,
@@ -273,11 +348,19 @@
       "noteId": null,
       "parentId": null,
       "projectId": null,
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 10,
-      "space": 0,
+      "id": "10",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "title": "Ask Prof. Rossi about datasets",
       "desc": "",
       "due": 2,
@@ -292,11 +375,19 @@
       "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a01",
       "parentId": null,
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 11,
-      "space": 0,
+      "id": "11",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "title": "Chapters 4–5",
       "desc": "",
       "due": 0,
@@ -311,13 +402,21 @@
       "location": "",
       "done": true,
       "noteId": null,
-      "parentId": 4,
+      "parentId": "4",
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 12,
-      "space": 0,
+      "id": "12",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "title": "Chapters 6–7",
       "desc": "",
       "due": 0,
@@ -332,13 +431,21 @@
       "location": "",
       "done": false,
       "noteId": null,
-      "parentId": 4,
+      "parentId": "4",
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 13,
-      "space": 0,
+      "id": "13",
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "title": "Past papers 2022–2024",
       "desc": "",
       "due": 1,
@@ -353,13 +460,21 @@
       "location": "",
       "done": false,
       "noteId": null,
-      "parentId": 4,
+      "parentId": "4",
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 14,
-      "space": 2,
+      "id": "14",
+      "space": "5e0a1c2d-0000-4000-8000-000000000003",
       "title": "Choose the vegetarian main",
       "desc": "",
       "due": 0,
@@ -374,13 +489,21 @@
       "location": "",
       "done": false,
       "noteId": null,
-      "parentId": 2,
+      "parentId": "2",
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 15,
-      "space": 2,
+      "id": "15",
+      "space": "5e0a1c2d-0000-4000-8000-000000000003",
       "title": "Confirm the dessert",
       "desc": "",
       "due": 0,
@@ -395,13 +518,21 @@
       "location": "",
       "done": false,
       "noteId": null,
-      "parentId": 2,
+      "parentId": "2",
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     },
     {
-      "id": 16,
-      "space": 2,
+      "id": "16",
+      "space": "5e0a1c2d-0000-4000-8000-000000000003",
       "title": "Ask Luca for the tiramisù recipe",
       "desc": "",
       "due": 0,
@@ -416,15 +547,23 @@
       "location": "",
       "done": false,
       "noteId": null,
-      "parentId": 2,
+      "parentId": "2",
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
-      "reminders": []
+      "reminders": [],
+      "recurrence": null,
+      "habit": {
+        "total": 0,
+        "streak": 0,
+        "best": 0,
+        "lastCompleted": null,
+        "lastScheduled": null
+      }
     }
   ],
   "notes": [
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a01",
-      "space": 0,
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "title": "Thesis ideas",
       "body": "- Federated learning on edge devices\n- Privacy budget ==trade-offs==\n- [ ] Ask Prof. Rossi about datasets",
       "pinned": true,
@@ -433,11 +572,12 @@
         "research"
       ],
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
-      "type": "note"
+      "type": "note",
+      "archived": false
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a02",
-      "space": 2,
+      "space": "5e0a1c2d-0000-4000-8000-000000000003",
       "title": "Charity dinner – menu",
       "body": "- [x] Taste the starters with the caterer\n- [ ] Choose the vegetarian main\n\nDessert: **tiramisù** or fruit",
       "pinned": true,
@@ -445,21 +585,23 @@
         "dinner"
       ],
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
-      "type": "note"
+      "type": "note",
+      "archived": false
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a03",
-      "space": 1,
+      "space": "5e0a1c2d-0000-4000-8000-000000000002",
       "title": "Passport renewal",
       "body": "Book the slot online. Bring ==two photos== and the old passport.",
       "pinned": false,
       "tags": [],
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
-      "type": "note"
+      "type": "note",
+      "archived": false
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a04",
-      "space": 0,
+      "space": "5e0a1c2d-0000-4000-8000-000000000001",
       "title": "Algorithms – midterm topics",
       "body": "1. Greedy and dynamic programming\n2. Shortest paths\n3. Max flow",
       "pinned": false,
@@ -467,11 +609,12 @@
         "exam"
       ],
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
-      "type": "note"
+      "type": "note",
+      "archived": false
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a05",
-      "space": 2,
+      "space": "5e0a1c2d-0000-4000-8000-000000000003",
       "title": "Sponsors to contact",
       "body": "- Bakery near the station\n- Bookshop on the main square\n- University bar",
       "pinned": false,
@@ -480,21 +623,23 @@
         "dinner"
       ],
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
-      "type": "note"
+      "type": "note",
+      "archived": false
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a06",
-      "space": 1,
+      "space": "5e0a1c2d-0000-4000-8000-000000000002",
       "title": "Gift ideas for Marta",
       "body": "- Film camera\n- Cooking class",
       "pinned": false,
       "tags": [],
       "projectId": null,
-      "type": "note"
+      "type": "note",
+      "archived": false
     },
     {
       "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a07",
-      "space": 2,
+      "space": "5e0a1c2d-0000-4000-8000-000000000003",
       "title": "Dinner menu ideas",
       "body": "- Vegetarian main: mushroom risotto\n- [ ] Choose the vegetarian main\n- Dessert: tiramisù\n- Ask the caterer for a tasting",
       "pinned": false,
@@ -502,7 +647,8 @@
         "dinner"
       ],
       "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
-      "type": "note"
+      "type": "note",
+      "archived": false
     }
   ]
 }

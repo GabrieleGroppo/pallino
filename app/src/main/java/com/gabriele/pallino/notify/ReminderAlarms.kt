@@ -151,7 +151,8 @@ class RescheduleReceiver : BroadcastReceiver() {
 /** Done, In 1 h and Tomorrow on a reminder. */
 class ReminderActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val id = intent.getIntExtra(Notifier.EXTRA_TASK, -1)
+        // a notification from before task ids were text has a number: there is nothing to do with it
+        val id = Notifier.taskIn(intent) ?: return
         val store = ReminderAlarms.store(context)
         store.refreshToday()
         when (intent.action) {

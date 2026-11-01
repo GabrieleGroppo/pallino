@@ -45,17 +45,17 @@ internal fun SpaceSchedulesSheet(store: AppStore, toaster: Toaster, onDismiss: (
                     Column(Modifier.fillMaxWidth().background(Ink.Chip, RoundedCornerShape(16.dp)).padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(Spaces.getOrNull(rule.space)?.name ?: "Missing space", color = Ink.Text, fontWeight = FontWeight.Medium)
+                                Text(spaceOf(rule.space)?.name ?: "Missing space", color = Ink.Text, fontWeight = FontWeight.Medium)
                                 Text(rule.days.sortedBy { it.value }.joinToString(" · ") { it.shortName() }, color = Ink.Muted, fontSize = 12.sp)
                                 Text(if (rule.allDay) "All day" else "${rule.start.clockLabel()} – ${rule.end.clockLabel()}" + if (rule.start > rule.end) " (next day)" else "", color = Ink.Muted, fontSize = 13.sp)
                             }
                             Switch(rule.enabled, { enabled -> store.spaceOpening = preferences.copy(rules = preferences.rules.map { if (it.id == rule.id) it.copy(enabled = enabled) else it }) },
-                                modifier = Modifier.semantics { contentDescription = "Schedule for ${Spaces.getOrNull(rule.space)?.name}" })
-                            IconButton(onClick = { editing = rule; editorOpen = true }) { Icon(AppIcons.Edit, "Edit schedule for ${Spaces.getOrNull(rule.space)?.name}", tint = Ink.Text) }
+                                modifier = Modifier.semantics { contentDescription = "Schedule for ${spaceOf(rule.space)?.name}" })
+                            IconButton(onClick = { editing = rule; editorOpen = true }) { Icon(AppIcons.Edit, "Edit schedule for ${spaceOf(rule.space)?.name}", tint = Ink.Text) }
                             IconButton(onClick = {
                                 store.spaceOpening = preferences.copy(rules = preferences.rules.filterNot { it.id == rule.id })
                                 toaster.show("Schedule deleted", "Undo") { store.spaceOpening = preferences }
-                            }) { Icon(AppIcons.Trash, "Delete schedule for ${Spaces.getOrNull(rule.space)?.name}", tint = Ink.Danger) }
+                            }) { Icon(AppIcons.Trash, "Delete schedule for ${spaceOf(rule.space)?.name}", tint = Ink.Danger) }
                         }
                     }
                 }
@@ -85,9 +85,9 @@ internal fun SpaceSchedulesSheet(store: AppStore, toaster: Toaster, onDismiss: (
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun SpaceScheduleEditor(original: SpaceSchedule?, defaultSpace: Int, onSave: (SpaceSchedule) -> Unit, onDismiss: () -> Unit) {
+internal fun SpaceScheduleEditor(original: SpaceSchedule?, defaultSpace: SpaceId, onSave: (SpaceSchedule) -> Unit, onDismiss: () -> Unit) {
     val initial = remember { original ?: SpaceSchedule(space = defaultSpace, days = setOf(LocalDate.now().dayOfWeek)) }
-    var space by remember { mutableIntStateOf(initial.space) }
+    var space by remember { mutableStateOf(initial.space) }
     var days by remember { mutableStateOf(initial.days) }
     var start by remember { mutableStateOf(initial.start) }
     var end by remember { mutableStateOf(initial.end) }
@@ -97,7 +97,7 @@ internal fun SpaceScheduleEditor(original: SpaceSchedule?, defaultSpace: Int, on
         title = { Text(if (original == null) "New schedule" else "Edit schedule", color = Ink.Text) },
         text = {
             Column(Modifier.heightIn(max = 450.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                FilterChoices("Space", Spaces.mapIndexed { i, s -> s.name to i }, space, Ink.Accent, Ink.OnAccent) { space = it }
+                FilterChoices("Space", Spaces.map { s -> s.name to s.id }, space, Ink.Accent, Ink.OnAccent) { space = it }
                 Text("Days (start day for overnight windows)", color = Ink.Muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DayOfWeek.entries.forEach { day ->

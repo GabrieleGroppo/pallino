@@ -1,0 +1,508 @@
+{
+  "format": "pallino-backup",
+  "version": 3,
+  "exportedAt": "2026-10-29T13:03:40.847989421Z",
+  "relativeDates": true,
+  "spaces": [
+    {
+      "name": "University",
+      "palette": 0,
+      "prompt": "The thesis comes first. Exams matter in the weeks before them. Reading groups can wait.",
+      "people": []
+    },
+    {
+      "name": "Personal",
+      "palette": 1,
+      "prompt": "Health and paperwork with a deadline first. Shopping can wait.",
+      "people": []
+    },
+    {
+      "name": "Rotaract",
+      "palette": 2,
+      "prompt": "The charity dinner is the priority this month. Club meetings can wait.",
+      "people": [
+        {
+          "name": "Luca",
+          "role": "Treasurer"
+        },
+        {
+          "name": "Marta",
+          "role": "Secretary"
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
+      "space": 0,
+      "name": "Thesis"
+    },
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "space": 0,
+      "name": "Exams"
+    },
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
+      "space": 1,
+      "name": "Paperwork"
+    },
+    {
+      "id": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "space": 2,
+      "name": "Charity dinner"
+    }
+  ],
+  "places": [
+    {
+      "id": "9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c01",
+      "name": "Home"
+    },
+    {
+      "id": "9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c02",
+      "name": "Campus"
+    },
+    {
+      "id": "9a1d2c3b-4e5f-4a6b-8c7d-0e1f2a3b4c03",
+      "name": "Main library"
+    }
+  ],
+  "tasks": [
+    {
+      "id": 1,
+      "space": 0,
+      "title": "Submit Machine Learning assignment",
+      "desc": "Report + notebook, PDF only",
+      "due": 0,
+      "time": "9:00 PM",
+      "deadline": 2,
+      "deadlineTime": "11:59 PM",
+      "prio": 1,
+      "tags": [
+        "ml"
+      ],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": null,
+      "parentId": null,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "reminders": []
+    },
+    {
+      "id": 2,
+      "space": 2,
+      "title": "Finalize charity dinner menu",
+      "desc": "Confirm vegetarian options with the caterer",
+      "due": 0,
+      "time": "6:00 PM",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 1,
+      "tags": [
+        "dinner"
+      ],
+      "who": "Luca",
+      "location": "",
+      "done": false,
+      "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a02",
+      "parentId": null,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "reminders": []
+    },
+    {
+      "id": 3,
+      "space": 1,
+      "title": "Call the dentist",
+      "desc": "",
+      "due": 0,
+      "time": "5:30 PM",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 3,
+      "tags": [],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": null,
+      "parentId": null,
+      "projectId": null,
+      "reminders": []
+    },
+    {
+      "id": 4,
+      "space": 0,
+      "title": "Study for Algorithms midterm",
+      "desc": "Chapters 4–7 and past papers",
+      "due": 1,
+      "time": "10:00 AM",
+      "deadline": 3,
+      "deadlineTime": "",
+      "prio": 2,
+      "tags": [
+        "exam"
+      ],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a04",
+      "parentId": null,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "reminders": []
+    },
+    {
+      "id": 5,
+      "space": 2,
+      "title": "Send sponsor reminder emails",
+      "desc": "",
+      "due": 1,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 2,
+      "tags": [
+        "sponsors"
+      ],
+      "who": "me",
+      "location": "",
+      "done": false,
+      "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a05",
+      "parentId": null,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "reminders": []
+    },
+    {
+      "id": 6,
+      "space": 1,
+      "title": "Renew passport",
+      "desc": "Book a slot online, bring two photos",
+      "due": 4,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 2,
+      "tags": [
+        "admin"
+      ],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a03",
+      "parentId": null,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
+      "reminders": []
+    },
+    {
+      "id": 7,
+      "space": 0,
+      "title": "Email Prof. Rossi about thesis topic",
+      "desc": "",
+      "due": 4,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 3,
+      "tags": [
+        "thesis"
+      ],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a01",
+      "parentId": null,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
+      "reminders": []
+    },
+    {
+      "id": 8,
+      "space": 1,
+      "title": "Buy a birthday gift for Marta",
+      "desc": "",
+      "due": null,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 4,
+      "tags": [],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a06",
+      "parentId": null,
+      "projectId": null,
+      "reminders": []
+    },
+    {
+      "id": 9,
+      "space": 2,
+      "title": "Book venue for club meeting",
+      "desc": "",
+      "due": null,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 4,
+      "tags": [
+        "meetings"
+      ],
+      "who": "Marta",
+      "location": "",
+      "done": false,
+      "noteId": null,
+      "parentId": null,
+      "projectId": null,
+      "reminders": []
+    },
+    {
+      "id": 17,
+      "space": 0,
+      "title": "Prepare slides for the reading group",
+      "desc": "",
+      "due": 3,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 4,
+      "tags": [
+        "reading"
+      ],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": null,
+      "parentId": null,
+      "projectId": null,
+      "reminders": []
+    },
+    {
+      "id": 10,
+      "space": 0,
+      "title": "Ask Prof. Rossi about datasets",
+      "desc": "",
+      "due": 2,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 3,
+      "tags": [],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a01",
+      "parentId": null,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
+      "reminders": []
+    },
+    {
+      "id": 11,
+      "space": 0,
+      "title": "Chapters 4–5",
+      "desc": "",
+      "due": 0,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 4,
+      "tags": [
+        "exam"
+      ],
+      "who": "",
+      "location": "",
+      "done": true,
+      "noteId": null,
+      "parentId": 4,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "reminders": []
+    },
+    {
+      "id": 12,
+      "space": 0,
+      "title": "Chapters 6–7",
+      "desc": "",
+      "due": 0,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 4,
+      "tags": [
+        "exam"
+      ],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": null,
+      "parentId": 4,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "reminders": []
+    },
+    {
+      "id": 13,
+      "space": 0,
+      "title": "Past papers 2022–2024",
+      "desc": "",
+      "due": 1,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 2,
+      "tags": [
+        "exam"
+      ],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": null,
+      "parentId": 4,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "reminders": []
+    },
+    {
+      "id": 14,
+      "space": 2,
+      "title": "Choose the vegetarian main",
+      "desc": "",
+      "due": 0,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 4,
+      "tags": [
+        "dinner"
+      ],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": null,
+      "parentId": 2,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "reminders": []
+    },
+    {
+      "id": 15,
+      "space": 2,
+      "title": "Confirm the dessert",
+      "desc": "",
+      "due": 0,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 4,
+      "tags": [
+        "dinner"
+      ],
+      "who": "",
+      "location": "",
+      "done": false,
+      "noteId": null,
+      "parentId": 2,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "reminders": []
+    },
+    {
+      "id": 16,
+      "space": 2,
+      "title": "Ask Luca for the tiramisù recipe",
+      "desc": "",
+      "due": 0,
+      "time": "",
+      "deadline": null,
+      "deadlineTime": "",
+      "prio": 4,
+      "tags": [
+        "dinner"
+      ],
+      "who": "Luca",
+      "location": "",
+      "done": false,
+      "noteId": null,
+      "parentId": 2,
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "reminders": []
+    }
+  ],
+  "notes": [
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a01",
+      "space": 0,
+      "title": "Thesis ideas",
+      "body": "- Federated learning on edge devices\n- Privacy budget ==trade-offs==\n- [ ] Ask Prof. Rossi about datasets",
+      "pinned": true,
+      "tags": [
+        "thesis",
+        "research"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e01",
+      "type": "note"
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a02",
+      "space": 2,
+      "title": "Charity dinner – menu",
+      "body": "- [x] Taste the starters with the caterer\n- [ ] Choose the vegetarian main\n\nDessert: **tiramisù** or fruit",
+      "pinned": true,
+      "tags": [
+        "dinner"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "type": "note"
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a03",
+      "space": 1,
+      "title": "Passport renewal",
+      "body": "Book the slot online. Bring ==two photos== and the old passport.",
+      "pinned": false,
+      "tags": [],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e03",
+      "type": "note"
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a04",
+      "space": 0,
+      "title": "Algorithms – midterm topics",
+      "body": "1. Greedy and dynamic programming\n2. Shortest paths\n3. Max flow",
+      "pinned": false,
+      "tags": [
+        "exam"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e02",
+      "type": "note"
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a05",
+      "space": 2,
+      "title": "Sponsors to contact",
+      "body": "- Bakery near the station\n- Bookshop on the main square\n- University bar",
+      "pinned": false,
+      "tags": [
+        "sponsors",
+        "dinner"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "type": "note"
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a06",
+      "space": 1,
+      "title": "Gift ideas for Marta",
+      "body": "- Film camera\n- Cooking class",
+      "pinned": false,
+      "tags": [],
+      "projectId": null,
+      "type": "note"
+    },
+    {
+      "id": "6f1c2b9e-3a4d-4e1f-9b7a-1d2c3e4f5a07",
+      "space": 2,
+      "title": "Dinner menu ideas",
+      "body": "- Vegetarian main: mushroom risotto\n- [ ] Choose the vegetarian main\n- Dessert: tiramisù\n- Ask the caterer for a tasting",
+      "pinned": false,
+      "tags": [
+        "dinner"
+      ],
+      "projectId": "0b6e3d52-8c1f-4a7e-a2d9-5f4c3b2a1e04",
+      "type": "note"
+    }
+  ]
+}

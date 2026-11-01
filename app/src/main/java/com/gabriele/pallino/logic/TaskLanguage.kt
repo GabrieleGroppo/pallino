@@ -2,7 +2,9 @@ package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.ME
+import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.capTags
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -159,8 +161,8 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
         )
             .trimEnd(',', '.', ';').cap()
 
-    fun toTask(space: Int): Task = Task(
-        id = 0,
+    fun toTask(space: SpaceId): Task = Task(
+        id = TaskId(""),
         space = space,
         title = cleanTitle.ifBlank { "Untitled task" },
         // a time alone means today; nothing (a deadline alone too): no date

@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Spaces
+import com.gabriele.pallino.data.spaceFor
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.MAX_TAGS
 import com.gabriele.pallino.data.capTags
@@ -81,7 +82,7 @@ import java.time.ZoneOffset
 fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave: (Task) -> Unit, onCancel: () -> Unit) {
     var title by remember { mutableStateOf(task.title) }
     var desc by remember { mutableStateOf(task.desc) }
-    var space by remember { mutableIntStateOf(task.space) }
+    var space by remember { mutableStateOf(task.space) }
     var projectId by remember { mutableStateOf(task.projectId) }
     var day by remember { mutableStateOf(task.day) }
     var time by remember { mutableStateOf(task.time) }
@@ -99,7 +100,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
     // which picker dialog is open: "day", "deadline", "time", "deadlineTime", or "remindDay" then "remindTime" for a reminder
     var picker by remember { mutableStateOf<String?>(null) }
     var remindDate by remember { mutableStateOf(LocalDate.now()) }
-    val c = Spaces[space]
+    val c = spaceFor(space)
 
     fun save() {
         if (!intervalValid) return
@@ -169,10 +170,10 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
             )
 
             Field("Space") {
-                Spaces.forEachIndexed { i, s ->
-                    Choice(s.name, space == i, s.main, dot = s.main) {
-                        if (space != i) projectId = null
-                        space = i
+                Spaces.forEach { s ->
+                    Choice(s.name, space == s.id, s.main, dot = s.main) {
+                        if (space != s.id) projectId = null
+                        space = s.id
                     }
                 }
             }
@@ -287,7 +288,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
             Field("Assigned to") {
                 Choice("Nobody", who.isEmpty(), c.main) { who = "" }
                 Choice("You", who == ME, c.main, icon = AppIcons.Person) { who = ME }
-                val names = Spaces[space].people.map { it.name }
+                val names = spaceFor(space).people.map { it.name }
                 (names + listOf(who).filter { it.isNotEmpty() && it != ME && it !in names }).forEach { name ->
                     Choice(name, who == name, c.main, icon = AppIcons.Person) { who = name }
                 }

@@ -20,13 +20,13 @@ class SearchViewModelTest {
 
     private class Repository : SearchRepository {
         override val changes = MutableStateFlow(SearchData(
-            tasks = listOf(Task(1, 0, "Read thesis", day = inDays(2)), Task(2, 1, "Call Luca", who = ME)),
+            tasks = listOf(Task(tid(1), UNIVERSITY, "Read thesis", day = inDays(2)), Task(tid(2), PERSONAL, "Call Luca", who = ME)),
             notes = listOf(
-                Note("a", 0, "Thesis", "Chapter one"),
-                Note("b", 0, "Thesis template", "Chapter one", type = NoteType.Template),
-                Note("c", 0, "Archived thesis", "Chapter two", archived = true),
+                Note(NoteId("a"), UNIVERSITY, "Thesis", "Chapter one"),
+                Note(NoteId("b"), UNIVERSITY, "Thesis template", "Chapter one", type = NoteType.Template),
+                Note(NoteId("c"), UNIVERSITY, "Archived thesis", "Chapter two", archived = true),
             ),
-            spaces = listOf(Space("University"), Space("Personal")), preferences = SearchPreferences(),
+            spaces = listOf(Space("University", id = UNIVERSITY), Space("Personal", id = PERSONAL)), preferences = SearchPreferences(),
         ))
         override fun current() = changes.value
         override fun recordSearch(query: String) {
@@ -68,14 +68,14 @@ class SearchViewModelTest {
         model.onAction(SearchAction.QueryChanged("notes about thesis in University"))
         runCurrent()
         assertEquals("notes", model.uiState.value.results.type)
-        assertEquals(0, model.uiState.value.results.space)
-        assertEquals(listOf("a", "c"), model.uiState.value.results.noteMatches.map { it.id })
-        model.onAction(SearchAction.SpaceSelected(1))
+        assertEquals(UNIVERSITY, model.uiState.value.results.space)
+        assertEquals(listOf(NoteId("a"), NoteId("c")), model.uiState.value.results.noteMatches.map { it.id })
+        model.onAction(SearchAction.SpaceSelected(PERSONAL))
         model.onAction(SearchAction.TypeSelected("tasks"))
         runCurrent()
         assertEquals("", model.uiState.value.query)
-        assertEquals(1, model.uiState.value.spaceChoice)
-        assertEquals(listOf(2), model.uiState.value.results.taskMatches.map { it.id })
+        assertEquals(PERSONAL, model.uiState.value.spaceChoice)
+        assertEquals(listOf(tid(2)), model.uiState.value.results.taskMatches.map { it.id })
     }
 
     @Test fun historyFlushesOnLeavingAndStateSurvivesReturningWithNewRepositoryData() = runTest {
@@ -86,11 +86,11 @@ class SearchViewModelTest {
         model.onHidden()
         runCurrent()
         assertEquals(listOf("Read"), repository.current().preferences.recentSearches)
-        repository.changes.value = repository.current().copy(tasks = listOf(Task(3, 0, "Read more")))
+        repository.changes.value = repository.current().copy(tasks = listOf(Task(tid(3), UNIVERSITY, "Read more")))
         runCurrent()
         assertEquals("Read", model.uiState.value.query)
         assertEquals("tasks", model.uiState.value.typeChoice)
-        assertEquals(listOf(3), model.uiState.value.results.taskMatches.map { it.id })
+        assertEquals(listOf(tid(3)), model.uiState.value.results.taskMatches.map { it.id })
         model.onAction(SearchAction.Clear)
         model.onAction(SearchAction.RecentSelected("Read"))
         runCurrent()
@@ -102,10 +102,10 @@ class SearchViewModelTest {
         val model = model(Repository())
         model.onAction(SearchAction.QueryChanged("What's due this week?"))
         runCurrent()
-        assertEquals(listOf(1), model.uiState.value.results.taskMatches.map { it.id })
+        assertEquals(listOf(tid(1)), model.uiState.value.results.taskMatches.map { it.id })
         model.onAction(SearchAction.QueryChanged("my tasks"))
         runCurrent()
-        assertEquals(listOf(2), model.uiState.value.results.taskMatches.map { it.id })
+        assertEquals(listOf(tid(2)), model.uiState.value.results.taskMatches.map { it.id })
         assertTrue(model.uiState.value.results.noteMatches.isEmpty())
     }
 }

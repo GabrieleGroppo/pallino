@@ -1,6 +1,8 @@
 package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.data.ME
+import com.gabriele.pallino.data.ProjectId
+import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
 import java.time.LocalDateTime
 
@@ -32,9 +34,9 @@ data class SpaceGuide(
 
 /** Everything [rank] looks at beyond the task itself. */
 data class FocusContext(
-    val guides: List<SpaceGuide> = emptyList(),
-    val projectNames: Map<String, String> = emptyMap(),
-    val spaceNames: List<String> = emptyList(),
+    val guides: Map<SpaceId, SpaceGuide> = emptyMap(),
+    val projectNames: Map<ProjectId, String> = emptyMap(),
+    val spaceNames: Map<SpaceId, String> = emptyMap(),
     /** For a deadline today: whether its time has passed. */
     val now: LocalDateTime = LocalDateTime.now(),
 )
@@ -114,8 +116,8 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
         "" -> Unit // nobody's: no change
         else -> score -= 5 // someone else owns it
     }
-    context.guides.getOrNull(t.space)?.takeUnless { it.isEmpty }?.let { g ->
-        val space = context.spaceNames.getOrNull(t.space) ?: "this space"
+    context.guides[t.space]?.takeUnless { it.isEmpty }?.let { g ->
+        val space = context.spaceNames[t.space] ?: "this space"
         val text = (words(t.title + " " + t.desc + " " + t.tags.joinToString(" ") + " " + context.projectNames[t.projectId].orEmpty()))
             .map(::stem).toSet()
         val hit = g.focus.entries.firstOrNull { it.key in text }?.value

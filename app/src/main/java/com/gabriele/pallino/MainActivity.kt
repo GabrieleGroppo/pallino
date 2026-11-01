@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openIn(intent: Intent?): Open? = when {
         intent == null -> null
-        intent.getIntExtra(Notifier.EXTRA_TASK, -1) >= 0 -> Open.Task(intent.getIntExtra(Notifier.EXTRA_TASK, -1))
+        Notifier.taskIn(intent) != null -> Open.Task(Notifier.taskIn(intent)!!)
         intent.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_TASKS -> Open.Tasks
         intent.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_REVIEW -> Open.Review
         else -> null

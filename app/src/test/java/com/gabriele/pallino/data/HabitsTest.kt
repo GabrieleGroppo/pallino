@@ -19,7 +19,7 @@ class HabitsTest {
 
     @Test fun completeFromAnyEntryPointKeepsOneTaskAndReschedulesReminders() {
         val store = AppStore()
-        val t = store.addTask(Task(0, 0, "Read", day = inDays(-8), time = "9:00 AM", recurrence = Recurrence(RepeatUnit.Day, 3),
+        val t = store.addTask(Task(tid(0), sid(0), "Read", day = inDays(-8), time = "9:00 AM", recurrence = Recurrence(RepeatUnit.Day, 3),
             reminders = listOf(Reminder.Before(60), Reminder.At(LocalDateTime.now().plusHours(1)))))
         store.setDone(t.id) // also the notification's Done action
         val next = store.task(t.id)!!
@@ -39,7 +39,7 @@ class HabitsTest {
         val today = LocalDate.now()
         val store = AppStore()
         val history = HabitProgress(5, 3, 4, today.minusDays(1), today.minusDays(1))
-        val t = store.addTask(Task(0, 0, "Walk", day = inDays(0), recurrence = Recurrence(), habit = history))
+        val t = store.addTask(Task(tid(0), sid(0), "Walk", day = inDays(0), recurrence = Recurrence(), habit = history))
         store.toggleTask(t.id)
         assertEquals(4, store.task(t.id)!!.habit.streak)
         assertEquals(6, store.task(t.id)!!.habit.total)
@@ -54,10 +54,10 @@ class HabitsTest {
 
     @Test fun recurringParentResetsSubtasksAndSnapshotUndoesTheWholeTree() {
         val store = AppStore()
-        val parent = store.addTask(Task(0, 0, "Clean", day = inDays(0), recurrence = Recurrence(RepeatUnit.Week)))
-        val child = store.addSubtask(parent.id, Task(0, 0, "Kitchen", day = inDays(0)))!!
-        val doneChild = store.addSubtask(parent.id, Task(0, 0, "Bathroom", done = true))!!
-        val independent = store.addSubtask(parent.id, Task(0, 0, "Water plants", day = inDays(0), recurrence = Recurrence()))!!
+        val parent = store.addTask(Task(tid(0), sid(0), "Clean", day = inDays(0), recurrence = Recurrence(RepeatUnit.Week)))
+        val child = store.addSubtask(parent.id, Task(tid(0), sid(0), "Kitchen", day = inDays(0)))!!
+        val doneChild = store.addSubtask(parent.id, Task(tid(0), sid(0), "Bathroom", done = true))!!
+        val independent = store.addSubtask(parent.id, Task(tid(0), sid(0), "Water plants", day = inDays(0), recurrence = Recurrence()))!!
         val before = store.tasks.toList()
         store.completeTree(parent.id)
         assertEquals(inDays(7), store.task(parent.id)!!.day)
@@ -72,7 +72,7 @@ class HabitsTest {
 
     @Test fun removingTheRuleLetsTheHabitFinishPermanently() {
         val store = AppStore()
-        val t = store.addTask(Task(0, 0, "Read", recurrence = Recurrence()))
+        val t = store.addTask(Task(tid(0), sid(0), "Read", recurrence = Recurrence()))
         assertNotNull(t.day)
         store.updateTask(t.copy(recurrence = null))
         store.setDone(t.id)
@@ -82,21 +82,21 @@ class HabitsTest {
     }
 
     @Test fun recurrenceAndStatsSurviveDatabaseBackupAndTrash() {
-        val db = SqlitePersistence(context)
+        val db = testPersistence(context)
         val store = AppStore(db)
-        val note = store.addNote(Note("", 0, "Routine", "Body"))
-        val project = store.addProject(0, "Routine")
-        val t = store.addTask(Task(0, 0, "Read", day = inDays(0), noteId = note.id, projectId = project.id,
+        val note = store.addNote(Note(NoteId(""), sid(0), "Routine", "Body"))
+        val project = store.addProject(sid(0), "Routine")
+        val t = store.addTask(Task(tid(0), sid(0), "Read", day = inDays(0), noteId = note.id, projectId = project.id,
             recurrence = Recurrence(RepeatUnit.Month), tags = listOf("habit"), who = ME))
         store.setDone(t.id)
         val saved = store.task(t.id)!!
         db.close()
-        val reopened = AppStore(SqlitePersistence(context))
+        val reopened = AppStore(testPersistence(context))
         assertEquals(saved, reopened.task(t.id))
         val backup = Backup.read(Backup.write(reopened))
         assertEquals(saved, backup.tasks.single())
         val entry = reopened.deleteTask(t.id)
-        val afterRestart = AppStore(SqlitePersistence(context))
+        val afterRestart = AppStore(testPersistence(context))
         assertTrue(afterRestart.restore(entry))
         assertEquals(saved, afterRestart.task(t.id))
         val older = Backup.taskJson(saved, LocalDate.now().toEpochDay()).apply { remove("recurrence"); remove("habit") }
@@ -104,18 +104,16 @@ class HabitsTest {
         assertEquals(HabitProgress(), Backup.taskFrom(older, LocalDate.now().toEpochDay()).habit)
     }
 
-    @Test fun migrationFromV13PreservesExistingTasks() {
-        val db = SqlitePersistence(context)
-        val t = Task(1, 0, "Existing", day = inDays(2))
-        db.saveTasks(listOf(t))
-        db.close()
+    @Test fun anOldDatabaseFromV13IsUpgradedWhenItIsRead() {
+        val t = com.gabriele.pallino.data.legacy.LegacyTask(1, 0, "Existing", day = inDays(2))
+        com.gabriele.pallino.data.legacy.LegacyDatabase(context).use { it.write(com.gabriele.pallino.data.legacy.LegacyContents(listOf(t), emptyList(), null)) }
         SQLiteDatabase.openDatabase(context.getDatabasePath("pallino.db").path, null, SQLiteDatabase.OPEN_READWRITE).use {
             it.execSQL("ALTER TABLE tasks DROP COLUMN recurrence")
             it.execSQL("ALTER TABLE tasks DROP COLUMN habit")
             it.version = 13
         }
-        SqlitePersistence(context).use {
-            assertEquals(listOf(t), it.loadTasks())
+        com.gabriele.pallino.data.legacy.LegacyDatabase(context).use {
+            assertEquals(listOf(t), it.read().tasks)
             assertEquals(14, it.readableDatabase.version)
         }
     }

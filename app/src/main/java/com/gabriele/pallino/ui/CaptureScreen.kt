@@ -128,6 +128,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Spaces
+import com.gabriele.pallino.data.spaceFor
+import com.gabriele.pallino.data.spaceIndex
+import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.logic.whenLabel
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.data.whoLabel
@@ -170,7 +173,7 @@ class CaptureState {
     /** Listening is over, and the last words are being recognised. */
     var transcribing by mutableStateOf(false)
     /** Project for what is being written; ignored if it isn't in the current space. */
-    var projectId by mutableStateOf<String?>(null)
+    var projectId by mutableStateOf<ProjectId?>(null)
 }
 
 /** What Add writes: a task, a note (text) or a list. */
@@ -210,7 +213,7 @@ fun CaptureScreen(
 ) {
     var showPallinoInfo by remember { mutableStateOf(false) }
     val idx = store.space
-    val cur = Spaces[idx]
+    val cur = spaceFor(idx)
     val h = cur.header
     val main by animateColorAsState(h.bg, tween(300), label = "space")
     val focusManager = LocalFocusManager.current
@@ -247,7 +250,7 @@ fun CaptureScreen(
     val stats = remember(body) { NoteStats(body) }
 
     fun go(d: Int) {
-        store.space = (idx + d + Spaces.size) % Spaces.size
+        store.space = Spaces[(spaceIndex(idx) + d + Spaces.size) % Spaces.size].id
         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
 
@@ -908,15 +911,15 @@ fun CaptureScreen(
             if (store.sharedSpaceNavigation) {
                 SpaceNavigationRail(
                     scope = idx,
-                    onPick = { store.space = it },
+                    onPick = { id -> id?.let { store.space = it } },
                     modifier = selectorModifier,
                     // Add always needs a concrete destination for the task or note being written.
                     includeAllSpaces = false,
                 )
             } else {
                 SpaceDots(
-                    count = Spaces.size, current = idx, color = h.accent, names = Spaces.map { it.name },
-                    onPick = { i -> store.space = i; haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
+                    count = Spaces.size, current = spaceIndex(idx), color = h.accent, names = Spaces.map { it.name },
+                    onPick = { i -> store.space = Spaces[i].id; haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
                     modifier = selectorModifier,
                 )
             }
@@ -1357,7 +1360,7 @@ private fun HeardTasksSheet(
                             if (on) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(14.dp))
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(t.toTask(0).title, color = if (on) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(t.toTask(Spaces.first().id).title, color = if (on) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             if (t.chips.isNotEmpty()) Text(t.chips.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
                         }
                     }

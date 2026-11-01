@@ -1,0 +1,58 @@
+package com.gabriele.pallino.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Upsert
+
+/**
+ * Whole-table reads and per-row writes for [RoomPersistence], which [com.gabriele.pallino.data.AppStore] saves through
+ * on the main thread while the screens still use it. Repositories will have their own DAOs, with flows.
+ */
+@Dao
+interface StoreDao {
+    @Query("SELECT * FROM spaces ORDER BY position") fun spaces(): List<SpaceEntity>
+    @Query("SELECT * FROM people ORDER BY space_id, position") fun people(): List<PersonEntity>
+    @Query("SELECT * FROM projects ORDER BY position") fun projects(): List<ProjectEntity>
+    @Query("SELECT * FROM places ORDER BY position") fun places(): List<PlaceEntity>
+    @Query("SELECT * FROM notes ORDER BY position") fun notes(): List<NoteEntity>
+    @Query("SELECT * FROM note_tags ORDER BY note_id, position") fun noteTags(): List<NoteTagEntity>
+    @Query("SELECT * FROM tasks ORDER BY position") fun tasks(): List<TaskEntity>
+    @Query("SELECT * FROM task_tags ORDER BY task_id, position") fun taskTags(): List<TaskTagEntity>
+    @Query("SELECT * FROM task_reminders ORDER BY task_id, position") fun reminders(): List<ReminderEntity>
+    @Query("SELECT * FROM trash ORDER BY id DESC") fun trash(): List<TrashEntity>
+
+    @Upsert fun upsertSpaces(rows: List<SpaceEntity>)
+    @Query("DELETE FROM spaces WHERE id IN (:ids)") fun deleteSpaces(ids: List<String>)
+    @Query("DELETE FROM people WHERE space_id IN (:spaceIds)") fun deletePeople(spaceIds: List<String>)
+    @Insert fun insertPeople(rows: List<PersonEntity>)
+
+    @Upsert fun upsertProjects(rows: List<ProjectEntity>)
+    @Query("DELETE FROM projects WHERE id IN (:ids)") fun deleteProjects(ids: List<String>)
+
+    @Upsert fun upsertPlaces(rows: List<PlaceEntity>)
+    @Query("DELETE FROM places WHERE id IN (:ids)") fun deletePlaces(ids: List<String>)
+
+    @Upsert fun upsertNotes(rows: List<NoteEntity>)
+    @Query("DELETE FROM notes WHERE id IN (:ids)") fun deleteNotes(ids: List<String>)
+    @Query("DELETE FROM note_tags WHERE note_id IN (:noteIds)") fun deleteNoteTags(noteIds: List<String>)
+    @Insert fun insertNoteTags(rows: List<NoteTagEntity>)
+
+    @Upsert fun upsertTasks(rows: List<TaskEntity>)
+    @Query("DELETE FROM tasks WHERE id IN (:ids)") fun deleteTasks(ids: List<String>)
+    @Query("DELETE FROM task_tags WHERE task_id IN (:taskIds)") fun deleteTaskTags(taskIds: List<String>)
+    @Insert fun insertTaskTags(rows: List<TaskTagEntity>)
+    @Query("DELETE FROM task_reminders WHERE task_id IN (:taskIds)") fun deleteReminders(taskIds: List<String>)
+    @Insert fun insertReminders(rows: List<ReminderEntity>)
+
+    @Upsert fun upsertTrash(rows: List<TrashEntity>)
+    @Query("DELETE FROM trash WHERE id IN (:ids)") fun deleteTrash(ids: List<Long>)
+
+    @Query("SELECT * FROM settings") fun settings(): List<SettingEntity>
+    @Query("SELECT value FROM settings WHERE `key` = :key") fun setting(key: String): String?
+    @Upsert fun upsertSetting(row: SettingEntity)
+    @Query("DELETE FROM settings") fun clearSettings()
+
+    @Query("SELECT value FROM meta WHERE `key` = :key") fun meta(key: String): String?
+    @Upsert fun upsertMeta(row: MetaEntity)
+}

@@ -65,6 +65,11 @@ import com.gabriele.pallino.data.personInitials
 import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Spaces
+import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.data.spaceFor
+import com.gabriele.pallino.data.spaceOf
 import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.logic.dateLabel
@@ -85,22 +90,22 @@ fun TasksScreen(
     store: AppStore,
     toaster: Toaster,
     onNav: (NavTab) -> Unit,
-    onOpenTask: (Int) -> Unit = {},
+    onOpenTask: (TaskId) -> Unit = {},
     /** Show only the tasks attached to this note (from the note's "tasks" button). */
-    noteFilter: String? = null,
+    noteFilter: NoteId? = null,
     onClearNoteFilter: () -> Unit = {},
 ) {
     // the space and the filters stay as they were left, also after closing the app
-    val scope = store.tasksSpace.takeIf { it in Spaces.indices } ?: -1 // -1 = all spaces
-    val sp = Spaces.getOrNull(scope)
-    val spaceProjects = if (scope >= 0) store.projectsIn(scope) else emptyList()
+    val sp = spaceOf(store.tasksSpace)
+    val scope = sp?.id // null: all spaces
+    val spaceProjects = if (scope != null) store.projectsIn(scope) else emptyList()
     // a project or a person saved and no longer there counts as any
-    val filters = store.taskFilters.keeping(spaceProjects.map { it.id }, sp?.people.orEmpty().map { it.name })
+    val filters = store.taskFilters.keeping(spaceProjects.map { it.id.value }, sp?.people.orEmpty().map { it.name })
     var sheet by remember { mutableStateOf(false) }
-    fun pickScope(i: Int) {
-        if (store.sharedSpaceNavigation) { store.selectSpaceScope(i); return }
-        if (i != scope) store.taskFilters = filters.forOtherSpace()
-        store.tasksSpace = i
+    fun pickScope(id: SpaceId?) {
+        if (store.sharedSpaceNavigation) { store.selectSpaceScope(id); return }
+        if (id != scope) store.taskFilters = filters.forOtherSpace()
+        store.tasksSpace = id
     }
 
     val h = sp?.header ?: NeutralHeader
@@ -108,7 +113,7 @@ fun TasksScreen(
 
     val filterNote = store.note(noteFilter)
     val visible = store.tasks.filter { t ->
-        (scope < 0 || t.space == scope) && (filterNote == null || t.noteId == filterNote.id) && filters.matches(t, store.today)
+        (scope == null || t.space == scope) && (filterNote == null || t.noteId == filterNote.id) && filters.matches(t, store.today)
     }
     val openCount = visible.count { !it.done }
     // subtasks sit indented under their parent; one whose parent is filtered out shows at the top level
@@ -117,15 +122,15 @@ fun TasksScreen(
     // tasks with no date first, as the Inbox (the nearest deadline at the top); then by day
     val groups = roots.groupBy { it.day }.toSortedMap(nullsFirst())
         .mapValues { (day, list) -> if (day == null) list.sortedWith(compareBy(nullsLast()) { it.deadline }) else list }
-    var collapsed by remember { mutableStateOf(setOf<Int>()) }
+    var collapsed by remember { mutableStateOf(setOf<TaskId>()) }
     var confirmComplete by remember { mutableStateOf<Task?>(null) }
-    fun tree(t: Task, level: Int, seen: MutableSet<Int> = mutableSetOf()): List<Pair<Task, Int>> {
+    fun tree(t: Task, level: Int, seen: MutableSet<TaskId> = mutableSetOf()): List<Pair<Task, Int>> {
         if (!seen.add(t.id)) return emptyList()
         val kids = if (t.id in collapsed) emptyList() else visible.filter { it.parentId == t.id }
         return listOf(t to level) + kids.flatMap { tree(it, level + 1, seen) }
     }
     /** Ticks [t] (or unticks it) with [tickAll]; with completed tasks hidden it leaves the list, so the toast has Undo for [ids]. */
-    fun tick(t: Task, ids: List<Int>, tickAll: () -> Unit) {
+    fun tick(t: Task, ids: List<TaskId>, tickAll: () -> Unit) {
         val before = (ids + store.descendants(t.id).map { it.id }).distinct().mapNotNull(store::task)
         tickAll()
         if (!t.done && (filters.hideDone || t.recurrence != null)) {
@@ -211,9 +216,9 @@ fun TasksScreen(
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (spaceProjects.isEmpty()) 24.dp else 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ScopeChip("All", scope == -1, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(-1) }
-                    Spaces.forEachIndexed { i, s ->
-                        SpaceScopeChip(s, scope == i, h) { pickScope(i) }
+                    ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
+                    Spaces.forEach { s ->
+                        SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
                     }
                 }
                 // the projects of the chosen space
@@ -224,7 +229,7 @@ fun TasksScreen(
                             .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        (listOf("All projects" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id }).forEach { (name, id) ->
+                        (listOf("All projects" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id.value }).forEach { (name, id) ->
                             ScopeChip(name, filters.project == id, null, h.strong, h.onStrong, h, height = 36.dp) { store.taskFilters = filters.copy(project = id) }
                         }
                     }
@@ -257,14 +262,14 @@ fun TasksScreen(
                             else if (daysFrom(LocalToday.current, day) <= 1) Text(dateLabel(day), color = Ink.Muted, fontSize = 14.sp)
                         }
                     }
-                    items(tasks.flatMap { tree(it, 0) }, key = { it.first.id }) { (t, level) ->
+                    items(tasks.flatMap { tree(it, 0) }, key = { it.first.id.value }) { (t, level) ->
                         val (subDone, subTotal) = store.progress(t.id)
                         // a subtask under its parent only says where it is when that differs from the parent
                         val parent = if (level > 0) store.task(t.parentId) else null
-                        SwipeRow(store.swipeRight, store.swipeLeft, Spaces[t.space].main, onSwipe = { swiped(t, it) }) {
+                        SwipeRow(store.swipeRight, store.swipeLeft, spaceFor(t.space).main, onSwipe = { swiped(t, it) }) {
                             TaskRow(
                                 t,
-                                showSpace = scope < 0 && parent?.space != t.space,
+                                showSpace = scope == null && parent?.space != t.space,
                                 project = if (filters.project == null && (parent == null || parent.projectId != t.projectId)) store.project(t.projectId)?.name else null,
                                 level = level,
                                 parentTitle = if (level == 0) store.task(t.parentId)?.title else null,
@@ -345,7 +350,7 @@ fun TasksScreen(
                     FilterChoices("When", DayFilter.entries.map { it.label to it }, filters.day, accent, onAccent) { store.taskFilters = filters.copy(day = it) }
                     // a space's own projects once one is chosen; "no project" across all of them too
                     FilterChoices(
-                        "Project", listOf("Any" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id },
+                        "Project", listOf("Any" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id.value },
                         filters.project, accent, onAccent,
                     ) { store.taskFilters = filters.copy(project = it) }
                     FilterChoices(
@@ -448,7 +453,7 @@ private fun TaskRow(
     myInitials: String,
     onToggle: () -> Unit,
 ) {
-    val c = Spaces[t.space]
+    val c = spaceFor(t.space)
     Row(
         Modifier.padding(start = (minOf(level, 4) * 24).dp),
         verticalAlignment = Alignment.Top,

@@ -55,13 +55,14 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.logic.whenLabel
 
 /** Lifecycle boundary; the content below depends only on immutable state and callbacks. */
 @Composable
 fun SearchRoute(
     viewModel: SearchViewModel, focusRequest: Int,
-    onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (Int) -> Unit,
+    onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (TaskId) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) { onDispose { viewModel.onHidden() } }
@@ -72,7 +73,7 @@ fun SearchRoute(
 @Composable
 fun SearchScreen(
     state: SearchUiState, onAction: (SearchAction) -> Unit, focusRequest: Int = 0,
-    onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (Int) -> Unit = {},
+    onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (TaskId) -> Unit = {},
 ) {
     val query = state.query
     val r = state.results
@@ -139,12 +140,12 @@ fun SearchScreen(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip("All spaces", r.space == -1, if (r.space == -1) Ink.Text else null, onFg = Ink.Surface) {
-                    onAction(SearchAction.SpaceSelected(-1))
+                FilterChip("All spaces", r.space == null, if (r.space == null) Ink.Text else null, onFg = Ink.Surface) {
+                    onAction(SearchAction.SpaceSelected(null))
                 }
-                spaces.forEachIndexed { i, s ->
-                    FilterChip(s.name, r.space == i, if (r.space == i) s.main else null, dot = if (r.space == i) Color.White else s.main) {
-                        onAction(SearchAction.SpaceSelected(i))
+                spaces.forEach { s ->
+                    FilterChip(s.name, r.space == s.id, if (r.space == s.id) s.main else null, dot = if (r.space == s.id) Color.White else s.main) {
+                        onAction(SearchAction.SpaceSelected(s.id))
                     }
                 }
             }
@@ -210,7 +211,7 @@ fun SearchScreen(
                             .padding(horizontal = 14.dp),
                     ) {
                         r.taskMatches.forEachIndexed { i, t ->
-                            val c = spaces.getOrNull(t.space) ?: return@forEachIndexed
+                            val c = spaces.firstOrNull { it.id == t.space } ?: return@forEachIndexed
                             Row(
                                 Modifier.fillMaxWidth().clickable(onClickLabel = "Open task") { onOpenTask(t.id) }.padding(vertical = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
