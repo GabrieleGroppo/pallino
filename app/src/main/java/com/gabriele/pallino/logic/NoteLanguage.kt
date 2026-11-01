@@ -88,7 +88,12 @@ private fun levelOf(line: String): Int {
     return if ('\t' in indent || indent.length >= 2) 1 else 0
 }
 
-fun parseBlocks(body: String): List<Block> = body.split('\n').mapIndexedNotNull { i, l ->
+/** Hide Markdown comments while keeping line numbers stable for tappable to-dos. */
+fun withoutMarkdownComments(body: String): String = Regex("<!--[\\s\\S]*?-->").replace(body) { match ->
+    match.value.map { if (it == '\n') '\n' else ' ' }.joinToString("")
+}
+
+fun parseBlocks(body: String): List<Block> = withoutMarkdownComments(body).split('\n').mapIndexedNotNull { i, l ->
     if (l.isBlank()) return@mapIndexedNotNull null
     headingRe.matchEntire(l)?.let {
         return@mapIndexedNotNull Block(if (it.groupValues[1].length == 1) BlockKind.H1 else BlockKind.H2, it.groupValues[2], i)

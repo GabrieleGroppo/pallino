@@ -186,6 +186,12 @@ quante note restano e un pallino indica i filtri attivi. Spazio e filtri sono sa
 backup; cambiando spazio si tolgono progetto e tag specifici, mentre No project e No tags restano. Le righe di
 progetti e tag sono scorciatoie degli stessi filtri. Notes e archivio li condividono; Templates resta indipendente.
 
+**Scorciatoie nelle note**: digitando `@` nel titolo o nel testo si possono inserire `@date` e `@datetime`.
+Nel testo sono disponibili anche i template: crea un template chiamato `event` e scegli `@event` per inserire
+il suo Markdown nel punto del cursore, senza il titolo. Gli spazi nei nomi diventano trattini; `date` e `datetime`
+sono riservati. I template con lo stesso nome appaiono come scelte separate. Per istruzioni visibili solo in
+modifica usa i commenti Markdown `<!-- istruzioni -->`; i segnaposto come `%luogo%` restano visibili.
+
 **Template per le note**: in alto in Notes, accanto all'archivio, **Templates** apre la raccolta di
 note Markdown riutilizzabili, filtrabile per spazio, progetto e tag. **New template** (il +) crea un modello
 nello spazio selezionato, oppure nello spazio corrente di Add se si stanno guardando tutti gli spazi, e apre

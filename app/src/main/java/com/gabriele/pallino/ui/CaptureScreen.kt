@@ -722,6 +722,7 @@ fun CaptureScreen(
                                     }
                                 },
                             )
+                            if (!isList && titleFocused) NoteShortcuts(state.title) { state.title = it }
                             TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(top = 8.dp))
                             if (isList) {
                                 ListEditor(
@@ -755,7 +756,7 @@ fun CaptureScreen(
                                         }
                                     },
                                 )
-                                NoteShortcuts(state.body) { state.body = it }
+                                if (bodyFocused) NoteShortcuts(state.body, store.notes) { state.body = it }
                             } else {
                                 NotePreview(body, h, Modifier.weight(1f).padding(top = 10.dp)) { line ->
                                     state.body = state.body.withText(toggleTodoLine(state.body.text, line))

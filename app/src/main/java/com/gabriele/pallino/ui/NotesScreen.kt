@@ -62,6 +62,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -334,6 +335,8 @@ fun NoteDetailScreen(
     // the note to merge with, while the merge sheet is open
     var merging by remember(noteId) { mutableStateOf<Note?>(null) }
     var confirmDelete by remember(noteId) { mutableStateOf(false) }
+    var titleFocused by remember(noteId) { mutableStateOf(false) }
+    var bodyFocused by remember(noteId) { mutableStateOf(false) }
     var title by remember(noteId) { mutableStateOf(TextFieldValue(note.title, TextRange(note.title.length))) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
     // a list being edited: its items, one per row
@@ -476,6 +479,7 @@ fun NoteDetailScreen(
             }
 
             if (note.isTemplate) {
+                Text("Type @${templateShortcut(note.title)} in a note to insert this template's Markdown. Use <!-- comments --> for instructions hidden in preview.", color = h.fg, fontSize = 13.sp)
                 Pill(
                     onClick = {
                         if (editing) finishEditing()
@@ -499,7 +503,7 @@ fun NoteDetailScreen(
                     cursorBrush = SolidColor(h.fg),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
-                    modifier = Modifier.reachIntoMargin().fillMaxWidth().semantics { contentDescription = if (note.isTemplate) "Template title" else "Note title" },
+                    modifier = Modifier.reachIntoMargin().fillMaxWidth().onFocusChanged { titleFocused = it.isFocused }.semantics { contentDescription = if (note.isTemplate) "Template title" else "Note title" },
                     decorationBox = { inner ->
                         Box(Modifier.padding(start = WritingGutter)) {
                             // emptied, the title the note will take from its text
@@ -510,6 +514,7 @@ fun NoteDetailScreen(
                         }
                     },
                 )
+                if (!isList && titleFocused) NoteShortcuts(title) { title = it; save(t = it.text) }
                 TitleRule(h.fg.copy(alpha = 0.28f))
                 val draft = listDraft
                 if (draft != null) {
@@ -521,7 +526,7 @@ fun NoteDetailScreen(
                     textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
                     cursorBrush = SolidColor(h.fg),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.reachIntoMargin().fillMaxWidth().weight(1f).semantics { contentDescription = if (note.isTemplate) "Template Markdown" else "Note Markdown" },
+                    modifier = Modifier.reachIntoMargin().fillMaxWidth().weight(1f).onFocusChanged { bodyFocused = it.isFocused }.semantics { contentDescription = if (note.isTemplate) "Template Markdown" else "Note Markdown" },
                     decorationBox = { inner ->
                         Box(Modifier.padding(start = WritingGutter)) {
                             if (body.text.isEmpty()) Text("Write freely. Markdown works here.", color = h.fg.copy(alpha = 0.8f), fontSize = 17.sp)
@@ -529,7 +534,7 @@ fun NoteDetailScreen(
                         }
                     },
                     )
-                    NoteShortcuts(body) { body = it; save(b = it.text) }
+                    if (bodyFocused) NoteShortcuts(body, store.notes.filter { it.id != noteId }) { body = it; save(b = it.text) }
                 }
             } else {
                 Text(note.title, color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
