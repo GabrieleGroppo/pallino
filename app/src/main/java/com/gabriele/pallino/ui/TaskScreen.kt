@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
 
 import androidx.compose.foundation.background
@@ -56,7 +57,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.AppStore
-import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.Spaces

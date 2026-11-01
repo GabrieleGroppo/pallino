@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.theme.*
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -47,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.AppStore
-import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Spaces

@@ -1,5 +1,6 @@
 package com.gabriele.pallino
 
+import com.gabriele.pallino.ui.theme.*
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -9,12 +10,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
-import com.gabriele.pallino.data.Appearance
 import com.gabriele.pallino.data.AutoBackup
 import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
 import com.gabriele.pallino.ui.Open
-import com.gabriele.pallino.ui.PallinoTheme
 import com.gabriele.pallino.ui.Pallino
 
 class MainActivity : ComponentActivity() {

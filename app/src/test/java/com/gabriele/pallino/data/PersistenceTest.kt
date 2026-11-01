@@ -1,5 +1,6 @@
 package com.gabriele.pallino.data
 
+import com.gabriele.pallino.ui.theme.*
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase

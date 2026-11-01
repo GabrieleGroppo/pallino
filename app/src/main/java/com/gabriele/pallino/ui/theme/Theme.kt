@@ -1,11 +1,9 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import com.gabriele.pallino.data.Appearance
-import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.Space
 
 /**
@@ -97,3 +95,6 @@ val Space.onCard: Color get() = if (Appearance.lowColour) Ink.Text else ink
 
 /** Behind a wide row of this space (Profile, Top of Focus): its faint tint, or a neutral chip in low colour. */
 val Space.rowBg: Color get() = if (Appearance.lowColour) Ink.Chip else bg
+
+/** Translucent black used for controls drawn on a space colour. */
+val OnColorFill = Color.Black.copy(alpha = 0.18f)

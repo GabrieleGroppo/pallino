@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.theme.*
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -46,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.SwipeAction
 import java.time.Instant
 import java.time.LocalDate

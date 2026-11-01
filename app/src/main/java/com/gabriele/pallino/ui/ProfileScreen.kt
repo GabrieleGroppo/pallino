@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.theme.*
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -81,7 +82,6 @@ import java.time.LocalTime
 import com.gabriele.pallino.notify.ReminderAlarms
 import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.Backup
-import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.logic.dictationLanguage
 import com.gabriele.pallino.logic.dictationLanguages

@@ -1,5 +1,6 @@
 package com.gabriele.pallino.data
 
+import com.gabriele.pallino.ui.theme.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -410,7 +411,7 @@ class AppStore(private val persistence: Persistence? = null) {
         val all = mutableListOf<Space>()
         list.forEach { s -> all += s.copy(name = freeSpaceName(s.name.ifBlank { "Space ${all.size + 1}" }, all.map { it.name })) }
         val needed = maxOf(tasks.maxOfOrNull { it.space } ?: 0, notes.maxOfOrNull { it.space } ?: 0, projects.maxOfOrNull { it.space } ?: 0) + 1
-        while (all.size < maxOf(needed, 1)) all += Space(freeSpaceName("Space ${all.size + 1}", all.map { it.name }), all.size % Palettes.size)
+        while (all.size < maxOf(needed, 1)) all += Space(freeSpaceName("Space ${all.size + 1}", all.map { it.name }), all.size % PALETTE_COUNT)
         Spaces.clear()
         Spaces.addAll(all)
     }
@@ -617,7 +618,7 @@ class AppStore(private val persistence: Persistence? = null) {
         // enough spaces for every task, note and project, as when a backup replaces everything
         val theirs = (b.spaces ?: legacySpaces()).toMutableList()
         val needed = maxOf(b.tasks.maxOfOrNull { it.space } ?: 0, b.notes.maxOfOrNull { it.space } ?: 0, b.projects.maxOfOrNull { it.space } ?: 0) + 1
-        while (theirs.size < needed) theirs += Space("Space ${theirs.size + 1}", theirs.size % Palettes.size)
+        while (theirs.size < needed) theirs += Space("Space ${theirs.size + 1}", theirs.size % PALETTE_COUNT)
         val spaceOf = theirs.map(::joinSpace)
         if (Spaces.isEmpty()) Spaces.addAll(defaultSpaces())
 

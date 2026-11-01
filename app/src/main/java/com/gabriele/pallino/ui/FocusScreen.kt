@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
@@ -60,8 +61,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.AppStore
-import com.gabriele.pallino.data.Appearance
-import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.deadlineLabel

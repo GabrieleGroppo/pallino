@@ -1,0 +1,120 @@
+package com.gabriele.pallino.ui.theme
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.ThemeMode
+
+/** The dark theme's page, which the spaces' dark tones are mixed with (declared before [Palettes], which uses it). */
+private val DarkSurface = Color(0xFF131317)
+
+/**
+ * The tones a space is drawn with. [main] is the same in both themes; the dark theme's tones are mixed from it
+ * and the dark page ([Ink.Surface]), and stay at 6.5:1 or more for text (checked for every palette).
+ */
+data class Palette(val main: Color, val container: Color, val bg: Color, val dark: Color) {
+    val darkContainer = lerp(DarkSurface, main, 0.30f)
+    val darkBg = lerp(DarkSurface, main, 0.14f)
+    val darkInk = lerp(main, Color.White, 0.55f)
+}
+
+val Palettes = listOf(
+    Palette(Color(0xFF2F5FD0), Color(0xFFDCE6FB), Color(0xFFF4F7FE), Color(0xFF14307A)), // blue
+    Palette(Color(0xFFB25400), Color(0xFFFDE5CF), Color(0xFFFFF8F2), Color(0xFF5E2C00)), // orange
+    Palette(Color(0xFFB3135F), Color(0xFFFADCEA), Color(0xFFFEF6FA), Color(0xFF670A37)), // magenta
+    Palette(Color(0xFF1B7F3B), Color(0xFFD5F0DC), Color(0xFFF3FBF5), Color(0xFF0B4220)), // green
+    Palette(Color(0xFF6A3FC8), Color(0xFFE6DDFA), Color(0xFFF8F5FE), Color(0xFF341A73)), // purple
+    Palette(Color(0xFF00787A), Color(0xFFCDEFEF), Color(0xFFF1FAFA), Color(0xFF003F40)), // teal
+    Palette(Color(0xFFC62828), Color(0xFFFADBD8), Color(0xFFFEF5F4), Color(0xFF6B1010)), // red
+    Palette(Color(0xFF505866), Color(0xFFE2E5EA), Color(0xFFF6F7F9), Color(0xFF262B33)), // slate
+)
+
+/** The tones of a space ([Space.palette], kept in range). */
+private val Space.tones get() = Palettes[palette.coerceIn(0, Palettes.lastIndex)]
+
+/** The space's colour: headers, dots, filled buttons (with white on them). */
+val Space.main get() = tones.main
+
+/** A tint for chips, cards and the chosen tab: pale on the light page, deep on the dark one. */
+val Space.container get() = if (Appearance.dark) tones.darkContainer else tones.container
+
+/** A fainter tint, for large areas. */
+val Space.bg get() = if (Appearance.dark) tones.darkBg else tones.bg
+
+/** Text and icons in the space's colour on [container], [bg] or the page. */
+val Space.ink get() = if (Appearance.dark) tones.darkInk else tones.dark
+
+/** A deep shade, for text on a white pill drawn over [main]: the same in both themes, like the pill. */
+val Space.dark get() = tones.dark
+
+/** The pale tint in both themes, for what is drawn on a header (which doesn't change with the theme). */
+val Space.pale get() = tones.container
+
+/**
+ * How the app looks. [Ink] and the spaces' tones read it, so every screen follows a change at once.
+ * [theme] is the user's choice (saved by [AppStore.theme]); [systemDark] comes from the phone (MainActivity).
+ */
+object Appearance {
+    var theme by mutableStateOf(ThemeMode.System)
+    var systemDark by mutableStateOf(false)
+    /** Low colour: headers become neutral, and a space's colour is kept for its name, dots and main buttons. */
+    var lowColour by mutableStateOf(false)
+    val dark: Boolean
+        get() = when (theme) {
+            ThemeMode.System -> systemDark
+            ThemeMode.Light -> false
+            ThemeMode.Dark -> true
+        }
+}
+
+/**
+ * The neutral colours, in the light theme or the dark one. What is drawn on a space colour (white text, white
+ * pills, the dark Focus and Profile headers) looks the same in both themes and doesn't come from here.
+ */
+object Ink {
+    private val dark get() = Appearance.dark
+
+    /** The page: lists, sheets, the bar at the bottom. */
+    val Surface get() = if (dark) DarkSurface else Color.White
+    /** What floats over the page: sheets, menus, cards on Search, the search field (lighter than the page in the dark). */
+    val Elevated get() = if (dark) Color(0xFF1E1E24) else Color.White
+    val Text get() = if (dark) Color(0xFFEDEDF2) else Color(0xFF1B1B21)
+    val Muted get() = if (dark) Color(0xFFB4B4C0) else Color(0xFF4A4A55)
+    val Faint get() = if (dark) Color(0xFF8E8E9B) else Color(0xFF6B6B76)
+    val Line get() = if (dark) Color(0xFF2C2C34) else Color(0xFFECECF1)
+    val Chip get() = if (dark) Color(0xFF25252C) else Color(0xFFF1F1F5)
+    /** The outline of options that aren't chosen (3:1 on the page). */
+    val Outline get() = if (dark) Color(0xFF6E6E7A) else Color(0xFF8A8A96)
+    /** Sheet handles and light borders. */
+    val Handle get() = if (dark) Color(0xFF4A4A55) else Color(0xFFC9C9D1)
+    /** The header of Focus, Profile and "all spaces", with white on it: the same in both themes. */
+    val Neutral = Color(0xFF2A2A33)
+    /** The chosen tab and neutral chips on the page. */
+    val NeutralContainer get() = if (dark) Color(0xFF34343D) else Color(0xFFE6E6EC)
+    /** Neutral controls on the page (a switch that is on, a chosen option): dark on light, light on dark… */
+    val Accent get() = if (dark) Color(0xFFE2E2E8) else Neutral
+    /** …and what is written on them. */
+    val OnAccent get() = if (dark) Color(0xFF1B1B21) else Color.White
+    /** The grey behind cards and sheets: Search, and the headers in low colour. */
+    val Backdrop get() = if (dark) Color(0xFF0D0D10) else Color(0xFFF6F6F9)
+    val Toast get() = if (dark) Color(0xFF3A3A44) else Color(0xFF141418)
+    val Danger get() = if (dark) Color(0xFFFF8A80) else Color(0xFFB3261E)
+}
+
+/**
+ * Pallino's own colours, apart from the spaces': the logo (a white dot on beige, like the app icon) and the
+ * welcome screen. Kept in one place so that the dot and the icon can later become the user's choice.
+ * The icon's background is `@color/brand` in the resources: keep it equal to [Beige].
+ */
+object Brand {
+    /** Light brown, beige: around the dot, and the colour of the app. */
+    val Beige = Color(0xFFCBAE8B)
+    /** The dot. */
+    val Dot = Color.White
+    /** Dark brown, for text and buttons on [Beige] (7.5:1). */
+    val Brown = Color(0xFF2E2014)
+}
+

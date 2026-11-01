@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.AutoBackup
 import com.gabriele.pallino.data.Backup
-import com.gabriele.pallino.data.Ink
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale

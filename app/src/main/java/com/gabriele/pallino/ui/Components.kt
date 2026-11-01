@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,13 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.Brand
-import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.NavDestination
 import com.gabriele.pallino.data.NavigationPreferences
 
-/** Translucent black used for controls drawn on a space colour. */
-val OnColorFill = Color.Black.copy(alpha = 0.18f)
 
 /** The margin on the left of the writing fields, which they reach into (see [reachIntoMargin]). */
 val WritingGutter = 20.dp

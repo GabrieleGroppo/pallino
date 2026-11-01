@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.theme.*
 import android.Manifest
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.toggleable
@@ -111,7 +112,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.AppStore
-import com.gabriele.pallino.data.Appearance
 import com.gabriele.pallino.logic.projectTokenAtCursor
 import com.gabriele.pallino.logic.projectSlug
 import com.gabriele.pallino.logic.projectNameFrom
@@ -126,7 +126,6 @@ import com.gabriele.pallino.data.Project
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.whenLabel

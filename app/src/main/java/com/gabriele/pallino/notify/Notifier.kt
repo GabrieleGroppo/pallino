@@ -1,5 +1,6 @@
 package com.gabriele.pallino.notify
 
+import com.gabriele.pallino.ui.theme.*
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
@@ -15,7 +16,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.gabriele.pallino.MainActivity
 import com.gabriele.pallino.R
-import com.gabriele.pallino.data.Brand
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.whenLabel

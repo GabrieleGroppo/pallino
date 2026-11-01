@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.ui.theme.*
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -38,7 +39,6 @@ import com.gabriele.pallino.data.AppStore
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
-import com.gabriele.pallino.data.Brand
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -58,8 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.gabriele.pallino.PallinoApp
-import com.gabriele.pallino.data.Appearance
-import com.gabriele.pallino.data.Ink
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.logic.alarms

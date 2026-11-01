@@ -1,9 +1,10 @@
-package com.gabriele.pallino.data
+package com.gabriele.pallino.ui.theme
 
+import com.gabriele.pallino.data.*
+
+import com.gabriele.pallino.ui.theme.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import com.gabriele.pallino.ui.NeutralHeader
-import com.gabriele.pallino.ui.header
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,6 +53,7 @@ class AppearanceTest {
 
     @Test
     fun everySpaceColourReadsInTheDarkTheme() {
+        assertEquals(PALETTE_COUNT, Palettes.size)
         Appearance.theme = ThemeMode.Dark
         Palettes.indices.forEach { i ->
             val s = Space("S", i)
