@@ -755,6 +755,7 @@ fun CaptureScreen(
                                         }
                                     },
                                 )
+                                NoteShortcuts(state.body) { state.body = it }
                             } else {
                                 NotePreview(body, h, Modifier.weight(1f).padding(top = 10.dp)) { line ->
                                     state.body = state.body.withText(toggleTodoLine(state.body.text, line))

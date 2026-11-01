@@ -514,7 +514,8 @@ fun NoteDetailScreen(
                 val draft = listDraft
                 if (draft != null) {
                     ListEditor(draft, h, onChange = { setBody(it) }, modifier = Modifier.fillMaxWidth().weight(1f))
-                } else BasicTextField(
+                } else {
+                    BasicTextField(
                     value = body,
                     onValueChange = { body = continueLists(body, it); save(b = body.text) },
                     textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
@@ -527,7 +528,9 @@ fun NoteDetailScreen(
                             inner()
                         }
                     },
-                )
+                    )
+                    NoteShortcuts(body) { body = it; save(b = it.text) }
+                }
             } else {
                 Text(note.title, color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
                 TitleRule(h.fg.copy(alpha = 0.28f))
