@@ -78,7 +78,7 @@ data class HabitProgress(
 }
 
 /** No streak while the current occurrence is overdue; its best and total are never lost. */
-fun Task.currentStreak(): Int = if ((day ?: 0) < 0 && !done) 0 else habit.streak
+fun Task.currentStreak(today: LocalDate): Int = if (day?.isBefore(today) == true && !done) 0 else habit.streak
 
 /** JSON shared by SQLite and backups; missing fields in older files mean an ordinary task. */
 object RecurrenceCodec {

@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.inDays
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -74,10 +75,10 @@ class TaskLanguageTest {
     @Test
     fun noDateMeansNoDate() {
         assertNull(TaskParse("Buy milk #home").toTask(0).day) // Inbox, not today
-        assertEquals(0, TaskParse("Buy milk at 6pm").toTask(0).day) // a time alone means today
+        assertEquals(inDays(0), TaskParse("Buy milk at 6pm").toTask(0).day) // a time alone means today
         // a deadline is by when, not when: alone, the task has no date
         assertNull(TaskParse("Buy milk by fri").toTask(0).day)
-        assertEquals(dayOffset("fri"), TaskParse("Buy milk by fri").toTask(0).deadline)
+        assertEquals(inDays(dayOffset("fri")), TaskParse("Buy milk by fri").toTask(0).deadline)
     }
 
     @Test
@@ -87,7 +88,7 @@ class TaskLanguageTest {
         assertTrue("Deadline Fri · 5pm" in p.chips)
         val t = p.toTask(0)
         assertEquals("Submit the report", t.title)
-        assertEquals(dayOffset("fri"), t.deadline)
+        assertEquals(inDays(dayOffset("fri")), t.deadline)
         assertEquals("5:00 PM", t.deadlineTime)
         // the deadline's day and time aren't the task's
         assertNull(t.day)
@@ -95,9 +96,9 @@ class TaskLanguageTest {
         assertEquals("5:30 PM", TaskParse("Submit the report by friday at 17:30").toTask(0).deadlineTime)
         // a time of its own stays the task's; the menus don't touch the deadline's
         val q = TaskParse("Call the notary tomorrow at 9am by next week 6pm")
-        assertEquals(1, q.toTask(0).day)
+        assertEquals(inDays(1), q.toTask(0).day)
         assertEquals("9:00 AM", q.toTask(0).time)
-        assertEquals(7, q.toTask(0).deadline)
+        assertEquals(inDays(7), q.toTask(0).deadline)
         assertEquals("6:00 PM", q.toTask(0).deadlineTime)
         assertEquals("Call the notary tomorrow by next week 6pm at 10am", q.withTime("10am"))
         assertEquals("Call the notary by next week 6pm", q.withoutDate())
@@ -111,15 +112,15 @@ class TaskLanguageTest {
     fun aTimeAloneIsADeadlineOnTheTasksDay() {
         val t = TaskParse("Buy milk by 5pm").toTask(0)
         assertEquals("Buy milk", t.title)
-        assertEquals(0, t.deadline) // today
+        assertEquals(inDays(0), t.deadline) // today
         assertEquals("5:00 PM", t.deadlineTime)
         assertNull(t.day)
         assertNull(TaskParse("Buy milk by 5pm").deadlineWord)
         assertTrue("Deadline Today · 5pm" in TaskParse("Buy milk by 5pm").chips)
         val u = TaskParse("Send the form tomorrow by 12:00").toTask(0)
-        assertEquals(1, u.deadline)
+        assertEquals(inDays(1), u.deadline)
         assertEquals("12:00 PM", u.deadlineTime)
-        assertEquals(1, u.day)
+        assertEquals(inDays(1), u.day)
         assertEquals("", u.time)
         assertEquals("Send the form", u.title)
         // a number that isn't a time isn't a deadline

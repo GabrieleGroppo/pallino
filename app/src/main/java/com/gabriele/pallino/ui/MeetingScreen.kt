@@ -52,7 +52,7 @@ import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.data.dateLabel
+import com.gabriele.pallino.logic.dateLabel
 import com.gabriele.pallino.logic.MeetingScripts
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.minutesMarkdown
@@ -203,7 +203,7 @@ fun MeetingReviewScreen(store: AppStore, jobId: String, toaster: Toaster, onDone
                 val keep = tasks.filterIndexed { i, _ -> i !in skipped }
                 // the minutes become a note, and the tasks are attached to it
                 val note = if (job.writeMinutes) {
-                    store.addNote(Note("", job.space, "${script.title} – ${dateLabel(0)}", minutesMarkdown(script, heard)))
+                    store.addNote(Note("", job.space, "${script.title} – ${dateLabel(store.today)}", minutesMarkdown(script, heard)))
                 } else null
                 keep.forEach { store.addTask(it.copy(noteId = note?.id)) }
                 store.dismissMeeting(job.id)

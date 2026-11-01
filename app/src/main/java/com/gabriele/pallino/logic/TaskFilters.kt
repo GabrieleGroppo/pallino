@@ -2,6 +2,7 @@ package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Task
+import java.time.LocalDate
 
 /** [TaskFilters.project] for the tasks without a project (project ids are UUIDs, never empty). */
 const val NO_PROJECT = ""
@@ -9,7 +10,7 @@ const val NO_PROJECT = ""
 /** [TaskFilters.prio] for the tasks without a priority: a task's own "none" ([Task.prio] 4). */
 const val NO_PRIORITY = 4
 
-/** When a task is, for the filters of Tasks. Days count from today, as [Task.day] does. */
+/** When a task is, for the filters of Tasks, seen from a given day. */
 enum class DayFilter(val label: String) {
     Any("Any"),
     /** Open, with its day or its deadline gone. */
@@ -22,11 +23,11 @@ enum class DayFilter(val label: String) {
     /** In the Inbox. */
     NoDate("No date");
 
-    fun matches(t: Task): Boolean = when (this) {
+    fun matches(t: Task, today: LocalDate): Boolean = when (this) {
         Any -> true
-        Overdue -> !t.done && ((t.day ?: 0) < 0 || (t.deadline ?: 0) < 0)
-        Today -> t.day == 0 || t.deadline == 0
-        Week -> listOfNotNull(t.day, t.deadline).any { it in 0..6 }
+        Overdue -> !t.done && listOfNotNull(t.day, t.deadline).any { it.isBefore(today) }
+        Today -> t.day == today || t.deadline == today
+        Week -> listOfNotNull(t.day, t.deadline).any { daysFrom(today, it) in 0..6 }
         Deadline -> t.deadline != null
         NoDate -> t.day == null
     }
@@ -47,9 +48,9 @@ data class TaskFilters(
     val day: DayFilter = DayFilter.Any,
     val hideDone: Boolean = true,
 ) {
-    fun matches(t: Task): Boolean =
+    fun matches(t: Task, today: LocalDate): Boolean =
         (project == null || (t.projectId ?: NO_PROJECT) == project) && (prio == 0 || t.prio == prio) &&
-            (who == null || t.who == who) && day.matches(t) && (!hideDone || !t.done)
+            (who == null || t.who == who) && day.matches(t, today) && (!hideDone || !t.done)
 
     /** Whether a filter is changed from how they start (with completed tasks hidden). */
     val any: Boolean get() = this != TaskFilters()

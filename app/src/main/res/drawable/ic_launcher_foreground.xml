@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pallino: a white dot in the middle of the adaptive icon's 66dp safe zone. -->
+<!-- Icon C: two translucent dots and a white pill, within the adaptive icon's safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,32a22,22 0 1,1 0,44a22,22 0 1,1 0,-44z" />
+    <group android:scaleX="0.36" android:scaleY="0.36"
+        android:translateX="18" android:translateY="18">
+        <path android:fillColor="#FFFFFF" android:fillAlpha="0.55"
+            android:pathData="M100,47a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z M100,77a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z" />
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M100,108a11,11 0,0 1,11 11v24a11,11 0,0 1,-22 0v-24a11,11 0,0 1,11 -11z" />
+    </group>
 </vector>

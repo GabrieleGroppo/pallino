@@ -20,7 +20,7 @@ class SearchViewModelTest {
 
     private class Repository : SearchRepository {
         override val changes = MutableStateFlow(SearchData(
-            tasks = listOf(Task(1, 0, "Read thesis", day = 2), Task(2, 1, "Call Luca", who = ME)),
+            tasks = listOf(Task(1, 0, "Read thesis", day = inDays(2)), Task(2, 1, "Call Luca", who = ME)),
             notes = listOf(
                 Note("a", 0, "Thesis", "Chapter one"),
                 Note("b", 0, "Thesis template", "Chapter one", type = NoteType.Template),

@@ -1,6 +1,7 @@
 package com.gabriele.pallino.ui
 
 import com.gabriele.pallino.ui.theme.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,13 +25,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gabriele.pallino.R
 import com.gabriele.pallino.data.NavDestination
 import com.gabriele.pallino.data.NavigationPreferences
 
@@ -97,19 +103,30 @@ fun RoundIconButton(
     }
 }
 
-/** The logo: the app icon's white dot, with its beige around it. */
+/** Icon C: two translucent dots and a white pill on a rounded beige square. */
 @Composable
 fun PallinoLogo(modifier: Modifier = Modifier, size: Dp = 40.dp) {
-    Box(
-        modifier
-            .size(size)
-            .background(Brand.Beige, CircleShape)
-            .semantics { contentDescription = "Pallino" },
-        contentAlignment = Alignment.Center,
-    ) {
-        // the icon's proportions: a 44dp dot in the 72dp the launcher shows
-        Box(Modifier.size(size * 0.6f).background(Brand.Dot, CircleShape))
-    }
+    Image(painterResource(R.drawable.pallino_logo), "Pallino", modifier.size(size))
+}
+
+/** The supplied DM Sans wordmark, outlined so it stays identical on every device. */
+@Composable
+fun PallinoWordmark(
+    modifier: Modifier = Modifier,
+    color: Color = Brand.Brown,
+    dotColor: Color = Brand.Beige,
+) {
+    Image(
+        painter = painterResource(R.drawable.pallino_wordmark),
+        contentDescription = null, // The adjacent logo names the combined button.
+        colorFilter = ColorFilter.tint(color),
+        modifier = modifier.height(32.dp).aspectRatio(2883f / 1021f).drawWithContent {
+            drawContent()
+            // Original 0.24em dot, centred over the dotless i in the outlined artwork.
+            val radius = size.height * (120f / 1021f)
+            drawCircle(dotColor, radius, Offset(size.width * (1640f / 2883f), radius))
+        },
+    )
 }
 
 /** Pill-shaped button: rounded row with a background, used for chips and nav items. */

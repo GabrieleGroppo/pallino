@@ -4,7 +4,6 @@ import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.capTags
-import com.gabriele.pallino.data.dateLabel
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -95,7 +94,7 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
     /** A time alone is on the task's day ("tomorrow by 5pm"), or today. */
     private val deadlineDayWord: String? = deadlineWord ?: dateWord.takeIf { deadlineSet }
     val deadlineVal: String = if (deadlineSet) listOfNotNull(deadlineDayWord?.cap() ?: "Today", deadlineTime).joinToString(" · ") else ""
-    private val deadlineDay: Int? = if (deadlineSet) deadlineDayWord?.let { dayOffset(it, today) } ?: 0 else null
+    private val deadlineDay: LocalDate? = if (deadlineSet) today.plusDays((deadlineDayWord?.let { dayOffset(it, today) } ?: 0).toLong()) else null
 
     /** Reminders written with ";", in the order they were typed. */
     val reminders: List<Reminder> = reminderMatches.mapNotNull { parseReminder(it.groupValues[1], now) }
@@ -165,7 +164,7 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
         space = space,
         title = cleanTitle.ifBlank { "Untitled task" },
         // a time alone means today; nothing (a deadline alone too): no date
-        day = dateWord?.let { dayOffset(it, today) } ?: repeatMatch?.let { (it.first(today).toEpochDay() - today.toEpochDay()).toInt() } ?: time?.let { 0 },
+        day = dateWord?.let { today.plusDays(dayOffset(it, today).toLong()) } ?: repeatMatch?.first(today) ?: time?.let { today },
         time = time?.let(::formatTime) ?: "",
         deadline = deadlineDay,
         deadlineTime = deadlineTime?.let(::formatTime) ?: "",
@@ -239,7 +238,7 @@ fun String.cap(): String = replaceFirstChar { it.uppercase() }
 
 /** "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov". */
 fun dateWordLabel(word: String): String =
-    if (Regex("\\d{1,2}/\\d{1,2}").matches(word)) dateLabel(dayOffset(word)) else word.cap()
+    if (Regex("\\d{1,2}/\\d{1,2}").matches(word)) dateLabel(LocalDate.now().plusDays(dayOffset(word).toLong())) else word.cap()
 
 /** Days from [today] for a date word ("tomorrow", "fri", "3/11", "domani", "venerdì"). */
 fun dayOffset(word: String, today: LocalDate = LocalDate.now()): Int {

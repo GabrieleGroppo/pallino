@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 data class SearchUiState(
     val query: String = "",
@@ -26,6 +27,7 @@ data class SearchUiState(
     val recentSearches: List<String> = emptyList(),
     val navigation: NavigationPreferences = NavigationPreferences(),
     val results: SearchResult = SearchResult("", "all", -1, emptyList(), emptyList(), emptyList()),
+    val today: LocalDate = LocalDate.now(),
 )
 
 sealed interface SearchAction {
@@ -45,10 +47,11 @@ class SearchViewModel(
     private val input = MutableStateFlow(Input())
     private var pendingHistory: Job? = null
 
-    private fun state(value: Input, data: SearchData) = SearchUiState(
+    private fun state(value: Input, data: SearchData, today: LocalDate = LocalDate.now()) = SearchUiState(
         value.query, value.type, value.space, data.spaces, data.preferences.recentSearches,
         data.preferences.navigation,
-        SearchResult(value.query, value.type, value.space, data.tasks, data.notes, data.spaces),
+        SearchResult(value.query, value.type, value.space, data.tasks, data.notes, data.spaces, today),
+        today,
     )
 
     val uiState: StateFlow<SearchUiState> = combine(

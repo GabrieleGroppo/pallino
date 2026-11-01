@@ -1,5 +1,7 @@
 package com.gabriele.pallino.logic
 
+import java.time.LocalDate
+import com.gabriele.pallino.data.inDays
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Task
 import org.junit.Assert.assertEquals
@@ -9,15 +11,15 @@ import org.junit.Test
 
 class TaskFiltersTest {
     private val tasks = listOf(
-        Task(1, 0, "Thesis chapter", day = 0, prio = 1, projectId = "thesis", who = ME),
-        Task(2, 0, "Late reading", day = -2, prio = 3),
+        Task(1, 0, "Thesis chapter", day = inDays(0), prio = 1, projectId = "thesis", who = ME),
+        Task(2, 0, "Late reading", day = inDays(-2), prio = 3),
         Task(3, 0, "Inbox idea"),
-        Task(4, 0, "Exam", day = 5, deadline = -1, prio = 2, projectId = "exams", who = "Luca"),
-        Task(5, 0, "Old one", day = -3, done = true, projectId = "thesis"),
-        Task(6, 0, "Next month", day = 30, deadline = 31),
+        Task(4, 0, "Exam", day = inDays(5), deadline = inDays(-1), prio = 2, projectId = "exams", who = "Luca"),
+        Task(5, 0, "Old one", day = inDays(-3), done = true, projectId = "thesis"),
+        Task(6, 0, "Next month", day = inDays(30), deadline = inDays(31)),
     )
 
-    private fun ids(f: TaskFilters) = tasks.filter(f::matches).map { it.id }
+    private fun ids(f: TaskFilters) = tasks.filter { f.matches(it, LocalDate.now()) }.map { it.id }
 
     /** Everything, completed tasks too. */
     private val all = TaskFilters(hideDone = false)
@@ -64,9 +66,9 @@ class TaskFiltersTest {
     @Test
     fun aDeadlineIsForTodayAndTheWeekToo() {
         // a deadline doesn't give the task a day: it stays in the Inbox, and it's due today or in four days
-        val bill = Task(7, 0, "Pay the bill", deadline = 0)
-        val rent = Task(8, 0, "Pay the rent", deadline = 4)
-        fun matching(d: DayFilter) = listOf(bill, rent).filter(all.copy(day = d)::matches).map { it.id }
+        val bill = Task(7, 0, "Pay the bill", deadline = inDays(0))
+        val rent = Task(8, 0, "Pay the rent", deadline = inDays(4))
+        fun matching(d: DayFilter) = listOf(bill, rent).filter { all.copy(day = d).matches(it, LocalDate.now()) }.map { it.id }
         assertEquals(listOf(7), matching(DayFilter.Today))
         assertEquals(listOf(7, 8), matching(DayFilter.Week))
         assertEquals(listOf(7, 8), matching(DayFilter.NoDate))

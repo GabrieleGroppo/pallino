@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.inDays
 import com.gabriele.pallino.data.Recurrence
 import com.gabriele.pallino.data.RepeatUnit
 import org.junit.Assert.*
@@ -60,9 +61,9 @@ class RecurrenceTest {
         }
         val task = TaskParse("Leggere ogni giorno starting domani alle 17 entro venerdì ;1h #book !!", now = monday.atTime(10, 0)).toTask(0)
         assertEquals("Leggere", task.title)
-        assertEquals(1, task.day)
+        assertEquals(monday.plusDays(1), task.day)
         assertEquals("5:00 PM", task.time)
-        assertEquals(4, task.deadline)
+        assertEquals(monday.plusDays(4), task.deadline)
         assertEquals(2, task.prio)
         assertEquals(listOf("book"), task.tags)
     }
@@ -72,12 +73,12 @@ class RecurrenceTest {
         for (text in listOf("Call every Friday", "Call ogni venerdì")) {
             val task = TaskParse(text, now = now).toTask(0)
             assertEquals("Call", task.title)
-            assertEquals(4, task.day)
+            assertEquals(monday.plusDays(4), task.day)
             assertEquals(RepeatUnit.Week, task.recurrence!!.unit)
         }
-        assertEquals(1, TaskParse("Read every week starting tomorrow", now = now).toTask(0).day)
-        assertEquals(7, TaskParse("Read every week starting next week", now = now).toTask(0).day)
-        assertEquals(2, TaskParse("Work every weekday", now = monday.plusDays(5).atTime(10, 0)).toTask(0).day)
+        assertEquals(monday.plusDays(1), TaskParse("Read every week starting tomorrow", now = now).toTask(0).day)
+        assertEquals(monday.plusDays(7), TaskParse("Read every week starting next week", now = now).toTask(0).day)
+        assertEquals(monday.plusDays(7), TaskParse("Work every weekday", now = monday.plusDays(5).atTime(10, 0)).toTask(0).day)
     }
 
     @Test fun invalidIntervalsAndUnrelatedWordsStayInTheTitle() {

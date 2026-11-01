@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.inDays
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -68,9 +69,9 @@ class ExportTest {
             tags = listOf("dinner", "rotaract"),
         )
         val tasks = listOf(
-            com.gabriele.pallino.data.Task(11, 2, "Choose the vegetarian main", day = 1, noteId = "n-1"),
-            com.gabriele.pallino.data.Task(12, 2, "Unrelated", day = 0),
-            com.gabriele.pallino.data.Task(13, 2, "Finalize the menu", day = 0, noteId = "n-1"),
+            com.gabriele.pallino.data.Task(11, 2, "Choose the vegetarian main", day = inDays(1), noteId = "n-1"),
+            com.gabriele.pallino.data.Task(12, 2, "Unrelated", day = inDays(0)),
+            com.gabriele.pallino.data.Task(13, 2, "Finalize the menu", day = inDays(0), noteId = "n-1"),
         )
         assertEquals(
             """

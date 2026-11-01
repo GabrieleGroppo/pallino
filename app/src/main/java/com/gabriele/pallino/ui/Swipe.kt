@@ -154,19 +154,20 @@ fun SwipeRow(right: SwipeAction, left: SwipeAction, color: Color, onSwipe: (Swip
     }
 }
 
-/** A date picker for a task's day or deadline, as days from today; it opens on [initial] (today when null). */
+/** A date picker for a task's day or deadline; it opens on [initial] (today when null). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DayPickerDialog(initial: Int?, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+fun DayPickerDialog(initial: LocalDate?, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val today = LocalToday.current
     val state = rememberDatePickerState(
-        initialSelectedDateMillis = LocalDate.now().plusDays((initial ?: 0).toLong()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        initialSelectedDateMillis = (initial ?: today).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = {
                 state.selectedDateMillis?.let { ms ->
-                    onPick((Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay() - LocalDate.now().toEpochDay()).toInt())
+                    onPick(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate())
                 }
                 onDismiss()
             }) { Text("Set") }

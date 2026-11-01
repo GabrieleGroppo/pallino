@@ -3,8 +3,6 @@ package com.gabriele.pallino.data
 import androidx.compose.runtime.mutableStateListOf
 import com.gabriele.pallino.logic.projectKey
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.UUID
 
 /**
@@ -73,11 +71,11 @@ data class Task(
     val space: Int,
     val title: String,
     val desc: String = "",
-    /** Days from today (the store's, see [AppStore.keepDates]), or null when the task has no date (it sits in the Inbox). */
-    val day: Int? = null,
+    /** The day it is planned for, or null when the task has no date (it sits in the Inbox). */
+    val day: LocalDate? = null,
     val time: String = "",
-    /** Days from today, like [day], or null when there is no deadline. */
-    val deadline: Int? = null,
+    /** The day it must be done by, or null when there is no deadline. */
+    val deadline: LocalDate? = null,
     /** The deadline's time, written like [time] ("5:00 PM"); empty for any time that day. */
     val deadlineTime: String = "",
     /** 1 (urgent) to 4 (none). */
@@ -191,28 +189,6 @@ fun legacyWho(code: String): String = when (code) {
     "M" -> "Marta"
     else -> code
 }
-
-private val dayFormat = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-
-fun dateLabel(offset: Int): String = LocalDate.now().plusDays(offset.toLong()).format(dayFormat)
-
-fun dayLabel(offset: Int?): String = when {
-    offset == null -> "No date"
-    offset < 0 -> "Overdue"
-    offset == 0 -> "Today"
-    offset == 1 -> "Tomorrow"
-    else -> dateLabel(offset)
-}
-
-/** When a task is due, as one line ("Today, 5:30 PM", "Fri 30 Oct"), or null when it has no date or time. */
-fun whenLabel(t: Task): String? = when {
-    t.day == null -> t.time.ifEmpty { null }
-    else -> dayLabel(t.day) + if (t.time.isNotEmpty()) ", ${t.time}" else ""
-}
-
-/** A task's deadline, as one line ("Fri 30 Oct", "Fri 30 Oct, 5:00 PM"), or null when it has none. */
-fun deadlineLabel(t: Task): String? =
-    t.deadline?.let { dateLabel(it) + if (t.deadlineTime.isNotEmpty()) ", ${t.deadlineTime}" else "" }
 
 /** Where the store keeps its data between launches (SQLite on the phone, nothing in previews). */
 interface Persistence {

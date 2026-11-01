@@ -128,8 +128,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Spaces
-import com.gabriele.pallino.data.whenLabel
-import com.gabriele.pallino.data.deadlineLabel
+import com.gabriele.pallino.logic.whenLabel
+import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.NoteType
@@ -611,7 +611,20 @@ fun CaptureScreen(
             ) {
                 // top bar
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PallinoLogo(Modifier.clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Pallino information") { showPallinoInfo = true })
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(role = Role.Button, onClickLabel = "Pallino information") { showPallinoInfo = true }
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PallinoLogo()
+                        PallinoWordmark(
+                            color = if (Appearance.lowColour && !Appearance.dark) Brand.Brown else Color.White,
+                            dotColor = if (Appearance.lowColour) Brand.Beige else Color.White,
+                        )
+                    }
                     Spacer(Modifier.weight(1f))
                     Box(
                         Modifier
@@ -1138,8 +1151,9 @@ private fun TaskPreview(task: Task, project: String?, h: Header, modifier: Modif
             Box(Modifier.padding(top = 6.dp).size(26.dp).border(2.5.dp, h.fg, CircleShape))
             Text(task.title, color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp)
         }
+        val today = LocalToday.current
         val facts = buildList {
-            whenLabel(task)?.let { add(AppIcons.Cal to it) }
+            whenLabel(task, today)?.let { add(AppIcons.Cal to it) }
             task.recurrence?.let { add(AppIcons.Repeat to it.label) }
             deadlineLabel(task)?.let { add(AppIcons.Alarm to "Deadline $it") }
             if (task.prio < 4) add(AppIcons.FlagFilled to prioLabel(task.prio))
@@ -1147,7 +1161,7 @@ private fun TaskPreview(task: Task, project: String?, h: Header, modifier: Modif
             task.tags.forEach { add(AppIcons.Tag to "#$it") }
             if (task.who.isNotEmpty()) add(AppIcons.Person to whoLabel(task.who))
             if (task.location.isNotEmpty()) add(AppIcons.Place to task.location)
-            task.reminders.forEach { add(AppIcons.Bell to reminderLabel(it)) }
+            task.reminders.forEach { add(AppIcons.Bell to reminderLabel(it, today)) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             facts.forEach { (icon, label) ->

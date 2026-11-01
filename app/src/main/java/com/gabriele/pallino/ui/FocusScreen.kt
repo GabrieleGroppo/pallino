@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import java.time.LocalDate
 import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -63,7 +64,7 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.data.deadlineLabel
+import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.Bucket
 import com.gabriele.pallino.logic.MeetingScripts
 import com.gabriele.pallino.logic.Ranked
@@ -102,10 +103,10 @@ fun FocusScreen(
 }
 
 private fun focusTasks(store: AppStore) = store.tasks.filter { !store.sharedSpaceNavigation || store.sharedSpaceScope < 0 || it.space == store.sharedSpaceScope }
-private fun todayQueue(store: AppStore) = rankAll(focusTasks(store), store.focusContext()).filter { dueByToday(it.task) }
+private fun todayQueue(store: AppStore) = rankAll(focusTasks(store), store.focusContext()).filter { dueByToday(it.task, store.today) }
 
 /** Due today or overdue; tasks with no date aren't. */
-private fun dueByToday(t: Task) = t.day?.let { it <= 0 } == true
+private fun dueByToday(t: Task, today: LocalDate) = t.day?.let { !it.isAfter(today) } == true
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -113,7 +114,7 @@ private fun FocusList(store: AppStore, toaster: Toaster, onReview: () -> Unit, o
     val scope = if (store.sharedSpaceNavigation) store.sharedSpaceScope else -1
     val selectedSpace = Spaces.getOrNull(scope)
     val ranked = rankAll(focusTasks(store), store.focusContext())
-    val today = ranked.count { dueByToday(it.task) }
+    val today = ranked.count { dueByToday(it.task, store.today) }
 
     val h = selectedSpace?.header ?: NeutralHeader
     Box(Modifier.fillMaxSize().background(h.bg)) {
@@ -328,7 +329,7 @@ private fun ReviewDeck(store: AppStore, toaster: Toaster, onExit: () -> Unit) {
         val before = listOf(t) + store.descendants(t.id)
         when (d) {
             Decision.Done -> store.setDone(t.id)
-            Decision.Snooze -> store.updateTask(t.copy(day = max(t.day ?: 0, 0) + 1))
+            Decision.Snooze -> store.updateTask(t.copy(day = maxOf(t.day ?: store.today, store.today).plusDays(1)))
             Decision.Discard -> trashed = store.deleteTask(t.id)
         }
         history.add(Undo(d, before, trashed))

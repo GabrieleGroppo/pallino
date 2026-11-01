@@ -64,7 +64,7 @@ import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Recurrence
 import com.gabriele.pallino.data.RepeatUnit
 import com.gabriele.pallino.data.Reminder
-import com.gabriele.pallino.data.dateLabel
+import com.gabriele.pallino.logic.dateLabel
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.prioLabel
 import com.gabriele.pallino.logic.dayOffset
@@ -188,14 +188,18 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
             }
 
             Field("When") {
-                val weekend = dayOffset("sat")
+                val today = LocalToday.current
+                val weekendOffset = dayOffset("sat", today)
+                val weekend = today.plusDays(weekendOffset.toLong())
+                val tomorrow = today.plusDays(1)
+                val nextWeek = today.plusDays(7)
                 Choice("No date", day == null, c.main) { day = null }
-                Choice("Today", day == 0, c.main) { day = 0 }
-                Choice("Tomorrow", day == 1, c.main) { day = 1 }
-                Choice("This weekend", day == weekend && weekend > 1, c.main) { day = weekend }
-                Choice("Next week", day == 7, c.main) { day = 7 }
+                Choice("Today", day == today, c.main) { day = today }
+                Choice("Tomorrow", day == tomorrow, c.main) { day = tomorrow }
+                Choice("This weekend", day == weekend && weekendOffset > 1, c.main) { day = weekend }
+                Choice("Next week", day == nextWeek, c.main) { day = nextWeek }
                 // a date other than the ones above
-                val custom = day?.takeIf { it !in setOf(0, 1, 7, weekend) }
+                val custom = day?.takeIf { it !in setOf(today, tomorrow, nextWeek, weekend) }
                 Choice(custom?.let(::dateLabel) ?: "Pick a date…", custom != null, c.main, icon = AppIcons.CalSmall) { picker = "day" }
             }
 
@@ -212,7 +216,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                     Choice(label, recurrence?.unit == unit, c.main, icon = AppIcons.Repeat) {
                         recurrence = Recurrence(unit, fromCompletion = recurrence?.fromCompletion ?: false)
                         if (unit == RepeatUnit.Weekday) interval = "1"
-                        if (day == null) day = (recurrence!!.first(LocalDate.now()).toEpochDay() - LocalDate.now().toEpochDay()).toInt()
+                        if (day == null) day = recurrence!!.first(LocalDate.now())
                     }
                 }
             }

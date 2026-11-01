@@ -2,9 +2,7 @@ package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.data.deadlineLabel
-import com.gabriele.pallino.data.whenLabel
-import com.gabriele.pallino.data.dayLabel
+import java.time.LocalDate
 
 /** The supervisor in the sample meeting. */
 private const val ROSSI = "Prof. Rossi"
@@ -77,9 +75,9 @@ val MeetingScripts = listOf(
 )
 
 /** "Luca, by Fri 30 Oct" style suffix for an action item. */
-fun taskMeta(t: Task): String = listOfNotNull(
+fun taskMeta(t: Task, today: LocalDate = LocalDate.now()): String = listOfNotNull(
     t.who.ifEmpty { null }?.let { if (it == ME) "You" else it },
-    deadlineLabel(t)?.let { "by $it" } ?: whenLabel(t),
+    deadlineLabel(t)?.let { "by $it" } ?: whenLabel(t, today),
 ).joinToString(" · ")
 
 /** The minutes the meeting mode writes, as a Markdown note body. Tasks aren't repeated here: they are saved as tasks attached to it. */

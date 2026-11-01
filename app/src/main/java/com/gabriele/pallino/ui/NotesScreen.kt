@@ -71,11 +71,11 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Spaces
-import com.gabriele.pallino.data.whenLabel
+import com.gabriele.pallino.logic.whenLabel
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.MAX_TAGS
-import com.gabriele.pallino.data.deadlineLabel
-import com.gabriele.pallino.data.dayLabel
+import com.gabriele.pallino.logic.deadlineLabel
+import com.gabriele.pallino.logic.dayLabel
 import com.gabriele.pallino.logic.NoteFilters
 import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.filterTags
@@ -902,7 +902,7 @@ private fun ExtractSheet(note: Note, candidates: List<Proposed>, onDismiss: () -
                         Column(Modifier.weight(1f)) {
                             Text(t.title, color = if (on) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             val meta = listOfNotNull(
-                                whenLabel(t),
+                                whenLabel(t, LocalToday.current),
                                 deadlineLabel(t)?.let { "by $it" },
                                 if (t.prio < 4) prioMarks(t.prio) else null,
                             )

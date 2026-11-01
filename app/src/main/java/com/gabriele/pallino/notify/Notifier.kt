@@ -18,7 +18,8 @@ import com.gabriele.pallino.MainActivity
 import com.gabriele.pallino.R
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.data.whenLabel
+import com.gabriele.pallino.logic.whenLabel
+import java.time.LocalDate
 import com.gabriele.pallino.logic.Summary
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -60,7 +61,7 @@ object Notifier {
         val n = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(t.title)
-            .setContentText(listOfNotNull(whenLabel(t), space?.name).joinToString(" · "))
+            .setContentText(listOfNotNull(whenLabel(t, LocalDate.now()), space?.name).joinToString(" · "))
             .apply { space?.let { setColor(it.main.toArgb()) } }
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

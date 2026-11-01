@@ -19,7 +19,7 @@ class SpaceTest {
         s.updateNote(n.copy(space = 2))
         assertNull(s.note(NOTE_THESIS)!!.projectId)
         // a task can't be put in another space's project
-        val added = s.addTask(Task(0, 1, "Wrong", day = 0, projectId = PROJECT_THESIS))
+        val added = s.addTask(Task(0, 1, "Wrong", day = inDays(0), projectId = PROJECT_THESIS))
         assertNull(added.projectId)
     }
 
@@ -90,7 +90,7 @@ class SpaceTest {
         val hobby = s.addSpace("Hobby", 4)
         s.addProject(work, "Clients")
         val guitar = s.addProject(hobby, "Guitar")
-        val t = s.addTask(Task(0, hobby, "Restring the guitar", day = 2, projectId = guitar.id))
+        val t = s.addTask(Task(0, hobby, "Restring the guitar", day = inDays(2), projectId = guitar.id))
         s.space = hobby
 
         assertTrue(s.deleteSpace(work)) // empty but for a project

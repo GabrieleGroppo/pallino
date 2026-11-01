@@ -43,7 +43,7 @@ class DemoFileTest {
         assertEquals(10, s.reminderLead)
         assertEquals(listOf("University", "Personal", "Rotaract"), Spaces.map { it.name })
         assertEquals(demoTasks().size, s.tasks.size)
-        assertEquals(0, s.task(1)!!.day) // "today" in the demo is today
+        assertEquals(inDays(0), s.task(1)!!.day) // "today" in the demo is today
         val reopened = AppStore(SqlitePersistence(context))
         assertEquals(demoTasks().size, reopened.tasks.size)
         assertEquals("Ada", reopened.firstName)

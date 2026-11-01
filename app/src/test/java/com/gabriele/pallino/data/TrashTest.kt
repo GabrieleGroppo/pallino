@@ -127,13 +127,13 @@ class TrashTest {
         // deleted yesterday, when it was due tomorrow
         s.trash.add(
             Trashed(
-                "Task", tasks = listOf(Task(500, 0, "Was tomorrow", day = 1, deadline = 3)),
-                id = 1, at = LocalDateTime.now().minusDays(1), base = LocalDate.now().minusDays(1), spaceNames = listOf("Personal"),
+                "Task", tasks = listOf(Task(500, 0, "Was tomorrow", day = inDays(0), deadline = inDays(2))),
+                id = 1, at = LocalDateTime.now().minusDays(1), spaceNames = listOf("Personal"),
             ),
         )
         s.restore(1)
-        assertEquals(0, s.task(500)!!.day)
-        assertEquals(2, s.task(500)!!.deadline)
+        assertEquals(inDays(0), s.task(500)!!.day)
+        assertEquals(inDays(2), s.task(500)!!.deadline)
     }
 
     @Test

@@ -55,7 +55,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.Note
-import com.gabriele.pallino.data.whenLabel
+import com.gabriele.pallino.logic.whenLabel
 
 /** Lifecycle boundary; the content below depends only on immutable state and callbacks. */
 @Composable
@@ -228,7 +228,7 @@ fun SearchScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Box(Modifier.size(8.dp).background(c.main, CircleShape))
                                         Text(c.name, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                        whenLabel(t)?.let { Text("· $it", color = Ink.Muted, fontSize = 13.sp) }
+                                        whenLabel(t, state.today)?.let { Text("· $it", color = Ink.Muted, fontSize = 13.sp) }
                                     }
                                 }
                             }

@@ -23,9 +23,11 @@ import com.gabriele.pallino.logic.stripTags
 import com.gabriele.pallino.logic.toggleTodoLine
 import com.gabriele.pallino.logic.sinkDone
 import com.gabriele.pallino.logic.Proposed
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
 import org.json.JSONArray
@@ -34,7 +36,7 @@ import org.json.JSONArray
  * The app's state. Lists live in memory for Compose; every change is written through [persistence]
  * (SQLite on the phone), so tasks and notes survive closing the app.
  */
-class AppStore(private val persistence: Persistence? = null) {
+class AppStore(private val persistence: Persistence? = null, private val clock: Clock = Clock.systemDefaultZone()) {
     val tasks = mutableStateListOf<Task>()
     val notes = mutableStateListOf<Note>()
     val projects = mutableStateListOf<Project>()
@@ -44,9 +46,21 @@ class AppStore(private val persistence: Persistence? = null) {
     /** Meetings sent to the remote AI (simulated in the prototype); kept in memory only. */
     val meetingJobs = mutableStateListOf<MeetingJob>()
 
-    /** The day [Task.day] and [Task.deadline] count from: the day the tasks were loaded (see [keepDates]). */
-    var today: LocalDate = LocalDate.now()
-        private set
+    private var todayState by mutableStateOf(LocalDate.now(clock))
+
+    /**
+     * Today, as the screens show it ("Today", "Overdue"). Dates are absolute, so nothing is rewritten when the day
+     * changes: [refreshToday] only moves this along (when the app comes back, or an alarm wakes it up).
+     */
+    val today: LocalDate get() = todayState
+
+    /** Today by the clock; also brings [today] up to date. */
+    private fun currentDay(): LocalDate = LocalDate.now(clock).also(::refreshToday)
+
+    /** Brings [today] to [now] (the clock's date by default). */
+    fun refreshToday(now: LocalDate = LocalDate.now(clock)) {
+        if (now != todayState) todayState = now
+    }
 
     /** Called after tasks or reminder settings change, so the next alarm can be set (the app wires it up). */
     var onRemindersChanged: () -> Unit = {}
@@ -113,7 +127,7 @@ class AppStore(private val persistence: Persistence? = null) {
             persistence?.setSetting("spaceOpening", spaceOpeningState.encode())
         }
 
-    private fun recordSpaceChoice(index: Int, now: LocalDateTime = LocalDateTime.now()) {
+    private fun recordSpaceChoice(index: Int, now: LocalDateTime = LocalDateTime.now(clock)) {
         if (!applyingOpening && index in Spaces.indices) {
             val updated = spaceOpeningState.record(index, now)
             if (updated != spaceOpeningState) spaceOpening = updated
@@ -121,7 +135,7 @@ class AppStore(private val persistence: Persistence? = null) {
     }
 
     /** Notification target > explicit schedule > local habit classifier > unchanged last space. */
-    fun applyOpeningSpace(notificationTaskId: Int? = null, now: LocalDateTime = LocalDateTime.now()): Int? {
+    fun applyOpeningSpace(notificationTaskId: Int? = null, now: LocalDateTime = LocalDateTime.now(clock)): Int? {
         val notificationSpace = task(notificationTaskId)?.space
         val chosen = notificationSpace ?: spaceOpeningState.choose(now, Spaces.indices.toSet())
         if (chosen != null && chosen in Spaces.indices) {
@@ -572,8 +586,7 @@ class AppStore(private val persistence: Persistence? = null) {
         places.clear()
         places.addAll(newPlaces)
         savePlaces()
-        // a backup's days count from the day it was read
-        today = LocalDate.now()
+        refreshToday()
         tasks.clear()
         tasks.addAll(newTasks)
         notes.clear()
@@ -610,8 +623,6 @@ class AppStore(private val persistence: Persistence? = null) {
      * no user yet (the welcome screen): then they come with the backup. Returns how many tasks and notes were added.
      */
     fun importBackup(b: Backup.Contents): Pair<Int, Int> {
-        // the backup's days count from the day it was read
-        keepDates()
         val empty = tasks.isEmpty() && notes.isEmpty() && projects.isEmpty() && trash.isEmpty() && meetingJobs.isEmpty() &&
             Spaces.toList() == defaultSpaces()
         if (empty) Spaces.clear()
@@ -698,7 +709,7 @@ class AppStore(private val persistence: Persistence? = null) {
             val n = addNote(Note("", space, m.title, m.body, tags = m.tags, projectId = project?.id, type = m.type))
             (if (n.isTemplate) emptyList() else m.tasks).forEach { title ->
                 val i = tasks.indexOfFirst { it.space == space && it.title.equals(title, true) && it.noteId == null }
-                if (i >= 0) tasks[i] = tasks[i].copy(noteId = n.id) else tasks.add(0, Task(nextId++, space, title, day = 0, noteId = n.id, projectId = project?.id))
+                if (i >= 0) tasks[i] = tasks[i].copy(noteId = n.id) else tasks.add(0, Task(nextId++, space, title, day = currentDay(), noteId = n.id, projectId = project?.id))
             }
         }
         saveTasks()
@@ -706,25 +717,10 @@ class AppStore(private val persistence: Persistence? = null) {
     }
 
     private fun saveTasks() {
-        keepDates()
         persistence?.saveTasks(tasks.toList())
         onRemindersChanged()
     }
 
-    /**
-     * Task days count from the day the tasks were loaded. When the date has changed since (the app stayed open
-     * past midnight, or a reminder woke it up the next day), they move back by the days gone, so they keep meaning
-     * the same dates. Done before saving, where stale days would push every date one day later, and when the app
-     * comes back to the screen, so "Today" is today.
-     */
-    fun keepDates(now: LocalDate = LocalDate.now()) {
-        val gone = (now.toEpochDay() - today.toEpochDay()).toInt()
-        if (gone == 0) return
-        today = now
-        tasks.forEachIndexed { i, t ->
-            if (t.day != null || t.deadline != null) tasks[i] = t.copy(day = t.day?.minus(gone), deadline = t.deadline?.minus(gone))
-        }
-    }
     private fun saveNotes() = persistence?.saveNotes(notes.toList())
     private fun saveSpaces() = persistence?.saveSpaces(Spaces.toList())
     private fun saveProjects() = persistence?.saveProjects(projects.toList())
@@ -1030,9 +1026,9 @@ class AppStore(private val persistence: Persistence? = null) {
     /** A project belongs to one space: a task or note moved elsewhere leaves it. Tags are [MAX_TAGS] at most. */
     private fun fit(task: Task) = task.copy(tags = capTags(task.tags)).let { original ->
         val r = original.recurrence
-        val date = r?.let { original.day?.let { offset -> today.plusDays(offset.toLong()) } ?: it.first(today) }
-        val t = if (r == null) original else original.copy(
-            day = (date!!.toEpochDay() - today.toEpochDay()).toInt(),
+        val date = r?.let { original.day ?: it.first(currentDay()) }
+        val t = if (r == null || date == null) original else original.copy(
+            day = date,
             recurrence = r.copy(anchorDay = r.anchorDay ?: date.dayOfMonth),
         )
         if (t.projectId == null || project(t.projectId)?.space == t.space) t else t.copy(projectId = null)
@@ -1211,7 +1207,6 @@ class AppStore(private val persistence: Persistence? = null) {
 
     /** Completes this occurrence; a habit stays open with the same id and its next date. */
     fun setDone(id: Int) {
-        keepDates()
         if (completeOccurrence(id)) saveTasks()
     }
 
@@ -1224,20 +1219,20 @@ class AppStore(private val persistence: Persistence? = null) {
         if (r == null) {
             tasks[i] = t.copy(done = true)
         } else {
-            val scheduled = today.plusDays((t.day ?: 0).toLong())
+            val today = currentDay()
+            val scheduled = t.day ?: today
             val next = r.next(scheduled, today)
-            val nextDay = (next.toEpochDay() - today.toEpochDay()).toInt()
             tasks[i] = t.copy(
-                day = nextDay, done = false,
+                day = next, done = false,
                 habit = t.habit.completed(r, scheduled, today),
                 // Absolute reminders belong to this occurrence; relative ones follow the next date.
                 reminders = t.reminders.filterIsInstance<Reminder.Before>(),
             )
             // Non-recurring subtasks start again with their parent; independent habits keep their own cadence.
-            val shift = nextDay - (t.day ?: 0)
+            val shift = ChronoUnit.DAYS.between(scheduled, next)
             tasks.forEachIndexed { j, child ->
                 if (child.parentId == id && child.recurrence == null) tasks[j] = child.copy(
-                    done = false, day = child.day?.plus(shift),
+                    done = false, day = child.day?.plusDays(shift),
                     reminders = child.reminders.filterIsInstance<Reminder.Before>(),
                 )
             }
@@ -1258,7 +1253,8 @@ class AppStore(private val persistence: Persistence? = null) {
     fun moveToTomorrow(id: Int) {
         val i = tasks.indexOfFirst { it.id == id }
         if (i < 0) return
-        tasks[i] = fit(tasks[i].copy(day = maxOf(tasks[i].day ?: 0, 0) + 1, recurrence = tasks[i].recurrence?.copy(anchorDay = null)))
+        val today = currentDay()
+        tasks[i] = fit(tasks[i].copy(day = maxOf(tasks[i].day ?: today, today).plusDays(1), recurrence = tasks[i].recurrence?.copy(anchorDay = null)))
         saveTasks()
     }
 
@@ -1392,7 +1388,6 @@ class AppStore(private val persistence: Persistence? = null) {
     /** Ticks a task and everything below it. */
     fun completeTree(id: Int) {
         // Children first, so a recurring parent can reset them for the next occurrence.
-        keepDates()
         var changed = false
         (descendants(id).map { it.id }.reversed() + id).forEach { if (completeOccurrence(it)) changed = true }
         if (changed) saveTasks()
@@ -1431,14 +1426,13 @@ class AppStore(private val persistence: Persistence? = null) {
     private fun saveTrash() = persistence?.saveTrash(trash.toList())
 
     /** Forgets what has been in the trash longer than [TRASH_DAYS] days; true if something went. */
-    private fun purgeTrash(now: LocalDateTime = LocalDateTime.now()): Boolean = trash.removeAll { it.at.isBefore(now.minusDays(TRASH_DAYS)) }
+    private fun purgeTrash(now: LocalDateTime = LocalDateTime.now(clock)): Boolean = trash.removeAll { it.at.isBefore(now.minusDays(TRASH_DAYS)) }
 
     /** Puts [e] in the trash, before what it holds is removed: with when, today's date and the spaces as they are. */
     private fun toTrash(e: Trashed): Long {
-        keepDates()
         // the time it happened, and a different one for two deletions in the same millisecond
-        val id = maxOf(System.currentTimeMillis(), (trash.maxOfOrNull { it.id } ?: 0) + 1)
-        trash.add(0, e.copy(id = id, at = LocalDateTime.now(), base = today, spaceNames = Spaces.map { it.name }))
+        val id = maxOf(clock.millis(), (trash.maxOfOrNull { it.id } ?: 0) + 1)
+        trash.add(0, e.copy(id = id, at = LocalDateTime.now(clock), spaceNames = Spaces.map { it.name }))
         purgeTrash()
         saveTrash()
         return id
@@ -1451,7 +1445,6 @@ class AppStore(private val persistence: Persistence? = null) {
      */
     fun restore(id: Long?): Boolean {
         val e = trash.firstOrNull { it.id == id } ?: return false
-        keepDates()
         // spaces by name, as they may have moved since; the restored space is the new last one
         val newSpace = e.space?.let { s ->
             Spaces.add(s.copy(name = freeSpaceName(s.name, Spaces.map { it.name })))
@@ -1476,7 +1469,6 @@ class AppStore(private val persistence: Persistence? = null) {
         // ids: kept when free, else new ones (and the subtasks follow)
         val used = tasks.map { it.id }.toMutableSet()
         val ids = e.tasks.associate { t -> t.id to (if (t.id in used) nextId++ else t.id).also { used += it } }
-        val shift = (e.base.toEpochDay() - today.toEpochDay()).toInt()
         e.tasks.reversed().forEach { t ->
             val parent = t.parentId?.let { ids[it] ?: it }?.takeIf { it in used }
             tasks.add(
@@ -1484,7 +1476,6 @@ class AppStore(private val persistence: Persistence? = null) {
                 fit(
                     t.copy(
                         id = ids.getValue(t.id), space = spaceOf(t.space), parentId = parent,
-                        day = t.day?.plus(shift), deadline = t.deadline?.plus(shift),
                         noteId = t.noteId?.takeIf { n -> notes.any { it.id == n } },
                         projectId = projectOf(t.projectId)?.takeIf { p -> projects.any { it.id == p } },
                     ),

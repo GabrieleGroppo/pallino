@@ -24,8 +24,8 @@ class SharedSpaceScreenTest {
     @Test fun theRailFiltersTasksNotesFocusAndItsReviewAcrossTabs() {
         val store = AppStore()
         val work = store.addSpace("Work", 0)
-        store.addTask(Task(0, 0, "Personal task", day = 0))
-        store.addTask(Task(0, work, "Work task", day = 0))
+        store.addTask(Task(0, 0, "Personal task", day = inDays(0)))
+        store.addTask(Task(0, work, "Work task", day = inDays(0)))
         store.addNote(Note("", 0, "Personal note", "Body"))
         store.addNote(Note("", work, "Work note", "Body"))
         store.sharedSpaceNavigation = true

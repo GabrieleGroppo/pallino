@@ -101,7 +101,7 @@ object ReminderAlarms {
     /** Shows the reminders due since the last check (not older than a day), then sets the next alarm. */
     fun fireDue(context: Context, now: LocalDateTime = LocalDateTime.now()) {
         val store = store(context)
-        store.keepDates(now.toLocalDate())
+        store.refreshToday(now.toLocalDate())
         val after = checkedUntil(context, now)
         val oldest = now.minus(KEPT_WHEN_MISSED)
         alarms(store.tasks, store.today, store.reminderLead, store.summaryAt, store.eveningAt)
@@ -109,8 +109,8 @@ object ReminderAlarms {
             .groupBy { it.kind to it.taskId }
             .forEach { (key, due) ->
                 when (key.first) {
-                    AlarmKind.Morning -> Notifier.showSummary(context, morningSummary(store.tasks), evening = false)
-                    AlarmKind.Evening -> Notifier.showSummary(context, eveningSummary(store.tasks), evening = true)
+                    AlarmKind.Morning -> Notifier.showSummary(context, morningSummary(store.tasks, store.today), evening = false)
+                    AlarmKind.Evening -> Notifier.showSummary(context, eveningSummary(store.tasks, store.today), evening = true)
                     AlarmKind.Reminder -> store.task(key.second)?.let { Notifier.showReminder(context, it, due.last().at) }
                 }
             }
@@ -153,7 +153,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra(Notifier.EXTRA_TASK, -1)
         val store = ReminderAlarms.store(context)
-        store.keepDates()
+        store.refreshToday()
         when (intent.action) {
             DONE -> store.setDone(id)
             LATER -> store.remindAgain(id, LocalDateTime.now().plusHours(1).withSecond(0).withNano(0))

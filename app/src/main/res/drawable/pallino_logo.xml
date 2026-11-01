@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon C from the supplied brown mockup, including its 46/200 corner radius. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <path android:fillColor="@color/brand"
+        android:pathData="M46,0h108a46,46 0,0 1,46 46v108a46,46 0,0 1,-46 46h-108a46,46 0,0 1,-46 -46v-108a46,46 0,0 1,46 -46z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.55"
+        android:pathData="M100,47a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z M100,77a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M100,108a11,11 0,0 1,11 11v24a11,11 0,0 1,-22 0v-24a11,11 0,0 1,11 -11z" />
+</vector>

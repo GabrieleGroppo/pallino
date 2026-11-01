@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.inDays
 import com.gabriele.pallino.data.Task
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -12,23 +13,23 @@ class FocusTest {
     @Test
     fun aDeadlineAloneBringsTheTaskForward() {
         // no day: the deadline is by when, not when
-        val today = rank(Task(1, 0, "Pay the bill", deadline = 0), noon)
+        val today = rank(Task(1, 0, "Pay the bill", deadline = noon.now.toLocalDate().plusDays(0)), noon)
         assertEquals(Bucket.Now, today.bucket)
         assertEquals(listOf("Deadline today"), today.reasons)
-        val tomorrow = rank(Task(2, 0, "Hand in the form", deadline = 1, deadlineTime = "12:00 PM"), noon)
+        val tomorrow = rank(Task(2, 0, "Hand in the form", deadline = noon.now.toLocalDate().plusDays(1), deadlineTime = "12:00 PM"), noon)
         assertEquals(Bucket.Next, tomorrow.bucket)
         assertEquals(listOf("Deadline tomorrow 12:00 PM"), tomorrow.reasons)
-        assertTrue(tomorrow.score > rank(Task(3, 0, "Water the plants", day = 0), noon).score)
+        assertTrue(tomorrow.score > rank(Task(3, 0, "Water the plants", day = noon.now.toLocalDate().plusDays(0)), noon).score)
         // the same score: the nearest deadline first
-        val ranked = rankAll(listOf(Task(4, 0, "Later", deadline = 6), Task(5, 0, "Sooner", deadline = 5)), noon)
+        val ranked = rankAll(listOf(Task(4, 0, "Later", deadline = noon.now.toLocalDate().plusDays(6)), Task(5, 0, "Sooner", deadline = noon.now.toLocalDate().plusDays(5))), noon)
         assertEquals(listOf("Sooner", "Later"), ranked.map { it.task.title })
     }
 
     @Test
     fun aDeadlineWhoseTimeHasGoneHasPassed() {
-        assertEquals(listOf("Deadline passed"), rank(Task(1, 0, "Send the slides", deadline = 0, deadlineTime = "9:00 AM"), noon).reasons)
-        assertEquals(listOf("Deadline today 6:00 PM"), rank(Task(1, 0, "Send the slides", deadline = 0, deadlineTime = "6:00 PM"), noon).reasons)
-        assertEquals(listOf("Deadline passed"), rank(Task(1, 0, "Send the slides", deadline = -1), noon).reasons)
-        assertEquals(Bucket.Now, rank(Task(1, 0, "Send the slides", deadline = -1), noon).bucket)
+        assertEquals(listOf("Deadline passed"), rank(Task(1, 0, "Send the slides", deadline = noon.now.toLocalDate().plusDays(0), deadlineTime = "9:00 AM"), noon).reasons)
+        assertEquals(listOf("Deadline today 6:00 PM"), rank(Task(1, 0, "Send the slides", deadline = noon.now.toLocalDate().plusDays(0), deadlineTime = "6:00 PM"), noon).reasons)
+        assertEquals(listOf("Deadline passed"), rank(Task(1, 0, "Send the slides", deadline = noon.now.toLocalDate().plusDays(-1)), noon).reasons)
+        assertEquals(Bucket.Now, rank(Task(1, 0, "Send the slides", deadline = noon.now.toLocalDate().plusDays(-1)), noon).bucket)
     }
 }

@@ -14,13 +14,13 @@ class SubtaskTest {
     fun subtasksInheritTagsAndProjectOnly() {
         val s = store()
         val parent = s.task(2)!! // Rotaract, Charity dinner, !!!, today 6 PM, #dinner, assigned to Luca, linked to a note
-        val sub = s.addSubtask(2, Task(0, 0, "Print the menus", day = 3, tags = listOf("print")))!!
+        val sub = s.addSubtask(2, Task(0, 0, "Print the menus", day = inDays(3), tags = listOf("print")))!!
         assertEquals(2, sub.parentId)
         assertEquals(listOf("dinner", "print"), sub.tags)
         assertEquals(parent.space, sub.space)
         assertEquals(PROJECT_DINNER, sub.projectId)
         assertEquals(4, sub.prio)
-        assertEquals(3, sub.day)
+        assertEquals(inDays(3), sub.day)
         assertEquals("", sub.who)
         assertNull(sub.noteId)
     }
@@ -36,7 +36,7 @@ class SubtaskTest {
         assertEquals(1 to 3, s.progress(2))
         // a subtask can't have subtasks
         assertFalse(s.canHaveSubtasks(16))
-        assertNull(s.addSubtask(16, Task(0, 0, "Too deep", day = 0)))
+        assertNull(s.addSubtask(16, Task(0, 0, "Too deep", day = inDays(0))))
         assertTrue(s.children(16).isEmpty())
     }
 

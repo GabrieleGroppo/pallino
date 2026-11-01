@@ -188,14 +188,11 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
         trash.forEach { e -> insert("trash", null, ContentValues().apply { put("id", e.id); put("data", TrashCodec.encode(e)) }) }
     }
 
-    private fun today() = LocalDate.now().toEpochDay()
-
     /** Tables start empty; this flag tells "never saved" apart from "the user deleted everything". */
     private fun saved(what: String) = getSetting("saved_$what") == "1"
 
     override fun loadTasks(): List<Task>? {
         if (!saved("tasks")) return null
-        val today = today()
         return readableDatabase.rawQuery("SELECT * FROM tasks ORDER BY pos", null).use { c ->
             buildList {
                 while (c.moveToNext()) {
@@ -210,9 +207,9 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                             space = c.getInt(c.getColumnIndexOrThrow("space")),
                             title = c.getString(c.getColumnIndexOrThrow("title")),
                             desc = c.getString(c.getColumnIndexOrThrow("descr")),
-                            day = if (c.isNull(dueCol)) null else (c.getLong(dueCol) - today).toInt(),
+                            day = if (c.isNull(dueCol)) null else LocalDate.ofEpochDay(c.getLong(dueCol)),
                             time = c.getString(c.getColumnIndexOrThrow("time")),
-                            deadline = if (c.isNull(deadlineCol)) null else (c.getLong(deadlineCol) - today).toInt(),
+                            deadline = if (c.isNull(deadlineCol)) null else LocalDate.ofEpochDay(c.getLong(deadlineCol)),
                             deadlineTime = c.getString(c.getColumnIndexOrThrow("deadline_time")),
                             prio = c.getInt(c.getColumnIndexOrThrow("prio")),
                             tags = c.getString(c.getColumnIndexOrThrow("tags")).split(',').filter { it.isNotBlank() },
@@ -319,7 +316,6 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
     }
 
     override fun saveTasks(tasks: List<Task>) {
-        val today = today()
         rewrite("tasks", "tasks", tasks.mapIndexed { i, t ->
             ContentValues().apply {
                 put("id", t.id)
@@ -327,9 +323,9 @@ class SqlitePersistence(context: Context) : SQLiteOpenHelper(context, "pallino.d
                 put("space", t.space)
                 put("title", t.title)
                 put("descr", t.desc)
-                if (t.day != null) put("due", today + t.day) else putNull("due")
+                if (t.day != null) put("due", t.day.toEpochDay()) else putNull("due")
                 put("time", t.time)
-                if (t.deadline != null) put("deadline", today + t.deadline) else putNull("deadline")
+                if (t.deadline != null) put("deadline", t.deadline.toEpochDay()) else putNull("deadline")
                 put("deadline_time", t.deadlineTime)
                 put("prio", t.prio)
                 put("tags", t.tags.joinToString(","))

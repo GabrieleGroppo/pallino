@@ -19,13 +19,13 @@ class HabitsScreenTest {
 
     @Test fun completingAHabitLeavesTodayAndUndoRestoresItsDateAndStats() {
         val store = AppStore()
-        val t = store.addTask(Task(0, 0, "Read", day = 0, recurrence = Recurrence()))
+        val t = store.addTask(Task(0, 0, "Read", day = inDays(0), recurrence = Recurrence()))
         store.taskFilters = store.taskFilters.copy(day = DayFilter.Today)
         val toaster = Toaster()
         rule.setContent { TasksScreen(store, toaster, onNav = {}) }
         rule.onNodeWithContentDescription("Complete: Read").performSemanticsAction(SemanticsActions.OnClick)
         rule.onAllNodesWithText("Read").assertCountEquals(0)
-        assertEquals(1, store.task(t.id)!!.day)
+        assertEquals(inDays(1), store.task(t.id)!!.day)
         assertFalse(store.task(t.id)!!.done)
         assertEquals(1, store.task(t.id)!!.habit.total)
         rule.runOnIdle { toaster.action!!.second() }

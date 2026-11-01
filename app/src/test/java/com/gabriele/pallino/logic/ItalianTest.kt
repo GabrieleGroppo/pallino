@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.inDays
 import com.gabriele.pallino.data.Reminder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,17 +21,17 @@ class ItalianTest {
         val p = TaskParse("Chiamare il notaio domani alle 17.30 entro venerdì !!! #docs", now = now)
         assertEquals("domani", p.dateWord)
         assertEquals("5:30 PM", p.toTask(0).time)
-        assertEquals(1, p.toTask(0).day)
+        assertEquals(today.plusDays(1), p.toTask(0).day)
         assertEquals("venerdì", p.deadlineWord)
         assertEquals("Chiamare il notaio", p.toTask(0).title)
 
-        assertEquals(2, TaskParse("Pagare la bolletta dopodomani").toTask(0).day)
-        assertEquals(7, TaskParse("Rinnovare il passaporto la prossima settimana").toTask(0).day)
+        assertEquals(inDays(2), TaskParse("Pagare la bolletta dopodomani").toTask(0).day)
+        assertEquals(inDays(7), TaskParse("Rinnovare il passaporto la prossima settimana").toTask(0).day)
         assertEquals("Rinnovare il passaporto", TaskParse("Rinnovare il passaporto la prossima settimana").toTask(0).title)
-        assertEquals(0, TaskParse("Cena con Marta stasera").toTask(0).day)
+        assertEquals(inDays(0), TaskParse("Cena con Marta stasera").toTask(0).day)
         // with or without the accent, as typed or as the phone hears it
-        assertEquals(dayOffset("fri"), TaskParse("Palestra venerdi").toTask(0).day)
-        assertEquals(dayOffset("mon"), TaskParse("Riunione lunedì alle 9").toTask(0).day)
+        assertEquals(inDays(dayOffset("fri")), TaskParse("Palestra venerdi").toTask(0).day)
+        assertEquals(inDays(dayOffset("mon")), TaskParse("Riunione lunedì alle 9").toTask(0).day)
         assertEquals("9:00 AM", TaskParse("Riunione lunedì alle 9").toTask(0).time)
     }
 
@@ -39,17 +40,17 @@ class ItalianTest {
         val p = TaskParse("Consegnare la relazione entro venerdì alle 12", now = now)
         assertEquals("venerdì", p.deadlineWord)
         assertEquals("Consegnare la relazione", p.toTask(0).title)
-        assertEquals(dayOffset("fri", today), p.toTask(0).deadline)
+        assertEquals(today.plusDays(dayOffset("fri", today).toLong()), p.toTask(0).deadline)
         assertEquals("12:00 PM", p.toTask(0).deadlineTime)
         assertNull(p.toTask(0).day) // by when, not when
         assertEquals("", p.toTask(0).time)
         // a time alone: today, or the task's day; an hour from 1 to 6 is in the afternoon, as for a task
         val q = TaskParse("Pagare la bolletta entro le 17", now = now).toTask(0)
-        assertEquals(0, q.deadline)
+        assertEquals(today.plusDays(0), q.deadline)
         assertEquals("5:00 PM", q.deadlineTime)
         assertEquals("Pagare la bolletta", q.title)
         val r = TaskParse("Mandare il modulo domani entro le 5 di pomeriggio", now = now).toTask(0)
-        assertEquals(1, r.deadline)
+        assertEquals(today.plusDays(1), r.deadline)
         assertEquals("5:00 PM", r.deadlineTime)
         assertEquals("Mandare il modulo", r.title)
         assertEquals("6:30 PM", TaskParse("Iscriversi all'esame scadenza lunedì ore 18:30", now = now).toTask(0).deadlineTime)

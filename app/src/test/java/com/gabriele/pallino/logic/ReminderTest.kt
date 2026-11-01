@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.inDays
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.decodeReminders
@@ -79,11 +80,11 @@ class ReminderTest {
 
     @Test
     fun whenItGoesOff() {
-        val t = Task(1, 0, "Dinner", day = 2, time = "8:00 PM")
-        assertEquals(today.plusDays(2).atTime(19, 30), reminderTime(Reminder.Before(30), t, today))
+        val t = Task(1, 0, "Dinner", day = today.plusDays(2), time = "8:00 PM")
+        assertEquals(today.plusDays(2).atTime(19, 30), reminderTime(Reminder.Before(30), t))
         // no time: counted from the morning; no day: nothing to count from
-        assertEquals(today.plusDays(1).atTime(9, 0), reminderTime(Reminder.Before(24 * 60), t.copy(time = ""), today))
-        assertNull(reminderTime(Reminder.Before(30), t.copy(day = null), today))
+        assertEquals(today.plusDays(1).atTime(9, 0), reminderTime(Reminder.Before(24 * 60), t.copy(time = "")))
+        assertNull(reminderTime(Reminder.Before(30), t.copy(day = null)))
         assertEquals(LocalTime.of(20, 0), timeOf("8:00 PM"))
         assertEquals(LocalTime.of(0, 15), timeOf("12:15 AM"))
     }
@@ -117,10 +118,10 @@ class ReminderTest {
 
     @Test
     fun whatGoesOffAndWhen() {
-        val dinner = Task(1, 0, "Dinner", day = 1, time = "8:00 PM", reminders = listOf(Reminder.Before(60)))
+        val dinner = Task(1, 0, "Dinner", day = today.plusDays(1), time = "8:00 PM", reminders = listOf(Reminder.Before(60)))
         val gift = Task(2, 0, "Gift", reminders = listOf(at(today, 18))) // no date: only its own reminder
-        val call = Task(3, 0, "Call", day = 0, time = "5:00 PM", reminders = listOf(Reminder.Before(0))) // the same as at its time
-        val done = Task(4, 0, "Done", day = 0, time = "6:00 PM", done = true)
+        val call = Task(3, 0, "Call", day = today.plusDays(0), time = "5:00 PM", reminders = listOf(Reminder.Before(0))) // the same as at its time
+        val done = Task(4, 0, "Done", day = today.plusDays(0), time = "6:00 PM", done = true)
         val list = alarms(listOf(dinner, gift, call, done), today, lead = 0)
         assertEquals(
             listOf(Alarm(3, today.atTime(17, 0)), Alarm(2, today.atTime(18, 0)), Alarm(1, today.plusDays(1).atTime(19, 0)), Alarm(1, today.plusDays(1).atTime(20, 0))),
@@ -134,16 +135,17 @@ class ReminderTest {
     @Test
     fun theMorningSummary() {
         // nothing today: it still comes, and says so
-        assertEquals("Nothing planned for today", morningSummary(listOf(Task(1, 0, "Someday"))).title)
+        assertEquals("Nothing planned for today", morningSummary(listOf(Task(1, 0, "Someday")), today).title)
         val s = morningSummary(
             listOf(
-                Task(1, 0, "Call the dentist", day = 0, time = "5:30 PM"),
-                Task(2, 0, "Buy bread", day = 0),
-                Task(3, 0, "Pay the bill", day = -1),
-                Task(4, 0, "Renew passport", day = 3, deadline = 1),
-                Task(5, 0, "Done already", day = 0, done = true),
-                Task(6, 0, "Hand in the form", day = 3, deadline = 1, deadlineTime = "12:00 PM"),
+                Task(1, 0, "Call the dentist", day = today.plusDays(0), time = "5:30 PM"),
+                Task(2, 0, "Buy bread", day = today.plusDays(0)),
+                Task(3, 0, "Pay the bill", day = today.plusDays(-1)),
+                Task(4, 0, "Renew passport", day = today.plusDays(3), deadline = today.plusDays(1)),
+                Task(5, 0, "Done already", day = today.plusDays(0), done = true),
+                Task(6, 0, "Hand in the form", day = today.plusDays(3), deadline = today.plusDays(1), deadlineTime = "12:00 PM"),
             ),
+            today,
         )
         assertEquals("Today: 2 tasks", s.title)
         assertEquals("1 overdue · 2 deadlines", s.text)
@@ -167,16 +169,17 @@ class ReminderTest {
 
     @Test
     fun theEveningSummary() {
-        assertEquals("Nothing left for today", eveningSummary(listOf(Task(1, 0, "Someday"))).title)
+        assertEquals("Nothing left for today", eveningSummary(listOf(Task(1, 0, "Someday")), today).title)
         val s = eveningSummary(
             listOf(
-                Task(1, 0, "Water the plants", day = 0),
-                Task(2, 0, "Dentist", day = 1, time = "9:00 AM"),
-                Task(3, 0, "Pay the bill", day = -2),
-                Task(4, 0, "Renew passport", day = 3, deadline = 1),
-                Task(5, 0, "Done today", day = 0, done = true),
-                Task(6, 0, "Pay the rent", day = 3, deadline = 1, deadlineTime = "6:00 PM"),
+                Task(1, 0, "Water the plants", day = today.plusDays(0)),
+                Task(2, 0, "Dentist", day = today.plusDays(1), time = "9:00 AM"),
+                Task(3, 0, "Pay the bill", day = today.plusDays(-2)),
+                Task(4, 0, "Renew passport", day = today.plusDays(3), deadline = today.plusDays(1)),
+                Task(5, 0, "Done today", day = today.plusDays(0), done = true),
+                Task(6, 0, "Pay the rent", day = today.plusDays(3), deadline = today.plusDays(1), deadlineTime = "6:00 PM"),
             ),
+            today,
         )
         assertEquals("Still open today: 1 task", s.title)
         assertEquals("1 task tomorrow · 1 overdue · 2 deadlines tomorrow", s.text)
@@ -187,6 +190,6 @@ class ReminderTest {
             ),
             s.lines,
         )
-        assertEquals("Tomorrow: 1 task", eveningSummary(listOf(Task(2, 0, "Dentist", day = 1))).title)
+        assertEquals("Tomorrow: 1 task", eveningSummary(listOf(Task(2, 0, "Dentist", day = today.plusDays(1))), today).title)
     }
 }

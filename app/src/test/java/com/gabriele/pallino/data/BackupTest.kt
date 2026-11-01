@@ -64,7 +64,7 @@ class BackupTest {
         a.updateSpace(work, Spaces[work].copy(prompt = "Clients first"))
         val clients = a.addProject(work, "Clients")
         a.addPlace("Office")
-        val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(0, 0, "Child", day = 0, reminders = listOf(Reminder.Before(10))))!!
+        val sub = a.addSubtask(a.tasks.first { it.parentId == null }.id, Task(0, 0, "Child", day = inDays(0), reminders = listOf(Reminder.Before(10))))!!
         val list = a.addNote(Note("", 0, "Shopping", "- milk\n- bread", type = NoteType.List))
         val text = Backup.write(a)
         assertTrue(Backup.isBackup(text))
@@ -183,7 +183,7 @@ class BackupTest {
 
     @Test
     fun aDeadlineKeepsItsTime() {
-        val t = Task(3, 0, "Hand in the thesis", day = 2, deadline = 4, deadlineTime = "11:59 PM")
+        val t = Task(3, 0, "Hand in the thesis", day = inDays(2), deadline = inDays(4), deadlineTime = "11:59 PM")
         assertEquals(t, Backup.taskFrom(Backup.taskJson(t, 20_000), 20_000))
         // older backups have no time for it: any time that day
         val old = Backup.taskJson(t, 0).apply { remove("deadlineTime") }

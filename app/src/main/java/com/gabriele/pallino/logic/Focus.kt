@@ -86,7 +86,8 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
         3 -> { score += 12; reasons += "! Medium" }
     }
     // no date (Inbox): nothing for the day
-    t.day?.let { day ->
+    t.day?.let { date ->
+        val day = daysFrom(context.now.toLocalDate(), date)
         when {
             day < 0 -> { score += 35; reasons += "Overdue" }
             day == 0 -> { score += 30; reasons += if (t.time.isNotEmpty()) "Today ${t.time}" else "Due today" }
@@ -96,7 +97,8 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
     }
     // the deadline isn't when the task is done (it gives no day), so on its own it brings the task forward:
     // passed or today is Do now, tomorrow the top of Up next
-    t.deadline?.let { d ->
+    t.deadline?.let { date ->
+        val d = daysFrom(context.now.toLocalDate(), date)
         val at = if (t.deadlineTime.isEmpty()) "" else " ${t.deadlineTime}"
         val passed = d < 0 || (d == 0 && timeOf(t.deadlineTime)?.isBefore(context.now.toLocalTime()) == true)
         when {

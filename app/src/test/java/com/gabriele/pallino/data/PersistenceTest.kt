@@ -39,7 +39,7 @@ class PersistenceTest {
     @Test
     fun changesSurviveARestart() {
         val a = demoStore(db())
-        a.addTask(Task(0, 2, "Buy flowers", day = 1, time = "6:00 PM", deadline = 3, deadlineTime = "11:59 PM", prio = 2, tags = listOf("a", "b"), who = "Luca", location = "Market"))
+        a.addTask(Task(0, 2, "Buy flowers", day = inDays(1), time = "6:00 PM", deadline = inDays(3), deadlineTime = "11:59 PM", prio = 2, tags = listOf("a", "b"), who = "Luca", location = "Market"))
         a.addTask(Task(0, 1, "Someday: learn the guitar"))
         a.toggleTask(1)
         val groceries = a.addNote(Note("", 1, "Groceries", "- [ ] milk\n- ==eggs== #shopping", pinned = true))
@@ -56,8 +56,8 @@ class PersistenceTest {
         assertEquals(a.tasks.toList(), b.tasks.toList())
         assertEquals(a.notes.toList(), b.notes.toList())
         val t = b.tasks.first { it.title == "Buy flowers" }
-        assertEquals(1, t.day)
-        assertEquals(3, t.deadline)
+        assertEquals(inDays(1), t.day)
+        assertEquals(inDays(3), t.deadline)
         assertEquals("11:59 PM", t.deadlineTime)
         assertEquals(listOf("a", "b"), t.tags)
         assertNull(b.tasks.first { it.title.startsWith("Someday") }.day) // no date stays no date
@@ -80,7 +80,7 @@ class PersistenceTest {
         assertEquals("- [ ] milk\n- ==eggs==", g.body)
         assertFalse(b.tasks.any { it.title.equals("milk", true) })
         // new ids keep counting up after a restart
-        b.addTask(Task(0, 0, "Next", day = 0))
+        b.addTask(Task(0, 0, "Next", day = inDays(0)))
         assertEquals(b.tasks.map { it.id }.distinct().size, b.tasks.size)
     }
 
@@ -91,7 +91,7 @@ class PersistenceTest {
         val extracted = extractTasks(n, s.tasks).map { it.task }
         assertEquals(listOf("Call the caterer", "Ask Luca about the projector"), extracted.map { it.title })
         assertTrue(extracted.all { it.noteId == n.id && it.space == 2 })
-        assertEquals(1, extracted[0].day)
+        assertEquals(inDays(1), extracted[0].day)
         assertEquals(1, extracted[0].prio)
         extracted.forEach { s.addTask(it) }
         // extracting again finds nothing new
@@ -103,7 +103,7 @@ class PersistenceTest {
         assertTrue(s.note(n.id)!!.body.startsWith("- [x] Call the caterer"))
         assertFalse(s.tasks.first { it.title == "Call the caterer" }.done)
         // attaching and detaching by hand
-        val buy = s.addTask(Task(0, 2, "Buy candles", day = 0))
+        val buy = s.addTask(Task(0, 2, "Buy candles", day = inDays(0)))
         s.attachTask(buy.id, n.id)
         assertEquals(n.id, s.noteForTask(buy.id)?.id)
         s.attachTask(buy.id, null)
@@ -161,7 +161,7 @@ class PersistenceTest {
         assertEquals(setOf(11, 12), s.tasksForNote(note.id).map { it.id }.toSet())
         assertNull(s.tasks.first { it.id == 13 }.noteId)
         // v7 rebuilt the tasks table: dates kept
-        assertTrue(s.tasks.all { it.day == 0 })
+        assertTrue(s.tasks.all { it.day == inDays(0) })
         // and on to v5: the usual three spaces with no prompt, no projects yet
         assertEquals(listOf("University", "Personal", "Rotaract"), Spaces.map { it.name })
         assertTrue(Spaces.all { it.prompt.isEmpty() })
@@ -187,7 +187,7 @@ class PersistenceTest {
     fun aDatabaseFromTheArchiveBuildsOpensAndKeepsItsArchive() {
         // builds 45 to 47 left a v12 with the archive of notes and no deadline's time: build 48 crashed opening it
         val a = AppStore(db())
-        val t = a.addTask(Task(0, 0, "Hand in the report", deadline = 2))
+        val t = a.addTask(Task(0, 0, "Hand in the report", deadline = inDays(2)))
         val old = a.addNote(Note("", 0, "Old plan", "Done with it"))
         db().writableDatabase.use { db ->
             db.execSQL("ALTER TABLE tasks DROP COLUMN deadline_time")
@@ -195,7 +195,7 @@ class PersistenceTest {
             db.version = 12
         }
         val b = AppStore(db())
-        assertEquals(2, b.task(t.id)!!.deadline)
+        assertEquals(inDays(2), b.task(t.id)!!.deadline)
         assertEquals("", b.task(t.id)!!.deadlineTime)
         assertTrue(b.note(old.id)!!.archived)
     }
@@ -244,7 +244,7 @@ class PersistenceTest {
     fun remindersSurviveARestart() {
         val a = AppStore(db())
         val at = java.time.LocalDateTime.now().plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)
-        val t = a.addTask(Task(0, 0, "Call the dentist", day = 1, time = "5:00 PM", reminders = listOf(Reminder.Before(30), Reminder.At(at))))
+        val t = a.addTask(Task(0, 0, "Call the dentist", day = inDays(1), time = "5:00 PM", reminders = listOf(Reminder.Before(30), Reminder.At(at))))
         assertEquals(listOf(Reminder.Before(30), Reminder.At(at)), AppStore(db()).task(t.id)!!.reminders)
         a.reminderLead = 10
         a.summaryAt = java.time.LocalTime.of(8, 30)
@@ -264,7 +264,7 @@ class PersistenceTest {
         val i = a.addSpace("Work", 3)
         a.updateSpace(i, Spaces[i].copy(prompt = "Clients first. Admin can wait."))
         val launch = a.addProject(i, "Launch")
-        val t = a.addTask(Task(0, i, "Write the press release", day = 1, projectId = launch.id))
+        val t = a.addTask(Task(0, i, "Write the press release", day = inDays(1), projectId = launch.id))
         val n = a.addNote(Note("", i, "Launch plan", "Dates", projectId = launch.id))
 
         val b = AppStore(db())

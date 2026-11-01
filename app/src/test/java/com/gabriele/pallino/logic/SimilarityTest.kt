@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.inDays
 import com.gabriele.pallino.data.AppStore
 import com.gabriele.pallino.data.NOTE_DINNER
 import com.gabriele.pallino.data.NOTE_DINNER_IDEAS
@@ -49,7 +50,7 @@ class SimilarityTest {
     @Test
     fun storeMergeMovesTasksAndRemovesTheOtherNote() {
         val s = demoStore()
-        val t = s.addTask(com.gabriele.pallino.data.Task(0, 2, "Book a tasting", day = 1, noteId = NOTE_DINNER_IDEAS))
+        val t = s.addTask(com.gabriele.pallino.data.Task(0, 2, "Book a tasting", day = inDays(1), noteId = NOTE_DINNER_IDEAS))
         val kept = s.mergeNotes(NOTE_DINNER, NOTE_DINNER_IDEAS)!!
         assertEquals(NOTE_DINNER, kept.id)
         assertNull(s.note(NOTE_DINNER_IDEAS))

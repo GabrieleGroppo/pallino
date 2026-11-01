@@ -2,7 +2,6 @@ package com.gabriele.pallino.data
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** How long a deleted thing stays in the trash. */
@@ -19,9 +18,8 @@ data class Relink(val field: LinkField, val before: String, val after: String?, 
 
 /**
  * Something deleted, in the trash for [TRASH_DAYS] days: the [tasks], [notes], [projects] and [space] that went, where
- * they were in their lists, and the [relinks] of what stayed. Days of the tasks count from [base]; spaces are by index,
- * and [spaceNames] (the spaces then) finds them again after spaces have moved. [id], [at], [base] and [spaceNames]
- * are filled in as it goes to the trash.
+ * they were in their lists, and the [relinks] of what stayed. Spaces are by index, and [spaceNames] (the spaces then)
+ * finds them again after spaces have moved. [id], [at] and [spaceNames] are filled in as it goes to the trash.
  */
 data class Trashed(
     val label: String,
@@ -35,18 +33,19 @@ data class Trashed(
     val relinks: List<Relink> = emptyList(),
     val id: Long = 0,
     val at: LocalDateTime = LocalDateTime.MIN,
-    val base: LocalDate = LocalDate.MIN,
     val spaceNames: List<String> = emptyList(),
 )
 
-/** A trash entry as JSON, for the database; tasks as in a backup. */
+/**
+ * A trash entry as JSON, for the database; tasks as in a backup, with their dates as epoch days. Entries written
+ * before dates were absolute also have a "base": their epoch days were absolute already, so it is not needed.
+ */
 object TrashCodec {
     fun encode(e: Trashed): String {
-        val base = e.base.toEpochDay()
         return JSONObject()
-            .put("id", e.id).put("at", e.at.toString()).put("label", e.label).put("base", base)
+            .put("id", e.id).put("at", e.at.toString()).put("label", e.label)
             .put("spaceNames", JSONArray(e.spaceNames))
-            .put("tasks", JSONArray(e.tasks.map { Backup.taskJson(it, base) })).put("taskIndex", e.taskIndex)
+            .put("tasks", JSONArray(e.tasks.map { Backup.taskJson(it) })).put("taskIndex", e.taskIndex)
             .put("notes", JSONArray(e.notes.map(Backup::noteJson))).put("noteIndex", e.noteIndex)
             .put("projects", JSONArray(e.projects.map { JSONObject().put("id", it.id).put("space", it.space).put("name", it.name) }))
             .put("projectIndex", e.projectIndex)
@@ -61,15 +60,13 @@ object TrashCodec {
     /** null for an entry that can't be read (it is then left out). */
     fun decode(text: String): Trashed? = runCatching {
         val o = JSONObject(text)
-        val base = o.getLong("base")
         fun objects(key: String) = o.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
         Trashed(
             id = o.getLong("id"),
             at = LocalDateTime.parse(o.getString("at")),
             label = o.getString("label"),
-            base = LocalDate.ofEpochDay(base),
             spaceNames = o.optJSONArray("spaceNames")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
-            tasks = objects("tasks").map { Backup.taskFrom(it, base) },
+            tasks = objects("tasks").map { Backup.taskFrom(it) },
             taskIndex = o.optInt("taskIndex"),
             notes = objects("notes").map(Backup::noteFrom),
             noteIndex = o.optInt("noteIndex"),

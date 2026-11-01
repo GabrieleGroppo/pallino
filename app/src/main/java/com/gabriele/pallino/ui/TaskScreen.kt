@@ -61,11 +61,12 @@ import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.data.dateLabel
+import com.gabriele.pallino.logic.dateLabel
 import com.gabriele.pallino.data.currentStreak
-import com.gabriele.pallino.data.deadlineLabel
-import com.gabriele.pallino.data.dayLabel
-import com.gabriele.pallino.data.whenLabel
+import com.gabriele.pallino.logic.deadlineLabel
+import com.gabriele.pallino.logic.dayLabel
+import com.gabriele.pallino.logic.daysFrom
+import com.gabriele.pallino.logic.whenLabel
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.prioLabel
 import com.gabriele.pallino.logic.prioMarks
@@ -107,7 +108,7 @@ fun TaskScreen(
     fun complete(all: Boolean = false) {
         val before = listOf(t) + store.descendants(t.id)
         if (all) store.completeTree(t.id) else store.toggleTask(t.id)
-        if (!t.done && t.recurrence != null) toaster.show("Done · Next: ${dayLabel(store.task(t.id)?.day)}", "Undo") { store.restoreTasks(before) }
+        if (!t.done && t.recurrence != null) toaster.show("Done · Next: ${dayLabel(store.task(t.id)?.day, store.today)}", "Undo") { store.restoreTasks(before) }
     }
 
     // ticking a task with open subtasks asks first
@@ -202,11 +203,11 @@ fun TaskScreen(
         ) {
             // no date, no "When"
             t.day?.let { day ->
-                Detail(AppIcons.Cal, "When", dayLabel(day).let { d -> if (day > 1 || day < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
+                Detail(AppIcons.Cal, "When", dayLabel(day, LocalToday.current).let { d -> val offset = daysFrom(LocalToday.current, day); if (offset > 1 || offset < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
             }
             t.recurrence?.let { repeat ->
                 Detail(AppIcons.Repeat, "Repeat", repeat.label)
-                Detail(AppIcons.TaskCircle, "Habit", "${t.habit.total} completed · Streak ${t.currentStreak()} · Best ${t.habit.best}")
+                Detail(AppIcons.TaskCircle, "Habit", "${t.habit.total} completed · Streak ${t.currentStreak(LocalToday.current)} · Best ${t.habit.best}")
             }
             deadlineLabel(t)?.let { Detail(AppIcons.Alarm, "Deadline", it) }
             // the ones set on the task, and the one at its time from Profile
@@ -259,7 +260,7 @@ fun TaskScreen(
                                 .clip(CircleShape)
                                 .clickable(role = Role.Checkbox) {
                                     store.toggleTask(sub.id)
-                                    if (!sub.done && sub.recurrence != null) toaster.show("Done · Next: ${dayLabel(store.task(sub.id)?.day)}", "Undo") { store.restoreTasks(listOf(sub)) }
+                                    if (!sub.done && sub.recurrence != null) toaster.show("Done · Next: ${dayLabel(store.task(sub.id)?.day, store.today)}", "Undo") { store.restoreTasks(listOf(sub)) }
                                 }
                                 .semantics { contentDescription = (if (sub.done) "Mark as not done: " else "Complete: ") + sub.title },
                             contentAlignment = Alignment.Center,
@@ -277,7 +278,7 @@ fun TaskScreen(
                                 textDecoration = if (sub.done) TextDecoration.LineThrough else null,
                             )
                             val meta = listOfNotNull(
-                                if (sub.day != t.day && sub.day != null) dayLabel(sub.day) else null,
+                                if (sub.day != t.day && sub.day != null) dayLabel(sub.day, LocalToday.current) else null,
                                 sub.time.ifEmpty { null },
                                 if (sub.prio < 4) prioMarks(sub.prio) else null,
                                 if (st > 0) "$sd/$st subtasks" else null,
@@ -402,9 +403,9 @@ fun TaskScreen(
                 if (!t.done) {
                     Pill(
                         onClick = {
-                            val next = max(t.day ?: 0, 0) + 1
+                            val next = maxOf(t.day ?: store.today, store.today).plusDays(1)
                             store.updateTask(t.copy(day = next))
-                            toaster.show("Moved to " + dayLabel(next).lowercase())
+                            toaster.show("Moved to " + dayLabel(next, store.today).lowercase())
                         },
                         background = Ink.Chip,
                         height = 52.dp,
@@ -622,7 +623,7 @@ private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, curre
                         Column(Modifier.weight(1f)) {
                             Text(task.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             Text(
-                                listOfNotNull(whenLabel(task), prioMarks(task.prio).ifEmpty { null }).joinToString(" · "),
+                                listOfNotNull(whenLabel(task, LocalToday.current), prioMarks(task.prio).ifEmpty { null }).joinToString(" · "),
                                 color = Ink.Muted, fontSize = 13.sp,
                             )
                         }

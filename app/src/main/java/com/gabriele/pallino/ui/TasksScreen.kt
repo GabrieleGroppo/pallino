@@ -67,9 +67,10 @@ import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Spaces
 import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.data.dateLabel
-import com.gabriele.pallino.data.deadlineLabel
-import com.gabriele.pallino.data.dayLabel
+import com.gabriele.pallino.logic.dateLabel
+import com.gabriele.pallino.logic.deadlineLabel
+import com.gabriele.pallino.logic.dayLabel
+import com.gabriele.pallino.logic.daysFrom
 import com.gabriele.pallino.logic.DayFilter
 import com.gabriele.pallino.logic.NO_PRIORITY
 import com.gabriele.pallino.logic.NO_PROJECT
@@ -107,7 +108,7 @@ fun TasksScreen(
 
     val filterNote = store.note(noteFilter)
     val visible = store.tasks.filter { t ->
-        (scope < 0 || t.space == scope) && (filterNote == null || t.noteId == filterNote.id) && filters.matches(t)
+        (scope < 0 || t.space == scope) && (filterNote == null || t.noteId == filterNote.id) && filters.matches(t, store.today)
     }
     val openCount = visible.count { !it.done }
     // subtasks sit indented under their parent; one whose parent is filtered out shows at the top level
@@ -128,7 +129,7 @@ fun TasksScreen(
         val before = (ids + store.descendants(t.id).map { it.id }).distinct().mapNotNull(store::task)
         tickAll()
         if (!t.done && (filters.hideDone || t.recurrence != null)) {
-            val message = if (t.recurrence != null) "“${t.title}” done · Next: ${dayLabel(store.task(t.id)?.day)}" else "“${t.title}” done"
+            val message = if (t.recurrence != null) "“${t.title}” done · Next: ${dayLabel(store.task(t.id)?.day, store.today)}" else "“${t.title}” done"
             toaster.show(message, "Undo") { store.restoreTasks(before) }
         }
     }
@@ -144,7 +145,7 @@ fun TasksScreen(
             SwipeAction.Complete -> toggle(t)
             SwipeAction.Snooze -> {
                 store.moveToTomorrow(t.id)
-                toaster.show("“${t.title}”: " + dayLabel(store.task(t.id)?.day).lowercase(), "Undo") { store.updateTask(t) }
+                toaster.show("“${t.title}”: " + dayLabel(store.task(t.id)?.day, store.today).lowercase(), "Undo") { store.updateTask(t) }
             }
             SwipeAction.RemindLater -> {
                 val at = LocalDateTime.now().plusHours(1).truncatedTo(ChronoUnit.MINUTES)
@@ -251,9 +252,9 @@ fun TasksScreen(
                 groups.forEach { (day, tasks) ->
                     item(key = "h$day") {
                         Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(if (day == null) "Inbox" else dayLabel(day), color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(if (day == null) "Inbox" else dayLabel(day, LocalToday.current), color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             if (day == null) Text("no date", color = Ink.Muted, fontSize = 14.sp)
-                            else if (day <= 1) Text(dateLabel(day), color = Ink.Muted, fontSize = 14.sp)
+                            else if (daysFrom(LocalToday.current, day) <= 1) Text(dateLabel(day), color = Ink.Muted, fontSize = 14.sp)
                         }
                     }
                     items(tasks.flatMap { tree(it, 0) }, key = { it.first.id }) { (t, level) ->
@@ -379,7 +380,7 @@ fun TasksScreen(
                 // a new deadline day keeps its time
                 val after = if (isDay) before.copy(day = offset) else before.copy(deadline = offset)
                 store.updateTask(after)
-                toaster.show(if (isDay) "“${t.title}”: " + dayLabel(offset).lowercase() else "Deadline " + deadlineLabel(after), "Undo") { store.updateTask(before) }
+                toaster.show(if (isDay) "“${t.title}”: " + dayLabel(offset, store.today).lowercase() else "Deadline " + deadlineLabel(after), "Undo") { store.updateTask(before) }
             },
             onDismiss = { picking = null },
         )
@@ -504,7 +505,7 @@ private fun TaskRow(
                         }
                         if (showDay) Meta {
                             Icon(AppIcons.CalSmall, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
-                            Text(dayLabel(t.day), color = Ink.Muted, fontSize = 13.sp) // only shown when it has a date
+                            Text(dayLabel(t.day, LocalToday.current), color = Ink.Muted, fontSize = 13.sp) // only shown when it has a date
                         }
                         t.recurrence?.let { repeat ->
                             Meta {

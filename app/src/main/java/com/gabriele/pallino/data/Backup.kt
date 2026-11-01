@@ -18,9 +18,8 @@ object Backup {
      * is always today. Without [withSettings] the preferences (and the user) are left out, and importing the
      * file keeps the phone's.
      */
-    fun write(store: AppStore, relativeDates: Boolean = false, withSettings: Boolean = true): String {
-        store.keepDates()
-        val today = if (relativeDates) 0L else store.today.toEpochDay()
+    fun write(store: AppStore, relativeDates: Boolean = false, withSettings: Boolean = true, today: LocalDate = store.today): String {
+        val base = if (relativeDates) today.toEpochDay() else 0L
         val root = JSONObject()
         root.put("format", FORMAT)
         root.put("version", 4)
@@ -30,15 +29,15 @@ object Backup {
         root.put("spaces", JSONArray(Spaces.map(::spaceJson)))
         root.put("projects", JSONArray(store.projects.map { p -> JSONObject().put("id", p.id).put("space", p.space).put("name", p.name) }))
         root.put("places", JSONArray(store.places.map { p -> JSONObject().put("id", p.id).put("name", p.name) }))
-        root.put("tasks", JSONArray(store.tasks.map { taskJson(it, today) }))
+        root.put("tasks", JSONArray(store.tasks.map { taskJson(it, base) }))
         root.put("notes", JSONArray(store.notes.map(::noteJson)))
         return root.toString(2)
     }
 
-    /** A task; its days as epoch days, counted from [today] (0 for relative dates). */
-    fun taskJson(t: Task, today: Long): JSONObject = JSONObject()
+    /** A task; its days as epoch days, or as days from [base] (an epoch day) for relative dates. */
+    fun taskJson(t: Task, base: Long = 0): JSONObject = JSONObject()
         .put("id", t.id).put("space", t.space).put("title", t.title).put("desc", t.desc)
-        .put("due", t.day?.let { today + it } ?: JSONObject.NULL).put("time", t.time).put("deadline", t.deadline?.let { today + it } ?: JSONObject.NULL)
+        .put("due", t.day?.let { it.toEpochDay() - base } ?: JSONObject.NULL).put("time", t.time).put("deadline", t.deadline?.let { it.toEpochDay() - base } ?: JSONObject.NULL)
         .put("deadlineTime", t.deadlineTime)
         .put("prio", t.prio).put("tags", JSONArray(t.tags)).put("who", t.who).put("location", t.location)
         .put("done", t.done).put("noteId", t.noteId ?: JSONObject.NULL).put("parentId", t.parentId ?: JSONObject.NULL)
@@ -67,15 +66,15 @@ object Backup {
     private fun strings(a: JSONArray?) = (0 until (a?.length() ?: 0)).map { a!!.getString(it) }
     private fun JSONObject.stringOrNull(key: String) = if (isNull(key)) null else getString(key)
 
-    /** A task from [taskJson], its days counted back from [today]. */
-    fun taskFrom(o: JSONObject, today: Long) = Task(
+    /** A task from [taskJson]; [base] is added to its days (today's epoch day for relative dates). */
+    fun taskFrom(o: JSONObject, base: Long = 0) = Task(
         id = o.getInt("id"),
         space = o.getInt("space"),
         title = o.getString("title"),
         desc = o.optString("desc"),
-        day = if (o.isNull("due")) null else (o.getLong("due") - today).toInt(),
+        day = if (o.isNull("due")) null else LocalDate.ofEpochDay(base + o.getLong("due")),
         time = o.optString("time"),
-        deadline = if (o.isNull("deadline")) null else (o.getLong("deadline") - today).toInt(),
+        deadline = if (o.isNull("deadline")) null else LocalDate.ofEpochDay(base + o.getLong("deadline")),
         // older backups have deadlines without a time
         deadlineTime = o.optString("deadlineTime"),
         prio = o.optInt("prio", 4),
@@ -117,12 +116,12 @@ object Backup {
         val places: List<Place> = emptyList(),
     )
 
-    fun read(text: String): Contents {
+    fun read(text: String, today: LocalDate = LocalDate.now()): Contents {
         val root = JSONObject(text)
         require(root.optString("format") == FORMAT) { "Not a Pallino backup" }
         // relative dates count from today, as they're read
-        val today = if (root.optBoolean("relativeDates")) 0L else LocalDate.now().toEpochDay()
-        val tasks = root.getJSONArray("tasks").let { a -> (0 until a.length()).map { taskFrom(a.getJSONObject(it), today) } }
+        val base = if (root.optBoolean("relativeDates")) today.toEpochDay() else 0L
+        val tasks = root.getJSONArray("tasks").let { a -> (0 until a.length()).map { taskFrom(a.getJSONObject(it), base) } }
         val notes = root.getJSONArray("notes").let { a -> (0 until a.length()).map { noteFrom(a.getJSONObject(it)) } }
         val settings = root.optJSONObject("settings")?.let { s -> s.keys().asSequence().associateWith { s.getString(it) } }
         // an older backup has no people: the store gives each space the ones its tasks are assigned to

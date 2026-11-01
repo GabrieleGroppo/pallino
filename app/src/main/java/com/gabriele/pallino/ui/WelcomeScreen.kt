@@ -67,9 +67,7 @@ fun WelcomeScreen(store: AppStore, toaster: Toaster) {
             .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        // the dot of the icon, on the beige around it (the page, or its own ring on the dark one)
-        if (dark) PallinoLogo(size = 64.dp)
-        else Box(Modifier.size(56.dp).background(Brand.Dot, CircleShape).semantics { contentDescription = "Pallino" })
+        PallinoLogo(size = 64.dp)
         Spacer(Modifier.height(8.dp))
         Text("Welcome to Pallino", color = ink, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
         Text("Tasks and notes, sorted by space. Everything stays on this phone.", color = ink.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 22.sp)

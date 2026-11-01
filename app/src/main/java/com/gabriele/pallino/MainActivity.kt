@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
         pendingOpening?.let { toOpen.value = it; pendingOpening = null }
         // back after midnight: "Today" is the new day; and the next reminder is set (after an update, say)
         val store = (application as PallinoApp).store
-        store.keepDates()
+        store.refreshToday()
         ReminderAlarms.reschedule(this)
         // the day's automatic backup, written off the main thread
         AutoBackup.due(this, store)?.let { p -> Thread { runCatching { AutoBackup.write(applicationContext, p) } }.start() }
