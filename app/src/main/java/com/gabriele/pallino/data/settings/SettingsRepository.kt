@@ -48,6 +48,8 @@ data class CapturePreferences(
     val sharedNavigation: Boolean = false,
     val keyboardBar: Boolean = true,
     val addTiles: Boolean = true,
+    /** The times of "tomorrow morning", "domani sera": what a task written on Add gets. */
+    val dayParts: DayParts = DayParts(),
     val speechLanguage: String = "",
     val firstName: String = "",
     val initials: String = "",

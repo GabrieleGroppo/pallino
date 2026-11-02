@@ -23,6 +23,8 @@ data class AppSettings(
     val speechLanguage: String = "",
     val keyboardBar: Boolean = true,
     val addTiles: Boolean = true,
+    /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task with no time written. */
+    val dayParts: DayParts = DayParts(),
     val sharedNavigation: Boolean = false,
     val autoBackup: Boolean = true,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),

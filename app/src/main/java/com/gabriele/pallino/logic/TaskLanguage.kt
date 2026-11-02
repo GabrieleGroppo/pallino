@@ -6,9 +6,12 @@ import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.capTags
+import com.gabriele.pallino.data.settings.DayPart
+import com.gabriele.pallino.data.settings.DayParts
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -22,8 +25,16 @@ import java.util.Locale
  * Priority is one to three exclamation marks on their own (!!! urgent, !! high, ! medium); &word is the
  * project, matched against the space's projects by [projectKey]; ";" starts a reminder (";tomorrow morning",
  * ";30m"), whose day and time are the reminder's, not the task's.
+ * A part of the day after the day ("tomorrow morning", "venerdì sera"; "this afternoon", "stamattina", "tonight" are
+ * today's) gives the time of [dayParts], unless a time is written: then it says which half of the day it is in
+ * ("domani sera alle 8" is 20:00). The same for a deadline ("by friday evening", "entro domani sera").
  */
-class TaskParse(private val src: String, places: List<String> = emptyList(), now: LocalDateTime = LocalDateTime.now()) {
+class TaskParse(
+    private val src: String,
+    places: List<String> = emptyList(),
+    now: LocalDateTime = LocalDateTime.now(),
+    private val dayParts: DayParts = DayParts(),
+) {
     private val today = now.toLocalDate()
     private val low = src.lowercase()
     private val repeatMatch = parseRecurrence(src)
@@ -32,24 +43,42 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
 
     private val reminderMatches = Regex(REMINDER_RE).findAll(lowNoRepeat).toList()
     private val lowNoReminders = reminderMatches.fold(lowNoRepeat) { acc, m -> acc.replaceRange(m.range, " ".repeat(m.value.length)) }
-    // groups: 1 the day, 2-5 a time after it, 6-9 a time alone (each: English, then the Italian hour, minutes, part of the day)
+    // groups: 1 the day, 2 a part of the day after it, 3-6 a time after them, 7-10 a time alone (each: English, then the
+    // Italian hour, minutes, part of the day)
     private val deadlineMatch = Regex(
-        "$WB(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+(?:($DW|\\d{1,2}/\\d{1,2})(?:\\s+(?:$DEADLINE_TIME))?|$DEADLINE_TIME)$WE",
+        "$WB(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+" +
+            "(?:($DW|\\d{1,2}/\\d{1,2})(?:\\s+($PARTS))?(?:\\s+(?:$DEADLINE_TIME))?|$DEADLINE_TIME)$WE",
     ).find(lowNoReminders)
     private val deadlineTime: String? = deadlineMatch?.groupValues?.let { g ->
-        val t = if (g[1].isNotEmpty()) g.subList(2, 6) else g.subList(6, 10)
+        val part = dayPartOf(g[2]) ?: dayPartOf(g[1])
+        val t = if (g[1].isNotEmpty()) g.subList(3, 7) else g.subList(7, 11)
         when {
-            t[0].isNotEmpty() -> t[0]
-            t[1].isNotEmpty() -> italianTime(t[1].toInt(), t[2].toIntOrNull(), t[3].ifEmpty { null })
-            else -> null
+            t[0].isNotEmpty() -> inPart(t[0], part)
+            t[1].isNotEmpty() -> italianTime(t[1].toInt(), t[2].toIntOrNull(), t[3].ifEmpty { null } ?: part?.let(::italianPart))
+            else -> part?.let { hhmm(dayParts.at(it)) }
         }
     }
     private val lowNoDeadline = deadlineMatch?.let { lowNoReminders.replaceRange(it.range, " ".repeat(it.value.length)) } ?: lowNoReminders
     private val dateMatch = Regex("$WB($DW|\\d{1,2}/\\d{1,2})$WE").find(lowNoDeadline)
+    /**
+     * A part of the day right after the day or the repeat ("tomorrow morning", "ogni lunedì sera"), or with no day,
+     * one of today ("this afternoon", "stamattina"). Group 1 is its word; 2 is "stamattina" or "stamani".
+     */
+    private val partMatch: MatchResult? = run {
+        val after = Regex("\\s+($PARTS)$WE")
+        dateMatch?.let { after.matchAt(lowNoDeadline, it.range.last + 1) }
+            ?: repeatMatch?.let { after.matchAt(lowNoDeadline, it.range.last + 1) }
+            ?: if (dateMatch == null) Regex("$WB(?:(?:this|questa|questo)\\s+($PARTS)|(stamattina|stamani))$WE").find(lowNoDeadline) else null
+    }
+    /** The part of the day: its word ("tomorrow evening", "stamattina"), or the day's own ("tonight", "stasera"). */
+    private val part: DayPart? = partMatch?.let { dayPartOf(it.groupValues[1]) ?: dayPartOf(it.groupValues.getOrNull(2)) }
+        ?: dayPartOf(dateMatch?.groupValues?.get(1))
     private val enTime = Regex("\\b(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2})\\b").find(lowNoDeadline)
     // "alle 17", "alle ore 17.30", "alle 5 di pomeriggio"
     private val itTime = Regex("$WB(?:alle(?:\\s+ore)?|ore)\\s+(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s+(?:di|del|della)\\s+($IT_PART))?$WE").find(lowNoDeadline)
-    private val itTimeValue = itTime?.let { m -> italianTime(m.groupValues[1].toInt(), m.groupValues[2].toIntOrNull(), m.groupValues[3].ifEmpty { null }) }
+    private val itTimeValue = itTime?.let { m ->
+        italianTime(m.groupValues[1].toInt(), m.groupValues[2].toIntOrNull(), m.groupValues[3].ifEmpty { null } ?: part?.let(::italianPart))
+    }
     /** The first time in the text, English or Italian. */
     private val italianFirst = itTimeValue != null && (enTime == null || itTime!!.range.first <= enTime.range.first)
     private val timeMatch = if (italianFirst) itTime else enTime
@@ -70,9 +99,11 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
         RegexOption.IGNORE_CASE,
     ).find(src)
 
-    val dateSet = dateMatch != null || timeMatch != null || recurrence != null
+    val dateSet = dateMatch != null || timeMatch != null || recurrence != null || partMatch != null
     val dateWord: String? = dateMatch?.groupValues?.get(1)
-    val time: String? = if (italianFirst) itTimeValue else enTime?.groupValues?.get(1)
+    /** The time written ("domani sera alle 8" is 20:00), or else the part of the day's. */
+    val time: String? = (if (italianFirst) itTimeValue else enTime?.groupValues?.get(1)?.let { inPart(it, part) })
+        ?: part?.let { hhmm(dayParts.at(it)) }
     private val repeatDayLabel = repeatMatch?.first(today)?.takeIf { it != today }
         ?.dayOfWeek?.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
     val dateVal: String = if (dateSet) listOfNotNull(dateWord?.let(::dateWordLabel) ?: repeatDayLabel ?: "Today", time).joinToString(" · ") else ""
@@ -138,14 +169,18 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
 
     private fun append(base: String, token: String?) = if (token == null) base else (if (base.isEmpty()) token else "$base $token")
 
-    /** The text with the date word replaced (null removes it), for the Date menu. */
-    fun withDate(word: String?): String = append(without(listOf(dateRange)), word)
+    /** The word of the part of the day, without "this" ("morning", "mattina" for "stamattina"), or null. */
+    private val partWord: String? = partMatch?.let { m -> m.groupValues[1].ifEmpty { "mattina" } }
 
-    /** The text with the time replaced (null removes it). */
-    fun withTime(t: String?): String = append(without(listOf(timeRange)), t?.let { "at $it" })
+    /** The text with the date word replaced (null removes it), for the Date menu; a part of the day goes with the new day. */
+    fun withDate(word: String?): String =
+        append(without(listOf(dateRange, partMatch?.range)), word?.let { listOfNotNull(it, partWord).joinToString(" ") })
+
+    /** The text with the time replaced (null removes it); a part of the day, which gave a time, goes too. */
+    fun withTime(t: String?): String = append(without(listOf(timeRange, partMatch?.range)), t?.let { "at $it" })
 
     /** The text with the date and time both removed. */
-    fun withoutDate(): String = without(listOf(dateRange, timeRange))
+    fun withoutDate(): String = without(listOf(dateRange, timeRange, partMatch?.range))
 
     /** The text with the priority replaced (null removes it), for the Priority menu. */
     fun withPrio(p: Int?): String = append(without(listOf(prioMatch?.range)), p?.takeIf { it in 1..3 }?.let(::prioMarks))
@@ -156,7 +191,10 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
     /** The text with every recognised token removed, used as the saved task's title. */
     private val cleanTitle: String =
         without(
-            listOf(repeatMatch?.range, deadlineMatch?.range, dateRange, timeRange, prioMatch?.range, whoMatch?.range, locMatch?.range, projectMatch?.range) +
+            listOf(
+                repeatMatch?.range, deadlineMatch?.range, dateRange, partMatch?.range, timeRange, prioMatch?.range, whoMatch?.range,
+                locMatch?.range, projectMatch?.range,
+            ) +
                 tagMatches.map { it.range } + reminderMatches.map { it.range },
         )
             .trimEnd(',', '.', ';').cap()
@@ -192,6 +230,8 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
         const val WB = "(?<![\\p{L}\\p{N}])"
         const val WE = "(?![\\p{L}\\p{N}])"
         const val IT_PART = "mattina|pomeriggio|sera|notte"
+        /** The parts of the day with a time in [DayParts], after a day: "tomorrow morning", "domani sera". */
+        const val PARTS = "morning|afternoon|evening|mattina|pomeriggio|sera"
 
         /**
          * A deadline's time: "5pm", "at 17:30", or in Italian "alle 17", "le 17.30", "ore 5 di pomeriggio" (an hour
@@ -205,6 +245,32 @@ class TaskParse(private val src: String, places: List<String> = emptyList(), now
         const val PROJECT_RE = "(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)(?![\\p{L}\\p{N}_-]*;)"
     }
 }
+
+/** "morning", "mattina", "stamattina" → Morning; "afternoon", "pomeriggio" → Afternoon; "evening", "sera", "tonight", "stasera" → Evening. */
+fun dayPartOf(word: String?): DayPart? = when (word?.lowercase()) {
+    "morning", "mattina", "stamattina", "stamani" -> DayPart.Morning
+    "afternoon", "pomeriggio" -> DayPart.Afternoon
+    "evening", "sera", "tonight", "stasera" -> DayPart.Evening
+    else -> null
+}
+
+/** The part as [italianTime] knows it. */
+private fun italianPart(part: DayPart): String = when (part) {
+    DayPart.Morning -> "mattina"
+    DayPart.Afternoon -> "pomeriggio"
+    DayPart.Evening -> "sera"
+}
+
+/** "8:30" in the afternoon or evening is 20:30; "8pm", "20:30" and a morning's times stay as written. */
+private fun inPart(raw: String, part: DayPart?): String {
+    if (part == null || part == DayPart.Morning) return raw
+    val m = Regex("(\\d{1,2}):(\\d{2})").matchEntire(raw) ?: return raw
+    val h = m.groupValues[1].toInt()
+    return if (h in 1..11) "${h + 12}:${m.groupValues[2]}" else raw
+}
+
+/** "21:00", as [formatTime] reads it. */
+private fun hhmm(t: LocalTime): String = "%d:%02d".format(t.hour, t.minute)
 
 /** 1 → "!!!", 2 → "!!", 3 → "!", 4 (none) → "". */
 fun prioMarks(p: Int): String = if (p in 1..3) "!".repeat(4 - p) else ""

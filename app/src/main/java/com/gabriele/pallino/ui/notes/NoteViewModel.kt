@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.data.settings.SettingsRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -25,6 +26,7 @@ import com.gabriele.pallino.logic.extractTasks
 import com.gabriele.pallino.logic.notePallino
 import com.gabriele.pallino.logic.similarNotes
 import com.gabriele.pallino.ui.common.Messages
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -83,6 +85,7 @@ class NoteViewModel(
     spaces: SpaceRepository,
     projects: ProjectRepository,
     places: PlaceRepository,
+    private val settings: SettingsRepository,
     private val trash: TrashRepository,
     private val messages: Messages,
     private val appScope: CoroutineScope,
@@ -139,7 +142,10 @@ class NoteViewModel(
                 val text = if (n.isTemplate) "Template deleted" else "Note deleted"
                 if (entry == null) messages.show(text) else messages.show(text, "Undo") { if (trash.restore(entry)) messages.show("Put back") }
             }
-            NoteAction.ExtractTasks -> candidates.value = extractTasks(n, latestTasks, placeNames.value)
+            // "domani sera" in the note: the times set in Profile, as on Add
+            NoteAction.ExtractTasks -> viewModelScope.launch {
+                candidates.value = extractTasks(n, latestTasks, placeNames.value, settings.observeCapturePreferences().first().dayParts)
+            }
             NoteAction.CandidatesDismissed -> candidates.value = null
             is NoteAction.CreateTasks -> {
                 val proposed = candidates.value ?: return
@@ -179,7 +185,8 @@ class NoteViewModel(
         fun factory(container: AppContainer, id: NoteId) = viewModelFactory {
             initializer {
                 NoteViewModel(
-                    id, container.notes, container.tasks, container.spaces, container.projects, container.places, container.trash,
+                    id, container.notes, container.tasks, container.spaces, container.projects, container.places, container.settings,
+                    container.trash,
                     container.messages, container.appScope,
                 )
             }

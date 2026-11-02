@@ -61,7 +61,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     override fun observeCapturePreferences(): Flow<CapturePreferences> = data.observe {
         CapturePreferences(
             currentSpace = space, sharedNavigation = sharedSpaceNavigation, keyboardBar = showKeyboardBar,
-            addTiles = showAddTiles,
+            addTiles = showAddTiles, dayParts = dayParts,
             speechLanguage = speechLanguage, firstName = firstName,
             initials = initials, navigation = navigation,
         )
@@ -75,7 +75,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         firstName = firstName, lastName = lastName, theme = theme, lowColour = lowColour,
         swipeRight = swipeRight, swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
-        addTiles = showAddTiles, sharedNavigation = sharedSpaceNavigation,
+        addTiles = showAddTiles, dayParts = dayParts, sharedNavigation = sharedSpaceNavigation,
         autoBackup = autoBackup, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
         legacyName = legacyName,
     )
@@ -104,6 +104,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.speechLanguage != before.speechLanguage) speechLanguage = after.speechLanguage
         if (after.keyboardBar != before.keyboardBar) showKeyboardBar = after.keyboardBar
         if (after.addTiles != before.addTiles) showAddTiles = after.addTiles
+        if (after.dayParts != before.dayParts) dayParts = after.dayParts
         if (after.sharedNavigation != before.sharedNavigation) sharedSpaceNavigation = after.sharedNavigation
         if (after.autoBackup != before.autoBackup) autoBackup = after.autoBackup
         if (after.spaceOpening != before.spaceOpening) spaceOpening = after.spaceOpening

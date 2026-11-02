@@ -102,7 +102,7 @@ class CaptureViewModel(
                 is CaptureAction.NoteWritten -> notes.add(action.note)
                 is CaptureAction.TasksHeard -> s.space?.let { space ->
                     action.texts.forEach { text ->
-                        val parse = TaskParse(text, s.placeNames)
+                        val parse = TaskParse(text, s.placeNames, dayParts = s.preferences.dayParts)
                         tasks.add(withProject(parse.toTask(space.id), parse.projectToken))
                     }
                 }

@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.profile
 
+import com.gabriele.pallino.data.settings.DayParts
+import com.gabriele.pallino.data.settings.DayPart
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import android.content.Intent
@@ -363,6 +365,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(8.dp))
             Section("Add")
             ActionRow(AppIcons.Sliders, "Quick toggles", quickTogglesSummary(settings.addTiles, settings.keyboardBar)) { showQuickToggles = true }
+            DayPartsCard(settings.dayParts) { change { s -> s.copy(dayParts = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Pallino Cloud")
@@ -678,10 +681,8 @@ private fun <T> OptionsCard(title: String, sub: String, options: List<Pair<T, St
 }
 
 /** A summary: a switch, and when it's on, its time, picked on the clock ([default] when switched on). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SummaryCard(title: String, sub: String, at: LocalTime?, default: LocalTime, onChange: (LocalTime?) -> Unit) {
-    val context = LocalContext.current
     var picking by remember { mutableStateOf(false) }
     Column(
         Modifier
@@ -725,19 +726,68 @@ private fun SummaryCard(title: String, sub: String, at: LocalTime?, default: Loc
         }
     }
     if (picking && at != null) {
-        val state = rememberTimePickerState(initialHour = at.hour, initialMinute = at.minute, is24Hour = DateFormat.is24HourFormat(context))
-        AlertDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    onChange(LocalTime.of(state.hour, state.minute))
-                    picking = false
-                }) { Text("Set") }
-            },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
-            text = { TimePicker(state = state) },
-        )
+        TimeDialog(at, onSet = { onChange(it); picking = false }, onDismiss = { picking = false })
     }
+}
+
+/** The times "tomorrow morning", "this afternoon", "domani sera" give a task with no time written, each changed on the clock. */
+@Composable
+internal fun DayPartsCard(parts: DayParts, onChange: (DayParts) -> Unit) {
+    var picking by remember { mutableStateOf<DayPart?>(null) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Ink.Chip)
+            .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column {
+            Text("Morning, afternoon, evening", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Text("The time of a task for “tomorrow morning” or “domani sera”, when you don't write one.", color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DayPart.entries.forEach { part ->
+                val name = dayPartName(part)
+                val at = timeLabel(parts.at(part))
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Ink.Surface)
+                        .clickable(role = Role.Button) { picking = part }
+                        .semantics { contentDescription = "$name at $at. Change the time" }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text(name, color = Ink.Muted, fontSize = 13.sp, maxLines = 1)
+                    Text(at, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+    picking?.let { part ->
+        TimeDialog(parts.at(part), onSet = { onChange(parts.with(part, it)); picking = null }, onDismiss = { picking = null })
+    }
+}
+
+private fun dayPartName(part: DayPart) = when (part) {
+    DayPart.Morning -> "Morning"
+    DayPart.Afternoon -> "Afternoon"
+    DayPart.Evening -> "Evening"
+}
+
+/** A time picked on the clock, 24-hour if the phone is. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeDialog(at: LocalTime, onSet: (LocalTime) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val state = rememberTimePickerState(initialHour = at.hour, initialMinute = at.minute, is24Hour = DateFormat.is24HourFormat(context))
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = { onSet(LocalTime.of(state.hour, state.minute)) }) { Text("Set") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        text = { TimePicker(state = state) },
+    )
 }
 
 /** "8:30", "20:05". */

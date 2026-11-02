@@ -9,7 +9,8 @@ menu vanno provati sul dispositivo.
 
 ## Cosa c'è già
 
-- **Add**: linguaggio naturale (`tomorrow 5pm`, `by fri`, `!!!`, `#tag`, `&progetto`, `@nome`, `at luogo`),
+- **Add**: linguaggio naturale (`tomorrow 5pm`, `by fri`, `!!!`, `#tag`, `&progetto`, `@nome`, `at luogo`, `domani sera`
+  con le ore delle parti del giorno scelte nel Profilo),
   suggerimenti inline per progetti (`&`) e luoghi noti (`at `), solo due tile (Preview e Project,
   disattivabili), spazi con swipe o pallini (con vibrazione). Sotto il testo nessuna spiegazione fissa: solo i chip di
   ciò che è stato capito e, se serve, il suggerimento "Looks like a note / task".

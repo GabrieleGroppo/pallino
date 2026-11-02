@@ -20,6 +20,7 @@ import com.gabriele.pallino.logic.Proposed
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
+import com.gabriele.pallino.data.settings.DayParts
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -78,6 +79,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     private var reminderLeadState: Int? = 0
     private var summaryAtState: LocalTime? = null
     private var eveningAtState: LocalTime? = null
+    private var dayPartsState = DayParts()
     private var swipeRightState = SwipeAction.Complete
     private var autoBackupState = true
     private var speechLanguageState = ""
@@ -259,6 +261,14 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         set(v) {
             eveningAtState = v
             persistence?.setSetting("evening", v?.toString() ?: "off")
+        }
+
+    /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task written with no time. */
+    var dayParts: DayParts
+        get() = dayPartsState
+        set(v) {
+            dayPartsState = v
+            persistence?.setSetting("dayParts", v.encode())
         }
 
     /** A backup a day on the phone, the last 7 ([AutoBackup]): on by default. */
@@ -455,6 +465,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+        dayPartsState = DayParts.read(get("dayParts"))
         swipeRightState = SwipeAction.entries.firstOrNull { it.name == get("swipeRight") } ?: SwipeAction.Complete
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
         autoBackupState = get("autoBackup") != "false"
@@ -522,6 +533,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")
         put("evening", eveningAtState?.toString() ?: "off")
+        put("dayParts", dayPartsState.encode())
         put("swipeRight", swipeRightState.name)
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())

@@ -21,6 +21,14 @@ tiene nell'account il profilo (nome e cognome). Cosa manca per la beta è in [do
   `alle 17`, `alle ore 18.30`, `alle 5 di pomeriggio` (un'ora da 1 a 6 da sola è di pomeriggio: `alle 5` sono le 17),
   `entro venerdì` / `scadenza venerdì`, i luoghi noti con `a`, `al`, `alla`, `all'`, `in`, `presso`; e i promemoria:
   `;domani mattina`, `;stasera`, `;venerdì alle 18`. L'interfaccia resta in inglese.
+- **Parti del giorno**: `domani mattina` / `tomorrow morning`, `venerdì pomeriggio` / `friday afternoon`,
+  `domani sera` / `tomorrow evening` danno alla task l'ora della parte del giorno: 10:00, 16:00 e 21:00 di default,
+  da cambiare nel Profilo → *Add* → **Morning, afternoon, evening**. Valgono anche per oggi (`stamattina`, `oggi
+  pomeriggio`, `questo pomeriggio`, `stasera`, `this morning`, `this afternoon`, `this evening`, `tonight`), dopo una
+  ripetizione (`ogni lunedì sera`) e per la scadenza (`entro domani sera`, `by friday evening`). Un'ora scritta vince e
+  la parte del giorno dice di che metà è: `domani sera alle 8` sono le 20, `domani mattina alle 5` le 5,
+  `tomorrow evening 8:30` le 20:30. Da sola (`leggere la sera`) è una parola del titolo. I promemoria (`;domani
+  mattina`) hanno le loro ore.
 - **Scadenza**: dice entro quando fare la task, non quando farla: la task non ne prende né il giorno né l'ora, e non
   avvisa. Con solo la scadenza la task resta senza data, nella Inbox (le scadenze più vicine in cima); `domani alle 9
   entro venerdì alle 12` è da fare domani alle 9, entro venerdì alle 12. Può avere un'**ora**: quella subito dopo è sua,

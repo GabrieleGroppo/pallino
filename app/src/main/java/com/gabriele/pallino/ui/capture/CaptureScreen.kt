@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.capture
 
+import com.gabriele.pallino.data.settings.DayParts
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import android.Manifest
@@ -249,10 +250,13 @@ fun CaptureScreen(
     val haptic = LocalHapticFeedback.current
 
     val placeNames = ui.placeNames
+    val dayParts = ui.preferences.dayParts
     val context = LocalContext.current
     // several tasks heard at once: picked on a sheet before they're added
     var heardTasks by remember { mutableStateOf<List<String>?>(null) }
-    val parse = remember(isNote, text, title, noteText, placeNames) { TaskParse(if (isNote) "$title $noteText" else text, placeNames) }
+    val parse = remember(isNote, text, title, noteText, placeNames, dayParts) {
+        TaskParse(if (isNote) "$title $noteText" else text, placeNames, dayParts = dayParts)
+    }
     val projectsHere = ui.projects
     // notes can also take a project from the tile; tasks keep it in the text (&project)
     val chosenProject = if (isNote) projectsHere.firstOrNull { it.id == state.projectId } else null
@@ -1034,6 +1038,7 @@ fun CaptureScreen(
             tasks = tasks,
             cur = cur,
             places = placeNames,
+            dayParts = dayParts,
             onDismiss = { heardTasks = null },
             onKeepOne = {
                 heardTasks = null
@@ -1275,6 +1280,7 @@ private fun HeardTasksSheet(
     tasks: List<String>,
     cur: Space,
     places: List<String>,
+    dayParts: DayParts,
     onDismiss: () -> Unit,
     onKeepOne: () -> Unit,
     onAdd: (List<String>) -> Unit,
@@ -1307,7 +1313,7 @@ private fun HeardTasksSheet(
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 tasks.forEachIndexed { i, said ->
                     val on = i !in skipped
-                    val t = remember(said, places) { TaskParse(said, places) }
+                    val t = remember(said, places, dayParts) { TaskParse(said, places, dayParts = dayParts) }
                     Row(
                         Modifier
                             .fillMaxWidth()

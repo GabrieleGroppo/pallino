@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.settings.DayParts
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gabriele.pallino.data.Note
@@ -45,7 +46,7 @@ data class Proposed(val task: Task, val parent: Int? = null)
  * its subtask, when that one is proposed too. Runs on the phone with the task language; the remote AI can do a
  * smarter job later behind the same button.
  */
-fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList()): List<Proposed> {
+fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList(), dayParts: DayParts = DayParts()): List<Proposed> {
     if (note.isTemplate) return emptyList()
     val known = existing.filter { it.noteId == note.id }.map { it.title.lowercase() }.toMutableSet()
     val out = mutableListOf<Proposed>()
@@ -63,11 +64,11 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
                 val content = bulletRe.matchEntire(line)?.groupValues?.get(1)
                     ?: numberedRe.matchEntire(line)?.groupValues?.get(2)
                     ?: line
-                val p = TaskParse(content, places)
+                val p = TaskParse(content, places, dayParts = dayParts)
                 if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineSet) content else null
             }
         }
-        val task = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places).toTask(note.space).copy(noteId = note.id) }
+        val task = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places, dayParts = dayParts).toTask(note.space).copy(noteId = note.id) }
         if (task == null || !known.add(task.title.lowercase())) {
             if (!sub) parent = null
             return@forEach
