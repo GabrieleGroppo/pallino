@@ -56,6 +56,24 @@ class ExtractNoteTasksTest {
         assertEquals(0, result.proposals[1].parent)
     }
 
+    @Test fun whatTheAiFindsUnderATaskTheNoteAlreadyHasGoesUnderIt() = runTest {
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val gift = Task(TaskId.new(), note.space, "Comprare il regalo", noteId = note.id)
+        val done = Task(TaskId.new(), note.space, "Pagare", noteId = note.id, done = true)
+        val existing = FakeTaskRepository(listOf(gift, done, Task(TaskId.new(), note.space, "Incartarlo", noteId = note.id, parentId = gift.id)))
+        val ai = Provider(AiExtraction.Success(listOf(
+            AiTask("comprare il regalo ", evidence = "Call Luca tomorrow"), AiTask("Incartarlo", parent = 0, evidence = "Call Luca tomorrow"),
+            AiTask("Scrivere il biglietto", parent = 0, evidence = "Ask about the report"),
+            AiTask("Pagare", evidence = "Call Luca tomorrow"), AiTask("Chiedere lo scontrino", parent = 3, evidence = "Ask about the report"),
+        )))
+        val result = ExtractNoteTasks(settings, existing, ai, clock)(note, emptyList()) as NoteExtraction.Ready
+        assertEquals(listOf("Scrivere il biglietto", "Chiedere lo scontrino"), result.proposals.map { it.task.title })
+        assertEquals(gift, result.proposals[0].under)
+        assertNull(result.proposals[0].parent)
+        // a done task gets nothing new under it: what was under it is a task of its own
+        assertFalse(result.proposals[1].isSubtask)
+    }
+
     @Test fun checksUnambiguousRelativeDatesAgainstTheSameClockGivenToAi() = runTest {
         val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
         val ai = Provider(AiExtraction.Success(listOf(

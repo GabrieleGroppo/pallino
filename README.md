@@ -118,6 +118,8 @@ persona, tag, luogo); spazio e progetto restano quelli della nota e nulla viene 
 scheda della proposta *Make it a subtask* / *Subtask of …* la mette sotto una task precedente o la riporta in
 cima (i suoi sottotask, se ne aveva, diventano task). Un figlio senza il genitore selezionato diventa una task autonoma.
 Le proposte con lo stesso titolo (ignorando maiuscole e spazi esterni) e i task già collegati vengono esclusi.
+Estraendo di nuovo, ciò che sta sotto una task già creata dalla nota (aperta e non a sua volta sottotask) viene
+proposto come suo sottotask (*Subtask of …*, da cui si può riportarlo in cima) invece che come task a sé.
 Se la nota cambia, occorre estrarre di nuovo prima del salvataggio; la nota originale resta intatta.
 
 L'AI locale accetta fino a **6000 byte UTF-8**, titolo incluso, senza troncamento silenzioso, e propone al massimo

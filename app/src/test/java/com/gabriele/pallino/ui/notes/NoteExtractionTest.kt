@@ -49,6 +49,19 @@ class NoteExtractionTest {
         assertEquals(note, notes.notes.value.single())
     }
 
+    @Test fun aProposalUnderAnExistingTaskCanLeaveItButNotPickAnother() = runTest {
+        val call = Task(TaskId.new(), note.space, "Call Luca", noteId = note.id)
+        val notes = FakeNoteRepository(listOf(note)); val tasks = FakeTaskRepository(listOf(call))
+        val model = model(notes, tasks, FakeSettingsRepository())
+        model.onAction(NoteAction.ExtractTasks); runCurrent()
+        val ask = model.uiState.value.candidates!!.single()
+        assertEquals(call, ask.under)
+        model.onAction(NoteAction.ProposalEdited(0, ask.copy(under = call.copy(id = TaskId.new())))); runCurrent()
+        assertEquals(call, model.uiState.value.candidates!!.single().under)
+        model.onAction(NoteAction.ProposalEdited(0, ask.copy(under = null))); runCurrent()
+        assertFalse(model.uiState.value.candidates!!.single().isSubtask)
+    }
+
     @Test fun changedNoteDisablesSavingAndRequiresReextraction() = runTest {
         val notes = FakeNoteRepository(listOf(note)); val tasks = FakeTaskRepository()
         val model = model(notes, tasks, FakeSettingsRepository())

@@ -81,6 +81,16 @@ class ExtractionSheetTest {
         assertEquals(NoteAction.ProposalEdited(1, second), actions.last())
     }
 
+    @Test fun aProposalUnderATaskTheNoteAlreadyHasSaysWhichAndCanLeaveIt() {
+        val gift = Task(TaskId.new(), PERSONAL, "Buy the present")
+        val card = Proposed(Task(TaskId.new(), PERSONAL, "Write the card"), evidence = "write the card", under = gift)
+        val actions = mutableListOf<NoteAction>()
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(card)), space, actions::add) } }
+        rule.onNodeWithText("Subtask of Buy the present").performClick()
+        rule.onNodeWithText("Top-level task").performClick()
+        assertEquals(NoteAction.ProposalEdited(0, card.copy(under = null)), actions.single())
+    }
+
     @Test fun emptyResultAndInvalidResponseRemainRecoverable() {
         val state = androidx.compose.runtime.mutableStateOf(NoteUiState(candidates = emptyList()))
         val actions = mutableListOf<NoteAction>()

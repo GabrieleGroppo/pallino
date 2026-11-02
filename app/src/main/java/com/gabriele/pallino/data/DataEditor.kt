@@ -1344,13 +1344,14 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
      */
     /**
      * Creates the tasks "Extract tasks" proposed ([proposed]) that were [picked] (their indices), in the note's
-     * project: one under another becomes its subtask when that one is created too, otherwise a task of its own.
+     * project: one under another becomes its subtask when that one is created too, otherwise a task of its own. One
+     * under a task of the note that already exists goes under it, while it's still a top-level task of that note.
      */
     fun addProposed(proposed: List<Proposed>, picked: List<Int>, projectId: ProjectId?, source: Note? = null): List<Task> {
         // Checked inside the same transaction as the writes, including concurrent editor changes.
         if (source != null && notes.firstOrNull { it.id == source.id } != source) return emptyList()
         if (proposed.any { it.task.title.isBlank() } || proposed.withIndex().any { (i, p) ->
-            p.parent != null && (p.parent !in 0 until i || proposed[p.parent].parent != null)
+            p.parent != null && (p.under != null || p.parent !in 0 until i || proposed[p.parent].isSubtask)
         }) return emptyList()
         val known = tasks.filter { it.noteId != null }.groupBy { it.noteId }
             .mapValues { (_, list) -> list.map { it.title.trim().lowercase(java.util.Locale.ROOT) }.toMutableSet() }.toMutableMap()
@@ -1361,7 +1362,8 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             val key = p.task.title.trim().lowercase(java.util.Locale.ROOT)
             if (p.task.noteId != null && !known.getOrPut(p.task.noteId) { mutableSetOf() }.add(key)) return@forEach
             val t = p.task.copy(title = p.task.title.trim(), projectId = projectId)
-            made[i] = p.parent?.let(made::get)?.let { addSubtask(it.id, t) } ?: addTask(t)
+            val under = p.under?.let { task(it.id) }?.takeIf { it.parentId == null && it.noteId == p.task.noteId }
+            made[i] = (p.parent?.let(made::get) ?: under)?.let { addSubtask(it.id, t) } ?: addTask(t)
         }
         return made.values.toList()
     }

@@ -8,6 +8,7 @@ import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.logic.notes.openTopLevel
 
 /**
  * The Markdown subset notes understand: # heading, - list, 1. list, - [ ] to-do, > quote,
@@ -47,10 +48,13 @@ typealias Proposed = com.gabriele.pallino.data.tasks.Proposed
  */
 fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList(), dayParts: DayParts = DayParts(), now: java.time.LocalDateTime = java.time.LocalDateTime.now()): List<Proposed> {
     if (note.isTemplate) return emptyList()
-    val known = existing.filter { it.noteId == note.id }.map { it.title.lowercase() }.toMutableSet()
+    val linked = existing.filter { it.noteId == note.id }
+    val known = linked.map { it.title.lowercase() }.toMutableSet()
+    val open = openTopLevel(linked) { it.lowercase() }
     val out = mutableListOf<Proposed>()
-    // the last top item proposed, for the items under it
+    // the last top item proposed, for the items under it; or the note's task it already is
     var parent: Int? = null
+    var under: Task? = null
     note.body.split('\n').forEach { line ->
         if (line.isBlank()) return@forEach
         val todo = todoRe.matchEntire(line)
@@ -69,11 +73,11 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
         }
         val task = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places, now = now, dayParts = dayParts).toTask(note.space).copy(noteId = note.id) }
         if (task == null || !known.add(task.title.lowercase())) {
-            if (!sub) parent = null
+            if (!sub) { parent = null; under = task?.let { open[it.title.lowercase()] } }
             return@forEach
         }
-        out += Proposed(task, if (sub) parent else null)
-        if (!sub) parent = out.lastIndex
+        out += Proposed(task, if (sub) parent else null, under = if (sub) under else null)
+        if (!sub) { parent = out.lastIndex; under = null }
     }
     return out
 }

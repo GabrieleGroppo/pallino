@@ -55,11 +55,18 @@ class ExtractNoteTasks(
         val today = now.toLocalDate()
         return when (val result = ai?.extractTasks(engine, request) ?: AiExtraction.Unavailable) {
             is AiExtraction.Success -> {
-                val known = existing.filter { it.noteId == note.id }.map { it.title.trim().lowercase(Locale.ROOT) }.toMutableSet()
+                fun key(title: String) = title.trim().lowercase(Locale.ROOT)
+                val linked = existing.filter { it.noteId == note.id }
+                val known = linked.map { key(it.title) }.toMutableSet()
+                val open = openTopLevel(linked, ::key)
                 val proposals = mutableListOf<Proposed>()
                 val remap = mutableMapOf<Int, Int>()
+                // a task proposed again, by the index of the proposal: what goes under it goes under the existing one
+                val again = mutableMapOf<Int, Task>()
                 result.tasks.forEachIndexed { index, candidate ->
-                    if (known.add(candidate.title.trim().lowercase(Locale.ROOT))) {
+                    if (!known.add(key(candidate.title))) {
+                        if (candidate.parent == null) open[key(candidate.title)]?.let { again[index] = it }
+                    } else {
                         remap[index] = proposals.size
                         // A single explicit date in the exact source quote can be checked deterministically.
                         // This corrects small models confusing today/tomorrow without changing which actions AI found.
@@ -83,7 +90,7 @@ class ExtractNoteTasks(
                             location = candidate.location.orEmpty(), noteId = note.id, projectId = note.projectId,
                             reminders = candidate.reminders, recurrence = candidate.recurrence,
                         )
-                        proposals += Proposed(task, candidate.parent?.let(remap::get), candidate.evidence)
+                        proposals += Proposed(task, candidate.parent?.let(remap::get), candidate.evidence, candidate.parent?.let(again::get))
                     }
                 }
                 NoteExtraction.Ready(proposals.withTagsOf(note))
@@ -91,6 +98,11 @@ class ExtractNoteTasks(
             else -> NoteExtraction.Problem(result)
         }
     }
+}
+
+/** The note's open top-level tasks by their title's [key], the first of each: those a proposal can go under. */
+internal fun openTopLevel(linked: List<Task>, key: (String) -> String): Map<String, Task> = buildMap {
+    linked.forEach { if (it.parentId == null && !it.done) putIfAbsent(key(it.title), it) }
 }
 
 /** A note's tasks carry its tags, after their own (three at most, as always). */

@@ -169,10 +169,12 @@ class NoteViewModel(
                 val old = proposals.getOrNull(action.index) ?: return
                 val edit = action.proposal
                 if (edit.task.title.isBlank() || edit.task.id != old.task.id || edit.task.noteId != id || edit.task.space != n.space) return
-                if (edit.parent != null && (edit.parent !in 0 until action.index || proposals[edit.parent].parent != null)) return
+                if (edit.parent != null && (edit.under != null || edit.parent !in 0 until action.index || proposals[edit.parent].isSubtask)) return
+                // the existing task it was found under can be kept or left, not chosen anew
+                if (edit.under != null && edit.under != old.under) return
                 // Making a parent into a subtask promotes its former children to top-level tasks.
                 review.value = current.copy(proposals = proposals.mapIndexed { i, p ->
-                    when { i == action.index -> edit; edit.parent != null && p.parent == action.index -> p.copy(parent = null); else -> p }
+                    when { i == action.index -> edit; edit.isSubtask && p.parent == action.index -> p.copy(parent = null); else -> p }
                 })
             }
             NoteAction.CandidatesDismissed -> dismissExtraction()

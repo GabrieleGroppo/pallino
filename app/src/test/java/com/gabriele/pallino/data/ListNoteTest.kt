@@ -48,6 +48,24 @@ class ListNoteTest {
         s.addProposed(p, listOf(1), null)
         assertNull(s.tasks.first { it.title == "Candles" }.parentId)
     }
+    @Test
+    fun aSubItemAddedUnderAnItemThatIsAlreadyATaskBecomesItsSubtask() {
+        val s = editor()
+        val list = s.addNote(Note(NoteId(""), sid(0), "Party", "- [ ] Cake\n  - [ ] Candles\n- [ ] Music", type = NoteType.List))
+        s.addProposed(extractTasks(list, s.tasks), listOf(0, 1, 2), null)
+        val cake = s.tasks.first { it.title == "Cake" }
+        s.updateNote(list.copy(body = list.body.replace("Candles", "Candles\n  - [ ] Matches") + "\n  - [ ] Speakers"))
+        val again = extractTasks(s.note(list.id)!!, s.tasks)
+        assertEquals(listOf("Matches", "Speakers"), again.map { it.task.title })
+        assertEquals(listOf(cake.id, s.tasks.first { it.title == "Music" }.id), again.map { it.under?.id })
+        assertEquals(listOf(null, null), again.map { it.parent })
+        // "Music" became a subtask in the meantime: nothing goes under a subtask, so "Speakers" is a task of its own
+        s.setParent(s.tasks.first { it.title == "Music" }.id, cake.id)
+        s.addProposed(again, listOf(0, 1), null)
+        assertEquals(cake.id, s.tasks.first { it.title == "Matches" }.parentId)
+        assertNull(s.tasks.first { it.title == "Speakers" }.parentId)
+    }
+
     @Test fun reviewedProposalsAreAtomicWhenSourceChangesAndKeepEditsAndHierarchy() {
         val s = editor()
         val source = s.addNote(Note(NoteId.new(), s.spaces.first().id, "Test", "- [ ] Parent\n  - [ ] Child"))

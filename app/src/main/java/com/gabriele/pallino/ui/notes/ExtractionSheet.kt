@@ -58,7 +58,7 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     candidates.forEachIndexed { index, proposal ->
                         Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
-                            Row(Modifier.fillMaxWidth().padding(start = if (proposal.parent == null) 0.dp else 20.dp, end = 8.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(start = if (proposal.isSubtask) 20.dp else 0.dp, end = 8.dp)) {
                                 Checkbox(checked = index !in skipped, onCheckedChange = { skipped = if (it) skipped - index else skipped + index })
                                 Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
                                     Text(proposal.task.title)
@@ -103,28 +103,29 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
 }
 
 /**
- * Whether the proposal is a task or a subtask of an earlier top-level one; offered only when there is a choice.
- * Making a task with subtasks into a subtask turns those into tasks (the ViewModel does it).
+ * Whether the proposal is a task or a subtask of an earlier top-level one, or of the note's task it was found under;
+ * offered only when there is a choice. Making a task with subtasks into a subtask turns those into tasks (the
+ * ViewModel does it).
  */
 @Composable
 private fun ParentChoice(index: Int, candidates: List<Proposed>, onAction: (NoteAction) -> Unit) {
     val proposal = candidates[index]
-    val parents = candidates.take(index).withIndex().filter { (i, p) -> p.parent == null && i != proposal.parent }
-    if (proposal.parent == null && parents.isEmpty()) return
+    val parents = candidates.take(index).withIndex().filter { (i, p) -> !p.isSubtask && i != proposal.parent }
+    if (!proposal.isSubtask && parents.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { open = true }) {
-            Text(proposal.parent?.let { "Subtask of ${candidates[it].task.title}" } ?: "Make it a subtask")
+            Text((proposal.parent?.let { candidates[it].task } ?: proposal.under)?.let { "Subtask of ${it.title}" } ?: "Make it a subtask")
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (proposal.parent != null) DropdownMenuItem(text = { Text("Top-level task") }, onClick = {
+            if (proposal.isSubtask) DropdownMenuItem(text = { Text("Top-level task") }, onClick = {
                 open = false
-                onAction(NoteAction.ProposalEdited(index, proposal.copy(parent = null)))
+                onAction(NoteAction.ProposalEdited(index, proposal.copy(parent = null, under = null)))
             })
             parents.forEach { (i, p) ->
                 DropdownMenuItem(text = { Text(p.task.title) }, onClick = {
                     open = false
-                    onAction(NoteAction.ProposalEdited(index, proposal.copy(parent = i)))
+                    onAction(NoteAction.ProposalEdited(index, proposal.copy(parent = i, under = null)))
                 })
             }
         }

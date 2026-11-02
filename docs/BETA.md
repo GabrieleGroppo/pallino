@@ -137,6 +137,8 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   spuntare porta in fondo (con i sotto-elementi); *Clear done* e *Undo*; in Notes "1/3" solo per le liste a caselle.
 - [ ] *Extract tasks* su una lista con un sotto-elemento: nel foglio è rientrato; creato, è subtask della task sopra;
   togliendo la spunta al genitore nel foglio, diventa una task a sé.
+- [ ] Dopo averle create, aggiungere alla lista un sotto-elemento sotto quello già diventato task ed estrarre di nuovo:
+  si propone solo il nuovo, *Subtask of …* la task esistente; creato, è suo sottotask.
 - [ ] Persone (database v11): impostazioni di uno spazio → *People* → aggiungere "Anna Maria", rinominarla, toglierla e
   *Undo*; su Add `Chiamare @anna` → anteprima "Anna Maria"; `@paolo` salvata → Paolo compare tra le persone; *Assigned to*
   nell'editor mostra You e le persone dello spazio; in Tasks il badge ha le iniziali.
