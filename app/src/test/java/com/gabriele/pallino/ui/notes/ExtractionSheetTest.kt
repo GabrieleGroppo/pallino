@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.tasks.Proposed
+import com.gabriele.pallino.logic.prioLabel
 import java.time.LocalDate
 import org.junit.Assert.*
 import org.junit.Rule
@@ -26,14 +27,33 @@ class ExtractionSheetTest {
     private val space = Space("Personal", id = PERSONAL)
     private val proposal = Proposed(Task(TaskId.new(), PERSONAL, "Call Luca"), evidence = "I will call Luca")
 
-    @Test fun editsRemainProposalsUntilExplicitConfirmation() {
-        var edited: Proposed? = null
-        rule.setContent { MaterialTheme { Box(Modifier.fillMaxSize()) { ProposalEditor(0, proposal, listOf(proposal), {}, { edited = it }) } } }
+    @Test fun theEditorChangesEveryFieldOfAProposalAndSavesNothingByItself() {
+        val actions = mutableListOf<NoteAction>()
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(proposal), placeNames = listOf("Office")), space, actions::add) } }
+        rule.onNodeWithText("Edit proposal 1").performClick()
         rule.onNode(hasSetTextAction() and hasText("Call Luca")).performTextReplacement("Phone Luca")
-        rule.onNodeWithContentDescription("Planned date (YYYY-MM-DD)").performTextInput("2026-11-04")
-        rule.onNodeWithText("Save proposal").performClick()
-        assertEquals("Phone Luca", edited!!.task.title)
-        assertEquals("2026-11-04", edited!!.task.day.toString())
+        rule.onNodeWithText(prioLabel(1)).performScrollTo().performClick()
+        rule.onNodeWithText("Office").performScrollTo().performClick()
+        assertTrue(actions.isEmpty())
+        rule.onNodeWithText("Save").performClick()
+        val edited = (actions.single() as NoteAction.ProposalEdited)
+        assertEquals(0, edited.index)
+        assertEquals("Phone Luca", edited.proposal.task.title)
+        assertEquals(1, edited.proposal.task.prio)
+        assertEquals("Office", edited.proposal.task.location)
+        // the space, the note and the id stay: the ViewModel takes the edit
+        assertEquals(proposal.task.copy(title = "Phone Luca", prio = 1, location = "Office"), edited.proposal.task)
+        assertEquals(proposal.evidence, edited.proposal.evidence)
+    }
+
+    @Test fun cancellingTheEditorLeavesTheProposal() {
+        val actions = mutableListOf<NoteAction>()
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(proposal)), space, actions::add) } }
+        rule.onNodeWithText("Edit proposal 1").performClick()
+        rule.onNode(hasSetTextAction() and hasText("Call Luca")).performTextReplacement("Phone Luca")
+        rule.onNodeWithContentDescription("Cancel").performClick()
+        rule.onNodeWithText("Phone Luca").assertDoesNotExist()
+        assertTrue(actions.isEmpty())
     }
 
     @Test fun sheetShowsEvidenceAndConfirmsOnlySelectedProposals() {
@@ -45,17 +65,20 @@ class ExtractionSheetTest {
         assertEquals(NoteAction.CreateTasks(listOf(0)), actions.single())
     }
 
-    @Test fun invalidDatesCannotBeSavedAndSubtaskCanBecomeTopLevel() {
-        val child = proposal.copy(parent = 0)
-        var edited: Proposed? = null
-        rule.setContent { MaterialTheme { ProposalEditor(1, child, listOf(proposal, child), {}, { edited = it }) } }
-        rule.onNodeWithContentDescription("Planned date (YYYY-MM-DD)").performTextInput("2026-02-30")
-        rule.onNodeWithText("Save proposal").assertIsNotEnabled()
-        rule.onNodeWithContentDescription("Planned date (YYYY-MM-DD)").performTextClearance()
+    @Test fun aProposalBecomesASubtaskOrATaskFromItsCard() {
+        val second = Proposed(Task(TaskId.new(), PERSONAL, "Ask about the report"), evidence = "Ask about the report")
+        val state = androidx.compose.runtime.mutableStateOf(NoteUiState(candidates = listOf(proposal, second)))
+        val actions = mutableListOf<NoteAction>()
+        rule.setContent { MaterialTheme { ExtractSheet(state.value, space, actions::add) } }
+        // the first has nothing before it to go under
+        rule.onAllNodesWithText("Make it a subtask").assertCountEquals(1)
+        rule.onNodeWithText("Make it a subtask").performClick()
+        rule.onAllNodesWithText("Call Luca").assertCountEquals(2).onLast().performClick()
+        assertEquals(NoteAction.ProposalEdited(1, second.copy(parent = 0)), actions.last())
+        rule.runOnIdle { state.value = NoteUiState(candidates = listOf(proposal, second.copy(parent = 0))) }
         rule.onNodeWithText("Subtask of Call Luca").performClick()
         rule.onNodeWithText("Top-level task").performClick()
-        rule.onNodeWithText("Save proposal").performClick()
-        assertNull(edited!!.parent)
+        assertEquals(NoteAction.ProposalEdited(1, second), actions.last())
     }
 
     @Test fun emptyResultAndInvalidResponseRemainRecoverable() {

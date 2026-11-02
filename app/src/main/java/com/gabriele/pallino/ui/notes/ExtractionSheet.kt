@@ -1,16 +1,12 @@
 package com.gabriele.pallino.ui.notes
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.border
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gabriele.pallino.data.Space
@@ -18,8 +14,8 @@ import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.tasks.Proposed
 import com.gabriele.pallino.logic.TaskParse
+import com.gabriele.pallino.ui.TaskEditor
 import com.gabriele.pallino.ui.theme.main
-import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,11 +62,11 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
                                 Checkbox(checked = index !in skipped, onCheckedChange = { skipped = if (it) skipped - index else skipped + index })
                                 Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
                                     Text(proposal.task.title)
-                                    proposal.parent?.let { Text("Subtask of ${candidates[it].task.title}", style = MaterialTheme.typography.labelSmall) }
                                     val details = proposalDetails(proposal.task)
                                     if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                                     proposal.task.desc.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                                     proposal.evidence?.let { Text("“$it”", style = MaterialTheme.typography.bodySmall) }
+                                    ParentChoice(index, candidates, onAction)
                                     TextButton(onClick = { editing = index }) { Text("Edit proposal ${index + 1}") }
                                 }
                             }
@@ -89,73 +85,49 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
             }
         }
     }
+    // every field of the task, in the editor the task's own page uses; space and project are the note's
     editing?.let { index ->
         candidates.getOrNull(index)?.let { proposal ->
-            EditProposal(index, proposal, candidates, onDismiss = { editing = null }) {
-                onAction(NoteAction.ProposalEdited(index, it)); editing = null
+            Dialog(
+                onDismissRequest = { editing = null },
+                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+            ) {
+                TaskEditor(
+                    proposal.task, projects = emptyList(), places = state.placeNames, spaces = listOf(space),
+                    onSave = { onAction(NoteAction.ProposalEdited(index, proposal.copy(task = it))); editing = null },
+                    onCancel = { editing = null },
+                )
             }
         }
     }
 }
 
+/**
+ * Whether the proposal is a task or a subtask of an earlier top-level one; offered only when there is a choice.
+ * Making a task with subtasks into a subtask turns those into tasks (the ViewModel does it).
+ */
 @Composable
-internal fun EditProposal(index: Int, proposal: Proposed, candidates: List<Proposed>, onDismiss: () -> Unit, onSave: (Proposed) -> Unit) {
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            ProposalEditor(index, proposal, candidates, onDismiss, onSave)
+private fun ParentChoice(index: Int, candidates: List<Proposed>, onAction: (NoteAction) -> Unit) {
+    val proposal = candidates[index]
+    val parents = candidates.take(index).withIndex().filter { (i, p) -> p.parent == null && i != proposal.parent }
+    if (proposal.parent == null && parents.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) {
+            Text(proposal.parent?.let { "Subtask of ${candidates[it].task.title}" } ?: "Make it a subtask")
         }
-    }
-}
-
-@Composable
-internal fun ProposalEditor(index: Int, proposal: Proposed, candidates: List<Proposed>, onDismiss: () -> Unit, onSave: (Proposed) -> Unit) {
-    var title by remember(proposal) { mutableStateOf(proposal.task.title) }
-    var day by remember(proposal) { mutableStateOf(proposal.task.day?.toString().orEmpty()) }
-    var deadline by remember(proposal) { mutableStateOf(proposal.task.deadline?.toString().orEmpty()) }
-    var parent by remember(proposal) { mutableStateOf(proposal.parent) }
-    var choosingParent by remember { mutableStateOf(false) }
-    fun date(value: String) = value.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    val valid = title.isNotBlank() && title.length <= 300 && (day.isBlank() || date(day) != null) && (deadline.isBlank() || date(deadline) != null)
-    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Edit proposed task", style = MaterialTheme.typography.titleLarge)
-        Column(Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProposalField("Title", title, { title = it })
-            ProposalField("Planned date (YYYY-MM-DD)", day, { day = it }, day.isNotBlank() && date(day) == null)
-            ProposalField("Deadline (YYYY-MM-DD)", deadline, { deadline = it }, deadline.isNotBlank() && date(deadline) == null)
-            Box {
-                TextButton(onClick = { choosingParent = true }) {
-                    Text(parent?.let { "Subtask of ${candidates[it].task.title}" } ?: "Top-level task")
-                }
-                DropdownMenu(expanded = choosingParent, onDismissRequest = { choosingParent = false }) {
-                    DropdownMenuItem(text = { Text("Top-level task") }, onClick = { parent = null; choosingParent = false })
-                    candidates.take(index).forEachIndexed { i, p ->
-                        if (p.parent == null) DropdownMenuItem(text = { Text(p.task.title) }, onClick = { parent = i; choosingParent = false })
-                    }
-                }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (proposal.parent != null) DropdownMenuItem(text = { Text("Top-level task") }, onClick = {
+                open = false
+                onAction(NoteAction.ProposalEdited(index, proposal.copy(parent = null)))
+            })
+            parents.forEach { (i, p) ->
+                DropdownMenuItem(text = { Text(p.task.title) }, onClick = {
+                    open = false
+                    onAction(NoteAction.ProposalEdited(index, proposal.copy(parent = i)))
+                })
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-            TextButton(enabled = valid, onClick = {
-                onSave(proposal.copy(task = proposal.task.copy(title = title.trim(), day = date(day), deadline = date(deadline)), parent = parent))
-            }) { Text("Save proposal") }
-        }
-    }
-}
-
-@Composable
-private fun ProposalField(label: String, value: String, onChange: (String) -> Unit, invalid: Boolean = false) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
-        BasicTextField(
-            value, onChange, singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }
-                .border(1.dp, if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
-                .padding(12.dp),
-        )
-        if (invalid) Text("Use YYYY-MM-DD or leave empty", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
 

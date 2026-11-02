@@ -61,6 +61,8 @@ data class NoteUiState(
     val extractingInCloud: Boolean = false,
     val extractionProblem: AiExtraction? = null,
     val extractionStale: Boolean = false,
+    /** The known places, for the location of a proposed task. */
+    val placeNames: List<String> = emptyList(),
     /** The note as a .pallino file (with its project and the titles of its tasks). */
     val pallino: String = "",
 )
@@ -115,15 +117,15 @@ class NoteViewModel(
     }
 
     val uiState: StateFlow<NoteUiState> = combine(
-        notes.observeNotes(), tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), review,
-    ) { all, taskItems, spaceList, projectList, proposed ->
+        notes.observeNotes(), tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), combine(review, placeNames, ::Pair),
+    ) { all, taskItems, spaceList, projectList, (proposed, knownPlaces) ->
         val note = all.firstOrNull { it.id == id }
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
             projects = projectList.filter { it.space == note.space }, linkedTasks = taskItems.count { it.noteId == id },
             similar = similarNotes(note, all), templates = all.filter { it.id != id }, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
-            extractionStale = proposed.source != null && proposed.source != note,
+            extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces,
             pallino = notePallino(note, taskItems, projectList.firstOrNull { it.id == note.projectId }?.name),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteUiState())

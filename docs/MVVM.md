@@ -461,3 +461,20 @@ prova "AI tes".
 
 Verifica: test su regole e AI (`aNotesTasksCarryItsTagsAfterTheirOwnWithRulesAndWithAi`). Pixel 10, cloud con la
 chiave reale: le quattro proposte della nota "AI tes" (tag #franco e #salute) li portano, e le task create li hanno.
+
+## Editor delle proposte con tutti i campi (2 novembre 2026)
+
+- *Edit proposal* apre `TaskEditor` (lo stesso della pagina della task) in un `Dialog` a tutto schermo sopra il
+  foglio, con il solo spazio della nota e senza progetti (il progetto è quello della nota, imposto da `addProposed`);
+  il salvataggio passa da `NoteAction.ProposalEdited`, che il ViewModel accetta solo con stesso id, nota e spazio.
+  `NoteUiState.placeNames` porta i luoghi noti all'editor.
+- La relazione task/sottotask passa sulla scheda (`ParentChoice`: *Make it a subtask* / *Subtask of …*, solo se c'è
+  una scelta); tolto il vecchio `ProposalEditor` con i campi di testo per le date.
+
+Verifica: 360 test, lint senza errori (test dell'editor: tutti i campi, annulla, scelta del genitore). Pixel 10 con la
+chiave reale: nota "Sabato mattina devo comprare il regalo per Anna, importante. Poi devo incartarlo. Ogni giorno alle
+8 prendere la medicina. Giulia deve prenotare il ristorante entro giovedi." → regalo sabato 10:00 priorità alta,
+"Incartarlo", medicina ogni giorno 8:00, ristorante con scadenza giovedì e @Giulia, tutte con i tag della nota.
+"Incartarlo" reso sottotask dalla scheda e cambiato nell'editor (titolo "Incartare il regalo", sabato); le quattro
+task create, con il sottotask sotto il regalo (0/1), Giulia aggiunta alle persone di Personal. Restano
+sull'emulatore con le tre della prova precedente.

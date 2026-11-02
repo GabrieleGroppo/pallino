@@ -112,8 +112,11 @@ Google AI Studio i contenuti inviati possono essere usati da Google per migliora
 Cerca richieste operative e impegni futuri, conserva la lingua e usa data corrente e fuso dell'app per le
 date relative. Quando nell’estratto c’è una sola data riconosciuta dal parser dell’app, questa viene verificata
 anche con il parser e lo stesso orologio usato per il prompt. Mostra un estratto di origine per ogni proposta: è un aiuto alla revisione, non una garanzia
-che l'interpretazione sia corretta. Titolo, data pianificata, scadenza e relazione task/sottotask si possono
-modificare prima della conferma. Un figlio senza il genitore selezionato diventa una task autonoma.
+che l'interpretazione sia corretta. Prima della conferma *Edit proposal* apre lo stesso editor della pagina
+di una task, con tutti i campi (titolo, descrizione, giorno, ripetizione, ora, scadenza, promemoria, priorità,
+persona, tag, luogo); spazio e progetto restano quelli della nota e nulla viene salvato fino a *Create*. Dalla
+scheda della proposta *Make it a subtask* / *Subtask of …* la mette sotto una task precedente o la riporta in
+cima (i suoi sottotask, se ne aveva, diventano task). Un figlio senza il genitore selezionato diventa una task autonoma.
 Le proposte con lo stesso titolo (ignorando maiuscole e spazi esterni) e i task già collegati vengono esclusi.
 Se la nota cambia, occorre estrarre di nuovo prima del salvataggio; la nota originale resta intatta.
 
