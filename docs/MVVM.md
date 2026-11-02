@@ -188,6 +188,9 @@ sui repository; lo schema e i test di contratto restano gli stessi.
 - Database Room `pallino-room.db` (schema in `app/schemas`), scritto da `AppStore` tramite `RoomPersistence`
   (solo le righe cambiate). `LegacyImporter` sposta una volta il vecchio `pallino.db` (copia, ID, verifica,
   file conservato come `pallino-legacy.db`). Backup in versione 5 con ID; le versioni 1–4 restano leggibili.
+- Versione 2 dello schema (`AutoMigration` 1→2, provata con `MigrationTestHelper` sugli schemi esportati, che i test
+  Robolectric leggono dagli asset della variante debug): `tasks.source`, le parole della nota da cui la task è stata
+  estratta. Backup in versione 6 con `source` (solo se c'è); la 5 si legge senza.
 - Contratti per dominio in `data/<dominio>` (`TaskRepository`, `NoteRepository`, `SpaceRepository`,
   `SettingsRepository`, `TodayRepository`) con adapter `store`; `AppContainer` li crea una volta per processo.
 - Search: use case `ObserveSearchData`, ricerca come funzione pura (`SearchResults`), `SearchViewModel` con

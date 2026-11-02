@@ -77,6 +77,9 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+    // the exported schemas, for MigrationTestHelper in the unit tests: Robolectric reads the debug variant's assets
+    // (a few KB in the debug APK, none in the release one)
+    sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
 }
 
 kotlin {

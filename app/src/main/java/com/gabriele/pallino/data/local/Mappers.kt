@@ -32,6 +32,7 @@ fun Task.toRows(position: Int) = TaskRows(
         dueDay = day?.toEpochDay(), time = time, deadlineDay = deadline?.toEpochDay(), deadlineTime = deadlineTime,
         priority = prio, who = who, location = location, done = done, noteId = noteId?.value, parentId = parentId?.value,
         projectId = projectId?.value, recurrence = recurrence?.let(RecurrenceCodec::encode), habit = HabitCodec.encode(habit),
+        source = source,
     ),
     tags.mapIndexed { i, tag -> TaskTagEntity(id.value, i, tag) },
     reminders.mapIndexed { i, r ->
@@ -52,6 +53,7 @@ fun TaskRows.toModel() = Task(
         r.at?.let { Reminder.At(LocalDateTime.parse(it)) } ?: r.minutesBefore?.let { Reminder.Before(it) }
     },
     recurrence = task.recurrence?.let(RecurrenceCodec::decode), habit = HabitCodec.decode(task.habit),
+    source = task.source,
 )
 
 /** A note as its rows. */

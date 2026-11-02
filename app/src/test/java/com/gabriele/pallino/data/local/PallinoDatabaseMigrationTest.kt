@@ -1,0 +1,48 @@
+package com.gabriele.pallino.data.local
+
+import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import com.gabriele.pallino.data.TaskId
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Each version of the database opens the one before it, from the schemas exported in app/schemas. */
+@RunWith(RobolectricTestRunner::class)
+class PallinoDatabaseMigrationTest {
+    @get:Rule val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), PallinoDatabase::class.java)
+
+    @Test fun version2GivesTheTasksOfVersion1NoSourceAndKeepsTheRest() {
+        helper.createDatabase(FILE, 1).apply {
+            execSQL(
+                """INSERT INTO tasks (id, space_id, position, title, description, due_day, time, deadline_day, deadline_time,
+                   priority, who, location, done, note_id, parent_id, project_id, recurrence, habit)
+                   VALUES ('t1', 's1', 0, 'Call Luca', 'About the report', 20760, '5:00 PM', NULL, '', 2, '', 'Office', 0,
+                   'n1', NULL, NULL, NULL, '{}')""",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 2, true).close()
+        // read back through Room and the mappers, as the app does
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+            .allowMainThreadQueries().build()
+        try {
+            val task = db.data().tasks().single()
+            assertEquals("", task.source)
+            assertEquals("Call Luca", task.title)
+            assertEquals("5:00 PM", task.time)
+            assertEquals("Office", task.location)
+            assertEquals(TaskId("t1").value, task.id)
+        } finally {
+            db.close()
+        }
+    }
+
+    private companion object {
+        const val FILE = "migration-test.db"
+    }
+}

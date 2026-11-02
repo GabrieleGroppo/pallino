@@ -13,11 +13,12 @@ import java.time.LocalDate
  * (demo/pallino-demo.json) is a backup too, written with relativeDates and without settings.
  *
  * Version 5 has ids for spaces and tasks; files up to version 4 (tasks by number, spaces by position) are read by
- * [LegacyBackup] and given ids by [LegacyMapper].
+ * [LegacyBackup] and given ids by [LegacyMapper]. Version 6 adds the words of its note a task was extracted from
+ * (`source`, only when there are some); a task from version 5 has none.
  */
 object Backup {
     private const val FORMAT = "pallino-backup"
-    const val VERSION = 5
+    const val VERSION = 6
 
     /**
      * [relativeDates]: days counted from the day the file is imported instead of real dates, so a demo's "today"
@@ -52,6 +53,7 @@ object Backup {
         .put("reminders", JSONArray(t.reminders.map { it.encode() }))
         .put("recurrence", t.recurrence?.let(RecurrenceCodec::json) ?: JSONObject.NULL)
         .put("habit", HabitCodec.json(t.habit))
+        .apply { if (t.source.isNotEmpty()) put("source", t.source) }
 
     fun spaceJson(s: Space): JSONObject = JSONObject()
         .put("id", s.id.value).put("name", s.name).put("palette", s.palette).put("prompt", s.prompt)
@@ -98,6 +100,7 @@ object Backup {
         reminders = strings(o.optJSONArray("reminders")).mapNotNull(::decodeReminder),
         recurrence = RecurrenceCodec.read(o.optJSONObject("recurrence")),
         habit = HabitCodec.read(o.optJSONObject("habit")),
+        source = o.optString("source"),
     )
 
     fun noteFrom(o: JSONObject) = Note(

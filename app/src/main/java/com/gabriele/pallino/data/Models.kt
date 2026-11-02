@@ -93,6 +93,11 @@ data class Task(
     val reminders: List<Reminder> = emptyList(),
     val recurrence: Recurrence? = null,
     val habit: HabitProgress = HabitProgress(),
+    /**
+     * The words of its note it was extracted from, as they were then; empty when it wasn't extracted (or was before
+     * Pallino kept them). Extracting the note again leaves the task as it is while those words are still there.
+     */
+    val source: String = "",
 )
 
 /** A task and its subtasks; subtasks can't have their own. */

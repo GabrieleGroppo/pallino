@@ -191,6 +191,26 @@ class BackupTest {
     }
 
     @Test
+    fun aTaskKeepsTheWordsOfItsNoteItWasExtractedFrom() {
+        val s = editor(db())
+        s.addTask(Task(tid(0), sid(0), "Call Luca", source = "Devo chiamare Luca"))
+        s.addTask(Task(tid(0), sid(0), "Typed"))
+        val expected = mapOf("Call Luca" to "Devo chiamare Luca", "Typed" to "")
+        fun sources(tasks: List<Task>) = tasks.associate { it.title to it.source }
+        // in Room, and in the backup
+        assertEquals(expected, sources(editor(db()).tasks))
+        val text = Backup.write(s)
+        assertEquals(expected, sources(Backup.read(text).tasks))
+        // written only when there are some; version 5 had none
+        val tasks = org.json.JSONObject(text).getJSONArray("tasks")
+        val objects = (0 until tasks.length()).map(tasks::getJSONObject)
+        assertFalse(objects.single { it.getString("title") == "Typed" }.has("source"))
+        objects.forEach { it.remove("source") }
+        val v5 = org.json.JSONObject(text).put("version", 5).put("tasks", tasks)
+        assertEquals(mapOf("Call Luca" to "", "Typed" to ""), sources(Backup.read(v5.toString()).tasks))
+    }
+
+    @Test
     fun aNoteFromAnOlderBackupIsText() {
         val old = org.json.JSONObject("{\"id\":\"n-1\",\"space\":0,\"title\":\"Old\",\"body\":\"- [ ] milk\",\"pinned\":false,\"tags\":[],\"projectId\":null}")
         assertEquals(NoteType.Note, Backup.noteFrom(old).type)

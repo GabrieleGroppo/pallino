@@ -90,6 +90,8 @@ data class TaskEntity(
     val recurrence: String?,
     /** JSON (HabitCodec). */
     val habit: String,
+    /** The note's words it was extracted from, or empty. Since version 2. */
+    @ColumnInfo(defaultValue = "") val source: String = "",
 )
 
 @Entity(tableName = "task_tags", primaryKeys = ["task_id", "position"], indices = [Index("tag")])
