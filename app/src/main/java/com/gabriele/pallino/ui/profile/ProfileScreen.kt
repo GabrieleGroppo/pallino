@@ -407,19 +407,18 @@ fun ProfileScreen(
             }
 
             Spacer(Modifier.height(8.dp))
-            Section("Labs")
+            // the test tube marks the whole section as experiments, not each card
+            Section("Labs", icon = AppIcons.TestTube)
             SettingSwitch(
-                "Orari di space (experimental)",
+                "Space schedule (experimental)",
                 "Open a space by weekday and time. Task notifications always take precedence.",
                 settings.spaceOpening.enabled,
-                icon = AppIcons.TestTube,
             ) { change { s -> s.copy(spaceOpening = s.spaceOpening.copy(enabled = it)) } }
             ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
             SettingSwitch(
                 "Shared space navigation (experimental)",
                 "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All spaces is available in the overviews. Turn off to return to separate selections.",
                 settings.sharedNavigation,
-                icon = AppIcons.TestTube,
             ) { change { s -> s.copy(sharedNavigation = it) } }
 
             Text(
@@ -801,6 +800,13 @@ private fun Stat(value: String, label: String, h: Header, modifier: Modifier) {
 }
 
 @Composable
-private fun Section(text: String) {
-    Text(text, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
+private fun Section(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+    Row(
+        Modifier.padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(text, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        icon?.let { Icon(it, null, tint = Ink.Text, modifier = Modifier.size(16.dp)) }
+    }
 }

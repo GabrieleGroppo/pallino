@@ -36,7 +36,7 @@ internal fun SpaceSchedulesSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Ink.Elevated) {
         Column(Modifier.fillMaxWidth().heightIn(max = 650.dp).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Orari di space", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            Text("Space schedule", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
             Text("Only when opening the app. A task notification always opens its task and space. Otherwise the first matching schedule wins, then learned habits, then the last space. Drafts and open details are kept.", color = Ink.Muted, fontSize = 14.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Enable space schedules", color = Ink.Text, modifier = Modifier.weight(1f))

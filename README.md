@@ -276,7 +276,7 @@ oggi), e non ha preferenze, quindi importarlo tiene il tuo nome e le tue imposta
 a quello che c'è: i suoi spazi si uniscono a quelli con lo stesso nome. Nei test è lo stesso contenuto (`DemoData.kt`); `DemoFileTest` controlla che file e
 test coincidano, e lo riscrive con `WRITE_DEMO=1`.
 
-**Orari di space (sperimentale, spento di default)**: Profilo → *Labs* → **Orari di space (experimental)**,
+**Space schedule (sperimentale, spento di default)**: Profilo → *Labs* → **Space schedule (experimental)**,
 poi **Configure space schedules**. Ogni regola sceglie spazio, giorni, ora iniziale e finale (oppure All day), con
 un proprio interruttore. Si possono modificare o eliminare le regole, con Undo; la prima corrispondente nell'elenco
 vince. L'ora finale è esclusa; una fascia 22:00–06:00 del lunedì comprende la notte fra lunedì e martedì.
@@ -351,8 +351,8 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema e Low colour), interruttori per i quick toggles, **Pallino Cloud**, **Labs** (con la provetta: orari degli spazi e
-navigazione condivisa tra le schede), e in fondo la versione installata
+(tema e Low colour), interruttori per i quick toggles, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+schedule e navigazione condivisa tra le schede), e in fondo la versione installata
 ("0.14-beta (build N)").
 
 **Pallino Cloud** (impostazioni, icona della nuvola): l'interruttore apre l'accesso, o la creazione di un account
