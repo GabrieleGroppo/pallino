@@ -287,7 +287,7 @@ cestino, eliminata di nuovo con Undo dal toast. Nel cestino resta la task di pro
   (`ui/account`) con nome e cognome salvati da un pulsante. HTTP in chiaro solo verso il computer in debug
   (`src/debug/res/xml/network_security_config.xml`); permesso `INTERNET`.
 - Tolte la modalità riunione e il cloud simulato (descritti nel backlog). Labs: provetta sugli interruttori e la
-  pillola degli spazi orizzontale in basso (`spacePillBottom`, con spazio in fondo alle liste).
+  pillola degli spazi orizzontale in basso (`spacePillBottom`, con spazio in fondo alle liste; tolta subito dopo, vedi sotto).
 
 Verifica: 287 test, lint senza errori. Pixel 10 con pallino-cloud in locale (Podman): account creato dall'app,
 cognome salvato e letto sul server (`users`), nome cambiato sul server e arrivato all'app al ritorno, uscita con
@@ -295,10 +295,27 @@ sessione revocata sul server, accesso con un altro account e profilo preso dall'
 sviluppo due account di prova (`emu-…@example.com`, `ada-…@example.com`); sull'emulatore si è dentro con
 `ada-…@example.com` e la pillola in basso è attiva.
 
+## Ritocchi a spazi e Profilo (2 novembre 2026)
+
+- Tolta la pillola orizzontale degli spazi (`spacePillBottom`): i pallini restano a destra.
+- Add usa sempre i pallini senza pillola, anche con la navigazione condivisa, e il testo lascia loro 36dp: le maniglie
+  degli elementi di una lista non finiscono sotto (test `onAddTheHandlesOfAListAreNotUnderTheDots`). La pillola resta
+  nelle viste d'insieme, con All spaces; `SpaceNavigationRail` non ha più `includeAllSpaces`.
+- Profilo: la provetta accanto al titolo di Labs invece che sulle schede; "Orari di space" diventa Space schedule;
+  i quick toggles di Add in un foglio dal basso (`ui/profile/QuickTogglesSheet`), accesi di default, con Reset.
+- Al massimo 5 spazi (`MAX_SPACES` in `data/spaces`): `SpaceRepository.add` restituisce `AddSpaceResult` (`Added` o
+  `Full`, contati nella stessa transazione); New space sbiadito con il messaggio. Import, ripristini e cestino non
+  sono limitati, così nessun dato si perde e i backup vecchi restano importabili.
+
+Verifica: 293 test, lint senza errori. Pixel 10 (`emulator-5554`), build debug sopra i dati: lista su Add con le
+maniglie fuori dai pallini, Labs e foglio dei quick toggles, limite a 5 (creati 3 spazi di prova, poi eliminati),
+spazio condiviso tra Tasks, Notes e Focus, task creata da Add, completata con Undo ed eliminata dalla sua pagina,
+lista spuntata dalla sua pagina ed eliminata. Nel cestino restano quelle prove e i tre spazi "Limit".
+
 ## Consegna per la prossima sessione (2 novembre 2026)
 
-Stato: fasi 1–9 completate; Pallino Cloud collegato per il profilo; tutto sul branch `refactor/mvvm` (un commit per
-funzionalità). Da fare:
+Stato: fasi 1–9 completate; Pallino Cloud collegato per il profilo; ritocchi a spazi e Profilo; tutto unito in `dev`
+(un commit per funzionalità, dal branch `refactor/mvvm`). Da fare:
 
 1. Sincronizzazione dei dati con Pallino Cloud (serve prima l'API sul backend): `updatedAt`/`deletedAt`, outbox,
    conflitti; poi spazi condivisi. Rinnovo della sessione invece del login ogni 24 ore.
