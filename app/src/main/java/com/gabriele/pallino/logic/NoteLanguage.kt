@@ -8,7 +8,7 @@ import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.logic.notes.openTopLevel
+import com.gabriele.pallino.logic.notes.LinkedTasks
 
 /**
  * The Markdown subset notes understand: # heading, - list, 1. list, - [ ] to-do, > quote,
@@ -48,9 +48,8 @@ typealias Proposed = com.gabriele.pallino.data.tasks.Proposed
  */
 fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList(), dayParts: DayParts = DayParts(), now: java.time.LocalDateTime = java.time.LocalDateTime.now()): List<Proposed> {
     if (note.isTemplate) return emptyList()
-    val linked = existing.filter { it.noteId == note.id }
-    val known = linked.map { it.title.lowercase() }.toMutableSet()
-    val open = openTopLevel(linked) { it.lowercase() }
+    val linked = LinkedTasks(note, existing) { it.lowercase() }
+    val seen = mutableSetOf<String>()
     val out = mutableListOf<Proposed>()
     // the last top item proposed, for the items under it; or the note's task it already is
     var parent: Int? = null
@@ -71,9 +70,16 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
                 if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineSet) content else null
             }
         }
-        val task = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places, now = now, dayParts = dayParts).toTask(note.space).copy(noteId = note.id) }
-        if (task == null || !known.add(task.title.lowercase())) {
-            if (!sub) { parent = null; under = task?.let { open[it.title.lowercase()] } }
+        // the line as written is the task's words in the note
+        val words = line.trim()
+        val parsed = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places, now = now, dayParts = dayParts) }
+        val task = parsed?.toTask(note.space)?.copy(noteId = note.id, source = words)
+        val match = task?.let { linked.match(it.title, words) }
+        if (task == null || match != null || !seen.add(task.title.lowercase())) {
+            if (!sub) { parent = null; under = match?.takeIf(linked::canHaveSubtasks) }
+            if (task != null && match != null) {
+                linked.refreshed(match, task, task.day.takeIf { parsed?.dateWord != null }, words)?.let { out += Proposed(it, replaces = match) }
+            }
             return@forEach
         }
         out += Proposed(task, if (sub) parent else null, under = if (sub) under else null)

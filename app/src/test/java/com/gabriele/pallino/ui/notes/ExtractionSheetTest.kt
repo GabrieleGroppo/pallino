@@ -91,6 +91,20 @@ class ExtractionSheetTest {
         assertEquals(NoteAction.ProposalEdited(0, card.copy(under = null)), actions.single())
     }
 
+    @Test fun aChangeToATaskOfTheNoteSaysWhatChangesAndIsSavedAsAnUpdate() {
+        val call = Task(TaskId.new(), PERSONAL, "Call Luca", time = "8:00 AM")
+        val change = Proposed(call.copy(time = "9:00 AM"), evidence = "Call Luca at 9am", replaces = call)
+        val actions = mutableListOf<NoteAction>()
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(proposal, change)), space, actions::add) } }
+        rule.onNodeWithText("Update · Planned: 8:00 AM → 9:00 AM").assertExists()
+        // a task that exists isn't put under another one from here, nor offered to go under
+        rule.onNodeWithText("Make it a subtask").assertDoesNotExist()
+        rule.onNodeWithText("Create 1, update 1").performClick()
+        assertEquals(NoteAction.CreateTasks(listOf(0, 1)), actions.single())
+        assertEquals("Update 2 tasks", saveLabel(0, 2))
+        assertEquals("Create 1 task", saveLabel(1, 0))
+    }
+
     @Test fun emptyResultAndInvalidResponseRemainRecoverable() {
         val state = androidx.compose.runtime.mutableStateOf(NoteUiState(candidates = emptyList()))
         val actions = mutableListOf<NoteAction>()

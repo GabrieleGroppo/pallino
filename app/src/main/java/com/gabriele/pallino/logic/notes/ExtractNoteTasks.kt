@@ -56,40 +56,42 @@ class ExtractNoteTasks(
         return when (val result = ai?.extractTasks(engine, request) ?: AiExtraction.Unavailable) {
             is AiExtraction.Success -> {
                 fun key(title: String) = title.trim().lowercase(Locale.ROOT)
-                val linked = existing.filter { it.noteId == note.id }
-                val known = linked.map { key(it.title) }.toMutableSet()
-                val open = openTopLevel(linked, ::key)
+                val linked = LinkedTasks(note, existing, ::key)
+                val seen = mutableSetOf<String>()
                 val proposals = mutableListOf<Proposed>()
                 val remap = mutableMapOf<Int, Int>()
-                // a task proposed again, by the index of the proposal: what goes under it goes under the existing one
+                // an action the note already has a task for, by its index: what goes under it goes under that task
                 val again = mutableMapOf<Int, Task>()
                 result.tasks.forEachIndexed { index, candidate ->
-                    if (!known.add(key(candidate.title))) {
-                        if (candidate.parent == null) open[key(candidate.title)]?.let { again[index] = it }
+                    val match = linked.match(candidate.title, candidate.evidence)
+                    if (match == null && !seen.add(key(candidate.title))) return@forEachIndexed
+                    // A single explicit date in the exact source quote can be checked deterministically.
+                    // This corrects small models confusing today/tomorrow without changing which actions AI found.
+                    val parsed = TaskParse(candidate.evidence, now = now, dayParts = preferences.dayParts)
+                    val singleDate = dateMention.findAll(candidate.evidence).count() == 1
+                    val grounded = if (singleDate) parsed.toTask(note.space) else null
+                    val day = when {
+                        grounded != null && parsed.dateWord != null -> grounded.day
+                        grounded != null && parsed.deadlineWord != null -> null
+                        else -> candidate.day
+                    }
+                    val deadline = if (grounded != null && parsed.deadlineWord != null) grounded.deadline else candidate.deadline
+                    val time = candidate.time?.let { formatTime(it.toString()) }
+                    val task = Task(
+                        TaskId.new(), note.space, candidate.title, desc = candidate.description.orEmpty(),
+                        // as when it's written: a repeat starts on its first day, a time alone means today
+                        day = day ?: candidate.recurrence?.first(today) ?: time?.let { today },
+                        time = time.orEmpty(), deadline = deadline,
+                        deadlineTime = candidate.deadlineTime?.takeIf { deadline != null }?.let { formatTime(it.toString()) }.orEmpty(),
+                        prio = candidate.priority ?: 4, tags = capTags(candidate.tags), who = candidate.assignee.orEmpty(),
+                        location = candidate.location.orEmpty(), noteId = note.id, projectId = note.projectId,
+                        reminders = candidate.reminders, recurrence = candidate.recurrence, source = candidate.evidence,
+                    )
+                    if (match != null) {
+                        if (candidate.parent == null && linked.canHaveSubtasks(match)) again[index] = match
+                        linked.refreshed(match, task, day, candidate.evidence)?.let { proposals += Proposed(it, evidence = candidate.evidence, replaces = match) }
                     } else {
                         remap[index] = proposals.size
-                        // A single explicit date in the exact source quote can be checked deterministically.
-                        // This corrects small models confusing today/tomorrow without changing which actions AI found.
-                        val parsed = TaskParse(candidate.evidence, now = now, dayParts = preferences.dayParts)
-                        val singleDate = dateMention.findAll(candidate.evidence).count() == 1
-                        val grounded = if (singleDate) parsed.toTask(note.space) else null
-                        val day = when {
-                            grounded != null && parsed.dateWord != null -> grounded.day
-                            grounded != null && parsed.deadlineWord != null -> null
-                            else -> candidate.day
-                        }
-                        val deadline = if (grounded != null && parsed.deadlineWord != null) grounded.deadline else candidate.deadline
-                        val time = candidate.time?.let { formatTime(it.toString()) }
-                        val task = Task(
-                            TaskId.new(), note.space, candidate.title, desc = candidate.description.orEmpty(),
-                            // as when it's written: a repeat starts on its first day, a time alone means today
-                            day = day ?: candidate.recurrence?.first(today) ?: time?.let { today },
-                            time = time.orEmpty(), deadline = deadline,
-                            deadlineTime = candidate.deadlineTime?.takeIf { deadline != null }?.let { formatTime(it.toString()) }.orEmpty(),
-                            prio = candidate.priority ?: 4, tags = capTags(candidate.tags), who = candidate.assignee.orEmpty(),
-                            location = candidate.location.orEmpty(), noteId = note.id, projectId = note.projectId,
-                            reminders = candidate.reminders, recurrence = candidate.recurrence,
-                        )
                         proposals += Proposed(task, candidate.parent?.let(remap::get), candidate.evidence, candidate.parent?.let(again::get))
                     }
                 }
@@ -100,11 +102,6 @@ class ExtractNoteTasks(
     }
 }
 
-/** The note's open top-level tasks by their title's [key], the first of each: those a proposal can go under. */
-internal fun openTopLevel(linked: List<Task>, key: (String) -> String): Map<String, Task> = buildMap {
-    linked.forEach { if (it.parentId == null && !it.done) putIfAbsent(key(it.title), it) }
-}
-
-/** A note's tasks carry its tags, after their own (three at most, as always). */
+/** A note's new tasks carry its tags, after their own (three at most, as always); a task changed keeps its own. */
 private fun List<Proposed>.withTagsOf(note: Note): List<Proposed> =
-    if (note.tags.isEmpty()) this else map { it.copy(task = it.task.copy(tags = capTags(it.task.tags + note.tags))) }
+    if (note.tags.isEmpty()) this else map { if (it.replaces != null) it else it.copy(task = it.task.copy(tags = capTags(it.task.tags + note.tags))) }

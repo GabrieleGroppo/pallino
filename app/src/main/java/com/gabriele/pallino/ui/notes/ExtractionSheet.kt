@@ -62,11 +62,16 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
                                 Checkbox(checked = index !in skipped, onCheckedChange = { skipped = if (it) skipped - index else skipped + index })
                                 Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
                                     Text(proposal.task.title)
-                                    val details = proposalDetails(proposal.task)
-                                    if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
-                                    proposal.task.desc.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                    val replaces = proposal.replaces
+                                    if (replaces != null) {
+                                        Text("Update · " + proposalChanges(replaces, proposal.task).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                                    } else {
+                                        val details = proposalDetails(proposal.task)
+                                        if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                                        proposal.task.desc.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                                    }
                                     proposal.evidence?.let { Text("“$it”", style = MaterialTheme.typography.bodySmall) }
-                                    ParentChoice(index, candidates, onAction)
+                                    if (replaces == null) ParentChoice(index, candidates, onAction)
                                     TextButton(onClick = { editing = index }) { Text("Edit proposal ${index + 1}") }
                                 }
                             }
@@ -81,7 +86,7 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
                     onClick = { onAction(NoteAction.CreateTasks(picked)) },
                     enabled = !state.extractionStale && !state.extracting,
                     colors = ButtonDefaults.buttonColors(containerColor = space.main),
-                ) { Text("Create ${picked.size} " + if (picked.size == 1) "task" else "tasks") }
+                ) { Text(saveLabel(picked.count { candidates[it].replaces == null }, picked.count { candidates[it].replaces != null })) }
             }
         }
     }
@@ -110,7 +115,7 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
 @Composable
 private fun ParentChoice(index: Int, candidates: List<Proposed>, onAction: (NoteAction) -> Unit) {
     val proposal = candidates[index]
-    val parents = candidates.take(index).withIndex().filter { (i, p) -> !p.isSubtask && i != proposal.parent }
+    val parents = candidates.take(index).withIndex().filter { (i, p) -> !p.isSubtask && p.replaces == null && i != proposal.parent }
     if (!proposal.isSubtask && parents.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     Box {
@@ -130,6 +135,38 @@ private fun ParentChoice(index: Int, candidates: List<Proposed>, onAction: (Note
             }
         }
     }
+}
+
+/** "Create 2 tasks", "Update 1 task", "Create 2, update 1". */
+internal fun saveLabel(creates: Int, updates: Int): String {
+    fun tasks(n: Int) = "$n " + if (n == 1) "task" else "tasks"
+    return when {
+        updates == 0 -> "Create ${tasks(creates)}"
+        creates == 0 -> "Update ${tasks(updates)}"
+        else -> "Create $creates, update $updates"
+    }
+}
+
+/** What a change to a task of the note would change, from [old] to [new], each as "Field: before → after". */
+internal fun proposalChanges(old: Task, new: Task): List<String> {
+    fun at(day: java.time.LocalDate?, time: String) = day?.let { "$it" + time.ifEmpty { null }?.let { t -> " $t" }.orEmpty() } ?: time.ifEmpty { "none" }
+    fun prio(p: Int) = TaskParse.PRIO_NAMES[p]?.takeIf { p in 1..3 } ?: "none"
+    fun change(field: String, before: String, after: String) = "$field: $before → $after".takeIf { before != after }
+    return listOfNotNull(
+        change("Title", old.title, new.title),
+        change("Planned", at(old.day, old.time), at(new.day, new.time)),
+        change("Due", at(old.deadline, old.deadlineTime), at(new.deadline, new.deadlineTime)),
+        change("Priority", prio(old.prio), prio(new.prio)),
+        change("Assigned", old.who.ifEmpty { "nobody" }, new.who.ifEmpty { "nobody" }),
+        change("At", old.location.ifEmpty { "nowhere" }, new.location.ifEmpty { "nowhere" }),
+        change("Repeats", old.recurrence?.label ?: "never", new.recurrence?.label ?: "never"),
+        when {
+            old.reminders == new.reminders -> null
+            old.reminders.size != new.reminders.size -> "Reminders: ${old.reminders.size} → ${new.reminders.size}"
+            else -> "Reminders changed"
+        },
+        "Description: ${new.desc}".takeIf { old.desc != new.desc },
+    )
 }
 
 /** What a proposal would save besides its title, to check before creating it: only what is there. */

@@ -170,8 +170,9 @@ class NoteViewModel(
                 val edit = action.proposal
                 if (edit.task.title.isBlank() || edit.task.id != old.task.id || edit.task.noteId != id || edit.task.space != n.space) return
                 if (edit.parent != null && (edit.under != null || edit.parent !in 0 until action.index || proposals[edit.parent].isSubtask)) return
-                // the existing task it was found under can be kept or left, not chosen anew
+                // the existing task it was found under can be kept or left, not chosen anew; a change stays a change
                 if (edit.under != null && edit.under != old.under) return
+                if (edit.replaces != old.replaces || edit.replaces != null && edit.isSubtask) return
                 // Making a parent into a subtask promotes its former children to top-level tasks.
                 review.value = current.copy(proposals = proposals.mapIndexed { i, p ->
                     when { i == action.index -> edit; edit.isSubtask && p.parent == action.index -> p.copy(parent = null); else -> p }
@@ -190,8 +191,16 @@ class NoteViewModel(
                     }
                     dismissExtraction()
                     val made = tasks.addProposed(proposed, action.picked, source.projectId, source)
-                    if (made.isEmpty()) messages.show("No tasks saved. The note changed or these tasks are already linked; extract again.")
-                    else messages.show("${made.size} " + (if (made.size == 1) "task" else "tasks") + " attached to this note")
+                    val changed = proposed.mapNotNull { it.replaces?.id }.toSet()
+                    val updated = made.count { it.id in changed }
+                    val attached = made.size - updated
+                    fun tasks(n: Int) = "$n " + if (n == 1) "task" else "tasks"
+                    messages.show(when {
+                        made.isEmpty() -> "No tasks saved. The note or its tasks changed, or these tasks are already linked; extract again."
+                        updated == 0 -> "${tasks(attached)} attached to this note"
+                        attached == 0 -> "${tasks(updated)} updated"
+                        else -> "${tasks(attached)} attached to this note, $updated updated"
+                    })
                 }
             }
         }

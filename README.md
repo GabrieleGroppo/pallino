@@ -120,6 +120,14 @@ cima (i suoi sottotask, se ne aveva, diventano task). Un figlio senza il genitor
 Le proposte con lo stesso titolo (ignorando maiuscole e spazi esterni) e i task già collegati vengono esclusi.
 Estraendo di nuovo, ciò che sta sotto una task già creata dalla nota (aperta e non a sua volta sottotask) viene
 proposto come suo sottotask (*Subtask of …*, da cui si può riportarlo in cima) invece che come task a sé.
+Ogni task estratta ricorda le parole della nota da cui viene (la frase per l'AI, la riga per le regole). Finché
+quelle parole sono ancora nella nota la task resta com'è e non viene riproposta, anche se l'AI la chiama in altro
+modo o le sue date relative ("domani", "sabato") oggi cadrebbero in un altro giorno. Se sono cambiate (per esempio
+"alle 8" → "alle 9"), la scheda propone la modifica, *Update · Planned: 8:00 AM → 9:00 AM*, già spuntata; il
+pulsante diventa *Update 1 task* o *Create 2, update 1*. Cambia solo ciò che la nota ora dice (titolo, descrizione,
+giorno se scritto, ora, scadenza, priorità, persona, luogo, promemoria, ripetizione): nulla viene cancellato, i tag
+restano quelli della task, le date relative si leggono dal giorno dell'estrazione. Una task modificata nel frattempo
+non viene toccata. Le task fatte, e quelle estratte prima che Pallino ricordasse le parole, si riconoscono solo dal titolo.
 Se la nota cambia, occorre estrarre di nuovo prima del salvataggio; la nota originale resta intatta.
 
 L'AI locale accetta fino a **6000 byte UTF-8**, titolo incluso, senza troncamento silenzioso, e propone al massimo

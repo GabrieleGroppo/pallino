@@ -23,9 +23,12 @@ class NoteExtractionTest {
     @After fun cleanup() { store.clear(); Dispatchers.resetMain() }
     private val note = Note(NoteId("note"), PERSONAL, "Test", "- [ ] Call Luca\n  - [ ] Ask about report")
 
-    private fun TestScope.model(notes: FakeNoteRepository, tasks: FakeTaskRepository, settings: FakeSettingsRepository, provider: AiProvider? = null): NoteViewModel {
+    private fun TestScope.model(
+        notes: FakeNoteRepository, tasks: FakeTaskRepository, settings: FakeSettingsRepository, provider: AiProvider? = null,
+        messages: Messages = Messages(backgroundScope),
+    ): NoteViewModel {
         val model = NoteViewModel(note.id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL))),
-            FakeProjectRepository(), FakePlaceRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
+            FakeProjectRepository(), FakePlaceRepository(), settings, FakeTrashRepository(), messages, backgroundScope,
             ExtractNoteTasks(settings, tasks, provider, Clock.systemUTC()))
         store.put("note", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
@@ -60,6 +63,22 @@ class NoteExtractionTest {
         assertEquals(call, model.uiState.value.candidates!!.single().under)
         model.onAction(NoteAction.ProposalEdited(0, ask.copy(under = null))); runCurrent()
         assertFalse(model.uiState.value.candidates!!.single().isSubtask)
+    }
+
+    @Test fun aTaskWhoseLineChangedIsUpdatedOnConfirmationAndStaysAChange() = runTest {
+        val call = Task(TaskId.new(), note.space, "Call Luca", time = "8:00 AM", noteId = note.id, source = "- [ ] Call Luca at 8am")
+        val notes = FakeNoteRepository(listOf(note.copy(body = "- [ ] Call Luca at 9am"))); val tasks = FakeTaskRepository(listOf(call))
+        val messages = Messages(backgroundScope)
+        val model = model(notes, tasks, FakeSettingsRepository(), messages = messages)
+        model.onAction(NoteAction.ExtractTasks); runCurrent()
+        val change = model.uiState.value.candidates!!.single()
+        assertEquals(call, change.replaces)
+        // it can't become a new task
+        model.onAction(NoteAction.ProposalEdited(0, change.copy(replaces = null))); runCurrent()
+        assertEquals(call, model.uiState.value.candidates!!.single().replaces)
+        model.onAction(NoteAction.CreateTasks(listOf(0))); runCurrent()
+        assertEquals(listOf(call.copy(time = "9:00 AM", source = "- [ ] Call Luca at 9am")), tasks.tasks.value)
+        assertEquals("1 task updated", messages.current.value?.text)
     }
 
     @Test fun changedNoteDisablesSavingAndRequiresReextraction() = runTest {

@@ -74,6 +74,38 @@ class ExtractNoteTasksTest {
         assertFalse(result.proposals[1].isSubtask)
     }
 
+    @Test fun extractingAgainLeavesWhatTheNoteStillSaysAndProposesWhatChanged() = runTest {
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val text = "Sabato devo comprare il regalo. Poi devo incartarlo. Ogni giorno alle 9 prendere la medicina."
+        val edited = note.copy(body = text, tags = listOf("casa"))
+        val gift = Task(TaskId.new(), note.space, "Comprare il regalo", day = LocalDate.of(2026, 11, 7), noteId = note.id, source = "Sabato devo comprare il regalo.")
+        val wrap = Task(TaskId.new(), note.space, "Incartare il regalo", noteId = note.id, parentId = gift.id, source = "Poi devo incartarlo.")
+        val pill = Task(TaskId.new(), note.space, "Prendere la medicina", day = LocalDate.of(2026, 11, 2), time = "8:00 AM", noteId = note.id,
+            recurrence = Recurrence(RepeatUnit.Day), source = "Ogni giorno alle 8 prendere la medicina.")
+        val ai = Provider(AiExtraction.Success(listOf(
+            // a week later "sabato" is another day, and this time the AI calls the second one otherwise
+            AiTask("Comprare il regalo", day = LocalDate.of(2026, 11, 14), evidence = "Sabato devo comprare il regalo."),
+            AiTask("Incartarlo", parent = 0, evidence = "Poi devo incartarlo."),
+            AiTask("Prendere la medicina", time = LocalTime.of(9, 0), recurrence = Recurrence(RepeatUnit.Day), evidence = "Ogni giorno alle 9 prendere la medicina."),
+        )))
+        val result = ExtractNoteTasks(settings, FakeTaskRepository(listOf(gift, wrap, pill)), ai, clock)(edited, emptyList()) as NoteExtraction.Ready
+        val change = result.proposals.single()
+        assertEquals(pill, change.replaces)
+        // the time the note now says; the day stays, and the note's tags aren't added to a task that has its own
+        assertEquals(pill.copy(time = "9:00 AM", source = "Ogni giorno alle 9 prendere la medicina."), change.task)
+        assertFalse(change.isSubtask)
+    }
+
+    @Test fun aNewTaskKeepsTheWordsItWasFoundIn() = runTest {
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val ai = Provider(AiExtraction.Success(listOf(AiTask("Call Luca", evidence = "Call Luca tomorrow"))))
+        val result = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)(note, emptyList()) as NoteExtraction.Ready
+        assertEquals("Call Luca tomorrow", result.proposals.single().task.source)
+        // with the rules, the line as written
+        val rules = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)(note, emptyList(), rules = true) as NoteExtraction.Ready
+        assertEquals(listOf("- [ ] Call Luca tomorrow", "- [ ] Ask about the report"), rules.proposals.map { it.task.source })
+    }
+
     @Test fun checksUnambiguousRelativeDatesAgainstTheSameClockGivenToAi() = runTest {
         val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
         val ai = Provider(AiExtraction.Success(listOf(

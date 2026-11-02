@@ -66,6 +66,32 @@ class ListNoteTest {
         assertNull(s.tasks.first { it.title == "Speakers" }.parentId)
     }
 
+    @Test
+    fun aLineChangedSinceItsTaskWasMadeProposesTheChangeAndSavesItOnlyIfTheTaskIsAsItWas() {
+        val s = editor()
+        val note = s.addNote(Note(NoteId(""), sid(0), "Calls", "- [ ] Call Luca at 8am\n- [ ] Book the room !!"))
+        s.addProposed(extractTasks(note, s.tasks), listOf(0, 1), null)
+        assertEquals(setOf("- [ ] Call Luca at 8am", "- [ ] Book the room !!"), s.tasksForNote(note.id).map { it.source }.toSet())
+        // nothing changed: nothing to propose
+        assertTrue(extractTasks(s.note(note.id)!!, s.tasks).isEmpty())
+        s.updateNote(s.note(note.id)!!.copy(body = "- [ ] Call Luca at 9am\n- [ ] Book the room !!"))
+        val call = s.tasks.first { it.title == "Call Luca" }
+        val change = extractTasks(s.note(note.id)!!, s.tasks).single()
+        assertEquals(call, change.replaces)
+        assertEquals(call.copy(time = "9:00 AM", source = "- [ ] Call Luca at 9am"), change.task)
+        assertEquals(listOf(call.copy(time = "9:00 AM", source = "- [ ] Call Luca at 9am")), s.addProposed(listOf(change), listOf(0), null, s.note(note.id)))
+        assertEquals("9:00 AM", s.task(call.id)!!.time)
+        // a task changed meanwhile is left as it is
+        s.updateNote(s.note(note.id)!!.copy(body = "- [ ] Call Luca at 10am\n- [ ] Book the room !!"))
+        val again = extractTasks(s.note(note.id)!!, s.tasks)
+        s.updateTask(s.task(call.id)!!.copy(desc = "About the report"))
+        assertTrue(s.addProposed(again, listOf(0), null, s.note(note.id)).isEmpty())
+        assertEquals("9:00 AM", s.task(call.id)!!.time)
+        // a change can't go under a task, nor be another task
+        assertTrue(s.addProposed(listOf(again[0].copy(parent = 0)), listOf(0), null).isEmpty())
+        assertTrue(s.addProposed(listOf(again[0].copy(task = again[0].task.copy(id = TaskId.new()))), listOf(0), null).isEmpty())
+    }
+
     @Test fun reviewedProposalsAreAtomicWhenSourceChangesAndKeepEditsAndHierarchy() {
         val s = editor()
         val source = s.addNote(Note(NoteId.new(), s.spaces.first().id, "Test", "- [ ] Parent\n  - [ ] Child"))

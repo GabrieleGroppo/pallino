@@ -139,6 +139,9 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   togliendo la spunta al genitore nel foglio, diventa una task a sé.
 - [ ] Dopo averle create, aggiungere alla lista un sotto-elemento sotto quello già diventato task ed estrarre di nuovo:
   si propone solo il nuovo, *Subtask of …* la task esistente; creato, è suo sottotask.
+- [ ] Aggiornamento dalla build precedente (database Room v1 → v2): task, note e liste restano tutte.
+- [ ] Nota con "Ogni giorno alle 8 prendere la medicina": estrarre e creare; estrarre di nuovo → nessuna proposta;
+  cambiare in "alle 9" ed estrarre → *Update · Planned: … 8:00 AM → … 9:00 AM*; *Update 1 task* → la task ha le 9.
 - [ ] Persone (database v11): impostazioni di uno spazio → *People* → aggiungere "Anna Maria", rinominarla, toglierla e
   *Undo*; su Add `Chiamare @anna` → anteprima "Anna Maria"; `@paolo` salvata → Paolo compare tra le persone; *Assigned to*
   nell'editor mostra You e le persone dello spazio; in Tasks il badge ha le iniziali.
