@@ -57,9 +57,11 @@ internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<Strin
                 }
             }
             .semantics {
-                contentDescription = "Space: ${names.getOrNull(current)}, ${current + 1} of $count. Tap or slide to change."
+                // current -1: none picked (All spaces, chosen elsewhere); next goes to the first, previous to the last
+                contentDescription = if (current < 0) "Space: All spaces. Tap or slide to pick one of $count."
+                else "Space: ${names.getOrNull(current)}, ${current + 1} of $count. Tap or slide to change."
                 customActions = listOf(CustomAccessibilityAction("Previous space") {
-                    latestPick((latestCurrent - 1 + count) % count)
+                    latestPick(if (latestCurrent < 0) count - 1 else (latestCurrent - 1 + count) % count)
                     true
                 })
                 onClick(label = "Next space") {
@@ -84,22 +86,23 @@ internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<Strin
     }
 }
 
-/** A narrow, dedicated gesture target: list scrolling and task swipes outside it keep their usual meaning. */
+/**
+ * A narrow, dedicated gesture target: list scrolling and task swipes outside it keep their usual meaning.
+ * Only the spaces: All spaces is the All button at the top of each overview, and with it no dot is picked.
+ */
 @Composable
-internal fun SpaceNavigationRail(spaces: List<Space>, scope: SpaceId?, onPick: (SpaceId?) -> Unit, modifier: Modifier = Modifier) {
+internal fun SpaceNavigationRail(spaces: List<Space>, scope: SpaceId?, onPick: (SpaceId) -> Unit, modifier: Modifier = Modifier) {
+    if (spaces.isEmpty()) return
     val haptic = LocalHapticFeedback.current
     val current = spaces.indexOfFirst { it.id == scope }
     val color = spaces.getOrNull(current)?.ink ?: Ink.Accent
-    // the first dot is All spaces (current -1 → 0)
     SpaceDots(
-        count = spaces.size + 1, current = current + 1, color = color,
-        names = listOf("All spaces") + spaces.map { it.name },
+        count = spaces.size, current = current, color = color,
+        names = spaces.map { it.name },
+        // the dots call this only for another dot: a slide back to where it started picks it again
         onPick = { index ->
-            val chosen = index - 1
-            if (chosen != current) {
-                onPick(spaces.getOrNull(chosen)?.id)
-                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            }
+            onPick(spaces[index].id)
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
         },
         modifier = modifier.background(Ink.Elevated, RoundedCornerShape(24.dp))
             .border(1.dp, Ink.Line, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp, vertical = 8.dp),

@@ -12,17 +12,20 @@ import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Space
-import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.places.PlaceRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.trash.TrashRepository
-import com.gabriele.pallino.logic.Proposed
+import com.gabriele.pallino.data.tasks.Proposed
+import com.gabriele.pallino.data.ai.AiExtraction
+import com.gabriele.pallino.logic.notes.ExtractNoteTasks
+import com.gabriele.pallino.logic.notes.NoteExtraction
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import com.gabriele.pallino.logic.autoTitle
 import com.gabriele.pallino.logic.clearDone
-import com.gabriele.pallino.logic.extractTasks
 import com.gabriele.pallino.logic.notePallino
 import com.gabriele.pallino.logic.similarNotes
 import com.gabriele.pallino.ui.common.Messages
@@ -52,6 +55,9 @@ data class NoteUiState(
     val templates: List<Note> = emptyList(),
     /** The tasks "Extract tasks" proposes, while its sheet is open. */
     val candidates: List<Proposed>? = null,
+    val extracting: Boolean = false,
+    val extractionProblem: AiExtraction? = null,
+    val extractionStale: Boolean = false,
     /** The note as a .pallino file (with its project and the titles of its tasks). */
     val pallino: String = "",
 )
@@ -70,6 +76,8 @@ sealed interface NoteAction {
     data object ClearDone : NoteAction
     data object Delete : NoteAction
     data object ExtractTasks : NoteAction
+    data object ExtractWithRules : NoteAction
+    data class ProposalEdited(val index: Int, val proposal: Proposed) : NoteAction
     data object CandidatesDismissed : NoteAction
     data class CreateTasks(val picked: List<Int>) : NoteAction
 }
@@ -89,24 +97,30 @@ class NoteViewModel(
     private val trash: TrashRepository,
     private val messages: Messages,
     private val appScope: CoroutineScope,
+    private val extractNoteTasks: ExtractNoteTasks,
 ) : ViewModel() {
-    private val candidates = MutableStateFlow<List<Proposed>?>(null)
+    private data class Review(
+        val source: Note? = null, val proposals: List<Proposed>? = null,
+        val busy: Boolean = false, val problem: AiExtraction? = null,
+    )
+    private val review = MutableStateFlow(Review())
+    private var extractionJob: Job? = null
     private val placeNames = MutableStateFlow<List<String>>(emptyList())
-    private var latestTasks = emptyList<Task>()
 
     init {
         viewModelScope.launch { places.observePlaces().collect { list -> placeNames.value = list.map { it.name } } }
     }
 
     val uiState: StateFlow<NoteUiState> = combine(
-        notes.observeNotes(), tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), candidates,
+        notes.observeNotes(), tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), review,
     ) { all, taskItems, spaceList, projectList, proposed ->
-        latestTasks = taskItems
         val note = all.firstOrNull { it.id == id }
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
             projects = projectList.filter { it.space == note.space }, linkedTasks = taskItems.count { it.noteId == id },
-            similar = similarNotes(note, all), templates = all.filter { it.id != id }, candidates = proposed,
+            similar = similarNotes(note, all), templates = all.filter { it.id != id }, candidates = proposed.proposals,
+            extracting = proposed.busy, extractionProblem = proposed.problem,
+            extractionStale = proposed.source != null && proposed.source != note,
             pallino = notePallino(note, taskItems, projectList.firstOrNull { it.id == note.projectId }?.name),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteUiState())
@@ -142,20 +156,57 @@ class NoteViewModel(
                 val text = if (n.isTemplate) "Template deleted" else "Note deleted"
                 if (entry == null) messages.show(text) else messages.show(text, "Undo") { if (trash.restore(entry)) messages.show("Put back") }
             }
-            // "domani sera" in the note: the times set in Profile, as on Add
-            NoteAction.ExtractTasks -> viewModelScope.launch {
-                candidates.value = extractTasks(n, latestTasks, placeNames.value, settings.observeCapturePreferences().first().dayParts)
+            NoteAction.ExtractTasks -> extract(n, false)
+            NoteAction.ExtractWithRules -> extract(n, true)
+            is NoteAction.ProposalEdited -> {
+                val current = review.value
+                val proposals = current.proposals ?: return
+                val old = proposals.getOrNull(action.index) ?: return
+                val edit = action.proposal
+                if (edit.task.title.isBlank() || edit.task.id != old.task.id || edit.task.noteId != id || edit.task.space != n.space) return
+                if (edit.parent != null && (edit.parent !in 0 until action.index || proposals[edit.parent].parent != null)) return
+                // Making a parent into a subtask promotes its former children to top-level tasks.
+                review.value = current.copy(proposals = proposals.mapIndexed { i, p ->
+                    when { i == action.index -> edit; edit.parent != null && p.parent == action.index -> p.copy(parent = null); else -> p }
+                })
             }
-            NoteAction.CandidatesDismissed -> candidates.value = null
+            NoteAction.CandidatesDismissed -> dismissExtraction()
             is NoteAction.CreateTasks -> {
-                val proposed = candidates.value ?: return
-                candidates.value = null
+                val current = review.value
+                val source = current.source ?: return
+                val proposed = current.proposals ?: return
+                if (current.busy) return
                 viewModelScope.launch {
-                    tasks.addProposed(proposed, action.picked, n.projectId)
-                    messages.show("${action.picked.size} " + (if (action.picked.size == 1) "task" else "tasks") + " attached to this note")
+                    if (notes.observeNotes().first().firstOrNull { it.id == id } != source) {
+                        messages.show("Note changed. Extract tasks again before saving.")
+                        return@launch
+                    }
+                    dismissExtraction()
+                    val made = tasks.addProposed(proposed, action.picked, source.projectId, source)
+                    if (made.isEmpty()) messages.show("No tasks saved. The note changed or these tasks are already linked; extract again.")
+                    else messages.show("${made.size} " + (if (made.size == 1) "task" else "tasks") + " attached to this note")
                 }
             }
         }
+    }
+
+    private fun extract(source: Note, rules: Boolean) {
+        extractionJob?.cancel()
+        review.value = Review(source = source, busy = true)
+        extractionJob = viewModelScope.launch {
+            val result = extractNoteTasks(source, placeNames.value, rules)
+            ensureActive()
+            review.value = when (result) {
+                is NoteExtraction.Ready -> Review(source, result.proposals)
+                is NoteExtraction.Problem -> Review(source, problem = result.reason)
+            }
+        }
+    }
+
+    fun dismissExtraction() {
+        extractionJob?.cancel()
+        extractionJob = null
+        review.value = Review()
     }
 
     /** A template made from this note, to open; null for a template. */
@@ -187,7 +238,7 @@ class NoteViewModel(
                 NoteViewModel(
                     id, container.notes, container.tasks, container.spaces, container.projects, container.places, container.settings,
                     container.trash,
-                    container.messages, container.appScope,
+                    container.messages, container.appScope, container.extractNoteTasks,
                 )
             }
         }

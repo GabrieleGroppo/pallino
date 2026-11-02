@@ -80,10 +80,34 @@ del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventa
 
 **Note ↔ task** (collegamento a senso unico): ogni nota ha un UUID e una task può appartenere a una
 nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
-Dalla nota: **Extract tasks** propone le task dalle to-do aperte e dalle righe con una data o una
-priorità ("call Luca tomorrow !!!"), e da una lista tutti gli elementi aperti, da scegliere prima di crearle; un
-elemento rientrato sotto un altro diventa la sua **subtask** (se anche quello viene creato, altrimenti una task a sé); il pulsante **N tasks** apre Tasks
-filtrata su quella nota. Le to-do della nota restano testo: non si sincronizzano con le task.
+Dalla nota: **Extract tasks** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
+In **Profile → Task extraction** si sceglie **Rules** (predefinita: to-do aperte, righe con data/priorità,
+elementi aperti delle liste) oppure **Local AI**, con **Gemma 4 E2B** (scelta iniziale, 2,59 GB) o
+**Qwen3 0.6B** (614 MB). Ogni modello si scarica su richiesta, con avanzamento e annullamento, e si può
+rimuovere; entrambi possono restare sul dispositivo. Il download verifica dimensione e SHA-256 prima
+che il modello diventi utilizzabile. I modelli sono esclusi dai backup dei dati e da quelli Android.
+
+L'AI usa LiteRT-LM direttamente sul dispositivo: il testo della nota non viene inviato a servizi remoti.
+Cerca richieste operative e impegni futuri, conserva la lingua e usa data corrente e fuso dell'app per le
+date relative. Quando nell’estratto c’è una sola data riconosciuta dal parser dell’app, questa viene verificata
+anche con il parser e lo stesso orologio usato per il prompt. Mostra un estratto di origine per ogni proposta: è un aiuto alla revisione, non una garanzia
+che l'interpretazione sia corretta. Titolo, data pianificata, scadenza e relazione task/sottotask si possono
+modificare prima della conferma. Un figlio senza il genitore selezionato diventa una task autonoma.
+Le proposte con lo stesso titolo (ignorando maiuscole e spazi esterni) e i task già collegati vengono esclusi.
+Se la nota cambia, occorre estrarre di nuovo prima del salvataggio; la nota originale resta intatta.
+
+L'AI accetta fino a **6000 byte UTF-8**, titolo incluso, senza troncamento silenzioso, e propone al massimo
+30 azioni. Modello assente, runtime indisponibile, input troppo lungo e risposta non valida lasciano
+scegliere fra gestione modelli, nuovo tentativo e uso esplicito delle regole. Una sola estrazione alla volta;
+inizializzazione e inferenza fuori dal thread UI, modello rilasciato alla fine o all'annullamento (l'avvio
+nativo già in corso deve prima ritornare). Sui telefoni si tenta GPU, poi CPU se l'inizializzazione GPU
+fallisce; gli emulatori usano CPU per evitare problemi dei driver grafici virtuali. Il contesto in memoria
+è dimensionato sull'input, con riserva per istruzioni e risposta. Lo stato di attesa mostra la mascotte con cinque pallini che escono dalla testa: piccoli vettori animati
+nativamente, senza sequenze di bitmap né ricomposizione Compose a ogni fotogramma. L'animazione si ferma
+quando termina l'attesa o l'app passa in secondo piano e rispetta la disattivazione delle animazioni di Android.
+Qualità, memoria e tempi dei due modelli sul Pixel 10a restano da misurare su hardware reale.
+Il pulsante **N tasks** apre Tasks filtrata sulla nota. Le to-do della nota restano testo: non si
+sincronizzano con le task.
 
 **Note simili e unione**: nella pagina della nota, *Similar notes* elenca le note dello stesso spazio
 che si somigliano (coseno tra vettori di parole + tag in comune: un sostituto offline degli
@@ -446,7 +470,7 @@ rispetto all'inizio (anche le completate mostrate). Cambiando spazio, un progett
 (sono di quello spazio); *No project*, Me e Nobody restano; un progetto o una persona che non ci sono più (eliminati,
 rinominati) contano come Any, e uno spazio eliminato riporta a *All*. *Reset* li riporta come all'inizio.
 
-**Non implementato**: impostazioni spazio, account e sync, riconoscimento vocale e AI reali.
+**Non implementato**: impostazioni spazio, account e sync, riconoscimento vocale e AI per Focus; l’estrazione locale dalle note è disponibile.
 Quello che manca è in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ### Compilare l'APK

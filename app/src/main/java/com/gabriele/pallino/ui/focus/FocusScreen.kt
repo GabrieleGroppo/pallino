@@ -141,6 +141,10 @@ private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onRe
                     Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
                 }
             }
+            // the dots on the right pick a space; All spaces is this button, as in Tasks and Notes
+            if (state.sharedNavigation) {
+                ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { onAction(FocusAction.ScopePicked(null)) }
+            }
             // review today, Tinder style
             Row(
                 Modifier

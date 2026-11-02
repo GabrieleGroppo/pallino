@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Five tiny vector particles, animated natively; no frame bitmaps, Compose animation or per-frame Kotlin work. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:drawable="@drawable/pallino_thinking_dots">
+    <target android:name="flight1">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="-29" android:valueType="floatType"
+                    android:duration="1500" android:startOffset="0" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear" />
+                <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="-43" android:valueType="floatType"
+                    android:duration="1500" android:startOffset="0" android:repeatCount="infinite" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="dot1">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="1500" android:startOffset="0" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.15" android:value="0.95" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="flight2">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="-9" android:valueType="floatType"
+                    android:duration="1500" android:startOffset="260" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear" />
+                <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="-58" android:valueType="floatType"
+                    android:duration="1500" android:startOffset="260" android:repeatCount="infinite" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="dot2">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="1500" android:startOffset="260" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.15" android:value="0.95" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="flight3">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="24" android:valueType="floatType"
+                    android:duration="1500" android:startOffset="520" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear" />
+                <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="-48" android:valueType="floatType"
+                    android:duration="1500" android:startOffset="520" android:repeatCount="infinite" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="dot3">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="1500" android:startOffset="520" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.15" android:value="0.95" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="flight4">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="-38" android:valueType="floatType"
+                    android:duration="1500" android:startOffset="780" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear" />
+                <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="-32" android:valueType="floatType"
+                    android:duration="1500" android:startOffset="780" android:repeatCount="infinite" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="dot4">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="1500" android:startOffset="780" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.15" android:value="0.95" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+    <target android:name="flight5">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator android:propertyName="translateX" android:valueFrom="0" android:valueTo="37" android:valueType="floatType"
+                    android:duration="1500" android:startOffset="1040" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear" />
+                <objectAnimator android:propertyName="translateY" android:valueFrom="0" android:valueTo="-35" android:valueType="floatType"
+                    android:duration="1500" android:startOffset="1040" android:repeatCount="infinite" android:interpolator="@android:interpolator/decelerate_quad" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="dot5">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:duration="1500" android:startOffset="1040" android:repeatCount="infinite" android:interpolator="@android:interpolator/linear">
+                <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.15" android:value="0.95" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+</animated-vector>

@@ -1,5 +1,9 @@
 package com.gabriele.pallino.ui.profile
 
+import com.gabriele.pallino.data.ai.LocalModel
+import com.gabriele.pallino.data.ai.LocalModelRepository
+import com.gabriele.pallino.data.ai.ModelState
+import kotlinx.coroutines.Job
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -65,6 +69,7 @@ data class ProfileUiState(
     val cloud: CloudAccount = CloudAccount.SignedOut,
     /** The server offered for signing in (the development one in debug builds). */
     val defaultServer: String = "",
+    val models: Map<LocalModel, ModelState> = emptyMap(),
 )
 
 sealed interface ProfileAction {
@@ -83,6 +88,9 @@ sealed interface ProfileAction {
     data object TrashEmptied : ProfileAction
     data object EraseAll : ProfileAction
     /** Pallino Cloud turned off: signed out here and on the server; the profile stays on the phone. */
+    data class DownloadModel(val model: LocalModel) : ProfileAction
+    data class CancelModel(val model: LocalModel) : ProfileAction
+    data class RemoveModel(val model: LocalModel) : ProfileAction
     data object CloudTurnedOff : ProfileAction
 }
 
@@ -101,7 +109,11 @@ class ProfileViewModel(
     private val account: AccountRepository,
     private val syncProfile: SyncProfile,
     private val defaultServer: String,
+    private val models: LocalModelRepository? = null,
 ) : ViewModel() {
+    private val modelJobs = mutableMapOf<LocalModel, Job>()
+    private val modelStates = models?.states ?: MutableStateFlow(emptyMap<LocalModel, ModelState>())
+    init { viewModelScope.launch { models?.refresh() } }
     private val pending = MutableStateFlow<PendingBackup?>(null)
     private var latest = Lists()
 
@@ -112,7 +124,8 @@ class ProfileViewModel(
 
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces(), ::Lists)
 
-    val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), trash.observeTrash(), pending, account.observeAccount()) { l, s, t, p, cloud ->
+    val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), trash.observeTrash(), pending, combine(account.observeAccount(), modelStates) { account, states -> account to states }) { l, s, t, p, accountAndModels ->
+        val (cloud, modelStates) = accountAndModels
         latest = l
         ProfileUiState(
             isLoading = false, settings = s, spaces = l.spaces, canAddSpace = l.spaces.size < MAX_SPACES,
@@ -120,7 +133,7 @@ class ProfileViewModel(
                 sp.id to SpaceCounts(l.tasks.count { it.space == sp.id && !it.done }, l.notes.count { it.space == sp.id }, l.projects.count { it.space == sp.id })
             },
             openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size, places = l.places,
-            trash = t, pendingBackup = p, cloud = cloud, defaultServer = defaultServer,
+            trash = t, pendingBackup = p, cloud = cloud, defaultServer = defaultServer, models = modelStates,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState(defaultServer = defaultServer))
 
@@ -133,6 +146,13 @@ class ProfileViewModel(
         }
         scope.launch {
             when (action) {
+                is ProfileAction.DownloadModel -> {
+                    if (modelJobs[action.model]?.isActive != true) {
+                        modelJobs[action.model] = viewModelScope.launch { models?.download(action.model) }
+                    }
+                }
+                is ProfileAction.CancelModel -> modelJobs[action.model]?.cancel()
+                is ProfileAction.RemoveModel -> models?.remove(action.model)
                 is ProfileAction.Settings -> settings.updateSettings(action.change)
                 is ProfileAction.SpaceMoved -> spaces.move(action.from, action.to)
                 is ProfileAction.PlaceAdded -> {
@@ -211,7 +231,7 @@ class ProfileViewModel(
                 ProfileViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
-                    container.syncProfile, defaultServer,
+                    container.syncProfile, defaultServer, container.localModels,
                 )
             }
         }

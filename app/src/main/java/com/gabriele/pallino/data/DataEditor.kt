@@ -1,5 +1,7 @@
 package com.gabriele.pallino.data
 
+import com.gabriele.pallino.data.ai.LocalModel
+import com.gabriele.pallino.data.ai.ExtractionMode
 import com.gabriele.pallino.logic.DayFilter
 import com.gabriele.pallino.logic.FocusContext
 import com.gabriele.pallino.logic.NO_PRIORITY
@@ -16,7 +18,7 @@ import com.gabriele.pallino.logic.spaceGuide
 import com.gabriele.pallino.logic.stripTags
 import com.gabriele.pallino.logic.toggleTodoLine
 import com.gabriele.pallino.logic.sinkDone
-import com.gabriele.pallino.logic.Proposed
+import com.gabriele.pallino.data.tasks.Proposed
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -79,6 +81,8 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     private var reminderLeadState: Int? = 0
     private var summaryAtState: LocalTime? = null
     private var eveningAtState: LocalTime? = null
+    private var extractionModeState = ExtractionMode.Rules
+    private var localModelState = LocalModel.Gemma4E2B
     private var dayPartsState = DayParts()
     private var swipeRightState = SwipeAction.Complete
     private var autoBackupState = true
@@ -262,6 +266,14 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             eveningAtState = v
             persistence?.setSetting("evening", v?.toString() ?: "off")
         }
+
+    /** The extraction method and the local model selected in Profile. */
+    var extractionMode: ExtractionMode
+        get() = extractionModeState
+        set(value) { extractionModeState = value; persistence?.setSetting("extractionMode", value.name) }
+    var localModel: LocalModel
+        get() = localModelState
+        set(value) { localModelState = value; persistence?.setSetting("localModel", value.name) }
 
     /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task written with no time. */
     var dayParts: DayParts
@@ -465,6 +477,8 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+        extractionModeState = ExtractionMode.entries.firstOrNull { it.name == get("extractionMode") } ?: ExtractionMode.Rules
+        localModelState = LocalModel.entries.firstOrNull { it.name == get("localModel") } ?: LocalModel.Gemma4E2B
         dayPartsState = DayParts.read(get("dayParts"))
         swipeRightState = SwipeAction.entries.firstOrNull { it.name == get("swipeRight") } ?: SwipeAction.Complete
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
@@ -533,6 +547,8 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")
         put("evening", eveningAtState?.toString() ?: "off")
+        put("extractionMode", extractionModeState.name)
+        put("localModel", localModelState.name)
         put("dayParts", dayPartsState.encode())
         put("swipeRight", swipeRightState.name)
         put("swipeLeft", swipeLeftState.name)
@@ -1320,11 +1336,21 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
      * Creates the tasks "Extract tasks" proposed ([proposed]) that were [picked] (their indices), in the note's
      * project: one under another becomes its subtask when that one is created too, otherwise a task of its own.
      */
-    fun addProposed(proposed: List<Proposed>, picked: List<Int>, projectId: ProjectId?): List<Task> {
+    fun addProposed(proposed: List<Proposed>, picked: List<Int>, projectId: ProjectId?, source: Note? = null): List<Task> {
+        // Checked inside the same transaction as the writes, including concurrent editor changes.
+        if (source != null && notes.firstOrNull { it.id == source.id } != source) return emptyList()
+        if (proposed.any { it.task.title.isBlank() } || proposed.withIndex().any { (i, p) ->
+            p.parent != null && (p.parent !in 0 until i || proposed[p.parent].parent != null)
+        }) return emptyList()
+        val known = tasks.filter { it.noteId != null }.groupBy { it.noteId }
+            .mapValues { (_, list) -> list.map { it.title.trim().lowercase(java.util.Locale.ROOT) }.toMutableSet() }.toMutableMap()
         val made = mutableMapOf<Int, Task>()
-        picked.sorted().forEach { i ->
+        picked.distinct().sorted().forEach { i ->
             val p = proposed.getOrNull(i) ?: return@forEach
-            val t = p.task.copy(projectId = projectId)
+            if (source != null && (p.task.noteId != source.id || p.task.space != source.space)) return@forEach
+            val key = p.task.title.trim().lowercase(java.util.Locale.ROOT)
+            if (p.task.noteId != null && !known.getOrPut(p.task.noteId) { mutableSetOf() }.add(key)) return@forEach
+            val t = p.task.copy(title = p.task.title.trim(), projectId = projectId)
             made[i] = p.parent?.let(made::get)?.let { addSubtask(it.id, t) } ?: addTask(t)
         }
         return made.values.toList()

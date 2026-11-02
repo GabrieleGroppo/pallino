@@ -38,15 +38,14 @@ private val underlineRe = Regex(UNDERLINE)
 fun stripLinkMarkers(body: String): String = body.split('\n').joinToString("\n") { it.replace(Regex("\\s*\\^\\d+\\s*$"), "") }
 
 /** A task "Extract tasks" proposes; [parent] is the index of the proposal it goes under, as a subtask. */
-data class Proposed(val task: Task, val parent: Int? = null)
+typealias Proposed = com.gabriele.pallino.data.tasks.Proposed
 
 /**
  * Tasks the note suggests, for "Extract tasks": every open to-do, plus list items and lines that mention a date or a
  * priority ("Call Luca tomorrow", "- book the room !!"); in a list, every open item. An item under another one becomes
- * its subtask, when that one is proposed too. Runs on the phone with the task language; the remote AI can do a
- * smarter job later behind the same button.
+ * its subtask, when that one is proposed too. Runs on the phone with the task language.
  */
-fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList(), dayParts: DayParts = DayParts()): List<Proposed> {
+fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyList(), dayParts: DayParts = DayParts(), now: java.time.LocalDateTime = java.time.LocalDateTime.now()): List<Proposed> {
     if (note.isTemplate) return emptyList()
     val known = existing.filter { it.noteId == note.id }.map { it.title.lowercase() }.toMutableSet()
     val out = mutableListOf<Proposed>()
@@ -64,11 +63,11 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
                 val content = bulletRe.matchEntire(line)?.groupValues?.get(1)
                     ?: numberedRe.matchEntire(line)?.groupValues?.get(2)
                     ?: line
-                val p = TaskParse(content, places, dayParts = dayParts)
+                val p = TaskParse(content, places, now = now, dayParts = dayParts)
                 if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineSet) content else null
             }
         }
-        val task = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places, dayParts = dayParts).toTask(note.space).copy(noteId = note.id) }
+        val task = text?.let(::plainText)?.takeIf { it.isNotBlank() }?.let { TaskParse(it, places, now = now, dayParts = dayParts).toTask(note.space).copy(noteId = note.id) }
         if (task == null || !known.add(task.title.lowercase())) {
             if (!sub) parent = null
             return@forEach

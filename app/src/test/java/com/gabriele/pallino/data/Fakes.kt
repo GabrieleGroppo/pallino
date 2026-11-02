@@ -26,7 +26,7 @@ import java.time.LocalDate
 class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     val tasks = MutableStateFlow(tasks)
     override fun observeTasks() = tasks
-    override suspend fun addProposed(proposed: List<com.gabriele.pallino.logic.Proposed>, picked: List<Int>, projectId: ProjectId?) =
+    override suspend fun addProposed(proposed: List<com.gabriele.pallino.logic.Proposed>, picked: List<Int>, projectId: ProjectId?, source: Note?) =
         picked.mapNotNull { proposed.getOrNull(it)?.task?.copy(id = TaskId.new(), projectId = projectId) }.also { tasks.value = it + tasks.value }
     // plain changes in memory: the rules (habits, projects following, trash) are DataEditor's, tested there
     private fun change(id: TaskId, f: (Task) -> Task) { tasks.value = tasks.value.map { if (it.id == id) f(it) else it } }

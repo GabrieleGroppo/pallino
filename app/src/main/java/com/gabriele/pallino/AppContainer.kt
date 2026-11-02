@@ -1,5 +1,9 @@
 package com.gabriele.pallino
 
+import java.time.Clock
+import com.gabriele.pallino.logic.notes.ExtractNoteTasks
+import com.gabriele.pallino.data.ai.LocalModelRepository
+import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.account.AccountRepository
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.logic.account.SyncProfile
@@ -32,7 +36,13 @@ import kotlinx.coroutines.SupervisorJob
  * receivers get. Each repository is an interface; the implementations work on the Room
  * database through [RoomStore].
  */
-class AppContainer(data: RoomStore, val account: AccountRepository) {
+class AppContainer(
+    data: RoomStore,
+    val account: AccountRepository,
+    val localModels: LocalModelRepository? = null,
+    val ai: AiProvider? = null,
+    val clock: Clock = Clock.systemDefaultZone(),
+) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -48,6 +58,8 @@ class AppContainer(data: RoomStore, val account: AccountRepository) {
 
     /** The toasts ViewModels post; the root of the UI shows them. */
     val messages = Messages(appScope)
+
+    val extractNoteTasks = ExtractNoteTasks(settings, tasks, ai, clock)
 
     val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
 

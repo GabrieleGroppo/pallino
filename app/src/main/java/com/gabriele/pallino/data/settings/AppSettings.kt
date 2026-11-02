@@ -1,5 +1,7 @@
 package com.gabriele.pallino.data.settings
 
+import com.gabriele.pallino.data.ai.LocalModel
+import com.gabriele.pallino.data.ai.ExtractionMode
 import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.SpaceOpeningPreferences
@@ -33,6 +35,8 @@ data class AppSettings(
     val currentSpace: SpaceId? = null,
     /** A name typed before 0.9 (one field), offered on the welcome screen. */
     val legacyName: String? = null,
+    val extractionMode: ExtractionMode = ExtractionMode.Rules,
+    val localModel: LocalModel = LocalModel.Gemma4E2B,
 ) {
     /** The user is set up once they have a name; until then the app shows the welcome screen. */
     val hasUser: Boolean get() = firstName.isNotBlank()

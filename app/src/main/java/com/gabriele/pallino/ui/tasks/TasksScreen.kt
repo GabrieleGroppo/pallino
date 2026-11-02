@@ -159,7 +159,7 @@ fun TasksScreen(
             // header
             Column(Modifier.statusBarsPadding()) {
                 Row(
-                    Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = if (state.sharedNavigation) 24.dp else 0.dp),
+                    Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -202,14 +202,15 @@ fun TasksScreen(
                         }
                     }
                 }
-                if (!state.sharedNavigation) Row(
+                Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
                         .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (spaceProjects.isEmpty()) 24.dp else 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
-                    state.spaces.forEach { s ->
+                    // with the shared navigation the dots on the right pick the space; All stays here
+                    if (!state.sharedNavigation) state.spaces.forEach { s ->
                         SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
                     }
                 }

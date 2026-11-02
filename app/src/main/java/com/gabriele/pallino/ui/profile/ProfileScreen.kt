@@ -1,5 +1,9 @@
 package com.gabriele.pallino.ui.profile
 
+import com.gabriele.pallino.ui.ai.LocalModelsCard
+import com.gabriele.pallino.data.ai.LocalModel
+import com.gabriele.pallino.data.ai.ExtractionMode
+import com.gabriele.pallino.ui.ai.displayName
 import com.gabriele.pallino.data.settings.DayParts
 import com.gabriele.pallino.data.settings.DayPart
 import com.gabriele.pallino.ui.*
@@ -368,6 +372,20 @@ fun ProfileScreen(
             DayPartsCard(settings.dayParts) { change { s -> s.copy(dayParts = it) } }
 
             Spacer(Modifier.height(8.dp))
+            Section("Task extraction")
+            OptionsCard("Extraction mode", "All proposals are reviewed before any task is created.",
+                listOf(ExtractionMode.Rules to "Rules", ExtractionMode.LocalAi to "Local AI"), settings.extractionMode,
+            ) { change { s -> s.copy(extractionMode = it) } }
+            OptionsCard("Local model", "Only the selected model is loaded. Note text stays on this device.",
+                LocalModel.entries.map { it to it.displayName() }, settings.localModel,
+            ) { change { s -> s.copy(localModel = it) } }
+            LocalModelsCard(state.models,
+                onDownload = { viewModel.onAction(ProfileAction.DownloadModel(it)) },
+                onCancel = { viewModel.onAction(ProfileAction.CancelModel(it)) },
+                onRemove = { viewModel.onAction(ProfileAction.RemoveModel(it)) },
+            )
+
+            Spacer(Modifier.height(8.dp))
             Section("Pallino Cloud")
             val cloud = state.cloud
             SettingSwitch(
@@ -419,7 +437,7 @@ fun ProfileScreen(
             ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
             SettingSwitch(
                 "Shared space navigation (experimental)",
-                "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All spaces is available in the overviews. Turn off to return to separate selections.",
+                "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All, at the top of the overviews, shows every space. Turn off to return to separate selections.",
                 settings.sharedNavigation,
             ) { change { s -> s.copy(sharedNavigation = it) } }
 

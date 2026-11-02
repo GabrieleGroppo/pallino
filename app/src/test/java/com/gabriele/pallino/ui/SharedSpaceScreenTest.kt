@@ -60,10 +60,53 @@ class SharedSpaceScreenTest {
         data.store.sharedSpaceNavigation = true
         rule.setContent { SpaceNavigationRail(Spaces.toList(), data.store.sharedSpaceScope, { data.store.selectSpaceScope(it) }, Modifier) }
         rail().performTouchInput { swipe(start = center.copy(y = height - 4f), end = center.copy(y = 4f), durationMillis = 500) }
-        assertNull(data.store.sharedSpaceScope)
+        // the first dot is the first space: All spaces is not on the rail
+        assertEquals(sid(0), data.store.sharedSpaceScope)
         rail().performTouchInput { swipe(start = center.copy(y = 4f), end = center.copy(y = height - 4f), durationMillis = 500) }
         assertEquals(third, data.store.sharedSpaceScope)
         assertEquals(third, data.store.notesSpace)
+    }
+
+    @Test fun allSpacesIsAButtonAtTheTopOfTheOverviewsAndNotADot() {
+        val data = TestData()
+        val work = data.store.addSpace("Work", 0)
+        data.store.addTask(Task(tid(0), sid(0), "Personal task", day = inDays(0)))
+        data.store.addTask(Task(tid(0), work, "Work task", day = inDays(0)))
+        data.store.sharedSpaceNavigation = true
+        var tab by mutableStateOf(NavTab.Tasks)
+        rule.setContent {
+            when (tab) {
+                NavTab.Tasks -> TasksScreen(data, Toaster(), onNav = { tab = it })
+                NavTab.Notes -> NotesScreen(data, onNav = { tab = it }, onOpenNote = {})
+                else -> FocusScreen(data, Toaster(), onNav = { tab = it })
+            }
+        }
+        // one dot per space, and only All at the top: no chip for each space
+        rule.onNodeWithContentDescription("Space: Personal, 1 of 2. Tap or slide to change.").assertExists()
+        rule.onAllNodesWithContentDescription("Work").assertCountEquals(0)
+        rule.onNodeWithContentDescription("All").performClick()
+        assertNull(data.store.sharedSpaceScope)
+        rule.onNodeWithContentDescription("All, selected").assertExists()
+        rule.onNodeWithContentDescription("Space: All spaces. Tap or slide to pick one of 2.").assertExists()
+        rule.onNodeWithText("Work task").assertExists()
+        rule.onNodeWithText("Personal task").assertExists()
+        // from All spaces the next dot is the first space
+        rail().performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(sid(0), data.store.sharedSpaceScope)
+        rule.onAllNodesWithText("Work task").assertCountEquals(0)
+
+        rule.onNodeWithText("Notes").performClick()
+        rule.onNodeWithContentDescription("All").performClick()
+        assertNull(data.store.sharedSpaceScope)
+        rule.onNodeWithContentDescription("Space: All spaces. Tap or slide to pick one of 2.").assertExists()
+
+        rule.onNodeWithText("Focus").performClick()
+        rule.onNodeWithContentDescription("All, selected").assertExists()
+        rail().performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(sid(0), data.store.sharedSpaceScope)
+        rule.onNodeWithContentDescription("All").performClick()
+        assertNull(data.store.sharedSpaceScope)
+        rule.onNodeWithText("Work task").assertExists()
     }
 
     @Test fun addUsesTheBareDotsWithoutAllSpacesAndKeepsTheDraftWhenChangingSpace() {

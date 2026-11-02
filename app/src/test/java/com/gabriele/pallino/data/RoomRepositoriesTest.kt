@@ -68,4 +68,18 @@ class RoomRepositoriesTest {
         assertTrue(c.trash.restore(entry))
         assertEquals(listOf("Undo me"), c.tasks.observeTasks().first().map { it.title })
     }
+    @Test fun extractionPreferencesPersistAndLegacyDefaultsRemainRules() = runBlocking {
+        val data = TestData()
+        val settings = data.container.settings
+        assertEquals(com.gabriele.pallino.data.ai.ExtractionMode.Rules, settings.observeSettings().first().extractionMode)
+        assertEquals(com.gabriele.pallino.data.ai.LocalModel.Gemma4E2B, settings.observeSettings().first().localModel)
+        settings.updateSettings { it.copy(extractionMode = com.gabriele.pallino.data.ai.ExtractionMode.LocalAi, localModel = com.gabriele.pallino.data.ai.LocalModel.Qwen3Small) }
+        val again = AppContainer(RoomStore(data.database), FakeAccountRepository())
+        assertEquals(com.gabriele.pallino.data.ai.ExtractionMode.LocalAi, again.settings.observeSettings().first().extractionMode)
+        assertEquals(com.gabriele.pallino.data.ai.LocalModel.Qwen3Small, again.settings.observeSettings().first().localModel)
+        val restored = Backup.read(data.container.transfer.exportBackup())
+        assertEquals("LocalAi", restored.settings!!["extractionMode"])
+        assertEquals("Qwen3Small", restored.settings["localModel"])
+    }
+
 }

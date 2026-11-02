@@ -1,5 +1,8 @@
 package com.gabriele.pallino
 
+import java.io.File
+import com.gabriele.pallino.data.ai.local.LiteRtAiProvider
+import com.gabriele.pallino.data.ai.local.FileLocalModelRepository
 import android.app.Application
 import com.gabriele.pallino.data.legacy.LegacyImporter
 import com.gabriele.pallino.data.local.PallinoDatabase
@@ -20,7 +23,8 @@ class PallinoApp : Application() {
     val database: PallinoDatabase by lazy { PallinoDatabase.open(this) }
     val container: AppContainer by lazy {
         val account = CloudAccountRepository(CloudApi(UrlConnectionTransport()), KeystoreSessionVault(this))
-        AppContainer(data, account).also(::watchReminders)
+        val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
+        AppContainer(data, account, models, LiteRtAiProvider(models)).also(::watchReminders)
     }
     private val data: RoomStore by lazy {
         // the first start on Room moves the old database in (or fails, leaving it as it was, rather than start empty)

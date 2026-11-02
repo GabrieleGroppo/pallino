@@ -353,3 +353,33 @@ versioni SQLite legacy.
 Riferimenti: [data layer](https://developer.android.com/topic/architecture/data-layer),
 [offline-first](https://developer.android.com/topic/architecture/data-layer/offline-first),
 [relazioni Room](https://developer.android.com/training/data-storage/room/relationships).
+
+## Estrazione di task con AI locale (2 novembre 2026)
+
+- `data/ai/AiProvider` espone solo modelli applicativi ed esiti distinti (successo, modello assente,
+  runtime indisponibile, input troppo lungo, risposta non valida, errore). SDK LiteRT-LM 0.19.0,
+  prompt v1 e JSON grezzo restano in `data/ai/local`, collegati in `AppContainer`.
+- `logic/notes/ExtractNoteTasks` legge modalità e modello dalle impostazioni, conserva le regole come
+  default, prepara spazio/progetto/collegamento alla nota e rimuove i titoli duplicati. Data e fuso sono
+  passati al modello a ogni richiesta. Una singola data riconoscibile nell'estratto viene verificata con
+  `TaskParse` e lo stesso `Clock` del prompt, dopo aver osservato Qwen confondere oggi e domani.
+- `Proposed` appartiene ora a `data/tasks` (alias legacy in `logic/NoteLanguage`). La revisione consente
+  selezione, titolo, data, scadenza e relazione task/sottotask. `TaskRepository.addProposed` continua a
+  essere l'unico salvataggio atomico: verifica lo snapshot della nota e i duplicati nella transazione.
+  Nessun task creato automaticamente, nessuna modifica al testo originale.
+- `FileLocalModelRepository` usa revisioni immutabili e SHA-256 del catalogo pubblico per Gemma 4 E2B
+  (2.588.147.712 byte) e Qwen3 0.6B (613.722.264 byte). Download temporaneo, annullamento, verifica e
+  attivazione tramite rinomina; file sotto `noBackupFilesDir`, fuori dai trasferimenti di dati e dai
+  backup Android. Le preferenze sono normali chiavi della mappa impostazioni: i vecchi backup restano
+  leggibili senza modifica dello schema Room o del formato `.pallino`.
+- Una lease serializza download/rimozione/inferenza; ogni estrazione usa un engine temporaneo fuori
+  dal thread UI, chiuso anche all'annullamento. GPU prima di CPU sui telefoni; CPU sugli emulatori.
+  Limite esplicito di 6000 byte UTF-8 per titolo e corpo, riserva per risposta e template e contesto
+  allocato sull'input. Nessun troncamento o invio remoto del testo.
+- Attesa: testa della mascotte esistente e cinque pallini, risorse vector/animated-vector (circa 10 KB
+  di XML sorgente). Animazione Android nativa, nessun ciclo di ricomposizione Compose o bitmap per
+  fotogramma; stop all'uscita/pausa e rispetto delle animazioni disabilitate nel sistema.
+
+Verifica e limiti effettivi: suite completa, prove dispositivo e dati di test sono riportati in
+[LOCAL_AI.md](LOCAL_AI.md). L'emulatore non certifica prestazioni e qualità su hardware reale; Gemma
+è lasciato alla prova del proprietario, che ha chiesto di non procedere col suo download sul telefono.

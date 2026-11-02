@@ -1,6 +1,7 @@
 package com.gabriele.pallino.data
 
 import com.gabriele.pallino.logic.extractTasks
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -47,4 +48,30 @@ class ListNoteTest {
         s.addProposed(p, listOf(1), null)
         assertNull(s.tasks.first { it.title == "Candles" }.parentId)
     }
+    @Test fun reviewedProposalsAreAtomicWhenSourceChangesAndKeepEditsAndHierarchy() {
+        val s = editor()
+        val source = s.addNote(Note(NoteId.new(), s.spaces.first().id, "Test", "- [ ] Parent\n  - [ ] Child"))
+        val proposals = extractTasks(source, emptyList()).map { it.copy(task = it.task.copy(day = java.time.LocalDate.of(2026, 11, 3))) }
+        s.updateNote(source.copy(body = "Changed"))
+        assertEquals(emptyList<Task>(), s.addProposed(proposals, listOf(0, 1), null, source))
+        assertEquals(0, s.tasks.size)
+        s.updateNote(source)
+        val edited = proposals.mapIndexed { index, p -> if (index == 0) p.copy(task = p.task.copy(title = "Edited parent")) else p }
+        val made = s.addProposed(edited, listOf(0, 1, 1), null, source)
+        assertEquals(2, made.size)
+        assertEquals(made[0].id, made[1].parentId)
+        assertEquals("Edited parent", made[0].title)
+        assertEquals(java.time.LocalDate.of(2026, 11, 3), made[0].day)
+        assertEquals(source, s.note(source.id))
+        assertTrue(s.addProposed(edited, listOf(0, 1), null, source).isEmpty())
+    }
+
+    @Test fun invalidHierarchySavesNothing() {
+        val s = editor()
+        val source = s.addNote(Note(NoteId.new(), s.spaces.first().id, "Test", "- [ ] Parent\n  - [ ] Child"))
+        val proposals = extractTasks(source, emptyList()).mapIndexed { index, p -> if (index == 0) p.copy(parent = 1) else p }
+        assertTrue(s.addProposed(proposals, listOf(0, 1), null, source).isEmpty())
+        assertTrue(s.tasks.isEmpty())
+    }
+
 }

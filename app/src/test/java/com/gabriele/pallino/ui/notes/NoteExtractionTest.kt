@@ -1,0 +1,95 @@
+package com.gabriele.pallino.ui.notes
+
+import androidx.lifecycle.ViewModelStore
+import com.gabriele.pallino.data.*
+import com.gabriele.pallino.data.ai.*
+import com.gabriele.pallino.data.settings.AppSettings
+import com.gabriele.pallino.logic.notes.ExtractNoteTasks
+import com.gabriele.pallino.ui.common.Messages
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.*
+import kotlinx.coroutines.test.*
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class NoteExtractionTest {
+    private val store = ViewModelStore()
+    @Before fun setup() { Dispatchers.setMain(StandardTestDispatcher()) }
+    @After fun cleanup() { store.clear(); Dispatchers.resetMain() }
+    private val note = Note(NoteId("note"), PERSONAL, "Test", "- [ ] Call Luca\n  - [ ] Ask about report")
+
+    private fun TestScope.model(notes: FakeNoteRepository, tasks: FakeTaskRepository, settings: FakeSettingsRepository, provider: AiProvider? = null): NoteViewModel {
+        val model = NoteViewModel(note.id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL))),
+            FakeProjectRepository(), FakePlaceRepository(), settings, FakeTrashRepository(), Messages(backgroundScope), backgroundScope,
+            ExtractNoteTasks(settings, tasks, provider, Clock.systemUTC()))
+        store.put("note", model)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        runCurrent()
+        return model
+    }
+
+    @Test fun reviewEditsAreSavedOnlyOnConfirmationAndNoteIsPreserved() = runTest {
+        val notes = FakeNoteRepository(listOf(note)); val tasks = FakeTaskRepository()
+        val model = model(notes, tasks, FakeSettingsRepository())
+        model.onAction(NoteAction.ExtractTasks); runCurrent()
+        assertEquals(2, model.uiState.value.candidates!!.size)
+        assertTrue(tasks.tasks.value.isEmpty())
+        val first = model.uiState.value.candidates!!.first()
+        model.onAction(NoteAction.ProposalEdited(0, first.copy(task = first.task.copy(title = "Phone Luca", day = LocalDate.of(2026, 11, 4), deadline = LocalDate.of(2026, 11, 5)))))
+        model.onAction(NoteAction.CreateTasks(listOf(0))); runCurrent()
+        val saved = tasks.tasks.value.single()
+        assertEquals("Phone Luca", saved.title)
+        assertEquals(LocalDate.of(2026, 11, 4), saved.day)
+        assertEquals(LocalDate.of(2026, 11, 5), saved.deadline)
+        assertEquals(note, notes.notes.value.single())
+    }
+
+    @Test fun changedNoteDisablesSavingAndRequiresReextraction() = runTest {
+        val notes = FakeNoteRepository(listOf(note)); val tasks = FakeTaskRepository()
+        val model = model(notes, tasks, FakeSettingsRepository())
+        model.onAction(NoteAction.ExtractTasks); runCurrent()
+        notes.update(note.copy(body = "New text")); runCurrent()
+        assertTrue(model.uiState.value.extractionStale)
+        model.onAction(NoteAction.CreateTasks(listOf(0))); runCurrent()
+        assertTrue(tasks.tasks.value.isEmpty())
+        model.onAction(NoteAction.ExtractTasks); runCurrent()
+        assertFalse(model.uiState.value.extractionStale)
+        assertTrue(model.uiState.value.candidates!!.isEmpty())
+    }
+
+    @Test fun dismissalCancelsInferenceWithoutSavingAndRetryWorks() = runTest {
+        var cancelled = false
+        val provider = object : AiProvider {
+            override suspend fun extract(model: LocalModel, text: String, today: LocalDate, zone: ZoneId): AiExtraction {
+                try { awaitCancellation() } finally { cancelled = true }
+            }
+        }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.LocalAi) }
+        val tasks = FakeTaskRepository()
+        val model = model(FakeNoteRepository(listOf(note)), tasks, settings, provider)
+        model.onAction(NoteAction.ExtractTasks); runCurrent()
+        assertTrue(model.uiState.value.extracting)
+        model.dismissExtraction(); runCurrent()
+        assertTrue(cancelled)
+        assertFalse(model.uiState.value.extracting)
+        assertTrue(tasks.tasks.value.isEmpty())
+        model.onAction(NoteAction.ExtractWithRules); runCurrent()
+        assertEquals(2, model.uiState.value.candidates!!.size)
+    }
+
+    @Test fun missingModelIsRecoverableWithExplicitRules() = runTest {
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.LocalAi) }
+        val model = model(FakeNoteRepository(listOf(note)), FakeTaskRepository(), settings)
+        model.onAction(NoteAction.ExtractTasks); runCurrent()
+        assertEquals(AiExtraction.Unavailable, model.uiState.value.extractionProblem)
+        assertNull(model.uiState.value.candidates)
+        model.onAction(NoteAction.ExtractWithRules); runCurrent()
+        assertNull(model.uiState.value.extractionProblem)
+        assertEquals(2, model.uiState.value.candidates!!.size)
+    }
+}

@@ -60,4 +60,13 @@ class ArchitectureTest {
         val missing = legacyScreens.filter { !File(root, it).exists() }
         assertTrue("Files gone from the code but still listed as legacy (take them out): $missing", missing.isEmpty())
     }
+    @Test fun aiRuntimeAndRawProtocolStayInsideTheLocalImplementation() {
+        val offenders = sources("").filter { file ->
+            !file.path().startsWith("data/ai/local/") && file.imports().any { it.contains("com.google.ai.edge.litertlm") }
+        }
+        assertTrue("AI runtime outside implementation: ${offenders.map { it.path() }}", offenders.isEmpty())
+        val contracts = sources("data/ai").filter { !it.path().contains("/local/") }
+        assertTrue(contracts.all { file -> file.imports().none { it.startsWith("import android.") || it.startsWith("import androidx.") } })
+    }
+
 }

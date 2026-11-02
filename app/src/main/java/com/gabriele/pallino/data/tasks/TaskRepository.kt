@@ -1,10 +1,11 @@
 package com.gabriele.pallino.data.tasks
 
+import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
-import com.gabriele.pallino.logic.Proposed
+import com.gabriele.pallino.data.tasks.Proposed
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDateTime
 
@@ -15,9 +16,11 @@ interface TaskRepository {
 
     /**
      * Creates the tasks "Extract tasks" proposed that were [picked] (their indices), in [projectId]: one under another
-     * becomes its subtask when that one is created too. Returns them.
+     * becomes its subtask when that one is created too. Returns the tasks actually created (duplicates excluded).
+     * When [source] is supplied, verifies that the note still matches it in the same transaction; a stale source
+     * or invalid hierarchy creates nothing and returns an empty list.
      */
-    suspend fun addProposed(proposed: List<Proposed>, picked: List<Int>, projectId: ProjectId?): List<Task>
+    suspend fun addProposed(proposed: List<Proposed>, picked: List<Int>, projectId: ProjectId?, source: Note? = null): List<Task>
 
     /** Adds a task with a new id (its person known by name in its space, tags capped); returns it as saved. */
     suspend fun add(task: Task): Task

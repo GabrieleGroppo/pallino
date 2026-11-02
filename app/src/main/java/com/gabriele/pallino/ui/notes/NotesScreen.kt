@@ -156,7 +156,7 @@ fun NotesScreen(
     Box(Modifier.fillMaxSize().background(main)) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding()) {
-            Row(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = if (state.sharedNavigation) 24.dp else 0.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (templates) "Templates" else if (archive) "Archive" else sp?.name ?: "All notes",
@@ -191,14 +191,15 @@ fun NotesScreen(
                     )
                 }
             }
-            if (!state.sharedNavigation) Row(
+            Row(
                 Modifier
                     .horizontalScroll(rememberScrollState())
                     .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
-                state.spaces.forEach { s ->
+                // with the shared navigation the dots on the right pick the space; All stays here
+                if (!state.sharedNavigation) state.spaces.forEach { s ->
                     SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
                 }
             }
@@ -313,12 +314,15 @@ fun NoteRoute(
     onOpenNote: (NoteId) -> Unit = {},
     initialEditing: Boolean = false,
     onUseTemplate: (NoteId) -> Unit = {},
+    onManageModels: () -> Unit = {},
 ) = EntryScope("note:${noteId.value}") {
     val viewModel: NoteViewModel = viewModel(factory = factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    DisposableEffect(viewModel) { onDispose { viewModel.dismissExtraction() } }
     NoteDetailScreen(
         state, viewModel::onAction, toaster, onBack, onOpenTasksForNote, onOpenNote, initialEditing, onUseTemplate,
+        onManageModels = onManageModels,
         onSaveAsTemplate = {
             scope.launch { viewModel.saveAsTemplate()?.let { template -> toaster.show("Template saved", "Open") { onOpenNote(template.id) } } }
         },
@@ -344,6 +348,7 @@ fun NoteDetailScreen(
     initialEditing: Boolean = false,
     onUseTemplate: (NoteId) -> Unit = {},
     onSaveAsTemplate: () -> Unit = {},
+    onManageModels: () -> Unit = {},
     onMerge: (other: Note, keepCurrent: Boolean) -> Unit = { _, _ -> },
 ) {
     if (state.isLoading) return
@@ -748,14 +753,8 @@ fun NoteDetailScreen(
                 },
             )
         }
-        state.candidates?.let { list ->
-            ExtractSheet(
-                note = note,
-                candidates = list,
-                space = c,
-                onDismiss = { onAction(NoteAction.CandidatesDismissed) },
-                onCreate = { picked -> onAction(NoteAction.CreateTasks(picked)) },
-            )
+        if (state.extracting || state.extractionProblem != null || state.candidates != null) {
+            ExtractSheet(state, c, onAction, onManageModels)
         }
     }
 }
@@ -833,100 +832,6 @@ private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -
                     Spacer(Modifier.weight(1f))
                     Text("Merge", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-/** The tasks "Extract tasks" found, to pick before creating them. */
-@Composable
-private fun ExtractSheet(note: Note, candidates: List<Proposed>, space: Space, onDismiss: () -> Unit, onCreate: (picked: List<Int>) -> Unit) {
-    val c = space
-    var skipped by remember(candidates) { mutableStateOf(setOf<Int>()) }
-    BackHandler(onBack = onDismiss)
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color(0x7314141B))
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-        )
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                .background(Ink.Elevated)
-                .navigationBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
-            Text("Tasks from this note", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-            Text(
-                (if (note.type == NoteType.List) "The open items; one under another becomes its subtask." else "Open to-dos and lines with a date or a priority; one under another becomes its subtask.") +
-                    " Found on this phone; they’re attached to “${note.title}”.",
-                color = Ink.Muted, fontSize = 14.sp, lineHeight = 19.sp,
-            )
-            if (candidates.isEmpty()) {
-                Text(
-                    "No new tasks here. Write a to-do, or a line like “call Luca tomorrow”.",
-                    color = Ink.Text, fontSize = 15.sp, modifier = Modifier.padding(vertical = 16.dp),
-                )
-            }
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                candidates.forEachIndexed { i, p ->
-                    val t = p.task
-                    val on = i !in skipped
-                    Row(
-                        Modifier
-                            // a subtask, under its task
-                            .padding(start = if (p.parent != null) 28.dp else 0.dp)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (on) c.bg else Ink.Chip)
-                            .toggleable(value = on, role = Role.Checkbox) { skipped = if (it) skipped - i else skipped + i }
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(22.dp)
-                                .background(if (on) c.main else Color.Transparent, RoundedCornerShape(6.dp))
-                                .border(2.dp, if (on) c.main else Ink.Faint, RoundedCornerShape(6.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (on) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(t.title, color = if (on) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            val meta = listOfNotNull(
-                                whenLabel(t, LocalToday.current),
-                                deadlineLabel(t)?.let { "by $it" },
-                                if (t.prio < 4) prioMarks(t.prio) else null,
-                            )
-                            if (meta.isNotEmpty()) Text(meta.joinToString(" · "), color = Ink.Muted, fontSize = 13.sp)
-                        }
-                    }
-                }
-            }
-            val n = candidates.size - skipped.size
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill(onClick = onDismiss, background = Ink.Chip, height = 52.dp, modifier = Modifier.weight(1f)) {
-                    Spacer(Modifier.weight(1f))
-                    Text("Cancel", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.weight(1f))
-                }
-                if (n > 0) {
-                    Pill(
-                        onClick = { onCreate(candidates.indices.filter { it !in skipped }) },
-                        background = c.main, height = 52.dp, modifier = Modifier.weight(1.4f),
-                    ) {
-                        Spacer(Modifier.weight(1f))
-                        Text("Create $n " + (if (n == 1) "task" else "tasks"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.weight(1f))
-                    }
                 }
             }
         }
