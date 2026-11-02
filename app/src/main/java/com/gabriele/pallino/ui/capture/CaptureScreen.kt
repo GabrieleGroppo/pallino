@@ -156,8 +156,6 @@ class CaptureState {
     var isList by mutableStateOf(false)
     /** The list being written in List mode; the title is the note's. */
     var list by mutableStateOf(ListDraft())
-    /** Meeting mode (AI): listens to a meeting and pulls out tasks and minutes. */
-    var meeting by mutableStateOf(false)
     var text by mutableStateOf(TextFieldValue(""))
     /** The note's title; left empty, the note takes one from its text (noteTitleFrom). */
     var title by mutableStateOf(TextFieldValue(""))
@@ -205,11 +203,10 @@ fun CaptureRoute(
     state: CaptureState,
     toaster: Toaster,
     onNav: (NavTab) -> Unit,
-    onStartMeeting: () -> Unit,
     onOpenProfile: () -> Unit,
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    CaptureScreen(ui, viewModel::onAction, state, toaster, onNav, onStartMeeting, onOpenProfile)
+    CaptureScreen(ui, viewModel::onAction, state, toaster, onNav, onOpenProfile)
 }
 
 /** Add. What is being written lives in [state] (kept while other screens are open); the rest comes from [ui]. */
@@ -221,7 +218,6 @@ fun CaptureScreen(
     state: CaptureState,
     toaster: Toaster,
     onNav: (NavTab) -> Unit,
-    onStartMeeting: () -> Unit,
     onOpenProfile: () -> Unit,
 ) {
     var showPallinoInfo by remember { mutableStateOf(false) }
@@ -237,9 +233,8 @@ fun CaptureScreen(
     var titleFocused by remember { mutableStateOf(false) }
     var bodyFocused by remember { mutableStateOf(false) }
 
-    val meeting = state.meeting && prefs.cloudConnected
     // a note or a list: both have a title and no microphone, and are saved as notes
-    val isNote = state.isNote && !meeting
+    val isNote = state.isNote
     val isList = isNote && state.isList
     val text = state.text.text
     val title = state.title.text
@@ -250,7 +245,7 @@ fun CaptureScreen(
     val listening = state.listening
     val locked = state.locked
 
-    val showKb = WindowInsets.isImeVisible && (taskFocused || titleFocused || bodyFocused) && !listening && !meeting
+    val showKb = WindowInsets.isImeVisible && (taskFocused || titleFocused || bodyFocused) && !listening
     val haptic = LocalHapticFeedback.current
 
     val placeNames = ui.placeNames
@@ -277,12 +272,6 @@ fun CaptureScreen(
     }
 
     fun setMode(mode: AddMode) {
-        if (state.meeting) {
-            state.meeting = false
-            state.isNote = mode != AddMode.Task
-            state.isList = mode == AddMode.List
-            return
-        }
         val now = when {
             !state.isNote -> AddMode.Task
             state.isList -> AddMode.List
@@ -389,13 +378,7 @@ fun CaptureScreen(
         }
     }
 
-    fun setMeeting() {
-        clearFocus()
-        cancelListening()
-        state.meeting = true
-    }
-
-    val canAdd = !meeting && if (isNote) title.isNotBlank() || noteText.isNotBlank() else text.isNotBlank()
+    val canAdd = if (isNote) title.isNotBlank() || noteText.isNotBlank() else text.isNotBlank()
 
     fun add() {
         if (!canAdd) return
@@ -544,23 +527,11 @@ fun CaptureScreen(
     val styleTile = Tile("Style", if (checks) AppIcons.Todo else AppIcons.Bullets, false, sub = if (checks) "Checks" else "Bullets") {
         list.style = if (checks) ListStyle.Bullets else ListStyle.Checks
     }
-    val tiles: List<Tile> = if (meeting) {
-        listOf(
-            Tile("Tasks", AppIcons.TaskCircle, prefs.meetingTasks, sub = if (prefs.meetingTasks) "Automatic" else "Off") {
-                onAction(CaptureAction.MeetingTasksToggled)
-            },
-            Tile("Minutes", AppIcons.NoteDoc, prefs.meetingMinutes, sub = if (prefs.meetingMinutes) "Automatic" else "Off") {
-                onAction(CaptureAction.MeetingMinutesToggled)
-            },
-        )
-    } else {
-        listOfNotNull(if (isList) styleTile else previewTile, projectTile)
-    }
+    val tiles: List<Tile> = listOfNotNull(if (isList) styleTile else previewTile, projectTile)
 
     // the same two in the row above the keyboard; for a list, also the item's indent (one step in, or back out)
     val projectPill = projectTile?.let { Tile(projectLabel ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) }
     val pills: List<Tile> = when {
-        meeting -> emptyList()
         isList -> listOfNotNull(
             Tile(if (checks) "Checks" else "Bullets", styleTile.icon, false, onClick = styleTile.onClick),
             Tile("Indent", AppIcons.Indent, false) { list.focused?.let(list::indent) },
@@ -574,7 +545,7 @@ fun CaptureScreen(
     val taskPreview = !isNote && state.preview
     val chips: List<String> = when {
         // the task preview already shows what was understood
-        meeting || taskPreview -> emptyList()
+        taskPreview -> emptyList()
         isNote -> buildList {
             if (isList) {
                 val n = listItems(noteText).size
@@ -590,7 +561,7 @@ fun CaptureScreen(
     }
 
     val suggest: Pair<String, () -> Unit>? = when {
-        listening || meeting || taskPreview -> null
+        listening || taskPreview -> null
         !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(AddMode.Note) }
         isNote && !isList && parse.dateSet && !body.contains('\n') && (title + body).length < 90 -> "Looks like a task · switch" to { setMode(AddMode.Task) }
         else -> null
@@ -600,11 +571,9 @@ fun CaptureScreen(
     val hasText = if (isNote) title.isNotEmpty() || noteText.isNotEmpty() else text.isNotEmpty()
     val latestCanAdd by rememberUpdatedState(canAdd)
     val latestIsNote by rememberUpdatedState(isNote)
-    val latestMeeting by rememberUpdatedState(meeting)
     val onAddAction by rememberUpdatedState({ add() })
     val onStartListening by rememberUpdatedState({ startListening() })
     val onFinishListening by rememberUpdatedState({ finishListening() })
-    val onMeetingStart by rememberUpdatedState(onStartMeeting)
 
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -670,11 +639,9 @@ fun CaptureScreen(
                             .background(h.fill)
                             .padding(2.dp),
                     ) {
-                        Segment("Task", AppIcons.TaskCircle, !isNote && !meeting, h) { setMode(AddMode.Task) }
+                        Segment("Task", AppIcons.TaskCircle, !isNote, h) { setMode(AddMode.Task) }
                         Segment("Note", AppIcons.NoteDoc, isNote && !isList, h) { setMode(AddMode.Note) }
                         Segment("List", AppIcons.Bullets, isList, h) { setMode(AddMode.List) }
-                        // meetings need the remote AI: without a cloud account the app is offline-only and hides them
-                        if (prefs.cloudConnected) Segment("Meeting", AppIcons.Sparkle, meeting, h) { setMeeting() }
                     }
                 }
 
@@ -686,7 +653,6 @@ fun CaptureScreen(
                 ) {
                     val endPad = if (prefs.sharedNavigation) 0.dp else 36.dp
                     when {
-                        meeting -> MeetingIntro(cur, h, prefs.meetingTasks, prefs.meetingMinutes)
                         listening || state.transcribing -> ListeningView(locked, state.transcribing, state.heard, h)
                         !isNote && state.preview -> TaskPreview(
                             // who as the space knows them (@anna → Anna Maria), before the task is saved
@@ -818,7 +784,7 @@ fun CaptureScreen(
                                 }
                             }
                             // start over: one tap empties what is written, with Undo on the toast
-                            if (hasText && !listening && !state.transcribing && !meeting) {
+                            if (hasText && !listening && !state.transcribing) {
                                 Pill(onClick = { clearAll() }, background = h.fill, startPad = 12.dp, endPad = 16.dp,
                                     modifier = Modifier.semantics { contentDescription = "Clear what is written" }) {
                                     Icon(AppIcons.Trash, null, tint = h.fg, modifier = Modifier.size(20.dp))
@@ -837,7 +803,6 @@ fun CaptureScreen(
                         // A note has no mic (its dictation isn't ready): send, faded until there is text.
                         val holdScale by animateFloatAsState(if (state.holding && !locked) 1.18f else 1f, label = "hold")
                         val aria = when {
-                            meeting -> "Start meeting"
                             listening -> if (locked) "Done" else "Release to finish"
                             canAdd -> if (isList) "Save list" else if (isNote) "Save note" else "Add task"
                             isList -> "Save list: write an item first"
@@ -861,9 +826,6 @@ fun CaptureScreen(
                                         val down = awaitFirstDown()
                                         down.consume()
                                         when {
-                                            latestMeeting -> {
-                                                if (waitForUpOrCancellation() != null) onMeetingStart()
-                                            }
                                             state.listening && state.locked -> {
                                                 if (waitForUpOrCancellation() != null) onFinishListening()
                                             }
@@ -950,7 +912,7 @@ fun CaptureScreen(
             ) {
                 // the quick options for tasks can be turned off in Profile
                 // Preview and Project can be turned off in Profile
-                if (meeting || prefs.addTiles) {
+                if (prefs.addTiles) {
                     Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
                         TileGrid(tiles, cur, onColor = false)
                     }
@@ -1427,39 +1389,3 @@ private fun LockPill(h: Header, modifier: Modifier) {
     }
 }
 
-/** Meeting mode, before starting: what the AI will do. */
-@Composable
-private fun MeetingIntro(cur: Space, h: Header, tasks: Boolean, minutes: Boolean) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(top = 4.dp, end = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text("Meeting", color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp)
-        Text(
-            "Put the phone on the table and tap the button. This phone transcribes; afterwards Pallino Cloud " + when {
-                tasks && minutes -> "pulls out the tasks and writes the minutes."
-                tasks -> "pulls out the tasks."
-                minutes -> "writes the minutes."
-                else -> "keeps the transcript."
-            },
-            color = h.fg, fontSize = 17.sp, lineHeight = 25.sp,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (tasks) Pill(onClick = null, background = h.fill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
-                Icon(AppIcons.TaskCircle, null, tint = h.fg, modifier = Modifier.size(14.dp))
-                Text("Tasks", color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
-            if (minutes) Pill(onClick = null, background = h.fill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
-                Icon(AppIcons.NoteDoc, null, tint = h.fg, modifier = Modifier.size(14.dp))
-                Text("Minutes", color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        Text(
-            "Prototype: plays a sample ${cur.name} meeting; transcription and cloud are simulated.",
-            color = h.fg.copy(alpha = 0.75f), fontSize = 13.sp,
-        )
-    }
-}

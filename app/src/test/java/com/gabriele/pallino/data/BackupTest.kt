@@ -43,11 +43,11 @@ class BackupTest {
     fun eraseDeletesEverythingAndForgetsTheUser() {
         val store = demoStore(db())
         store.completeOnboarding("Ada", "")
-        store.cloudConnected = true
+        store.showAddTiles = false
         store.eraseAll()
         assertFalse(store.hasUser)
         assertTrue(store.tasks.isEmpty() && store.notes.isEmpty())
-        assertFalse(store.cloudConnected) // back to the default: offline
+        assertTrue(store.showAddTiles) // the preferences back to their defaults
         assertEquals(listOf("Personal"), Spaces.map { it.name })
         assertTrue(store.projects.isEmpty())
         val again = editor(db())

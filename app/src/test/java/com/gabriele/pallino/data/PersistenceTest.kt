@@ -58,8 +58,6 @@ class PersistenceTest {
         a.showKeyboardBar = false
         a.firstName = "Ada"
         a.lastName = "Lovelace"
-        a.meetingMinutes = false
-        a.cloudConnected = true
         a.showAddTiles = false
 
         val b = editor(db()) // "reopen the app"
@@ -79,8 +77,6 @@ class PersistenceTest {
         assertFalse(b.showKeyboardBar)
         assertEquals("Ada", b.firstName)
         assertEquals("AL", b.initials)
-        assertEquals(false, b.meetingMinutes)
-        assertTrue(b.cloudConnected)
         assertFalse(b.showAddTiles)
         // notes get UUIDs; tags move out of the text; to-dos stay text and make no tasks
         val g = b.notes.first { it.title == "Groceries" }

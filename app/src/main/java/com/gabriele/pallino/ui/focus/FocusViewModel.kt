@@ -5,13 +5,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gabriele.pallino.AppContainer
-import com.gabriele.pallino.data.MeetingJob
 import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
-import com.gabriele.pallino.data.meetings.MeetingRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
@@ -46,7 +44,6 @@ data class FocusUiState(
     val todayQueue: List<Ranked> = emptyList(),
     /** Every task, to follow the review's cards as they change. */
     val tasks: List<Task> = emptyList(),
-    val meetings: List<MeetingJob> = emptyList(),
     val context: FocusContext = FocusContext(),
     val today: LocalDate = LocalDate.now(),
     val navigation: NavigationPreferences = NavigationPreferences(),
@@ -58,22 +55,21 @@ sealed interface FocusAction {
     data class Toggled(val id: TaskId) : FocusAction
 }
 
-/** Focus: the open tasks ranked, the review of today's, and the meetings coming back. */
+/** Focus: the open tasks ranked, and the review of today's. */
 class FocusViewModel(
     private val tasks: TaskRepository,
     spaces: SpaceRepository,
     projects: ProjectRepository,
-    meetings: MeetingRepository,
     private val settings: SettingsRepository,
     today: TodayRepository,
     private val trash: TrashRepository,
     private val messages: Messages,
 ) : ViewModel() {
-    private val lists = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), meetings.observeJobs(), today.observeToday()) {
-        taskList, spaceList, projectList, jobs, day -> Lists(taskList, spaceList, focusContextOf(spaceList, projectList), jobs, day)
+    private val lists = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), today.observeToday()) {
+        taskList, spaceList, projectList, day -> Lists(taskList, spaceList, focusContextOf(spaceList, projectList), day)
     }
 
-    private data class Lists(val tasks: List<Task>, val spaces: List<Space>, val context: FocusContext, val jobs: List<MeetingJob>, val today: LocalDate)
+    private data class Lists(val tasks: List<Task>, val spaces: List<Space>, val context: FocusContext, val today: LocalDate)
 
     val uiState: StateFlow<FocusUiState> = combine(lists, settings.observeTasksPreferences()) { l, prefs ->
         // with the shared navigation Focus shows the space every overview does
@@ -82,7 +78,7 @@ class FocusViewModel(
         FocusUiState(
             isLoading = false, spaces = l.spaces, space = space, sharedNavigation = prefs.sharedNavigation, ranked = ranked,
             todayQueue = ranked.filter { r -> r.task.day?.let { !it.isAfter(l.today) } == true }, tasks = l.tasks,
-            meetings = l.jobs.filter { space == null || it.space == space.id }, context = l.context, today = l.today,
+            context = l.context, today = l.today,
             navigation = prefs.navigation,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FocusUiState())
@@ -126,7 +122,7 @@ class FocusViewModel(
         fun factory(container: AppContainer) = viewModelFactory {
             initializer {
                 FocusViewModel(
-                    container.tasks, container.spaces, container.projects, container.meetings, container.settings, container.today,
+                    container.tasks, container.spaces, container.projects, container.settings, container.today,
                     container.trash, container.messages,
                 )
             }

@@ -58,10 +58,14 @@ Things agreed on but not built yet. Newest requests first.
 - Space ids and members (spaces are still referred to by position), for sync and shared spaces (space ids
   are part of the Room phase).
 - Reordering spaces and projects; archiving a space instead of deleting it.
-- Meeting jobs saved to the database, since they are lost if the app is killed.
 
 ## Backend (Pallino Cloud)
 
 - Accounts, sync between devices, and shared spaces with other people.
-- An async queue for meetings (transcript → tasks and minutes), push when ready, and cron jobs.
+- **Meeting mode** (a simulated demo until 0.14, then removed): on Add, record a meeting; the phone transcribes
+  (Whisper), the transcript goes to the remote AI, which pulls out the tasks and writes the minutes (the minutes
+  don't repeat the tasks). A card in Focus brings them back to review: the minutes become a note, the tasks are
+  attached to it. Options per meeting: pull out tasks, write the minutes. Needs an async queue (transcript → tasks
+  and minutes), push when ready, and the jobs kept in the database.
+- Cron jobs on the server (summaries, reminders across devices).
 - An AI gateway that picks the model server-side (Ollama/llama or Claude).

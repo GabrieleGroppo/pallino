@@ -153,17 +153,6 @@ data class Person(val name: String, val role: String = "")
 /** A person taken out of a space ([DataEditor.removePerson]): where they were, and the tasks that were theirs. */
 data class RemovedPerson(val space: SpaceId, val person: Person, val at: Int, val taskIds: List<TaskId>)
 
-/** A recorded meeting waiting for the remote AI to pull out its tasks and minutes. */
-data class MeetingJob(
-    val id: String,
-    val space: SpaceId,
-    /** How many lines of the (sample) transcript were recorded. */
-    val heard: Int,
-    val pullTasks: Boolean,
-    val writeMinutes: Boolean,
-    val ready: Boolean = false,
-)
-
 /** [Task.who] for a task assigned to you; otherwise it is a person's name, or empty for nobody. */
 const val ME = "me"
 

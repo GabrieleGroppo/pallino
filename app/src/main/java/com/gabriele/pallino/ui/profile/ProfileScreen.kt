@@ -402,11 +402,6 @@ fun ProfileScreen(state: ProfileUiState, viewModel: ProfileViewModel, toaster: T
                 "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All spaces is available in the overviews. Turn off to return to separate selections.",
                 settings.sharedNavigation,
             ) { change { s -> s.copy(sharedNavigation = it) } }
-            SettingSwitch(
-                "Pallino Cloud (simulated)",
-                "Not part of the offline beta. Turns on Meeting on Add, with a recorded sample instead of real transcription and AI.",
-                settings.cloudConnected,
-            ) { change { s -> s.copy(cloudConnected = it) } }
 
             Text(
                 "Pallino $version · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",

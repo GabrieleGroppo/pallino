@@ -57,7 +57,7 @@ menu vanno provati sul dispositivo.
 
 ## Fuori dalla beta offline
 
-- Pallino Cloud, Meeting (oggi in *Labs*, simulato e spento di default), sync, spazi condivisi, push e cron.
+- Pallino Cloud oltre al profilo (sync dei dati, spazi condivisi, push e cron); la modalità riunione è nel backlog.
 - AI vera: prompt dello spazio letto da un modello, Focus con l'AI, Ask semantico, chat; Gemini Nano sul Pixel 10a.
 - UUID per le task, `updatedAt`/`deletedAt`, outbox: le basi per la sync.
 - Export giornaliero su Google Drive.
@@ -102,7 +102,6 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 | La ricerca non filtra per progetto o luogo | Piccolo, ma la ricerca andrà rifatta con l'AI locale (ricerca semantica): meglio non investire ora sulle regole. |
 | `android:allowBackup="true"` | Android copia i dati dell'app sul Google Drive dell'utente: è una scelta (utile, ma "offline" va spiegato). Da decidere. |
 | Spazi indicati per posizione, task con id numerici | Per un solo telefono va bene; per la sync servono UUID. Rimandato alla sync. |
-| Meeting in memoria | È in *Labs*, fuori dalla beta. |
 
 ## Checklist manuale sul telefono (0.13)
 

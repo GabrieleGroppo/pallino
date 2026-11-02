@@ -2,7 +2,6 @@ package com.gabriele.pallino.ui.focus
 
 import java.time.LocalDate
 import com.gabriele.pallino.ui.*
-import com.gabriele.pallino.ui.meeting.meetingScriptFor
 import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -68,7 +67,6 @@ import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.Bucket
-import com.gabriele.pallino.logic.MeetingScripts
 import com.gabriele.pallino.logic.Ranked
 import com.gabriele.pallino.logic.rank
 import com.gabriele.pallino.logic.prioMarks
@@ -84,12 +82,11 @@ fun FocusRoute(
     viewModel: FocusViewModel,
     onNav: (NavTab) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
-    onOpenMeeting: (String) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    FocusScreen(state, viewModel, onNav, onOpenTask, onOpenMeeting, startReview, onReviewStarted)
+    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted)
 }
 
 @Composable
@@ -98,7 +95,6 @@ fun FocusScreen(
     viewModel: FocusViewModel,
     onNav: (NavTab) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
-    onOpenMeeting: (String) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
 ) {
@@ -115,14 +111,14 @@ fun FocusScreen(
     if (reviewing) {
         ReviewDeck(state, viewModel, onExit = { reviewing = false })
     } else {
-        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, onOpenMeeting = onOpenMeeting)
+        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask)
     }
 }
 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit, onOpenMeeting: (String) -> Unit) {
+private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit) {
     val selectedSpace = state.space
     val scope = selectedSpace?.id
     val ranked = state.ranked
@@ -145,42 +141,6 @@ private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onRe
                     Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
                 }
             }
-            // meetings coming back from the remote AI
-            state.meetings.forEach { job ->
-                val title = meetingScriptFor(job.space, state.spaces).title
-                val jh = state.spaceOf(job.space).header
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(if (Appearance.lowColour) h.fill else jh.bg)
-                        .clickable(enabled = job.ready, role = Role.Button) { onOpenMeeting(job.id) }
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Box(Modifier.size(48.dp).background(jh.fg.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
-                        if (job.ready) {
-                            Icon(AppIcons.Sparkle, null, tint = jh.fg, modifier = Modifier.size(24.dp))
-                        } else {
-                            CircularProgressIndicator(color = jh.fg, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
-                        }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(title, color = jh.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (job.ready) "Tasks and minutes are ready to review" else "Pallino Cloud is pulling out tasks and minutes…",
-                            color = jh.fg.copy(alpha = 0.9f), fontSize = 14.sp, lineHeight = 19.sp,
-                        )
-                    }
-                    if (job.ready) {
-                        Pill(onClick = { onOpenMeeting(job.id) }, background = jh.strong, height = 40.dp, startPad = 16.dp, endPad = 16.dp) {
-                            Text("Review", color = jh.onStrong, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-
             // review today, Tinder style
             Row(
                 Modifier

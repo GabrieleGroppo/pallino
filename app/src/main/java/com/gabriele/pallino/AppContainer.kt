@@ -1,8 +1,6 @@
 package com.gabriele.pallino
 
 import com.gabriele.pallino.data.local.RoomStore
-import com.gabriele.pallino.data.meetings.MeetingRepository
-import com.gabriele.pallino.data.meetings.InMemoryMeetingRepository
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.notes.local.RoomNoteRepository
 import com.gabriele.pallino.data.places.PlaceRepository
@@ -43,7 +41,6 @@ class AppContainer(data: RoomStore) {
     val places: PlaceRepository = RoomPlaceRepository(data)
     val trash: TrashRepository = RoomTrashRepository(data)
     val settings: SettingsRepository = RoomSettingsRepository(data)
-    val meetings: MeetingRepository = InMemoryMeetingRepository()
     val transfer: TransferRepository = RoomTransferRepository(data)
     val today: TodayRepository = ClockTodayRepository()
 

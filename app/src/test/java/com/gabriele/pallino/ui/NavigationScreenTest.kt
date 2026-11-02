@@ -83,7 +83,7 @@ class NavigationScreenTest {
         val data = TestData()
         val draft = CaptureState().apply { text = androidx.compose.ui.text.input.TextFieldValue("A draft task") }
         var destination: NavTab? = null
-        rule.setContent { CaptureScreen(data, draft, Toaster(), onNav = { destination = it }, onStartMeeting = {}, onOpenProfile = {}) }
+        rule.setContent { CaptureScreen(data, draft, Toaster(), onNav = { destination = it }, onOpenProfile = {}) }
         rule.onAllNodesWithText("Search notes & tasks").assertCountEquals(0)
         rule.onNode(isSelectable() and hasText("Search")).performClick()
         assertEquals(NavTab.Search, destination)

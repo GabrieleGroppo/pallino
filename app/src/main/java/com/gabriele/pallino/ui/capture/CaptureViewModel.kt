@@ -60,8 +60,6 @@ sealed interface CaptureAction {
     data class NoteWritten(val note: Note) : CaptureAction
     /** Tasks heard by voice, as written: each is parsed like a typed one. */
     data class TasksHeard(val texts: List<String>) : CaptureAction
-    data object MeetingTasksToggled : CaptureAction
-    data object MeetingMinutesToggled : CaptureAction
 }
 
 /** Add: where what is written goes, and what is needed to write it (projects, places, people, templates). */
@@ -108,8 +106,6 @@ class CaptureViewModel(
                         tasks.add(withProject(parse.toTask(space.id), parse.projectToken))
                     }
                 }
-                CaptureAction.MeetingTasksToggled -> settings.setMeetingTasks(!s.preferences.meetingTasks)
-                CaptureAction.MeetingMinutesToggled -> settings.setMeetingMinutes(!s.preferences.meetingMinutes)
             }
         }
     }

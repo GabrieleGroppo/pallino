@@ -155,8 +155,6 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     val capturePreferences = MutableStateFlow(com.gabriele.pallino.data.settings.CapturePreferences())
     override fun observeCapturePreferences() = capturePreferences
     override suspend fun setCurrentSpace(space: SpaceId) { capturePreferences.value = capturePreferences.value.copy(currentSpace = space) }
-    override suspend fun setMeetingTasks(on: Boolean) { capturePreferences.value = capturePreferences.value.copy(meetingTasks = on) }
-    override suspend fun setMeetingMinutes(on: Boolean) { capturePreferences.value = capturePreferences.value.copy(meetingMinutes = on) }
     val tasksPreferences = MutableStateFlow(com.gabriele.pallino.data.settings.TasksPreferences())
     override fun observeTasksPreferences() = tasksPreferences
     override suspend fun showTasksOf(space: SpaceId?) { tasksPreferences.value = tasksPreferences.value.copy(space = space) }

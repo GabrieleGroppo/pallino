@@ -75,9 +75,6 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     private var firstNameState = ""
     private var lastNameState = ""
     private var showAddTilesState = true
-    private var cloudState = false
-    private var meetingTasksState = true
-    private var meetingMinutesState = true
     private var reminderLeadState: Int? = 0
     private var summaryAtState: LocalTime? = null
     private var eveningAtState: LocalTime? = null
@@ -227,21 +224,6 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     /** A name typed before 0.9 (one field), offered on the welcome screen. */
     val legacyName: String? get() = persistence?.getSetting("profileName")
 
-    /** Meeting mode options: pull out tasks, write the minutes. */
-    var meetingTasks: Boolean
-        get() = meetingTasksState
-        set(v) {
-            meetingTasksState = v
-            persistence?.setSetting("meetingTasks", v.toString())
-        }
-
-    var meetingMinutes: Boolean
-        get() = meetingMinutesState
-        set(v) {
-            meetingMinutesState = v
-            persistence?.setSetting("meetingMinutes", v.toString())
-        }
-
     private var lowColourState = false
 
     /** Neutral headers instead of space colours; the UI applies it. */
@@ -366,18 +348,6 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             persistence?.setSetting("theme", v.name.lowercase())
         }
 
-    /**
-     * Whether a Pallino Cloud account is connected. The remote AI (meetings) needs it; without it the app
-     * stays fully offline and Meeting mode is hidden. Simulated in the prototype.
-     */
-    var cloudConnected: Boolean
-        get() = cloudState
-        set(v) {
-            cloudState = v
-            persistence?.setSetting("cloud", v.toString())
-        }
-
-
     /** What has been deleted in the last [TRASH_DAYS] days, newest first: Profile → Trash, or Undo on the toast. */
     val trash = mutableListOf<Trashed>()
 
@@ -480,10 +450,6 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         firstNameState = get("user_first").orEmpty()
         lastNameState = get("user_last").orEmpty()
         showAddTilesState = get("taskTiles") != "false"
-        // the beta is offline: the simulated cloud is off unless turned on
-        cloudState = get("cloud") == "true"
-        meetingTasksState = get("meetingTasks") != "false"
-        meetingMinutesState = get("meetingMinutes") != "false"
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         lowColourState = get("lowColour") == "true"
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
@@ -551,9 +517,6 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         put("user_first", firstNameState)
         put("user_last", lastNameState)
         put("taskTiles", showAddTilesState.toString())
-        put("cloud", cloudState.toString())
-        put("meetingTasks", meetingTasksState.toString())
-        put("meetingMinutes", meetingMinutesState.toString())
         put("theme", themeState.name.lowercase())
         put("lowColour", lowColourState.toString())
         put("reminderLead", reminderLeadState?.toString() ?: "off")

@@ -24,7 +24,6 @@ data class AppSettings(
     val keyboardBar: Boolean = true,
     val addTiles: Boolean = true,
     val sharedNavigation: Boolean = false,
-    val cloudConnected: Boolean = false,
     val autoBackup: Boolean = true,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),
     val navigation: NavigationPreferences = NavigationPreferences(),

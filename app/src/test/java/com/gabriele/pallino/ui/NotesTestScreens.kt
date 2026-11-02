@@ -95,14 +95,14 @@ fun TaskScreen(
 
 @Composable
 fun CaptureScreen(
-    data: TestData, state: CaptureState, toaster: Toaster, onNav: (NavTab) -> Unit, onStartMeeting: () -> Unit, onOpenProfile: () -> Unit,
+    data: TestData, state: CaptureState, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenProfile: () -> Unit,
 ) {
     val container = data.container
     ShowMessages(container, toaster)
     val model = remember(container) {
         CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings)
     }
-    CaptureRoute(model, state, toaster, onNav, onStartMeeting, onOpenProfile)
+    CaptureRoute(model, state, toaster, onNav, onOpenProfile)
 }
 
 @Composable
@@ -111,7 +111,7 @@ fun FocusScreen(data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpe
     ShowMessages(container, toaster)
     val model = remember(container) {
         FocusViewModel(
-            container.tasks, container.spaces, container.projects, container.meetings, container.settings, container.today,
+            container.tasks, container.spaces, container.projects, container.settings, container.today,
             container.trash, container.messages,
         )
     }

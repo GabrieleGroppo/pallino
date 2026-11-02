@@ -25,7 +25,7 @@ class PallinoInfoScreenTest {
         val data = TestData()
         data.store.addTask(Task(tid(0), sid(0), "Example"))
         val capture = CaptureState().apply { text = androidx.compose.ui.text.input.TextFieldValue("Draft") }
-        rule.setContent { CaptureScreen(data, capture, Toaster(), onNav = {}, onStartMeeting = {}, onOpenProfile = {}) }
+        rule.setContent { CaptureScreen(data, capture, Toaster(), onNav = {}, onOpenProfile = {}) }
         rule.onNodeWithContentDescription("Pallino").performClick()
         rule.onNodeWithText("Tasks: 1 open · 0 completed").assertExists()
         rule.onNodeWithText("Done").performClick()

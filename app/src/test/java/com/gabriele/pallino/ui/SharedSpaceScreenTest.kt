@@ -71,7 +71,7 @@ class SharedSpaceScreenTest {
         val work = data.store.addSpace("Work", 0)
         data.store.sharedSpaceNavigation = true
         val draft = CaptureState().apply { text = TextFieldValue("Keep this draft") }
-        rule.setContent { CaptureScreen(data, draft, Toaster(), onNav = {}, onStartMeeting = {}, onOpenProfile = {}) }
+        rule.setContent { CaptureScreen(data, draft, Toaster(), onNav = {}, onOpenProfile = {}) }
         rule.onNodeWithContentDescription("Space: Personal, 1 of 2. Tap or slide to change.").assertExists()
         rail().performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithContentDescription("Space: Work, 2 of 2. Tap or slide to change.").assertExists()
@@ -89,7 +89,7 @@ class SharedSpaceScreenTest {
         data.store.addSpace("Work", 0)
         data.store.sharedSpaceNavigation = true
         var openedSearch = 0
-        rule.setContent { CaptureScreen(data, CaptureState(), Toaster(), onNav = { if (it == NavTab.Search) openedSearch++ }, onStartMeeting = {}, onOpenProfile = {}) }
+        rule.setContent { CaptureScreen(data, CaptureState(), Toaster(), onNav = { if (it == NavTab.Search) openedSearch++ }, onOpenProfile = {}) }
         rule.onRoot().performTouchInput {
             swipe(Offset(width * 0.2f, height * 0.7f), Offset(width * 0.2f, height * 0.35f), 500)
         }

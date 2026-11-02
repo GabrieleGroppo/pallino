@@ -61,23 +61,21 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     override fun observeCapturePreferences(): Flow<CapturePreferences> = data.observe {
         CapturePreferences(
             currentSpace = space, sharedNavigation = sharedSpaceNavigation, keyboardBar = showKeyboardBar,
-            addTiles = showAddTiles, meetingTasks = meetingTasks, meetingMinutes = meetingMinutes,
-            cloudConnected = cloudConnected, speechLanguage = speechLanguage, firstName = firstName,
+            addTiles = showAddTiles,
+            speechLanguage = speechLanguage, firstName = firstName,
             initials = initials, navigation = navigation,
         )
     }
 
     override suspend fun setCurrentSpace(space: SpaceId) = data.edit { this.space = space }
 
-    override suspend fun setMeetingTasks(on: Boolean) = data.edit { meetingTasks = on }
 
-    override suspend fun setMeetingMinutes(on: Boolean) = data.edit { meetingMinutes = on }
 
     private fun DataEditor.current() = AppSettings(
         firstName = firstName, lastName = lastName, theme = theme, lowColour = lowColour,
         swipeRight = swipeRight, swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
-        addTiles = showAddTiles, sharedNavigation = sharedSpaceNavigation, cloudConnected = cloudConnected,
+        addTiles = showAddTiles, sharedNavigation = sharedSpaceNavigation,
         autoBackup = autoBackup, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
         legacyName = legacyName,
     )
@@ -107,7 +105,6 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.keyboardBar != before.keyboardBar) showKeyboardBar = after.keyboardBar
         if (after.addTiles != before.addTiles) showAddTiles = after.addTiles
         if (after.sharedNavigation != before.sharedNavigation) sharedSpaceNavigation = after.sharedNavigation
-        if (after.cloudConnected != before.cloudConnected) cloudConnected = after.cloudConnected
         if (after.autoBackup != before.autoBackup) autoBackup = after.autoBackup
         if (after.spaceOpening != before.spaceOpening) spaceOpening = after.spaceOpening
         if (after.navigation != before.navigation) navigation = after.navigation

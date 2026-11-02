@@ -49,13 +49,6 @@ nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa 
   "10 min before", "1 h before", "1 day before" (se la task ha una data), "This evening", "Tomorrow morning/evening".
   Un promemoria relativo segue la task se la sposti; uno a un momento preciso resta lì.
 
-**Riunione** (Labs, fuori dalla beta: richiede Pallino Cloud, simulato e spento di default): il telefono fa solo la trascrizione (Whisper, simulata);
-a fine riunione il testo va all'AI remota che, in modo asincrono, estrae task e verbale (il verbale
-non ripete le task: stanno nella loro sezione). Quando sono
-pronti compare una scheda in **Focus** per rivederli e salvarli: il verbale diventa una nota e le
-task vengono attaccate a quella nota. Con il cloud spento (Profilo) l'app è solo offline e il
-pulsante Meeting sparisce.
-
 **Focus** (stella): le task aperte raggruppate per importanza in *Do now*, *Up next* e *Later*,
 ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Una scadenza basta da sola: scaduta (anche
 oggi, passata la sua ora) o di oggi è *Do now*, di domani in cima a *Up next*, entro tre giorni in *Up next*. Nel prototipo la
@@ -353,15 +346,15 @@ stile Tinder) su quello che resta di oggi.
 **Profilo** (pulsante con le iniziali, o la foto): **foto profilo** toccando il cerchio (il selettore di foto di
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome modificabili, numeri di task e note, riepilogo per
-spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance** (tema e Low colour), interruttori per i quick toggles, **Labs**
-(Pallino Cloud simulato), e in fondo la versione installata ("0.14-beta (build N)").
+spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance** (tema e Low colour), interruttori per i quick toggles, **Labs**,
+e in fondo la versione installata ("0.14-beta (build N)").
 Sezione **Data**:
 - *Export all notes*: zip di file `.md` o `.pallino`;
 - *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;
 - *Import*: un backup `.json` si **aggiunge** a quello che c'è (dopo conferma), senza cancellare niente: i suoi spazi e progetti si uniscono a quelli con lo stesso nome (uno spazio prende le persone che non ha, e il prompt se non ne ha), i luoghi a quelli noti; le task prendono id nuovi, e una nota con l'id di un'altra nota ne prende uno nuovo. Quello che c'è già uguale non si duplica (una nota con lo stesso id e lo stesso contenuto, una task uguale in tutto tranne l'id), così reimportare lo stesso file non aggiunge niente; una nota cambiata da allora entra come copia. Le preferenze restano quelle del telefono. Su un telefono vuoto (il solo *Personal* di partenza) gli spazi restano nell'ordine del backup. Un `.md`, un `.pallino` o uno zip di note vengono aggiunti allo spazio corrente;
 - *Erase all data*: cancella task, note e preferenze e riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, cloud, quick toggles, opzioni del meeting, tema, Low colour, spazio e filtri di Tasks) sono salvate nel database.
+Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, spazio e filtri di Tasks) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la
@@ -369,7 +362,7 @@ modalità mani libere (le pause vanno bene; *Done* per finire, *Cancel* per butt
 nella lingua scelta (vedi sotto), sul telefono se la lingua è scaricata (altrimenti il servizio vocale di Google: Pallino
 non ha accesso alla rete); il permesso del microfono si chiede la prima volta. Quello che senti compare mentre parli.
 Per ora è preso alla lettera (l'AI lo leggerà meglio): in una task, una frase o un "then"/"poi" fa una task nuova; se
-ne escono più d'una, un foglio le propone da scegliere (o *Keep as one*). Meeting (Labs) resta simulato.
+ne escono più d'una, un foglio le propone da scegliere (o *Keep as one*).
 
 **Lingua del dettato**: Profilo → *Dictation* → *Language* (le lingue del telefono, più inglese e italiano; di default
 la prima del telefono). Si chiede esplicitamente al riconoscitore, nella regione e nel modo (sul telefono o online)
@@ -471,10 +464,8 @@ release, e viceversa, senza disinstallare.
 
 Rese con Compose Desktop, quindi il font differisce leggermente da quello di Android.
 
-| Nota | Preview | Riunione |
+| Nota | Preview | Notes |
 |---|---|---|
-| ![](docs/preview/1_note_writing.png) | ![](docs/preview/2_note_preview.png) | ![](docs/preview/3_meeting_mode.png) |
-| **Riunione in corso** | **Riepilogo** | **Notes** |
-| ![](docs/preview/4_meeting_live.png) | ![](docs/preview/5_meeting_recap.png) | ![](docs/preview/6_notes.png) |
+| ![](docs/preview/1_note_writing.png) | ![](docs/preview/2_note_preview.png) | ![](docs/preview/6_notes.png) |
 | **Focus** | **Review today** | **Profilo** |
 | ![](docs/preview/8_focus.png) | ![](docs/preview/9_review.png) | ![](docs/preview/10_profile.png) |

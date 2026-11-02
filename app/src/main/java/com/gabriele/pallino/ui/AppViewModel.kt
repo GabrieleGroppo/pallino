@@ -11,22 +11,17 @@ import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.ThemeMode
-import com.gabriele.pallino.data.meetings.MeetingRepository
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.time.TodayRepository
 import com.gabriele.pallino.logic.alarms
 import com.gabriele.pallino.ui.common.Messages
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDateTime
@@ -37,10 +32,6 @@ data class AppUiState(
     val hasUser: Boolean = false,
     val theme: ThemeMode = ThemeMode.System,
     val lowColour: Boolean = false,
-    /** Add's space, where a meeting is recorded. */
-    val currentSpace: SpaceId? = null,
-    val meetingTasks: Boolean = true,
-    val meetingMinutes: Boolean = true,
     /** A reminder or a summary is still to come: the app needs notifications. */
     val needsNotifications: Boolean = false,
 )
@@ -51,32 +42,17 @@ class AppViewModel(
     private val notes: NoteRepository,
     private val settings: SettingsRepository,
     today: TodayRepository,
-    private val meetings: MeetingRepository,
     private val messages: Messages,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
     val uiState: StateFlow<AppUiState> =
-        combine(tasks.observeTasks(), settings.observeSettings(), settings.observeCapturePreferences(), today.observeToday()) { t, s, capture, day ->
+        combine(tasks.observeTasks(), settings.observeSettings(), today.observeToday()) { t, s, day ->
             val now = LocalDateTime.now(clock)
             AppUiState(
-                isLoading = false, hasUser = s.hasUser, theme = s.theme, lowColour = s.lowColour, currentSpace = s.currentSpace,
-                meetingTasks = capture.meetingTasks, meetingMinutes = capture.meetingMinutes,
+                isLoading = false, hasUser = s.hasUser, theme = s.theme, lowColour = s.lowColour,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())
-
-    init {
-        // Pallino Cloud, simulated: each meeting sent comes back processed after a few seconds
-        viewModelScope.launch {
-            meetings.observeJobs().map { jobs -> jobs.filter { !it.ready }.map { it.id } }.distinctUntilChanged().collectLatest { waiting ->
-                waiting.forEach { id ->
-                    delay(6_000)
-                    meetings.markReady(id)
-                    messages.show("Meeting processed: review it in Focus")
-                }
-            }
-        }
-    }
 
     /** The app comes to the screen: true when the space schedules picked a space for Add. */
     suspend fun openApp(): Boolean = settings.applyOpeningSpace() != null
@@ -106,7 +82,7 @@ class AppViewModel(
     companion object {
         fun factory(container: AppContainer) = viewModelFactory {
             initializer {
-                AppViewModel(container.tasks, container.notes, container.settings, container.today, container.meetings, container.messages)
+                AppViewModel(container.tasks, container.notes, container.settings, container.today, container.messages)
             }
         }
     }

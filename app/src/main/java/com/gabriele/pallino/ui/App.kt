@@ -17,9 +17,6 @@ import com.gabriele.pallino.ui.welcome.WelcomeRoute
 import com.gabriele.pallino.ui.welcome.WelcomeViewModel
 import com.gabriele.pallino.ui.spaces.SpaceRoute
 import com.gabriele.pallino.ui.spaces.SpaceViewModel
-import com.gabriele.pallino.ui.meeting.MeetingReviewScreen
-import com.gabriele.pallino.ui.meeting.MeetingScreen
-import com.gabriele.pallino.ui.meeting.MeetingViewModel
 import com.gabriele.pallino.ui.search.SearchRoute
 import com.gabriele.pallino.ui.tasks.TaskRoute
 import com.gabriele.pallino.ui.tasks.TaskViewModel
@@ -93,7 +90,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import java.time.LocalDateTime
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Meeting, MeetingReview, Profile, Space }
+enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Space }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast, with an [action] such as Undo. */
 class Toaster {
@@ -148,7 +145,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val tasksModel: TasksViewModel = viewModel(factory = TasksViewModel.factory(container))
     val captureModel: CaptureViewModel = viewModel(factory = CaptureViewModel.factory(container))
     val focusModel: FocusViewModel = viewModel(factory = FocusViewModel.factory(container))
-    val meetingModel: MeetingViewModel = viewModel(factory = MeetingViewModel.factory(container))
     var searchFocusRequest by remember { mutableIntStateOf(0) }
     var searchBack by remember { mutableStateOf(Screen.Capture) }
     val toaster = remember { Toaster() }
@@ -166,7 +162,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         if (taskTrail.isNotEmpty()) openTask = taskTrail.removeAt(taskTrail.lastIndex) else screen = taskBack
     }
 
-    var openMeeting by remember { mutableStateOf("") }
     var openSpace by remember { mutableStateOf(NEW_SPACE) }
 
     fun nav(tab: NavTab) {
@@ -197,12 +192,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         screen = Screen.Task
     }
 
-    fun endMeeting() {
-        capture.meeting = false
-        capture.isNote = false
-        screen = Screen.Capture
-    }
-
     // Dark status-bar icons only on the light screens (in the light theme): Search, the beige welcome, and every
     // header in low colour; the navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
@@ -226,7 +215,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 Open.App -> {
                     val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
                     val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Archive, Screen.Templates)
-                    if (overview && !hasDraft && !capture.listening && !capture.meeting) {
+                    if (overview && !hasDraft && !capture.listening) {
                         if (appModel.openApp()) screen = Screen.Capture
                     }
                 }
@@ -287,7 +276,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             screen = Screen.Capture
             tasksNoteFilter = null
             taskTrail.clear()
-            capture.meeting = false
             capture.isNote = false
         }
     }
@@ -298,10 +286,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Search -> screen = searchBack
             Screen.Task -> taskBackStep()
             Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
-            Screen.MeetingReview -> screen = Screen.Focus
             Screen.Space -> screen = Screen.Profile
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
-            Screen.Meeting -> endMeeting()
             else -> screen = Screen.Capture
         }
     }
@@ -336,7 +322,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     state = capture,
                     toaster = toaster,
                     onNav = ::nav,
-                    onStartMeeting = { screen = Screen.Meeting },
                     onOpenProfile = { screen = Screen.Profile },
                 )
                 Screen.Search -> SearchRoute(
@@ -383,10 +368,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onReviewStarted = { reviewNow = false },
                     onNav = ::nav,
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },
-                    onOpenMeeting = { id ->
-                        openMeeting = id
-                        screen = Screen.MeetingReview
-                    },
                 )
                 Screen.Notes -> NotesRoute(
                     notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) },
@@ -419,15 +400,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onUseTemplate = { id ->
                         scope.launch { appModel.useTemplate(id)?.let { created -> openNoteFrom(Screen.Notes, created, edit = true) } }
                     },
-                )
-                Screen.MeetingReview -> MeetingReviewScreen(meetingModel, jobId = openMeeting, onDone = { screen = Screen.Focus })
-                Screen.Meeting -> MeetingScreen(
-                    viewModel = meetingModel,
-                    space = app.currentSpace ?: return@AnimatedContent,
-                    pullTasks = app.meetingTasks,
-                    writeMinutes = app.meetingMinutes,
-                    toaster = toaster,
-                    onDone = ::endMeeting,
                 )
             }
         }
