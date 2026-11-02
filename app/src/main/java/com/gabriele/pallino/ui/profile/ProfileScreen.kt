@@ -97,6 +97,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gabriele.pallino.ui.common.EntryScope
 import com.gabriele.pallino.ui.spaces.NEW_SPACE
+import com.gabriele.pallino.ui.spaces.SPACES_FULL
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.gabriele.pallino.logic.NoteFormat
@@ -271,19 +272,21 @@ fun ProfileScreen(
                     }
                 }
             }
+            // at most MAX_SPACES: with them all made, the row is faint and says why when tapped
+            val newSpaceColor = if (state.canAddSpace) Ink.Text else Ink.Faint
             Row(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
                     // a draft: the space is made only with Create on its page
-                    .clickable(role = Role.Button) { onOpenSpace(NEW_SPACE) }
+                    .clickable(role = Role.Button) { if (state.canAddSpace) onOpenSpace(NEW_SPACE) else toaster.show(SPACES_FULL) }
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(AppIcons.Plus, null, tint = Ink.Text, modifier = Modifier.size(18.dp))
-                Text("New space", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Icon(AppIcons.Plus, null, tint = newSpaceColor, modifier = Modifier.size(18.dp))
+                Text("New space", color = newSpaceColor, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             }
 
             Spacer(Modifier.height(8.dp))

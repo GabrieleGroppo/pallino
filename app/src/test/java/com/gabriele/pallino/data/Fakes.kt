@@ -13,6 +13,8 @@ import com.gabriele.pallino.data.transfer.TransferRepository
 import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.data.settings.SearchPreferences
 import com.gabriele.pallino.data.settings.SettingsRepository
+import com.gabriele.pallino.data.spaces.AddSpaceResult
+import com.gabriele.pallino.data.spaces.MAX_SPACES
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.time.TodayRepository
@@ -66,7 +68,9 @@ class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {
     override fun observeSpaces() = spaces
     private fun change(id: SpaceId, f: (Space) -> Space) { spaces.value = spaces.value.map { if (it.id == id) f(it) else it } }
     private fun taken(name: String, except: SpaceId?) = spaces.value.any { it.id != except && sameSpaceName(it.name, name) }
-    override suspend fun add(name: String, palette: Int) = Space(name.trim(), palette).also { spaces.value += it }.id
+    override suspend fun add(name: String, palette: Int) =
+        if (spaces.value.size >= MAX_SPACES) AddSpaceResult.Full
+        else AddSpaceResult.Added(Space(name.trim(), palette).also { spaces.value += it }.id)
     override suspend fun update(space: Space): Boolean {
         val ok = space.name.isNotBlank() && !taken(space.name, space.id)
         change(space.id) { old -> space.copy(name = if (ok) space.name.trim() else old.name) }

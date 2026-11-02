@@ -55,6 +55,15 @@ class ProfileViewModelTest {
         return model
     }
 
+    @Test fun newSpaceIsOffWithFiveSpaces() = runTest {
+        val r = Repositories()
+        val model = model(r)
+        assertTrue(model.uiState.value.canAddSpace)
+        (3..com.gabriele.pallino.data.spaces.MAX_SPACES).forEach { r.spaces.add("Space $it", 0) }
+        runCurrent()
+        assertFalse(model.uiState.value.canAddSpace)
+    }
+
     private fun backup(): Backup.Contents {
         val store = editor().apply { addTask(Task(tid(0), Spaces.first().id, "From the backup")) }
         return Backup.read(Backup.write(store))

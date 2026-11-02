@@ -232,6 +232,9 @@ prompt, e lo spazio nasce solo con *Create*; tornando indietro non si crea nient
 spostano su e giù: è l'ordine dei pallini su Add (che stanno a metà schermo, a portata di pollice). Per ogni spazio:
 nome (unico: due spazi non possono chiamarsi uguale), colore (8 palette), **prompt**, progetti e **persone**. Eliminando uno spazio si sceglie se spostarne task, note e
 progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
+Gli spazi sono **al massimo 5**, così la fila di pallini resta corta: con 5 spazi *New space* è sbiadito e, toccato,
+dice di eliminarne uno. Import, ripristino di un backup e cestino non perdono nulla: tengono tutti i loro spazi anche
+oltre il limite, e se ne crea uno nuovo solo tornando sotto i 5.
 
 **Persone**: ogni spazio ha le sue, quelle a cui si possono assegnare le sue task. Si aggiungono dalle impostazioni
 dello spazio (*People*: *New person*; un tocco per cambiare nome e **ruolo**, il cestino per togliere, con *Undo*: le

@@ -2,6 +2,7 @@ package com.gabriele.pallino.ui.spaces
 
 import androidx.lifecycle.ViewModelStore
 import com.gabriele.pallino.data.*
+import com.gabriele.pallino.data.spaces.MAX_SPACES
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -108,6 +109,15 @@ class SpaceViewModelTest {
         val work = r.spaces.spaces.value.single { it.id == id }
         assertEquals(Space("Work", 2, "Clients first", id = id), work)
         assertEquals("Work created", messages.current.value?.text)
+    }
+
+    @Test fun aSixthSpaceIsNotMade() = runTest {
+        val r = Repositories()
+        (3..MAX_SPACES).forEach { r.spaces.add("Space $it", 0) }
+        val model = model(r, NEW_SPACE)
+        assertNull(model.create("Sixth"))
+        assertEquals(SPACES_FULL, messages.current.value?.text)
+        assertEquals(MAX_SPACES, r.spaces.spaces.value.size)
     }
 
     @Test fun deletingMovesWhatIsInItAndCanBeUndone() = runTest {

@@ -5,13 +5,19 @@ import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * The most spaces that can be made, so the dots that pick one stay short. An import, a restore or the trash can bring
+ * more back: they keep all their spaces, and nothing is lost; a new one can be made again under the limit.
+ */
+const val MAX_SPACES = 5
+
 /** The spaces and their people. */
 interface SpaceRepository {
     /** The spaces in their order; emits again after every change. */
     fun observeSpaces(): Flow<List<Space>>
 
-    /** Adds a space at the end; a name already in use gets a number ("New space 2"). Returns its id. */
-    suspend fun add(name: String, palette: Int): SpaceId
+    /** Adds a space at the end, unless there are already [MAX_SPACES]; a name already in use gets a number ("New space 2"). */
+    suspend fun add(name: String, palette: Int): AddSpaceResult
 
     /** Saves a change to a space; a name that is empty or another space's isn't taken (false, the old one stays). */
     suspend fun update(space: Space): Boolean

@@ -21,6 +21,7 @@ import com.gabriele.pallino.data.places.PlaceRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.settings.AppSettings
 import com.gabriele.pallino.data.settings.SettingsRepository
+import com.gabriele.pallino.data.spaces.MAX_SPACES
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.transfer.TransferRepository
@@ -52,6 +53,8 @@ data class ProfileUiState(
     val isLoading: Boolean = true,
     val settings: AppSettings = AppSettings(),
     val spaces: List<Space> = emptyList(),
+    /** Under [MAX_SPACES]: New space can make one. */
+    val canAddSpace: Boolean = true,
     val counts: Map<com.gabriele.pallino.data.SpaceId, SpaceCounts> = emptyMap(),
     val openTasks: Int = 0,
     val doneTasks: Int = 0,
@@ -112,7 +115,7 @@ class ProfileViewModel(
     val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), trash.observeTrash(), pending, account.observeAccount()) { l, s, t, p, cloud ->
         latest = l
         ProfileUiState(
-            isLoading = false, settings = s, spaces = l.spaces,
+            isLoading = false, settings = s, spaces = l.spaces, canAddSpace = l.spaces.size < MAX_SPACES,
             counts = l.spaces.associate { sp ->
                 sp.id to SpaceCounts(l.tasks.count { it.space == sp.id && !it.done }, l.notes.count { it.space == sp.id }, l.projects.count { it.space == sp.id })
             },

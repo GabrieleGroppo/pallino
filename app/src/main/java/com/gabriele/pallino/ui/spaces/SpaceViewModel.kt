@@ -16,6 +16,8 @@ import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.sameProjectName
 import com.gabriele.pallino.data.sameSpaceName
+import com.gabriele.pallino.data.spaces.AddSpaceResult
+import com.gabriele.pallino.data.spaces.MAX_SPACES
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.trash.TrashRepository
@@ -35,6 +37,9 @@ import kotlinx.coroutines.launch
 
 /** The page of a space not made yet: a draft until Create. */
 val NEW_SPACE = SpaceId("new")
+
+/** Said when a space can't be made: there are already [MAX_SPACES]. */
+const val SPACES_FULL = "Up to $MAX_SPACES spaces: delete one to make a new one"
 
 /** A project of the space, with what it holds. */
 data class ProjectRow(val project: Project, val openTasks: Int, val notes: Int)
@@ -174,10 +179,13 @@ class SpaceViewModel(
             n.isEmpty() -> null.also { messages.show("Give the space a name first") }
             s.nameTaken(n) -> null.also { messages.show("“$n” is already a space") }
             else -> appScope.async {
-                val id = spaces.add(n, draft.palette)
-                if (draft.prompt.isNotBlank()) spaces.update(draft.copy(name = n, id = id))
-                messages.show("$n created")
-                id
+                when (val added = spaces.add(n, draft.palette)) {
+                    AddSpaceResult.Full -> null.also { messages.show(SPACES_FULL) }
+                    is AddSpaceResult.Added -> added.id.also { id ->
+                        if (draft.prompt.isNotBlank()) spaces.update(draft.copy(name = n, id = id))
+                        messages.show("$n created")
+                    }
+                }
             }.await()
         }
     }

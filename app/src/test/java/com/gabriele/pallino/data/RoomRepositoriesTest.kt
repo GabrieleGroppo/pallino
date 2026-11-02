@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.gabriele.pallino.AppContainer
 import com.gabriele.pallino.data.local.PallinoDatabase
 import com.gabriele.pallino.data.local.RoomStore
+import com.gabriele.pallino.data.spaces.AddSpaceResult
+import com.gabriele.pallino.data.spaces.MAX_SPACES
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -38,6 +40,22 @@ class RoomRepositoriesTest {
         assertEquals("Edited", again.tasks.observeTasks().first().single().title)
         assertEquals(listOf(note), again.notes.observeNotes().first())
         assertEquals(listOf("shared"), again.settings.observeSearchPreferences().first().recentSearches)
+    }
+
+    @Test fun atMostFiveSpacesAreMadeAndTheTrashStillGivesOneBack() = runBlocking {
+        val c = TestData().container
+        assertEquals(1, c.spaces.observeSpaces().first().size)
+        val made = (2..MAX_SPACES).map { c.spaces.add("Space $it", 0) }
+        assertTrue(made.all { it is AddSpaceResult.Added })
+        assertEquals(AddSpaceResult.Full, c.spaces.add("Sixth", 0))
+        assertEquals(MAX_SPACES, c.spaces.observeSpaces().first().size)
+        // a space deleted and then replaced comes back from the trash all the same: nothing is lost
+        val gone = (made.last() as AddSpaceResult.Added).id
+        val entry = c.spaces.delete(gone, moveTo = null)!!
+        assertTrue(c.spaces.add("In its place", 0) is AddSpaceResult.Added)
+        assertTrue(c.trash.restore(entry))
+        assertEquals(MAX_SPACES + 1, c.spaces.observeSpaces().first().size)
+        assertEquals(AddSpaceResult.Full, c.spaces.add("Seventh", 0))
     }
 
     @Test fun aDeletedTaskComesBackWithTheEntryItsDeletionReturned() = runBlocking {
