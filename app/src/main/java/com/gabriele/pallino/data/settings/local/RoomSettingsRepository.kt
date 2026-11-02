@@ -72,7 +72,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
 
     private fun DataEditor.current() = AppSettings(
-        extractionMode = extractionMode, localModel = localModel,
+        extractionMode = extractionMode, localModel = localModel, cloudAiSteps = cloudAiSteps,
         firstName = firstName, lastName = lastName, theme = theme, lowColour = lowColour,
         swipeRight = swipeRight, swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
@@ -95,6 +95,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         // each preference changed is set on its own, with what setting it does (the alarms, the shared space)
         if (after.extractionMode != before.extractionMode) extractionMode = after.extractionMode
         if (after.localModel != before.localModel) localModel = after.localModel
+        if (after.cloudAiSteps != before.cloudAiSteps) cloudAiSteps = after.cloudAiSteps
         if (after.firstName != before.firstName) firstName = after.firstName
         if (after.lastName != before.lastName) lastName = after.lastName
         if (after.theme != before.theme) theme = after.theme

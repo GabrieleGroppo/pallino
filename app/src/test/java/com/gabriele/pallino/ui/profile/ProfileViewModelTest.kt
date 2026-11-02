@@ -5,11 +5,15 @@ import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.account.CloudAccount
 import com.gabriele.pallino.data.account.CloudError
 import com.gabriele.pallino.data.account.CloudProfile
+import com.gabriele.pallino.data.ai.AiKeyRepository
+import com.gabriele.pallino.data.ai.SaveAiKeyResult
+import com.gabriele.pallino.data.ai.SavedAiKey
 import com.gabriele.pallino.data.settings.AppSettings
 import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
 import org.junit.After
@@ -41,18 +45,40 @@ class ProfileViewModelTest {
         val account = FakeAccountRepository(CloudProfile("ada@example.com", "Ada", "Lovelace"))
     }
 
+    private class FakeAiKeys(var answer: SaveAiKeyResult = SaveAiKeyResult.Saved) : AiKeyRepository {
+        val key = MutableStateFlow<SavedAiKey?>(null)
+        override fun observeKey() = key
+        override suspend fun save(key: String) = answer.also { if (it == SaveAiKeyResult.Saved) this.key.value = SavedAiKey(key.takeLast(4)) }
+        override suspend fun remove() { key.value = null }
+    }
+
     private lateinit var messages: Messages
 
-    private fun TestScope.model(r: Repositories): ProfileViewModel {
+    private fun TestScope.model(r: Repositories, aiKeys: AiKeyRepository? = null): ProfileViewModel {
         messages = Messages(backgroundScope)
         val model = ProfileViewModel(
             r.tasks, r.notes, r.spaces, r.projects, r.places, r.trash, r.settings, r.transfer, messages, backgroundScope, r.account,
-            SyncProfile(r.account, r.settings), "http://10.0.2.2:8080",
+            SyncProfile(r.account, r.settings), "http://10.0.2.2:8080", aiKey = aiKeys,
         )
         models.put("profile", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
         return model
+    }
+
+    @Test fun theAiKeyIsSavedOnlyWhenGoogleTakesItAndShowsOnlyItsEnding() = runTest {
+        val keys = FakeAiKeys(SaveAiKeyResult.Rejected)
+        val model = model(Repositories(), keys)
+        assertNull(model.uiState.value.aiKey)
+        assertEquals("Google didn't accept this key", model.saveAiKey("wrong"))
+        assertNull(model.uiState.value.aiKey)
+        keys.answer = SaveAiKeyResult.Saved
+        assertNull(model.saveAiKey("AIzaSyExample1234"))
+        runCurrent()
+        assertEquals(SavedAiKey("1234"), model.uiState.value.aiKey)
+        assertEquals("Google AI Studio key saved", messages.current.value?.text)
+        model.onAction(ProfileAction.AiKeyRemoved); runCurrent()
+        assertNull(model.uiState.value.aiKey)
     }
 
     @Test fun newSpaceIsOffWithFiveSpaces() = runTest {

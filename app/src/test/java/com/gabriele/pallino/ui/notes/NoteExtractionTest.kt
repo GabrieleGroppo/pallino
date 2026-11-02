@@ -65,11 +65,11 @@ class NoteExtractionTest {
     @Test fun dismissalCancelsInferenceWithoutSavingAndRetryWorks() = runTest {
         var cancelled = false
         val provider = object : AiProvider {
-            override suspend fun extract(model: LocalModel, text: String, today: LocalDate, zone: ZoneId): AiExtraction {
+            override suspend fun extractTasks(engine: AiEngine, text: String, today: LocalDate, zone: ZoneId): AiExtraction {
                 try { awaitCancellation() } finally { cancelled = true }
             }
         }
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.LocalAi) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
         val tasks = FakeTaskRepository()
         val model = model(FakeNoteRepository(listOf(note)), tasks, settings, provider)
         model.onAction(NoteAction.ExtractTasks); runCurrent()
@@ -83,7 +83,7 @@ class NoteExtractionTest {
     }
 
     @Test fun missingModelIsRecoverableWithExplicitRules() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.LocalAi) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
         val model = model(FakeNoteRepository(listOf(note)), FakeTaskRepository(), settings)
         model.onAction(NoteAction.ExtractTasks); runCurrent()
         assertEquals(AiExtraction.Unavailable, model.uiState.value.extractionProblem)

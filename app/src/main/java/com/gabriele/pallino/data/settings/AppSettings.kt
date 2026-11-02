@@ -1,5 +1,7 @@
 package com.gabriele.pallino.data.settings
 
+import com.gabriele.pallino.data.ai.AiEngine
+import com.gabriele.pallino.data.ai.AiStep
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.ExtractionMode
 import com.gabriele.pallino.data.NavigationPreferences
@@ -37,7 +39,12 @@ data class AppSettings(
     val legacyName: String? = null,
     val extractionMode: ExtractionMode = ExtractionMode.Rules,
     val localModel: LocalModel = LocalModel.Gemma4E2B,
+    /** The AI steps the user delegates to Google AI Studio with their key; the others run on the phone. */
+    val cloudAiSteps: Set<AiStep> = emptySet(),
 ) {
+    /** Where [step] runs: in the cloud if the user delegated it, else on the phone with the model picked. */
+    fun aiEngine(step: AiStep): AiEngine = if (step in cloudAiSteps) AiEngine.Cloud else AiEngine.OnDevice(localModel)
+
     /** The user is set up once they have a name; until then the app shows the welcome screen. */
     val hasUser: Boolean get() = firstName.isNotBlank()
 

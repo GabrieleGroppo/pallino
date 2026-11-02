@@ -40,13 +40,15 @@ Things agreed on but not built yet. Newest requests first.
 ## AI and Focus
 
 - Send each space's prompt to the real AI (now matched by words on the phone), and an AI section in
-  Profile for Focus (on/off, local or cloud). Task extraction already has Rules/Local AI and local model management.
+  Profile for Focus (on/off, local or cloud). Profile → AI already has the per-step choice between phone and
+  Google AI Studio (bring your own key); new AI functions add their `AiStep` and their function to `AiProvider`.
 - An AI-centric Focus: an on-device ranking model instead of rules, with a short reason per task.
 - Semantic Ask: search by meaning (embeddings) for tasks and notes, not just words.
 - Location from Wi-Fi (home, university) to bring up tasks with "at …".
 - A chat assistant inside Focus.
 - Validate task extraction quality, peak memory and latency for Gemma 4 E2B and Qwen3 0.6B on a Pixel 10a;
-  the local `AiProvider`/LiteRT-LM implementation exists. Gemini Nano (AICore) and cloud providers remain future work.
+  the local `AiProvider`/LiteRT-LM implementation exists, and Gemini 3.5 Flash-Lite with the user's key. Gemini Nano
+  (AICore) remains future work; a choice of cloud model (3.8 Flash) if Flash-Lite falls short.
 - Real voice input: Whisper on the phone for dictation and meetings.
 
 ## Data and sync

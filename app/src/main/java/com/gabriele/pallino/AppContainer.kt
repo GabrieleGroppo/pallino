@@ -3,6 +3,7 @@ package com.gabriele.pallino
 import java.time.Clock
 import com.gabriele.pallino.logic.notes.ExtractNoteTasks
 import com.gabriele.pallino.data.ai.LocalModelRepository
+import com.gabriele.pallino.data.ai.AiKeyRepository
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.account.AccountRepository
 import com.gabriele.pallino.data.local.RoomStore
@@ -40,7 +41,10 @@ class AppContainer(
     data: RoomStore,
     val account: AccountRepository,
     val localModels: LocalModelRepository? = null,
+    /** Every AI step, on the phone or in the cloud as the user chose (see RoutingAiProvider). */
     val ai: AiProvider? = null,
+    /** The user's own Google AI Studio key, for the steps they delegate to the cloud. */
+    val aiKey: AiKeyRepository? = null,
     val clock: Clock = Clock.systemDefaultZone(),
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */

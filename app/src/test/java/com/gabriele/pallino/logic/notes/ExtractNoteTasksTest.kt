@@ -14,11 +14,11 @@ class ExtractNoteTasksTest {
 
     private class Provider(var result: AiExtraction) : AiProvider {
         var calls = 0
-        var model: LocalModel? = null
+        var engine: AiEngine? = null
         var today: LocalDate? = null
         var zone: ZoneId? = null
-        override suspend fun extract(model: LocalModel, text: String, today: LocalDate, zone: ZoneId): AiExtraction {
-            calls++; this.model = model; this.today = today; this.zone = zone
+        override suspend fun extractTasks(engine: AiEngine, text: String, today: LocalDate, zone: ZoneId): AiExtraction {
+            calls++; this.engine = engine; this.today = today; this.zone = zone
             return result
         }
     }
@@ -33,10 +33,10 @@ class ExtractNoteTasksTest {
     }
 
     @Test fun selectedModelGetsCurrentDateAndZoneAndProposalsGetNoteScope() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.LocalAi, localModel = LocalModel.Qwen3Small) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai, localModel = LocalModel.Qwen3Small) }
         val ai = Provider(AiExtraction.Success(listOf(AiTask("Call Luca", evidence = "Call Luca tomorrow"), AiTask("Ask about report", parent = 0, evidence = "Ask about the report"))))
         val result = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)(note, emptyList()) as NoteExtraction.Ready
-        assertEquals(LocalModel.Qwen3Small, ai.model)
+        assertEquals(AiEngine.OnDevice(LocalModel.Qwen3Small), ai.engine)
         assertEquals(LocalDate.of(2026, 11, 3), ai.today)
         assertEquals(clock.zone, ai.zone)
         assertEquals(0, result.proposals[1].parent)
@@ -44,7 +44,7 @@ class ExtractNoteTasksTest {
     }
 
     @Test fun deduplicatesLinkedTasksAndRemapsSurvivingParents() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.LocalAi) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
         val existing = FakeTaskRepository(listOf(Task(TaskId.new(), note.space, "Call Luca", noteId = note.id)))
         val ai = Provider(AiExtraction.Success(listOf(
             AiTask("Call Luca", evidence = "Call Luca tomorrow"), AiTask("New parent", evidence = "Call Luca tomorrow"),
@@ -56,7 +56,7 @@ class ExtractNoteTasksTest {
     }
 
     @Test fun checksUnambiguousRelativeDatesAgainstTheSameClockGivenToAi() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.LocalAi) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
         val ai = Provider(AiExtraction.Success(listOf(
             AiTask("Chiamare Luca", day = LocalDate.of(2026, 11, 3), evidence = "Devo chiamare Luca domani"),
             AiTask("Send report", day = LocalDate.of(2026, 11, 3), deadline = LocalDate.of(2026, 11, 3), evidence = "I must send the report by tomorrow"),
@@ -68,8 +68,21 @@ class ExtractNoteTasksTest {
         assertEquals(LocalDate.of(2026, 11, 4), result.proposals[1].task.deadline)
     }
 
+    @Test fun aStepDelegatedToTheCloudAsksForTheCloudEngine() = runTest {
+        val settings = FakeSettingsRepository().apply {
+            this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai, localModel = LocalModel.Qwen3Small, cloudAiSteps = setOf(AiStep.TaskExtraction))
+        }
+        val ai = Provider(AiExtraction.KeyMissing)
+        val extract = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)
+        assertEquals(NoteExtraction.Problem(AiExtraction.KeyMissing), extract(note, emptyList()))
+        assertEquals(AiEngine.Cloud, ai.engine)
+        settings.settings.value = settings.settings.value.copy(cloudAiSteps = emptySet())
+        extract(note, emptyList())
+        assertEquals(AiEngine.OnDevice(LocalModel.Qwen3Small), ai.engine)
+    }
+
     @Test fun errorsNeverSilentlyFallBackToRules() = runTest {
-        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.LocalAi) }
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
         val ai = Provider(AiExtraction.ModelMissing)
         val extract = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)
         assertEquals(NoteExtraction.Problem(AiExtraction.ModelMissing), extract(note, emptyList()))

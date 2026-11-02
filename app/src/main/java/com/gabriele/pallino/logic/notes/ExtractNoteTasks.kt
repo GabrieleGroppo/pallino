@@ -5,6 +5,7 @@ import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.ai.AiProvider
+import com.gabriele.pallino.data.ai.AiStep
 import com.gabriele.pallino.data.ai.ExtractionMode
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.tasks.Proposed
@@ -32,7 +33,8 @@ class ExtractNoteTasks(
         if (rules || preferences.extractionMode == ExtractionMode.Rules) {
             return NoteExtraction.Ready(extractTasks(note, existing, places, preferences.dayParts, now))
         }
-        return when (val result = ai?.extract(preferences.localModel, note.title + "\n" + note.body, now.toLocalDate(), clock.zone) ?: AiExtraction.Unavailable) {
+        val engine = preferences.aiEngine(AiStep.TaskExtraction)
+        return when (val result = ai?.extractTasks(engine, note.title + "\n" + note.body, now.toLocalDate(), clock.zone) ?: AiExtraction.Unavailable) {
             is AiExtraction.Success -> {
                 val known = existing.filter { it.noteId == note.id }.map { it.title.trim().lowercase(Locale.ROOT) }.toMutableSet()
                 val proposals = mutableListOf<Proposed>()

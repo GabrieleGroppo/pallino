@@ -3,13 +3,17 @@ package com.gabriele.pallino
 import java.io.File
 import com.gabriele.pallino.data.ai.local.LiteRtAiProvider
 import com.gabriele.pallino.data.ai.local.FileLocalModelRepository
+import com.gabriele.pallino.data.ai.local.KeystoreAiKeyVault
+import com.gabriele.pallino.data.ai.remote.GeminiAiProvider
+import com.gabriele.pallino.data.ai.remote.GoogleAiKeyRepository
+import com.gabriele.pallino.data.ai.RoutingAiProvider
 import android.app.Application
 import com.gabriele.pallino.data.legacy.LegacyImporter
 import com.gabriele.pallino.data.local.PallinoDatabase
 import com.gabriele.pallino.data.account.local.KeystoreSessionVault
 import com.gabriele.pallino.data.account.remote.CloudAccountRepository
 import com.gabriele.pallino.data.account.remote.CloudApi
-import com.gabriele.pallino.data.account.remote.UrlConnectionTransport
+import com.gabriele.pallino.data.remote.UrlConnectionTransport
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
@@ -24,7 +28,11 @@ class PallinoApp : Application() {
     val container: AppContainer by lazy {
         val account = CloudAccountRepository(CloudApi(UrlConnectionTransport()), KeystoreSessionVault(this))
         val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
-        AppContainer(data, account, models, LiteRtAiProvider(models)).also(::watchReminders)
+        val aiKeys = KeystoreAiKeyVault(this)
+        // a model answering a long note takes longer than Pallino Cloud
+        val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
+        val ai = RoutingAiProvider(onDevice = LiteRtAiProvider(models), cloud = GeminiAiProvider(aiKeys, aiTransport))
+        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport)).also(::watchReminders)
     }
     private val data: RoomStore by lazy {
         // the first start on Room moves the old database in (or fails, leaving it as it was, rather than start empty)

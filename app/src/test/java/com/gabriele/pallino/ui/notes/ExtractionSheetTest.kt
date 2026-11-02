@@ -70,12 +70,27 @@ class ExtractionSheetTest {
     @Test fun missingModelOffersExplicitRecovery() {
         val actions = mutableListOf<NoteAction>(); var manage = false
         rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(extractionProblem = AiExtraction.ModelMissing), space, actions::add, { manage = true }) } }
-        rule.onNodeWithText("Manage models").performClick()
+        rule.onNodeWithText("AI settings").performClick()
         assertTrue(manage)
         rule.onNodeWithText("Use rules").performClick()
         assertEquals(NoteAction.ExtractWithRules, actions.single())
         rule.onNodeWithText("Try again").performClick()
         assertEquals(NoteAction.ExtractTasks, actions.last())
+    }
+
+    @Test fun cloudProblemsSayWhatToDoAndKeepTheWayOut() {
+        val state = androidx.compose.runtime.mutableStateOf(NoteUiState(extractionProblem = AiExtraction.KeyMissing))
+        val actions = mutableListOf<NoteAction>()
+        rule.setContent { MaterialTheme { ExtractSheet(state.value, space, actions::add, {}) } }
+        rule.onNodeWithText("add your Google AI Studio key", substring = true).assertExists()
+        rule.runOnIdle { state.value = NoteUiState(extractionProblem = AiExtraction.KeyRejected) }
+        rule.onNodeWithText("didn't accept your key", substring = true).assertExists()
+        rule.runOnIdle { state.value = NoteUiState(extractionProblem = AiExtraction.RateLimited) }
+        rule.onNodeWithText("over its quota", substring = true).assertExists()
+        rule.runOnIdle { state.value = NoteUiState(extractionProblem = AiExtraction.Offline) }
+        rule.onNodeWithText("Couldn't reach Google AI Studio", substring = true).assertExists()
+        rule.onNodeWithText("Use rules").performClick()
+        assertEquals(NoteAction.ExtractWithRules, actions.single())
     }
 
     @Test fun staleReviewCannotBeConfirmed() {

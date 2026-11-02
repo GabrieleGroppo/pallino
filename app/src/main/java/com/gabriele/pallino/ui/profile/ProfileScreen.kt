@@ -2,7 +2,12 @@ package com.gabriele.pallino.ui.profile
 
 import com.gabriele.pallino.ui.ai.LocalModelsCard
 import com.gabriele.pallino.data.ai.LocalModel
+import com.gabriele.pallino.data.ai.AiStep
 import com.gabriele.pallino.data.ai.ExtractionMode
+import com.gabriele.pallino.ui.ai.AiKeyDialog
+import com.gabriele.pallino.ui.ai.CLOUD_MODEL_NAME
+import com.gabriele.pallino.ui.ai.cloudSwitchDescription
+import com.gabriele.pallino.ui.ai.cloudSwitchTitle
 import com.gabriele.pallino.ui.ai.displayName
 import com.gabriele.pallino.data.settings.DayParts
 import com.gabriele.pallino.data.settings.DayPart
@@ -142,6 +147,7 @@ fun ProfileScreen(
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
+    var editingAiKey by remember { mutableStateOf(false) }
     val exporter = rememberExporter(toaster)
     val open = state.openTasks
     val done = state.doneTasks
@@ -374,8 +380,21 @@ fun ProfileScreen(
             Spacer(Modifier.height(8.dp))
             Section("Task extraction")
             OptionsCard("Extraction mode", "All proposals are reviewed before any task is created.",
-                listOf(ExtractionMode.Rules to "Rules", ExtractionMode.LocalAi to "Local AI"), settings.extractionMode,
+                listOf(ExtractionMode.Rules to "Rules", ExtractionMode.Ai to "AI"), settings.extractionMode,
             ) { change { s -> s.copy(extractionMode = it) } }
+
+            Spacer(Modifier.height(8.dp))
+            Section("AI")
+            // each step of AI processing runs on this phone unless its switch sends it to the cloud
+            AiStep.entries.forEach { step ->
+                SettingSwitch(step.cloudSwitchTitle(), step.cloudSwitchDescription(), step in settings.cloudAiSteps, icon = AppIcons.Cloud) { on ->
+                    change { s -> s.copy(cloudAiSteps = if (on) s.cloudAiSteps + step else s.cloudAiSteps - step) }
+                }
+            }
+            ActionRow(
+                AppIcons.Lock, "Google AI Studio key",
+                state.aiKey?.let { "$CLOUD_MODEL_NAME · key …${it.ending}" } ?: "Not set. Your own key, for the steps in the cloud",
+            ) { editingAiKey = true }
             OptionsCard("Local model", "Only the selected model is loaded. Note text stays on this device.",
                 LocalModel.entries.map { it to it.displayName() }, settings.localModel,
             ) { change { s -> s.copy(localModel = it) } }
@@ -448,6 +467,11 @@ fun ProfileScreen(
             )
         }
     }
+
+    if (editingAiKey) AiKeyDialog(
+        saved = state.aiKey, onSave = viewModel::saveAiKey,
+        onRemove = { viewModel.onAction(ProfileAction.AiKeyRemoved) }, onDone = { editingAiKey = false },
+    )
 
     if (signingIn) {
         val cloud = state.cloud

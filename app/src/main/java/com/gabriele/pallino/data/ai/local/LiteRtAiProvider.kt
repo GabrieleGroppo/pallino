@@ -2,9 +2,10 @@ package com.gabriele.pallino.data.ai.local
 
 import android.os.Build
 
+import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.ai.AiProvider
-import com.gabriele.pallino.data.ai.LocalModel
+import com.gabriele.pallino.data.ai.TaskExtractionProtocol
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.ConversationConfig
@@ -22,7 +23,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** One short-lived engine at a time; the lease also prevents removal during inference. */
+/** [AiEngine.OnDevice]: one short-lived engine at a time; the lease also prevents removal during inference. */
 class LiteRtAiProvider(
     private val models: FileLocalModelRepository,
     private val worker: CoroutineDispatcher = Dispatchers.IO,
@@ -30,7 +31,8 @@ class LiteRtAiProvider(
     // Physical devices try GPU first; CPU is also the fallback for recoverable GPU initialization errors.
     private val preferGpu: Boolean = Build.HARDWARE !in setOf("ranchu", "goldfish"),
 ) : AiProvider {
-    override suspend fun extract(model: LocalModel, text: String, today: LocalDate, zone: ZoneId): AiExtraction = withContext(worker) {
+    override suspend fun extractTasks(engine: AiEngine, text: String, today: LocalDate, zone: ZoneId): AiExtraction = withContext(worker) {
+        val model = (engine as? AiEngine.OnDevice)?.model ?: return@withContext AiExtraction.Unavailable
         if (text.toByteArray(Charsets.UTF_8).size > TaskExtractionProtocol.MAX_INPUT_BYTES) {
             return@withContext AiExtraction.InputTooLong(TaskExtractionProtocol.MAX_INPUT_BYTES)
         }
@@ -62,7 +64,7 @@ class LiteRtAiProvider(
                                 extraContext = mapOf("enable_thinking" to false),
                             ).collect { chunk ->
                                 response.append(chunk.toString())
-                                check(response.length <= 32_000)
+                                check(response.length <= TaskExtractionProtocol.MAX_RESPONSE_CHARS)
                             }
                         } finally {
                             conversation.cancelProcess()

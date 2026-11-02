@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android's backup and device transfer (Android 12+): everything but the Pallino Cloud session. -->
+<!-- Android's backup and device transfer (Android 12+): everything but the Pallino Cloud session and the Google AI Studio key. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="cloud_session.xml" />
+        <exclude domain="sharedpref" path="ai_key.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="cloud_session.xml" />
+        <exclude domain="sharedpref" path="ai_key.xml" />
     </device-transfer>
 </data-extraction-rules>

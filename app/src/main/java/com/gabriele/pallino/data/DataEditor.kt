@@ -1,5 +1,6 @@
 package com.gabriele.pallino.data
 
+import com.gabriele.pallino.data.ai.AiStep
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.ExtractionMode
 import com.gabriele.pallino.logic.DayFilter
@@ -83,6 +84,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     private var eveningAtState: LocalTime? = null
     private var extractionModeState = ExtractionMode.Rules
     private var localModelState = LocalModel.Gemma4E2B
+    private var cloudAiStepsState = emptySet<AiStep>()
     private var dayPartsState = DayParts()
     private var swipeRightState = SwipeAction.Complete
     private var autoBackupState = true
@@ -274,6 +276,11 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     var localModel: LocalModel
         get() = localModelState
         set(value) { localModelState = value; persistence?.setSetting("localModel", value.name) }
+
+    /** The AI steps delegated to the cloud, saved as their names ("TaskExtraction,…"). */
+    var cloudAiSteps: Set<AiStep>
+        get() = cloudAiStepsState
+        set(value) { cloudAiStepsState = value; persistence?.setSetting("aiCloudSteps", encodeAiSteps(value)) }
 
     /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task written with no time. */
     var dayParts: DayParts
@@ -477,8 +484,10 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
-        extractionModeState = ExtractionMode.entries.firstOrNull { it.name == get("extractionMode") } ?: ExtractionMode.Rules
+        extractionModeState = ExtractionMode.read(get("extractionMode"))
         localModelState = LocalModel.entries.firstOrNull { it.name == get("localModel") } ?: LocalModel.Gemma4E2B
+        // a step a later version added is skipped: it stays on the phone
+        cloudAiStepsState = get("aiCloudSteps").orEmpty().split(',').mapNotNull { name -> AiStep.entries.firstOrNull { it.name == name } }.toSet()
         dayPartsState = DayParts.read(get("dayParts"))
         swipeRightState = SwipeAction.entries.firstOrNull { it.name == get("swipeRight") } ?: SwipeAction.Complete
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
@@ -549,6 +558,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         put("evening", eveningAtState?.toString() ?: "off")
         put("extractionMode", extractionModeState.name)
         put("localModel", localModelState.name)
+        put("aiCloudSteps", encodeAiSteps(cloudAiStepsState))
         put("dayParts", dayPartsState.encode())
         put("swipeRight", swipeRightState.name)
         put("swipeLeft", swipeLeftState.name)
@@ -1509,3 +1519,6 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         saveTrash()
     }
 }
+
+/** In AiStep's order, so the same choice is always saved the same way. */
+private fun encodeAiSteps(steps: Set<AiStep>) = AiStep.entries.filter { it in steps }.joinToString(",") { it.name }

@@ -82,12 +82,25 @@ del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventa
 nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
 Dalla nota: **Extract tasks** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
 In **Profile → Task extraction** si sceglie **Rules** (predefinita: to-do aperte, righe con data/priorità,
-elementi aperti delle liste) oppure **Local AI**, con **Gemma 4 E2B** (scelta iniziale, 2,59 GB) o
-**Qwen3 0.6B** (614 MB). Ogni modello si scarica su richiesta, con avanzamento e annullamento, e si può
+elementi aperti delle liste) oppure **AI**. In **Profile → AI** ogni passo dell'elaborazione AI (per ora solo
+l'estrazione di task) gira sul telefono oppure, con l'interruttore **… in the cloud**, su Google AI Studio con
+la propria chiave (*bring your own key*, vedi sotto). Sul telefono si usa **Gemma 4 E2B** (scelta iniziale,
+2,59 GB) o **Qwen3 0.6B** (614 MB). Ogni modello si scarica su richiesta, con avanzamento e annullamento, e si può
 rimuovere; entrambi possono restare sul dispositivo. Il download verifica dimensione e SHA-256 prima
 che il modello diventi utilizzabile. I modelli sono esclusi dai backup dei dati e da quelli Android.
 
-L'AI usa LiteRT-LM direttamente sul dispositivo: il testo della nota non viene inviato a servizi remoti.
+L'AI locale usa LiteRT-LM direttamente sul dispositivo: il testo della nota non viene inviato a servizi remoti.
+
+**AI nel cloud (Google AI Studio).** Con l'estrazione delegata al cloud, *Extract tasks* invia titolo e testo
+della nota a **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) con la chiave dell'utente, con lo stesso prompt,
+la stessa verifica della risposta (JSON con schema, estratti presenti nella nota, date, gerarchia) e la stessa
+revisione prima di creare task. La chiave si crea su aistudio.google.com e si inserisce in **Profile → AI →
+Google AI Studio key**: Pallino la prova con Google (senza inviare note) e la salva solo se accettata, cifrata
+con una chiave del Keystore Android; poi mostra solo le ultime quattro cifre. Non entra nei backup di Pallino né
+in quelli e nei trasferimenti Android: su un altro telefono va reinserita. Limite di 60.000 byte UTF-8 per nota.
+Chiave assente o rifiutata, quota esaurita e rete assente hanno messaggi propri; un errore non sposta mai
+l'estrazione da cloud a telefono o viceversa, e resta la scelta esplicita delle regole. Con il piano gratuito di
+Google AI Studio i contenuti inviati possono essere usati da Google per migliorare i suoi prodotti.
 Cerca richieste operative e impegni futuri, conserva la lingua e usa data corrente e fuso dell'app per le
 date relative. Quando nell’estratto c’è una sola data riconosciuta dal parser dell’app, questa viene verificata
 anche con il parser e lo stesso orologio usato per il prompt. Mostra un estratto di origine per ogni proposta: è un aiuto alla revisione, non una garanzia
@@ -96,7 +109,7 @@ modificare prima della conferma. Un figlio senza il genitore selezionato diventa
 Le proposte con lo stesso titolo (ignorando maiuscole e spazi esterni) e i task già collegati vengono esclusi.
 Se la nota cambia, occorre estrarre di nuovo prima del salvataggio; la nota originale resta intatta.
 
-L'AI accetta fino a **6000 byte UTF-8**, titolo incluso, senza troncamento silenzioso, e propone al massimo
+L'AI locale accetta fino a **6000 byte UTF-8**, titolo incluso, senza troncamento silenzioso, e propone al massimo
 30 azioni. Modello assente, runtime indisponibile, input troppo lungo e risposta non valida lasciano
 scegliere fra gestione modelli, nuovo tentativo e uso esplicito delle regole. Una sola estrazione alla volta;
 inizializzazione e inferenza fuori dal thread UI, modello rilasciato alla fine o all'annullamento (l'avvio
@@ -470,7 +483,7 @@ rispetto all'inizio (anche le completate mostrate). Cambiando spazio, un progett
 (sono di quello spazio); *No project*, Me e Nobody restano; un progetto o una persona che non ci sono più (eliminati,
 rinominati) contano come Any, e uno spazio eliminato riporta a *All*. *Reset* li riporta come all'inizio.
 
-**Non implementato**: impostazioni spazio, account e sync, riconoscimento vocale e AI per Focus; l’estrazione locale dalle note è disponibile.
+**Non implementato**: impostazioni spazio, account e sync, riconoscimento vocale e AI per Focus; l’estrazione di task dalle note è disponibile sul telefono e, con la propria chiave, su Google AI Studio.
 Quello che manca è in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 ### Compilare l'APK

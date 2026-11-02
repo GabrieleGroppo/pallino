@@ -1,4 +1,4 @@
-package com.gabriele.pallino.data.account.remote
+package com.gabriele.pallino.data.remote
 
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -8,7 +8,10 @@ data class HttpRequest(val method: String, val url: String, val headers: Map<Str
 
 data class HttpResponse(val status: Int, val body: String)
 
-/** One HTTP exchange. The app's goes through [UrlConnectionTransport]; tests answer as the server would. */
+/**
+ * One HTTP exchange, for every remote source (Pallino Cloud, Google AI Studio). The app's goes through
+ * [UrlConnectionTransport]; tests answer as the server would.
+ */
 fun interface HttpTransport {
     /** Sends [request] and waits for the answer; throws [IOException] when the server can't be reached. */
     fun send(request: HttpRequest): HttpResponse

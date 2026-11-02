@@ -4,9 +4,9 @@ import com.gabriele.pallino.data.account.local.SavedSession
 import com.gabriele.pallino.data.account.local.SessionVault
 import com.gabriele.pallino.data.account.remote.CloudAccountRepository
 import com.gabriele.pallino.data.account.remote.CloudApi
-import com.gabriele.pallino.data.account.remote.HttpRequest
-import com.gabriele.pallino.data.account.remote.HttpResponse
-import com.gabriele.pallino.data.account.remote.HttpTransport
+import com.gabriele.pallino.data.remote.HttpRequest
+import com.gabriele.pallino.data.remote.HttpResponse
+import com.gabriele.pallino.data.remote.HttpTransport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

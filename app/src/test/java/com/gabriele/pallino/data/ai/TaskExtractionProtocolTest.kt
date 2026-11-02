@@ -1,4 +1,4 @@
-package com.gabriele.pallino.data.ai.local
+package com.gabriele.pallino.data.ai
 
 import java.time.LocalDate
 import java.time.ZoneId
@@ -45,5 +45,18 @@ class TaskExtractionProtocolTest {
         assertTrue(input.contains("2026-11-02"))
         assertTrue(input.contains("Europe/Rome"))
         assertFalse(TaskExtractionProtocol.SYSTEM.contains(note))
+    }
+
+    @Test fun theSchemaAsksForWhatTheParserAccepts() {
+        val schema = TaskExtractionProtocol.responseSchema()
+        assertEquals(setOf("version", "tasks"), (0 until schema.getJSONArray("required").length()).map { schema.getJSONArray("required").getString(it) }.toSet())
+        val tasks = schema.getJSONObject("properties").getJSONObject("tasks")
+        assertEquals(30, tasks.getInt("maxItems"))
+        val task = tasks.getJSONObject("items")
+        val required = task.getJSONArray("required")
+        assertEquals(setOf("title", "day", "deadline", "parent", "evidence"), (0 until required.length()).map { required.getString(it) }.toSet())
+        assertEquals(task.getJSONObject("properties").keys().asSequence().toSet(), (0 until required.length()).map { required.getString(it) }.toSet())
+        assertFalse(task.getBoolean("additionalProperties"))
+        assertEquals(TaskExtractionProtocol.VERSION, schema.getJSONObject("properties").getJSONObject("version").getJSONArray("enum").getInt(0))
     }
 }

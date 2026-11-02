@@ -73,13 +73,38 @@ class RoomRepositoriesTest {
         val settings = data.container.settings
         assertEquals(com.gabriele.pallino.data.ai.ExtractionMode.Rules, settings.observeSettings().first().extractionMode)
         assertEquals(com.gabriele.pallino.data.ai.LocalModel.Gemma4E2B, settings.observeSettings().first().localModel)
-        settings.updateSettings { it.copy(extractionMode = com.gabriele.pallino.data.ai.ExtractionMode.LocalAi, localModel = com.gabriele.pallino.data.ai.LocalModel.Qwen3Small) }
+        assertEquals(emptySet<com.gabriele.pallino.data.ai.AiStep>(), settings.observeSettings().first().cloudAiSteps)
+        settings.updateSettings {
+            it.copy(
+                extractionMode = com.gabriele.pallino.data.ai.ExtractionMode.Ai, localModel = com.gabriele.pallino.data.ai.LocalModel.Qwen3Small,
+                cloudAiSteps = setOf(com.gabriele.pallino.data.ai.AiStep.TaskExtraction),
+            )
+        }
         val again = AppContainer(RoomStore(data.database), FakeAccountRepository())
-        assertEquals(com.gabriele.pallino.data.ai.ExtractionMode.LocalAi, again.settings.observeSettings().first().extractionMode)
-        assertEquals(com.gabriele.pallino.data.ai.LocalModel.Qwen3Small, again.settings.observeSettings().first().localModel)
+        val reread = again.settings.observeSettings().first()
+        assertEquals(com.gabriele.pallino.data.ai.ExtractionMode.Ai, reread.extractionMode)
+        assertEquals(com.gabriele.pallino.data.ai.LocalModel.Qwen3Small, reread.localModel)
+        assertEquals(setOf(com.gabriele.pallino.data.ai.AiStep.TaskExtraction), reread.cloudAiSteps)
+        assertEquals(com.gabriele.pallino.data.ai.AiEngine.Cloud, reread.aiEngine(com.gabriele.pallino.data.ai.AiStep.TaskExtraction))
         val restored = Backup.read(data.container.transfer.exportBackup())
-        assertEquals("LocalAi", restored.settings!!["extractionMode"])
+        assertEquals("Ai", restored.settings!!["extractionMode"])
         assertEquals("Qwen3Small", restored.settings["localModel"])
+        assertEquals("TaskExtraction", restored.settings["aiCloudSteps"])
+    }
+
+    @Test fun aiPreferencesOfEarlierBuildsAndLaterVersionsAreRead() = runBlocking {
+        val data = TestData()
+        val exported = data.container.transfer.exportBackup()
+        fun backup(change: org.json.JSONObject.() -> Unit) =
+            Backup.read(org.json.JSONObject(exported).apply { getJSONObject("settings").change() }.toString())
+        // "LocalAi" from the first builds with AI; a step this version doesn't know stays on the phone
+        data.container.transfer.restoreBackup(backup { put("extractionMode", "LocalAi"); put("aiCloudSteps", "Summary,TaskExtraction") })
+        val settings = data.container.settings.observeSettings().first()
+        assertEquals(com.gabriele.pallino.data.ai.ExtractionMode.Ai, settings.extractionMode)
+        assertEquals(setOf(com.gabriele.pallino.data.ai.AiStep.TaskExtraction), settings.cloudAiSteps)
+        // a backup from before cloud AI
+        data.container.transfer.restoreBackup(backup { remove("aiCloudSteps") })
+        assertEquals(emptySet<com.gabriele.pallino.data.ai.AiStep>(), data.container.settings.observeSettings().first().cloudAiSteps)
     }
 
 }

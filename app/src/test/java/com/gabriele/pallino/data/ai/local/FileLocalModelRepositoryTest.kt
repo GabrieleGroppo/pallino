@@ -64,8 +64,10 @@ class FileLocalModelRepositoryTest {
         val provider = LiteRtAiProvider(repo, StandardTestDispatcher(testScheduler), preferGpu = false)
         val today = java.time.LocalDate.of(2026, 11, 2)
         val zone = java.time.ZoneId.of("Europe/Rome")
-        assertEquals(com.gabriele.pallino.data.ai.AiExtraction.ModelMissing, provider.extract(LocalModel.Qwen3Small, "note", today, zone))
-        assertEquals(com.gabriele.pallino.data.ai.AiExtraction.InputTooLong(6000), provider.extract(LocalModel.Qwen3Small, "è".repeat(3001), today, zone))
+        val qwen = com.gabriele.pallino.data.ai.AiEngine.OnDevice(LocalModel.Qwen3Small)
+        assertEquals(com.gabriele.pallino.data.ai.AiExtraction.ModelMissing, provider.extractTasks(qwen, "note", today, zone))
+        assertEquals(com.gabriele.pallino.data.ai.AiExtraction.InputTooLong(6000), provider.extractTasks(qwen, "è".repeat(3001), today, zone))
+        assertEquals(com.gabriele.pallino.data.ai.AiExtraction.Unavailable, provider.extractTasks(com.gabriele.pallino.data.ai.AiEngine.Cloud, "note", today, zone))
         assertFalse(repo.file(LocalModel.Qwen3Small).exists())
     }
 

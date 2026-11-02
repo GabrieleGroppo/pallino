@@ -36,17 +36,21 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
             }
             state.extractionProblem?.let { problem ->
                 Text(when (problem) {
-                    AiExtraction.ModelMissing -> "The selected model is not downloaded. Download it in Profile → Task extraction."
+                    AiExtraction.ModelMissing -> "The selected model is not downloaded. Download it in Profile → AI."
                     AiExtraction.Unavailable -> "Local AI is unavailable on this device."
-                    is AiExtraction.InputTooLong -> "This note exceeds the local AI limit of ${problem.maxUtf8Bytes} UTF-8 bytes, including its title. Shorten it or use rules."
+                    is AiExtraction.InputTooLong -> "This note exceeds the AI limit of ${problem.maxUtf8Bytes} UTF-8 bytes, including its title. Shorten it or use rules."
                     AiExtraction.InvalidResponse -> "The model returned an invalid response. Review is unavailable; try again."
-                    else -> "Local extraction failed. Try again or use rules."
+                    AiExtraction.KeyMissing -> "Task extraction runs in the cloud: add your Google AI Studio key in Profile → AI."
+                    AiExtraction.KeyRejected -> "Google AI Studio didn't accept your key. Change it in Profile → AI."
+                    AiExtraction.RateLimited -> "Your Google AI Studio key is over its quota for now. Try again later or use rules."
+                    AiExtraction.Offline -> "Couldn't reach Google AI Studio. Check the connection and try again."
+                    is AiExtraction.Success, AiExtraction.Failed -> "Extraction failed. Try again or use rules."
                 })
                 Row {
                     TextButton(onClick = { onAction(NoteAction.ExtractTasks) }) { Text("Try again") }
                     TextButton(onClick = { onAction(NoteAction.ExtractWithRules) }) { Text("Use rules") }
                 }
-                TextButton(onClick = onManageModels) { Text("Manage models") }
+                TextButton(onClick = onManageModels) { Text("AI settings") }
             }
             if (state.extractionStale) {
                 Text("Note changed. Extract again before saving.", color = MaterialTheme.colorScheme.error)

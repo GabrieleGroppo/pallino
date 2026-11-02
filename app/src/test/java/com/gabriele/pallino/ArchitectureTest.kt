@@ -69,4 +69,10 @@ class ArchitectureTest {
         assertTrue(contracts.all { file -> file.imports().none { it.startsWith("import android.") || it.startsWith("import androidx.") } })
     }
 
+    @Test fun theAiEnginesAndTheKeyStayBehindTheContracts() {
+        val implementation = Regex("^import com\\.gabriele\\.pallino\\.data\\.(ai\\.(local|remote)|remote|secure)\\.")
+        val offenders = (sources("ui") + sources("logic") + sources("notify")).filter { f -> f.imports().any(implementation::containsMatchIn) }
+        assertTrue("AI engines, HTTP or the Keystore reached outside the data layer: ${offenders.map { it.path() }}", offenders.isEmpty())
+    }
+
 }

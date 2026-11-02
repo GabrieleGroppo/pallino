@@ -1,6 +1,9 @@
 package com.gabriele.pallino.ui.profile
 
+import com.gabriele.pallino.data.ai.AiKeyRepository
 import com.gabriele.pallino.data.ai.LocalModel
+import com.gabriele.pallino.data.ai.SaveAiKeyResult
+import com.gabriele.pallino.data.ai.SavedAiKey
 import com.gabriele.pallino.data.ai.LocalModelRepository
 import com.gabriele.pallino.data.ai.ModelState
 import kotlinx.coroutines.Job
@@ -38,11 +41,13 @@ import com.gabriele.pallino.logic.transfer.addedMessage
 import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.ui.common.Messages
 import com.gabriele.pallino.ui.common.text
+import com.gabriele.pallino.ui.ai.text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -70,6 +75,8 @@ data class ProfileUiState(
     /** The server offered for signing in (the development one in debug builds). */
     val defaultServer: String = "",
     val models: Map<LocalModel, ModelState> = emptyMap(),
+    /** The Google AI Studio key saved, or null; null too when this build can't use one. */
+    val aiKey: SavedAiKey? = null,
 )
 
 sealed interface ProfileAction {
@@ -91,6 +98,7 @@ sealed interface ProfileAction {
     data class DownloadModel(val model: LocalModel) : ProfileAction
     data class CancelModel(val model: LocalModel) : ProfileAction
     data class RemoveModel(val model: LocalModel) : ProfileAction
+    data object AiKeyRemoved : ProfileAction
     data object CloudTurnedOff : ProfileAction
 }
 
@@ -110,6 +118,7 @@ class ProfileViewModel(
     private val syncProfile: SyncProfile,
     private val defaultServer: String,
     private val models: LocalModelRepository? = null,
+    private val aiKey: AiKeyRepository? = null,
 ) : ViewModel() {
     private val modelJobs = mutableMapOf<LocalModel, Job>()
     private val modelStates = models?.states ?: MutableStateFlow(emptyMap<LocalModel, ModelState>())
@@ -124,8 +133,13 @@ class ProfileViewModel(
 
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces(), ::Lists)
 
-    val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), trash.observeTrash(), pending, combine(account.observeAccount(), modelStates) { account, states -> account to states }) { l, s, t, p, accountAndModels ->
-        val (cloud, modelStates) = accountAndModels
+    /** What isn't the user's data: the account and the AI, combined to keep the outer combine within five flows. */
+    private data class Services(val cloud: CloudAccount, val models: Map<LocalModel, ModelState>, val aiKey: SavedAiKey?)
+
+    private val services = combine(account.observeAccount(), modelStates, aiKey?.observeKey() ?: flowOf(null), ::Services)
+
+    val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), trash.observeTrash(), pending, services) { l, s, t, p, services ->
+        val (cloud, modelStates, savedKey) = services
         latest = l
         ProfileUiState(
             isLoading = false, settings = s, spaces = l.spaces, canAddSpace = l.spaces.size < MAX_SPACES,
@@ -133,7 +147,7 @@ class ProfileViewModel(
                 sp.id to SpaceCounts(l.tasks.count { it.space == sp.id && !it.done }, l.notes.count { it.space == sp.id }, l.projects.count { it.space == sp.id })
             },
             openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size, places = l.places,
-            trash = t, pendingBackup = p, cloud = cloud, defaultServer = defaultServer, models = modelStates,
+            trash = t, pendingBackup = p, cloud = cloud, defaultServer = defaultServer, models = modelStates, aiKey = savedKey,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState(defaultServer = defaultServer))
 
@@ -153,6 +167,10 @@ class ProfileViewModel(
                 }
                 is ProfileAction.CancelModel -> modelJobs[action.model]?.cancel()
                 is ProfileAction.RemoveModel -> models?.remove(action.model)
+                ProfileAction.AiKeyRemoved -> {
+                    aiKey?.remove()
+                    messages.show("Google AI Studio key removed")
+                }
                 is ProfileAction.Settings -> settings.updateSettings(action.change)
                 is ProfileAction.SpaceMoved -> spaces.move(action.from, action.to)
                 is ProfileAction.PlaceAdded -> {
@@ -218,6 +236,17 @@ class ProfileViewModel(
         }
     }.await()
 
+    /** Checks the Google AI Studio key typed with Google and saves it. Returns what went wrong, or null. */
+    suspend fun saveAiKey(key: String): String? = appScope.async {
+        when (val r = aiKey?.save(key) ?: SaveAiKeyResult.Failed(0)) {
+            SaveAiKeyResult.Saved -> {
+                messages.show("Google AI Studio key saved")
+                null
+            }
+            else -> r.text()
+        }
+    }.await()
+
     /** A full backup, to save as a file. */
     suspend fun backup(): String = transfer.exportBackup()
 
@@ -231,7 +260,7 @@ class ProfileViewModel(
                 ProfileViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
-                    container.syncProfile, defaultServer, container.localModels,
+                    container.syncProfile, defaultServer, container.localModels, container.aiKey,
                 )
             }
         }

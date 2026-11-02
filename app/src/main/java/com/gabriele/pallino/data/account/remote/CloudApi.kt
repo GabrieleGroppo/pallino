@@ -3,6 +3,9 @@ package com.gabriele.pallino.data.account.remote
 import com.gabriele.pallino.data.account.CloudError
 import com.gabriele.pallino.data.account.CloudProfile
 import com.gabriele.pallino.data.account.CloudResult
+import com.gabriele.pallino.data.remote.HttpRequest
+import com.gabriele.pallino.data.remote.HttpResponse
+import com.gabriele.pallino.data.remote.HttpTransport
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
