@@ -17,11 +17,11 @@ class NotesFiltersScreenTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun filtersCombineFromTheSheetAndResetRestoresTheNotes() {
-        val store = AppStore()
-        store.addNote(Note(NoteId(""), sid(0), "Shopping", "- [ ] Milk", type = NoteType.List, pinned = true))
-        store.addNote(Note(NoteId(""), sid(0), "Reading list", "- [ ] Book", type = NoteType.List))
-        store.addNote(Note(NoteId(""), sid(0), "Thoughts", "Text"))
-        rule.setContent { NotesScreen(store, onNav = {}, onOpenNote = {}) }
+        val data = TestData()
+        data.store.addNote(Note(NoteId(""), sid(0), "Shopping", "- [ ] Milk", type = NoteType.List, pinned = true))
+        data.store.addNote(Note(NoteId(""), sid(0), "Reading list", "- [ ] Book", type = NoteType.List))
+        data.store.addNote(Note(NoteId(""), sid(0), "Thoughts", "Text"))
+        rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
         rule.onNodeWithContentDescription("Filters").performClick()
         rule.onNodeWithContentDescription("Type: Lists").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Pinned: Pinned").performScrollTo().performClick()
@@ -33,21 +33,21 @@ class NotesFiltersScreenTest {
         rule.onNodeWithText("Reset").performClick()
         rule.onNodeWithText("Show 3 notes").performClick()
         rule.onNodeWithText("Reading list").assertExists()
-        assertFalse(store.noteFilters.any)
+        assertFalse(data.store.noteFilters.any)
     }
 
     @Test fun choosingAnotherSpaceClearsItsSpecificProjectAndTag() {
-        val store = AppStore()
-        val work = store.addSpace("Work", 0)
-        val project = store.addProject(sid(0), "Home")
-        store.addNote(Note(NoteId(""), sid(0), "Shopping", "Text", tags = listOf("home"), projectId = project.id))
-        store.addNote(Note(NoteId(""), work, "Meeting", "Text"))
-        store.notesSpace = sid(0)
-        store.noteFilters = NoteFilters(project = project.id.value, tag = "home")
-        rule.setContent { NotesScreen(store, onNav = {}, onOpenNote = {}) }
+        val data = TestData()
+        val work = data.store.addSpace("Work", 0)
+        val project = data.store.addProject(sid(0), "Home")
+        data.store.addNote(Note(NoteId(""), sid(0), "Shopping", "Text", tags = listOf("home"), projectId = project.id))
+        data.store.addNote(Note(NoteId(""), work, "Meeting", "Text"))
+        data.store.notesSpace = sid(0)
+        data.store.noteFilters = NoteFilters(project = project.id.value, tag = "home")
+        rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
         rule.onNodeWithContentDescription("Work").performClick()
         rule.onNodeWithText("Meeting").assertExists()
-        assertEquals(NoteFilters(), store.noteFilters)
-        assertEquals(work, store.notesSpace)
+        assertEquals(NoteFilters(), data.store.noteFilters)
+        assertEquals(work, data.store.notesSpace)
     }
 }

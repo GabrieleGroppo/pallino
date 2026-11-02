@@ -11,12 +11,12 @@ import com.gabriele.pallino.data.Trashed
 import java.io.Closeable
 
 /**
- * [com.gabriele.pallino.data.AppStore]'s lists in the Room database, while the screens still use the store: each save
- * is compared with what was last written, and only the rows that changed are written, in one transaction. Like the
- * SQLite it replaces, it works on the calling (main) thread. Repositories on Room will take its place.
+ * The data in the Room database, as [com.gabriele.pallino.data.DataEditor] loads and saves it: each save is compared
+ * with what was loaded or last written, and only the rows that changed are written. [RoomStore] uses it inside a
+ * transaction; the legacy importer to write and read back what it moved.
  */
 class RoomPersistence(private val db: PallinoDatabase) : Persistence, Closeable {
-    private val dao = db.store()
+    private val dao = db.data()
 
     private var lastSpaces: Map<String, SpaceRows>? = null
     private var lastProjects: Map<String, ProjectEntity>? = null

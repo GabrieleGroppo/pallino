@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import com.gabriele.pallino.PallinoApp
+import com.gabriele.pallino.data.store
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.Task
 import org.junit.Assert.assertEquals
@@ -38,8 +39,14 @@ class ReminderAlarmsTest {
     private fun LocalDateTime.millis() = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     private val now = LocalDateTime.now().withSecond(0).withNano(0)
 
-    /** The app's container watches the tasks and preferences and sets the alarm again; this lets it run. */
-    private fun settle() = repeat(3) { shadowOf(Looper.getMainLooper()).idle() }
+    /** Lets the app's work run (the database, the watch on tasks and preferences) until [done], for a while at most. */
+    private fun waitFor(done: () -> Boolean) {
+        repeat(200) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (done()) return
+            Thread.sleep(10)
+        }
+    }
 
     @Before
     fun setUp() {
@@ -55,8 +62,8 @@ class ReminderAlarmsTest {
         assertNull(shadowOf(alarmManager).nextScheduledAlarm) // nothing to remind
         store.addTask(Task(tid(0), sid(0), "Call the dentist", reminders = listOf(Reminder.At(now.plusHours(2)))))
         store.addTask(Task(tid(0), sid(0), "Water the plants", reminders = listOf(Reminder.At(now.plusHours(1)))))
-        settle()
         // adding a task sets the alarm already (the app watches the tasks); the earlier one comes first
+        waitFor { shadowOf(alarmManager).nextScheduledAlarm?.triggerAtTime == now.plusHours(1).millis() }
         assertEquals(now.plusHours(1).millis(), shadowOf(alarmManager).nextScheduledAlarm!!.triggerAtTime)
     }
 
@@ -81,10 +88,10 @@ class ReminderAlarmsTest {
         runBlocking { ReminderAlarms.reschedule(context, now) }
         val time = "%d:%02d %s".format((inAnHour.hour + 11) % 12 + 1, inAnHour.minute, if (inAnHour.hour < 12) "AM" else "PM")
         store.addTask(Task(tid(0), sid(0), "Dinner", day = inDays(0), time = time))
-        settle()
+        waitFor { shadowOf(alarmManager).nextScheduledAlarm != null }
         assertEquals(inAnHour.millis(), shadowOf(alarmManager).nextScheduledAlarm!!.triggerAtTime)
         store.reminderLead = null
-        settle()
+        waitFor { shadowOf(alarmManager).nextScheduledAlarm == null }
         assertNull(shadowOf(alarmManager).nextScheduledAlarm)
     }
 
@@ -93,16 +100,16 @@ class ReminderAlarmsTest {
         val a = store.addTask(Task(tid(0), sid(0), "Call the dentist", day = inDays(0)))
         val b = store.addTask(Task(tid(0), sid(0), "Water the plants", day = inDays(0)))
         val c = store.addTask(Task(tid(0), sid(0), "Buy a gift"))
-        fun tap(action: String, id: TaskId) {
+        fun tap(action: String, id: TaskId, done: () -> Boolean) {
             ReminderActionReceiver().onReceive(context, Intent(action).putExtra(Notifier.EXTRA_TASK, id.value))
-            settle()
+            waitFor(done)
         }
-        tap(ReminderActionReceiver.DONE, a.id)
+        tap(ReminderActionReceiver.DONE, a.id) { store.task(a.id)!!.done }
         assertTrue(store.task(a.id)!!.done)
-        tap(ReminderActionReceiver.LATER, b.id)
+        tap(ReminderActionReceiver.LATER, b.id) { store.task(b.id)!!.reminders.isNotEmpty() }
         val later = (store.task(b.id)!!.reminders.single() as Reminder.At).time
         assertTrue(later.isAfter(LocalDateTime.now().plusMinutes(58)) && later.isBefore(LocalDateTime.now().plusMinutes(61)))
-        tap(ReminderActionReceiver.TOMORROW, c.id)
+        tap(ReminderActionReceiver.TOMORROW, c.id) { store.task(c.id)!!.day != null }
         assertEquals(inDays(1), store.task(c.id)!!.day) // no date before: tomorrow
     }
 

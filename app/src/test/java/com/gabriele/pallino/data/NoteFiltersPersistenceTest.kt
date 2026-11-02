@@ -16,11 +16,11 @@ class NoteFiltersPersistenceTest {
     private val filters = NoteFilters(NoteKind.Lists, NotePin.Pinned, NO_PROJECT, NO_TAG, NoteContent.Open)
 
     @Test fun spaceAndFiltersSurviveARestartAndABackup() {
-        val a = AppStore(testPersistence(context))
+        val a = editor(testPersistence(context))
         val work = a.addSpace("Work", 0)
         a.notesSpace = work
         a.noteFilters = filters
-        val b = AppStore(testPersistence(context))
+        val b = editor(testPersistence(context))
         assertEquals(work, b.notesSpace)
         assertEquals(filters, b.noteFilters)
         val backup = Backup.read(Backup.write(b))
@@ -34,7 +34,7 @@ class NoteFiltersPersistenceTest {
     }
 
     @Test fun preferencesAreIncludedInMemoryBackupsTooAndFollowSpaceReordering() {
-        val store = AppStore()
+        val store = editor()
         val work = store.addSpace("Work", 0)
         store.notesSpace = work
         store.noteFilters = filters

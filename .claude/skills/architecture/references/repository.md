@@ -1,8 +1,7 @@
 # Repositories, adapters and use cases
 
-Today `data/Repositories.kt` holds transitional interfaces over `AppStore` (`AppRepositories`): synchronous
-`current()`, writes that aren't `suspend`, spaces by index, `delete(): Long?`. Phase 1 of `docs/MVVM.md` brings
-them to the shape below; a new or changed interface takes that shape directly.
+Every domain has its interface in `data/<domain>` and one implementation on Room in `data/<domain>/local`, made
+once in `AppContainer`. ViewModel tests use the in-memory fakes in `app/src/test/.../data/Fakes.kt`.
 
 ## The interface
 
@@ -46,41 +45,29 @@ sealed interface RenameSpaceResult {
   `IOException` and the like in the data layer's own exception type (introduced in phase 1), which ViewModels
   catch.
 
-## The transitional adapter over AppStore
+## The Room implementation
 
-`data/<domain>/store/Store<Domain>Repository.kt`. The screens not yet migrated mutate the same `AppStore` lists,
-so the adapter calls `AppStore` on the main thread and never on an I/O dispatcher:
+`data/<domain>/local/Room<Domain>Repository.kt`, over `data/local/RoomStore`:
 
 ```kotlin
-class StoreNoteRepository(
-    private val store: AppStore,
-    private val main: CoroutineDispatcher = Dispatchers.Main.immediate,
-) : NoteRepository {
-    override fun observeNotes(space: SpaceId?) =
-        snapshotFlow { store.notes.filter { space == null || it.space == space.legacyIndex() }.map { it.toModel() } }
-    override suspend fun archive(id: NoteId, archived: Boolean) =
-        withContext(main) { store.archiveNote(id.value, archived) }
-    // …
+class RoomNoteRepository(private val data: RoomStore) : NoteRepository {
+    override fun observeNotes(): Flow<List<Note>> = data.observe { notes.toList() }
+    override suspend fun archive(id: NoteId, archived: Boolean) = data.edit { archiveNote(id, archived) }
 }
 ```
 
-`legacyIndex()` and `toModel()` stand for the adapter's private translations between today's Int ids and space
-indices and the opaque ids; nothing outside the adapter decodes an id.
-
-- `snapshotFlow` (Compose runtime) is allowed here and nowhere else in `data`.
-- The adapter only translates: rules stay in `AppStore` until the domain moves to Room. It keeps no copy of the
-  data of its own.
-- While spaces are referred to by position (deleting one renumbers the others), anything that combines spaces
-  with tasks or notes reads them in one snapshot, as `AppRepositories.search` does. Once space ids are stable,
-  such an aggregate becomes a use case.
-- Wire it once in `AppRepositories` (made by `PallinoApp`): `val notes: NoteRepository = StoreNoteRepository(store)`.
-  Swapping in the Room implementation later changes that line only.
+- `edit { }` runs one transaction off the main thread: the data is loaded into a `DataEditor` (the app's rules), the
+  operation applied, and only the rows that changed are written. Return what the caller needs (an id, a trash entry).
+- `observe { }` reads from the database again after every change to its tables; each observer starts from a fresh
+  reading, so a read right after a write sees it. Project only what the domain needs: the flow is distinct.
+- New rules go in `DataEditor` (or in `logic`, if they don't need the data), never in the repository or a ViewModel.
+- Nothing is cached between changes: the database is the only copy.
 
 ## Operations across domains
 
 Deleting or moving a space, restoring from the trash and importing touch several domains. Each is one method on
-the domain that owns it (`SpaceRepository.delete(id, moveTo)`), atomic in the data layer: today one `AppStore`
-call (`deleteSpace`), with Room one `withTransaction { }` over the DAOs involved. A ViewModel or use case never
+the domain that owns it (`SpaceRepository.delete(id, moveTo)`), atomic in the data layer: one `RoomStore.edit { }`
+(`deleteSpace`), so one transaction. A ViewModel or use case never
 performs several writes in a row to keep relations consistent.
 
 ## Use cases
@@ -106,22 +93,18 @@ No Android or Compose in `logic`; pure functions are preferred to classes when t
 ```kotlin
 abstract class NoteRepositoryContract {
     protected abstract fun repository(): NoteRepository
-    /** Lets changes reach observers (Snapshot.sendApplyNotifications() for the AppStore adapter). */
-    protected open fun settle() {}
 
     @Test fun archivingKeepsTheNoteAndMarksIt() = runTest { /* … */ }
 }
 
 @RunWith(RobolectricTestRunner::class) @Config(sdk = [35])
-class StoreNoteRepositoryTest : NoteRepositoryContract() {
-    // Robolectric runs the test on the main thread, so the adapter's Dispatchers.Main.immediate doesn't dispatch
-    override fun repository() = StoreNoteRepository(AppStore(SqlitePersistence(ApplicationProvider.getApplicationContext())))
-    override fun settle() = Snapshot.sendApplyNotifications()
+class RoomNoteRepositoryTest : NoteRepositoryContract() {
+    override fun repository() = TestData().container.notes   // Room in memory, queries on the calling thread
 }
 ```
 
-  The fake used by ViewModel tests (`FakeNoteRepository`, in `app/src/test/…/data/<domain>/`) runs the same
-  contract, so ViewModel tests rely on true behaviour. The Room implementation will run it too.
-- **Persistence**: what survives a new store/database on the same file, as `data/RepositoriesTest.kt` does.
+  The fake used by ViewModel tests (`FakeNoteRepository`, in `app/src/test/…/data/Fakes.kt`) should run the same
+  contract, so ViewModel tests rely on true behaviour.
+- **Persistence**: what survives a new database on the same file, as `data/RoomRepositoriesTest.kt` does.
 - **Atomicity**: a cross-domain operation leaves every relation consistent (no task in a deleted space, no link
   to a missing note), including after restore from the trash.

@@ -43,7 +43,7 @@ class SubtaskTest {
     @Test
     fun deeperTreesFromOldDataAreFlattened() {
         val old = demoTasks().map { if (it.id == tid(16)) it.copy(parentId = tid(15)) else it }
-        val s = AppStore(MemoryPersistence(tasks = old))
+        val s = editor(MemoryPersistence(tasks = old))
         assertEquals(tid(2), s.task(tid(16))!!.parentId)
         assertTrue(s.tasks.all { t -> t.parentId == null || s.task(t.parentId)?.parentId == null })
     }

@@ -15,7 +15,7 @@ class SharedSpaceTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
     @Test fun optInSharesSelectionAndDisablingRestoresIndependentScreens() {
-        val store = AppStore()
+        val store = editor()
         val work = store.addSpace("Work", 0)
         assertFalse(store.sharedSpaceNavigation)
         store.sharedSpaceNavigation = true
@@ -38,7 +38,7 @@ class SharedSpaceTest {
     }
 
     @Test fun allSpacesKeepsTheLastCaptureDestinationAndReorderingDoesNotDoubleMap() {
-        val store = AppStore()
+        val store = editor()
         store.addSpace("Work", 0)
         val third = store.addSpace("Third", 2)
         store.sharedSpaceNavigation = true
@@ -59,12 +59,12 @@ class SharedSpaceTest {
 
     @Test fun theTrialAndTheAllSpacesChoiceSurviveRestartAndBackup() {
         testPersistence(context).use { db ->
-            val store = AppStore(db)
+            val store = editor(db)
             store.sharedSpaceNavigation = true
             store.selectSpaceScope(null)
         }
         testPersistence(context).use { db ->
-            val store = AppStore(db)
+            val store = editor(db)
             assertTrue(store.sharedSpaceNavigation)
             assertNull(store.sharedSpaceScope)
             assertNull(store.notesSpace)
@@ -75,7 +75,7 @@ class SharedSpaceTest {
             assertTrue(store.sharedSpaceNavigation)
             assertNull(store.sharedSpaceScope)
         }
-        val memory = AppStore().apply { sharedSpaceNavigation = true; selectSpaceScope(null) }
+        val memory = editor().apply { sharedSpaceNavigation = true; selectSpaceScope(null) }
         val settings = Backup.read(Backup.write(memory)).settings!!
         assertEquals("true", settings["sharedSpaceNavigation"])
         assertEquals("", settings["tasksSpace"])

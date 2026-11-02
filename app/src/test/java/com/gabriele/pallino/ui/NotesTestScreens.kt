@@ -7,7 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.SavedStateHandle
 import com.gabriele.pallino.AppContainer
-import com.gabriele.pallino.data.AppStore
+import com.gabriele.pallino.data.TestData
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.SpaceId
@@ -44,10 +44,10 @@ fun ShowMessages(container: AppContainer, toaster: Toaster) {
 
 @Composable
 fun NotesScreen(
-    store: AppStore, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, archive: Boolean = false, templates: Boolean = false,
+    data: TestData, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, archive: Boolean = false, templates: Boolean = false,
     onOpenArchive: () -> Unit = {}, onBack: () -> Unit = {}, onOpenTemplates: () -> Unit = {}, onCreateTemplate: (SpaceId) -> Unit = {},
 ) {
-    val container = remember(store) { AppContainer(store) }
+    val container = data.container
     val mode = if (templates) NotesMode.Templates else if (archive) NotesMode.Archive else NotesMode.Notes
     val model = remember(container, mode) {
         NotesViewModel(mode, container.notes, container.spaces, container.projects, container.settings, SavedStateHandle())
@@ -57,10 +57,10 @@ fun NotesScreen(
 
 @Composable
 fun NoteDetailScreen(
-    store: AppStore, noteId: NoteId, toaster: Toaster, onBack: () -> Unit, initialEditing: Boolean = false,
+    data: TestData, noteId: NoteId, toaster: Toaster, onBack: () -> Unit, initialEditing: Boolean = false,
     onUseTemplate: (NoteId) -> Unit = {}, onOpenNote: (NoteId) -> Unit = {},
 ) {
-    val container = remember(store) { AppContainer(store) }
+    val container = data.container
     ShowMessages(container, toaster)
     NoteRoute(
         NoteViewModel.factory(container, noteId), noteId, toaster, onBack, onOpenNote = onOpenNote,
@@ -70,10 +70,10 @@ fun NoteDetailScreen(
 
 @Composable
 fun TasksScreen(
-    store: AppStore, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, noteFilter: NoteId? = null,
+    data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, noteFilter: NoteId? = null,
     onClearNoteFilter: () -> Unit = {},
 ) {
-    val container = remember(store) { AppContainer(store) }
+    val container = data.container
     ShowMessages(container, toaster)
     val model = remember(container) {
         TasksViewModel(
@@ -86,18 +86,18 @@ fun TasksScreen(
 
 @Composable
 fun TaskScreen(
-    store: AppStore, taskId: TaskId, toaster: Toaster, onBack: () -> Unit, onOpenNote: (NoteId) -> Unit = {}, onOpenTask: (TaskId) -> Unit = {},
+    data: TestData, taskId: TaskId, toaster: Toaster, onBack: () -> Unit, onOpenNote: (NoteId) -> Unit = {}, onOpenTask: (TaskId) -> Unit = {},
 ) {
-    val container = remember(store) { AppContainer(store) }
+    val container = data.container
     ShowMessages(container, toaster)
     TaskRoute(TaskViewModel.factory(container, taskId), taskId, onBack, onOpenNote, onOpenTask)
 }
 
 @Composable
 fun CaptureScreen(
-    store: AppStore, state: CaptureState, toaster: Toaster, onNav: (NavTab) -> Unit, onStartMeeting: () -> Unit, onOpenProfile: () -> Unit,
+    data: TestData, state: CaptureState, toaster: Toaster, onNav: (NavTab) -> Unit, onStartMeeting: () -> Unit, onOpenProfile: () -> Unit,
 ) {
-    val container = remember(store) { AppContainer(store) }
+    val container = data.container
     ShowMessages(container, toaster)
     val model = remember(container) {
         CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings)
@@ -106,8 +106,8 @@ fun CaptureScreen(
 }
 
 @Composable
-fun FocusScreen(store: AppStore, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}) {
-    val container = remember(store) { AppContainer(store) }
+fun FocusScreen(data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}) {
+    val container = data.container
     ShowMessages(container, toaster)
     val model = remember(container) {
         FocusViewModel(

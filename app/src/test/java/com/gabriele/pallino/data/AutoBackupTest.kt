@@ -10,9 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import com.gabriele.pallino.data.settings.store.StoreSettingsRepository
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import com.gabriele.pallino.data.settings.AppSettings
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 
@@ -25,9 +23,8 @@ class AutoBackupTest {
     private fun store() = demoStore().apply { completeOnboarding("Gabriele", "Groppo") }
 
     /** Today's backup of [s], as the activity asks for it. */
-    private fun due(s: AppStore, day: LocalDate): AutoBackup.Pending? = runBlocking {
-        val settings = StoreSettingsRepository(s, Dispatchers.Unconfined).observeSettings().first()
-        AutoBackup.due(context, settings, s.hasOwnData, day) { Backup.write(s) }
+    private fun due(s: DataEditor, day: LocalDate): AutoBackup.Pending? = runBlocking {
+        AutoBackup.due(context, AppSettings(firstName = s.firstName, autoBackup = s.autoBackup), s.hasOwnData, day) { Backup.write(s) }
     }
 
     @Before
@@ -60,7 +57,7 @@ class AutoBackupTest {
         s.autoBackup = false
         assertNull(due(s, today))
         // an empty phone (a new start, after Erase data) doesn't push good backups out
-        assertNull(due(AppStore().apply { completeOnboarding("G", "G") }, today))
+        assertNull(due(editor().apply { completeOnboarding("G", "G") }, today))
         assertNull(due(demoStore(), today)) // no user yet
     }
 }

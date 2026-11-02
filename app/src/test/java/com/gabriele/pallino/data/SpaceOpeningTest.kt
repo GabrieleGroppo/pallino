@@ -17,7 +17,7 @@ class SpaceOpeningTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
     @Test fun taskNotificationsAlwaysWinEvenWithSchedulesDisabled() {
-        val store = AppStore()
+        val store = editor()
         val work = store.addSpace("Work", 0)
         val task = store.addTask(Task(tid(0), work, "A notified task"))
         store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = sid(0), days = setOf(now.dayOfWeek), allDay = true)))
@@ -32,7 +32,7 @@ class SpaceOpeningTest {
     }
 
     @Test fun automaticChoicesDoNotReinforceThemselvesButNotificationChoicesTrain() {
-        val store = AppStore()
+        val store = editor()
         val work = store.addSpace("Work", 0)
         val task = store.addTask(Task(tid(0), sid(0), "Personal"))
         val preferences = SpaceOpeningPreferences(enabled = true, learnHabits = true, habits = listOf(SpaceHabit(work, DayOfWeek.MONDAY, 10, 4)))
@@ -45,14 +45,14 @@ class SpaceOpeningTest {
 
     @Test fun preferencesPersistThroughRestartBackupAndSpaceReordering() {
         testPersistence(context).use { db ->
-            val store = AppStore(db)
+            val store = editor(db)
             val work = store.addSpace("Work", 0)
             store.spaceOpening = SpaceOpeningPreferences(true, true,
                 listOf(SpaceSchedule(id = "work", space = work, days = setOf(now.dayOfWeek), allDay = true)),
                 listOf(SpaceHabit(work, now.dayOfWeek, now.hour, 4)))
         }
         testPersistence(context).use { db ->
-            val store = AppStore(db)
+            val store = editor(db)
             assertEquals(sid(1), store.applyOpeningSpace(now = now))
             store.moveSpace(1, 0)
             assertEquals(sid(0), store.spaceOpening.rules.single().space)

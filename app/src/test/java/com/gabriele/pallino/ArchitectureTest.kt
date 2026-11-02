@@ -6,8 +6,8 @@ import java.io.File
 
 /**
  * The layers depend on each other only as the architecture says (docs/MVVM.md, .claude/skills/architecture): the UI and
- * the application logic never reach the database, the store or its adapters; logic and data never use Compose. The
- * code written before the migration is listed by name and leaves the lists as its screens move; nothing new may join.
+ * the application logic never reach the database or the rules that edit it (DataEditor, Room); logic and data never
+ * use Compose.
  */
 class ArchitectureTest {
     private val root = File("src/main/java/com/gabriele/pallino")
@@ -16,21 +16,21 @@ class ArchitectureTest {
     private fun File.path() = relativeTo(root).path
     private fun File.imports() = readLines().filter { it.startsWith("import ") }
 
-    /** Screens still built on AppStore and the shared globals: none left. */
+    /** Screens still built on DataEditor and the shared globals: none left. */
     private val legacyScreens = emptySet<String>()
 
     @Test
     fun theUiNeverReachesTheDatabaseOrTheStore() {
-        val forbidden = Regex("^import (com\\.gabriele\\.pallino\\.data\\.(AppStore|Spaces|spaceOf|spaceFor|spaceIndex|local\\.|legacy\\.)|com\\.gabriele\\.pallino\\.data\\.\\w+\\.store\\.|androidx\\.room|android\\.database)")
+        val forbidden = Regex("^import (com\\.gabriele\\.pallino\\.data\\.(DataEditor|Spaces|spaceOf|spaceFor|spaceIndex|local\\.|legacy\\.)|com\\.gabriele\\.pallino\\.data\\.\\w+\\.store\\.|androidx\\.room|android\\.database)")
         val offenders = (sources("ui") + sources("logic") + sources("notify")).filter { it.path() !in legacyScreens }
-            .filter { f -> f.imports().any(forbidden::containsMatchIn) || f.readText().contains("AppStore") }
+            .filter { f -> f.imports().any(forbidden::containsMatchIn) || f.readText().contains("DataEditor") }
         assertTrue("UI files reaching the store or the database: ${offenders.map { it.path() }}", offenders.isEmpty())
     }
 
     @Test
     fun viewModelsUseRepositoriesOnly() {
         val offenders = sources("ui").filter { it.name.endsWith("ViewModel.kt") }
-            .filter { f -> f.readText().let { "AppStore" in it || Regex("\\bSpaces\\b|Appearance\\.").containsMatchIn(it) || "android.content.Context" in it } }
+            .filter { f -> f.readText().let { "DataEditor" in it || Regex("\\bSpaces\\b|Appearance\\.").containsMatchIn(it) || "android.content.Context" in it } }
         assertTrue("ViewModels using the store, globals or a Context: ${offenders.map { it.path() }}", offenders.isEmpty())
     }
 
@@ -43,10 +43,8 @@ class ArchitectureTest {
     }
 
     @Test
-    fun dataUsesComposeOnlyInTheStoreAdapters() {
-        val allowed = setOf("data/AppStore.kt", "data/Models.kt")
-        val offenders = sources("data").filter { it.path() !in allowed && "/store/" !in it.path() }
-            .filter { f -> f.imports().any { it.startsWith("import androidx.compose") } }
+    fun dataNeverUsesCompose() {
+        val offenders = sources("data").filter { f -> f.imports().any { it.startsWith("import androidx.compose") } }
         assertTrue("Data using Compose: ${offenders.map { it.path() }}", offenders.isEmpty())
     }
 

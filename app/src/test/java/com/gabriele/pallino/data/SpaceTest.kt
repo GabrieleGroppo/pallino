@@ -69,7 +69,7 @@ class SpaceTest {
         assertEquals("Rotaract prompt: charity first", rankAllFirstReason(s, tid(2)))
     }
 
-    private fun rankAllFirstReason(s: AppStore, taskId: TaskId) =
+    private fun rankAllFirstReason(s: DataEditor, taskId: TaskId) =
         com.gabriele.pallino.logic.rank(s.task(taskId)!!, s.focusContext()).reasons.first { "prompt" in it }
 
     @Test

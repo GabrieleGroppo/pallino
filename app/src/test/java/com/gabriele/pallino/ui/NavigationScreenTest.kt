@@ -24,35 +24,37 @@ import org.robolectric.annotation.Config
 class NavigationScreenTest {
     @get:Rule val rule = createComposeRule()
     private val models = ViewModelStore()
-    private fun searchModel(store: AppStore) = SearchViewModel(AppContainer(store).observeSearchData, AppContainer(store).settings, SavedStateHandle()).also { models.put("search", it) }
+    private fun searchModel(data: TestData) = SearchViewModel(data.container.observeSearchData, data.container.settings, SavedStateHandle()).also { models.put("search", it) }
     @After fun clearModels() { models.clear() }
 
     @Test fun settingsReorderHideEnforceLimitsAndReset() {
-        val store = AppStore()
+        val data = TestData()
         var dismissed = false
-        rule.setContent { NavigationSettingsSheet(store.navigation, { store.navigation = it }, { dismissed = true }) }
+        // the sheet shows what it is given: as the app's screen does, it gets the preferences again after each change
+        var navigation by mutableStateOf(data.store.navigation)
+        rule.setContent { NavigationSettingsSheet(navigation, { data.store.navigation = it; navigation = data.store.navigation }, { dismissed = true }) }
         rule.onNodeWithContentDescription("Move Search up").performScrollTo().performClick()
-        assertEquals(3, store.navigation.order.indexOf(NavDestination.Search))
+        assertEquals(3, data.store.navigation.order.indexOf(NavDestination.Search))
         rule.onNodeWithContentDescription("Show Focus").performScrollTo().performClick()
-        assertFalse(NavDestination.Focus in store.navigation.visible)
+        assertFalse(NavDestination.Focus in data.store.navigation.visible)
         rule.onNodeWithContentDescription("Show Tasks").performScrollTo().performClick()
-        assertEquals(3, store.navigation.visible.size)
+        assertEquals(3, data.store.navigation.visible.size)
         rule.onNodeWithContentDescription("Show Notes").assertIsNotEnabled()
         rule.onNodeWithContentDescription("Show Add").assertIsNotEnabled()
         rule.onNodeWithText("Reset").performClick()
-        assertEquals(NavigationPreferences(), store.navigation)
+        assertEquals(NavigationPreferences(), data.store.navigation)
         rule.onNodeWithText("Done").performClick()
         assertTrue(dismissed)
     }
 
     @Test fun theBarUsesTheSameOrderAndVisibilityAndSearchFocusesImmediately() {
-        val store = AppStore()
-        store.navigation = NavigationPreferences().move(NavDestination.Search, -4).showing(NavDestination.Focus, false)
-        val search = searchModel(store)
+        val data = TestData()
+        data.store.navigation = NavigationPreferences().move(NavDestination.Search, -4).showing(NavDestination.Focus, false)
+        val search = searchModel(data)
         var selected by mutableStateOf(NavTab.Tasks)
         rule.setContent {
             if (selected == NavTab.Search) SearchRoute(search, 0, onNav = { selected = it }, onOpenNote = {}, onOpenTask = {})
-            else TasksScreen(store, Toaster(), onNav = { selected = it })
+            else TasksScreen(data, Toaster(), onNav = { selected = it })
         }
         rule.onAllNodesWithText("Focus").assertCountEquals(0)
         val first = rule.onNode(isSelectable() and hasText("Search")).getUnclippedBoundsInRoot()
@@ -66,8 +68,8 @@ class NavigationScreenTest {
     }
 
     @Test fun pressingTheSearchLensAgainRefocusesWithoutClearingTheQuery() {
-        val store = AppStore()
-        val search = searchModel(store).apply { onAction(SearchAction.QueryChanged("keep my query")) }
+        val data = TestData()
+        val search = searchModel(data).apply { onAction(SearchAction.QueryChanged("keep my query")) }
         var focusRequest by mutableIntStateOf(0)
         rule.setContent { SearchRoute(search, focusRequest, onNav = { if (it == NavTab.Search) focusRequest++ }, onOpenNote = {}, onOpenTask = {}) }
         val input = rule.onNodeWithContentDescription("Search notes and tasks")
@@ -78,10 +80,10 @@ class NavigationScreenTest {
     }
 
     @Test fun addHasOneSearchEntryAndKeepsItsDraftWhenNavigatingThere() {
-        val store = AppStore()
+        val data = TestData()
         val draft = CaptureState().apply { text = androidx.compose.ui.text.input.TextFieldValue("A draft task") }
         var destination: NavTab? = null
-        rule.setContent { CaptureScreen(store, draft, Toaster(), onNav = { destination = it }, onStartMeeting = {}, onOpenProfile = {}) }
+        rule.setContent { CaptureScreen(data, draft, Toaster(), onNav = { destination = it }, onStartMeeting = {}, onOpenProfile = {}) }
         rule.onAllNodesWithText("Search notes & tasks").assertCountEquals(0)
         rule.onNode(isSelectable() and hasText("Search")).performClick()
         assertEquals(NavTab.Search, destination)

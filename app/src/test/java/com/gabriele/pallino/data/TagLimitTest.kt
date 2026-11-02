@@ -11,7 +11,7 @@ class TagLimitTest {
         assertEquals(listOf("thesis", "exam", "draft"), p.tags)
         assertEquals("#thesis +2", p.tagVal)
         // the others leave the title all the same
-        val s = AppStore()
+        val s = editor()
         val t = s.addTask(p.toTask(sid(0)))
         assertEquals("Revise chapter two", t.title)
         s.updateTask(t.copy(tags = t.tags + "late"))
@@ -20,7 +20,7 @@ class TagLimitTest {
 
     @Test
     fun aNoteOrAListTakesTagsWhileThereIsRoom() {
-        val s = AppStore()
+        val s = editor()
         val note = s.addNote(Note(NoteId(""), sid(0), "Thesis #thesis", "Ideas #research #reading #later"))
         assertEquals(listOf("thesis", "research", "reading"), note.tags)
         assertEquals("Ideas", note.body)
@@ -35,7 +35,7 @@ class TagLimitTest {
 
     @Test
     fun aSubtaskTakesTheParentsTagsFirst() {
-        val s = AppStore()
+        val s = editor()
         val parent = s.addTask(Task(tid(0), sid(0), "Charity dinner", tags = listOf("dinner", "rotaract")))
         val sub = s.addSubtask(parent.id, Task(tid(0), sid(0), "Print the menus", tags = listOf("print", "shop")))!!
         assertEquals(listOf("dinner", "rotaract", "print"), sub.tags)

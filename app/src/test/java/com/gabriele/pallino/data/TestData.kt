@@ -1,0 +1,27 @@
+package com.gabriele.pallino.data
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.gabriele.pallino.AppContainer
+import com.gabriele.pallino.PallinoApp
+import com.gabriele.pallino.data.local.PallinoDatabase
+import com.gabriele.pallino.data.local.RoomPersistence
+import com.gabriele.pallino.data.local.RoomStore
+import kotlinx.coroutines.Dispatchers
+
+/**
+ * A database in memory with the app's repositories over it, for screen tests. [store] is the data as stored now:
+ * each use loads it again, and what is changed through it is saved at once, so a test can set things up and check
+ * them as the screens see them.
+ */
+class TestData(context: Context = ApplicationProvider.getApplicationContext()) {
+    val database: PallinoDatabase = PallinoDatabase.inMemory(context)
+    val container = AppContainer(RoomStore(database, io = Dispatchers.Unconfined).also { it.prepare() })
+    val store: DataEditor get() = editor(RoomPersistence(database))
+}
+
+/** [TestData] with the demo's spaces, projects, places, tasks and notes. */
+fun demoData(): TestData = TestData().also { demoStore(RoomPersistence(it.database)) }
+
+/** The app's own database, as [TestData.store] reads it: what the app's repositories see. */
+val PallinoApp.store: DataEditor get() = editor(RoomPersistence(database))

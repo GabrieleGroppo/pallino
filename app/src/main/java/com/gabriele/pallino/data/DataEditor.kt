@@ -1,9 +1,5 @@
 package com.gabriele.pallino.data
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.gabriele.pallino.logic.DayFilter
 import com.gabriele.pallino.logic.FocusContext
 import com.gabriele.pallino.logic.NO_PRIORITY
@@ -33,20 +29,32 @@ import org.json.JSONArray
 private val NO_SPACE = SpaceId("")
 
 /**
- * The app's state. Lists live in memory for Compose; every change is written through [persistence]
- * (SQLite on the phone), so tasks and notes survive closing the app.
+ * The app's rules over everything it keeps: tasks, notes, spaces and their people, projects, places, the trash and the
+ * preferences. It is made for one change at a time: the Room repositories ([com.gabriele.pallino.data.local.RoomStore])
+ * load it from the database inside a transaction, apply one operation, and every list it saves through [persistence]
+ * is written as the rows that changed; then it is dropped. Nothing of it lives on between changes: the database is
+ * the only copy. Made without [persistence], it works on its own lists (tests, reading a backup).
  */
-class AppStore(private val persistence: Persistence? = null, private val clock: Clock = Clock.systemDefaultZone()) {
-    val tasks = mutableStateListOf<Task>()
-    val notes = mutableStateListOf<Note>()
-    val projects = mutableStateListOf<Project>()
+class DataEditor(private val persistence: Persistence? = null, private val clock: Clock = Clock.systemDefaultZone()) {
+    val tasks = mutableListOf<Task>()
+    val notes = mutableListOf<Note>()
+    val projects = mutableListOf<Project>()
     /** Known locations, for "at …" in tasks. */
-    val places = mutableStateListOf<Place>()
+    val places = mutableListOf<Place>()
 
-    /** Meetings sent to the remote AI (simulated in the prototype); kept in memory only. */
-    val meetingJobs = mutableStateListOf<MeetingJob>()
+    /** The spaces in their order. */
+    val spaces = mutableListOf<Space>().apply { addAll(defaultSpaces()) }
 
-    private var todayState by mutableStateOf(LocalDate.now(clock))
+    /** The space with [id], if there is one. */
+    fun spaceOf(id: SpaceId?): Space? = id?.let { sid -> spaces.firstOrNull { it.id == sid } }
+
+    /** The space with [id], or the first when it is gone. */
+    fun spaceFor(id: SpaceId): Space = spaceOf(id) ?: spaces.first()
+
+    /** Where space [id] is among the spaces, or -1. */
+    fun spaceIndex(id: SpaceId?): Int = spaces.indexOfFirst { it.id == id }
+
+    private var todayState = LocalDate.now(clock)
 
     /**
      * Today, as the screens show it ("Today", "Overdue"). Dates are absolute, so nothing is rewritten when the day
@@ -62,24 +70,24 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         if (now != todayState) todayState = now
     }
 
-    private var spaceState by mutableStateOf(Spaces.first().id)
-    private var keyboardBarState by mutableStateOf(true)
-    private var firstNameState by mutableStateOf("")
-    private var lastNameState by mutableStateOf("")
-    private var showAddTilesState by mutableStateOf(true)
-    private var cloudState by mutableStateOf(false)
-    private var meetingTasksState by mutableStateOf(true)
-    private var meetingMinutesState by mutableStateOf(true)
-    private var reminderLeadState by mutableStateOf<Int?>(0)
-    private var summaryAtState by mutableStateOf<LocalTime?>(null)
-    private var eveningAtState by mutableStateOf<LocalTime?>(null)
-    private var swipeRightState by mutableStateOf(SwipeAction.Complete)
-    private var autoBackupState by mutableStateOf(true)
-    private var speechLanguageState by mutableStateOf("")
-    private var swipeLeftState by mutableStateOf(SwipeAction.Snooze)
-    private var spaceOpeningState by mutableStateOf(SpaceOpeningPreferences())
+    private var spaceState = spaces.first().id
+    private var keyboardBarState = true
+    private var firstNameState = ""
+    private var lastNameState = ""
+    private var showAddTilesState = true
+    private var cloudState = false
+    private var meetingTasksState = true
+    private var meetingMinutesState = true
+    private var reminderLeadState: Int? = 0
+    private var summaryAtState: LocalTime? = null
+    private var eveningAtState: LocalTime? = null
+    private var swipeRightState = SwipeAction.Complete
+    private var autoBackupState = true
+    private var speechLanguageState = ""
+    private var swipeLeftState = SwipeAction.Snooze
+    private var spaceOpeningState = SpaceOpeningPreferences()
     private var applyingOpening = false
-    private var recentSearchesState by mutableStateOf<List<String>>(emptyList())
+    private var recentSearchesState: List<String> = emptyList()
     val recentSearches: List<String> get() = recentSearchesState
 
     fun recordSearch(query: String) {
@@ -98,12 +106,12 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
             .distinctBy { it.lowercase(Locale.ROOT) }.take(3)
     }.getOrDefault(emptyList())
 
-    private var navigationState by mutableStateOf(NavigationPreferences())
-    private var sharedSpaceNavigationState by mutableStateOf(false)
-    private var notesSpaceState by mutableStateOf<SpaceId?>(null)
-    private var noteFiltersState by mutableStateOf(NoteFilters())
-    private var tasksSpaceState by mutableStateOf<SpaceId?>(null)
-    private var taskFiltersState by mutableStateOf(TaskFilters())
+    private var navigationState = NavigationPreferences()
+    private var sharedSpaceNavigationState = false
+    private var notesSpaceState: SpaceId? = null
+    private var noteFiltersState = NoteFilters()
+    private var tasksSpaceState: SpaceId? = null
+    private var taskFiltersState = TaskFilters()
 
     /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
     var space: SpaceId
@@ -134,7 +142,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     /** Notification target > explicit schedule > local habit classifier > unchanged last space. */
     fun applyOpeningSpace(notificationTaskId: TaskId? = null, now: LocalDateTime = LocalDateTime.now(clock)): SpaceId? {
         val notificationSpace = task(notificationTaskId)?.space
-        val chosen = notificationSpace ?: spaceOpeningState.choose(now, Spaces.map { it.id }.toSet())
+        val chosen = notificationSpace ?: spaceOpeningState.choose(now, spaces.map { it.id }.toSet())
         if (chosen != null && spaceOf(chosen) != null) {
             applyingOpening = true
             try { selectSpaceScope(chosen) } finally { applyingOpening = false }
@@ -234,7 +242,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
             persistence?.setSetting("meetingMinutes", v.toString())
         }
 
-    private var lowColourState by mutableStateOf(false)
+    private var lowColourState = false
 
     /** Neutral headers instead of space colours; the UI applies it. */
     var lowColour: Boolean
@@ -348,7 +356,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     private fun choice(v: String?) = if (v == null) "*" else "=$v"
     private fun choiceOf(s: String?) = s?.takeIf { it.startsWith("=") }?.substring(1)
 
-    private var themeState by mutableStateOf(ThemeMode.System)
+    private var themeState = ThemeMode.System
 
     /** Light, dark or as the phone (the default); the UI applies it. */
     var theme: ThemeMode
@@ -371,7 +379,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
 
 
     /** What has been deleted in the last [TRASH_DAYS] days, newest first: Profile → Trash, or Undo on the toast. */
-    val trash = mutableStateListOf<Trashed>()
+    val trash = mutableListOf<Trashed>()
 
     /**
      * Tasks or notes already here before the user has a name (an install older than 0.9, or a backup restored on
@@ -392,7 +400,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         setSpaces(savedSpaces ?: if (newStart) defaultSpaces() else legacySpaces())
         peopleOfTasks()
         // also when a duplicate name was numbered, a missing space added, or a person found in a task
-        if (savedSpaces != Spaces.toList()) saveSpaces()
+        if (savedSpaces != spaces.toList()) saveSpaces()
         val savedProjects = persistence?.loadProjects()
         projects.addAll(savedProjects.orEmpty())
         if (savedProjects == null) saveProjects()
@@ -411,7 +419,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     }
 
     /**
-     * Puts [list] in [Spaces], with a space for every task, note and project. Names are made unique: data from before
+     * Puts [list] in [spaces], with a space for every task, note and project. Names are made unique: data from before
      * 0.14 (or an old backup) can have two spaces with the same name, and the second gets a number.
      */
     private fun setSpaces(list: List<Space>) {
@@ -421,8 +429,8 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
             all += Space(freeSpaceName("Space ${all.size + 1}", all.map { it.name }), all.size % PALETTE_COUNT, id = id)
         }
         if (all.isEmpty()) all += defaultSpaces()
-        Spaces.clear()
-        Spaces.addAll(all)
+        spaces.clear()
+        spaces.addAll(all)
     }
 
     /**
@@ -467,7 +475,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         spaceOpeningState = SpaceOpeningPreferences.read(get("spaceOpening")).remap { it.takeIf { id -> spaceOf(id) != null } }
         navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"))
         recentSearchesState = readRecentSearches(get("recentSearches"))
-        spaceState = get("space")?.let(::SpaceId)?.takeIf { spaceOf(it) != null } ?: Spaces.first().id
+        spaceState = get("space")?.let(::SpaceId)?.takeIf { spaceOf(it) != null } ?: spaces.first().id
         keyboardBarState = get("keyboardBar") != "false"
         firstNameState = get("user_first").orEmpty()
         lastNameState = get("user_last").orEmpty()
@@ -525,7 +533,6 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         projects.clear()
         places.clear()
         savePlaces()
-        meetingJobs.clear()
         setSpaces(defaultSpaces())
         saveTasks()
         saveNotes()
@@ -587,7 +594,6 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         notes.addAll(newNotes)
         projects.clear()
         projects.addAll(newProjects)
-        meetingJobs.clear()
         setSpaces(newSpaces)
         peopleOfTasks()
         flattenSubtasks()
@@ -597,7 +603,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         saveSpaces()
         saveProjects()
         if (settings != null) takeSettings(settings)
-        if (spaceOf(spaceState) == null) space = Spaces.first().id
+        if (spaceOf(spaceState) == null) space = spaces.first().id
     }
 
     /** [settings] in place of the phone's preferences, and of the user. */
@@ -616,15 +622,15 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
      * no user yet (the welcome screen): then they come with the backup. Returns how many tasks and notes were added.
      */
     fun importBackup(b: Backup.Contents): Pair<Int, Int> {
-        val empty = tasks.isEmpty() && notes.isEmpty() && projects.isEmpty() && trash.isEmpty() && meetingJobs.isEmpty() &&
-            Spaces.map { it.copy(id = NO_SPACE) } == defaultSpaces().map { it.copy(id = NO_SPACE) }
-        if (empty) Spaces.clear()
+        val empty = tasks.isEmpty() && notes.isEmpty() && projects.isEmpty() && trash.isEmpty() &&
+            spaces.map { it.copy(id = NO_SPACE) } == defaultSpaces().map { it.copy(id = NO_SPACE) }
+        if (empty) spaces.clear()
         // a space for every task, note and project, as when a backup replaces everything
         val theirs = b.spaces.toMutableList()
         (b.tasks.map { it.space } + b.notes.map { it.space } + b.projects.map { it.space }).distinct().filter { id -> theirs.none { it.id == id } }
             .forEach { id -> theirs += Space("Space ${theirs.size + 1}", theirs.size % PALETTE_COUNT, id = id) }
         val spaceOf = theirs.associate { it.id to joinSpace(it) }
-        if (Spaces.isEmpty()) Spaces.addAll(defaultSpaces())
+        if (spaces.isEmpty()) spaces.addAll(defaultSpaces())
 
         val projectOf = b.projects.associate { p ->
             val space = spaceOf.getValue(p.space)
@@ -672,7 +678,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         saveProjects()
         savePlaces()
         if (!hasUser) b.settings?.let(::takeSettings)
-        if (spaceOf(spaceState) == null) space = Spaces.first().id
+        if (spaceOf(spaceState) == null) space = spaces.first().id
         return added.size to newNotes.size
     }
 
@@ -681,15 +687,15 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
      * without one, [s] is added at the end (with a new id if its own is taken).
      */
     private fun joinSpace(s: Space): SpaceId {
-        val i = Spaces.indexOfFirst { sameSpaceName(it.name, s.name) }
+        val i = spaces.indexOfFirst { sameSpaceName(it.name, s.name) }
         if (i < 0) {
             val id = s.id.takeIf { spaceOf(it) == null } ?: SpaceId.new()
-            Spaces += s.copy(name = freeSpaceName(s.name.ifBlank { "Space ${Spaces.size + 1}" }, Spaces.map { it.name }), id = id)
+            spaces += s.copy(name = freeSpaceName(s.name.ifBlank { "Space ${spaces.size + 1}" }, spaces.map { it.name }), id = id)
             return id
         }
-        val here = Spaces[i]
+        val here = spaces[i]
         val people = s.people.filter { p -> here.people.none { personKey(it.name) == personKey(p.name) } }
-        Spaces[i] = here.copy(prompt = here.prompt.ifBlank { s.prompt }, people = here.people + people)
+        spaces[i] = here.copy(prompt = here.prompt.ifBlank { s.prompt }, people = here.people + people)
         return here.id
     }
 
@@ -715,7 +721,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     }
 
     private fun saveNotes() = persistence?.saveNotes(notes.toList())
-    private fun saveSpaces() = persistence?.saveSpaces(Spaces.toList())
+    private fun saveSpaces() = persistence?.saveSpaces(spaces.toList())
     private fun saveProjects() = persistence?.saveProjects(projects.toList())
     private fun savePlaces() = persistence?.savePlaces(places.toList())
 
@@ -750,12 +756,12 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
 
     /** Whether a space other than [except] is already called [name] (ignoring case and the spaces around it). */
     fun spaceNameTaken(name: String, except: SpaceId? = null): Boolean =
-        Spaces.any { s -> s.id != except && sameSpaceName(s.name, name) }
+        spaces.any { s -> s.id != except && sameSpaceName(s.name, name) }
 
     /** Adds a space at the end and returns its id. A name already in use gets a number: "New space 2". */
     fun addSpace(name: String, palette: Int): SpaceId {
-        val s = Space(freeSpaceName(name, Spaces.map { it.name }), palette)
-        Spaces.add(s)
+        val s = Space(freeSpaceName(name, spaces.map { it.name }), palette)
+        spaces.add(s)
         saveSpaces()
         return s.id
     }
@@ -769,17 +775,17 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         if (index < 0) return false
         val name = space.name.trim()
         val ok = name.isNotEmpty() && !spaceNameTaken(name, except = id)
-        Spaces[index] = space.copy(name = if (ok) name else Spaces[index].name, id = id)
+        spaces[index] = space.copy(name = if (ok) name else spaces[index].name, id = id)
         saveSpaces()
         return ok
     }
 
     /** Moves the space at position [from] to position [to] (the order of the dots on Add and of every space list). */
     fun moveSpace(from: Int, to: Int) {
-        if (from !in Spaces.indices || to !in Spaces.indices || from == to) return
-        val moved = Spaces.toMutableList().apply { add(to, removeAt(from)) }
-        Spaces.clear()
-        Spaces.addAll(moved)
+        if (from !in spaces.indices || to !in spaces.indices || from == to) return
+        val moved = spaces.toMutableList().apply { add(to, removeAt(from)) }
+        spaces.clear()
+        spaces.addAll(moved)
         saveSpaces()
     }
 
@@ -791,9 +797,9 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
      */
     fun deleteSpace(id: SpaceId, moveTo: SpaceId? = null): Boolean {
         val index = spaceIndex(id)
-        if (Spaces.size <= 1 || index < 0 || moveTo == id || (moveTo != null && spaceOf(moveTo) == null)) return false
+        if (spaces.size <= 1 || index < 0 || moveTo == id || (moveTo != null && spaceOf(moveTo) == null)) return false
         // into the trash: the space, and (when not moved) what was in it, with the links others had to it
-        val gone = Spaces[index]
+        val gone = spaces[index]
         val goneTasks = if (moveTo == null) tasks.filter { it.space == id } else emptyList()
         val goneTaskIds = goneTasks.map { it.id }.toSet()
         val goneNotes = if (moveTo == null) notes.filter { it.space == id } else emptyList()
@@ -822,7 +828,6 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
             tasks.forEachIndexed { i, t -> if (t.space == id) tasks[i] = t.copy(space = moveTo) }
             notes.forEachIndexed { i, n -> if (n.space == id) notes[i] = n.copy(space = moveTo) }
             projects.forEachIndexed { i, p -> if (p.space == id) projects[i] = p.copy(space = moveTo) }
-            meetingJobs.forEachIndexed { i, j -> if (j.space == id) meetingJobs[i] = j.copy(space = moveTo) }
             // a project the other space already has by that name joins it
             mergeSameNameProjects()
         } else {
@@ -833,11 +838,10 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
             tasks.forEachIndexed { i, t -> if (t.noteId in goneNoteIds) tasks[i] = t.copy(noteId = null) }
         }
         projects.removeAll { it.space == id }
-        meetingJobs.removeAll { it.space == id }
-        Spaces.removeAt(index)
+        spaces.removeAt(index)
         spaceOpening = spaceOpeningState.remap { if (it == id) null else it }
         if (spaceState == id) {
-            spaceState = moveTo ?: Spaces.first().id
+            spaceState = moveTo ?: spaces.first().id
             persistence?.setSetting("space", spaceState.value)
         }
         // Tasks showing the space that went shows them all
@@ -911,8 +915,8 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     private fun peopleOfTasks() {
         tasks.filter { it.who.isNotEmpty() && it.who != ME }.forEach { t ->
             val i = spaceIndex(t.space).takeIf { it >= 0 } ?: return@forEach
-            val s = Spaces[i]
-            if (s.people.none { personKey(it.name) == personKey(t.who) }) Spaces[i] = s.copy(people = s.people + Person(t.who))
+            val s = spaces[i]
+            if (s.people.none { personKey(it.name) == personKey(t.who) }) spaces[i] = s.copy(people = s.people + Person(t.who))
         }
     }
 
@@ -924,9 +928,9 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     fun addPerson(space: SpaceId, name: String, role: String = ""): Boolean {
         val n = tidyName(name)
         val i = spaceIndex(space).takeIf { it >= 0 } ?: return false
-        val s = Spaces[i]
+        val s = spaces[i]
         if (n.isEmpty() || n.equals(ME, true) || s.people.any { personKey(it.name) == personKey(n) }) return false
-        Spaces[i] = s.copy(people = s.people + Person(n, tidyName(role)))
+        spaces[i] = s.copy(people = s.people + Person(n, tidyName(role)))
         saveSpaces()
         return true
     }
@@ -938,9 +942,9 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     fun editPerson(space: SpaceId, old: String, name: String, role: String): Boolean {
         val n = tidyName(name)
         val index = spaceIndex(space).takeIf { it >= 0 } ?: return false
-        val s = Spaces[index]
+        val s = spaces[index]
         if (n.isEmpty() || n.equals(ME, true) || s.people.any { it.name != old && personKey(it.name) == personKey(n) }) return false
-        Spaces[index] = s.copy(people = s.people.map { if (it.name == old) Person(n, tidyName(role)) else it })
+        spaces[index] = s.copy(people = s.people.map { if (it.name == old) Person(n, tidyName(role)) else it })
         if (n != old) tasks.forEachIndexed { i, t -> if (t.space == space && t.who == old) tasks[i] = t.copy(who = n) }
         saveSpaces()
         saveTasks()
@@ -957,11 +961,11 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
      */
     fun removePerson(space: SpaceId, name: String): RemovedPerson? {
         val index = spaceIndex(space).takeIf { it >= 0 } ?: return null
-        val s = Spaces[index]
+        val s = spaces[index]
         val at = s.people.indexOfFirst { it.name == name }
         if (at < 0) return null
         val ids = tasks.filter { it.space == space && it.who == name }.map { it.id }
-        Spaces[index] = s.copy(people = s.people.filterNot { it.name == name })
+        spaces[index] = s.copy(people = s.people.filterNot { it.name == name })
         tasks.forEachIndexed { i, t -> if (t.id in ids) tasks[i] = t.copy(who = "") }
         saveSpaces()
         saveTasks()
@@ -970,9 +974,9 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
 
     fun restorePerson(r: RemovedPerson) {
         val index = spaceIndex(r.space).takeIf { it >= 0 } ?: return
-        val s = Spaces[index]
+        val s = spaces[index]
         if (s.people.none { it.name == r.person.name }) {
-            Spaces[index] = s.copy(people = s.people.toMutableList().apply { add(r.at.coerceIn(0, size), r.person) })
+            spaces[index] = s.copy(people = s.people.toMutableList().apply { add(r.at.coerceIn(0, size), r.person) })
         }
         tasks.forEachIndexed { i, t -> if (t.id in r.taskIds && t.who.isEmpty()) tasks[i] = t.copy(who = r.person.name) }
         saveSpaces()
@@ -1019,7 +1023,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     }
 
     /** What Focus ranks with: each space's prompt and the project names. */
-    fun focusContext() = FocusContext(Spaces.associate { it.id to spaceGuide(it.prompt) }, projects.associate { it.id to it.name }, Spaces.associate { it.id to it.name })
+    fun focusContext() = FocusContext(spaces.associate { it.id to spaceGuide(it.prompt) }, projects.associate { it.id to it.name }, spaces.associate { it.id to it.name })
 
     // ---------------------------------------------------------------- tasks and notes
 
@@ -1409,7 +1413,7 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     private fun toTrash(e: Trashed): Long {
         // the time it happened, and a different one for two deletions in the same millisecond
         val id = maxOf(clock.millis(), (trash.maxOfOrNull { it.id } ?: 0) + 1)
-        trash.add(0, e.copy(id = id, at = LocalDateTime.now(clock), spaceNames = Spaces.associate { it.id to it.name }))
+        trash.add(0, e.copy(id = id, at = LocalDateTime.now(clock), spaceNames = spaces.associate { it.id to it.name }))
         purgeTrash()
         saveTrash()
         return id
@@ -1425,14 +1429,14 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
         val e = trash.firstOrNull { it.id == id } ?: return false
         val restoredSpace = e.space?.let { s ->
             val sid = s.id.takeIf { spaceOf(it) == null } ?: SpaceId.new()
-            Spaces.add(s.copy(name = freeSpaceName(s.name, Spaces.map { it.name }), id = sid))
+            spaces.add(s.copy(name = freeSpaceName(s.name, spaces.map { it.name }), id = sid))
             sid
         }
         fun spaceFor(old: SpaceId): SpaceId {
             if (spaceOf(old) != null) return old
             if (e.space != null && old == e.space.id && restoredSpace != null) return restoredSpace
             val name = e.spaceNames[old]
-            return Spaces.firstOrNull { name != null && sameSpaceName(it.name, name) }?.id ?: Spaces.first().id
+            return spaces.firstOrNull { name != null && sameSpaceName(it.name, name) }?.id ?: spaces.first().id
         }
         // a project whose name its space has given to another one since joins that one
         val projectOf = mutableMapOf<ProjectId, ProjectId>()
@@ -1502,21 +1506,5 @@ class AppStore(private val persistence: Persistence? = null, private val clock: 
     fun emptyTrash() {
         trash.clear()
         saveTrash()
-    }
-
-    /** Hands a recorded meeting to the remote AI; it comes back later as a [MeetingJob] that is [MeetingJob.ready]. */
-    fun submitMeeting(space: SpaceId, heard: Int, pullTasks: Boolean, writeMinutes: Boolean): MeetingJob {
-        val job = MeetingJob(java.util.UUID.randomUUID().toString(), space, heard, pullTasks, writeMinutes)
-        meetingJobs.add(job)
-        return job
-    }
-
-    fun markMeetingReady(id: String) {
-        val i = meetingJobs.indexOfFirst { it.id == id }
-        if (i >= 0) meetingJobs[i] = meetingJobs[i].copy(ready = true)
-    }
-
-    fun dismissMeeting(id: String) {
-        meetingJobs.removeAll { it.id == id }
     }
 }

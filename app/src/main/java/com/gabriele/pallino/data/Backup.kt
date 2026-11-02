@@ -24,7 +24,7 @@ object Backup {
      * is always today. Without [withSettings] the preferences (and the user) are left out, and importing the
      * file keeps the phone's.
      */
-    fun write(store: AppStore, relativeDates: Boolean = false, withSettings: Boolean = true, today: LocalDate = store.today): String {
+    fun write(store: DataEditor, relativeDates: Boolean = false, withSettings: Boolean = true, today: LocalDate = store.today): String {
         val base = if (relativeDates) today.toEpochDay() else 0L
         val root = JSONObject()
         root.put("format", FORMAT)
@@ -32,7 +32,7 @@ object Backup {
         root.put("exportedAt", Instant.now().toString())
         if (relativeDates) root.put("relativeDates", true)
         if (withSettings) root.put("settings", JSONObject(store.settingsSnapshot()))
-        root.put("spaces", JSONArray(Spaces.map(::spaceJson)))
+        root.put("spaces", JSONArray(store.spaces.map(::spaceJson)))
         root.put("projects", JSONArray(store.projects.map(::projectJson)))
         root.put("places", JSONArray(store.places.map { p -> JSONObject().put("id", p.id.value).put("name", p.name) }))
         root.put("tasks", JSONArray(store.tasks.map { taskJson(it, base) }))

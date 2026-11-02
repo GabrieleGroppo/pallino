@@ -20,63 +20,66 @@ class SpaceSchedulesScreenTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun schedulesCanBeCreatedEnabledDeletedAndUndone() {
-        val store = AppStore()
-        val work = store.addSpace("Work", 0)
+        val data = TestData()
+        val work = data.store.addSpace("Work", 0)
         val toaster = Toaster()
+        var opening by mutableStateOf(data.store.spaceOpening)
+        val spaces = Spaces.toList()
+        val current = data.store.space
         rule.setContent {
-            SpaceSchedulesSheet(store.spaceOpening, Spaces.toList(), store.space, toaster, onChange = { store.spaceOpening = it }, onDismiss = {})
+            SpaceSchedulesSheet(opening, spaces, current, toaster, onChange = { data.store.spaceOpening = it; opening = data.store.spaceOpening }, onDismiss = {})
         }
         rule.onNodeWithContentDescription("Enable space schedules").performClick()
         rule.onNodeWithText("New schedule").performClick()
         rule.onNodeWithContentDescription("Space: Work").performScrollTo().performClick()
         rule.onNodeWithContentDescription("All day").performScrollTo().performClick()
         rule.onNodeWithText("Save").performClick()
-        assertEquals(work, store.spaceOpening.rules.single().space)
-        assertTrue(store.spaceOpening.enabled)
-        assertTrue(store.spaceOpening.rules.single().allDay)
+        assertEquals(work, data.store.spaceOpening.rules.single().space)
+        assertTrue(data.store.spaceOpening.enabled)
+        assertTrue(data.store.spaceOpening.rules.single().allDay)
         rule.onNodeWithContentDescription("Delete schedule for Work").performClick()
-        assertTrue(store.spaceOpening.rules.isEmpty())
+        assertTrue(data.store.spaceOpening.rules.isEmpty())
         rule.runOnIdle { toaster.action!!.second() }
-        assertEquals(work, store.spaceOpening.rules.single().space)
+        assertEquals(work, data.store.spaceOpening.rules.single().space)
     }
 
     @Test fun notificationTaskAndItsSpaceWinOverAnActiveDifferentSchedule() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
-        val store = app.store
-        store.completeOnboarding("Ada", "")
-        val work = store.addSpace("Work", 0)
-        val task = store.addTask(Task(tid(0), work, "Notification target"))
-        store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = sid(0), days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
+        app.store.completeOnboarding("Ada", "")
+        val work = app.store.addSpace("Work", 0)
+        val task = app.store.addTask(Task(tid(0), work, "Notification target"))
+        app.store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = sid(0), days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
         rule.setContent { Pallino(open = Open.Task(task.id)) }
-        rule.onNodeWithText("Notification target").assertExists()
-        assertEquals(work, store.space)
-        assertEquals(work, store.tasksSpace)
+        // the app reads the database off the main thread: its first screen comes a moment later
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Notification target").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { app.store.tasksSpace == work }
+        assertEquals(work, app.store.space)
+        assertEquals(work, app.store.tasksSpace)
     }
 
     @Test fun normalOpeningAppliesSchedules() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
-        val store = app.store
-        store.completeOnboarding("Ada", "")
-        val work = store.addSpace("Work", 0)
-        store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = work, days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
+        app.store.completeOnboarding("Ada", "")
+        val work = app.store.addSpace("Work", 0)
+        app.store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = work, days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
         rule.setContent { Pallino(open = Open.App) }
-        rule.onNodeWithContentDescription("Switch space. Current: Work").assertExists()
-        assertEquals(work, store.space)
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Switch space. Current: Work").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(work, app.store.space)
     }
 
     @Test fun returningToAnExistingDraftKeepsItsTextAndSpace() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
-        val store = app.store
-        store.completeOnboarding("Ada", "")
-        val work = store.addSpace("Work", 0)
+        app.store.completeOnboarding("Ada", "")
+        val work = app.store.addSpace("Work", 0)
         var opening by mutableStateOf<Open?>(null)
         rule.setContent { Pallino(open = opening, onOpened = { opening = null }) }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         rule.onNode(hasSetTextAction()).performTextInput("Keep this draft")
         rule.runOnIdle {
-            store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = work, days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
+            app.store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = work, days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
             opening = Open.App
         }
         rule.onNode(hasSetTextAction()).assertTextEquals("Keep this draft")
-        assertEquals(sid(0), store.space)
+        assertEquals(sid(0), app.store.space)
     }
 }

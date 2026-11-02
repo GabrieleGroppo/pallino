@@ -1,0 +1,22 @@
+package com.gabriele.pallino.data.transfer.local
+
+import com.gabriele.pallino.data.DataEditor
+import com.gabriele.pallino.data.local.RoomStore
+import com.gabriele.pallino.data.Backup
+import com.gabriele.pallino.data.ImportedNote
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.transfer.ImportResult
+import com.gabriele.pallino.data.transfer.TransferRepository
+
+/** [TransferRepository] on the [RoomStore]. */
+class RoomTransferRepository(private val data: RoomStore) : TransferRepository {
+    override suspend fun exportBackup() = data.edit { Backup.write(this) }
+    override suspend fun importBackup(contents: Backup.Contents) = data.edit {
+        importBackup(contents).let { (tasks, notes) -> ImportResult(tasks, notes) }
+    }
+    override suspend fun restoreBackup(contents: Backup.Contents) = data.edit {
+        replaceAll(contents.tasks, contents.notes, contents.settings, contents.spaces, contents.projects, contents.places)
+    }
+    override suspend fun importNotes(notes: List<ImportedNote>, space: SpaceId) = data.edit { importNotes(notes, space) }
+    override suspend fun eraseAll() = data.edit { eraseAll() }
+}

@@ -38,12 +38,12 @@ class ArchiveTest {
     fun itStaysArchivedAfterARestartABackupAndTheTrash() {
         val a = demoStore(db())
         a.archiveNote(NOTE_ALGO)
-        val b = AppStore(db()) // "reopen the app"
+        val b = editor(db()) // "reopen the app"
         assertTrue(b.note(NOTE_ALGO)!!.archived)
         assertEquals(1, b.notes.count { it.archived })
         assertEquals(b.notes.toList(), Backup.read(Backup.write(b)).notes)
         val entry = b.deleteNote(NOTE_ALGO)
-        val c = AppStore(db()) // the trash is saved as well
+        val c = editor(db()) // the trash is saved as well
         assertTrue(c.restore(entry))
         assertTrue(c.note(NOTE_ALGO)!!.archived)
     }

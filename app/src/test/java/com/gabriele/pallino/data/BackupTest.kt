@@ -22,7 +22,7 @@ class BackupTest {
 
     @Test
     fun newPhoneAsksForTheNameFirst() {
-        val store = AppStore(db())
+        val store = editor(db())
         assertFalse(store.hasUser)
         assertFalse(store.hasOwnData)
         store.completeOnboarding(" Ada ", "Lovelace")
@@ -31,7 +31,7 @@ class BackupTest {
         // no sample data: only Personal, no projects
         assertEquals(listOf("Personal"), Spaces.map { it.name })
         assertTrue(store.projects.isEmpty())
-        val again = AppStore(db())
+        val again = editor(db())
         assertTrue(again.hasUser)
         assertEquals("Ada", again.firstName)
         assertTrue(again.tasks.isEmpty())
@@ -50,7 +50,7 @@ class BackupTest {
         assertFalse(store.cloudConnected) // back to the default: offline
         assertEquals(listOf("Personal"), Spaces.map { it.name })
         assertTrue(store.projects.isEmpty())
-        val again = AppStore(db())
+        val again = editor(db())
         assertFalse(again.hasUser)
         assertTrue(again.tasks.isEmpty() && again.notes.isEmpty())
     }
@@ -74,7 +74,7 @@ class BackupTest {
         a.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
         assertEquals("Lovelace", a.lastName)
         assertFalse(a.showKeyboardBar)
-        val reopened = AppStore(db())
+        val reopened = editor(db())
         assertEquals(demoTasks().size + 1, reopened.tasks.size)
         assertEquals(sub.parentId, reopened.task(sub.id)?.parentId)
         assertEquals(listOf(Reminder.Before(10)), reopened.task(sub.id)?.reminders)
@@ -92,7 +92,7 @@ class BackupTest {
     }
 
     /** Each task as "space · title < parent · note · project", to compare stores whatever their ids. */
-    private fun shapes(s: AppStore) = s.tasks.map {
+    private fun shapes(s: DataEditor) = s.tasks.map {
         "${spaceFor(it.space).name} · ${it.title} < ${s.task(it.parentId)?.title} · ${s.note(it.noteId)?.title} · ${s.project(it.projectId)?.name}"
     }.toSet()
 
@@ -101,7 +101,7 @@ class BackupTest {
         val demo = demoStore()
         val theirs = shapes(demo)
         val text = Backup.write(demo, withSettings = false)
-        val phone = AppStore(db())
+        val phone = editor(db())
         phone.completeOnboarding("Ada", "")
         phone.updateSpace(sid(0), Spaces[0].copy(prompt = "Me first"))
         val work = phone.addSpace("Work", 5)
@@ -121,13 +121,13 @@ class BackupTest {
         // the same file again adds nothing
         assertEquals(0 to 0, phone.importBackup(Backup.read(text)))
         assertEquals(demoTasks().size + 1, phone.tasks.size)
-        assertEquals(ours + theirs, shapes(AppStore(db())))
+        assertEquals(ours + theirs, shapes(editor(db())))
     }
 
     @Test
     fun aNoteChangedSinceComesInAsACopy() {
         val text = Backup.write(demoStore(), withSettings = false)
-        val phone = AppStore(db())
+        val phone = editor(db())
         phone.completeOnboarding("Ada", "")
         phone.importBackup(Backup.read(text))
         val thesis = phone.note(NOTE_THESIS)!!
@@ -163,7 +163,7 @@ class BackupTest {
             "notes":[],"spaces":[{"name":"Home","palette":0,"prompt":""},{"name":"Club","palette":1,"prompt":""}]}"""
         val b = Backup.read(old)
         assertEquals(listOf("Luca", ME), b.tasks.map { it.who })
-        val store = AppStore(db())
+        val store = editor(db())
         store.replaceAll(b.tasks, b.notes, b.settings, b.spaces, b.projects, b.places)
         assertEquals(listOf(emptyList(), listOf(Person("Luca"))), Spaces.map { it.people })
         // and a new one keeps them as they are

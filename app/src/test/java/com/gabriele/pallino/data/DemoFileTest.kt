@@ -34,7 +34,7 @@ class DemoFileTest {
 
     @Test
     fun importingTheDemoKeepsTheUserAndToday() {
-        val s = AppStore(testPersistence(context))
+        val s = editor(testPersistence(context))
         s.completeOnboarding("Ada", "")
         s.reminderLead = 10
         val d = Backup.read(file.readText())
@@ -44,7 +44,7 @@ class DemoFileTest {
         assertEquals(listOf("University", "Personal", "Rotaract"), Spaces.map { it.name })
         assertEquals(demoTasks().size, s.tasks.size)
         assertEquals(inDays(0), s.task(tid(1))!!.day) // "today" in the demo is today
-        val reopened = AppStore(testPersistence(context))
+        val reopened = editor(testPersistence(context))
         assertEquals(demoTasks().size, reopened.tasks.size)
         assertEquals("Ada", reopened.firstName)
     }

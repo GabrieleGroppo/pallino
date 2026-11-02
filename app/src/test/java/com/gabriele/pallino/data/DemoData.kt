@@ -81,5 +81,5 @@ fun demoNotes() = listOf(
 )
 
 /** A store with the sample data, as after importing demo/pallino-demo.json. */
-fun demoStore(persistence: Persistence? = null): AppStore =
-    AppStore(persistence).apply { replaceAll(demoTasks(), demoNotes(), null, demoSpaces(), demoProjects(), demoPlaces()) }
+fun demoStore(persistence: Persistence? = null): DataEditor =
+    editor(persistence).apply { replaceAll(demoTasks(), demoNotes(), null, demoSpaces(), demoProjects(), demoPlaces()) }

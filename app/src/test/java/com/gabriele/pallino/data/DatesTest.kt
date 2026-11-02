@@ -11,7 +11,7 @@ class DatesTest {
     @Test
     fun datesStayTheSameWhenTheAppStaysOpenPastMidnight() {
         val day = LocalDate.of(2026, 11, 1)
-        val s = AppStore(clock = Clock.fixed(day.atTime(23, 30).atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()))
+        val s = editor(clock = Clock.fixed(day.atTime(23, 30).atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()))
         val t = s.addTask(Task(tid(0), sid(0), "Call the dentist", day = day, deadline = day.plusDays(2)))
         val inbox = s.addTask(Task(tid(0), sid(0), "Someday"))
         assertEquals(day, s.today)
@@ -25,7 +25,7 @@ class DatesTest {
     @Test
     fun tomorrowCountsFromTheClock() {
         val day = LocalDate.of(2026, 11, 1)
-        val s = AppStore(clock = Clock.fixed(day.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()))
+        val s = editor(clock = Clock.fixed(day.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault()))
         val overdue = s.addTask(Task(tid(0), sid(0), "Late", day = day.minusDays(3)))
         s.moveToTomorrow(overdue.id)
         assertEquals(day.plusDays(1), s.task(overdue.id)!!.day)

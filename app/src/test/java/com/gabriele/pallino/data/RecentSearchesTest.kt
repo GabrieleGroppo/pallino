@@ -14,12 +14,12 @@ class RecentSearchesTest {
     @Test fun recentSearchesPersistDeduplicateAndKeepOnlyThree() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         testPersistence(context).use { db ->
-            val store = AppStore(db)
+            val store = editor(db)
             listOf("  alpha  ", "beta", "gamma", "delta", "BETA", "  ").forEach(store::recordSearch)
             assertEquals(listOf("BETA", "delta", "gamma"), store.recentSearches)
         }
         testPersistence(context).use { db ->
-            val store = AppStore(db)
+            val store = editor(db)
             assertEquals(listOf("BETA", "delta", "gamma"), store.recentSearches)
             val backup = Backup.read(Backup.write(store))
             store.eraseAll()

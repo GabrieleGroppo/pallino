@@ -20,7 +20,7 @@ import java.time.LocalDateTime
 class TrashTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    private fun everything(s: AppStore) = listOf(s.tasks.toSet(), s.notes.toSet(), s.projects.toSet(), Spaces.toList())
+    private fun everything(s: DataEditor) = listOf(s.tasks.toSet(), s.notes.toSet(), s.projects.toSet(), Spaces.toList())
 
     @Test
     fun aDeletedTaskComesBackWhereItWas() {
@@ -108,7 +108,7 @@ class TrashTest {
 
     @Test
     fun anIdInUseAgainGetsANewOne() {
-        val s = AppStore()
+        val s = editor()
         val a = s.addTask(Task(tid(0), sid(0), "Parent"))
         s.addTask(Task(tid(0), sid(0), "Child", parentId = a.id))
         val id = s.deleteTree(a.id)
@@ -123,7 +123,7 @@ class TrashTest {
 
     @Test
     fun daysFollowTheCalendar() {
-        val s = AppStore()
+        val s = editor()
         // deleted yesterday, when it was due tomorrow
         s.trash.add(
             Trashed(
@@ -140,18 +140,18 @@ class TrashTest {
     fun keptThirtyDaysAcrossRestarts() {
         val a = demoStore(testPersistence(context))
         val id = a.deleteNote(NOTE_PASSPORT)!!
-        val b = AppStore(testPersistence(context))
+        val b = editor(testPersistence(context))
         assertEquals(a.trash.toList(), b.trash.toList())
         assertTrue(b.restore(id))
         assertNotNull(b.note(NOTE_PASSPORT))
         assertEquals(NOTE_PASSPORT, b.task(tid(6))!!.noteId)
         // a deleted task's id isn't given to a new one after a restart
         val gone = b.deleteTask(tid(6))
-        assertTrue(AppStore(testPersistence(context)).addTask(Task(tid(0), sid(0), "New")).id != tid(6))
+        assertTrue(editor(testPersistence(context)).addTask(Task(tid(0), sid(0), "New")).id != tid(6))
         // older than 30 days: forgotten as the app starts
         val db = testPersistence(context)
         db.saveTrash(listOf(b.trash.first { it.id == gone }.copy(at = LocalDateTime.now().minusDays(31))))
-        assertTrue(AppStore(db).trash.isEmpty())
+        assertTrue(editor(db).trash.isEmpty())
         assertTrue(db.loadTrash().isEmpty())
     }
 

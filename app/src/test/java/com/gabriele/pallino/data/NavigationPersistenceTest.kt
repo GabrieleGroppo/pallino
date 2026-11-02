@@ -15,9 +15,9 @@ class NavigationPersistenceTest {
     private val chosen = NavigationPreferences().move(NavDestination.Search, -4).showing(NavDestination.Focus, false)
 
     @Test fun preferencesSurviveRestartBackupAndEraseRestoresDefaults() {
-        testPersistence(context).use { db -> AppStore(db).navigation = chosen }
+        testPersistence(context).use { db -> editor(db).navigation = chosen }
         testPersistence(context).use { db ->
-            val store = AppStore(db)
+            val store = editor(db)
             assertEquals(chosen, store.navigation)
             val backup = Backup.read(Backup.write(store))
             store.eraseAll()
@@ -25,11 +25,11 @@ class NavigationPersistenceTest {
             store.replaceAll(backup.tasks, backup.notes, backup.settings, backup.spaces, backup.projects, backup.places)
             assertEquals(chosen, store.navigation)
         }
-        testPersistence(context).use { db -> assertEquals(chosen, AppStore(db).navigation) }
+        testPersistence(context).use { db -> assertEquals(chosen, editor(db).navigation) }
     }
 
     @Test fun inMemoryBackupsIncludeTheConfigurationAndBadPreferencesCannotHideEverything() {
-        val store = AppStore().apply { navigation = chosen }
+        val store = editor().apply { navigation = chosen }
         val settings = Backup.read(Backup.write(store)).settings!!
         assertEquals(chosen, NavigationPreferences.read(settings["navigationOrder"], settings["navigationHidden"]))
         store.navigation = NavigationPreferences(order = listOf(NavDestination.Search), hidden = NavDestination.entries.toSet())

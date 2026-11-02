@@ -1,8 +1,9 @@
 package com.gabriele.pallino.data.legacy
 
+import com.gabriele.pallino.data.editor
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import com.gabriele.pallino.data.AppStore
+import com.gabriele.pallino.data.DataEditor
 import com.gabriele.pallino.data.Backup
 import com.gabriele.pallino.data.HabitProgress
 import com.gabriele.pallino.data.ME
@@ -97,7 +98,7 @@ class LegacyImporterTest {
         assertTrue(context.getDatabasePath(LegacyImporter.KEPT).exists())
         assertEquals(4, LegacyDatabase(context, context.getDatabasePath(LegacyImporter.KEPT).path).use { it.read().tasks!!.size })
 
-        val s = AppStore(testPersistence(context))
+        val s = editor(testPersistence(context))
         assertEquals(listOf("University", "Personal", "Rotaract"), Spaces.map { it.name })
         val rotaract = Spaces[2]
         assertEquals(listOf(Person("Luca", "Treasurer"), Person("Marta")), rotaract.people)
@@ -141,17 +142,17 @@ class LegacyImporterTest {
     fun itHappensOnceAndNeverOverAnInstallInUse() {
         LegacyDatabase(context).use { it.write(oldPhone()) }
         assertNotNull(import())
-        AppStore(testPersistence(context)).addTask(com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId(""), Spaces[0].id, "Written after"))
+        editor(testPersistence(context)).addTask(com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId(""), Spaces[0].id, "Written after"))
         // the old file coming back (a restore of Android's backup, say) doesn't replace what is here
         File(context.getDatabasePath(LegacyImporter.KEPT).path).copyTo(legacyFile)
         assertNull(import())
-        assertTrue(AppStore(testPersistence(context)).tasks.any { it.title == "Written after" })
+        assertTrue(editor(testPersistence(context)).tasks.any { it.title == "Written after" })
     }
 
     @Test
     fun aNewInstallHasNothingToImport() {
         assertNull(import())
-        assertEquals(listOf("Personal"), AppStore(testPersistence(context)).let { Spaces.map { it.name } })
+        assertEquals(listOf("Personal"), editor(testPersistence(context)).let { Spaces.map { it.name } })
     }
 
     @Test
@@ -163,8 +164,8 @@ class LegacyImporterTest {
             Backup.Contents(it.tasks + it.tasks.first().copy(title = "Twin"), it.notes, it.settings, "", it.spaces, it.projects, it.places, it.trash)
         }
         assertTrue(runCatching { LegacyImporter(context, db).write(broken) }.isFailure)
-        assertNull(db.store().meta(LegacyImporter.MARKER))
-        assertTrue(db.store().tasks().isEmpty())
+        assertNull(db.data().meta(LegacyImporter.MARKER))
+        assertTrue(db.data().tasks().isEmpty())
         assertTrue(legacyFile.exists())
         // and the next start tries again, and succeeds
         assertNotNull(import())

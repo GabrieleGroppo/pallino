@@ -48,7 +48,7 @@ class ProfileViewModelTest {
     }
 
     private fun backup(): Backup.Contents {
-        val store = AppStore().apply { addTask(Task(tid(0), Spaces.first().id, "From the backup")) }
+        val store = editor().apply { addTask(Task(tid(0), Spaces.first().id, "From the backup")) }
         return Backup.read(Backup.write(store))
     }
 
@@ -80,7 +80,7 @@ class ProfileViewModelTest {
     @Test fun anImportedBackupWaitsToBeConfirmedThenIsAdded() = runTest {
         val r = Repositories()
         val model = model(r)
-        val text = Backup.write(AppStore().apply { addTask(Task(tid(0), Spaces.first().id, "From the backup")) })
+        val text = Backup.write(editor().apply { addTask(Task(tid(0), Spaces.first().id, "From the backup")) })
         model.onAction(ProfileAction.FileImported("pallino-backup.json", text.toByteArray()))
         runCurrent()
         val pending = model.uiState.value.pendingBackup!!

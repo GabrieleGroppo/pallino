@@ -63,7 +63,7 @@ class NotesViewModel(
   are sealed results mapped to state; an unexpected exception is caught here and becomes a message, not a crash.
 - Heavy derivation (ranking, large filters) moves off the main thread with `flowOn(Dispatchers.Default)` on the
   combined flow, with the dispatcher injected.
-- A ViewModel never touches `AppStore`, `Spaces`, `Appearance`, `Context` or another ViewModel.
+- A ViewModel never touches `DataEditor`, `Appearance`, `Context` or another ViewModel.
 
 ## Scope
 

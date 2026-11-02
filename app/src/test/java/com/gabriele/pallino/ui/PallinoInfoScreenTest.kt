@@ -1,11 +1,14 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.TestData
+import com.gabriele.pallino.data.demoData
+import com.gabriele.pallino.data.editor
 import com.gabriele.pallino.ui.capture.CaptureState
 import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.tid
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import com.gabriele.pallino.data.AppStore
+import com.gabriele.pallino.data.DataEditor
 import com.gabriele.pallino.data.Task
 import org.junit.Rule
 import org.junit.Test
@@ -19,10 +22,10 @@ class PallinoInfoScreenTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun logoOpensInformationAndReturnsToTheDraft() {
-        val store = AppStore()
-        store.addTask(Task(tid(0), sid(0), "Example"))
+        val data = TestData()
+        data.store.addTask(Task(tid(0), sid(0), "Example"))
         val capture = CaptureState().apply { text = androidx.compose.ui.text.input.TextFieldValue("Draft") }
-        rule.setContent { CaptureScreen(store, capture, Toaster(), onNav = {}, onStartMeeting = {}, onOpenProfile = {}) }
+        rule.setContent { CaptureScreen(data, capture, Toaster(), onNav = {}, onStartMeeting = {}, onOpenProfile = {}) }
         rule.onNodeWithContentDescription("Pallino").performClick()
         rule.onNodeWithText("Tasks: 1 open · 0 completed").assertExists()
         rule.onNodeWithText("Done").performClick()

@@ -1,11 +1,10 @@
 package com.gabriele.pallino.data
 
-import androidx.compose.runtime.mutableStateListOf
 import com.gabriele.pallino.logic.projectKey
 import java.time.LocalDate
 
 /**
- * A space (University, Personal…), known by its [id]; its place among the spaces is its position in [Spaces]. [prompt]
+ * A space (University, Personal…), known by its [id]; its place among the spaces is its position in the list. [prompt]
  * tells the AI what matters in this space (Focus ranks with it); [people] are the ones its tasks can be assigned to.
  * How it is drawn (its palette's tones) belongs to the UI (`ui/theme`).
  */
@@ -35,18 +34,6 @@ fun defaultSpaces() = listOf(Space("Personal", 1))
 
 /** The three fixed spaces before spaces could be made (before 0.10): data from then counts on them by position. */
 fun legacySpaces() = listOf(Space("University", 0), Space("Personal", 1), Space("Rotaract", 2))
-
-/** The spaces in their order, shared by the whole UI and kept in step with the database by [AppStore]. */
-val Spaces = mutableStateListOf<Space>().apply { addAll(defaultSpaces()) }
-
-/** The space with [id], if there is one. */
-fun spaceOf(id: SpaceId?): Space? = id?.let { sid -> Spaces.firstOrNull { it.id == sid } }
-
-/** The space with [id], or the first one if it has gone (a screen still showing something deleted meanwhile). */
-fun spaceFor(id: SpaceId): Space = spaceOf(id) ?: Spaces.first()
-
-/** Where space [id] is among the spaces, or -1. */
-fun spaceIndex(id: SpaceId?): Int = Spaces.indexOfFirst { it.id == id }
 
 /** A place the user goes often ("Home", "Main library"). Tasks name it with "at …". */
 data class Place(val id: PlaceId, val name: String)
@@ -163,7 +150,7 @@ data class ImportedNote(
 /** A person of a space: tasks are assigned to them by [name]; [role] is what they do there ("Prefetto"), if anything. */
 data class Person(val name: String, val role: String = "")
 
-/** A person taken out of a space ([AppStore.removePerson]): where they were, and the tasks that were theirs. */
+/** A person taken out of a space ([DataEditor.removePerson]): where they were, and the tasks that were theirs. */
 data class RemovedPerson(val space: SpaceId, val person: Person, val at: Int, val taskIds: List<TaskId>)
 
 /** A recorded meeting waiting for the remote AI to pull out its tasks and minutes. */

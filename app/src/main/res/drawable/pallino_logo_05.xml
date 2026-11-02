@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon 05 (Compatta) from the supplied brown mockup, including its 46/200 corner radius. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <path android:fillColor="@color/brand"
+        android:pathData="M46,0h108a46,46 0,0 1,46 46v108a46,46 0,0 1,-46 46h-108a46,46 0,0 1,-46 -46v-108a46,46 0,0 1,46 -46z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.65"
+        android:pathData="M100,41a14,14 0,1 1,0 28a14,14 0,1 1,0 -28z M100,79a14,14 0,1 1,0 28a14,14 0,1 1,0 -28z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M100,117a14,14 0,0 1,14 14v14a14,14 0,0 1,-28 0v-14a14,14 0,0 1,14 -14z" />
+</vector>

@@ -23,23 +23,23 @@ class SharedSpaceScreenTest {
     private fun rail() = rule.onNode(hasContentDescription("Space:", substring = true))
 
     @Test fun theRailFiltersTasksNotesFocusAndItsReviewAcrossTabs() {
-        val store = AppStore()
-        val work = store.addSpace("Work", 0)
-        store.addTask(Task(tid(0), sid(0), "Personal task", day = inDays(0)))
-        store.addTask(Task(tid(0), work, "Work task", day = inDays(0)))
-        store.addNote(Note(NoteId(""), sid(0), "Personal note", "Body"))
-        store.addNote(Note(NoteId(""), work, "Work note", "Body"))
-        store.sharedSpaceNavigation = true
+        val data = TestData()
+        val work = data.store.addSpace("Work", 0)
+        data.store.addTask(Task(tid(0), sid(0), "Personal task", day = inDays(0)))
+        data.store.addTask(Task(tid(0), work, "Work task", day = inDays(0)))
+        data.store.addNote(Note(NoteId(""), sid(0), "Personal note", "Body"))
+        data.store.addNote(Note(NoteId(""), work, "Work note", "Body"))
+        data.store.sharedSpaceNavigation = true
         var tab by mutableStateOf(NavTab.Tasks)
         rule.setContent {
             when (tab) {
-                NavTab.Tasks -> TasksScreen(store, Toaster(), onNav = { tab = it })
-                NavTab.Notes -> NotesScreen(store, onNav = { tab = it }, onOpenNote = {})
-                else -> FocusScreen(store, Toaster(), onNav = { tab = it })
+                NavTab.Tasks -> TasksScreen(data, Toaster(), onNav = { tab = it })
+                NavTab.Notes -> NotesScreen(data, onNav = { tab = it }, onOpenNote = {})
+                else -> FocusScreen(data, Toaster(), onNav = { tab = it })
             }
         }
         rail().performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(work, store.space)
+        assertEquals(work, data.store.space)
         rule.onNodeWithText("Work task").assertExists()
         rule.onAllNodesWithText("Personal task").assertCountEquals(0)
         rule.onNodeWithText("Notes").performClick()
@@ -54,50 +54,50 @@ class SharedSpaceScreenTest {
     }
 
     @Test fun slidingTheRailReachesTheFirstAndLastSpaceWithoutWrapping() {
-        val store = AppStore()
-        store.addSpace("Work", 0)
-        val third = store.addSpace("Third", 1)
-        store.sharedSpaceNavigation = true
-        rule.setContent { SpaceNavigationRail(Spaces.toList(), store.sharedSpaceScope, store::selectSpaceScope, Modifier) }
+        val data = TestData()
+        data.store.addSpace("Work", 0)
+        val third = data.store.addSpace("Third", 1)
+        data.store.sharedSpaceNavigation = true
+        rule.setContent { SpaceNavigationRail(Spaces.toList(), data.store.sharedSpaceScope, { data.store.selectSpaceScope(it) }, Modifier) }
         rail().performTouchInput { swipe(start = center.copy(y = height - 4f), end = center.copy(y = 4f), durationMillis = 500) }
-        assertNull(store.sharedSpaceScope)
+        assertNull(data.store.sharedSpaceScope)
         rail().performTouchInput { swipe(start = center.copy(y = 4f), end = center.copy(y = height - 4f), durationMillis = 500) }
-        assertEquals(third, store.sharedSpaceScope)
-        assertEquals(third, store.notesSpace)
+        assertEquals(third, data.store.sharedSpaceScope)
+        assertEquals(third, data.store.notesSpace)
     }
 
     @Test fun addUsesThePillWithoutAllSpacesAndKeepsTheDraftWhenChangingSpace() {
-        val store = AppStore()
-        val work = store.addSpace("Work", 0)
-        store.sharedSpaceNavigation = true
+        val data = TestData()
+        val work = data.store.addSpace("Work", 0)
+        data.store.sharedSpaceNavigation = true
         val draft = CaptureState().apply { text = TextFieldValue("Keep this draft") }
-        rule.setContent { CaptureScreen(store, draft, Toaster(), onNav = {}, onStartMeeting = {}, onOpenProfile = {}) }
+        rule.setContent { CaptureScreen(data, draft, Toaster(), onNav = {}, onStartMeeting = {}, onOpenProfile = {}) }
         rule.onNodeWithContentDescription("Space: Personal, 1 of 2. Tap or slide to change.").assertExists()
         rail().performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithContentDescription("Space: Work, 2 of 2. Tap or slide to change.").assertExists()
-        assertEquals(work, store.space)
-        assertEquals(work, store.notesSpace)
-        assertEquals(work, store.tasksSpace)
+        assertEquals(work, data.store.space)
+        assertEquals(work, data.store.notesSpace)
+        assertEquals(work, data.store.tasksSpace)
         assertEquals("Keep this draft", draft.text.text)
         rail().performSemanticsAction(SemanticsActions.OnClick)
-        assertEquals(sid(0), store.space)
+        assertEquals(sid(0), data.store.space)
         rule.onAllNodes(hasContentDescription("All spaces", substring = true)).assertCountEquals(0)
     }
 
     @Test fun swipesOutsideTheAddPillDoNotChangeSpaceOrOpenSearch() {
-        val store = AppStore()
-        store.addSpace("Work", 0)
-        store.sharedSpaceNavigation = true
+        val data = TestData()
+        data.store.addSpace("Work", 0)
+        data.store.sharedSpaceNavigation = true
         var openedSearch = 0
-        rule.setContent { CaptureScreen(store, CaptureState(), Toaster(), onNav = { if (it == NavTab.Search) openedSearch++ }, onStartMeeting = {}, onOpenProfile = {}) }
+        rule.setContent { CaptureScreen(data, CaptureState(), Toaster(), onNav = { if (it == NavTab.Search) openedSearch++ }, onStartMeeting = {}, onOpenProfile = {}) }
         rule.onRoot().performTouchInput {
             swipe(Offset(width * 0.2f, height * 0.7f), Offset(width * 0.2f, height * 0.35f), 500)
         }
-        assertEquals(sid(0), store.space)
+        assertEquals(sid(0), data.store.space)
         rule.onRoot().performTouchInput {
             swipe(Offset(width * 0.2f, height * 0.35f), Offset(width * 0.2f, height * 0.7f), 500)
         }
-        assertEquals(sid(0), store.space)
+        assertEquals(sid(0), data.store.space)
         rule.onRoot().performTouchInput {
             swipe(Offset(width * 0.15f, height * 0.4f), Offset(width * 0.8f, height * 0.4f), 500)
         }
@@ -107,8 +107,8 @@ class SharedSpaceScreenTest {
     }
 
     @Test fun theTrialIsAbsentUntilEnabled() {
-        val store = AppStore()
-        rule.setContent { NotesScreen(store, onNav = {}, onOpenNote = {}) }
+        val data = TestData()
+        rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
         rule.onAllNodes(hasContentDescription("Space:", substring = true)).assertCountEquals(0)
         rule.onNodeWithContentDescription("All, selected").assertExists()
     }

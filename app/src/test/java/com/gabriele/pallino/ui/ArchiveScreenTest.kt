@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.demoData
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,12 +31,12 @@ class ArchiveScreenTest {
 
     @Test
     fun anArchivedNoteIsInTheArchiveNotInNotes() {
-        val store = demoStore()
-        store.archiveNote(NOTE_ALGO)
+        val data = demoData()
+        data.store.archiveNote(NOTE_ALGO)
         var archive by mutableStateOf(false)
         var opened = 0
         rule.setContent {
-            NotesScreen(store, onNav = {}, onOpenNote = {}, archive = archive, onOpenArchive = { opened++ }, onBack = { archive = false })
+            NotesScreen(data, onNav = {}, onOpenNote = {}, archive = archive, onOpenArchive = { opened++ }, onBack = { archive = false })
         }
         rule.onAllNodesWithText("Algorithms – midterm topics").assertCountEquals(0)
         rule.onNodeWithText("Thesis ideas").assertExists()
@@ -55,31 +56,31 @@ class ArchiveScreenTest {
 
     @Test
     fun archivingFromTheNotesPageGoesBackWithUndo() {
-        val store = demoStore()
+        val data = demoData()
         val toaster = Toaster()
         var back = 0
-        rule.setContent { NoteDetailScreen(store, NOTE_THESIS, toaster, onBack = { back++ }) }
+        rule.setContent { NoteDetailScreen(data, NOTE_THESIS, toaster, onBack = { back++ }) }
         rule.onNodeWithContentDescription("Unpin").assertExists() // the demo pins it
         rule.onNodeWithContentDescription("Archive").performClick()
-        assertTrue(store.note(NOTE_THESIS)!!.archived)
+        assertTrue(data.store.note(NOTE_THESIS)!!.archived)
         assertEquals(1, back)
         rule.waitForIdle() // the message comes through the app's channel, on the next frame
         assertEquals("Note archived", toaster.message)
         toaster.action!!.second() // Undo
-        assertFalse(store.note(NOTE_THESIS)!!.archived)
+        assertFalse(data.store.note(NOTE_THESIS)!!.archived)
     }
 
     @Test
     fun anArchivedNotesPageTakesItOut() {
-        val store = demoStore()
-        store.archiveNote(NOTE_THESIS)
+        val data = demoData()
+        data.store.archiveNote(NOTE_THESIS)
         val toaster = Toaster()
-        rule.setContent { NoteDetailScreen(store, NOTE_THESIS, toaster, onBack = {}) }
+        rule.setContent { NoteDetailScreen(data, NOTE_THESIS, toaster, onBack = {}) }
         rule.onNodeWithText("University · Archived").assertExists()
         rule.onAllNodesWithContentDescription("Unpin").assertCountEquals(0) // no pin while archived
         rule.onNodeWithContentDescription("Unarchive").performClick()
-        assertFalse(store.note(NOTE_THESIS)!!.archived)
-        assertTrue(store.note(NOTE_THESIS)!!.pinned) // pinned again, as before
+        assertFalse(data.store.note(NOTE_THESIS)!!.archived)
+        assertTrue(data.store.note(NOTE_THESIS)!!.pinned) // pinned again, as before
         rule.waitForIdle()
         assertEquals("Note back in Notes", toaster.message)
         rule.onNodeWithContentDescription("Unpin").assertExists()

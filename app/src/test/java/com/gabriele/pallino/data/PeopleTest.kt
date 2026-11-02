@@ -7,13 +7,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PeopleTest {
-    private fun store() = AppStore().apply {
+    private fun store() = editor().apply {
         firstName = "Gabriele"
         addPerson(sid(0), "Luca")
         addPerson(sid(0), "Anna Maria")
     }
 
-    private fun add(s: AppStore, text: String) = s.addTask(TaskParse(text).toTask(sid(0)))
+    private fun add(s: DataEditor, text: String) = s.addTask(TaskParse(text).toTask(sid(0)))
 
     @Test
     fun atNameFindsThePersonOfTheSpace() {

@@ -18,24 +18,24 @@ class HabitsScreenTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun completingAHabitLeavesTodayAndUndoRestoresItsDateAndStats() {
-        val store = AppStore()
-        val t = store.addTask(Task(tid(0), sid(0), "Read", day = inDays(0), recurrence = Recurrence()))
-        store.taskFilters = store.taskFilters.copy(day = DayFilter.Today)
+        val data = TestData()
+        val t = data.store.addTask(Task(tid(0), sid(0), "Read", day = inDays(0), recurrence = Recurrence()))
+        data.store.taskFilters = data.store.taskFilters.copy(day = DayFilter.Today)
         val toaster = Toaster()
-        rule.setContent { TasksScreen(store, toaster, onNav = {}) }
+        rule.setContent { TasksScreen(data, toaster, onNav = {}) }
         rule.onNodeWithContentDescription("Complete: Read").performSemanticsAction(SemanticsActions.OnClick)
         rule.onAllNodesWithText("Read").assertCountEquals(0)
-        assertEquals(inDays(1), store.task(t.id)!!.day)
-        assertFalse(store.task(t.id)!!.done)
-        assertEquals(1, store.task(t.id)!!.habit.total)
+        assertEquals(inDays(1), data.store.task(t.id)!!.day)
+        assertFalse(data.store.task(t.id)!!.done)
+        assertEquals(1, data.store.task(t.id)!!.habit.total)
         rule.runOnIdle { toaster.action!!.second() }
         rule.onNodeWithText("Read").assertExists()
-        assertEquals(t, store.task(t.id))
+        assertEquals(t, data.store.task(t.id))
     }
 
     @Test fun editorCanSetACustomCompletionCadence() {
-        val store = AppStore()
-        val t = store.addTask(Task(tid(0), sid(0), "Water plants"))
+        val data = TestData()
+        val t = data.store.addTask(Task(tid(0), sid(0), "Water plants"))
         var saved: Task? = null
         rule.setContent { TaskEditor(t, emptyList(), emptyList(), onSave = { saved = it }, onCancel = {}, spaces = Spaces.toList()) }
         rule.onNodeWithContentDescription("Daily").performScrollTo().performClick()

@@ -6,11 +6,11 @@ import androidx.room.Query
 import androidx.room.Upsert
 
 /**
- * Whole-table reads and per-row writes for [RoomPersistence], which [com.gabriele.pallino.data.AppStore] saves through
- * on the main thread while the screens still use it. Repositories will have their own DAOs, with flows.
+ * Whole-table reads and per-row writes for [RoomPersistence], through which [RoomStore] loads the data and saves the
+ * rows a change altered, inside one transaction.
  */
 @Dao
-interface StoreDao {
+interface DataDao {
     @Query("SELECT * FROM spaces ORDER BY position") fun spaces(): List<SpaceEntity>
     @Query("SELECT * FROM people ORDER BY space_id, position") fun people(): List<PersonEntity>
     @Query("SELECT * FROM projects ORDER BY position") fun projects(): List<ProjectEntity>

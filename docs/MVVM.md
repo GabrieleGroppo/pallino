@@ -248,6 +248,47 @@ Verifica: 275 test, lint senza errori. Pixel 10 (`emulator-5554`): avvio, task c
 impostato subito (osservazione), notifica arrivata all'ora con l'app in background, Done dalla notifica (task
 completata, notifica rimossa), poi task eliminata. Nella cronologia di Search resta `promemoria`.
 
+## Avanzamento delle fasi 8–9 (2 novembre 2026)
+
+Room è l'unica fonte di verità; `AppStore` non c'è più.
+
+- Le regole che erano in `AppStore` sono in `data/DataEditor.kt`, senza Compose, senza globali (`Spaces` e
+  `spaceOf/spaceFor/spaceIndex` sono membri) e senza riunioni. Non vive in memoria: `data/local/RoomStore` lo carica
+  dal database dentro una transazione (`edit { }`), applica un'operazione e scrive solo le righe cambiate
+  (`RoomPersistence`, `DataDao`), poi lo scarta. Le letture (`observe { }`) seguono l'invalidation tracker di Room:
+  una lettura condivisa per modifica, più una lettura fresca per ogni nuovo osservatore, così ciò che si legge
+  subito dopo una scrittura la vede già.
+- Scelta: un'unica unità di lavoro con tutte le regole, invece di riscriverle query per query. Il carico per
+  scrittura è l'intero archivio (centinaia di righe): misurabile e ottimizzabile per operazione se servirà, senza
+  cambiare i contratti. Chiavi esterne non ancora nello schema: le relazioni le tiene `DataEditor` in una sola
+  transazione; aggiungerle sarà una migrazione alla versione 2 con ricostruzione delle tabelle.
+- Repository `Room<Dominio>Repository` in `data/<dominio>/local`; `ClockTodayRepository` per il giorno;
+  `InMemoryMeetingRepository` per le riunioni simulate (in memoria, come prima). `AppContainer(RoomStore)`.
+- Il database è lo stesso file della fase 1 (`pallino-room.db`, versione 1): nessuna migrazione, i dati restano.
+- Test: le regole si provano su `DataEditor` puro (`editor()` nei test, che tiene anche `Spaces`/`sid()` per i test
+  scritti col globale); le schermate su `TestData` (Room in memoria, query sul thread chiamante, `data.store`
+  ricarica e salva subito). `ArchitectureTest`: nessun Compose nel data layer, nessuna eccezione.
+
+Verifica: 277 test, lint senza errori. Pixel 10 (`emulator-5554`), build debug sopra i dati esistenti: dati letti
+come prima (11 aperte, 1 completata, 2 note; dati già cambiati alle 00:57 del 2 novembre da un ripristino del
+backup del 29 ottobre, prima di questa build), task aggiunta da Add e vista in Tasks, eliminata e rimessa dal
+cestino, eliminata di nuovo con Undo dal toast. Nel cestino resta la task di prova "Prova Room".
+
+## Consegna per la prossima sessione (2 novembre 2026)
+
+Stato: fasi 1–9 completate sul branch `refactor/mvvm` (un commit per fase). Tutte le schermate sono su ViewModel e
+repository; i dati su Room tramite `RoomStore`/`DataEditor`. Da fare:
+
+1. Pallino Cloud (richiesta dell'utente): collegare il backend `pallino-cloud` (repo GitHub dello stesso account,
+   copia locale `/home/gabriele/Repositories/pallino-cloud`) con un interruttore nelle impostazioni, autenticazione,
+   e per ora sincronizzare solo il profilo utente (nome, cognome e preferenze del profilo). Rimuovere la modalità
+   riunione e le altre funzioni dimostrative di Pallino Cloud, lasciandone la descrizione nel backlog.
+2. Contratti dei repository come test astratti eseguiti da Room e dai fake (oggi: `RoomRepositoriesTest` e i test
+   delle regole su `DataEditor`).
+3. Chiavi esterne (migrazione alla versione 2) e regole di Android Auto Backup per i file del database.
+4. Spostare in pacchetti di dominio i file UI ancora piatti (`ui/TaskEditor.kt`, `ui/NoteViews.kt`, …) quando si
+   toccano; `continueLists` (`logic/NoteLanguage.kt`) verso la UI dell'editor.
+
 ## Fasi successive
 
 1. Consolidare i contratti: interfacce con `Flow` e `suspend` senza `current()`, ID opachi per dominio,

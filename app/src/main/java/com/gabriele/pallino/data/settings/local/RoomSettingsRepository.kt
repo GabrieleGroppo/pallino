@@ -1,0 +1,116 @@
+package com.gabriele.pallino.data.settings.local
+
+import com.gabriele.pallino.data.DataEditor
+import com.gabriele.pallino.data.local.RoomStore
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.data.settings.AppSettings
+import com.gabriele.pallino.data.settings.CapturePreferences
+import com.gabriele.pallino.data.settings.NotesPreferences
+import com.gabriele.pallino.data.settings.SearchPreferences
+import com.gabriele.pallino.data.settings.SettingsRepository
+import com.gabriele.pallino.data.settings.TasksPreferences
+import com.gabriele.pallino.logic.NoteFilters
+import com.gabriele.pallino.logic.TaskFilters
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * [SettingsRepository] on the [RoomStore]. Its writes run on the main thread, where the screens not yet moved change
+ * the same 
+ */
+class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
+    override fun observeSearchPreferences(): Flow<SearchPreferences> =
+        data.observe { SearchPreferences(recentSearches.toList(), navigation) }
+
+    override suspend fun recordSearch(query: String) = data.edit { recordSearch(query) }
+
+    override fun observeNotesPreferences(): Flow<NotesPreferences> = data.observe {
+        NotesPreferences(
+            space = if (sharedSpaceNavigation) sharedSpaceScope else notesSpace,
+            filters = noteFilters, sharedNavigation = sharedSpaceNavigation, currentSpace = space,
+            navigation = navigation,
+        )
+    }
+
+    override suspend fun showNotesOf(space: SpaceId?) = data.edit {
+        if (sharedSpaceNavigation) selectSpaceScope(space) else {
+            if (notesSpace != space) noteFilters = noteFilters.forOtherSpace()
+            notesSpace = space
+        }
+    }
+
+    override suspend fun setNoteFilters(filters: NoteFilters) = data.edit { noteFilters = filters }
+
+    override fun observeTasksPreferences(): Flow<TasksPreferences> = data.observe {
+        TasksPreferences(
+            space = tasksSpace, filters = taskFilters, sharedNavigation = sharedSpaceNavigation,
+            swipeRight = swipeRight, swipeLeft = swipeLeft, reminderLead = reminderLead,
+            initials = initials, navigation = navigation,
+        )
+    }
+
+    override suspend fun showTasksOf(space: SpaceId?) = data.edit {
+        if (sharedSpaceNavigation) selectSpaceScope(space) else {
+            if (tasksSpace != space) taskFilters = taskFilters.forOtherSpace()
+            tasksSpace = space
+        }
+    }
+
+    override suspend fun setTaskFilters(filters: TaskFilters) = data.edit { taskFilters = filters }
+
+    override fun observeCapturePreferences(): Flow<CapturePreferences> = data.observe {
+        CapturePreferences(
+            currentSpace = space, sharedNavigation = sharedSpaceNavigation, keyboardBar = showKeyboardBar,
+            addTiles = showAddTiles, meetingTasks = meetingTasks, meetingMinutes = meetingMinutes,
+            cloudConnected = cloudConnected, speechLanguage = speechLanguage, firstName = firstName,
+            initials = initials, navigation = navigation,
+        )
+    }
+
+    override suspend fun setCurrentSpace(space: SpaceId) = data.edit { this.space = space }
+
+    override suspend fun setMeetingTasks(on: Boolean) = data.edit { meetingTasks = on }
+
+    override suspend fun setMeetingMinutes(on: Boolean) = data.edit { meetingMinutes = on }
+
+    private fun DataEditor.current() = AppSettings(
+        firstName = firstName, lastName = lastName, theme = theme, lowColour = lowColour,
+        swipeRight = swipeRight, swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
+        eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
+        addTiles = showAddTiles, sharedNavigation = sharedSpaceNavigation, cloudConnected = cloudConnected,
+        autoBackup = autoBackup, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
+        legacyName = legacyName,
+    )
+
+    override fun observeSettings(): Flow<AppSettings> = data.observe { current() }
+
+    override suspend fun applyOpeningSpace(task: TaskId?) = data.edit { applyOpeningSpace(notificationTaskId = task) }
+
+    override suspend fun alignOverviewsOnAdd() = data.edit {
+        if (sharedSpaceNavigation && sharedSpaceScope == null) selectSpaceScope(space)
+    }
+
+    override suspend fun updateSettings(change: (AppSettings) -> AppSettings): Unit = data.edit {
+        val before = current()
+        val after = change(before)
+        // each preference changed is set on its own, with what setting it does (the alarms, the shared space)
+        if (after.firstName != before.firstName) firstName = after.firstName
+        if (after.lastName != before.lastName) lastName = after.lastName
+        if (after.theme != before.theme) theme = after.theme
+        if (after.lowColour != before.lowColour) lowColour = after.lowColour
+        if (after.swipeRight != before.swipeRight) swipeRight = after.swipeRight
+        if (after.swipeLeft != before.swipeLeft) swipeLeft = after.swipeLeft
+        if (after.reminderLead != before.reminderLead) reminderLead = after.reminderLead
+        if (after.summaryAt != before.summaryAt) summaryAt = after.summaryAt
+        if (after.eveningAt != before.eveningAt) eveningAt = after.eveningAt
+        if (after.speechLanguage != before.speechLanguage) speechLanguage = after.speechLanguage
+        if (after.keyboardBar != before.keyboardBar) showKeyboardBar = after.keyboardBar
+        if (after.addTiles != before.addTiles) showAddTiles = after.addTiles
+        if (after.sharedNavigation != before.sharedNavigation) sharedSpaceNavigation = after.sharedNavigation
+        if (after.cloudConnected != before.cloudConnected) cloudConnected = after.cloudConnected
+        if (after.autoBackup != before.autoBackup) autoBackup = after.autoBackup
+        if (after.spaceOpening != before.spaceOpening) spaceOpening = after.spaceOpening
+        if (after.navigation != before.navigation) navigation = after.navigation
+        after.currentSpace?.let { if (it != before.currentSpace) space = it }
+    }
+}

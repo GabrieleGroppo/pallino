@@ -8,7 +8,7 @@ import org.junit.Test
 class ListNoteTest {
     @Test
     fun tickingAnItemOfAListMovesItToTheBottom() {
-        val s = AppStore()
+        val s = editor()
         val list = s.addNote(Note(NoteId(""), sid(0), "Shopping", "- [ ] milk\n  - [ ] skimmed\n- [ ] bread\n- [ ] eggs", type = NoteType.List))
         s.toggleTodo(list.id, 0)
         assertEquals("- [ ] bread\n- [ ] eggs\n- [x] milk\n  - [ ] skimmed", s.note(list.id)!!.body)
@@ -19,7 +19,7 @@ class ListNoteTest {
 
     @Test
     fun toDosInATextNoteStayWhereTheyAre() {
-        val s = AppStore()
+        val s = editor()
         val note = s.addNote(Note(NoteId(""), sid(0), "Dinner", "- [ ] risotto\n- [ ] dessert"))
         s.toggleTodo(note.id, 0)
         assertEquals("- [x] risotto\n- [ ] dessert", s.note(note.id)!!.body)
@@ -27,7 +27,7 @@ class ListNoteTest {
 
     @Test
     fun extractingAListMakesSubtasksOfItsSubItems() {
-        val s = AppStore()
+        val s = editor()
         val list = s.addNote(
             Note(NoteId(""), sid(0), "Trip", "- [ ] Book the hotel\n  - [ ] Ask for a late check-in\n- [x] Passport\n  - [ ] Photos\n- [ ] Pack", type = NoteType.List),
         )

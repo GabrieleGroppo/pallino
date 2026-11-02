@@ -25,7 +25,7 @@ class LegacyImporter(private val context: Context, private val db: PallinoDataba
 
     /** Imports the old database if it is due; null when there was nothing to do. Throws if it couldn't be moved. */
     fun importIfNeeded(): Summary? {
-        val dao = db.store()
+        val dao = db.data()
         val legacy = context.getDatabasePath(LegacyDatabase.FILE)
         if (dao.meta(MARKER) != null || RoomPersistence(db).inUse() || !legacy.exists()) return null
         val work = File(context.noBackupFilesDir, "legacy-import").apply { deleteRecursively(); mkdirs() }
@@ -64,7 +64,7 @@ class LegacyImporter(private val context: Context, private val db: PallinoDataba
             check(readBack.loadTasks() == data.tasks) { "Tasks differ after the import" }
             check(readBack.loadTrash() == data.trash) { "The trash differs after the import" }
             check(readBack.allSettings() == data.settings.orEmpty()) { "Settings differ after the import" }
-            db.store().upsertMeta(MetaEntity(MARKER, summary.toString()))
+            db.data().upsertMeta(MetaEntity(MARKER, summary.toString()))
         }
         return summary
     }

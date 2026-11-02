@@ -37,7 +37,7 @@ class PersistenceTest {
 
     @Test
     fun firstLaunchIsANewStartWithPersonalAlone() {
-        val store = AppStore(db())
+        val store = editor(db())
         assertTrue(store.tasks.isEmpty() && store.notes.isEmpty() && store.projects.isEmpty() && store.places.isEmpty())
         assertEquals(listOf("Personal"), Spaces.map { it.name })
         assertFalse(store.hasOwnData)
@@ -62,7 +62,7 @@ class PersistenceTest {
         a.cloudConnected = true
         a.showAddTiles = false
 
-        val b = AppStore(db()) // "reopen the app"
+        val b = editor(db()) // "reopen the app"
         assertEquals(a.tasks.toList(), b.tasks.toList())
         assertEquals(a.notes.toList(), b.notes.toList())
         val t = b.tasks.first { it.title == "Buy flowers" }
@@ -124,7 +124,7 @@ class PersistenceTest {
     fun emptyListsStayEmpty() {
         val a = demoStore(db())
         a.tasks.map { it.id }.forEach { a.deleteTask(it) }
-        val b = AppStore(db())
+        val b = editor(db())
         assertTrue(b.tasks.isEmpty())
         assertEquals(demoNotes().size, b.notes.size)
         assertEquals(3, Spaces.size) // the demo's spaces stay: nothing is reset
@@ -164,7 +164,7 @@ class PersistenceTest {
         }
 
         assertEquals(3, importLegacy()!!.tasks)
-        val s = AppStore(db())
+        val s = editor(db())
         val note = s.notes.single()
         assertEquals(36, note.id.value.length)
         assertEquals("- [x] Taste the starters\n- [ ] Choose the vegetarian main\nDessert", note.body)
@@ -207,7 +207,7 @@ class PersistenceTest {
             it.writableDatabase.version = 12
         }
         importLegacy()
-        val b = AppStore(db())
+        val b = editor(db())
         val t = b.tasks.single()
         assertEquals(inDays(2), t.deadline)
         assertEquals("", t.deadlineTime)
@@ -223,7 +223,7 @@ class PersistenceTest {
             it.writableDatabase.version = 12
         }
         importLegacy()
-        val note = AppStore(db()).notes.single()
+        val note = editor(db()).notes.single()
         assertEquals("Plan", note.title)
         assertFalse(note.archived)
     }
@@ -233,27 +233,27 @@ class PersistenceTest {
         val a = demoStore(db())
         val list = a.addNote(Note(NoteId(""), sid(0), "Shopping", "- [ ] milk\n- [ ] bread", type = NoteType.List))
         val text = a.addNote(Note(NoteId(""), sid(0), "Thoughts", "- [ ] milk"))
-        val b = AppStore(db())
+        val b = editor(db())
         assertEquals(NoteType.List, b.note(list.id)!!.type)
         assertEquals(NoteType.Note, b.note(text.id)!!.type)
     }
 
     @Test
     fun remindersSurviveARestart() {
-        val a = AppStore(db())
+        val a = editor(db())
         val at = java.time.LocalDateTime.now().plusDays(1).withHour(9).withMinute(0).withSecond(0).withNano(0)
         val t = a.addTask(Task(tid(0), sid(0), "Call the dentist", day = inDays(1), time = "5:00 PM", reminders = listOf(Reminder.Before(30), Reminder.At(at))))
-        assertEquals(listOf(Reminder.Before(30), Reminder.At(at)), AppStore(db()).task(t.id)!!.reminders)
+        assertEquals(listOf(Reminder.Before(30), Reminder.At(at)), editor(db()).task(t.id)!!.reminders)
         a.reminderLead = 10
         a.summaryAt = java.time.LocalTime.of(8, 30)
-        val b = AppStore(db())
+        val b = editor(db())
         assertEquals(10, b.reminderLead)
         assertEquals(java.time.LocalTime.of(8, 30), b.summaryAt)
         assertNull(b.eveningAt) // off by default
         b.eveningAt = java.time.LocalTime.of(21, 15)
-        assertEquals(java.time.LocalTime.of(21, 15), AppStore(db()).eveningAt)
+        assertEquals(java.time.LocalTime.of(21, 15), editor(db()).eveningAt)
         b.reminderLead = null
-        assertNull(AppStore(db()).reminderLead) // off stays off
+        assertNull(editor(db()).reminderLead) // off stays off
     }
 
     @Test
@@ -265,7 +265,7 @@ class PersistenceTest {
         val t = a.addTask(Task(tid(0), i, "Write the press release", day = inDays(1), projectId = launch.id))
         val n = a.addNote(Note(NoteId(""), i, "Launch plan", "Dates", projectId = launch.id))
 
-        val b = AppStore(db())
+        val b = editor(db())
         assertEquals("Work", spaceFor(i).name)
         assertEquals(3, spaceFor(i).palette)
         assertEquals("Clients first. Admin can wait.", spaceFor(i).prompt)
@@ -277,9 +277,9 @@ class PersistenceTest {
 
     @Test
     fun spacesSavedWithTheSameNameAreNumberedAtLaunch() {
-        AppStore(db())
+        editor(db())
         db().saveSpaces(listOf(Space("University", 0), Space("Personal", 1), Space("university", 2)))
-        AppStore(db())
+        editor(db())
         assertEquals(listOf("University", "Personal", "university 2"), Spaces.map { it.name })
         assertEquals(listOf("University", "Personal", "university 2"), db().loadSpaces()!!.map { it.name }) // and saved
     }
@@ -287,13 +287,13 @@ class PersistenceTest {
     @Test
     fun theAppearanceSurvivesARestartAndEraseForgetsIt() {
         try {
-            val a = AppStore(db())
+            val a = editor(db())
             assertEquals(ThemeMode.System, a.theme)
             a.theme = ThemeMode.Dark
             a.lowColour = true
             Appearance.theme = ThemeMode.System // as if the app had been closed
             Appearance.lowColour = false
-            val b = AppStore(db())
+            val b = editor(db())
             assertEquals(ThemeMode.Dark, b.theme)
             assertTrue(b.lowColour)
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
@@ -317,20 +317,20 @@ class PersistenceTest {
         val f = TaskFilters(project = NO_PROJECT, prio = 2, who = "", day = DayFilter.Overdue, hideDone = false)
         a.tasksSpace = sid(2)
         a.taskFilters = f
-        val b = AppStore(db()) // "reopen the app"
+        val b = editor(db()) // "reopen the app"
         assertEquals(sid(2), b.tasksSpace)
         assertEquals(f, b.taskFilters)
         assertEquals("false", b.settingsSnapshot()["tasksHideDone"]) // so it's in the backup too
         // a person, and anyone again
         b.taskFilters = TaskFilters(who = "Luca", project = PROJECT_DINNER.value)
-        assertEquals(TaskFilters(who = "Luca", project = PROJECT_DINNER.value), AppStore(db()).taskFilters)
+        assertEquals(TaskFilters(who = "Luca", project = PROJECT_DINNER.value), editor(db()).taskFilters)
         // Tasks keeps showing the same space when spaces move, and all of them when it goes
         b.moveSpace(2, 0)
-        assertEquals(sid(0), b.tasksSpace)
-        assertEquals(sid(0), AppStore(db()).tasksSpace)
-        assertTrue(b.deleteSpace(sid(0), moveTo = sid(1)))
+        assertEquals(b.spaces[0].id, b.tasksSpace)
+        assertEquals(b.spaces[0].id, editor(db()).tasksSpace)
+        assertTrue(b.deleteSpace(b.spaces[0].id, moveTo = b.spaces[1].id))
         assertNull(b.tasksSpace)
-        b.tasksSpace = sid(1)
+        b.tasksSpace = b.spaces[1].id
         b.eraseAll()
         assertNull(b.tasksSpace)
         assertEquals(TaskFilters(), b.taskFilters)
@@ -344,6 +344,6 @@ class PersistenceTest {
         assertFalse(a.addPlace("gym")) // already there
         a.renamePlace(a.places.first { it.name == "Home" }.id, "Home, Milan")
         a.deletePlace(a.places.first { it.name == "Campus" }.id)
-        assertEquals(listOf("Home, Milan", "Main library", "Gym"), AppStore(db()).placeNames)
+        assertEquals(listOf("Home, Milan", "Main library", "Gym"), editor(db()).placeNames)
     }
 }

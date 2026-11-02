@@ -1,8 +1,11 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.TestData
+import com.gabriele.pallino.data.demoData
+import com.gabriele.pallino.data.editor
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import com.gabriele.pallino.data.AppStore
+import com.gabriele.pallino.data.DataEditor
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -21,18 +24,18 @@ import org.robolectric.annotation.Config
 class RecentSearchScreenTest {
     @get:Rule val rule = createComposeRule()
     private val models = ViewModelStore()
-    private fun searchModel(store: AppStore) = SearchViewModel(AppContainer(store).observeSearchData, AppContainer(store).settings, SavedStateHandle()).also { models.put("search", it) }
+    private fun searchModel(data: TestData) = SearchViewModel(data.container.observeSearchData, data.container.settings, SavedStateHandle()).also { models.put("search", it) }
     @After fun clearModels() { models.clear() }
 
     @Test fun searchAndClearShowsRealRecentQueriesAndSelectingOneRunsItAgain() {
-        val store = AppStore()
-        val search = searchModel(store)
+        val data = TestData()
+        val search = searchModel(data)
         rule.setContent { SearchRoute(search, 0, onNav = {}, onOpenNote = {}, onOpenTask = {}) }
         rule.onAllNodesWithText("passport").assertCountEquals(0)
         rule.onNodeWithContentDescription("Search notes and tasks").performTextInput("needle")
         rule.onNodeWithContentDescription("Clear search").performClick()
         rule.onNodeWithText("needle").assertExists().performClick()
         rule.onNodeWithContentDescription("Search notes and tasks").assertTextEquals("needle")
-        assertEquals(listOf("needle"), store.recentSearches)
+        assertEquals(listOf("needle"), data.store.recentSearches)
     }
 }

@@ -37,7 +37,7 @@ class WelcomeViewModelTest {
         assertEquals("Ada", model.uiState.value.legacyName)
         assertTrue(model.uiState.value.hasOwnData)
         // a backup picked here is added at once: there is nothing to confirm it against
-        val text = Backup.write(AppStore().apply { addTask(Task(tid(0), Spaces.first().id, "From the backup")) })
+        val text = Backup.write(editor().apply { addTask(Task(tid(0), Spaces.first().id, "From the backup")) })
         model.onAction(WelcomeAction.FileImported("pallino-demo.json", text.toByteArray()))
         runCurrent()
         assertEquals(1, transfer.imported.size)

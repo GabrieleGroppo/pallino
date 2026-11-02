@@ -20,17 +20,18 @@ import androidx.room.RoomDatabase
     exportSchema = true,
 )
 abstract class PallinoDatabase : RoomDatabase() {
-    abstract fun store(): StoreDao
+    abstract fun data(): DataDao
 
     companion object {
         const val FILE = "pallino-room.db"
 
-        /** The app's database. Main-thread queries are allowed while the store saves synchronously, as it did with SQLite. */
+        /** The app's database. Main-thread queries are allowed for the import of the old database at start-up. */
         fun open(context: Context): PallinoDatabase =
             Room.databaseBuilder(context.applicationContext, PallinoDatabase::class.java, FILE).allowMainThreadQueries().build()
 
-        /** A database in memory, for tests. */
+        /** A database in memory, for tests: queries and transactions run at once, on the calling thread. */
         fun inMemory(context: Context): PallinoDatabase =
-            Room.inMemoryDatabaseBuilder(context.applicationContext, PallinoDatabase::class.java).allowMainThreadQueries().build()
+            Room.inMemoryDatabaseBuilder(context.applicationContext, PallinoDatabase::class.java).allowMainThreadQueries()
+                .setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build()
     }
 }

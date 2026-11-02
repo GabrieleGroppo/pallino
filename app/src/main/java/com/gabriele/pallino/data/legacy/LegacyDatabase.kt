@@ -155,7 +155,7 @@ class LegacyDatabase(context: Context, name: String = FILE) : SQLiteOpenHelper(c
     /**
      * v11: each space has its people, and a task says who it is for by name. The old codes ("G" for you, "L" and
      * "M" for the people the app had built in) become "me" and names; the store then gives each space the people
-     * its tasks have (AppStore.peopleOfTasks).
+     * its tasks have (DataEditor.peopleOfTasks).
      */
     private fun peopleByName(db: SQLiteDatabase) {
         addColumn(db, "spaces", "people", "TEXT NOT NULL DEFAULT ''")

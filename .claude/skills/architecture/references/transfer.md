@@ -43,10 +43,10 @@ models from repositories → <Format>Writer → bytes
 
 ## Import and restore are different operations
 
-- **Import** adds to what is on the phone (bug B3, `AppStore.importBackup`): spaces and projects join by name,
+- **Import** adds to what is on the phone (bug B3, `DataEditor.importBackup`): spaces and projects join by name,
   places by name, tasks get new ids, a note whose id is taken gets a new one, what is already there is not added
   again (importing twice adds nothing), and the settings stay unless there is no user yet.
-- **Restore** (an automatic backup) replaces everything with that day (`AppStore.replaceAll`), settings included.
+- **Restore** (an automatic backup) replaces everything with that day (`DataEditor.replaceAll`), settings included.
 - Each has its own method, tests and result; neither is a special case of the other.
 - Identities: legacy Int task ids and space indices map to UUIDs through a mapping built during the import;
   parent, note, project, person and preference links follow the mapping. A collision gets a new id, never an

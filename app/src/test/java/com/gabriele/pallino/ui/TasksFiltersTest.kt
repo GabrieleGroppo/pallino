@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.demoData
 import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.tid
 import androidx.compose.ui.semantics.SemanticsActions
@@ -33,9 +34,9 @@ class TasksFiltersTest {
 
     @Test
     fun completedTasksStayHiddenUntilShown() {
-        val store = demoStore()
+        val data = demoData()
         val toaster = Toaster()
-        rule.setContent { TasksScreen(store, toaster, onNav = {}) }
+        rule.setContent { TasksScreen(data, toaster, onNav = {}) }
         // "Chapters 4–5" is done in the demo
         rule.onAllNodesWithText("Chapters 4–5").assertCountEquals(0)
         rule.onNodeWithContentDescription("Filters").assertExists() // the dot is off: this is how Tasks starts
@@ -47,13 +48,13 @@ class TasksFiltersTest {
         assertEquals("“Buy a birthday gift for Marta” done", toaster.message)
         toaster.action!!.second()
         rule.onNodeWithText("Buy a birthday gift for Marta").assertExists()
-        assertFalse(store.task(tid(8))!!.done)
+        assertFalse(data.store.task(tid(8))!!.done)
 
         // shown on purpose, they stay shown
         rule.onNodeWithContentDescription("Filters").performClick()
         rule.onNodeWithContentDescription("Hide completed, on", useUnmergedTree = true).performScrollTo().performClick()
-        assertFalse(store.taskFilters.hideDone)
-        rule.onNodeWithText("Show ${store.tasks.size} tasks").performClick()
+        assertFalse(data.store.taskFilters.hideDone)
+        rule.onNodeWithText("Show ${data.store.tasks.size} tasks").performClick()
         rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Chapters 4–5"))
         rule.onNodeWithText("Chapters 4–5").assertExists()
         rule.onNodeWithContentDescription("Filters (active)").assertExists()
@@ -61,15 +62,15 @@ class TasksFiltersTest {
 
     @Test
     fun theSpaceAndFiltersAreThoseLeft() {
-        val store = demoStore()
-        store.tasksSpace = sid(2)
-        store.taskFilters = store.taskFilters.copy(prio = 1)
-        rule.setContent { TasksScreen(store, Toaster(), onNav = {}) }
+        val data = demoData()
+        data.store.tasksSpace = sid(2)
+        data.store.taskFilters = data.store.taskFilters.copy(prio = 1)
+        rule.setContent { TasksScreen(data, Toaster(), onNav = {}) }
         rule.onNodeWithContentDescription("Rotaract, selected").assertExists()
         rule.onNodeWithText("Finalize charity dinner menu").assertExists() // !!! in Rotaract
         rule.onAllNodesWithText("Send sponsor reminder emails").assertCountEquals(0) // !!
         rule.onNodeWithContentDescription("All").performClick()
-        assertNull(store.tasksSpace)
-        assertTrue(store.taskFilters.prio == 1) // a filter that isn't of a space stays
+        assertNull(data.store.tasksSpace)
+        assertTrue(data.store.taskFilters.prio == 1) // a filter that isn't of a space stays
     }
 }

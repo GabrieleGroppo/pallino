@@ -4,7 +4,7 @@ import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.tid
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.inDays
-import com.gabriele.pallino.data.AppStore
+import com.gabriele.pallino.data.DataEditor
 import com.gabriele.pallino.data.NOTE_DINNER
 import com.gabriele.pallino.data.NOTE_DINNER_IDEAS
 import com.gabriele.pallino.data.Note

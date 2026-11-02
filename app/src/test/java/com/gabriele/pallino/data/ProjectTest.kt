@@ -50,7 +50,7 @@ class ProjectTest {
             spaces = demoSpaces(),
             projects = listOf(Project(PROJECT_THESIS, sid(0), "Thesis"), Project(twin, sid(0), "thesis "), Project(ProjectId("p3"), sid(1), "Thesis")),
         )
-        val s = AppStore(p)
+        val s = editor(p)
         assertEquals(listOf(PROJECT_THESIS, ProjectId("p3")), s.projects.map { it.id }) // the one in Personal is another project
         assertEquals(PROJECT_THESIS, s.task(tid(2))!!.projectId)
         assertEquals(PROJECT_THESIS, s.note(NoteId("n1"))!!.projectId)
