@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icon C from the supplied brown mockup, including its 46/200 corner radius. -->
+<!-- Vector version of pallino-icon/svg/icon-rounded.svg for the in-app logo. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="40dp"
     android:height="40dp"
-    android:viewportWidth="200"
-    android:viewportHeight="200">
-    <path android:fillColor="@color/brand"
-        android:pathData="M46,0h108a46,46 0,0 1,46 46v108a46,46 0,0 1,-46 46h-108a46,46 0,0 1,-46 -46v-108a46,46 0,0 1,46 -46z" />
-    <path android:fillColor="#FFFFFF" android:fillAlpha="0.55"
-        android:pathData="M100,47a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z M100,77a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z" />
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <path android:fillColor="@color/ic_launcher_background"
+        android:pathData="M27,0h66a27,27 0,0 1,27 27v66a27,27 0,0 1,-27 27h-66a27,27 0,0 1,-27 -27v-66a27,27 0,0 1,27 -27z" />
+    <path android:fillColor="#CBAE8B"
+        android:pathData="M32,68A28,28 0,0 0,88 68Z" />
+    <path android:fillColor="@color/ic_launcher_background"
+        android:pathData="M46.5,78a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z M66.5,78a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z" />
+    <path android:strokeColor="@color/ic_launcher_background" android:strokeWidth="2.5"
+        android:pathData="M56.8,88a3.2,3.2 0,1 0,6.4 0a3.2,3.2 0,1 0,-6.4 0z" />
     <path android:fillColor="#FFFFFF"
-        android:pathData="M100,108a11,11 0,0 1,11 11v24a11,11 0,0 1,-22 0v-24a11,11 0,0 1,11 -11z" />
+        android:pathData="M51,47a9,9 0,1 0,18 0a9,9 0,1 0,-18 0z" />
+    <path android:fillColor="#CBAE8B"
+        android:pathData="M37,52a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z M73,52a5,5 0,1 0,10 0a5,5 0,1 0,-10 0z M46,30a4,4 0,1 0,8 0a4,4 0,1 0,-8 0z" />
+    <path android:fillColor="#CBAE8B" android:fillAlpha="0.7"
+        android:pathData="M28.5,36a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z M84.5,36a3.5,3.5 0,1 0,7 0a3.5,3.5 0,1 0,-7 0z M67,27a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z" />
+    <path android:fillColor="#CBAE8B" android:fillAlpha="0.5"
+        android:pathData="M57.5,17a2.5,2.5 0,1 0,5 0a2.5,2.5 0,1 0,-5 0z" />
 </vector>

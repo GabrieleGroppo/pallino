@@ -2,6 +2,9 @@
 
 A good looking task app.
 
+Icona **Notte** da [pallino-icon](pallino-icon/README.md), nel launcher Android (anche con icone a tema)
+e nel logo dentro l’app.
+
 ## Beta offline per Android (Kotlin + Jetpack Compose)
 
 App nativa nata dal design "Task app – Capture & Tasks", ora in **beta offline**: i dati stanno in un database

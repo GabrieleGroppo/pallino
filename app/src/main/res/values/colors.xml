@@ -1,4 +1,5 @@
 <resources>
-    <!-- light brown, beige: the app icon around the white dot, and the launch screen (Brand.Beige in the code) -->
+    <!-- light brown, beige: the launch screen (Brand.Beige in the code) -->
     <color name="brand">#CBAE8B</color>
+    <color name="ic_launcher_background">#3B2F25</color>
 </resources>

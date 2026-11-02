@@ -103,10 +103,10 @@ fun RoundIconButton(
     }
 }
 
-/** Icon C: two translucent dots and a white pill on a rounded beige square. */
+/** The supplied Notte icon, with rounded corners for use inside the app. */
 @Composable
 fun PallinoLogo(modifier: Modifier = Modifier, size: Dp = 40.dp) {
-    Image(painterResource(R.drawable.pallino_logo_02), "Pallino", modifier.size(size))
+    Image(painterResource(R.drawable.pallino_logo), "Pallino", modifier.size(size))
 }
 
 /** The supplied DM Sans wordmark, outlined so it stays identical on every device. */
