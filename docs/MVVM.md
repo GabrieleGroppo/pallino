@@ -274,18 +274,36 @@ come prima (11 aperte, 1 completata, 2 note; dati già cambiati alle 00:57 del 2
 backup del 29 ottobre, prima di questa build), task aggiunta da Add e vista in Tasks, eliminata e rimessa dal
 cestino, eliminata di nuovo con Undo dal toast. Nel cestino resta la task di prova "Prova Room".
 
+## Pallino Cloud: account e profilo (2 novembre 2026)
+
+- Dominio `account`: `AccountRepository` (`data/account`), implementato da `CloudAccountRepository` su `CloudApi`
+  (API v1 di pallino-cloud, JSON con `org.json`, `HttpTransport` su `HttpURLConnection`: nessuna dipendenza nuova) e
+  `KeystoreSessionVault` (token cifrato AES-GCM con chiave nel Keystore, preferenze escluse dai backup Android).
+- `logic/account/SyncProfile`: allinea nome e cognome tra telefono e account usando il profilo visto l'ultima volta
+  per capire chi ha cambiato; al login vince l'account, poi un salvataggio dalla pagina Profilo va sul server e al
+  ritorno nell'app arriva quello cambiato altrove (se cambiano entrambi vince il server).
+- UI: interruttore "Pallino Cloud" (nuvola) nelle impostazioni, foglio di accesso o registrazione con l'indirizzo del
+  server (`BuildConfig.CLOUD_URL`: `http://10.0.2.2:8080` in debug, vuoto in release); pagina Profilo
+  (`ui/account`) con nome e cognome salvati da un pulsante. HTTP in chiaro solo verso il computer in debug
+  (`src/debug/res/xml/network_security_config.xml`); permesso `INTERNET`.
+- Tolte la modalità riunione e il cloud simulato (descritti nel backlog). Labs: provetta sugli interruttori e la
+  pillola degli spazi orizzontale in basso (`spacePillBottom`, con spazio in fondo alle liste).
+
+Verifica: 287 test, lint senza errori. Pixel 10 con pallino-cloud in locale (Podman): account creato dall'app,
+cognome salvato e letto sul server (`users`), nome cambiato sul server e arrivato all'app al ritorno, uscita con
+sessione revocata sul server, accesso con un altro account e profilo preso dall'account. Restano sul server di
+sviluppo due account di prova (`emu-…@example.com`, `ada-…@example.com`); sull'emulatore si è dentro con
+`ada-…@example.com` e la pillola in basso è attiva.
+
 ## Consegna per la prossima sessione (2 novembre 2026)
 
-Stato: fasi 1–9 completate sul branch `refactor/mvvm` (un commit per fase). Tutte le schermate sono su ViewModel e
-repository; i dati su Room tramite `RoomStore`/`DataEditor`. Da fare:
+Stato: fasi 1–9 completate; Pallino Cloud collegato per il profilo; tutto sul branch `refactor/mvvm` (un commit per
+funzionalità). Da fare:
 
-1. Pallino Cloud (richiesta dell'utente): collegare il backend `pallino-cloud` (repo GitHub dello stesso account,
-   copia locale `/home/gabriele/Repositories/pallino-cloud`) con un interruttore nelle impostazioni, autenticazione,
-   e per ora sincronizzare solo il profilo utente (nome, cognome e preferenze del profilo). Rimuovere la modalità
-   riunione e le altre funzioni dimostrative di Pallino Cloud, lasciandone la descrizione nel backlog.
-2. Contratti dei repository come test astratti eseguiti da Room e dai fake (oggi: `RoomRepositoriesTest` e i test
-   delle regole su `DataEditor`).
-3. Chiavi esterne (migrazione alla versione 2) e regole di Android Auto Backup per i file del database.
+1. Sincronizzazione dei dati con Pallino Cloud (serve prima l'API sul backend): `updatedAt`/`deletedAt`, outbox,
+   conflitti; poi spazi condivisi. Rinnovo della sessione invece del login ogni 24 ore.
+2. Contratti dei repository come test astratti eseguiti da Room e dai fake.
+3. Chiavi esterne (migrazione alla versione 2) e verifica delle regole di backup Android sul dispositivo.
 4. Spostare in pacchetti di dominio i file UI ancora piatti (`ui/TaskEditor.kt`, `ui/NoteViews.kt`, …) quando si
    toccano; `continueLists` (`logic/NoteLanguage.kt`) verso la UI dell'editor.
 

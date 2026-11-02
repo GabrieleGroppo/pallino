@@ -20,7 +20,7 @@ class RoomRepositoriesTest {
     @Test fun repositoriesWriteToAndObserveTheDatabase() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = PallinoDatabase.open(context)
-        val container = AppContainer(RoomStore(db).also { it.prepare() })
+        val container = AppContainer(RoomStore(db).also { it.prepare() }, FakeAccountRepository())
         val space = container.spaces.observeSpaces().first().first()
         val task = container.tasks.add(Task(TaskId.new(), space.id, "Room task"))
         val note = container.notes.add(Note(NoteId.new(), space.id, "Room note", "Kept"))
@@ -34,7 +34,7 @@ class RoomRepositoriesTest {
         assertEquals("Edited", container.tasks.observeTasks().first { it.single().title == "Edited" }.single().title)
         db.close()
         // the app started again, on the same file
-        val again = AppContainer(RoomStore(PallinoDatabase.open(context)))
+        val again = AppContainer(RoomStore(PallinoDatabase.open(context)), FakeAccountRepository())
         assertEquals("Edited", again.tasks.observeTasks().first().single().title)
         assertEquals(listOf(note), again.notes.observeNotes().first())
         assertEquals(listOf("shared"), again.settings.observeSearchPreferences().first().recentSearches)

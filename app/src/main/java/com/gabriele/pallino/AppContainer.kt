@@ -1,6 +1,8 @@
 package com.gabriele.pallino
 
+import com.gabriele.pallino.data.account.AccountRepository
 import com.gabriele.pallino.data.local.RoomStore
+import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.notes.local.RoomNoteRepository
 import com.gabriele.pallino.data.places.PlaceRepository
@@ -30,7 +32,7 @@ import kotlinx.coroutines.SupervisorJob
  * receivers get. Each repository is an interface; the implementations work on the Room
  * database through [RoomStore].
  */
-class AppContainer(data: RoomStore) {
+class AppContainer(data: RoomStore, val account: AccountRepository) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -48,4 +50,7 @@ class AppContainer(data: RoomStore) {
     val messages = Messages(appScope)
 
     val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
+
+    /** Keeps the name in Profile and in the Pallino Cloud account the same. */
+    val syncProfile = SyncProfile(account, settings)
 }

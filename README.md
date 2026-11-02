@@ -4,9 +4,9 @@ A good looking task app.
 
 ## Beta offline per Android (Kotlin + Jetpack Compose)
 
-App nativa nata dal design "Task app – Capture & Tasks", ora in **beta offline**: nessun backend e
-nessun permesso di rete, i dati stanno in un database SQLite sul telefono. Cosa manca per la beta è in
-[docs/BETA.md](docs/BETA.md).
+App nativa nata dal design "Task app – Capture & Tasks", ora in **beta offline**: i dati stanno in un database
+Room (SQLite) sul telefono. La rete serve solo a **Pallino Cloud**, se lo si attiva nelle impostazioni: per ora
+tiene nell'account il profilo (nome e cognome). Cosa manca per la beta è in [docs/BETA.md](docs/BETA.md).
 
 ### Cosa funziona
 
@@ -347,9 +347,20 @@ stile Tinder) su quello che resta di oggi.
 
 **Profilo** (pulsante con le iniziali, o la foto): **foto profilo** toccando il cerchio (il selettore di foto di
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
-toglie), nome e cognome modificabili, numeri di task e note, riepilogo per
-spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance** (tema e Low colour), interruttori per i quick toggles, **Labs**,
-e in fondo la versione installata ("0.14-beta (build N)").
+toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
+task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
+(tema e Low colour), interruttori per i quick toggles, **Pallino Cloud**, **Labs** (con la provetta: orari degli spazi,
+navigazione condivisa tra le schede, e la pillola degli spazi orizzontale in basso), e in fondo la versione installata
+("0.14-beta (build N)").
+
+**Pallino Cloud** (impostazioni, icona della nuvola): l'interruttore apre l'accesso, o la creazione di un account
+(email, password di almeno 15 caratteri, nome e cognome). Il backend è [pallino-cloud](https://github.com/GabrieleGroppo/pallino-cloud)
+(in sviluppo: `docker compose up` sul computer, e la build di debug usa `http://10.0.2.2:8080`, il computer visto
+dall'emulatore; la release non ha un server predefinito). Dopo l'accesso il profilo del telefono prende il nome
+dell'account; poi un nome salvato dalla pagina Profilo va sul server, e uno cambiato altrove arriva quando l'app torna
+in primo piano (se cambiano entrambi vince il server). Il token è cifrato con una chiave del Keystore di Android e
+resta fuori dai backup; la sessione dura 24 ore, poi si rientra. Spegnendo l'interruttore si esce anche dal server;
+il profilo resta sul telefono.
 Sezione **Data**:
 - *Export all notes*: zip di file `.md` o `.pallino`;
 - *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;
@@ -361,8 +372,8 @@ Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, spazio e f
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la
 modalità mani libere (le pause vanno bene; *Done* per finire, *Cancel* per buttare). Lo fa il riconoscitore di Android
-nella lingua scelta (vedi sotto), sul telefono se la lingua è scaricata (altrimenti il servizio vocale di Google: Pallino
-non ha accesso alla rete); il permesso del microfono si chiede la prima volta. Quello che senti compare mentre parli.
+nella lingua scelta (vedi sotto), sul telefono se la lingua è scaricata (altrimenti il servizio vocale di Google,
+non Pallino); il permesso del microfono si chiede la prima volta. Quello che senti compare mentre parli.
 Per ora è preso alla lettera (l'AI lo leggerà meglio): in una task, una frase o un "then"/"poi" fa una task nuova; se
 ne escono più d'una, un foglio le propone da scegliere (o *Keep as one*).
 

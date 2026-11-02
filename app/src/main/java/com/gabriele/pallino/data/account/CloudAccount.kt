@@ -1,0 +1,33 @@
+package com.gabriele.pallino.data.account
+
+/** The user as Pallino Cloud knows them. */
+data class CloudProfile(val email: String, val firstName: String, val lastName: String)
+
+/** This phone's connection to Pallino Cloud. */
+sealed interface CloudAccount {
+    data object SignedOut : CloudAccount
+
+    /** [profile] is the server's as last seen: what the profile on the phone was last in step with. */
+    data class SignedIn(val server: String, val profile: CloudProfile) : CloudAccount
+
+    /** The session has ended (after 24 hours, or a password changed elsewhere): signing in again resumes the sync. */
+    data class Expired(val server: String, val email: String) : CloudAccount
+}
+
+/** Why a call to Pallino Cloud didn't work. */
+sealed interface CloudError {
+    data object WrongCredentials : CloudError
+    data object EmailTaken : CloudError
+    data object SessionEnded : CloudError
+    data object TooManyAttempts : CloudError
+    /** No answer: no network, a wrong address, or the server is down. */
+    data object Unreachable : CloudError
+    /** The server refused what was sent, or failed: [message] is its own. */
+    data class Rejected(val message: String) : CloudError
+}
+
+/** What a call to Pallino Cloud gave back. */
+sealed interface CloudResult<out T> {
+    data class Ok<out T>(val value: T) : CloudResult<T>
+    data class Failed(val error: CloudError) : CloudResult<Nothing>
+}

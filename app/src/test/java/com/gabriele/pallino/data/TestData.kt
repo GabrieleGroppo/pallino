@@ -16,7 +16,8 @@ import kotlinx.coroutines.Dispatchers
  */
 class TestData(context: Context = ApplicationProvider.getApplicationContext()) {
     val database: PallinoDatabase = PallinoDatabase.inMemory(context)
-    val container = AppContainer(RoomStore(database, io = Dispatchers.Unconfined).also { it.prepare() })
+    val account = FakeAccountRepository()
+    val container = AppContainer(RoomStore(database, io = Dispatchers.Unconfined).also { it.prepare() }, account)
     val store: DataEditor get() = editor(RoomPersistence(database))
 }
 

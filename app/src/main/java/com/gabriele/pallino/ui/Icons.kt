@@ -48,6 +48,10 @@ object AppIcons {
     val Back = stroke("M19 12H5M11 6l-6 6 6 6", 2.2f)
     val Close = stroke("M6 6l12 12M18 6L6 18", 2.4f)
     val Clock = stroke(circle(12f, 12f, 9f) + "M12 7v5l3 2")
+    /** Pallino Cloud. */
+    val Cloud = stroke("M7 18.5h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 9.6 4.5 4.5 0 0 0 7 18.5z")
+    /** Labs: what is still an experiment. */
+    val TestTube = stroke("M8.5 3h7M10 3v14.5a2 2 0 0 0 4 0V3M10 12h4")
     val Filter = stroke("M3 6h18M6 12h12M10 18h4")
     val CalSmall = stroke("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4", 2.2f)
     val FlagFilled = stroke("M5 21V4M5 4h11l-2 4 2 4H5", filled = true)

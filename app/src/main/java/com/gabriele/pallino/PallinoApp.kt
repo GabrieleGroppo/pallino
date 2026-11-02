@@ -3,6 +3,10 @@ package com.gabriele.pallino
 import android.app.Application
 import com.gabriele.pallino.data.legacy.LegacyImporter
 import com.gabriele.pallino.data.local.PallinoDatabase
+import com.gabriele.pallino.data.account.local.KeystoreSessionVault
+import com.gabriele.pallino.data.account.remote.CloudAccountRepository
+import com.gabriele.pallino.data.account.remote.CloudApi
+import com.gabriele.pallino.data.account.remote.UrlConnectionTransport
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
@@ -14,7 +18,10 @@ import kotlinx.coroutines.launch
 /** The app process: the database and the repositories every screen, receiver and alarm uses. */
 class PallinoApp : Application() {
     val database: PallinoDatabase by lazy { PallinoDatabase.open(this) }
-    val container: AppContainer by lazy { AppContainer(data).also(::watchReminders) }
+    val container: AppContainer by lazy {
+        val account = CloudAccountRepository(CloudApi(UrlConnectionTransport()), KeystoreSessionVault(this))
+        AppContainer(data, account).also(::watchReminders)
+    }
     private val data: RoomStore by lazy {
         // the first start on Room moves the old database in (or fails, leaving it as it was, rather than start empty)
         LegacyImporter(this, database).importIfNeeded()

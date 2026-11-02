@@ -55,11 +55,15 @@ android {
         debug {
             // unit test coverage (JaCoCo) only when asked, -Pcoverage: scripts/sonar.sh
             enableUnitTestCoverage = project.hasProperty("coverage")
+            // Pallino Cloud on this computer, as the emulator reaches it (pallino-cloud: docker compose up)
+            buildConfigField("String", "CLOUD_URL", "\"http://10.0.2.2:8080\"")
         }
         release {
             isMinifyEnabled = false
             // the same key for every release APK, so each one installs over the one before
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // no public Pallino Cloud yet: the address is written when signing in
+            buildConfigField("String", "CLOUD_URL", "\"\"")
         }
     }
     compileOptions {
@@ -68,6 +72,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true

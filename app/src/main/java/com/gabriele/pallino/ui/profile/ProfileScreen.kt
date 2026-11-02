@@ -90,6 +90,7 @@ import com.gabriele.pallino.voice.phoneLocales
 import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.Place
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.account.CloudAccount
 import com.gabriele.pallino.data.settings.AppSettings
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModelProvider
@@ -104,22 +105,23 @@ import java.time.LocalDate
 
 /** The profile: name, a few numbers, the spaces, the settings and the data on this phone. */
 @Composable
-fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}) =
+fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}, onOpenAccount: () -> Unit = {}) =
     // its dialogs (a backup waiting to be confirmed) go when Profile is left
     EntryScope("profile") {
         val viewModel: ProfileViewModel = viewModel(factory = factory)
         val state by viewModel.uiState.collectAsStateWithLifecycle()
-        ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace)
+        ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace, onOpenAccount)
     }
 
 @Composable
-fun ProfileScreen(state: ProfileUiState, viewModel: ProfileViewModel, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}) {
+fun ProfileScreen(
+    state: ProfileUiState, viewModel: ProfileViewModel, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {},
+    onOpenAccount: () -> Unit = {},
+) {
     if (state.isLoading) return
     val focus = LocalFocusManager.current
     val settings = state.settings
     fun change(f: (AppSettings) -> AppSettings) = viewModel.onAction(ProfileAction.Settings(f))
-    var first by remember(state.restored) { mutableStateOf(settings.firstName) }
-    var last by remember(state.restored) { mutableStateOf(settings.lastName) }
     var confirmErase by remember { mutableStateOf(false) }
     var showTrash by remember { mutableStateOf(false) }
     var showAutoBackups by remember { mutableStateOf(false) }
@@ -127,6 +129,7 @@ fun ProfileScreen(state: ProfileUiState, viewModel: ProfileViewModel, toaster: T
     var showSpaceSchedules by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
+    var signingIn by remember { mutableStateOf(false) }
     val exporter = rememberExporter(toaster)
     val open = state.openTasks
     val done = state.doneTasks
@@ -185,16 +188,15 @@ fun ProfileScreen(state: ProfileUiState, viewModel: ProfileViewModel, toaster: T
                         DropdownMenuItem(text = { Text("Remove photo") }, onClick = { photoMenu = false; ProfilePhoto.remove(context) })
                     }
                 }
-                Column(Modifier.weight(1f)) {
-                    NameField(first, "First name", h, 28.sp, ImeAction.Next, { focus.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }) {
-                        first = it
-                        if (it.isNotBlank()) change { s -> s.copy(firstName = it.trim()) }
-                    }
-                    NameField(last, "Last name", h, 22.sp, ImeAction.Done, { focus.clearFocus() }) {
-                        last = it
-                        change { s -> s.copy(lastName = it.trim()) }
-                    }
-                    Text("Tap your name to edit it, the circle for a photo", color = h.fg.copy(alpha = 0.7f), fontSize = 13.sp)
+                // the name is changed in the profile page, with Pallino Cloud
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClickLabel = "Open the profile", onClick = onOpenAccount),
+                ) {
+                    Text(settings.firstName, color = h.title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    if (settings.lastName.isNotBlank()) Text(settings.lastName, color = h.title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -364,6 +366,21 @@ fun ProfileScreen(state: ProfileUiState, viewModel: ProfileViewModel, toaster: T
             ) { change { s -> s.copy(keyboardBar = it) } }
 
             Spacer(Modifier.height(8.dp))
+            Section("Pallino Cloud")
+            val cloud = state.cloud
+            SettingSwitch(
+                "Pallino Cloud",
+                when (cloud) {
+                    CloudAccount.SignedOut -> "Sign in to keep your profile in your account"
+                    is CloudAccount.SignedIn -> "${cloud.profile.email} · profile in step"
+                    is CloudAccount.Expired -> "${cloud.email} · the session has ended"
+                },
+                cloud != CloudAccount.SignedOut,
+                icon = AppIcons.Cloud,
+            ) { on -> if (on) signingIn = true else viewModel.onAction(ProfileAction.CloudTurnedOff) }
+            if (cloud is CloudAccount.Expired) ActionRow(AppIcons.Cloud, "Sign in again", "To keep the profile in step") { signingIn = true }
+
+            Spacer(Modifier.height(8.dp))
             Section("Data")
             ActionRow(AppIcons.Export, "Export all notes", "A .zip with one file per note: Markdown for other apps, or Pallino to keep everything") {
                 exportNotes = true
@@ -395,25 +412,39 @@ fun ProfileScreen(state: ProfileUiState, viewModel: ProfileViewModel, toaster: T
                 "Orari di space (experimental)",
                 "Open a space by weekday and time. Task notifications always take precedence.",
                 settings.spaceOpening.enabled,
+                icon = AppIcons.TestTube,
             ) { change { s -> s.copy(spaceOpening = s.spaceOpening.copy(enabled = it)) } }
             ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
             SettingSwitch(
                 "Shared space navigation (experimental)",
                 "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All spaces is available in the overviews. Turn off to return to separate selections.",
                 settings.sharedNavigation,
+                icon = AppIcons.TestTube,
             ) { change { s -> s.copy(sharedNavigation = it) } }
             SettingSwitch(
                 "Space switcher at the bottom (experimental)",
                 "The space dots in a row above the navigation, instead of on the right side.",
                 settings.spacePillBottom,
+                icon = AppIcons.TestTube,
             ) { change { s -> s.copy(spacePillBottom = it) } }
 
             Text(
-                "Pallino $version · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",
+                "Pallino $version\nEverything is saved on this phone. With Pallino Cloud on, your profile is kept in your account too.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
             )
         }
+    }
+
+    if (signingIn) {
+        val cloud = state.cloud
+        CloudSignInDialog(
+            server = (cloud as? CloudAccount.Expired)?.server ?: state.defaultServer,
+            email = (cloud as? CloudAccount.Expired)?.email.orEmpty(),
+            firstName = state.settings.firstName, lastName = state.settings.lastName,
+            onSignIn = viewModel::signIn, onRegister = viewModel::register,
+            onDone = { signingIn = false },
+        )
     }
 
     if (showSpaceSchedules) SpaceSchedulesSheet(
@@ -716,7 +747,9 @@ private fun SummaryCard(title: String, sub: String, at: LocalTime?, default: Loc
 private fun timeLabel(t: LocalTime) = "%d:%02d".format(t.hour, t.minute)
 
 @Composable
-private fun SettingSwitch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun SettingSwitch(
+    title: String, sub: String, on: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onChange: (Boolean) -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -727,6 +760,7 @@ private fun SettingSwitch(title: String, sub: String, on: Boolean, onChange: (Bo
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        icon?.let { Icon(it, null, tint = Ink.Text, modifier = Modifier.size(20.dp)) }
         Column(Modifier.weight(1f)) {
             Text(title, color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text(sub, color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp)
@@ -737,28 +771,6 @@ private fun SettingSwitch(title: String, sub: String, on: Boolean, onChange: (Bo
             colors = SwitchDefaults.colors(checkedTrackColor = Ink.Accent, checkedThumbColor = Ink.OnAccent),
         )
     }
-}
-
-@Composable
-private fun NameField(value: String, hint: String, h: Header, size: androidx.compose.ui.unit.TextUnit, ime: ImeAction, onIme: () -> Unit, onChange: (String) -> Unit) {
-    BasicTextField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
-        textStyle = TextStyle(color = h.fg, fontSize = size, fontWeight = FontWeight.Bold),
-        cursorBrush = SolidColor(h.fg),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ime),
-        keyboardActions = KeyboardActions(onNext = { onIme() }, onDone = { onIme() }),
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = hint },
-        decorationBox = { inner ->
-            Box {
-                if (value.isEmpty()) Text(hint, color = h.fg.copy(alpha = 0.6f), fontSize = size, fontWeight = FontWeight.Bold)
-                inner()
-            }
-        },
-    )
 }
 
 @Composable

@@ -1,5 +1,10 @@
 package com.gabriele.pallino.data
 
+import com.gabriele.pallino.data.account.AccountRepository
+import com.gabriele.pallino.data.account.CloudAccount
+import com.gabriele.pallino.data.account.CloudError
+import com.gabriele.pallino.data.account.CloudProfile
+import com.gabriele.pallino.data.account.CloudResult
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.places.PlaceRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
@@ -183,4 +188,40 @@ class FakeTodayRepository(day: LocalDate = LocalDate.now()) : TodayRepository {
     val today = MutableStateFlow(day)
     override fun observeToday() = today
     override suspend fun refresh(day: LocalDate?) { today.value = day ?: LocalDate.now() }
+}
+
+/** A Pallino Cloud with one account at most, [onServer]; [failNext] makes the next call fail. */
+class FakeAccountRepository(var onServer: CloudProfile? = null, var password: String = "a passphrase long enough") : AccountRepository {
+    val account = MutableStateFlow<CloudAccount>(CloudAccount.SignedOut)
+    var failNext: CloudError? = null
+    private var server = ""
+    override fun observeAccount() = account
+    private fun failure(): CloudResult.Failed? = failNext?.let { failNext = null; CloudResult.Failed(it) }
+    override suspend fun signIn(server: String, email: String, password: String): CloudResult<CloudProfile> {
+        failure()?.let { return it }
+        val p = onServer?.takeIf { it.email == email.trim() && password == this.password } ?: return CloudResult.Failed(CloudError.WrongCredentials)
+        this.server = server
+        account.value = CloudAccount.SignedIn(server, p)
+        return CloudResult.Ok(p)
+    }
+    override suspend fun register(server: String, email: String, firstName: String, lastName: String, password: String): CloudResult<CloudProfile> {
+        failure()?.let { return it }
+        if (onServer?.email == email.trim()) return CloudResult.Failed(CloudError.EmailTaken)
+        onServer = CloudProfile(email.trim(), firstName.trim(), lastName.trim())
+        this.password = password
+        return signIn(server, email, password)
+    }
+    override suspend fun signOut() { account.value = CloudAccount.SignedOut }
+    private fun signedIn(): CloudResult.Failed? =
+        failure() ?: if (account.value is CloudAccount.SignedIn) null else CloudResult.Failed(CloudError.SessionEnded)
+    override suspend fun fetchProfile(): CloudResult<CloudProfile> {
+        signedIn()?.let { return it }
+        account.value = CloudAccount.SignedIn(server, onServer!!)
+        return CloudResult.Ok(onServer!!)
+    }
+    override suspend fun updateProfile(firstName: String, lastName: String): CloudResult<CloudProfile> {
+        signedIn()?.let { return it }
+        onServer = onServer!!.copy(firstName = firstName.trim(), lastName = lastName.trim())
+        return fetchProfile()
+    }
 }

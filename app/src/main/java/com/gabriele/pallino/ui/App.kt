@@ -10,6 +10,9 @@ import com.gabriele.pallino.ui.capture.CaptureState
 import com.gabriele.pallino.ui.capture.CaptureViewModel
 import com.gabriele.pallino.ui.focus.FocusRoute
 import com.gabriele.pallino.ui.focus.FocusViewModel
+import com.gabriele.pallino.BuildConfig
+import com.gabriele.pallino.ui.account.AccountRoute
+import com.gabriele.pallino.ui.account.AccountViewModel
 import com.gabriele.pallino.ui.profile.ProfileRoute
 import com.gabriele.pallino.ui.profile.ProfileViewModel
 import com.gabriele.pallino.ui.spaces.NEW_SPACE
@@ -90,7 +93,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import java.time.LocalDateTime
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Space }
+enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast, with an [action] such as Undo. */
 class Toaster {
@@ -286,7 +289,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Search -> screen = searchBack
             Screen.Task -> taskBackStep()
             Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
-            Screen.Space -> screen = Screen.Profile
+            Screen.Space, Screen.Account -> screen = Screen.Profile
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
             else -> screen = Screen.Capture
         }
@@ -349,13 +352,18 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     },
                 )
                 Screen.Profile -> ProfileRoute(
-                    factory = ProfileViewModel.factory(container),
+                    factory = ProfileViewModel.factory(container, BuildConfig.CLOUD_URL),
                     toaster = toaster,
                     onBack = { screen = Screen.Capture },
                     onOpenSpace = {
                         openSpace = it
                         screen = Screen.Space
                     },
+                    onOpenAccount = { screen = Screen.Account },
+                )
+                Screen.Account -> AccountRoute(
+                    factory = AccountViewModel.factory(container),
+                    onBack = { screen = Screen.Profile },
                 )
                 Screen.Space -> SpaceRoute(
                     factory = SpaceViewModel.factory(container, openSpace), spaceId = openSpace,

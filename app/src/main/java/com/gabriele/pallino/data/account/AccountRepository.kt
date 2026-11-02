@@ -1,0 +1,23 @@
+package com.gabriele.pallino.data.account
+
+import kotlinx.coroutines.flow.Flow
+
+/** The Pallino Cloud account on this phone: signing in and out, and the profile kept on the server. */
+interface AccountRepository {
+    fun observeAccount(): Flow<CloudAccount>
+
+    /** Signs in on [server] (its address, "https://…"); the session is kept on the phone until it ends. */
+    suspend fun signIn(server: String, email: String, password: String): CloudResult<CloudProfile>
+
+    /** Makes a new account on [server], then signs in with it. */
+    suspend fun register(server: String, email: String, firstName: String, lastName: String, password: String): CloudResult<CloudProfile>
+
+    /** Ends the session, on the server too when it can be reached, and forgets it on the phone. */
+    suspend fun signOut()
+
+    /** The profile as the server has it now. */
+    suspend fun fetchProfile(): CloudResult<CloudProfile>
+
+    /** Saves a new name on the server; both parts are needed there. */
+    suspend fun updateProfile(firstName: String, lastName: String): CloudResult<CloudProfile>
+}

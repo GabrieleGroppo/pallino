@@ -13,6 +13,9 @@ import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.Trashed
+import com.gabriele.pallino.data.account.AccountRepository
+import com.gabriele.pallino.data.account.CloudAccount
+import com.gabriele.pallino.data.account.CloudResult
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.places.PlaceRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
@@ -27,13 +30,16 @@ import com.gabriele.pallino.logic.notesZip
 import com.gabriele.pallino.logic.transfer.ImportPickedFile
 import com.gabriele.pallino.logic.transfer.PickedFile
 import com.gabriele.pallino.logic.transfer.addedMessage
+import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.ui.common.Messages
+import com.gabriele.pallino.ui.common.text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /** A backup picked, waiting to be confirmed: added to what is here, or (an automatic one, [restoring]) replacing it. */
@@ -53,8 +59,9 @@ data class ProfileUiState(
     val places: List<Place> = emptyList(),
     val trash: List<Trashed> = emptyList(),
     val pendingBackup: PendingBackup? = null,
-    /** Goes up each time a backup replaces everything, so the name fields take the restored name. */
-    val restored: Int = 0,
+    val cloud: CloudAccount = CloudAccount.SignedOut,
+    /** The server offered for signing in (the development one in debug builds). */
+    val defaultServer: String = "",
 )
 
 sealed interface ProfileAction {
@@ -72,6 +79,8 @@ sealed interface ProfileAction {
     data class TrashRestored(val id: Long) : ProfileAction
     data object TrashEmptied : ProfileAction
     data object EraseAll : ProfileAction
+    /** Pallino Cloud turned off: signed out here and on the server; the profile stays on the phone. */
+    data object CloudTurnedOff : ProfileAction
 }
 
 /** Profile: who the user is, the numbers, the spaces, the preferences and the data on this phone. */
@@ -86,9 +95,11 @@ class ProfileViewModel(
     private val transfer: TransferRepository,
     private val messages: Messages,
     private val appScope: CoroutineScope,
+    private val account: AccountRepository,
+    private val syncProfile: SyncProfile,
+    private val defaultServer: String,
 ) : ViewModel() {
     private val pending = MutableStateFlow<PendingBackup?>(null)
-    private val restored = MutableStateFlow(0)
     private var latest = Lists()
 
     private data class Lists(
@@ -98,7 +109,7 @@ class ProfileViewModel(
 
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces(), ::Lists)
 
-    val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), trash.observeTrash(), pending, restored) { l, s, t, p, r ->
+    val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), trash.observeTrash(), pending, account.observeAccount()) { l, s, t, p, cloud ->
         latest = l
         ProfileUiState(
             isLoading = false, settings = s, spaces = l.spaces,
@@ -106,15 +117,15 @@ class ProfileViewModel(
                 sp.id to SpaceCounts(l.tasks.count { it.space == sp.id && !it.done }, l.notes.count { it.space == sp.id }, l.projects.count { it.space == sp.id })
             },
             openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size, places = l.places,
-            trash = t, pendingBackup = p, restored = r,
+            trash = t, pendingBackup = p, cloud = cloud, defaultServer = defaultServer,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState(defaultServer = defaultServer))
 
     fun onAction(action: ProfileAction) {
         val s = uiState.value
         // what moves data in or out finishes even if Profile is left meanwhile
         val scope = when (action) {
-            is ProfileAction.FileImported, ProfileAction.BackupConfirmed, ProfileAction.EraseAll -> appScope
+            is ProfileAction.FileImported, ProfileAction.BackupConfirmed, ProfileAction.EraseAll, ProfileAction.CloudTurnedOff -> appScope
             else -> viewModelScope
         }
         scope.launch {
@@ -133,7 +144,6 @@ class ProfileViewModel(
                     pending.value = null
                     if (p.restoring) {
                         transfer.restoreBackup(p.contents)
-                        restored.value++
                         messages.show("Backup restored")
                     } else {
                         messages.show(addedMessage(transfer.importBackup(p.contents)))
@@ -143,6 +153,10 @@ class ProfileViewModel(
                 is ProfileAction.TrashRestored -> if (trash.restore(action.id)) messages.show("Put back")
                 ProfileAction.TrashEmptied -> trash.empty()
                 ProfileAction.EraseAll -> transfer.eraseAll()
+                ProfileAction.CloudTurnedOff -> {
+                    account.signOut()
+                    messages.show("Signed out of Pallino Cloud")
+                }
             }
         }
     }
@@ -157,6 +171,30 @@ class ProfileViewModel(
         }
     }
 
+    /** Signs in to Pallino Cloud; the profile on the phone takes the account's. Returns what went wrong, or null. */
+    suspend fun signIn(server: String, email: String, password: String): String? = appScope.async {
+        when (val r = account.signIn(server, email, password)) {
+            is CloudResult.Ok -> {
+                syncProfile.takeFromServer(r.value)
+                messages.show("Signed in to Pallino Cloud: your profile is in step")
+                null
+            }
+            is CloudResult.Failed -> r.error.text()
+        }
+    }.await()
+
+    /** Makes an account with the name given (which the profile takes) and signs in. Returns what went wrong, or null. */
+    suspend fun register(server: String, email: String, firstName: String, lastName: String, password: String): String? = appScope.async {
+        when (val r = account.register(server, email, firstName, lastName, password)) {
+            is CloudResult.Ok -> {
+                syncProfile.takeFromServer(r.value)
+                messages.show("Account made: your profile is in Pallino Cloud")
+                null
+            }
+            is CloudResult.Failed -> r.error.text()
+        }
+    }.await()
+
     /** A full backup, to save as a file. */
     suspend fun backup(): String = transfer.exportBackup()
 
@@ -165,11 +203,12 @@ class ProfileViewModel(
         latest.let { l -> notesZip(l.notes, l.tasks, format) { id -> l.projects.firstOrNull { it.id == id }?.name } }
 
     companion object {
-        fun factory(container: AppContainer) = viewModelFactory {
+        fun factory(container: AppContainer, defaultServer: String) = viewModelFactory {
             initializer {
                 ProfileViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
-                    container.settings, container.transfer, container.messages, container.appScope,
+                    container.settings, container.transfer, container.messages, container.appScope, container.account,
+                    container.syncProfile, defaultServer,
                 )
             }
         }

@@ -2,7 +2,11 @@ package com.gabriele.pallino.ui.profile
 
 import androidx.lifecycle.ViewModelStore
 import com.gabriele.pallino.data.*
+import com.gabriele.pallino.data.account.CloudAccount
+import com.gabriele.pallino.data.account.CloudError
+import com.gabriele.pallino.data.account.CloudProfile
 import com.gabriele.pallino.data.settings.AppSettings
+import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,13 +38,17 @@ class ProfileViewModelTest {
         val trash = FakeTrashRepository()
         val settings = FakeSettingsRepository().apply { settings.value = AppSettings(firstName = "Ada", currentSpace = PERSONAL) }
         val transfer = FakeTransferRepository()
+        val account = FakeAccountRepository(CloudProfile("ada@example.com", "Ada", "Lovelace"))
     }
 
     private lateinit var messages: Messages
 
     private fun TestScope.model(r: Repositories): ProfileViewModel {
         messages = Messages(backgroundScope)
-        val model = ProfileViewModel(r.tasks, r.notes, r.spaces, r.projects, r.places, r.trash, r.settings, r.transfer, messages, backgroundScope)
+        val model = ProfileViewModel(
+            r.tasks, r.notes, r.spaces, r.projects, r.places, r.trash, r.settings, r.transfer, messages, backgroundScope, r.account,
+            SyncProfile(r.account, r.settings), "http://10.0.2.2:8080",
+        )
         models.put("profile", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
@@ -116,7 +124,6 @@ class ProfileViewModelTest {
         runCurrent()
         assertEquals(1, r.transfer.restored.size)
         assertTrue(r.transfer.imported.isEmpty())
-        assertEquals(1, model.uiState.value.restored)
         assertEquals("Backup restored", messages.current.value?.text)
     }
 
@@ -127,5 +134,34 @@ class ProfileViewModelTest {
         runCurrent()
         assertEquals(listOf(7L), r.trash.restored)
         assertEquals("Put back", messages.current.value?.text)
+    }
+
+    @Test fun pallinoCloudSignsInTakesTheAccountsNameAndSignsOut() = runTest {
+        val r = Repositories()
+        val model = model(r)
+        assertEquals("http://10.0.2.2:8080", model.uiState.value.defaultServer)
+        assertEquals("Wrong email or password", model.signIn("http://10.0.2.2:8080", "ada@example.com", "wrong"))
+        r.account.failNext = CloudError.Unreachable
+        assertEquals("The server can't be reached", model.signIn("http://10.0.2.2:8080", "ada@example.com", r.account.password))
+        assertNull(model.signIn("http://10.0.2.2:8080", "ada@example.com", r.account.password))
+        runCurrent()
+        assertTrue(model.uiState.value.cloud is CloudAccount.SignedIn)
+        // the profile on the phone takes the account's
+        assertEquals("Lovelace", r.settings.settings.value.lastName)
+        assertEquals("Signed in to Pallino Cloud: your profile is in step", messages.current.value?.text)
+        model.onAction(ProfileAction.CloudTurnedOff)
+        runCurrent()
+        assertEquals(CloudAccount.SignedOut, model.uiState.value.cloud)
+        assertEquals("Lovelace", r.settings.settings.value.lastName) // the profile stays on the phone
+        assertEquals("Signed out of Pallino Cloud", messages.current.value?.text)
+    }
+
+    @Test fun makingAnAccountUsesTheNameGiven() = runTest {
+        val r = Repositories().apply { account.onServer = null }
+        val model = model(r)
+        assertNull(model.register("http://10.0.2.2:8080", "grace@example.com", "Grace", "Hopper", "a passphrase long enough"))
+        runCurrent()
+        assertEquals(listOf("Grace", "Hopper"), r.settings.settings.value.let { listOf(it.firstName, it.lastName) })
+        assertEquals("grace@example.com", (model.uiState.value.cloud as CloudAccount.SignedIn).profile.email)
     }
 }
