@@ -319,9 +319,11 @@ principali (invio su Add, Done, Edit, scelte attive). Le schede delle note diven
 schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`), così le due modalità
 stanno in un posto solo.
 
-**Logo e colore dell'app**: il pallino bianco su beige (marrone chiaro, `#CBAE8B`), come l'icona. Il logo sta
-in alto a sinistra su Add: toccandolo si apre una scheda con versione e conteggi di task, note, template, spazi e progetti; il beige è anche il colore del benvenuto e della schermata d'avvio. I colori sono
-in `Brand` (codice) e `@color/brand` (icona).
+**Logo e colore dell'app**: due pallini bianchi semitrasparenti e una pillola bianca su beige (marrone chiaro,
+`#CBAE8B`), come l'icona. In alto a sinistra su Add il logo è affiancato dalla scritta **pallino** in DM Sans,
+con il punto ingrandito sulla “i”: toccandoli si apre una scheda con versione e conteggi di task, note, template,
+spazi e progetti. La scritta segue il contrasto dell'intestazione, anche con tema scuro e Low colour. Il beige
+è anche il colore del benvenuto e della schermata d'avvio. I colori sono in `Brand` (codice) e `@color/brand` (icona).
 
 **Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:
 Off, On time, 10 o 30 min prima); gli altri promemoria si scrivono con `;` o si mettono dall'editor. La notifica
