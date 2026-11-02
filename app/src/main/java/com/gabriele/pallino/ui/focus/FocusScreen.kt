@@ -207,8 +207,6 @@ private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onRe
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 24.dp),
             )
-            // room for the space pill at the bottom (Labs)
-            if (state.sharedNavigation && state.spacePillBottom) Spacer(Modifier.height(64.dp))
         }
 
         BottomNav(
@@ -220,10 +218,7 @@ private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onRe
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (state.sharedNavigation) SpaceNavigationRail(
-        state.spaces, scope, { onAction(FocusAction.ScopePicked(it)) }, if (state.spacePillBottom) Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp) else Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
-        horizontal = state.spacePillBottom,
-    )
+    if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, { onAction(FocusAction.ScopePicked(it)) }, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
     }
 }
 

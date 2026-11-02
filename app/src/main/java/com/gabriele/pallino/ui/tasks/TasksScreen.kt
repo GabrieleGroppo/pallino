@@ -235,8 +235,7 @@ fun TasksScreen(
                     .fillMaxWidth()
                     .background(Ink.Surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
-                // room for the space pill at the bottom (Labs), so the last task isn't under it
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (state.sharedNavigation && state.spacePillBottom) 80.dp else 16.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
             ) {
                 if (groups.isEmpty()) {
                     item {
@@ -290,10 +289,7 @@ fun TasksScreen(
             )
         }
 
-        if (state.sharedNavigation) SpaceNavigationRail(
-            state.spaces, scope, ::pickScope, if (state.spacePillBottom) Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp) else Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
-            horizontal = state.spacePillBottom,
-        )
+        if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
 
         // filter sheet
         AnimatedVisibility(sheet, enter = fadeIn(), exit = fadeOut()) {

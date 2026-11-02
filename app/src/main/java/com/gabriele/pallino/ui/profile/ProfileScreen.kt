@@ -421,12 +421,6 @@ fun ProfileScreen(
                 settings.sharedNavigation,
                 icon = AppIcons.TestTube,
             ) { change { s -> s.copy(sharedNavigation = it) } }
-            SettingSwitch(
-                "Space switcher at the bottom (experimental)",
-                "The space dots in a row above the navigation, instead of on the right side.",
-                settings.spacePillBottom,
-                icon = AppIcons.TestTube,
-            ) { change { s -> s.copy(spacePillBottom = it) } }
 
             Text(
                 "Pallino $version\nEverything is saved on this phone. With Pallino Cloud on, your profile is kept in your account too.",

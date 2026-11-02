@@ -36,8 +36,6 @@ data class TasksUiState(
     /** The space shown, or null for all. */
     val space: Space? = null,
     val sharedNavigation: Boolean = false,
-    /** Labs: the space switcher at the bottom, in a row. */
-    val spacePillBottom: Boolean = false,
     /** The projects of the space shown. */
     val projects: List<Project> = emptyList(),
     /** The filters as they apply here (a project or a person no longer here counts as any). */
@@ -92,7 +90,7 @@ class TasksViewModel(
         val spaceProjects = if (scope != null) b.projects.filter { it.space == scope } else emptyList()
         val filters = prefs.filters.keeping(spaceProjects.map { it.id.value }, space?.people.orEmpty().map { it.name })
         return TasksUiState(
-            isLoading = false, spaces = b.spaces, space = space, sharedNavigation = prefs.sharedNavigation, spacePillBottom = prefs.spacePillBottom, projects = spaceProjects,
+            isLoading = false, spaces = b.spaces, space = space, sharedNavigation = prefs.sharedNavigation, projects = spaceProjects,
             filters = filters, visible = b.tasks.filter { (scope == null || it.space == scope) && filters.matches(it, b.today) },
             tasks = b.tasks, projectNames = b.projects.associate { it.id to it.name }, noteTitles = noteTitles, today = b.today,
             swipeRight = prefs.swipeRight, swipeLeft = prefs.swipeLeft, initials = prefs.initials, navigation = prefs.navigation,

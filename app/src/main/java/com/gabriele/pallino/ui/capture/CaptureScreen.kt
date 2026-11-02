@@ -651,7 +651,7 @@ fun CaptureScreen(
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
-                    val endPad = if (prefs.sharedNavigation || prefs.spacePillBottom) 0.dp else 36.dp
+                    val endPad = if (prefs.sharedNavigation) 0.dp else 36.dp
                     when {
                         listening || state.transcribing -> ListeningView(locked, state.transcribing, state.heard, h)
                         !isNote && state.preview -> TaskPreview(
@@ -883,8 +883,7 @@ fun CaptureScreen(
                 }
             }
 
-            val selectorModifier = if (prefs.spacePillBottom) Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
-                else Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)
+            val selectorModifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)
             if (prefs.sharedNavigation) {
                 SpaceNavigationRail(
                     spaces = ui.spaces,
@@ -893,14 +892,12 @@ fun CaptureScreen(
                     modifier = selectorModifier,
                     // Add always needs a concrete destination for the task or note being written.
                     includeAllSpaces = false,
-                    horizontal = prefs.spacePillBottom,
                 )
             } else {
                 SpaceDots(
                     count = ui.spaces.size, current = ui.spaces.indexOfFirst { it.id == idx }, color = h.accent, names = ui.spaces.map { it.name },
                     onPick = { i -> onAction(CaptureAction.SpacePicked(ui.spaces[i].id)); haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
                     modifier = selectorModifier,
-                    horizontal = prefs.spacePillBottom,
                 )
             }
         }

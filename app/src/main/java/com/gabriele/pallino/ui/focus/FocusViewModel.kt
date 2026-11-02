@@ -38,8 +38,6 @@ data class FocusUiState(
     /** With the shared navigation, the space every overview shows (null: all). */
     val space: Space? = null,
     val sharedNavigation: Boolean = false,
-    /** Labs: the space switcher at the bottom, in a row. */
-    val spacePillBottom: Boolean = false,
     /** The open tasks you can do, most important first. */
     val ranked: List<Ranked> = emptyList(),
     /** Those due today or overdue, for the review. */
@@ -78,7 +76,7 @@ class FocusViewModel(
         val space = if (prefs.sharedNavigation) l.spaces.firstOrNull { it.id == prefs.space } else null
         val ranked = rankAll(l.tasks.filter { space == null || it.space == space.id }, l.context)
         FocusUiState(
-            isLoading = false, spaces = l.spaces, space = space, sharedNavigation = prefs.sharedNavigation, spacePillBottom = prefs.spacePillBottom, ranked = ranked,
+            isLoading = false, spaces = l.spaces, space = space, sharedNavigation = prefs.sharedNavigation, ranked = ranked,
             todayQueue = ranked.filter { r -> r.task.day?.let { !it.isAfter(l.today) } == true }, tasks = l.tasks,
             context = l.context, today = l.today,
             navigation = prefs.navigation,

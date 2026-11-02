@@ -22,8 +22,6 @@ data class NotesPreferences(
     val space: SpaceId? = null,
     val filters: NoteFilters = NoteFilters(),
     val sharedNavigation: Boolean = false,
-    /** Labs: the space switcher at the bottom, in a row. */
-    val spacePillBottom: Boolean = false,
     val currentSpace: SpaceId? = null,
     val navigation: NavigationPreferences = NavigationPreferences(),
 )
@@ -37,8 +35,6 @@ data class TasksPreferences(
     val space: SpaceId? = null,
     val filters: TaskFilters = TaskFilters(),
     val sharedNavigation: Boolean = false,
-    /** Labs: the space switcher at the bottom, in a row. */
-    val spacePillBottom: Boolean = false,
     val swipeRight: SwipeAction = SwipeAction.Complete,
     val swipeLeft: SwipeAction = SwipeAction.Snooze,
     val reminderLead: Int? = 0,
@@ -50,8 +46,6 @@ data class TasksPreferences(
 data class CapturePreferences(
     val currentSpace: SpaceId? = null,
     val sharedNavigation: Boolean = false,
-    /** Labs: the space switcher at the bottom, in a row. */
-    val spacePillBottom: Boolean = false,
     val keyboardBar: Boolean = true,
     val addTiles: Boolean = true,
     val speechLanguage: String = "",

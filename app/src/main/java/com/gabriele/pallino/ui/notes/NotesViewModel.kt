@@ -37,8 +37,6 @@ data class NotesUiState(
     val space: Space? = null,
     /** One space for every overview, chosen from the rail. */
     val sharedNavigation: Boolean = false,
-    /** Labs: the space switcher at the bottom, in a row. */
-    val spacePillBottom: Boolean = false,
     /** Where a new template goes: the space shown, else Add's. */
     val newTemplateSpace: SpaceId? = null,
     /** The projects of the space shown. */
@@ -112,7 +110,7 @@ class NotesViewModel(
         // in the archive a pin doesn't count: it is kept for when the note comes back
         val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }
         return NotesUiState(
-            isLoading = false, mode = mode, spaces = spaceList, space = space, sharedNavigation = prefs.sharedNavigation, spacePillBottom = prefs.spacePillBottom,
+            isLoading = false, mode = mode, spaces = spaceList, space = space, sharedNavigation = prefs.sharedNavigation,
             newTemplateSpace = scope ?: prefs.currentSpace, projects = spaceProjects, tags = tags, filters = filters,
             projectFilter = projectFilter, activeTag = activeTag, pinned = pinned,
             others = if (archive || templates) visible else visible.filter { !it.pinned },

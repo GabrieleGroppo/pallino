@@ -24,8 +24,6 @@ data class AppSettings(
     val keyboardBar: Boolean = true,
     val addTiles: Boolean = true,
     val sharedNavigation: Boolean = false,
-    /** Labs: the space switcher at the bottom, in a row. */
-    val spacePillBottom: Boolean = false,
     val autoBackup: Boolean = true,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),
     val navigation: NavigationPreferences = NavigationPreferences(),

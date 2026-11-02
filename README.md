@@ -349,8 +349,8 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema e Low colour), interruttori per i quick toggles, **Pallino Cloud**, **Labs** (con la provetta: orari degli spazi,
-navigazione condivisa tra le schede, e la pillola degli spazi orizzontale in basso), e in fondo la versione installata
+(tema e Low colour), interruttori per i quick toggles, **Pallino Cloud**, **Labs** (con la provetta: orari degli spazi e
+navigazione condivisa tra le schede), e in fondo la versione installata
 ("0.14-beta (build N)").
 
 **Pallino Cloud** (impostazioni, icona della nuvola): l'interruttore apre l'accesso, o la creazione di un account

@@ -225,15 +225,6 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     val legacyName: String? get() = persistence?.getSetting("profileName")
 
     private var lowColourState = false
-    private var spacePillBottomState = false
-
-    /** Labs: the space switcher as a horizontal pill at the bottom, instead of dots on the right. */
-    var spacePillBottom: Boolean
-        get() = spacePillBottomState
-        set(v) {
-            spacePillBottomState = v
-            persistence?.setSetting("spacePillBottom", v.toString())
-        }
 
     /** Neutral headers instead of space colours; the UI applies it. */
     var lowColour: Boolean
@@ -461,7 +452,6 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         showAddTilesState = get("taskTiles") != "false"
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         lowColourState = get("lowColour") == "true"
-        spacePillBottomState = get("spacePillBottom") == "true"
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
@@ -529,7 +519,6 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         put("taskTiles", showAddTilesState.toString())
         put("theme", themeState.name.lowercase())
         put("lowColour", lowColourState.toString())
-        put("spacePillBottom", spacePillBottomState.toString())
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")
         put("evening", eveningAtState?.toString() ?: "off")
