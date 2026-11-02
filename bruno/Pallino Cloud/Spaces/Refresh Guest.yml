@@ -1,0 +1,31 @@
+info:
+  name: Refresh Guest
+  type: http
+  seq: 14
+http:
+  method: POST
+  url: '{{base_url}}/v1/auth/refresh'
+  headers:
+  - name: Content-Type
+    value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "refresh_token": "{{guest_refresh}}"
+      }
+runtime:
+  scripts:
+  - type: after-response
+    code: |-
+      bru.setVar("guest_token", res.getBody().access_token);
+      bru.setVar("guest_refresh", res.getBody().refresh_token);
+  - type: tests
+    code: |
+      test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

@@ -11,7 +11,10 @@ import (
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	url := os.Getenv("DATABASE_URL")
+	url := os.Getenv("DIRECT_DATABASE_URL")
+	if url == "" {
+		url = os.Getenv("DATABASE_URL")
+	}
 	if url == "" {
 		logger.Error("DATABASE_URL is required")
 		os.Exit(1)

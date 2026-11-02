@@ -13,7 +13,15 @@
   distribuzione; aggiungere il deploy alla pipeline quando disponibili.
 - **Protezione accessi distribuita.** Prima di esporre più repliche configurare
   limiti all'edge e proxy fidati. Il limite attuale è per processo e IP remoto.
-- **App Android.** Collegare account e sessioni tramite i repository esistenti;
-  usare storage protetto per il token. Nessuna sincronizzazione in questo bootstrap.
-- **Altri domini.** Definire separatamente API e schema di note, task, spazi e
-  meeting; mantenere il comportamento offline esistente.
+- **App Android e link.** Integrare username, refresh serializzati per sessione,
+  account/server e membership autonome, link/QR con confronto e approvazione,
+  recupero membership e SSE con snapshot. Implementare la pagina di invito
+  `/invite` o un gestore dei link nel client. Mantenere le credenziali nel Keystore.
+- **Contenuti degli space.** Definire API e sincronizzazione offline di note,
+  task, progetti e meeting; mantenere il comportamento offline esistente.
+- **Backup delle credenziali.** Progettare backup cifrato lato client e recupero
+  compatibile con rotazione/revoca. Per ora recupero tramite owner.
+- **Scala e operatività.** Misurare contesa del lock transazionale comune prima
+  di introdurre lock per space/sessione, metriche dedicate o un broker.
+- **Gestione account.** Recupero account e trasferimento della proprietà degli
+  space. L'abbinamento di recupero è limitato alle membership autonome.

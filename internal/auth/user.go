@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,11 +15,13 @@ import (
 
 var (
 	ErrNotFound           = errors.New("not found")
+	ErrUsernameExists     = errors.New("username already registered")
 	ErrEmailExists        = errors.New("email already registered")
 	ErrInvalidCredentials = errors.New("invalid credentials")
 )
 
 type User struct {
+	Username  string    `json:"username"`
 	ID        string    `json:"id"`
 	Email     string    `json:"email"`
 	FirstName string    `json:"first_name"`
@@ -67,4 +70,14 @@ func NewToken() (string, []byte) {
 func TokenHash(token string) []byte {
 	digest := sha256.Sum256([]byte(token))
 	return digest[:]
+}
+
+var usernamePattern = regexp.MustCompile(`^[a-z0-9_]{3,40}$`)
+
+func NormalizeUsername(value string) (string, error) {
+	value = strings.ToLower(strings.TrimSpace(value))
+	if !usernamePattern.MatchString(value) {
+		return "", errors.New("username must contain 3–40 lowercase letters, digits or underscores")
+	}
+	return value, nil
 }

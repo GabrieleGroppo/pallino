@@ -1,0 +1,27 @@
+info:
+  name: Preview Invitation
+  type: http
+  seq: 6
+http:
+  method: POST
+  url: '{{base_url}}/v1/pairings/preview'
+  headers:
+  - name: Content-Type
+    value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "invitation_token": "{{invitation_token}}"
+      }
+runtime:
+  scripts:
+  - type: tests
+    code: |
+      test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

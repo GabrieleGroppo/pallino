@@ -1,0 +1,30 @@
+info:
+  name: Approve Recovery
+  type: http
+  seq: 18
+http:
+  method: POST
+  url: '{{base_url}}/v1/spaces/{{space_id}}/pairings/{{recovery_id}}/approve'
+  headers:
+  - name: Content-Type
+    value: application/json
+  - name: Authorization
+    value: Bearer {{owner_token}}
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Recovered guest"
+      }
+runtime:
+  scripts:
+  - type: tests
+    code: |-
+      test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+      test("Stessa membership", function () { expect(res.getBody().membership_id).to.equal(bru.getVar("membership_id")); });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

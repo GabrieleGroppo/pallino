@@ -4,11 +4,12 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -o /out/api ./cmd/api \
-    && CGO_ENABLED=0 go build -trimpath -o /out/migrate ./cmd/migrate
+    && CGO_ENABLED=0 go build -trimpath -o /out/migrate ./cmd/migrate \
+    && CGO_ENABLED=0 go build -trimpath -o /out/create-user ./cmd/create-user
 
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates && adduser -D -u 10001 pallino
-COPY --from=build /out/api /out/migrate /usr/local/bin/
+COPY --from=build /out/api /out/migrate /out/create-user /usr/local/bin/
 USER pallino
 EXPOSE 8080
 ENTRYPOINT ["api"]

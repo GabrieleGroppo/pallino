@@ -24,6 +24,16 @@ import (
 
 func testStore(t *testing.T) *postgres.Store {
 	t.Helper()
+	store := unmigratedStore(t)
+	for range 2 {
+		if err := postgres.Migrate(context.Background(), store.DB); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return store
+}
+func unmigratedStore(t *testing.T) *postgres.Store {
+	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("set TEST_DATABASE_URL to run PostgreSQL integration tests")
@@ -60,11 +70,6 @@ func testStore(t *testing.T) *postgres.Store {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { store.DB.Close() })
-	for range 2 {
-		if err := postgres.Migrate(ctx, store.DB); err != nil {
-			t.Fatal(err)
-		}
-	}
 	return store
 }
 
@@ -116,7 +121,7 @@ func TestAccountLifecycle(t *testing.T) {
 	if err != nil || !auth.VerifyPassword(account.PasswordHash, password) {
 		t.Fatal("password was not hashed correctly")
 	}
-	if _, err := store.DB.Exec(`INSERT INTO users(email,first_name,last_name,password_hash) VALUES ('ADA@example.com','A','B','invalid')`); err == nil {
+	if _, err := store.DB.Exec(`INSERT INTO users(email,first_name,last_name,password_hash,username) VALUES ('ADA@example.com','A','B','invalid','invalid_email')`); err == nil {
 		t.Fatal("database accepted noncanonical email")
 	}
 	unknown := call("POST", "/v1/auth/login", `{"email":"unknown@example.com","password":"wrong"}`, "", 401)
@@ -137,7 +142,7 @@ func TestAccountLifecycle(t *testing.T) {
 	}
 	first, second := login(password), login(password)
 	var count int
-	if err := store.DB.QueryRow(`SELECT count(*) FROM user_sessions WHERE token_hash=$1`, auth.TokenHash(first)).Scan(&count); err != nil || count != 1 {
+	if err := store.DB.QueryRow(`SELECT count(*) FROM auth_sessions WHERE access_hash=$1`, auth.TokenHash(first)).Scan(&count); err != nil || count != 1 {
 		t.Fatal("missing session digest")
 	}
 	call("GET", "/v1/users/me", "", first, 200)
@@ -161,14 +166,14 @@ func TestAccountLifecycle(t *testing.T) {
 	call("POST", "/v1/auth/logout", "", third, 204)
 	call("GET", "/v1/users/me", "", third, 401)
 	fourth := login(newPassword)
-	if _, err := store.DB.Exec(`UPDATE user_sessions SET expires_at=now()-interval '1 second' WHERE token_hash=$1`, auth.TokenHash(fourth)); err != nil {
+	if _, err := store.DB.Exec(`UPDATE auth_sessions SET expires_at=now()-interval '1 second',refresh_expires_at=now()-interval '1 second' WHERE access_hash=$1`, auth.TokenHash(fourth)); err != nil {
 		t.Fatal(err)
 	}
 	call("GET", "/v1/users/me", "", fourth, 401)
 	if err := store.PruneSessions(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.DB.QueryRow(`SELECT count(*) FROM user_sessions`).Scan(&count); err != nil || count != 0 {
+	if err := store.DB.QueryRow(`SELECT count(*) FROM auth_sessions`).Scan(&count); err != nil || count != 0 {
 		t.Fatal("session cleanup failed")
 	}
 	rows, err := store.DB.Query(`SELECT tablename FROM pg_tables WHERE schemaname=current_schema() ORDER BY tablename`)
@@ -187,7 +192,7 @@ func TestAccountLifecycle(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(tables, ",") != "schema_migrations,user_sessions,users" {
+	if strings.Join(tables, ",") != "auth_sessions,pairings,refresh_tokens,schema_migrations,space_invitations,space_memberships,spaces,user_sessions,users" {
 		t.Fatalf("unexpected tables: %v", tables)
 	}
 	if _, err := store.DB.Exec(`UPDATE schema_migrations SET checksum='changed'`); err != nil {

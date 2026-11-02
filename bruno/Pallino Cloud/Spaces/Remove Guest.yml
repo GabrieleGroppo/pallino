@@ -1,0 +1,21 @@
+info:
+  name: Remove Guest
+  type: http
+  seq: 22
+http:
+  method: DELETE
+  url: '{{base_url}}/v1/spaces/{{space_id}}/members/{{membership_id}}'
+  headers:
+  - name: Authorization
+    value: Bearer {{owner_token}}
+runtime:
+  scripts:
+  - type: tests
+    code: |
+      test("HTTP 204", function () { expect(res.getStatus()).to.equal(204); });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

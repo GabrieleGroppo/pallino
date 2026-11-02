@@ -14,44 +14,72 @@ import (
 	"time"
 
 	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
 )
 
 type Store interface {
+	CreateUserWithUsername(context.Context, string, string, string, string, string) (auth.User, error)
+	UpdateProfileUsername(context.Context, string, string, string, string) (auth.User, error)
+	IssueSession(context.Context, string, string) (cloud.Tokens, error)
+	Refresh(context.Context, []byte) (cloud.Tokens, error)
+	Principal(context.Context, []byte) (cloud.Principal, error)
+	Execute(context.Context, []byte, cloud.Command) (any, error)
+	Changes() <-chan struct{}
+
 	Ready(context.Context) error
-	CreateUser(context.Context, string, string, string, string) (auth.User, error)
 	AccountByEmail(context.Context, string) (auth.Account, error)
-	CreateSession(context.Context, string, string, []byte, time.Time) error
 	Authenticate(context.Context, []byte) (auth.Account, error)
 	DeleteSession(context.Context, []byte) error
-	UpdateProfile(context.Context, string, string, string) (auth.User, error)
 	ChangePassword(context.Context, string, string, string) error
 }
 
 type API struct {
-	store     Store
-	logger    *slog.Logger
-	dummyHash string
-	hashSlots chan struct{}
-	limiter   *ipLimiter
+	options       Options
+	publicLimiter *ipLimiter
+	streamSlots   chan struct{}
+	store         Store
+	logger        *slog.Logger
+	dummyHash     string
+	hashSlots     chan struct{}
+	limiter       *ipLimiter
 }
 
 func New(store Store, logger *slog.Logger) http.Handler {
+	return NewWithOptions(store, logger, Options{PublicURL: "http://localhost:8080"})
+}
+func NewWithOptions(store Store, logger *slog.Logger, options Options) http.Handler {
 	secret, _ := auth.NewToken()
-	a := &API{store: store, logger: logger, dummyHash: auth.HashPassword(secret), hashSlots: make(chan struct{}, 4), limiter: newIPLimiter()}
+	a := &API{options: options, publicLimiter: newIPLimiter(), streamSlots: make(chan struct{}, 128), store: store, logger: logger, dummyHash: auth.HashPassword(secret), hashSlots: make(chan struct{}, 4), limiter: newIPLimiter()}
 	mux := http.NewServeMux()
+	a.collaborationRoutes(mux)
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	mux.HandleFunc("GET /health/ready", a.ready)
 	mux.Handle("POST /v1/auth/register", a.expensive(http.HandlerFunc(a.register)))
 	mux.Handle("POST /v1/auth/login", a.expensive(http.HandlerFunc(a.login)))
-	mux.Handle("POST /v1/auth/logout", a.authenticated(a.logout))
+	mux.HandleFunc("POST /v1/auth/logout", func(w http.ResponseWriter, r *http.Request) {
+		token := bearerToken(r)
+		if token == "" {
+			unauthorized(w)
+			return
+		}
+		if _, err := a.store.Principal(r.Context(), auth.TokenHash(token)); err != nil {
+			cloudError(w, err)
+			return
+		}
+		a.logout(w, r, auth.Account{})
+	})
 	mux.Handle("GET /v1/users/me", a.authenticated(a.me))
 	mux.Handle("PATCH /v1/users/me", a.authenticated(a.updateProfile))
 	mux.Handle("POST /v1/users/me/password", a.expensive(a.authenticated(a.changePassword)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if r.URL.Path == "/v1/events" {
+			mux.ServeHTTP(w, r)
+			return
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
 		mux.ServeHTTP(w, r.WithContext(ctx))
@@ -69,7 +97,12 @@ func (a *API) ready(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) register(w http.ResponseWriter, r *http.Request) {
+	if a.options.RegistrationDisabled {
+		cloudError(w, cloud.ErrForbidden)
+		return
+	}
 	var input struct {
+		Username  string `json:"username"`
 		Email     string `json:"email"`
 		FirstName string `json:"first_name"`
 		LastName  string `json:"last_name"`
@@ -87,7 +120,18 @@ func (a *API) register(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "invalid_input", err.Error())
 		return
 	}
-	user, err := a.store.CreateUser(r.Context(), email, first, last, auth.HashPassword(input.Password))
+	if input.Username != "" {
+		input.Username, err = auth.NormalizeUsername(input.Username)
+		if err != nil {
+			writeError(w, 400, "invalid_input", err.Error())
+			return
+		}
+	}
+	user, err := a.store.CreateUserWithUsername(r.Context(), email, first, last, auth.HashPassword(input.Password), input.Username)
+	if errors.Is(err, auth.ErrUsernameExists) {
+		writeError(w, 409, "username_exists", "username already registered")
+		return
+	}
 	if errors.Is(err, auth.ErrEmailExists) {
 		writeError(w, 409, "email_exists", "email already registered")
 		return
@@ -101,11 +145,19 @@ func (a *API) register(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) login(w http.ResponseWriter, r *http.Request) {
 	var input struct {
+		Username string `json:"username"`
 		Email    string `json:"email"`
 		Password string `json:"password"`
 	}
 	if !decodeJSON(w, r, &input) {
 		return
+	}
+	if input.Username != "" {
+		if input.Email != "" {
+			cloudError(w, cloud.ErrInvalid)
+			return
+		}
+		input.Email = input.Username
 	}
 	if len(input.Email) > 254 || len(input.Password) > 1024 {
 		invalidCredentials(w)
@@ -125,9 +177,7 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		invalidCredentials(w)
 		return
 	}
-	token, digest := auth.NewToken()
-	expires := time.Now().UTC().Add(24 * time.Hour)
-	err = a.store.CreateSession(r.Context(), account.ID, account.PasswordHash, digest, expires)
+	t, err := a.store.IssueSession(r.Context(), account.ID, account.PasswordHash)
 	if errors.Is(err, auth.ErrInvalidCredentials) {
 		invalidCredentials(w)
 		return
@@ -136,12 +186,10 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, "create_session")
 		return
 	}
-	writeJSON(w, http.StatusOK, struct {
-		Token   string    `json:"access_token"`
-		Type    string    `json:"token_type"`
-		Expires time.Time `json:"expires_at"`
-		User    auth.User `json:"user"`
-	}{token, "Bearer", expires, account.User})
+	writeJSON(w, 200, struct {
+		cloud.Tokens
+		User auth.User `json:"user"`
+	}{t, account.User})
 }
 
 type accountHandler func(http.ResponseWriter, *http.Request, auth.Account)
@@ -156,6 +204,10 @@ func (a *API) authenticated(next accountHandler) http.Handler {
 		account, err := a.store.Authenticate(r.Context(), auth.TokenHash(token))
 		if errors.Is(err, auth.ErrNotFound) {
 			unauthorized(w)
+			return
+		}
+		if errors.Is(err, cloud.ErrForbidden) {
+			cloudError(w, err)
 			return
 		}
 		if err != nil {
@@ -195,23 +247,42 @@ func (a *API) me(w http.ResponseWriter, r *http.Request, account auth.Account) {
 
 func (a *API) updateProfile(w http.ResponseWriter, r *http.Request, account auth.Account) {
 	var input struct {
-		FirstName string `json:"first_name"`
-		LastName  string `json:"last_name"`
+		Username  *string `json:"username"`
+		FirstName *string `json:"first_name"`
+		LastName  *string `json:"last_name"`
 	}
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	_, first, last, err := auth.NormalizeProfile(account.Email, input.FirstName, input.LastName)
+	first, last, username := account.FirstName, account.LastName, ""
+	if input.FirstName != nil {
+		first = *input.FirstName
+	}
+	if input.LastName != nil {
+		last = *input.LastName
+	}
+	_, first, last, err := auth.NormalizeProfile(account.Email, first, last)
 	if err != nil {
 		writeError(w, 400, "invalid_input", err.Error())
 		return
 	}
-	user, err := a.store.UpdateProfile(r.Context(), account.ID, first, last)
+	if input.Username != nil {
+		username, err = auth.NormalizeUsername(*input.Username)
+		if err != nil {
+			cloudError(w, cloud.ErrInvalid)
+			return
+		}
+	}
+	user, err := a.store.UpdateProfileUsername(r.Context(), account.ID, first, last, username)
+	if errors.Is(err, auth.ErrUsernameExists) {
+		writeError(w, 409, "username_exists", "username already registered")
+		return
+	}
 	if err != nil {
 		a.internalError(w, "update_profile")
 		return
 	}
-	writeJSON(w, http.StatusOK, user)
+	writeJSON(w, 200, user)
 }
 
 func (a *API) changePassword(w http.ResponseWriter, r *http.Request, account auth.Account) {
@@ -287,7 +358,7 @@ func unauthorized(w http.ResponseWriter) {
 }
 
 func invalidCredentials(w http.ResponseWriter) {
-	writeError(w, 401, "invalid_credentials", "invalid email or password")
+	writeError(w, 401, "invalid_credentials", "invalid username, email or password")
 }
 
 func (a *API) internalError(w http.ResponseWriter, operation string) {

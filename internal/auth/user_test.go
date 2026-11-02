@@ -39,3 +39,14 @@ func TestTokens(t *testing.T) {
 		t.Fatal("invalid token generation")
 	}
 }
+
+func TestUsernames(t *testing.T) {
+	for _, v := range []string{"ab", "a@b.com", "user-name", "name space", "àbc", "a.b", strings.Repeat("x", 41)} {
+		if _, err := NormalizeUsername(v); err == nil {
+			t.Fatalf("accepted %q", v)
+		}
+	}
+	if got, err := NormalizeUsername(" User_123 "); err != nil || got != "user_123" {
+		t.Fatalf("username: %q %v", got, err)
+	}
+}

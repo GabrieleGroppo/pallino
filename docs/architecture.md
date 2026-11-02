@@ -1,56 +1,82 @@
-# Ambito del bootstrap
+# Architettura del backend
 
-L'app Android `pallino` attualmente conserva nome e cognome nelle impostazioni
-Room e non dispone di account remoti. Questo servizio introduce gli account;
-non modifica il database locale e non introduce sincronizzazione.
+Il servizio mantiene HTTP con `net/http`, SQL esplicito con `database/sql` e
+`pgx`, password Argon2id. Nessun ORM, framework HTTP o message broker.
+Le dipendenze dirette rimangono pgx/v5 e golang.org/x/crypto.
 
-Il dominio iniziale è solo autenticazione e profilo utente:
+## Account, membership e sessioni
 
-- `users`: UUID, email univoca normalizzata, nome, cognome, hash password e date.
-- `user_sessions`: digest di token casuali, utente, creazione e scadenza.
-- `schema_migrations`: versione e checksum delle migrazioni applicate.
+`users` conserva account con username univoco canonico, email normalizzata,
+nome, cognome e hash password. Una membership (`space_memberships`) appartiene
+a uno space e contiene nome e ruolo. Può riferire un account oppure essere
+autonoma. Una membership autonoma non crea un utente con email/password fittizie.
 
-Nessuna tabella per note, task, spazi, progetti, meeting o preferenze.
+`spaces` contiene metadati e versione; l'owner è un account ordinario. Le persone
+nominali dell'app non diventano account. Ordinamento e preferenze restano locali.
 
-Le password non vengono normalizzate, registrate nei log o restituite dalle API.
-I token di sessione vengono conservati solo come digest SHA-256: hanno 256 bit di
-entropia e non sono password. L'hash delle password richiede invece una funzione
-specifica lenta: Argon2id, salt casuale di 16 byte, hash di 32 byte, memoria di
-64 MiB, tre iterazioni e parallelismo uno. Il formato PHC salva algoritmo,
-parametri, salt e hash per permettere evoluzioni future. Il confronto è costante
-nel tempo. Per utenti inesistenti viene comunque verificato un hash fittizio.
+`auth_sessions` ha esattamente un soggetto: `user_id` oppure `membership_id`.
+Ogni sessione ha un access token da 15 minuti e refresh da 90 giorni rinnovabili.
+`refresh_tokens` conserva i digest dei token correnti e consumati fino alla
+scadenza definitiva della sessione, permettendo di rilevare il riutilizzo.
+Rotazione e revoca operano sulla sessione intera, senza influire sulle altre.
+`user_sessions` resta per compatibilità con i vecchi token fino a scadenza.
 
-HTTP, configurazione, log, generazione token e test usano la libreria standard Go.
-Il codice SQL rimane esplicito; niente ORM o framework HTTP. Le sole dipendenze
-dirette sono `github.com/jackc/pgx/v5` e `golang.org/x/crypto`. Si usa l'adattatore
-pgx per `database/sql`, con pool limitato. I package indiretti in `go.mod` sono
-dipendenze transitive di questi due moduli.
+Le password usano Argon2id con salt distinto; parametri e limiti restano quelli
+del bootstrap (64 MiB, tre iterazioni, parallelismo uno). Token e segreti degli
+inviti/richieste hanno 256 bit di entropia; si conservano solo digest SHA-256.
+Username e nomi dei membri sono etichette, non prove d'identità.
 
-`cmd/api` e `cmd/migrate` sono i due eseguibili. `internal/auth` contiene modelli
-e primitive di autenticazione, `internal/httpapi` gli handler e l'interfaccia
-minima di persistenza, `internal/postgres` l'implementazione SQL, `internal/config`
-la configurazione da ambiente. `migrations` contiene i file SQL incorporati.
+## Abbinamento
 
-Le migrazioni sono incorporate nel binario dedicato, applicate in transazione
-con lock PostgreSQL e checksum. Il processo API non modifica lo schema.
+`space_invitations` contiene il digest del link, scadenza e, per recupero,
+la membership autonoma da ricollegare. `pairings` contiene richieste protette
+da un segreto distinto, codice di confronto e stato.
 
-Il server email, la verifica dell'indirizzo e il recupero password verranno
-implementati successivamente. La registrazione iniziale non dimostra la proprietà
-dell'indirizzo email. Nessun endpoint deve dichiarare spedita un'email inesistente.
+Il codice breve serve al confronto umano. Il link apre una richiesta, non
+concede direttamente accesso. L'approvazione dell'owner consuma il link in una
+transazione. Una richiesta autenticata collega l'account esistente senza emettere
+sue credenziali; una richiesta anonima crea una membership autonoma e permette
+un ritiro monouso della sessione. Il recupero può sostituire solo le credenziali
+di una membership autonoma, mai quelle di un account.
 
-La registrazione richiede una password. Le passkey sono rinviate al backlog e
-non introducono dipendenze, endpoint o tabelle in questa versione.
+La rimozione di una membership revoca per cascata le sessioni autonome;
+per un account rimuove solo l'appartenenza. I server non conservano credenziali
+di server esterni. Il futuro client deve mantenere sessioni per account/server
+e per membership autonoma, evitando qualunque inoltro di token fra origini.
+Il modello non garantisce anonimato rispetto a correlazioni tramite metadati.
 
-Il cambio password verifica la password attuale e revoca tutte le sessioni nella
-stessa transazione dell'aggiornamento dell'hash. La creazione delle sessioni
-blocca la riga utente e ricontrolla l'hash, così un login concorrente con la
-vecchia password non può rilasciare sessioni dopo la revoca.
+## Transazioni, eventi e struttura
 
-I limiti iniziali sono 20 richieste di autenticazione al minuto per IP e quattro
-operazioni password contemporanee per processo. La mappa IP è limitata a 10.000
-voci con scadenza. Gli header forwarded non vengono considerati affidabili;
-dietro reverse proxy il limite si applica all'IP del proxy. Prima di distribuire
-più repliche servono limiti all'edge o una strategia condivisa.
+Le operazioni di collaborazione e le revoche/rotazioni acquisiscono un advisory
+lock transazionale comune. Questo serializza decisioni, claim, recuperi e accessi
+agli space per prevenire corse con le revoche. È una scelta iniziale adatta a
+installazioni piccole, con un limite di throughput esplicito; prima di scalare
+valutare lock per sessione/space mantenendo l'ordine di acquisizione.
+Non eseguire hashing costoso o chiamate esterne dentro il lock.
 
-La pipeline `dev` verifica codice e database e costruisce l'immagine. Una
-destinazione di deploy e le credenziali verranno configurate quando disponibili.
+`internal/cloud` definisce modelli e comandi indipendenti da HTTP. Gli handler
+costruiscono comandi tipizzati e validano il protocollo; `internal/postgres`
+verifica autorizzazioni nello stesso confine transazionale dell'operazione.
+`internal/auth` mantiene primitive password/token e account.
+
+Ogni modifica alla collaborazione esegue `pg_notify` nella transazione.
+Il listener usa una connessione pgx diretta e riconnette con backoff; gli avvisi
+risvegliano i gestori SSE. Il gestore rilegge lo snapshot autorizzato e confronta
+il suo digest: nessun evento dati per modifiche a space estranei. Un controllo
+periodico copre avvisi persi e revoche di sessione. Gli eventi non sono uno storico
+né un protocollo incrementale: il client rilegge sempre lo snapshot all'avvio e
+alla riconnessione. Non serve un broker per questo livello di carico.
+
+`cmd/api`, `cmd/migrate` e `cmd/create-user` sono eseguibili separati.
+Le migrazioni SQL sono incorporate, applicate in ordine in transazione con lock
+e checksum. L'API non modifica lo schema. I test DB usano schemi temporanei
+isolati, compresa la verifica di aggiornamento dallo schema precedente.
+
+## Limiti del rilascio
+
+Vedere [contratto API](API.md) per campi, scadenze, codici errore e limiti.
+Nessuna sincronizzazione dei contenuti, federazione, backup delle credenziali,
+notifica push, UI web di invito o modifica Android in questo rilascio.
+La verifica email e il reset password restano futuri; gli abbinamenti non ne
+richiedono l'implementazione. Prima di più repliche esposte configurare limiti
+condivisi all'edge: quelli applicativi sono per processo e IP remoto.

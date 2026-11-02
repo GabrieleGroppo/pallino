@@ -1,0 +1,36 @@
+info:
+  name: Request Recovery
+  type: http
+  seq: 16
+http:
+  method: POST
+  url: '{{base_url}}/v1/pairings'
+  headers:
+  - name: Content-Type
+    value: application/json
+  body:
+    type: json
+    data: |-
+      {
+        "invitation_token": "{{recovery_token}}",
+        "request_secret": "{{recovery_secret}}"
+      }
+runtime:
+  scripts:
+  - type: before-request
+    code: |-
+      const crypto = require("crypto");
+      bru.setVar("recovery_secret", crypto.randomBytes(32).toString("base64url"));
+  - type: after-response
+    code: |-
+      bru.setVar("recovery_id", res.getBody().id);
+      bru.setVar("recovery_code", res.getBody().code);
+  - type: tests
+    code: |
+      test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

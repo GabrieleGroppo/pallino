@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -37,8 +38,11 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 	defer store.DB.Close()
-	server := &http.Server{Addr: cfg.Address, Handler: httpapi.New(store, logger), ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
+	listenerDone := make(chan struct{})
+	go func() { defer close(listenerDone); store.Listen(ctx, cfg.DirectDatabaseURL, logger) }()
+	defer func() { stop(); <-listenerDone }()
+	server := &http.Server{Addr: cfg.Address, Handler: httpapi.NewWithOptions(store, logger, httpapi.Options{PublicURL: cfg.PublicURL, RegistrationDisabled: cfg.RegistrationDisabled}), ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024, BaseContext: func(net.Listener) context.Context { return ctx }}
 	result := make(chan error, 1)
 	go func() { result <- server.ListenAndServe() }()
 	logger.Info("API listening", "address", cfg.Address)

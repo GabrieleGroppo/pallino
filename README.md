@@ -1,6 +1,7 @@
 # Pallino Cloud
 
-Bootstrap del backend Go di Pallino: account con email, nome, cognome e password.
+Backend Go di Pallino: account con username/email e password, sessioni rinnovabili,
+space condivisi e abbinamento tramite link o QR approvato dal proprietario.
 PostgreSQL, HTTP con `net/http`, SQL esplicito e due sole dipendenze dirette:
 `pgx/v5` e `golang.org/x/crypto/argon2`. Le passkey sono nel
 [backlog](docs/BACKLOG.md). L'app Android non viene modificata in questa fase.
@@ -36,6 +37,23 @@ go run ./cmd/api
 ```
 
 `HTTP_ADDR` è opzionale, default `:8080`. `DATABASE_URL` è obbligatoria.
+`PUBLIC_URL` imposta l'origine pubblica dei link (default `http://localhost:8080`).
+`REGISTRATION_MODE=open|disabled` controlla la registrazione pubblica degli account;
+non disabilita gli abbinamenti. Per Neon impostare `DIRECT_DATABASE_URL` con la
+stringa non pooled: viene usata da migrazioni e listener `LISTEN/NOTIFY`.
+Senza questa variabile viene usata `DATABASE_URL` anche per queste operazioni.
+
+Per un server con registrazione disabilitata, dopo le migrazioni creare il primo
+account con il comando amministrativo; la password va letta da un file protetto
+o da un password manager tramite stdin, mai passata negli argomenti:
+
+```sh
+go run ./cmd/create-user -username admin -email admin@example.com \
+  -first-name Nome -last-name Cognome < /percorso/password-protetta
+```
+
+Il comando rifiuta stdin da terminale per evitare password visibili. Nell'immagine
+è disponibile come `create-user`. Non avvia migrazioni automaticamente.
 
 Il comando `migrate` crea e aggiorna lo schema separatamente dal server HTTP.
 I file SQL sono ordinati, applicati una sola volta, in transazione e con lock;
@@ -51,9 +69,10 @@ Gli errori hanno forma `{"error":{"code":"...","message":"..."}}`.
 | --- | --- | --- | --- |
 | POST | `/v1/auth/register` | No | Crea utente; risposta `201`, poi eseguire login |
 | POST | `/v1/auth/login` | No | Restituisce token Bearer, scadenza e profilo |
+| POST | `/v1/auth/refresh` | Refresh nel body | Ruota i token; rinnova per 90 giorni |
 | POST | `/v1/auth/logout` | Bearer | Revoca la sessione corrente; `204` |
 | GET | `/v1/users/me` | Bearer | Restituisce il proprio profilo |
-| PATCH | `/v1/users/me` | Bearer | Aggiorna nome e cognome, entrambi obbligatori |
+| PATCH | `/v1/users/me` | Bearer | Aggiorna username, nome e cognome; campi opzionali |
 | POST | `/v1/users/me/password` | Bearer | Cambia password e revoca tutte le sessioni; `204` |
 | GET | `/health/live` | No | Verifica il processo |
 | GET | `/health/ready` | No | Verifica database e presenza dello schema |
@@ -77,10 +96,13 @@ Il login restituisce:
 ```json
 {
   "access_token": "token-casuale",
+  "refresh_token": "refresh-casuale",
   "token_type": "Bearer",
-  "expires_at": "2026-11-03T12:00:00Z",
+  "expires_at": "2026-11-03T12:15:00Z",
+  "refresh_expires_at": "2027-02-01T12:00:00Z",
   "user": {
     "id": "uuid",
+    "username": "ada",
     "email": "ada@example.com",
     "first_name": "Ada",
     "last_name": "Lovelace",
@@ -93,9 +115,12 @@ Il login restituisce:
 Le password richiedono almeno 15 caratteri, massimo 1024 byte, senza regole di
 composizione né normalizzazione. L'hash è Argon2id con salt casuale distinto per
 ogni password; password e token non vengono registrati nei log. Il database
-conserva solo il digest SHA-256 del token casuale a 256 bit. Ogni sessione dura
-24 ore; non è previsto refresh automatico. Il processo elimina ogni ora le
-sessioni scadute, che sono comunque rifiutate immediatamente alla scadenza.
+conserva solo il digest SHA-256 del token casuale a 256 bit. Gli access token
+durano 15 minuti; `POST /v1/auth/refresh` ruota i token e rinnova
+la sessione per 90 giorni dall'ultimo refresh. Il client deve integrare il rinnovo
+e serializzarlo per sessione. Logout e cambio password revocano anche i refresh.
+Le sessioni precedenti alla migrazione conservano la scadenza originaria.
+Il processo elimina ogni ora le sessioni definitivamente scadute.
 
 Nome e cognome richiedono 1–100 caratteri. La mail viene normalizzata in minuscolo
 e resta univoca anche per registrazioni con maiuscole differenti (`409` sui
@@ -105,6 +130,7 @@ registrati. Reset e verifica email sono rinviati all'integrazione del mail serve
 la proprietà dell'indirizzo non viene ancora verificata. Il cambio email verrà
 aggiunto con la verifica dell'indirizzo.
 
+Per cambiare username usare `{"username":"nuovo_nome"}`; i campi del profilo omessi restano invariati.
 Per cambiare nome usare `{"first_name":"Ada","last_name":"Byron"}`. Per cambiare
 password usare `{"current_password":"...","new_password":"..."}`; dopo il `204`
 serve un nuovo login su tutti i dispositivi.
@@ -135,16 +161,31 @@ TEST_DATABASE_URL='postgres://postgres:password@localhost:5432/pallino_test?sslm
 Senza `TEST_DATABASE_URL` i test PostgreSQL vengono esplicitamente saltati.
 Coprono registrazione, vincolo email, password con hash, login, profilo,
 scadenza/logout, cambio password e revoca di tutte le sessioni, migrazioni
-idempotenti e controllo checksum.
+idempotenti e controllo checksum. Coprono inoltre username, rotazione e riuso dei
+refresh, membership autonome/account, concorrenza degli abbinamenti, recupero,
+revoche, conflitti di versione e SSE fra due istanze.
 
 La [GitHub Action dev](.github/workflows/dev.yml) viene eseguita sui push e sulle
 PR verso `dev`: formattazione, moduli, vet, test con race detector e PostgreSQL
 reale, compilazione, build e smoke test dell'intero Compose. Il deploy resta
 nel backlog finché non vengono definiti host e credenziali.
 
+Le [API complete](docs/API.md) descrivono anche username, refresh, space, membri,
+inviti, abbinamento, recupero e SSE. Lo username è univoco (3–40 caratteri,
+lettere minuscole, numeri e underscore); il login accetta `username` oppure `email`.
+Gli account esistenti ricevono uno username generato, modificabile dal profilo.
+
+Ogni space appartiene a un server. Un account può avere più membership; un ospite
+senza account riceve credenziali valide soltanto per uno space. Il proprietario
+approva il codice mostrato dal destinatario; link monouso di 7 giorni e QR
+rappresentano lo stesso invito. Non servono email, broker o notifiche per abbinare.
+La pagina web del link, l'integrazione Android, i contenuti e i backup delle
+credenziali restano successivi: questa versione fornisce le API.
+
 Per struttura e scelte tecniche vedere [architettura](docs/architecture.md).
 
 La [collezione Bruno](bruno/Pallino%20Cloud/README.md) contiene tutte le API utenti,
 i controlli di salute e un flusso completo con token automatico, cambio password
 e verifica della revoca delle sessioni. Aprire `bruno/Pallino Cloud` in Bruno,
-selezionare l'ambiente **Local** ed eseguire la cartella **Local** in ordine.
+selezionare l'ambiente **Local** ed eseguire **Local** per gli account oppure
+**Spaces** per abbinamento, recupero e revoca. Le due cartelle sono indipendenti.

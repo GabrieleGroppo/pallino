@@ -5,14 +5,20 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
+	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
-type Store struct{ DB *sql.DB }
+type Store struct {
+	DB       *sql.DB
+	changeMu sync.Mutex
+	changed  chan struct{}
+}
 
 func Open(ctx context.Context, url string) (*Store, error) {
 	db, err := sql.Open("pgx", url)
@@ -30,7 +36,7 @@ func Open(ctx context.Context, url string) (*Store, error) {
 }
 
 func (s *Store) Ready(ctx context.Context) error {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM users LIMIT 0`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT u.username,s.version,m.role,a.refresh_expires_at,p.code FROM users u CROSS JOIN spaces s CROSS JOIN space_memberships m CROSS JOIN auth_sessions a CROSS JOIN pairings p LIMIT 0`)
 	if err != nil {
 		return err
 	}
@@ -41,19 +47,25 @@ type scanner interface{ Scan(...any) error }
 
 func scanAccount(row scanner) (auth.Account, error) {
 	var a auth.Account
-	err := row.Scan(&a.ID, &a.Email, &a.FirstName, &a.LastName, &a.CreatedAt, &a.UpdatedAt, &a.PasswordHash)
+	err := row.Scan(&a.ID, &a.Email, &a.FirstName, &a.LastName, &a.CreatedAt, &a.UpdatedAt, &a.PasswordHash, &a.Username)
 	if errors.Is(err, sql.ErrNoRows) {
 		return a, auth.ErrNotFound
 	}
 	return a, err
 }
 
-const accountColumns = `id::text, email, first_name, last_name, created_at, updated_at, password_hash`
+const accountColumns = `id::text, email, first_name, last_name, created_at, updated_at, password_hash, username`
 
 func (s *Store) CreateUser(ctx context.Context, email, first, last, hash string) (auth.User, error) {
-	a, err := scanAccount(s.DB.QueryRowContext(ctx, `INSERT INTO users(email, first_name, last_name, password_hash)
-        VALUES ($1,$2,$3,$4) RETURNING `+accountColumns, email, first, last, hash))
+	return s.CreateUserWithUsername(ctx, email, first, last, hash, "")
+}
+func (s *Store) CreateUserWithUsername(ctx context.Context, email, first, last, hash, username string) (auth.User, error) {
+	a, err := scanAccount(s.DB.QueryRowContext(ctx, `INSERT INTO users(email, first_name, last_name, password_hash,username)
+        VALUES ($1,$2,$3,$4,coalesce(nullif($5,''),'u_'||replace(gen_random_uuid()::text,'-',''))) RETURNING `+accountColumns, email, first, last, hash, username))
 	var pgerr *pgconn.PgError
+	if errors.As(err, &pgerr) && pgerr.Code == "23505" && pgerr.ConstraintName == "users_username_key" {
+		return a.User, auth.ErrUsernameExists
+	}
 	if errors.As(err, &pgerr) && pgerr.Code == "23505" && pgerr.ConstraintName == "users_email_key" {
 		return a.User, auth.ErrEmailExists
 	}
@@ -61,13 +73,13 @@ func (s *Store) CreateUser(ctx context.Context, email, first, last, hash string)
 }
 
 func (s *Store) AccountByEmail(ctx context.Context, email string) (auth.Account, error) {
-	return scanAccount(s.DB.QueryRowContext(ctx, `SELECT `+accountColumns+` FROM users WHERE email=$1`, email))
+	return scanAccount(s.DB.QueryRowContext(ctx, `SELECT `+accountColumns+` FROM users WHERE email=$1 OR username=$1`, email))
 }
 
 func (s *Store) CreateSession(ctx context.Context, id, expectedHash string, digest []byte, expires time.Time) error {
 	// Locking the user serializes login against password changes, preventing a
 	// login using an old password from issuing a session after revocation.
-	tx, err := s.DB.BeginTx(ctx, nil)
+	tx, err := s.locked(ctx)
 	if err != nil {
 		return err
 	}
@@ -86,13 +98,31 @@ func (s *Store) CreateSession(ctx context.Context, id, expectedHash string, dige
 }
 
 func (s *Store) Authenticate(ctx context.Context, digest []byte) (auth.Account, error) {
-	return scanAccount(s.DB.QueryRowContext(ctx, `SELECT u.id::text,u.email,u.first_name,u.last_name,u.created_at,u.updated_at,u.password_hash
-        FROM users u JOIN user_sessions s ON s.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now()`, digest))
+	p, err := s.Principal(ctx, digest)
+	if err != nil {
+		if errors.Is(err, cloud.ErrUnauthorized) {
+			err = auth.ErrNotFound
+		}
+		return auth.Account{}, err
+	}
+	if p.UserID == "" {
+		return auth.Account{}, cloud.ErrForbidden
+	}
+	return scanAccount(s.DB.QueryRowContext(ctx, `SELECT `+accountColumns+` FROM users WHERE id=$1`, p.UserID))
 }
-
 func (s *Store) DeleteSession(ctx context.Context, digest []byte) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM user_sessions WHERE token_hash=$1`, digest)
-	return err
+	tx, err := s.locked(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `DELETE FROM auth_sessions WHERE access_hash=$1`, digest); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM user_sessions WHERE token_hash=$1`, digest); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) UpdateProfile(ctx context.Context, id, first, last string) (auth.User, error) {
@@ -101,7 +131,7 @@ func (s *Store) UpdateProfile(ctx context.Context, id, first, last string) (auth
 }
 
 func (s *Store) ChangePassword(ctx context.Context, id, oldHash, newHash string) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
+	tx, err := s.locked(ctx)
 	if err != nil {
 		return err
 	}
@@ -120,10 +150,31 @@ func (s *Store) ChangePassword(ctx context.Context, id, oldHash, newHash string)
 	if _, err := tx.ExecContext(ctx, `DELETE FROM user_sessions WHERE user_id=$1`, id); err != nil {
 		return err
 	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM auth_sessions WHERE user_id=$1`, id); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
 func (s *Store) PruneSessions(ctx context.Context) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM user_sessions WHERE expires_at<=now()`)
-	return err
+	tx, err := s.locked(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, query := range []string{`DELETE FROM user_sessions WHERE expires_at<=now()`, `DELETE FROM auth_sessions WHERE refresh_expires_at<=now()`, `DELETE FROM pairings WHERE expires_at < now()-interval '1 day' AND (claim_until IS NULL OR claim_until<now()-interval '1 day')`, `DELETE FROM space_invitations WHERE expires_at<now()-interval '1 day'`} {
+		if _, err = tx.ExecContext(ctx, query); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) UpdateProfileUsername(ctx context.Context, id, first, last, username string) (auth.User, error) {
+	a, err := scanAccount(s.DB.QueryRowContext(ctx, `UPDATE users SET first_name=$1,last_name=$2,username=coalesce(nullif($3,''),username),updated_at=now() WHERE id=$4 RETURNING `+accountColumns, first, last, username, id))
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && pe.Code == "23505" {
+		return a.User, auth.ErrUsernameExists
+	}
+	return a.User, err
 }
