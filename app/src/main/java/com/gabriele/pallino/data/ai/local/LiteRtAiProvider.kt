@@ -6,6 +6,7 @@ import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.ai.TaskExtractionProtocol
+import com.gabriele.pallino.data.ai.TaskExtractionRequest
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.ConversationConfig
@@ -13,8 +14,6 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.ThinkingConfig
 import com.google.ai.edge.litertlm.SamplerConfig
-import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +22,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** [AiEngine.OnDevice]: one short-lived engine at a time; the lease also prevents removal during inference. */
+/**
+ * [AiEngine.OnDevice]: one short-lived engine at a time; the lease also prevents removal during inference. Small
+ * models get the short protocol (version 1: title, dates, subtasks).
+ */
 class LiteRtAiProvider(
     private val models: FileLocalModelRepository,
     private val worker: CoroutineDispatcher = Dispatchers.IO,
@@ -31,12 +33,13 @@ class LiteRtAiProvider(
     // Physical devices try GPU first; CPU is also the fallback for recoverable GPU initialization errors.
     private val preferGpu: Boolean = Build.HARDWARE !in setOf("ranchu", "goldfish"),
 ) : AiProvider {
-    override suspend fun extractTasks(engine: AiEngine, text: String, today: LocalDate, zone: ZoneId): AiExtraction = withContext(worker) {
+    override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest): AiExtraction = withContext(worker) {
         val model = (engine as? AiEngine.OnDevice)?.model ?: return@withContext AiExtraction.Unavailable
+        val text = request.text
         if (text.toByteArray(Charsets.UTF_8).size > TaskExtractionProtocol.MAX_INPUT_BYTES) {
             return@withContext AiExtraction.InputTooLong(TaskExtractionProtocol.MAX_INPUT_BYTES)
         }
-        val input = TaskExtractionProtocol.input(text, today, zone)
+        val input = TaskExtractionProtocol.input(text, request.now.toLocalDate(), request.zone)
         // A UTF-8 byte upper bound covers byte fallback tokenization without allocating the entire
         // supported context for a short note. Reserve output and chat-template tokens explicitly.
         val contextTokens = input.toByteArray(Charsets.UTF_8).size + TaskExtractionProtocol.SYSTEM.toByteArray(Charsets.UTF_8).size + 2048 + 512

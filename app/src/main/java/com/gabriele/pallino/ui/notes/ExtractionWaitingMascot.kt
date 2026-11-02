@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,10 +23,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.gabriele.pallino.R
+import com.gabriele.pallino.ui.AppIcons
 
-/** Native vector particles: no Compose frame clock, recomposition loop or bitmap frames. */
+/**
+ * Native vector particles: no Compose frame clock, recomposition loop or bitmap frames. [inCloud] says the note is
+ * being read in the cloud (Google AI Studio), not on the phone.
+ */
 @Composable
-internal fun ExtractionWaitingMascot(colour: Color) {
+internal fun ExtractionWaitingMascot(colour: Color, inCloud: Boolean = false) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     Column(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         AndroidView(
@@ -34,7 +39,10 @@ internal fun ExtractionWaitingMascot(colour: Color) {
             update = { it.setColour(colour.toArgb()) },
             onRelease = { it.release() },
         )
-        Text("Extracting on this device…", style = MaterialTheme.typography.bodyLarge)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (inCloud) Icon(AppIcons.Cloud, null, modifier = Modifier.size(20.dp))
+            Text(if (inCloud) "Extracting in the cloud…" else "Extracting on this device…", style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 

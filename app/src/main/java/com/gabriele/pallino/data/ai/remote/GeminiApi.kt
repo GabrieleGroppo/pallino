@@ -52,8 +52,8 @@ internal class GeminiApi(private val transport: HttpTransport, private val io: C
         const val BASE = "https://generativelanguage.googleapis.com/v1beta"
 
         /**
-         * Gemini 3.5 Flash-Lite: stable, the fastest and cheapest of the 3.5 models, with a free tier, JSON Schema
-         * output and minimal thinking by default; what Google suggests to new projects with 3.8 Flash. Chosen on
+         * Gemini 3.5 Flash-Lite: stable, the fastest and cheapest of the 3.5 models, with a free tier, JSON output
+         * and minimal thinking by default; what Google suggests to new projects with 3.8 Flash. Chosen on
          * 2026-11-02 for task extraction.
          */
         const val MODEL = "gemini-3.5-flash-lite"

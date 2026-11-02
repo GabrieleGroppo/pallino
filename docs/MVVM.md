@@ -408,7 +408,7 @@ Verifica e limiti effettivi: suite completa, prove dispositivo e dati di test so
   usa); file `ai_key.xml` escluso dalle regole di backup e trasferimento Android. `HttpTransport` passa in
   `data/remote`, condiviso da Pallino Cloud e Gemini (timeout 90 s per l'AI).
 - UI: Profilo → sezione **AI** con un interruttore per passo (`ui/ai/AiSteps`), la riga della chiave e il dialog
-  `AiKeyDialog`; il foglio di estrazione ha i messaggi per chiave assente/rifiutata, quota e rete, e "AI settings".
+  `AiKeyDialog`; il foglio di estrazione ha i messaggi per chiave assente/rifiutata, quota e rete.
 - Nuova funzione AI: aggiungere il passo a `AiStep`, la funzione ad `AiProvider` (e alle due implementazioni e al
   router), le etichette in `ui/ai/AiSteps`; l'interruttore compare da sé.
 
@@ -424,3 +424,31 @@ the invoice by Friday.") dà sempre le stesse quattro proposte: chiamare Luca (3
 il ristorante come sottotask, send the invoice (scadenza 6/11). Solo il genitore del sottotask varia (vedi sopra);
 il titolo a volte inizia in minuscolo. Sull'emulatore restano la chiave, modalità AI con estrazione nel cloud e la
 nota di prova "AI tes" con il testo qui sopra; nessuna task creata.
+
+## Tutti i campi della task dal cloud (2 novembre 2026)
+
+- `TaskExtractionProtocol.Full` (versione 2) per il cloud: elenco dei campi di una task con obbligatori (titolo,
+  estratto) e facoltativi (descrizione, giorno, ora, scadenza e ora, priorità 1–3, tag, persona, luogo, promemoria
+  `minutesBefore`/`at`, ripetizione `unit`/`interval`/`fromCompletion`, parent), null o [] se la nota non li dice;
+  il prompt vieta di indovinare. La versione 1 resta ai modelli del telefono. `TaskExtractionRequest` porta testo,
+  momento, fuso, orari delle parti del giorno, persone dello spazio (da `SpaceRepository` in `ExtractNoteTasks`) e
+  luoghi noti; `AiProvider.extractTasks(engine, request)`.
+- Verifiche sulla risposta (parse): formati di ora, priorità, promemoria (uno dei due), ripetizione (weekday solo
+  con intervallo 1), descrizione diversa dal titolo; scartati persona non nominata nella nota, luogo né nella nota
+  né tra quelli noti, tag non scritti come #tag nella nota, ora di scadenza senza scadenza. `ExtractNoteTasks`
+  scrive come l'app: ora "3:00 PM", ora senza giorno = oggi, ripetizione senza giorno = primo giorno, tag al massimo 3.
+- Schema: con `responseJsonSchema` Gemini 3.5 Flash-Lite risponde 400 INVALID_ARGUMENT (messaggio generico) già con
+  v1 + 3 campi facoltativi, o 7 stringhe nullable; ogni campo da solo passa. Verificato sul dispositivo con la chiave
+  reale togliendo e aggiungendo un campo alla volta: è un limite di complessità, non di nome, tipo o timeout. Il cloud
+  usa quindi JSON mode (`responseMimeType`) senza schema, e il parse rigoroso tiene il formato; gli schemi sono stati
+  tolti dal protocollo.
+- UI: le proposte mostrano ora, priorità, persona, luogo, tag, ripetizione, promemoria e descrizione; l'attesa dice
+  "Extracting in the cloud…" con la nuvola quando il passo è nel cloud; tolto "AI settings" dal foglio.
+
+Verifica: 358 test, lint senza errori. Pixel 10 (`emulator-5554`) con la chiave reale: "Domani alle 15 Marco deve
+portare la bici dal meccanico in via Roma, urgente! Ricordamelo 30 minuti prima. Ogni lunedi sera palestra #salute.
+Entro venerdi alle 17 devo mandare la fattura a Luca. Ho gia pagato la bolletta." dà tre proposte: bici domani 15:00,
+urgente, @Marco, via Roma, promemoria 30 minuti prima; palestra lunedì 9/11 21:00 ogni settimana; fattura con
+scadenza venerdì 6/11 17:00. La bolletta pagata è esclusa; #salute era già tra i tag della nota. Le tre task create
+in Personal (progetto Pippo) restano sull'emulatore con Marco aggiunto alle persone dello spazio, come la nota di
+prova "AI tes".

@@ -14,14 +14,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.tasks.Proposed
+import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.ui.theme.main
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteAction) -> Unit, onManageModels: () -> Unit) {
+internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteAction) -> Unit) {
     val candidates = state.candidates.orEmpty()
     var skipped by remember { mutableStateOf(setOf<Int>()) }
     var editing by remember { mutableStateOf<Int?>(null) }
@@ -32,7 +34,7 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Tasks from this note", style = MaterialTheme.typography.titleLarge)
             if (state.extracting) {
-                ExtractionWaitingMascot(space.main)
+                ExtractionWaitingMascot(space.main, inCloud = state.extractingInCloud)
             }
             state.extractionProblem?.let { problem ->
                 Text(when (problem) {
@@ -50,7 +52,6 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
                     TextButton(onClick = { onAction(NoteAction.ExtractTasks) }) { Text("Try again") }
                     TextButton(onClick = { onAction(NoteAction.ExtractWithRules) }) { Text("Use rules") }
                 }
-                TextButton(onClick = onManageModels) { Text("AI settings") }
             }
             if (state.extractionStale) {
                 Text("Note changed. Extract again before saving.", color = MaterialTheme.colorScheme.error)
@@ -66,8 +67,9 @@ internal fun ExtractSheet(state: NoteUiState, space: Space, onAction: (NoteActio
                                 Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
                                     Text(proposal.task.title)
                                     proposal.parent?.let { Text("Subtask of ${candidates[it].task.title}", style = MaterialTheme.typography.labelSmall) }
-                                    val dates = listOfNotNull(proposal.task.day?.let { "Planned: $it" }, proposal.task.deadline?.let { "Due: $it" })
-                                    if (dates.isNotEmpty()) Text(dates.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                                    val details = proposalDetails(proposal.task)
+                                    if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                                    proposal.task.desc.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                                     proposal.evidence?.let { Text("“$it”", style = MaterialTheme.typography.bodySmall) }
                                     TextButton(onClick = { editing = index }) { Text("Edit proposal ${index + 1}") }
                                 }
@@ -156,3 +158,15 @@ private fun ProposalField(label: String, value: String, onChange: (String) -> Un
         if (invalid) Text("Use YYYY-MM-DD or leave empty", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
+
+/** What a proposal would save besides its title, to check before creating it: only what is there. */
+internal fun proposalDetails(task: Task): List<String> = listOfNotNull(
+    task.day?.let { "Planned: $it" + task.time.ifEmpty { null }?.let { time -> " $time" }.orEmpty() },
+    task.deadline?.let { "Due: $it" + task.deadlineTime.ifEmpty { null }?.let { time -> " $time" }.orEmpty() },
+    TaskParse.PRIO_NAMES[task.prio]?.takeIf { task.prio in 1..3 }?.let { "Priority: $it" },
+    task.who.ifEmpty { null }?.let { "@$it" },
+    task.location.ifEmpty { null }?.let { "At $it" },
+    task.tags.takeIf { it.isNotEmpty() }?.joinToString(" ") { "#$it" },
+    task.recurrence?.label,
+    task.reminders.size.takeIf { it > 0 }?.let { if (it == 1) "1 reminder" else "$it reminders" },
+)

@@ -15,10 +15,11 @@ class ExtractNoteTasksTest {
     private class Provider(var result: AiExtraction) : AiProvider {
         var calls = 0
         var engine: AiEngine? = null
-        var today: LocalDate? = null
-        var zone: ZoneId? = null
-        override suspend fun extractTasks(engine: AiEngine, text: String, today: LocalDate, zone: ZoneId): AiExtraction {
-            calls++; this.engine = engine; this.today = today; this.zone = zone
+        var request: TaskExtractionRequest? = null
+        val today get() = request?.now?.toLocalDate()
+        val zone get() = request?.zone
+        override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest): AiExtraction {
+            calls++; this.engine = engine; this.request = request
             return result
         }
     }
@@ -79,6 +80,44 @@ class ExtractNoteTasksTest {
         settings.settings.value = settings.settings.value.copy(cloudAiSteps = emptySet())
         extract(note, emptyList())
         assertEquals(AiEngine.OnDevice(LocalModel.Qwen3Small), ai.engine)
+    }
+
+    @Test fun everyFieldTheCloudFindsGoesInTheProposalAsTheAppWouldWriteIt() = runTest {
+        val settings = FakeSettingsRepository().apply {
+            this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai, cloudAiSteps = setOf(AiStep.TaskExtraction))
+        }
+        val spaces = FakeSpaceRepository(listOf(Space("Personal", people = listOf(Person("Marco Bianchi")), id = note.space)))
+        val ai = Provider(AiExtraction.Success(listOf(
+            AiTask(
+                // no date word in the quote: nothing for the parser to check, so the time alone decides the day
+                "Call Luca", evidence = "Ask about the report", description = "About the report", time = LocalTime.of(15, 0),
+                priority = 1, tags = listOf("work", "calls", "q4", "extra"), assignee = "Marco Bianchi", location = "Office",
+                reminders = listOf(Reminder.Before(30)), deadlineTime = LocalTime.of(17, 0),
+            ),
+            AiTask("Gym", evidence = "Ask about the report", recurrence = Recurrence(RepeatUnit.Week)),
+        )))
+        val result = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock, spaces)(note, listOf("Office")) as NoteExtraction.Ready
+        assertEquals(listOf("Marco Bianchi"), ai.request!!.people)
+        assertEquals(listOf("Office"), ai.request!!.places)
+        assertEquals(LocalTime.of(21, 0), ai.request!!.evening)
+        assertEquals(note.title + "\n" + note.body, ai.request!!.text)
+        val call = result.proposals[0].task
+        assertEquals("About the report", call.desc)
+        // a time alone is today, written as the app writes times; no deadline, so no deadline time
+        assertEquals(LocalDate.of(2026, 11, 3), call.day)
+        assertEquals("3:00 PM", call.time)
+        assertEquals("", call.deadlineTime)
+        assertEquals(1, call.prio)
+        assertEquals(listOf("work", "calls", "q4"), call.tags)
+        assertEquals("Marco Bianchi", call.who)
+        assertEquals("Office", call.location)
+        assertEquals(listOf<Reminder>(Reminder.Before(30)), call.reminders)
+        // a repeat starts on its first day
+        val gym = result.proposals[1].task
+        assertEquals(Recurrence(RepeatUnit.Week), gym.recurrence)
+        assertEquals(LocalDate.of(2026, 11, 3), gym.day)
+        assertEquals(4, gym.prio)
+        assertEquals("", gym.who)
     }
 
     @Test fun errorsNeverSilentlyFallBackToRules() = runTest {

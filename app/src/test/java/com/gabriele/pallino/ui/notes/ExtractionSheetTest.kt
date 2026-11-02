@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.tasks.Proposed
+import java.time.LocalDate
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +38,7 @@ class ExtractionSheetTest {
 
     @Test fun sheetShowsEvidenceAndConfirmsOnlySelectedProposals() {
         val actions = mutableListOf<NoteAction>()
-        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(proposal)), space, actions::add, {}) } }
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(proposal)), space, actions::add) } }
         rule.onNodeWithText("“I will call Luca”").assertExists()
         assertTrue(actions.isEmpty())
         rule.onNodeWithText("Create 1 task").performClick()
@@ -60,7 +61,7 @@ class ExtractionSheetTest {
     @Test fun emptyResultAndInvalidResponseRemainRecoverable() {
         val state = androidx.compose.runtime.mutableStateOf(NoteUiState(candidates = emptyList()))
         val actions = mutableListOf<NoteAction>()
-        rule.setContent { MaterialTheme { ExtractSheet(state.value, space, actions::add, {}) } }
+        rule.setContent { MaterialTheme { ExtractSheet(state.value, space, actions::add) } }
         rule.onNodeWithText("No new actions found.").assertExists()
         rule.runOnIdle { state.value = NoteUiState(extractionProblem = AiExtraction.InvalidResponse) }
         rule.onNodeWithText("Try again").performClick()
@@ -68,10 +69,10 @@ class ExtractionSheetTest {
     }
 
     @Test fun missingModelOffersExplicitRecovery() {
-        val actions = mutableListOf<NoteAction>(); var manage = false
-        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(extractionProblem = AiExtraction.ModelMissing), space, actions::add, { manage = true }) } }
-        rule.onNodeWithText("AI settings").performClick()
-        assertTrue(manage)
+        val actions = mutableListOf<NoteAction>()
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(extractionProblem = AiExtraction.ModelMissing), space, actions::add) } }
+        rule.onNodeWithText("Download it in Profile → AI", substring = true).assertExists()
+        rule.onNodeWithText("AI settings").assertDoesNotExist()
         rule.onNodeWithText("Use rules").performClick()
         assertEquals(NoteAction.ExtractWithRules, actions.single())
         rule.onNodeWithText("Try again").performClick()
@@ -81,7 +82,7 @@ class ExtractionSheetTest {
     @Test fun cloudProblemsSayWhatToDoAndKeepTheWayOut() {
         val state = androidx.compose.runtime.mutableStateOf(NoteUiState(extractionProblem = AiExtraction.KeyMissing))
         val actions = mutableListOf<NoteAction>()
-        rule.setContent { MaterialTheme { ExtractSheet(state.value, space, actions::add, {}) } }
+        rule.setContent { MaterialTheme { ExtractSheet(state.value, space, actions::add) } }
         rule.onNodeWithText("add your Google AI Studio key", substring = true).assertExists()
         rule.runOnIdle { state.value = NoteUiState(extractionProblem = AiExtraction.KeyRejected) }
         rule.onNodeWithText("didn't accept your key", substring = true).assertExists()
@@ -94,16 +95,37 @@ class ExtractionSheetTest {
     }
 
     @Test fun staleReviewCannotBeConfirmed() {
-        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(proposal), extractionStale = true), space, {}, {}) } }
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(candidates = listOf(proposal), extractionStale = true), space, {}) } }
         rule.onNodeWithText("Create 1 task").assertIsNotEnabled()
         rule.onNodeWithText("Extract again").assertExists()
     }
 
     @Test fun waitingMascotRemainsCancellable() {
         val actions = mutableListOf<NoteAction>()
-        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(extracting = true), space, actions::add, {}) } }
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(extracting = true), space, actions::add) } }
         rule.onNodeWithContentDescription("Pallino thinking").assertExists()
+        rule.onNodeWithText("Extracting on this device…").assertExists()
         rule.onNodeWithText("Cancel").performClick()
         assertEquals(NoteAction.CandidatesDismissed, actions.single())
+    }
+
+    @Test fun waitingSaysWhenTheNoteIsReadInTheCloud() {
+        rule.setContent { MaterialTheme { ExtractSheet(NoteUiState(extracting = true, extractingInCloud = true), space, {}) } }
+        rule.onNodeWithContentDescription("Pallino thinking").assertExists()
+        rule.onNodeWithText("Extracting in the cloud…").assertExists()
+        rule.onNodeWithText("Extracting on this device…").assertDoesNotExist()
+    }
+
+    @Test fun aProposalShowsEveryFieldItWouldSaveAndNothingElse() {
+        val task = proposal.task.copy(
+            day = LocalDate.of(2026, 11, 3), time = "3:00 PM", deadline = LocalDate.of(2026, 11, 6), prio = 1, who = "Marco",
+            location = "via Roma", tags = listOf("bici", "casa"), recurrence = com.gabriele.pallino.data.Recurrence(com.gabriele.pallino.data.RepeatUnit.Week),
+            reminders = listOf(com.gabriele.pallino.data.Reminder.Before(30)),
+        )
+        assertEquals(
+            listOf("Planned: 2026-11-03 3:00 PM", "Due: 2026-11-06", "Priority: Urgent", "@Marco", "At via Roma", "#bici #casa", "Every week", "1 reminder"),
+            proposalDetails(task),
+        )
+        assertEquals(emptyList<String>(), proposalDetails(proposal.task.copy(day = null, deadline = null)))
     }
 }

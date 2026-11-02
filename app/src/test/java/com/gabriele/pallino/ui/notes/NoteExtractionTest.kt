@@ -65,7 +65,7 @@ class NoteExtractionTest {
     @Test fun dismissalCancelsInferenceWithoutSavingAndRetryWorks() = runTest {
         var cancelled = false
         val provider = object : AiProvider {
-            override suspend fun extractTasks(engine: AiEngine, text: String, today: LocalDate, zone: ZoneId): AiExtraction {
+            override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest): AiExtraction {
                 try { awaitCancellation() } finally { cancelled = true }
             }
         }
@@ -80,6 +80,27 @@ class NoteExtractionTest {
         assertTrue(tasks.tasks.value.isEmpty())
         model.onAction(NoteAction.ExtractWithRules); runCurrent()
         assertEquals(2, model.uiState.value.candidates!!.size)
+    }
+
+    @Test fun whileTheCloudReadsTheNoteTheStateSaysSo() = runTest {
+        val provider = object : AiProvider {
+            override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest): AiExtraction = awaitCancellation()
+        }
+        val settings = FakeSettingsRepository().apply {
+            this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai, cloudAiSteps = setOf(AiStep.TaskExtraction))
+        }
+        val model = model(FakeNoteRepository(listOf(note)), FakeTaskRepository(), settings, provider)
+        model.onAction(NoteAction.ExtractTasks); runCurrent()
+        assertTrue(model.uiState.value.extracting)
+        assertTrue(model.uiState.value.extractingInCloud)
+        model.dismissExtraction(); runCurrent()
+        assertFalse(model.uiState.value.extractingInCloud)
+        // on the phone, or with the rules, it isn't the cloud
+        settings.settings.value = settings.settings.value.copy(cloudAiSteps = emptySet())
+        model.onAction(NoteAction.ExtractTasks); runCurrent()
+        assertTrue(model.uiState.value.extracting)
+        assertFalse(model.uiState.value.extractingInCloud)
+        model.dismissExtraction(); runCurrent()
     }
 
     @Test fun missingModelIsRecoverableWithExplicitRules() = runTest {

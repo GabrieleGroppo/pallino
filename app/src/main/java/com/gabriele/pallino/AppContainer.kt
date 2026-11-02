@@ -63,7 +63,7 @@ class AppContainer(
     /** The toasts ViewModels post; the root of the UI shows them. */
     val messages = Messages(appScope)
 
-    val extractNoteTasks = ExtractNoteTasks(settings, tasks, ai, clock)
+    val extractNoteTasks = ExtractNoteTasks(settings, tasks, ai, clock, spaces)
 
     val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
 

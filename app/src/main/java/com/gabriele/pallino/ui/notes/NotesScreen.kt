@@ -314,7 +314,6 @@ fun NoteRoute(
     onOpenNote: (NoteId) -> Unit = {},
     initialEditing: Boolean = false,
     onUseTemplate: (NoteId) -> Unit = {},
-    onManageModels: () -> Unit = {},
 ) = EntryScope("note:${noteId.value}") {
     val viewModel: NoteViewModel = viewModel(factory = factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -322,7 +321,6 @@ fun NoteRoute(
     DisposableEffect(viewModel) { onDispose { viewModel.dismissExtraction() } }
     NoteDetailScreen(
         state, viewModel::onAction, toaster, onBack, onOpenTasksForNote, onOpenNote, initialEditing, onUseTemplate,
-        onManageModels = onManageModels,
         onSaveAsTemplate = {
             scope.launch { viewModel.saveAsTemplate()?.let { template -> toaster.show("Template saved", "Open") { onOpenNote(template.id) } } }
         },
@@ -348,7 +346,6 @@ fun NoteDetailScreen(
     initialEditing: Boolean = false,
     onUseTemplate: (NoteId) -> Unit = {},
     onSaveAsTemplate: () -> Unit = {},
-    onManageModels: () -> Unit = {},
     onMerge: (other: Note, keepCurrent: Boolean) -> Unit = { _, _ -> },
 ) {
     if (state.isLoading) return
@@ -754,7 +751,7 @@ fun NoteDetailScreen(
             )
         }
         if (state.extracting || state.extractionProblem != null || state.candidates != null) {
-            ExtractSheet(state, c, onAction, onManageModels)
+            ExtractSheet(state, c, onAction)
         }
     }
 }

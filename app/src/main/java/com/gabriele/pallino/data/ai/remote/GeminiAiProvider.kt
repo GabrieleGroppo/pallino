@@ -4,10 +4,9 @@ import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.ai.TaskExtractionProtocol
+import com.gabriele.pallino.data.ai.TaskExtractionRequest
 import com.gabriele.pallino.data.ai.local.AiKeyVault
 import com.gabriele.pallino.data.remote.HttpTransport
-import java.time.LocalDate
-import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,8 +14,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * [AiEngine.Cloud]: the steps the user delegated, on Gemini with their Google AI Studio key. Same prompt and the
- * same checks of the answer as on the phone; the answer is also constrained to the protocol's JSON Schema.
+ * [AiEngine.Cloud]: the steps the user delegated, on Gemini with their Google AI Studio key. Tasks come with every
+ * field Pallino keeps ([TaskExtractionProtocol.Full]), the answer checked like the phone's.
  */
 class GeminiAiProvider internal constructor(
     private val vault: AiKeyVault,
@@ -25,13 +24,13 @@ class GeminiAiProvider internal constructor(
 ) : AiProvider {
     constructor(vault: AiKeyVault, transport: HttpTransport) : this(vault, GeminiApi(transport))
 
-    override suspend fun extractTasks(engine: AiEngine, text: String, today: LocalDate, zone: ZoneId): AiExtraction {
+    override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest): AiExtraction {
         if (engine != AiEngine.Cloud) return AiExtraction.Unavailable
-        if (text.toByteArray(Charsets.UTF_8).size > MAX_INPUT_BYTES) return AiExtraction.InputTooLong(MAX_INPUT_BYTES)
+        if (request.text.toByteArray(Charsets.UTF_8).size > MAX_INPUT_BYTES) return AiExtraction.InputTooLong(MAX_INPUT_BYTES)
         val key = withContext(io) { vault.load() } ?: return AiExtraction.KeyMissing
-        return when (val reply = api.generate(key, request(TaskExtractionProtocol.input(text, today, zone)))) {
+        return when (val reply = api.generate(key, body(TaskExtractionProtocol.Full.input(request)))) {
             is GeminiApi.Reply.Ok -> answer(reply.body)
-                ?.let { runCatching { AiExtraction.Success(TaskExtractionProtocol.parse(it, text)) }.getOrNull() }
+                ?.let { runCatching { AiExtraction.Success(TaskExtractionProtocol.Full.parse(it, request)) }.getOrNull() }
                 ?: AiExtraction.InvalidResponse
             GeminiApi.Reply.KeyRejected -> AiExtraction.KeyRejected
             GeminiApi.Reply.RateLimited -> AiExtraction.RateLimited
@@ -40,15 +39,17 @@ class GeminiAiProvider internal constructor(
         }
     }
 
-    private fun request(input: String): JSONObject {
+    private fun body(input: String): JSONObject {
         fun content(text: String) = JSONObject().put("parts", JSONArray().put(JSONObject().put("text", text)))
         return JSONObject()
-            .put("systemInstruction", content(TaskExtractionProtocol.SYSTEM))
+            .put("systemInstruction", content(TaskExtractionProtocol.Full.SYSTEM))
             .put("contents", JSONArray().put(content(input).put("role", "user")))
             .put("generationConfig", JSONObject()
-                // Gemini 3 keeps its default temperature: lower ones are advised against
+                // Gemini 3 keeps its default temperature: lower ones are advised against. JSON mode, without a
+                // responseJsonSchema: one with the protocol's 14 fields is over what Gemini can constrain to (it answers
+                // 400 INVALID_ARGUMENT from about 7 fields up, on 2026-11-02); the prompt and the strict parse hold
+                // the format instead.
                 .put("responseMimeType", "application/json")
-                .put("responseJsonSchema", TaskExtractionProtocol.responseSchema())
                 .put("maxOutputTokens", MAX_OUTPUT_TOKENS)
                 // LOW put a subtask under the wrong task in 2 runs of 3 on the device; MEDIUM in 1 of 5, ~1 s more
                 .put("thinkingConfig", JSONObject().put("thinkingLevel", "MEDIUM")))
@@ -68,6 +69,7 @@ class GeminiAiProvider internal constructor(
     internal companion object {
         /** Far more than the phone takes, still a bounded request on the user's quota. */
         const val MAX_INPUT_BYTES = 60_000
-        const val MAX_OUTPUT_TOKENS = 8192
+        /** 30 tasks with every field, and the thinking, which counts too. */
+        const val MAX_OUTPUT_TOKENS = 16_384
     }
 }

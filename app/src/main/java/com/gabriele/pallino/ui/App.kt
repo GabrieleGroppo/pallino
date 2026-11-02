@@ -403,7 +403,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onUseTemplate = { id ->
                         scope.launch { appModel.useTemplate(id)?.let { created -> openNoteFrom(Screen.Notes, created, edit = true) } }
                     },
-                    onManageModels = { screen = Screen.Profile },
                 )
             }
         }

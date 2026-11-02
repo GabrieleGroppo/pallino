@@ -65,9 +65,9 @@ class FileLocalModelRepositoryTest {
         val today = java.time.LocalDate.of(2026, 11, 2)
         val zone = java.time.ZoneId.of("Europe/Rome")
         val qwen = com.gabriele.pallino.data.ai.AiEngine.OnDevice(LocalModel.Qwen3Small)
-        assertEquals(com.gabriele.pallino.data.ai.AiExtraction.ModelMissing, provider.extractTasks(qwen, "note", today, zone))
-        assertEquals(com.gabriele.pallino.data.ai.AiExtraction.InputTooLong(6000), provider.extractTasks(qwen, "è".repeat(3001), today, zone))
-        assertEquals(com.gabriele.pallino.data.ai.AiExtraction.Unavailable, provider.extractTasks(com.gabriele.pallino.data.ai.AiEngine.Cloud, "note", today, zone))
+        assertEquals(com.gabriele.pallino.data.ai.AiExtraction.ModelMissing, provider.extractTasks(qwen, com.gabriele.pallino.data.ai.TaskExtractionRequest("note", today.atTime(9, 0), zone)))
+        assertEquals(com.gabriele.pallino.data.ai.AiExtraction.InputTooLong(6000), provider.extractTasks(qwen, com.gabriele.pallino.data.ai.TaskExtractionRequest("è".repeat(3001), today.atTime(9, 0), zone)))
+        assertEquals(com.gabriele.pallino.data.ai.AiExtraction.Unavailable, provider.extractTasks(com.gabriele.pallino.data.ai.AiEngine.Cloud, com.gabriele.pallino.data.ai.TaskExtractionRequest("note", today.atTime(9, 0), zone)))
         assertFalse(repo.file(LocalModel.Qwen3Small).exists())
     }
 

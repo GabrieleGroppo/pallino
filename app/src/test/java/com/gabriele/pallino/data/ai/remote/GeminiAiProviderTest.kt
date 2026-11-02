@@ -4,6 +4,7 @@ import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.TaskExtractionProtocol
+import com.gabriele.pallino.data.ai.TaskExtractionRequest
 import com.gabriele.pallino.data.ai.local.AiKeyVault
 import com.gabriele.pallino.data.remote.HttpRequest
 import com.gabriele.pallino.data.remote.HttpResponse
@@ -36,10 +37,12 @@ class GeminiAiProviderTest {
         override fun send(request: HttpRequest): HttpResponse { requests += request; return answer(request) }
     }
 
-    private val today = LocalDate.of(2026, 11, 2)
-    private val zone = ZoneId.of("Europe/Rome")
-    private val note = "Spesa\nDevo chiamare Luca domani. Ho già inviato il report."
-    private val tasks = """{"version":1,"tasks":[{"title":"Chiamare Luca","day":"2026-11-03","deadline":null,"parent":null,"evidence":"Devo chiamare Luca domani"}]}"""
+    private val note = TaskExtractionRequest(
+        "Spesa\nDevo chiamare Luca domani alle 18. Ho già inviato il report.", LocalDate.of(2026, 11, 2).atTime(9, 0), ZoneId.of("Europe/Rome"),
+    )
+    private val tasks = """{"version":2,"tasks":[{"title":"Chiamare Luca","evidence":"Devo chiamare Luca domani alle 18","description":null,""" +
+        """"day":"2026-11-03","time":"18:00","deadline":null,"deadlineTime":null,"priority":null,"tags":[],"assignee":null,""" +
+        """"location":null,"reminders":[],"recurrence":null,"parent":null}]}"""
 
     private fun candidate(vararg parts: JSONObject, finish: String = "STOP") = HttpResponse(200, JSONObject().put("candidates", JSONArray().put(
         JSONObject().put("content", JSONObject().put("role", "model").put("parts", JSONArray(parts.toList()))).put("finishReason", finish),
@@ -51,9 +54,10 @@ class GeminiAiProviderTest {
 
     @Test fun sendsTheNoteAsDataWithTheKeyInAHeaderAndChecksTheAnswer() = runTest {
         val google = Google { candidate(text("thinking about it", thought = true), text(tasks)) }
-        val result = provider(google).extractTasks(AiEngine.Cloud, note, today, zone)
+        val result = provider(google).extractTasks(AiEngine.Cloud, note)
         assertEquals("Chiamare Luca", (result as AiExtraction.Success).tasks.single().title)
         assertEquals(LocalDate.of(2026, 11, 3), result.tasks.single().day)
+        assertEquals(java.time.LocalTime.of(18, 0), result.tasks.single().time)
         val request = google.requests.single()
         assertEquals("POST", request.method)
         assertEquals("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", request.url)
@@ -61,14 +65,15 @@ class GeminiAiProviderTest {
         assertFalse(request.url.contains("AIza"))
         val body = JSONObject(request.body!!)
         val system = body.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
-        assertEquals(TaskExtractionProtocol.SYSTEM, system)
+        assertEquals(TaskExtractionProtocol.Full.SYSTEM, system)
         assertFalse(system.contains("Luca"))
         val input = body.getJSONArray("contents").getJSONObject(0)
         assertEquals("user", input.getString("role"))
-        assertEquals(TaskExtractionProtocol.input(note, today, zone), input.getJSONArray("parts").getJSONObject(0).getString("text"))
+        assertEquals(TaskExtractionProtocol.Full.input(note), input.getJSONArray("parts").getJSONObject(0).getString("text"))
         val config = body.getJSONObject("generationConfig")
         assertEquals("application/json", config.getString("responseMimeType"))
-        assertEquals(TaskExtractionProtocol.responseSchema().toString(), config.getJSONObject("responseJsonSchema").toString())
+        // a schema with every field is more than Gemini constrains to: JSON mode, the parse checks the rest
+        assertFalse(config.has("responseJsonSchema"))
         assertEquals("MEDIUM", config.getJSONObject("thinkingConfig").getString("thinkingLevel"))
         assertFalse(config.has("temperature"))
     }
@@ -78,11 +83,11 @@ class GeminiAiProviderTest {
             candidate(text(tasks), finish = "MAX_TOKENS"),
             candidate(text(tasks), finish = "SAFETY"),
             HttpResponse(200, """{"promptFeedback":{"blockReason":"SAFETY"}}"""),
-            candidate(text(tasks.replace("Devo chiamare Luca domani", "Invented quote"))),
+            candidate(text(tasks.replace("Devo chiamare Luca domani alle 18", "Invented quote"))),
             candidate(text("Sure! Here are your tasks.")),
         )
         answers.forEach { answer ->
-            assertEquals(answer.body, AiExtraction.InvalidResponse, provider(Google { answer }).extractTasks(AiEngine.Cloud, note, today, zone))
+            assertEquals(answer.body, AiExtraction.InvalidResponse, provider(Google { answer }).extractTasks(AiEngine.Cloud, note))
         }
     }
 
@@ -97,18 +102,18 @@ class GeminiAiProviderTest {
             // not even an answer of the API's: something between the phone and Google
             HttpResponse(200, "<html>captive portal</html>") to AiExtraction.Failed,
         )
-        cases.forEach { (answer, expected) -> assertEquals(answer.body, expected, provider(Google { answer }).extractTasks(AiEngine.Cloud, note, today, zone)) }
-        assertEquals(AiExtraction.Offline, provider(Google { throw IOException("no route") }).extractTasks(AiEngine.Cloud, note, today, zone))
+        cases.forEach { (answer, expected) -> assertEquals(answer.body, expected, provider(Google { answer }).extractTasks(AiEngine.Cloud, note)) }
+        assertEquals(AiExtraction.Offline, provider(Google { throw IOException("no route") }).extractTasks(AiEngine.Cloud, note))
     }
 
     @Test fun nothingLeavesThePhoneWithoutAKeyForATooLongNoteOrForAnotherEngine() = runTest {
         val google = Google { candidate(text(tasks)) }
-        assertEquals(AiExtraction.KeyMissing, provider(google, Vault(key = null)).extractTasks(AiEngine.Cloud, note, today, zone))
+        assertEquals(AiExtraction.KeyMissing, provider(google, Vault(key = null)).extractTasks(AiEngine.Cloud, note))
         assertEquals(
             AiExtraction.InputTooLong(GeminiAiProvider.MAX_INPUT_BYTES),
-            provider(google).extractTasks(AiEngine.Cloud, "è".repeat(GeminiAiProvider.MAX_INPUT_BYTES / 2 + 1), today, zone),
+            provider(google).extractTasks(AiEngine.Cloud, note.copy(text = "è".repeat(GeminiAiProvider.MAX_INPUT_BYTES / 2 + 1))),
         )
-        assertEquals(AiExtraction.Unavailable, provider(google).extractTasks(AiEngine.OnDevice(LocalModel.Qwen3Small), note, today, zone))
+        assertEquals(AiExtraction.Unavailable, provider(google).extractTasks(AiEngine.OnDevice(LocalModel.Qwen3Small), note))
         assertTrue(google.requests.isEmpty())
     }
 }

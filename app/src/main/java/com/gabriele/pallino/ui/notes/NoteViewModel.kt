@@ -19,6 +19,7 @@ import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.data.tasks.Proposed
+import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.logic.notes.ExtractNoteTasks
 import com.gabriele.pallino.logic.notes.NoteExtraction
@@ -56,6 +57,8 @@ data class NoteUiState(
     /** The tasks "Extract tasks" proposes, while its sheet is open. */
     val candidates: List<Proposed>? = null,
     val extracting: Boolean = false,
+    /** The note being extracted has gone to the cloud (Google AI Studio), not the phone's model or the rules. */
+    val extractingInCloud: Boolean = false,
     val extractionProblem: AiExtraction? = null,
     val extractionStale: Boolean = false,
     /** The note as a .pallino file (with its project and the titles of its tasks). */
@@ -101,7 +104,7 @@ class NoteViewModel(
 ) : ViewModel() {
     private data class Review(
         val source: Note? = null, val proposals: List<Proposed>? = null,
-        val busy: Boolean = false, val problem: AiExtraction? = null,
+        val busy: Boolean = false, val problem: AiExtraction? = null, val inCloud: Boolean = false,
     )
     private val review = MutableStateFlow(Review())
     private var extractionJob: Job? = null
@@ -119,7 +122,7 @@ class NoteViewModel(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
             projects = projectList.filter { it.space == note.space }, linkedTasks = taskItems.count { it.noteId == id },
             similar = similarNotes(note, all), templates = all.filter { it.id != id }, candidates = proposed.proposals,
-            extracting = proposed.busy, extractionProblem = proposed.problem,
+            extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note,
             pallino = notePallino(note, taskItems, projectList.firstOrNull { it.id == note.projectId }?.name),
         )
@@ -194,6 +197,7 @@ class NoteViewModel(
         extractionJob?.cancel()
         review.value = Review(source = source, busy = true)
         extractionJob = viewModelScope.launch {
+            if (extractNoteTasks.engineFor(rules) == AiEngine.Cloud) review.value = review.value.copy(inCloud = true)
             val result = extractNoteTasks(source, placeNames.value, rules)
             ensureActive()
             review.value = when (result) {

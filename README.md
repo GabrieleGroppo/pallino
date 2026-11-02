@@ -92,9 +92,16 @@ che il modello diventi utilizzabile. I modelli sono esclusi dai backup dei dati 
 L'AI locale usa LiteRT-LM direttamente sul dispositivo: il testo della nota non viene inviato a servizi remoti.
 
 **AI nel cloud (Google AI Studio).** Con l'estrazione delegata al cloud, *Extract tasks* invia titolo e testo
-della nota a **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) con la chiave dell'utente, con lo stesso prompt,
-la stessa verifica della risposta (JSON con schema, estratti presenti nella nota, date, gerarchia) e la stessa
-revisione prima di creare task. La chiave si crea su aistudio.google.com e si inserisce in **Profile → AI →
+della nota a **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) con la chiave dell'utente; l'attesa lo dice
+(*Extracting in the cloud…*, con la nuvola). Il cloud riceve l'elenco di tutti i campi che Pallino salva per una
+task, ognuno indicato come obbligatorio (titolo, estratto) o facoltativo: descrizione, giorno e ora, scadenza e
+ora, priorità, tag, persona, luogo, promemoria e ripetizione, oltre al sottotask. Un campo facoltativo si compila
+solo se la nota lo dice per quella task, mai per ipotesi; con la nota arrivano data, ora, fuso, gli orari di
+mattina/pomeriggio/sera, le persone dello spazio e i luoghi noti. Pallino controlla la risposta: formato di ogni
+campo, estratto presente nella nota, e scarta persone, luoghi e tag che nella nota non ci sono (un luogo noto
+vale anche detto in altro modo). Le proposte mostrano tutto ciò che verrebbe salvato, da rivedere prima di creare
+le task. I modelli sul telefono, piccoli, restano al protocollo breve (titolo, date, sottotask). Nelle note
+Pallino sposta gli #hashtag tra i tag della nota, quindi il testo inviato di solito non ne contiene. La chiave si crea su aistudio.google.com e si inserisce in **Profile → AI →
 Google AI Studio key**: Pallino la prova con Google (senza inviare note) e la salva solo se accettata, cifrata
 con una chiave del Keystore Android; poi mostra solo le ultime quattro cifre. Non entra nei backup di Pallino né
 in quelli e nei trasferimenti Android: su un altro telefono va reinserita. Limite di 60.000 byte UTF-8 per nota.

@@ -47,16 +47,86 @@ class TaskExtractionProtocolTest {
         assertFalse(TaskExtractionProtocol.SYSTEM.contains(note))
     }
 
-    @Test fun theSchemaAsksForWhatTheParserAccepts() {
-        val schema = TaskExtractionProtocol.responseSchema()
-        assertEquals(setOf("version", "tasks"), (0 until schema.getJSONArray("required").length()).map { schema.getJSONArray("required").getString(it) }.toSet())
-        val tasks = schema.getJSONObject("properties").getJSONObject("tasks")
-        assertEquals(30, tasks.getInt("maxItems"))
-        val task = tasks.getJSONObject("items")
-        val required = task.getJSONArray("required")
-        assertEquals(setOf("title", "day", "deadline", "parent", "evidence"), (0 until required.length()).map { required.getString(it) }.toSet())
-        assertEquals(task.getJSONObject("properties").keys().asSequence().toSet(), (0 until required.length()).map { required.getString(it) }.toSet())
-        assertFalse(task.getBoolean("additionalProperties"))
-        assertEquals(TaskExtractionProtocol.VERSION, schema.getJSONObject("properties").getJSONObject("version").getJSONArray("enum").getInt(0))
+    private val request = TaskExtractionRequest(
+        "Piano\nDomani alle 15 Marco deve portare la bici in via Roma #bici, urgente! Ricordamelo 30 minuti prima. Ogni lunedì palestra.",
+        LocalDate.of(2026, 1, 4).atTime(9, 30), ZoneId.of("Europe/Rome"), people = listOf("Marco Bianchi"), places = listOf("Ufficio"),
+    )
+
+    private fun full(vararg fields: Pair<String, String>, evidence: String = "Domani alle 15 Marco deve portare la bici in via Roma #bici, urgente!"): String {
+        val values = linkedMapOf(
+            "title" to "\"Portare la bici\"", "evidence" to "\"$evidence\"", "description" to "null", "day" to "null", "time" to "null",
+            "deadline" to "null", "deadlineTime" to "null", "priority" to "null", "tags" to "[]", "assignee" to "null",
+            "location" to "null", "reminders" to "[]", "recurrence" to "null", "parent" to "null",
+        )
+        fields.forEach { (k, v) -> values[k] = v }
+        return """{"version":2,"tasks":[{""" + values.entries.joinToString(",") { (k, v) -> "\"$k\":$v" } + "}]}"
+    }
+
+    @Test fun theFullProtocolReadsEveryFieldOfATask() {
+        val task = TaskExtractionProtocol.Full.parse(full(
+            "day" to "\"2026-01-05\"", "time" to "\"15:00\"", "priority" to "1", "tags" to "[\"bici\"]", "assignee" to "\"Marco Bianchi\"",
+            "location" to "\"via Roma\"", "description" to "\"Con la ruota davanti\"",
+            "reminders" to """[{"minutesBefore":30,"at":null},{"minutesBefore":null,"at":"2026-01-05T09:00"}]""",
+            "recurrence" to """{"unit":"week","interval":1,"fromCompletion":false}""",
+        ), request).single()
+        assertEquals(LocalDate.of(2026, 1, 5), task.day)
+        assertEquals(java.time.LocalTime.of(15, 0), task.time)
+        assertEquals(1, task.priority)
+        assertEquals(listOf("bici"), task.tags)
+        assertEquals("Marco Bianchi", task.assignee)
+        assertEquals("via Roma", task.location)
+        assertEquals("Con la ruota davanti", task.description)
+        assertEquals(listOf(com.gabriele.pallino.data.Reminder.Before(30), com.gabriele.pallino.data.Reminder.At(java.time.LocalDateTime.of(2026, 1, 5, 9, 0))), task.reminders)
+        assertEquals(com.gabriele.pallino.data.Recurrence(com.gabriele.pallino.data.RepeatUnit.Week), task.recurrence)
+    }
+
+    @Test fun whatTheNoteDoesNotSayIsLeftOutNotSaved() {
+        val task = TaskExtractionProtocol.Full.parse(full(
+            // nobody called Giulia, no #lavoro, no office in the note: made up
+            "assignee" to "\"Giulia\"", "tags" to "[\"lavoro\",\"#bici\"]", "location" to "\"Milano\"",
+            "deadlineTime" to "\"17:00\"",
+        ), request).single()
+        assertNull(task.assignee)
+        assertEquals(listOf("bici"), task.tags)
+        assertNull(task.location)
+        // a deadline time without a deadline
+        assertNull(task.deadlineTime)
+        // a known place counts even when the note says it another way
+        assertEquals("Ufficio", TaskExtractionProtocol.Full.parse(full("location" to "\"Ufficio\""), request).single().location)
+        assertEquals("Marco Bianchi", TaskExtractionProtocol.Full.parse(full("assignee" to "\"Marco Bianchi\""), request).single().assignee)
+    }
+
+    @Test fun theFullProtocolRejectsMalformedFields() {
+        val invalid = listOf(
+            full("time" to "\"25:00\""), full("time" to "\"3pm\""), full("priority" to "4"), full("priority" to "0"),
+            full("tags" to "[\"a\",\"b\",\"c\",\"d\"]"), full("tags" to "[1]"),
+            full("reminders" to """[{"minutesBefore":30,"at":"2026-01-05T09:00"}]"""),
+            full("reminders" to """[{"minutesBefore":null,"at":null}]"""),
+            full("reminders" to """[{"minutesBefore":-5,"at":null}]"""),
+            full("reminders" to """[{"minutesBefore":null,"at":"tomorrow"}]"""),
+            full("recurrence" to """{"unit":"weekday","interval":2,"fromCompletion":false}"""),
+            full("recurrence" to """{"unit":"fortnight","interval":1,"fromCompletion":false}"""),
+            full("recurrence" to """{"unit":"week","interval":1}"""),
+            full("description" to "\"Portare la bici\""),
+            full().replace(",\"location\":null", ""),
+            full().replace("\"version\":2", "\"version\":1"),
+            full(evidence = "Invented quote"),
+        )
+        invalid.forEach { raw -> assertTrue(raw, runCatching { TaskExtractionProtocol.Full.parse(raw, request) }.isFailure) }
+        // the short protocol's answer isn't the full one's, nor the other way round
+        assertTrue(runCatching { TaskExtractionProtocol.parse(full(), request.text) }.isFailure)
+    }
+
+    @Test fun theFullPromptListsEveryFieldAndTheNoteComesLastAsData() {
+        val keys = org.json.JSONObject(full()).getJSONArray("tasks").getJSONObject(0).keys().asSequence().toList()
+        keys.forEach { assertTrue(it, TaskExtractionProtocol.Full.SYSTEM.contains("\n$it: ")) }
+        val input = TaskExtractionProtocol.Full.input(request)
+        assertTrue(input.contains("currentDate: 2026-01-04 (Sunday)"))
+        assertTrue(input.contains("currentTime: 09:30"))
+        assertTrue(input.contains("people: Marco Bianchi"))
+        assertTrue(input.contains("places: Ufficio"))
+        assertTrue(input.contains("evening: 21:00"))
+        assertTrue(input.endsWith(request.text))
+        assertFalse(TaskExtractionProtocol.Full.SYSTEM.contains("Marco deve portare"))
     }
 }
