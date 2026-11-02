@@ -402,6 +402,11 @@ fun ProfileScreen(state: ProfileUiState, viewModel: ProfileViewModel, toaster: T
                 "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All spaces is available in the overviews. Turn off to return to separate selections.",
                 settings.sharedNavigation,
             ) { change { s -> s.copy(sharedNavigation = it) } }
+            SettingSwitch(
+                "Space switcher at the bottom (experimental)",
+                "The space dots in a row above the navigation, instead of on the right side.",
+                settings.spacePillBottom,
+            ) { change { s -> s.copy(spacePillBottom = it) } }
 
             Text(
                 "Pallino $version · offline\nEverything is saved on this phone (SQLite). Nothing is sent anywhere unless you export it.",

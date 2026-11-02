@@ -275,6 +275,8 @@ fun NotesScreen(
                 }
                 NoteGrid(others, onOpenNote, state.spaces)
             }
+            // room for the space pill at the bottom (Labs), so the last notes aren't under it
+            if (state.sharedNavigation && state.spacePillBottom) Spacer(Modifier.height(64.dp))
         }
 
         BottomNav(
@@ -286,7 +288,10 @@ fun NotesScreen(
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+    if (state.sharedNavigation) SpaceNavigationRail(
+        state.spaces, scope, ::pickScope, if (state.spacePillBottom) Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp) else Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
+        horizontal = state.spacePillBottom,
+    )
     if (sheet && !templates) NoteFiltersSheet(
         filters = filters, projects = spaceProjects, tags = tagsHere, space = sp,
         count = count, onChange = { onAction(NotesAction.FiltersChanged(it)) }, onDismiss = { sheet = false },

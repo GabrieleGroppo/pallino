@@ -25,32 +25,49 @@ import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 
 @Composable
-internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<String>, onPick: (Int) -> Unit, modifier: Modifier) {
+internal fun SpaceDots(
+    count: Int, current: Int, color: Color, names: List<String>, onPick: (Int) -> Unit, modifier: Modifier, horizontal: Boolean = false,
+) {
     val slot = 24.dp
     val gap = 6.dp
     val latestCurrent by rememberUpdatedState(current)
     val latestPick by rememberUpdatedState(onPick)
-    Column(
-        modifier
-            .width(36.dp)
-            .pointerInput(count) {
+    // the same dots in a row (Labs: at the bottom), picked by sliding sideways
+    val dots: @Composable () -> Unit = {
+        repeat(count) { i ->
+            val long by animateDpAsState(if (i == current) 24.dp else 8.dp, label = "dot")
+            val tint = if (i == current) color else color.copy(alpha = 0.6f)
+            if (horizontal) {
+                Box(Modifier.width(slot).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.height(8.dp).width(long).background(tint, RoundedCornerShape(4.dp)))
+                }
+            } else {
+                Box(Modifier.height(slot).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.width(8.dp).height(long).background(tint, RoundedCornerShape(4.dp)))
+                }
+            }
+        }
+    }
+    val gestures = modifier
+            .then(if (horizontal) Modifier.height(36.dp) else Modifier.width(36.dp))
+            .pointerInput(count, horizontal) {
                 val step = (slot + gap).toPx()
-                fun at(y: Float) = (y / step).toInt().coerceIn(0, count - 1)
+                fun at(p: androidx.compose.ui.geometry.Offset) = ((if (horizontal) p.x else p.y) / step).toInt().coerceIn(0, count - 1)
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
                     var shown = latestCurrent
-                    fun pick(y: Float) {
-                        val i = at(y)
+                    fun pick(p: androidx.compose.ui.geometry.Offset) {
+                        val i = at(p)
                         if (i != shown) {
                             shown = i
                             latestPick(i)
                         }
                     }
-                    pick(down.position.y)
+                    pick(down.position)
                     while (true) {
                         val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        pick(c.position.y)
+                        pick(c.position)
                         c.consume()
                         if (!c.pressed) break
                     }
@@ -66,21 +83,11 @@ internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<Strin
                     latestPick((latestCurrent + 1) % count)
                     true
                 }
-            },
-        verticalArrangement = Arrangement.spacedBy(gap),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        repeat(count) { i ->
-            Box(Modifier.height(slot).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val h by animateDpAsState(if (i == current) 24.dp else 8.dp, label = "dot")
-                Box(
-                    Modifier
-                        .width(8.dp)
-                        .height(h)
-                        .background(if (i == current) color else color.copy(alpha = 0.6f), RoundedCornerShape(4.dp)),
-                )
             }
-        }
+    if (horizontal) {
+        Row(gestures, horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) { dots() }
+    } else {
+        Column(gestures, verticalArrangement = Arrangement.spacedBy(gap), horizontalAlignment = Alignment.CenterHorizontally) { dots() }
     }
 }
 
@@ -88,6 +95,7 @@ internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<Strin
 @Composable
 internal fun SpaceNavigationRail(
     spaces: List<Space>, scope: SpaceId?, onPick: (SpaceId?) -> Unit, modifier: Modifier = Modifier, includeAllSpaces: Boolean = true,
+    horizontal: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val current = spaces.indexOfFirst { it.id == scope }
@@ -104,6 +112,8 @@ internal fun SpaceNavigationRail(
             }
         },
         modifier = modifier.background(Ink.Elevated, RoundedCornerShape(24.dp))
-            .border(1.dp, Ink.Line, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp, vertical = 8.dp),
+            .border(1.dp, Ink.Line, RoundedCornerShape(24.dp))
+            .padding(horizontal = if (horizontal) 10.dp else 4.dp, vertical = if (horizontal) 4.dp else 8.dp),
+        horizontal = horizontal,
     )
 }
