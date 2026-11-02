@@ -16,6 +16,7 @@ import com.gabriele.pallino.data.tasks.Proposed
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.ui.TaskEditor
 import com.gabriele.pallino.ui.theme.main
+import com.gabriele.pallino.logic.tasks.durationLabel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -173,6 +174,7 @@ internal fun proposalChanges(old: Task, new: Task): List<String> {
 internal fun proposalDetails(task: Task): List<String> = listOfNotNull(
     task.day?.let { "Planned: $it" + task.time.ifEmpty { null }?.let { time -> " $time" }.orEmpty() },
     task.deadline?.let { "Due: $it" + task.deadlineTime.ifEmpty { null }?.let { time -> " $time" }.orEmpty() },
+    task.duration?.let { "Takes " + durationLabel(it) },
     TaskParse.PRIO_NAMES[task.prio]?.takeIf { task.prio in 1..3 }?.let { "Priority: $it" },
     task.who.ifEmpty { null }?.let { "@$it" },
     task.location.ifEmpty { null }?.let { "At $it" },

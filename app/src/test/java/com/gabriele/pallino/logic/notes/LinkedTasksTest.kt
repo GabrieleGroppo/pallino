@@ -33,6 +33,10 @@ class LinkedTasksTest {
         // what the note doesn't say any more is not cleared
         val bare = linked(pill).refreshed(pill, Task(TaskId.new(), PERSONAL, "Prendere la medicina", prio = 2), null, "Prendere la medicina")!!
         assertEquals(pill.copy(prio = 2, source = "Prendere la medicina"), bare)
+        // a duration the note now says is taken; one it doesn't say stays
+        val timed = pill.copy(duration = java.time.Duration.ofMinutes(5))
+        assertEquals(java.time.Duration.ofMinutes(10), linked(timed).refreshed(timed, fresh.copy(duration = java.time.Duration.ofMinutes(10)), null, "x")!!.duration)
+        assertEquals(java.time.Duration.ofMinutes(5), linked(timed).refreshed(timed, fresh, null, "x")!!.duration)
         // a day said in the words is, for a task that doesn't repeat
         val once = pill.copy(recurrence = null)
         assertEquals(LocalDate.of(2026, 11, 5), linked(once).refreshed(once, fresh.copy(recurrence = null), LocalDate.of(2026, 11, 5), "x")!!.day)

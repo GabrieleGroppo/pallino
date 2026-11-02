@@ -77,6 +77,7 @@ import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.abs
 import kotlin.math.max
+import com.gabriele.pallino.logic.tasks.durationLabel
 
 /** Focus: open tasks grouped by the AI's sense of importance, plus a swipe review of today's tasks. */
 @Composable
@@ -458,6 +459,7 @@ private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, mo
             if (t.desc.isNotEmpty()) Text(t.desc, color = h.fg.copy(alpha = 0.9f), fontSize = 16.sp, lineHeight = 22.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, t.time, h)
+                t.duration?.let { CardMeta(AppIcons.Hourglass, durationLabel(it), h) }
                 deadlineLabel(t)?.let { CardMeta(AppIcons.CalSmall, "Deadline $it", h) }
                 if (t.prio < 4) CardMeta(AppIcons.FlagFilled, prioMarks(t.prio), h)
                 t.tags.forEach { Text("#$it", color = h.fg, fontSize = 14.sp) }

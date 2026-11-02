@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,8 +72,10 @@ import com.gabriele.pallino.logic.dayOffset
 import com.gabriele.pallino.logic.formatTime
 import com.gabriele.pallino.logic.MORNING
 import com.gabriele.pallino.logic.reminderLabel
+import com.gabriele.pallino.logic.tasks.durationLabel
 import com.gabriele.pallino.logic.tasks.startedOnItsOwn
 import java.time.Instant
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -98,6 +101,7 @@ fun TaskEditor(
     var projectId by remember { mutableStateOf(task.projectId) }
     var day by remember { mutableStateOf(task.day) }
     var time by remember { mutableStateOf(task.time) }
+    var duration by remember { mutableStateOf(task.duration) }
     var deadline by remember { mutableStateOf(task.deadline) }
     var deadlineTime by remember { mutableStateOf(task.deadlineTime) }
     var prio by remember { mutableIntStateOf(task.prio) }
@@ -124,6 +128,7 @@ fun TaskEditor(
                 space = space,
                 day = day,
                 time = time,
+                duration = duration,
                 deadline = deadline,
                 deadlineTime = if (deadline == null) "" else deadlineTime,
                 prio = prio,
@@ -262,6 +267,14 @@ fun TaskEditor(
                 Choice(if (custom) time else "Pick a time…", custom, c.main, icon = AppIcons.Clock) { picker = "time" }
             }
 
+            // how long it takes: the usual ones, or hours and minutes up to a day
+            Field("Duration") {
+                Choice("None", duration == null, c.main) { duration = null }
+                USUAL_DURATIONS.forEach { d -> Choice(durationLabel(d), duration == d, c.main) { duration = d } }
+                val custom = duration?.takeIf { it !in USUAL_DURATIONS }
+                Choice(custom?.let(::durationLabel) ?: "Other…", custom != null, c.main, icon = AppIcons.Hourglass) { picker = "duration" }
+            }
+
             Field("Deadline") {
                 Choice("None", deadline == null, c.main) { deadline = null }
                 Choice(deadline?.let { "By " + dateLabel(it) } ?: "Pick a date…", deadline != null, c.main, icon = AppIcons.Alarm) { picker = "deadline" }
@@ -382,6 +395,24 @@ fun TaskEditor(
                 text = { TimePicker(state = state) },
             )
         }
+        "duration" -> {
+            // hours and minutes, typed: 45 minutes when there is none
+            val d = duration ?: Duration.ofMinutes(45)
+            val state = rememberTimePickerState(initialHour = d.toHours().toInt(), initialMinute = (d.toMinutes() % 60).toInt(), is24Hour = true)
+            AlertDialog(
+                onDismissRequest = { picker = null },
+                title = { Text("How long it takes") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val minutes = state.hour * 60L + state.minute
+                        if (minutes > 0) duration = Duration.ofMinutes(minutes)
+                        picker = null
+                    }) { Text("Set") }
+                },
+                dismissButton = { TextButton(onClick = { picker = null }) { Text("Cancel") } },
+                text = { TimeInput(state = state) },
+            )
+        }
         "time", "deadlineTime" -> {
             // the picker opens on the time already set, 9:00 when there is none (noon for a deadline)
             val isTime = picker == "time"
@@ -402,6 +433,9 @@ fun TaskEditor(
         }
     }
 }
+
+/** The durations offered as they are: a quarter of an hour, half an hour, an hour, two. */
+private val USUAL_DURATIONS = listOf(15L, 30L, 60L, 120L).map(Duration::ofMinutes)
 
 /** The deadline times offered as they are: noon, the end of the afternoon, the last minute of the day. */
 private val DEADLINE_TIMES = listOf("12:00 PM", "6:00 PM", "11:59 PM")

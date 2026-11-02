@@ -8,6 +8,10 @@ import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.capTags
 import com.gabriele.pallino.data.settings.DayPart
 import com.gabriele.pallino.data.settings.DayParts
+import com.gabriele.pallino.logic.tasks.durationLabel
+import com.gabriele.pallino.logic.tasks.durationToken
+import com.gabriele.pallino.logic.tasks.findDuration
+import java.time.Duration
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -28,6 +32,7 @@ import java.util.Locale
  * A part of the day after the day ("tomorrow morning", "venerdì sera"; "this afternoon", "stamattina", "tonight" are
  * today's) gives the time of [dayParts], unless a time is written: then it says which half of the day it is in
  * ("domani sera alle 8" is 20:00). The same for a deadline ("by friday evening", "entro domani sera").
+ * "~" says how long it takes ("~30m", "~1h30", "~2 ore": [findDuration]), never when.
  */
 class TaskParse(
     private val src: String,
@@ -36,7 +41,11 @@ class TaskParse(
     private val dayParts: DayParts = DayParts(),
 ) {
     private val today = now.toLocalDate()
-    private val low = src.lowercase()
+    private val durationFound = findDuration(src)
+    /** How long it takes, written after "~" ("~1h30"); the other words don't see it ("~2 ore" is no time). */
+    val duration: Duration? = durationFound?.first
+    private val durationRange: IntRange? = durationFound?.second
+    private val low = src.lowercase().let { l -> durationRange?.let { r -> l.replaceRange(r, " ".repeat(r.count())) } ?: l }
     private val repeatMatch = parseRecurrence(src)
     val recurrence = repeatMatch?.rule
     private val lowNoRepeat = repeatMatch?.let { low.replaceRange(it.range, " ".repeat(it.range.count())) } ?: low
@@ -139,6 +148,7 @@ class TaskParse(
     /** Feedback chips shown under the field, in the design's order. */
     val chips: List<String> = buildList {
         if (dateSet) add(dateVal)
+        duration?.let { add(durationLabel(it)) }
         recurrence?.let { add(it.label) }
         if (deadlineSet) add("Deadline $deadlineVal")
         if (prio != null) add(prioVal)
@@ -185,6 +195,9 @@ class TaskParse(
     /** The text with the priority replaced (null removes it), for the Priority menu. */
     fun withPrio(p: Int?): String = append(without(listOf(prioMatch?.range)), p?.takeIf { it in 1..3 }?.let(::prioMarks))
 
+    /** The text with the duration replaced (null removes it): "~1h30". */
+    fun withDuration(d: Duration?): String = append(without(listOf(durationRange)), d?.let { "~" + durationToken(it) })
+
     /** The text with the &project replaced (null removes it), for the Project menu. */
     fun withProject(slug: String?): String = append(without(listOf(projectMatch?.range)), slug?.let { "&$it" })
 
@@ -193,7 +206,7 @@ class TaskParse(
         without(
             listOf(
                 repeatMatch?.range, deadlineMatch?.range, dateRange, partMatch?.range, timeRange, prioMatch?.range, whoMatch?.range,
-                locMatch?.range, projectMatch?.range,
+                locMatch?.range, projectMatch?.range, durationRange,
             ) +
                 tagMatches.map { it.range } + reminderMatches.map { it.range },
         )
@@ -209,6 +222,7 @@ class TaskParse(
         deadline = deadlineDay,
         deadlineTime = deadlineTime?.let(::formatTime) ?: "",
         prio = prio ?: 4,
+        duration = duration,
         tags = tags,
         // "@me" (or "@io") is you; another name stays as written, and the store finds the person (resolvePerson)
         who = when {

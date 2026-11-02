@@ -38,6 +38,7 @@ internal class LinkedTasks(note: Note, existing: List<Task>, private val key: (S
             desc = fresh.desc.ifBlank { task.desc },
             day = explicitDay?.takeUnless { day -> repeatsOnTheSameDay(task.day, day, fresh.recurrence ?: task.recurrence) } ?: task.day,
             time = fresh.time.ifEmpty { task.time },
+            duration = fresh.duration ?: task.duration,
             deadline = fresh.deadline ?: task.deadline,
             deadlineTime = fresh.deadlineTime.ifEmpty { task.deadlineTime },
             prio = fresh.prio.takeIf { it != NO_PRIORITY } ?: task.prio,

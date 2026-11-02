@@ -330,8 +330,9 @@ Stato: fasi 1–9 completate; Pallino Cloud collegato per il profilo; ritocchi a
 5. Spostare in pacchetti di dominio i file UI ancora piatti (`ui/TaskEditor.kt`, `ui/NoteViews.kt`, …) quando si
    toccano; `continueLists` (`logic/NoteLanguage.kt`) verso la UI dell'editor.
 
-Sul branch `feature/status-duration` (da `feature/cloud-ai`): lo status delle task (To do / In progress / Done), poi
-la durata, base del planning (sezioni in fondo).
+Sul branch `feature/status-duration` (da `feature/cloud-ai`): lo status delle task (To do / In progress / Done) e la
+durata con `~`, base del planning (sezioni in fondo). Prossimo: il planning (fase 3, `docs/BACKLOG.md`); l'AI non
+legge ancora la durata dalle note.
 
 ## Fasi successive
 
@@ -508,3 +509,24 @@ con l'orologio finto). Pixel 10: "Status auto test" oggi alle 21:07 diventa In p
 progress since 9:07 PM"), *Tomorrow* la rimette To do; *Start* la avvia a mano e *To do* nell'editor la riporta da
 fare; il filtro In progress ne mostra 0 dopo lo snooze. Restano sull'emulatore "Status auto test" e "Status manual
 test".
+
+## Durata delle task (2 novembre 2026)
+
+- `Task.duration: Duration?` (colonna `tasks.duration_minutes`, database versione 4, `AutoMigration(3, 4)`;
+  `durationMinutes` nel backup solo quando c'è, e da un minuto a un giorno, `MAX_DURATION_MINUTES`).
+- `logic/tasks/Durations.kt`: `DURATION_RE` / `findDuration` (dopo `~`, staccata, in inglese e in italiano),
+  `parseDuration` (senza `~`), `durationToken` ("1h30"), `durationLabel` (quella dei promemoria: "1 h 30 min"),
+  `durationTokenAtCursor` e `durationSuggestions` per la barra di Add. `TaskParse` toglie la durata dal testo prima
+  delle altre regole (così `~2 ore` non è un orario), la toglie dal titolo, la mette nei chip e in `toTask`;
+  `withDuration`. Le regole dell'estrazione dalle note passano da `TaskParse`, quindi la leggono anche loro; estraendo
+  di nuovo, `LinkedTasks.refreshed` prende la durata che la nota ora dice e altrimenti tiene quella della task.
+- UI: riga di Tasks ("3:00 PM · 1 h 30 min", o la clessidra `AppIcons.Hourglass`), *Duration* nella pagina e nella
+  carta della review di Focus, anteprima di Add, barra "Takes" dopo `~`, campo *Duration* nell'editor (None, 15 min,
+  30 min, 1 h, 2 h, *Other…* con `TimeInput` ore e minuti), "Takes …" nelle proposte dell'estrazione.
+
+Verifica: 400 test, lint senza errori (parsing e casi esclusi, `TaskParse`, Room e ripetizioni, backup, migrazione
+3→4). Pixel 10: "Ripassare capitolo 3 domani alle 15 ~" propone 15 min, 30 min, 1 h, 2 h; con "1h30" la barra dice
+"1 h 30 min", l'anteprima "Tomorrow, 3:00 PM" e "1 h 30 min" con il titolo pulito; la riga "3:00 PM · 1 h 30 min", la
+pagina *Duration*; *Other…* nell'editor salva le ore e i minuti scelti (4 h 30 min: con i tasti inviati da adb il
+`TimeInput` sposta il fuoco a modo suo, con la tastiera vera no). Resta sull'emulatore "Ripassare capitolo 3",
+domani alle 15, 4 h 30 min.

@@ -148,6 +148,11 @@ import com.gabriele.pallino.logic.listItems
 import com.gabriele.pallino.logic.toggleTodoLine
 import java.time.Instant
 import java.time.ZoneOffset
+import com.gabriele.pallino.logic.tasks.durationLabel
+import com.gabriele.pallino.logic.tasks.durationSuggestions
+import com.gabriele.pallino.logic.tasks.durationToken
+import com.gabriele.pallino.logic.tasks.durationTokenAtCursor
+import com.gabriele.pallino.logic.tasks.parseDuration
 
 /** What is being written on Capture; kept above the screen so it survives a trip to Search or Tasks. */
 class CaptureState {
@@ -490,6 +495,19 @@ fun CaptureScreen(
         val part = typingPlace ?: return
         val cut = f.selection.end
         val before = f.text.substring(0, cut).dropLast(part.length) + name + " "
+        val after = f.text.substring(cut).trimStart()
+        state.text = TextFieldValue(before + after, TextRange(before.length))
+    }
+    // "~…" being typed in a task: how long it takes
+    val typingDuration = if (isNote || typingProject != null) null else activeField?.let { durationTokenAtCursor(it.text, it.selection.end) }
+    val durationOptions = typingDuration?.let(::durationSuggestions).orEmpty()
+    // what is typed after "~" may be a whole duration already ("~45m")
+    val typedDuration = typingDuration?.let { parseDuration(it) }?.takeIf { d -> durationOptions.none { it == d } }
+    fun completeDuration(d: java.time.Duration) {
+        val f = activeField ?: return
+        val part = typingDuration ?: return
+        val cut = f.selection.end
+        val before = f.text.substring(0, cut).dropLast(part.length) + durationToken(d) + " "
         val after = f.text.substring(cut).trimStart()
         state.text = TextFieldValue(before + after, TextRange(before.length))
     }
@@ -974,6 +992,29 @@ fun CaptureScreen(
                     }
                 }
             }
+        } else if (typingDuration != null) {
+            // writing "~…": how long it takes
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("Takes", color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                (listOfNotNull(typedDuration) + durationOptions).forEach { d ->
+                    val typed = d == typedDuration
+                    Pill(onClick = { completeDuration(d) }, background = if (typed) cur.main else cur.container, startPad = 12.dp, endPad = 14.dp,
+                        modifier = Modifier.semantics { contentDescription = "Takes ${durationLabel(d)}" }) {
+                        val fg = if (typed) Color.White else cur.ink
+                        Icon(if (typed) AppIcons.Check else AppIcons.Hourglass, null, tint = fg, modifier = Modifier.size(18.dp))
+                        Text(durationLabel(d), color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                }
+            }
         } else if (typingReminder != null) {
             // writing ";…": when to be reminded
             Row(
@@ -1129,6 +1170,7 @@ private fun TaskPreview(task: Task, project: String?, h: Header, modifier: Modif
         val today = LocalToday.current
         val facts = buildList {
             whenLabel(task, today)?.let { add(AppIcons.Cal to it) }
+            task.duration?.let { add(AppIcons.Hourglass to durationLabel(it)) }
             task.recurrence?.let { add(AppIcons.Repeat to it.label) }
             deadlineLabel(task)?.let { add(AppIcons.Alarm to "Deadline $it") }
             if (task.prio < 4) add(AppIcons.FlagFilled to prioLabel(task.prio))

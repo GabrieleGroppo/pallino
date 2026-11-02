@@ -85,6 +85,7 @@ import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.logic.prioMarks
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
+import com.gabriele.pallino.logic.tasks.durationLabel
 
 /** Tasks ([TasksViewModel]); the lifecycle boundary. */
 @Composable
@@ -488,9 +489,15 @@ private fun TaskRow(
                                 Text(repeat.label, color = c.ink, fontSize = 13.sp)
                             }
                         }
+                        // with a time, how long goes after it ("3:00 PM · 1 h"); without, on its own
                         if (t.time.isNotEmpty()) Meta {
                             Icon(AppIcons.Clock, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
-                            Text(t.time, color = Ink.Muted, fontSize = 13.sp)
+                            Text(t.time + t.duration?.let { " · " + durationLabel(it) }.orEmpty(), color = Ink.Muted, fontSize = 13.sp)
+                        } else t.duration?.let { d ->
+                            Meta {
+                                Icon(AppIcons.Hourglass, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
+                                Text(durationLabel(d), color = Ink.Muted, fontSize = 13.sp)
+                            }
                         }
                         deadlineLabel(t)?.let { d ->
                             Meta {

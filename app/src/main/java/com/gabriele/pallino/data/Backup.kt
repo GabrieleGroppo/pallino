@@ -4,6 +4,7 @@ import com.gabriele.pallino.data.legacy.LegacyBackup
 import com.gabriele.pallino.data.legacy.LegacyMapper
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 
@@ -47,7 +48,7 @@ object Backup {
         .put("due", t.day?.let { it.toEpochDay() - base } ?: JSONObject.NULL).put("time", t.time)
         .put("deadline", t.deadline?.let { it.toEpochDay() - base } ?: JSONObject.NULL)
         .put("deadlineTime", t.deadlineTime)
-        .put("prio", t.prio).put("tags", JSONArray(t.tags)).put("who", t.who).put("location", t.location)
+        .put("prio", t.prio).apply { t.duration?.let { put("durationMinutes", it.toMinutes()) } }.put("tags", JSONArray(t.tags)).put("who", t.who).put("location", t.location)
         .put("done", t.done).apply { if (t.started) put("started", true) }.put("noteId", t.noteId?.value ?: JSONObject.NULL).put("parentId", t.parentId?.value ?: JSONObject.NULL)
         .put("projectId", t.projectId?.value ?: JSONObject.NULL)
         .put("reminders", JSONArray(t.reminders.map { it.encode() }))
@@ -90,6 +91,8 @@ object Backup {
         deadline = if (o.isNull("deadline")) null else LocalDate.ofEpochDay(base + o.getLong("deadline")),
         deadlineTime = o.optString("deadlineTime"),
         prio = o.optInt("prio", 4),
+        // from a minute to a day, as the app writes them; anything else is no duration
+        duration = o.optLong("durationMinutes").takeIf { it in 1..MAX_DURATION_MINUTES }?.let(Duration::ofMinutes),
         tags = strings(o.optJSONArray("tags")),
         who = o.optString("who"),
         location = o.optString("location"),

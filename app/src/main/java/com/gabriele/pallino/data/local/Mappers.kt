@@ -15,6 +15,7 @@ import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -30,7 +31,7 @@ fun Task.toRows(position: Int) = TaskRows(
     TaskEntity(
         id = id.value, spaceId = space.value, position = position, title = title, description = desc,
         dueDay = day?.toEpochDay(), time = time, deadlineDay = deadline?.toEpochDay(), deadlineTime = deadlineTime,
-        priority = prio, who = who, location = location, done = done, started = started, noteId = noteId?.value, parentId = parentId?.value,
+        priority = prio, durationMinutes = duration?.toMinutes()?.toInt(), who = who, location = location, done = done, started = started, noteId = noteId?.value, parentId = parentId?.value,
         projectId = projectId?.value, recurrence = recurrence?.let(RecurrenceCodec::encode), habit = HabitCodec.encode(habit),
         source = source,
     ),
@@ -46,7 +47,8 @@ fun Task.toRows(position: Int) = TaskRows(
 fun TaskRows.toModel() = Task(
     id = TaskId(task.id), space = SpaceId(task.spaceId), title = task.title, desc = task.description,
     day = task.dueDay?.let(LocalDate::ofEpochDay), time = task.time, deadline = task.deadlineDay?.let(LocalDate::ofEpochDay),
-    deadlineTime = task.deadlineTime, prio = task.priority, tags = tags.map { it.tag }, who = task.who, location = task.location,
+    deadlineTime = task.deadlineTime, prio = task.priority,
+    duration = task.durationMinutes?.let { Duration.ofMinutes(it.toLong()) }, tags = tags.map { it.tag }, who = task.who, location = task.location,
     done = task.done, started = task.started, noteId = task.noteId?.let(::NoteId), parentId = task.parentId?.let(::TaskId),
     projectId = task.projectId?.let(::ProjectId),
     reminders = reminders.mapNotNull { r ->

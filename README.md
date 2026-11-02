@@ -16,7 +16,7 @@ tiene nell'account il profilo (nome e cognome). Cosa manca per la beta è in [do
 **Capture**
 - Campo task con riconoscimento del linguaggio naturale (in inglese e in italiano):
   `tomorrow 5pm`, `by friday`, `!!!` / `!!` / `!` (urgente / alta / media, da soli), `#tag`,
-  `&progetto`, `@nome`, `at luogo`. I chip sotto il campo e i tile si accendono man mano che scrivi.
+  `&progetto`, `@nome`, `at luogo`, `~1h30` (quanto dura). I chip sotto il campo e i tile si accendono man mano che scrivi.
   In italiano: `domani`, `dopodomani`, `stasera`, `lunedì`…`domenica` (anche senza accento), `la prossima settimana`,
   `alle 17`, `alle ore 18.30`, `alle 5 di pomeriggio` (un'ora da 1 a 6 da sola è di pomeriggio: `alle 5` sono le 17),
   `entro venerdì` / `scadenza venerdì`, i luoghi noti con `a`, `al`, `alla`, `all'`, `in`, `presso`; e i promemoria:
@@ -35,6 +35,13 @@ tiene nell'account il profilo (nome e cognome). Cosa manca per la beta è in [do
   `by fri 5pm`, `by friday at 17:30`, `entro venerdì alle 12`, `scadenza lunedì ore 18.30`; un'ora da sola è una
   scadenza nel giorno della task, o oggi: `by 5pm`, `domani entro le 12`, `entro le 5 di pomeriggio`. Senza ora vale per
   tutto il giorno. Il suo effetto è in Focus, che la porta in alto da sola, e nei riepiloghi del mattino e della sera.
+- **Durata** con `~` ("circa"), staccata dal resto: `~15m`, `~30min`, `~45 min`, `~1h`, `~1h30`, `~1h 30m`, `~1.5h`,
+  `~2 ore`, `~1 ora`, `~20 minuti`; da un minuto a un giorno. Dice quanto prende la task, mai quando (`~2 ore` non è
+  un orario) e un numero senza unità (`~30 pagine`) resta nel titolo. Scrivendo `~` la barra sopra la tastiera propone
+  15 min, 30 min, 1 h e 2 h, e una durata già intera ("~45m") compare per prima, spuntata. Nella lista va dopo l'ora
+  ("3:00 PM · 1 h 30 min"), o da sola con la clessidra; la pagina della task ha *Duration*, l'editor le scelte None,
+  15 min, 30 min, 1 h, 2 h e *Other…* (ore e minuti). Le ripetizioni la tengono, i sottotask no. È la base del planning
+  che verrà: con un giorno e un'ora, una task è un blocco della giornata.
 - Scrivendo `&` la barra sopra la tastiera suggerisce i progetti dello spazio (o "New …"); un `&nome`
   che non esiste ancora crea il progetto al salvataggio. Vale anche nelle note.
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.

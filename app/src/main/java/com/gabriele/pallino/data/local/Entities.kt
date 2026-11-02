@@ -79,6 +79,8 @@ data class TaskEntity(
     @ColumnInfo(name = "deadline_time") val deadlineTime: String,
     /** 1 (urgent) to 4 (none). */
     val priority: Int,
+    /** How long it takes, in minutes, or null. Since version 4. */
+    @ColumnInfo(name = "duration_minutes") val durationMinutes: Int? = null,
     /** "me", a person's name, or empty. */
     val who: String,
     val location: String,

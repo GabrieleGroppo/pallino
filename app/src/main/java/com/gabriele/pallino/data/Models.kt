@@ -1,6 +1,7 @@
 package com.gabriele.pallino.data
 
 import com.gabriele.pallino.logic.projectKey
+import java.time.Duration
 import java.time.LocalDate
 
 /**
@@ -80,6 +81,11 @@ data class Task(
     val deadlineTime: String = "",
     /** 1 (urgent) to 4 (none). */
     val prio: Int = 4,
+    /**
+     * How long it takes, from a minute to a day ("~1h30" when it was written); null when nobody said. With [day] and
+     * [time] it is a block of that day.
+     */
+    val duration: Duration? = null,
     val tags: List<String> = emptyList(),
     /** Initial of the assignee; "G" is the user. */
     val who: String = "",
@@ -110,6 +116,9 @@ data class Task(
 
 /** A task and its subtasks; subtasks can't have their own. */
 const val MAX_TASK_LEVELS = 2
+
+/** The longest a task can take ([Task.duration]), in minutes: a day. Longer is no block of a day. */
+const val MAX_DURATION_MINUTES = 24 * 60
 
 /** Tags of a task, note or list: three at most. */
 const val MAX_TAGS = 3

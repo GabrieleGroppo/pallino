@@ -56,6 +56,8 @@ object AppIcons {
     val Back = stroke("M19 12H5M11 6l-6 6 6 6", 2.2f)
     val Close = stroke("M6 6l12 12M18 6L6 18", 2.4f)
     val Clock = stroke(circle(12f, 12f, 9f) + "M12 7v5l3 2")
+    /** How long a task takes. */
+    val Hourglass = stroke("M7 3h10M7 21h10M8 3v3a4 4 0 0 0 1.6 3.2L12 11l2.4-1.8A4 4 0 0 0 16 6V3M8 21v-3a4 4 0 0 1 1.6-3.2L12 13l2.4 1.8A4 4 0 0 1 16 18v3")
     /** Pallino Cloud. */
     val Cloud = stroke("M7 18.5h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 9.6 4.5 4.5 0 0 0 7 18.5z")
     /** Labs: what is still an experiment. */
