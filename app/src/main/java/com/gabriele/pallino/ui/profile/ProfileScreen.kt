@@ -5,6 +5,8 @@ import com.gabriele.pallino.ui.theme.*
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -111,7 +113,10 @@ fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: (
     EntryScope("profile") {
         val viewModel: ProfileViewModel = viewModel(factory = factory)
         val state by viewModel.uiState.collectAsStateWithLifecycle()
-        ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace, onOpenAccount)
+        // the page fades in once its data is there, rather than appearing all at once after a blank screen
+        AnimatedVisibility(!state.isLoading, enter = fadeIn()) {
+            ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace, onOpenAccount)
+        }
     }
 
 @Composable
@@ -119,7 +124,6 @@ fun ProfileScreen(
     state: ProfileUiState, viewModel: ProfileViewModel, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {},
     onOpenAccount: () -> Unit = {},
 ) {
-    if (state.isLoading) return
     val focus = LocalFocusManager.current
     val settings = state.settings
     fun change(f: (AppSettings) -> AppSettings) = viewModel.onAction(ProfileAction.Settings(f))

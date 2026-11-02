@@ -313,12 +313,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
-        if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container), toaster) else AnimatedContent(
-            targetState = screen,
-            // every screen, Search too, comes in the same way
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "screen",
-        ) { s ->
+        if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container), toaster) else ScreenSwitch(screen) { s ->
             when (s) {
                 Screen.Capture -> CaptureRoute(
                     viewModel = captureModel,
@@ -422,6 +417,17 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
 }
+
+/**
+ * Every screen, Search too, comes in the same way: a fade, and only that. Screens take the whole window, so their size
+ * isn't animated: a page with nothing to show yet (Profile before its data) would shrink the one going away.
+ */
+@Composable
+internal fun <S> ScreenSwitch(screen: S, content: @Composable (S) -> Unit) = AnimatedContent(
+    targetState = screen,
+    transitionSpec = { fadeIn() togetherWith fadeOut() using null },
+    label = "screen",
+) { content(it) }
 
 @Composable
 private fun ToastBar(message: String, action: Pair<String, () -> Unit>?, onAction: () -> Unit) {
