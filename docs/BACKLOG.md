@@ -36,6 +36,11 @@ Things agreed on but not built yet. Newest requests first.
 - **Local full-screen notifications.** For urgent reminders (p1 or a deadline due now), like an alarm:
   `setFullScreenIntent` with the `USE_FULL_SCREEN_INTENT` permission (Android 14+ asks the user), and
   Done / Snooze actions.
+- **When a note was written.** Notes (and tasks) keep no date: save when a note was created and last changed
+  (a Room migration, a field in the backup). Show it on the note, sort and search by it, and give it to task
+  extraction: "domani" or "sabato" mean the day after the note (or the sentence) was written, not the day it is
+  extracted again. Today the extraction reads them from the day it runs, and leaves alone the tasks whose sentence
+  hasn't changed so that they don't move.
 
 ## AI and Focus
 
