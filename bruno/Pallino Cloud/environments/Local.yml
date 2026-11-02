@@ -3,16 +3,16 @@ variables:
   - name: base_url
     value: http://localhost:8080
   - name: email
-    value: gabriele.groppo03@gmail.com
+    value: gabriele.groppo@pallino.com
   - name: password
-    value: Pallino demo password 123!
+    value: passowordsupersecret
   - name: new_password
-    value: Pallino demo changed password 456!
+    value: passowordsupersecret-new
   - name: first_name
-    value: Ada
+    value: Gabriele
   - name: last_name
-    value: Lovelace
+    value: Groppo
   - name: updated_first_name
-    value: Augusta Ada
+    value: User
   - name: updated_last_name
-    value: Byron
+    value: Pallino
