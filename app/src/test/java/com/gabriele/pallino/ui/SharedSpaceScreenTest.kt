@@ -66,7 +66,7 @@ class SharedSpaceScreenTest {
         assertEquals(third, data.store.notesSpace)
     }
 
-    @Test fun addUsesThePillWithoutAllSpacesAndKeepsTheDraftWhenChangingSpace() {
+    @Test fun addUsesTheBareDotsWithoutAllSpacesAndKeepsTheDraftWhenChangingSpace() {
         val data = TestData()
         val work = data.store.addSpace("Work", 0)
         data.store.sharedSpaceNavigation = true
@@ -84,7 +84,7 @@ class SharedSpaceScreenTest {
         rule.onAllNodes(hasContentDescription("All spaces", substring = true)).assertCountEquals(0)
     }
 
-    @Test fun swipesOutsideTheAddPillDoNotChangeSpaceOrOpenSearch() {
+    @Test fun swipesOutsideTheAddDotsDoNotChangeSpaceOrOpenSearch() {
         val data = TestData()
         data.store.addSpace("Work", 0)
         data.store.sharedSpaceNavigation = true
@@ -104,6 +104,21 @@ class SharedSpaceScreenTest {
         assertEquals(0, openedSearch)
         rule.onNodeWithText("Search").performClick()
         assertEquals(1, openedSearch)
+    }
+
+    @Test fun onAddTheHandlesOfAListAreNotUnderTheDots() {
+        val data = TestData()
+        data.store.addSpace("Work", 0)
+        data.store.sharedSpaceNavigation = true
+        val draft = CaptureState().apply {
+            isNote = true
+            isList = true
+            list = ListDraft("- [ ] Milk\n- [ ] Bread")
+        }
+        rule.setContent { CaptureScreen(data, draft, Toaster(), onNav = {}, onOpenProfile = {}) }
+        val dots = rail().fetchSemanticsNode().boundsInRoot
+        val handle = rule.onNodeWithContentDescription("Move Milk").fetchSemanticsNode().boundsInRoot
+        assertTrue("handle $handle under the dots $dots", handle.right <= dots.left)
     }
 
     @Test fun theTrialIsAbsentUntilEnabled() {

@@ -31,7 +31,8 @@ tiene nell'account il profilo (nome e cognome). Cosa manca per la beta è in [do
   nota, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
 - Task / Note / List si sceglie con i pulsanti in alto (niente più doppio tap).
 - Tap o trascinamento sui pallini a destra per cambiare spazio, con una vibrazione a ogni cambio.
-  Con la navigazione sperimentale di Labs anche Add usa la stessa pillola flottante delle altre pagine.
+  Anche con la navigazione sperimentale di Labs Add tiene i pallini senza pillola, e il testo lascia loro la sua
+  striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini.
   Gli swipe fuori dal selettore non cambiano spazio né aprono Search.
 - **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
 - Note in Markdown, scritte direttamente: `# titolo`, `- elenco`, `1. elenco`, `- [ ] to-do`, `> citazione`,
@@ -294,7 +295,8 @@ nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spa
 
 **Navigazione per spazio (sperimentale, spenta di default)**: Profilo → *Labs* → **Shared space navigation
 (experimental)**. Porta la barra verticale di pallini di Add anche in **Tasks, Notes e Focus**, a metà schermo
-sul lato destro, con la stessa pillola anche su **Add** (senza All spaces, perché serve uno spazio in cui salvare).
+sul lato destro, in una pillola; su **Add** restano i pallini di sempre, senza pillola e senza All spaces (serve uno
+spazio in cui salvare).
 Tocco o trascinamento sui pallini cambiano spazio con una vibrazione; la scelta segue i tab,
 aggiorna il colore dell'intestazione e filtra i contenuti, inclusa la review di Focus. Il primo pallino è **All spaces**
 nelle viste d'insieme; aprendo Add da All si torna all'ultimo spazio concreto, dove si salverà ciò che si scrive.

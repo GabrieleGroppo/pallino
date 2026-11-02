@@ -86,18 +86,16 @@ internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<Strin
 
 /** A narrow, dedicated gesture target: list scrolling and task swipes outside it keep their usual meaning. */
 @Composable
-internal fun SpaceNavigationRail(
-    spaces: List<Space>, scope: SpaceId?, onPick: (SpaceId?) -> Unit, modifier: Modifier = Modifier, includeAllSpaces: Boolean = true,
-) {
+internal fun SpaceNavigationRail(spaces: List<Space>, scope: SpaceId?, onPick: (SpaceId?) -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
     val current = spaces.indexOfFirst { it.id == scope }
     val color = spaces.getOrNull(current)?.ink ?: Ink.Accent
-    val offset = if (includeAllSpaces) 1 else 0
+    // the first dot is All spaces (current -1 → 0)
     SpaceDots(
-        count = spaces.size + offset, current = current + offset, color = color,
-        names = (if (includeAllSpaces) listOf("All spaces") else emptyList()) + spaces.map { it.name },
+        count = spaces.size + 1, current = current + 1, color = color,
+        names = listOf("All spaces") + spaces.map { it.name },
         onPick = { index ->
-            val chosen = index - offset
+            val chosen = index - 1
             if (chosen != current) {
                 onPick(spaces.getOrNull(chosen)?.id)
                 haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)

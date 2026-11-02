@@ -651,7 +651,7 @@ fun CaptureScreen(
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
-                    val endPad = if (prefs.sharedNavigation) 0.dp else 36.dp
+                    val endPad = 36.dp
                     when {
                         listening || state.transcribing -> ListeningView(locked, state.transcribing, state.heard, h)
                         !isNote && state.preview -> TaskPreview(
@@ -883,23 +883,13 @@ fun CaptureScreen(
                 }
             }
 
-            val selectorModifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)
-            if (prefs.sharedNavigation) {
-                SpaceNavigationRail(
-                    spaces = ui.spaces,
-                    scope = idx,
-                    onPick = { id -> id?.let { onAction(CaptureAction.SpacePicked(it)) } },
-                    modifier = selectorModifier,
-                    // Add always needs a concrete destination for the task or note being written.
-                    includeAllSpaces = false,
-                )
-            } else {
-                SpaceDots(
-                    count = ui.spaces.size, current = ui.spaces.indexOfFirst { it.id == idx }, color = h.accent, names = ui.spaces.map { it.name },
-                    onPick = { i -> onAction(CaptureAction.SpacePicked(ui.spaces[i].id)); haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
-                    modifier = selectorModifier,
-                )
-            }
+            // the bare dots, with the shared navigation too: no pill, and no All spaces (what is written needs a space);
+            // the writing area keeps their width free, so the handles of a list's items aren't under them
+            SpaceDots(
+                count = ui.spaces.size, current = ui.spaces.indexOfFirst { it.id == idx }, color = h.accent, names = ui.spaces.map { it.name },
+                onPick = { i -> onAction(CaptureAction.SpacePicked(ui.spaces[i].id)); haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
+            )
         }
 
         // ---------- below: quick-settings tiles + navigation, or the bar above the keyboard ----------
