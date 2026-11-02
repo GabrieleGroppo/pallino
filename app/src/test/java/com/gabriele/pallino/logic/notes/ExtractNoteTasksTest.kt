@@ -120,6 +120,18 @@ class ExtractNoteTasksTest {
         assertEquals("", gym.who)
     }
 
+    @Test fun aNotesTasksCarryItsTagsAfterTheirOwnWithRulesAndWithAi() = runTest {
+        val tagged = note.copy(tags = listOf("work", "q4"))
+        val settings = FakeSettingsRepository()
+        val rules = ExtractNoteTasks(settings, FakeTaskRepository(), null, clock)(tagged, emptyList()) as NoteExtraction.Ready
+        rules.proposals.forEach { assertEquals(listOf("work", "q4"), it.task.tags) }
+        settings.settings.value = AppSettings(extractionMode = ExtractionMode.Ai)
+        val ai = Provider(AiExtraction.Success(listOf(AiTask("Call Luca", evidence = "Call Luca", tags = listOf("calls", "work")))))
+        val result = ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)(tagged, emptyList()) as NoteExtraction.Ready
+        // three at most, no repeats
+        assertEquals(listOf("calls", "work", "q4"), result.proposals.single().task.tags)
+    }
+
     @Test fun errorsNeverSilentlyFallBackToRules() = runTest {
         val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
         val ai = Provider(AiExtraction.ModelMissing)

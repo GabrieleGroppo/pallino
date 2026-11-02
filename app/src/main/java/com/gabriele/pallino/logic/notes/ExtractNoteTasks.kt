@@ -44,7 +44,7 @@ class ExtractNoteTasks(
         val existing = tasks.observeTasks().first()
         if (note.isTemplate) return NoteExtraction.Ready(emptyList())
         if (rules || preferences.extractionMode == ExtractionMode.Rules) {
-            return NoteExtraction.Ready(extractTasks(note, existing, places, preferences.dayParts, now))
+            return NoteExtraction.Ready(extractTasks(note, existing, places, preferences.dayParts, now).withTagsOf(note))
         }
         val engine = preferences.aiEngine(AiStep.TaskExtraction)
         val people = spaces?.observeSpaces()?.first()?.firstOrNull { it.id == note.space }?.people.orEmpty().map { it.name }
@@ -86,9 +86,13 @@ class ExtractNoteTasks(
                         proposals += Proposed(task, candidate.parent?.let(remap::get), candidate.evidence)
                     }
                 }
-                NoteExtraction.Ready(proposals)
+                NoteExtraction.Ready(proposals.withTagsOf(note))
             }
             else -> NoteExtraction.Problem(result)
         }
     }
 }
+
+/** A note's tasks carry its tags, after their own (three at most, as always). */
+private fun List<Proposed>.withTagsOf(note: Note): List<Proposed> =
+    if (note.tags.isEmpty()) this else map { it.copy(task = it.task.copy(tags = capTags(it.task.tags + note.tags))) }

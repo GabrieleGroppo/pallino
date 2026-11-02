@@ -100,8 +100,9 @@ solo se la nota lo dice per quella task, mai per ipotesi; con la nota arrivano d
 mattina/pomeriggio/sera, le persone dello spazio e i luoghi noti. Pallino controlla la risposta: formato di ogni
 campo, estratto presente nella nota, e scarta persone, luoghi e tag che nella nota non ci sono (un luogo noto
 vale anche detto in altro modo). Le proposte mostrano tutto ciò che verrebbe salvato, da rivedere prima di creare
-le task. I modelli sul telefono, piccoli, restano al protocollo breve (titolo, date, sottotask). Nelle note
-Pallino sposta gli #hashtag tra i tag della nota, quindi il testo inviato di solito non ne contiene. La chiave si crea su aistudio.google.com e si inserisce in **Profile → AI →
+le task. I modelli sul telefono, piccoli, restano al protocollo breve (titolo, date, sottotask). Le task estratte
+da una nota, con le regole o con l'AI, prendono i tag della nota dopo i propri (al massimo tre): Pallino sposta
+gli #hashtag di una nota tra i suoi tag, quindi il testo inviato di solito non ne contiene. La chiave si crea su aistudio.google.com e si inserisce in **Profile → AI →
 Google AI Studio key**: Pallino la prova con Google (senza inviare note) e la salva solo se accettata, cifrata
 con una chiave del Keystore Android; poi mostra solo le ultime quattro cifre. Non entra nei backup di Pallino né
 in quelli e nei trasferimenti Android: su un altro telefono va reinserita. Limite di 60.000 byte UTF-8 per nota.

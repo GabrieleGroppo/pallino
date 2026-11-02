@@ -452,3 +452,12 @@ urgente, @Marco, via Roma, promemoria 30 minuti prima; palestra lunedì 9/11 21:
 scadenza venerdì 6/11 17:00. La bolletta pagata è esclusa; #salute era già tra i tag della nota. Le tre task create
 in Personal (progetto Pippo) restano sull'emulatore con Marco aggiunto alle persone dello spazio, come la nota di
 prova "AI tes".
+
+## Tag della nota sulle sue task (2 novembre 2026)
+
+- `ExtractNoteTasks` aggiunge i tag della nota a ogni proposta, dopo quelli della task e con `capTags` (tre al
+  massimo, senza ripetizioni), con le regole come con l'AI: gli #hashtag di una nota finiscono tra i suoi tag e il
+  testo inviato all'AI non li contiene più.
+
+Verifica: test su regole e AI (`aNotesTasksCarryItsTagsAfterTheirOwnWithRulesAndWithAi`). Pixel 10, cloud con la
+chiave reale: le quattro proposte della nota "AI tes" (tag #franco e #salute) li portano, e le task create li hanno.
