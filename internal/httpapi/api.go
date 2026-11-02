@@ -1,0 +1,297 @@
+// Package httpapi exposes the versioned account API using net/http.
+package httpapi
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"mime"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
+)
+
+type Store interface {
+	Ready(context.Context) error
+	CreateUser(context.Context, string, string, string, string) (auth.User, error)
+	AccountByEmail(context.Context, string) (auth.Account, error)
+	CreateSession(context.Context, string, string, []byte, time.Time) error
+	Authenticate(context.Context, []byte) (auth.Account, error)
+	DeleteSession(context.Context, []byte) error
+	UpdateProfile(context.Context, string, string, string) (auth.User, error)
+	ChangePassword(context.Context, string, string, string) error
+}
+
+type API struct {
+	store     Store
+	logger    *slog.Logger
+	dummyHash string
+	hashSlots chan struct{}
+	limiter   *ipLimiter
+}
+
+func New(store Store, logger *slog.Logger) http.Handler {
+	secret, _ := auth.NewToken()
+	a := &API{store: store, logger: logger, dummyHash: auth.HashPassword(secret), hashSlots: make(chan struct{}, 4), limiter: newIPLimiter()}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /health/ready", a.ready)
+	mux.Handle("POST /v1/auth/register", a.expensive(http.HandlerFunc(a.register)))
+	mux.Handle("POST /v1/auth/login", a.expensive(http.HandlerFunc(a.login)))
+	mux.Handle("POST /v1/auth/logout", a.authenticated(a.logout))
+	mux.Handle("GET /v1/users/me", a.authenticated(a.me))
+	mux.Handle("PATCH /v1/users/me", a.authenticated(a.updateProfile))
+	mux.Handle("POST /v1/users/me/password", a.expensive(a.authenticated(a.changePassword)))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		defer cancel()
+		mux.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func (a *API) ready(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if a.store.Ready(ctx) != nil {
+		writeError(w, http.StatusServiceUnavailable, "not_ready", "database unavailable or migrations missing")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (a *API) register(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Email     string `json:"email"`
+		FirstName string `json:"first_name"`
+		LastName  string `json:"last_name"`
+		Password  string `json:"password"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	email, first, last, err := auth.NormalizeProfile(input.Email, input.FirstName, input.LastName)
+	if err != nil {
+		writeError(w, 400, "invalid_input", err.Error())
+		return
+	}
+	if err := auth.ValidatePassword(input.Password); err != nil {
+		writeError(w, 400, "invalid_input", err.Error())
+		return
+	}
+	user, err := a.store.CreateUser(r.Context(), email, first, last, auth.HashPassword(input.Password))
+	if errors.Is(err, auth.ErrEmailExists) {
+		writeError(w, 409, "email_exists", "email already registered")
+		return
+	}
+	if err != nil {
+		a.internalError(w, "register")
+		return
+	}
+	writeJSON(w, http.StatusCreated, user)
+}
+
+func (a *API) login(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if len(input.Email) > 254 || len(input.Password) > 1024 {
+		invalidCredentials(w)
+		return
+	}
+	account, err := a.store.AccountByEmail(r.Context(), strings.ToLower(strings.TrimSpace(input.Email)))
+	if err != nil && !errors.Is(err, auth.ErrNotFound) {
+		a.internalError(w, "login_lookup")
+		return
+	}
+	hash := account.PasswordHash
+	if errors.Is(err, auth.ErrNotFound) {
+		hash = a.dummyHash
+	}
+	valid := auth.VerifyPassword(hash, input.Password)
+	if !valid || err != nil {
+		invalidCredentials(w)
+		return
+	}
+	token, digest := auth.NewToken()
+	expires := time.Now().UTC().Add(24 * time.Hour)
+	err = a.store.CreateSession(r.Context(), account.ID, account.PasswordHash, digest, expires)
+	if errors.Is(err, auth.ErrInvalidCredentials) {
+		invalidCredentials(w)
+		return
+	}
+	if err != nil {
+		a.internalError(w, "create_session")
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Token   string    `json:"access_token"`
+		Type    string    `json:"token_type"`
+		Expires time.Time `json:"expires_at"`
+		User    auth.User `json:"user"`
+	}{token, "Bearer", expires, account.User})
+}
+
+type accountHandler func(http.ResponseWriter, *http.Request, auth.Account)
+
+func (a *API) authenticated(next accountHandler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token := bearerToken(r)
+		if token == "" {
+			unauthorized(w)
+			return
+		}
+		account, err := a.store.Authenticate(r.Context(), auth.TokenHash(token))
+		if errors.Is(err, auth.ErrNotFound) {
+			unauthorized(w)
+			return
+		}
+		if err != nil {
+			a.internalError(w, "authenticate")
+			return
+		}
+		next(w, r, account)
+	})
+}
+
+func bearerToken(r *http.Request) string {
+	if len(r.Header.Values("Authorization")) != 1 {
+		return ""
+	}
+	parts := strings.Fields(r.Header.Get("Authorization"))
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || len(parts[1]) != 43 {
+		return ""
+	}
+	decoded, err := base64.RawURLEncoding.Strict().DecodeString(parts[1])
+	if err != nil || len(decoded) != 32 {
+		return ""
+	}
+	return parts[1]
+}
+
+func (a *API) logout(w http.ResponseWriter, r *http.Request, _ auth.Account) {
+	if err := a.store.DeleteSession(r.Context(), auth.TokenHash(bearerToken(r))); err != nil {
+		a.internalError(w, "logout")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) me(w http.ResponseWriter, r *http.Request, account auth.Account) {
+	writeJSON(w, http.StatusOK, account.User)
+}
+
+func (a *API) updateProfile(w http.ResponseWriter, r *http.Request, account auth.Account) {
+	var input struct {
+		FirstName string `json:"first_name"`
+		LastName  string `json:"last_name"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	_, first, last, err := auth.NormalizeProfile(account.Email, input.FirstName, input.LastName)
+	if err != nil {
+		writeError(w, 400, "invalid_input", err.Error())
+		return
+	}
+	user, err := a.store.UpdateProfile(r.Context(), account.ID, first, last)
+	if err != nil {
+		a.internalError(w, "update_profile")
+		return
+	}
+	writeJSON(w, http.StatusOK, user)
+}
+
+func (a *API) changePassword(w http.ResponseWriter, r *http.Request, account auth.Account) {
+	var input struct {
+		Current string `json:"current_password"`
+		New     string `json:"new_password"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if len(input.Current) > 1024 || !auth.VerifyPassword(account.PasswordHash, input.Current) {
+		invalidCredentials(w)
+		return
+	}
+	if err := auth.ValidatePassword(input.New); err != nil {
+		writeError(w, 400, "invalid_input", err.Error())
+		return
+	}
+	err := a.store.ChangePassword(r.Context(), account.ID, account.PasswordHash, auth.HashPassword(input.New))
+	if errors.Is(err, auth.ErrInvalidCredentials) {
+		invalidCredentials(w)
+		return
+	}
+	if err != nil {
+		a.internalError(w, "change_password")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || contentType != "application/json" {
+		writeError(w, 415, "unsupported_media_type", "Content-Type must be application/json")
+		return false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(dst); err != nil {
+		decodeError(w, err)
+		return false
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		decodeError(w, err)
+		return false
+	}
+	return true
+}
+
+func decodeError(w http.ResponseWriter, err error) {
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		writeError(w, 413, "body_too_large", "request body exceeds 16 KiB")
+		return
+	}
+	writeError(w, 400, "invalid_json", "expected one JSON object with supported fields")
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func writeError(w http.ResponseWriter, status int, code, message string) {
+	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": message}})
+}
+
+func unauthorized(w http.ResponseWriter) {
+	w.Header().Set("WWW-Authenticate", `Bearer realm="pallino"`)
+	writeError(w, 401, "unauthorized", "valid bearer token required")
+}
+
+func invalidCredentials(w http.ResponseWriter) {
+	writeError(w, 401, "invalid_credentials", "invalid email or password")
+}
+
+func (a *API) internalError(w http.ResponseWriter, operation string) {
+	// Database error strings can contain user input; keep them out of logs.
+	a.logger.Error("request failed", "operation", operation)
+	writeError(w, 500, "internal_error", "an internal error occurred")
+}
