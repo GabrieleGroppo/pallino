@@ -143,3 +143,8 @@ reale, compilazione, build e smoke test dell'intero Compose. Il deploy resta
 nel backlog finché non vengono definiti host e credenziali.
 
 Per struttura e scelte tecniche vedere [architettura](docs/architecture.md).
+
+La [collezione Bruno](bruno/Pallino%20Cloud/README.md) contiene tutte le API utenti,
+i controlli di salute e un flusso completo con token automatico, cambio password
+e verifica della revoca delle sessioni. Aprire `bruno/Pallino Cloud` in Bruno,
+selezionare l'ambiente **Local** ed eseguire la cartella **Local** in ordine.
