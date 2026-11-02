@@ -64,6 +64,7 @@ val SwipeAction.icon: ImageVector
         SwipeAction.RemindLater -> AppIcons.Bell
         SwipeAction.Day -> AppIcons.Cal
         SwipeAction.Deadline -> AppIcons.Flag
+        SwipeAction.Start -> AppIcons.InProgress
     }
 
 /** How far a swipe has to go, as a share of the row's width, for its action to run. */

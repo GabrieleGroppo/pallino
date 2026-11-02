@@ -83,6 +83,8 @@ data class TaskEntity(
     val who: String,
     val location: String,
     val done: Boolean,
+    /** Started by hand ([com.gabriele.pallino.data.Task.started]). Since version 3. */
+    @ColumnInfo(defaultValue = "0") val started: Boolean = false,
     @ColumnInfo(name = "note_id") val noteId: String?,
     @ColumnInfo(name = "parent_id") val parentId: String?,
     @ColumnInfo(name = "project_id") val projectId: String?,

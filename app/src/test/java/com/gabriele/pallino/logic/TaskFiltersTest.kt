@@ -7,6 +7,7 @@ import java.time.LocalDate
 import com.gabriele.pallino.data.inDays
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.tasks.TaskStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,6 +77,26 @@ class TaskFiltersTest {
         assertEquals(listOf(tid(7), tid(8)), matching(DayFilter.Week))
         assertEquals(listOf(tid(7), tid(8)), matching(DayFilter.NoDate))
         assertEquals(emptyList<Int>(), matching(DayFilter.Overdue))
+    }
+
+    @Test
+    fun byStatus() {
+        // a day and a time that have come: in progress on its own; started by hand: in progress with or without them
+        val now = LocalDate.now().atTime(12, 0)
+        val tasks = listOf(
+            Task(tid(1), sid(0), "Meeting", day = inDays(0), time = "9:00 AM"),
+            Task(tid(2), sid(0), "Call", day = inDays(0), time = "5:00 PM"),
+            Task(tid(3), sid(0), "Report", started = true),
+            Task(tid(4), sid(0), "Idea"),
+            Task(tid(5), sid(0), "Old", done = true, started = true),
+        )
+        fun matching(f: TaskFilters) = tasks.filter { f.matches(it, now.toLocalDate(), now) }.map { it.id }
+        assertEquals(listOf(tid(1), tid(3)), matching(all.copy(status = TaskStatus.InProgress)))
+        assertEquals(listOf(tid(2), tid(4)), matching(all.copy(status = TaskStatus.Todo)))
+        assertEquals(listOf(tid(1), tid(2), tid(3), tid(4)), matching(TaskFilters()))
+        assertTrue(TaskFilters(status = TaskStatus.Todo).any)
+        // not tied to a space
+        assertEquals(TaskFilters(status = TaskStatus.InProgress), TaskFilters(status = TaskStatus.InProgress).forOtherSpace())
     }
 
     @Test

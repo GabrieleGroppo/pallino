@@ -42,6 +42,30 @@ class PallinoDatabaseMigrationTest {
         }
     }
 
+    @Test fun version3GivesTheTasksOfVersion2NotStartedAndKeepsTheRest() {
+        helper.createDatabase(FILE, 2).apply {
+            execSQL(
+                """INSERT INTO tasks (id, space_id, position, title, description, due_day, time, deadline_day, deadline_time,
+                   priority, who, location, done, note_id, parent_id, project_id, recurrence, habit, source)
+                   VALUES ('t1', 's1', 0, 'Call Luca', '', 20760, '5:00 PM', NULL, '', 4, 'me', '', 1,
+                   NULL, NULL, NULL, NULL, '{}', 'Devo chiamare Luca')""",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 3, true).close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+            .allowMainThreadQueries().build()
+        try {
+            val task = db.data().tasks().single()
+            assertEquals(false, task.started)
+            assertEquals(true, task.done)
+            assertEquals("Devo chiamare Luca", task.source)
+            assertEquals("me", task.who)
+        } finally {
+            db.close()
+        }
+    }
+
     private companion object {
         const val FILE = "migration-test.db"
     }

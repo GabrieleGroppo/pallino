@@ -80,6 +80,8 @@ import com.gabriele.pallino.logic.DayFilter
 import com.gabriele.pallino.logic.NO_PRIORITY
 import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.TaskFilters
+import com.gabriele.pallino.logic.tasks.statusAt
+import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.logic.prioMarks
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
@@ -150,6 +152,7 @@ fun TasksScreen(
             SwipeAction.Snooze -> onAction(TasksAction.Snoozed(t.id))
             SwipeAction.RemindLater -> onAction(TasksAction.RemindLater(t.id))
             SwipeAction.Day, SwipeAction.Deadline -> picking = t to a
+            SwipeAction.Start -> onAction(TasksAction.StartToggled(t.id))
         }
     }
     val filtersOn = filters.any
@@ -273,6 +276,7 @@ fun TasksScreen(
                                 onExpand = { collapsed = if (t.id in collapsed) collapsed - t.id else collapsed + t.id },
                                 onOpen = { onOpenTask(t.id) },
                                 myInitials = state.initials,
+                                inProgress = t.statusAt(state.now) == TaskStatus.InProgress,
                             ) { toggle(t) }
                         }
                     }
@@ -342,6 +346,10 @@ fun TasksScreen(
                         filters.prio, accent, onAccent,
                     ) { setFilters(filters.copy(prio = it)) }
                     FilterChoices("When", DayFilter.entries.map { it.label to it }, filters.day, accent, onAccent) { setFilters(filters.copy(day = it)) }
+                    FilterChoices(
+                        "Status", listOf("Any" to null, "To do" to TaskStatus.Todo, "In progress" to TaskStatus.InProgress),
+                        filters.status, accent, onAccent,
+                    ) { setFilters(filters.copy(status = it)) }
                     // a space's own projects once one is chosen; "no project" across all of them too
                     FilterChoices(
                         "Project", listOf("Any" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id.value },
@@ -409,6 +417,8 @@ private fun TaskRow(
     onOpen: () -> Unit,
     /** Your initials, for the badge of a task assigned to you. */
     myInitials: String,
+    /** Started, by hand or by its time: half of its circle is filled. */
+    inProgress: Boolean,
     onToggle: () -> Unit,
 ) {
     Row(
@@ -422,7 +432,9 @@ private fun TaskRow(
                 .size(44.dp)
                 .clip(CircleShape)
                 .clickable(role = Role.Checkbox, onClick = onToggle)
-                .semantics { contentDescription = (if (t.done) "Mark as not done: " else "Complete: ") + t.title },
+                .semantics {
+                    contentDescription = (if (t.done) "Mark as not done: " else if (inProgress) "In progress. Complete: " else "Complete: ") + t.title
+                },
             contentAlignment = Alignment.Center,
         ) {
             val ring by animateColorAsState(if (t.done) c.main else c.container, label = "ring")
@@ -434,6 +446,7 @@ private fun TaskRow(
                 contentAlignment = Alignment.Center,
             ) {
                 if (t.done) Icon(AppIcons.CheckBold, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                else if (inProgress) Icon(AppIcons.HalfDisk, null, tint = c.main, modifier = Modifier.size(24.dp))
             }
         }
         Column(Modifier.weight(1f).clickable(onClickLabel = "Open task", onClick = onOpen)) {

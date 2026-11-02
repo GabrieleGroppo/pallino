@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 data class TaskUiState(
     val isLoading: Boolean = true,
@@ -46,6 +47,8 @@ data class TaskUiState(
     /** The reminder every task with a time gets, minutes before (null: none). */
     val reminderLead: Int? = 0,
     val today: LocalDate = LocalDate.now(),
+    /** The time it is, to the minute: the task is in progress once its day and time have come. */
+    val now: LocalDateTime = today.atStartOfDay(),
 )
 
 sealed interface TaskAction {
@@ -53,6 +56,8 @@ sealed interface TaskAction {
     data class Completed(val all: Boolean) : TaskAction
     data class SubtaskToggled(val id: TaskId) : TaskAction
     data object Tomorrow : TaskAction
+    /** Starts the task by hand, or puts it back to do when it was started by hand. */
+    data object StartToggled : TaskAction
     data class Saved(val task: Task) : TaskAction
     data object Detached : TaskAction
     data object NoteDetached : TaskAction
@@ -85,8 +90,12 @@ class TaskViewModel(
         )
     }
 
-    val uiState: StateFlow<TaskUiState> = combine(lists, settings.observeTasksPreferences().map { it.reminderLead }, today.observeToday()) { s, lead, day ->
-        s.copy(reminderLead = lead, today = day)
+    private val commands = TaskCommands(tasks, messages)
+
+    val uiState: StateFlow<TaskUiState> = combine(
+        lists, settings.observeTasksPreferences().map { it.reminderLead }, today.observeToday(), today.observeNow(),
+    ) { s, lead, day, now ->
+        s.copy(reminderLead = lead, today = day, now = now)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TaskUiState())
 
     private suspend fun current(id: TaskId) = tasks.observeTasks().first().firstOrNull { it.id == id }
@@ -110,6 +119,7 @@ class TaskViewModel(
                 tasks.update(t.copy(day = next))
                 messages.show("Moved to " + dayLabel(next, s.today).lowercase())
             }
+            TaskAction.StartToggled -> viewModelScope.launch { commands.toggleStarted(t, s.now) }
             is TaskAction.Saved -> viewModelScope.launch {
                 tasks.update(action.task)
                 messages.show("Task saved")

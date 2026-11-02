@@ -33,6 +33,14 @@ object AppIcons {
     val Template = stroke("M9 3h10v14M5 7h10v14H5zM8 11h4M8 15h4M8 18h2")
     val NoteDoc = stroke("M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5", 2.2f)
     val Sparkle = stroke("M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z")
+    /** The filled half of a task's circle while it is in progress, drawn inside the ring. */
+    val HalfDisk = stroke("M12 4a8 8 0 0 1 0 16z", 1f, filled = true)
+    /** A circle half filled: "In progress". */
+    val InProgress: ImageVector =
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(pathData = addPathNodes(circle(12f, 12f, 9f)), stroke = SolidColor(Color.Black), strokeLineWidth = 2.2f)
+            .addPath(pathData = addPathNodes("M12 6a6 6 0 0 1 0 12z"), fill = SolidColor(Color.Black))
+            .build()
     val Check = stroke("M5 12l5 5 9-10", 2.6f)
     val CheckBold = stroke("M5 12l5 5 9-10", 3.2f)
     val Lock = stroke("M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 8 0v4", 2.4f)

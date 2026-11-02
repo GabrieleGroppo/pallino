@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 data class TasksUiState(
     val isLoading: Boolean = true,
@@ -47,6 +48,8 @@ data class TasksUiState(
     val projectNames: Map<ProjectId, String> = emptyMap(),
     val noteTitles: Map<NoteId, String> = emptyMap(),
     val today: LocalDate = LocalDate.now(),
+    /** The time it is, to the minute: a task whose day and time have come is in progress. */
+    val now: LocalDateTime = today.atStartOfDay(),
     val swipeRight: SwipeAction = SwipeAction.Complete,
     val swipeLeft: SwipeAction = SwipeAction.Snooze,
     /** The user's initials, for the tasks assigned to them. */
@@ -64,6 +67,8 @@ sealed interface TasksAction {
     data class Snoozed(val id: TaskId) : TasksAction
     data class RemindLater(val id: TaskId) : TasksAction
     data class DatePicked(val id: TaskId, val date: LocalDate, val isDay: Boolean) : TasksAction
+    /** Starts a task by hand, or puts one started by hand back to do. */
+    data class StartToggled(val id: TaskId) : TasksAction
 }
 
 /** Tasks: the space and filters left last, the tasks they show, and what can be done to them from the list. */
@@ -76,13 +81,15 @@ class TasksViewModel(
     today: TodayRepository,
     private val commands: TaskCommands,
 ) : ViewModel() {
-    private val base = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), today.observeToday(), ::Base)
+    private val base = combine(
+        tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), today.observeToday(), today.observeNow(), ::Base,
+    )
 
     val uiState: StateFlow<TasksUiState> = combine(base, settings.observeTasksPreferences(), notes.observeNotes()) { b, prefs, noteList ->
         state(b, prefs, noteList.associate { it.id to it.title })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TasksUiState())
 
-    private data class Base(val tasks: List<Task>, val spaces: List<Space>, val projects: List<Project>, val today: LocalDate)
+    private data class Base(val tasks: List<Task>, val spaces: List<Space>, val projects: List<Project>, val today: LocalDate, val now: LocalDateTime)
 
     private fun state(b: Base, prefs: TasksPreferences, noteTitles: Map<NoteId, String>): TasksUiState {
         val space = b.spaces.firstOrNull { it.id == prefs.space }
@@ -91,8 +98,8 @@ class TasksViewModel(
         val filters = prefs.filters.keeping(spaceProjects.map { it.id.value }, space?.people.orEmpty().map { it.name })
         return TasksUiState(
             isLoading = false, spaces = b.spaces, space = space, sharedNavigation = prefs.sharedNavigation, projects = spaceProjects,
-            filters = filters, visible = b.tasks.filter { (scope == null || it.space == scope) && filters.matches(it, b.today) },
-            tasks = b.tasks, projectNames = b.projects.associate { it.id to it.name }, noteTitles = noteTitles, today = b.today,
+            filters = filters, visible = b.tasks.filter { (scope == null || it.space == scope) && filters.matches(it, b.today, b.now) },
+            tasks = b.tasks, projectNames = b.projects.associate { it.id to it.name }, noteTitles = noteTitles, today = b.today, now = b.now,
             swipeRight = prefs.swipeRight, swipeLeft = prefs.swipeLeft, initials = prefs.initials, navigation = prefs.navigation,
         )
     }
@@ -114,6 +121,7 @@ class TasksViewModel(
                 is TasksAction.Snoozed -> task(action.id)?.let { commands.snooze(it, s.today) }
                 is TasksAction.RemindLater -> task(action.id)?.let { commands.remindLater(it) }
                 is TasksAction.DatePicked -> task(action.id)?.let { commands.setDate(it, action.date, action.isDay, s.today) }
+                is TasksAction.StartToggled -> task(action.id)?.let { commands.toggleStarted(it, s.now) }
             }
         }
     }

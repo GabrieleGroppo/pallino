@@ -48,7 +48,7 @@ object Backup {
         .put("deadline", t.deadline?.let { it.toEpochDay() - base } ?: JSONObject.NULL)
         .put("deadlineTime", t.deadlineTime)
         .put("prio", t.prio).put("tags", JSONArray(t.tags)).put("who", t.who).put("location", t.location)
-        .put("done", t.done).put("noteId", t.noteId?.value ?: JSONObject.NULL).put("parentId", t.parentId?.value ?: JSONObject.NULL)
+        .put("done", t.done).apply { if (t.started) put("started", true) }.put("noteId", t.noteId?.value ?: JSONObject.NULL).put("parentId", t.parentId?.value ?: JSONObject.NULL)
         .put("projectId", t.projectId?.value ?: JSONObject.NULL)
         .put("reminders", JSONArray(t.reminders.map { it.encode() }))
         .put("recurrence", t.recurrence?.let(RecurrenceCodec::json) ?: JSONObject.NULL)
@@ -94,6 +94,7 @@ object Backup {
         who = o.optString("who"),
         location = o.optString("location"),
         done = o.optBoolean("done"),
+        started = o.optBoolean("started"),
         noteId = o.stringOrNull("noteId")?.let(::NoteId),
         parentId = o.stringOrNull("parentId")?.let(::TaskId),
         projectId = o.stringOrNull("projectId")?.let(::ProjectId),

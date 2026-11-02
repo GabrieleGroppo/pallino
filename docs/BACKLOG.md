@@ -4,6 +4,11 @@ Things agreed on but not built yet. Newest requests first.
 
 ## Next up
 
+- **Planning in Pallino (phase 3).** Tasks with a day, a time and a duration become blocks of the day; with the ones
+  without a time: "I have 30 minutes, what can I do?", the day's totals, a filter by duration; the AI reads the
+  duration from a note. The status (To do / In progress / Done) and the duration come first, on
+  `feature/status-duration`. (Requested 2026-11-02.)
+
 - **Refactor Compose screens to MVVM, starting from the Models.** Separate the domain models (`Task`,
   `Recurrence`, `HabitProgress`, `Note`, `Space`, `Project`) from Compose state and persistence; move `AppStore`
   operations behind repositories and use cases (including completion/rescheduling of habits). Introduce a

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -67,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gabriele.pallino.logic.focusContextOf
 import com.gabriele.pallino.logic.tasks.*
+import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.ui.common.EntryScope
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.TaskId
@@ -131,6 +133,9 @@ fun TaskScreen(
     val subtasks = tasks.childrenOf(t.id)
     val openBelow = tasks.descendantsOf(t.id).count { !it.done }
     val path = tasks.ancestorsOf(t.id)
+
+    val status = t.statusAt(state.now)
+    val onItsOwn = t.startedOnItsOwn(state.now)
 
     fun complete(all: Boolean = false) = onAction(TaskAction.Completed(all))
 
@@ -203,6 +208,7 @@ fun TaskScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (t.done) Icon(AppIcons.CheckBold, null, tint = h.bg, modifier = Modifier.size(18.dp))
+                    else if (status == TaskStatus.InProgress) Icon(AppIcons.HalfDisk, null, tint = h.accent, modifier = Modifier.size(30.dp))
                 }
                 Text(
                     t.title, color = h.fg, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp,
@@ -228,6 +234,7 @@ fun TaskScreen(
             t.day?.let { day ->
                 Detail(AppIcons.Cal, "When", dayLabel(day, LocalToday.current).let { d -> val offset = daysFrom(LocalToday.current, day); if (offset > 1 || offset < 0) "$d · ${dateLabel(day)}" else d } + if (t.time.isNotEmpty()) ", ${t.time}" else "")
             }
+            if (status == TaskStatus.InProgress) Detail(AppIcons.InProgress, "Status", if (onItsOwn) "In progress since ${t.time}" else "In progress")
             t.recurrence?.let { repeat ->
                 Detail(AppIcons.Repeat, "Repeat", repeat.label)
                 Detail(AppIcons.TaskCircle, "Habit", "${t.habit.total} completed · Streak ${t.currentStreak(LocalToday.current)} · Best ${t.habit.best}")
@@ -410,32 +417,14 @@ fun TaskScreen(
 
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill(
-                    onClick = { toggleDone() },
-                    background = c.main,
-                    height = 52.dp,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Spacer(Modifier.weight(1f))
-                    Icon(AppIcons.Check, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                    Text(if (t.done) "Not done" else "Done", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.weight(1f))
-                }
-                if (!t.done) {
-                    Pill(
-                        onClick = {
-                            onAction(TaskAction.Tomorrow)
-                        },
-                        background = Ink.Chip,
-                        height = 52.dp,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Spacer(Modifier.weight(1f))
-                        Icon(AppIcons.Snooze, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
-                        Text("Tomorrow", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.weight(1f))
+                ActionPill(AppIcons.Check, if (t.done) "Not done" else "Done", c.main, Color.White) { toggleDone() }
+                // in progress by its time: only moving it puts it back to do
+                if (!t.done && !onItsOwn) {
+                    ActionPill(if (t.started) AppIcons.TaskCircle else AppIcons.InProgress, if (t.started) "To do" else "Start", Ink.Chip, Ink.Text) {
+                        onAction(TaskAction.StartToggled)
                     }
                 }
+                if (!t.done) ActionPill(AppIcons.Snooze, "Tomorrow", Ink.Chip, Ink.Text) { onAction(TaskAction.Tomorrow) }
             }
         }
     }
@@ -480,6 +469,7 @@ fun TaskScreen(
             },
             onCancel = { editing = false },
             spaces = state.spaces,
+            now = state.now,
         )
     }
     taskPicker?.let { mode ->
@@ -648,6 +638,21 @@ private fun TaskPicker(title: String, subtitle: String, tasks: List<Task>, curre
                     }
                 }
             }
+        }
+    }
+}
+
+/** One of the buttons at the bottom of the page: three fit side by side, the icon and word centred on one line. */
+@Composable
+private fun RowScope.ActionPill(icon: ImageVector, label: String, background: Color, fg: Color, onClick: () -> Unit) {
+    Pill(onClick = onClick, background = background, height = 52.dp, startPad = 8.dp, endPad = 8.dp, modifier = Modifier.weight(1f)) {
+        Row(
+            Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
+            Text(label, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
         }
     }
 }

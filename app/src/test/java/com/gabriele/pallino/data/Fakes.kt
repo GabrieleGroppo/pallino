@@ -40,7 +40,8 @@ class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     override suspend fun complete(id: TaskId) = change(id) { it.copy(done = true) }
     override suspend fun completeTree(id: TaskId) { tasks.value = tasks.value.map { if (it.id == id || it.parentId == id) it.copy(done = true) else it } }
     override suspend fun restore(before: List<Task>) { before.forEach { b -> change(b.id) { b } } }
-    override suspend fun moveToTomorrow(id: TaskId) = change(id) { it.copy(day = LocalDate.now().plusDays(1)) }
+    override suspend fun setStarted(id: TaskId, started: Boolean) = change(id) { if (it.done) it else it.copy(started = started) }
+    override suspend fun moveToTomorrow(id: TaskId) = change(id) { it.copy(day = LocalDate.now().plusDays(1), started = false) }
     override suspend fun remindAgain(id: TaskId, at: java.time.LocalDateTime) = change(id) { it.copy(reminders = it.reminders + Reminder.At(at)) }
     override suspend fun setParent(child: TaskId, parent: TaskId?): Boolean { change(child) { it.copy(parentId = parent) }; return true }
     override suspend fun attachToNote(task: TaskId, note: NoteId?) = change(task) { it.copy(noteId = note) }
@@ -192,9 +193,12 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     }
 }
 
-class FakeTodayRepository(day: LocalDate = LocalDate.now()) : TodayRepository {
+/** Today and the time it is, set by the test; [now] starts at noon on [day]. */
+class FakeTodayRepository(day: LocalDate = LocalDate.now(), now: java.time.LocalDateTime = day.atTime(12, 0)) : TodayRepository {
     val today = MutableStateFlow(day)
+    val now = MutableStateFlow(now)
     override fun observeToday() = today
+    override fun observeNow() = now
     override suspend fun refresh(day: LocalDate?) { today.value = day ?: LocalDate.now() }
 }
 

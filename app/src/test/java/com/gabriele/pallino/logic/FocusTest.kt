@@ -28,6 +28,18 @@ class FocusTest {
     }
 
     @Test
+    fun aTaskInProgressComesBeforeTheSameOneToDo() {
+        val idea = Task(tid(1), sid(0), "Sketch the poster")
+        val started = rank(idea.copy(started = true), noon)
+        assertEquals(listOf("In progress"), started.reasons)
+        assertTrue(started.score > rank(idea, noon).score)
+        // started on its own: its day and time have come
+        val meeting = rank(Task(tid(2), sid(0), "Meeting notes", day = noon.now.toLocalDate(), time = "9:00 AM"), noon)
+        assertEquals(listOf("Today 9:00 AM", "In progress"), meeting.reasons)
+        assertEquals(listOf("Today 5:00 PM"), rank(Task(tid(3), sid(0), "Call", day = noon.now.toLocalDate(), time = "5:00 PM"), noon).reasons)
+    }
+
+    @Test
     fun aDeadlineWhoseTimeHasGoneHasPassed() {
         assertEquals(listOf("Deadline passed"), rank(Task(tid(1), sid(0), "Send the slides", deadline = noon.now.toLocalDate().plusDays(0), deadlineTime = "9:00 AM"), noon).reasons)
         assertEquals(listOf("Deadline today 6:00 PM"), rank(Task(tid(1), sid(0), "Send the slides", deadline = noon.now.toLocalDate().plusDays(0), deadlineTime = "6:00 PM"), noon).reasons)

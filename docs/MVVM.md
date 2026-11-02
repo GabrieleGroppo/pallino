@@ -330,6 +330,9 @@ Stato: fasi 1–9 completate; Pallino Cloud collegato per il profilo; ritocchi a
 5. Spostare in pacchetti di dominio i file UI ancora piatti (`ui/TaskEditor.kt`, `ui/NoteViews.kt`, …) quando si
    toccano; `continueLists` (`logic/NoteLanguage.kt`) verso la UI dell'editor.
 
+Sul branch `feature/status-duration` (da `feature/cloud-ai`): lo status delle task (To do / In progress / Done), poi
+la durata, base del planning (sezioni in fondo).
+
 ## Fasi successive
 
 1. Consolidare i contratti: interfacce con `Flow` e `suspend` senza `current()`, ID opachi per dominio,
@@ -481,3 +484,27 @@ chiave reale: nota "Sabato mattina devo comprare il regalo per Anna, importante.
 "Incartarlo" reso sottotask dalla scheda e cambiato nell'editor (titolo "Incartare il regalo", sabato); le quattro
 task create, con il sottotask sotto il regalo (0/1), Giulia aggiunta alle persone di Personal. Restano
 sull'emulatore con le tre della prova precedente.
+
+## Status delle task (2 novembre 2026)
+
+- `Task.started` (colonna `tasks.started`, database versione 3, `AutoMigration(2, 3)`; `started` nel backup solo
+  quando è vero): avviata a mano. `done` resta il campo del completamento. `TaskStatus` (`data/tasks`) non si salva: lo
+  ricava `Task.statusAt(now)` (`logic/tasks/Status.kt`), In progress se avviata a mano o se giorno **e** ora sono
+  arrivati (`startsAt`); con solo il giorno o senza data solo a mano (`startedOnItsOwn` distingue i due casi).
+- `DataEditor`: completare (anche la ripetizione successiva e i suoi sottotask), lo snooze (`moveToTomorrow`) e
+  `updateTask` verso un giorno o un'ora dopo (`movedLater`) rimettono `started` a false, salvo che la stessa modifica la
+  avvii; `setStarted` (niente per una task fatta). `TaskRepository.setStarted`.
+- `TodayRepository.observeNow()`: il minuto corrente, che scatta all'inizio di ogni minuto (`ClockTodayRepository` sul
+  `Clock`); Tasks, la pagina della task e Focus lo combinano nel `UiState`.
+- UI: pallino pieno a metà (`AppIcons.HalfDisk`) in Tasks, Focus e nella pagina; *Status* tra i dettagli; *Start* /
+  *To do* in fondo alla pagina (tre pulsanti su una riga, `ActionPill`); *Status* nell'editor solo da `TaskScreen`
+  (non per le proposte), con *To do* nascosto quando è partita da sola; filtro *Status* (`tasksStatus`); swipe
+  `SwipeAction.Start` ("In progress"); in Focus +20 con il motivo "In progress".
+- Scelta: l'editor offre To do / In progress, non Done: completare passa dal pallino, che conosce ripetizioni e
+  abitudini.
+
+Verifica: 391 test, lint senza errori (regola, `DataEditor`, backup, migrazione 2→3, filtri, Focus, `TasksViewModel`
+con l'orologio finto). Pixel 10: "Status auto test" oggi alle 21:07 diventa In progress alle 21:07 (pagina: "In
+progress since 9:07 PM"), *Tomorrow* la rimette To do; *Start* la avvia a mano e *To do* nell'editor la riporta da
+fare; il filtro In progress ne mostra 0 dopo lo snooze. Restano sull'emulatore "Status auto test" e "Status manual
+test".

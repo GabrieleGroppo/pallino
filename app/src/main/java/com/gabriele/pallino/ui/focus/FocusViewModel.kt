@@ -65,8 +65,8 @@ class FocusViewModel(
     private val trash: TrashRepository,
     private val messages: Messages,
 ) : ViewModel() {
-    private val lists = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), today.observeToday()) {
-        taskList, spaceList, projectList, day -> Lists(taskList, spaceList, focusContextOf(spaceList, projectList), day)
+    private val lists = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), today.observeToday(), today.observeNow()) {
+        taskList, spaceList, projectList, day, now -> Lists(taskList, spaceList, focusContextOf(spaceList, projectList, now), day)
     }
 
     private data class Lists(val tasks: List<Task>, val spaces: List<Space>, val context: FocusContext, val today: LocalDate)

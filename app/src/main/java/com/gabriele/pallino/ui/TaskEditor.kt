@@ -71,14 +71,27 @@ import com.gabriele.pallino.logic.dayOffset
 import com.gabriele.pallino.logic.formatTime
 import com.gabriele.pallino.logic.MORNING
 import com.gabriele.pallino.logic.reminderLabel
+import com.gabriele.pallino.logic.tasks.startedOnItsOwn
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneOffset
 
-/** Full-screen form to change every field of a task; nothing is saved until "Save". */
+/**
+ * Full-screen form to change every field of a task; nothing is saved until "Save". With [now], an open task's status can
+ * be changed too (to do or in progress; done is its circle).
+ */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave: (Task) -> Unit, onCancel: () -> Unit, spaces: List<Space>) {
+fun TaskEditor(
+    task: Task,
+    projects: List<Project>,
+    places: List<String>,
+    onSave: (Task) -> Unit,
+    onCancel: () -> Unit,
+    spaces: List<Space>,
+    now: LocalDateTime? = null,
+) {
     var title by remember { mutableStateOf(task.title) }
     var desc by remember { mutableStateOf(task.desc) }
     var space by remember { mutableStateOf(task.space) }
@@ -88,6 +101,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
     var deadline by remember { mutableStateOf(task.deadline) }
     var deadlineTime by remember { mutableStateOf(task.deadlineTime) }
     var prio by remember { mutableIntStateOf(task.prio) }
+    var started by remember { mutableStateOf(task.started) }
     var who by remember { mutableStateOf(task.who) }
     var tags by remember { mutableStateOf(task.tags.joinToString(" ") { "#$it" }) }
     val tagList = remember(tags) { Regex("[\\p{L}\\p{N}_-]+").findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList() }
@@ -113,6 +127,7 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                 deadline = deadline,
                 deadlineTime = if (deadline == null) "" else deadlineTime,
                 prio = prio,
+                started = started,
                 who = who,
                 tags = capTags(tagList),
                 location = location.trim(),
@@ -274,6 +289,15 @@ fun TaskEditor(task: Task, projects: List<Project>, places: List<String>, onSave
                     Choice(reminderLabel(r), true, c.main, icon = AppIcons.Bell) { reminders = reminders - r }
                 }
                 Choice("Pick a moment…", false, c.main, icon = AppIcons.CalSmall) { picker = "remindDay" }
+            }
+
+            // to do or in progress; once its day and time have come it is in progress, until it is moved
+            if (now != null && !task.done) {
+                val onItsOwn = task.copy(day = day, time = time, started = false).startedOnItsOwn(now)
+                Field("Status") {
+                    if (!onItsOwn) Choice("To do", !started, c.main, icon = AppIcons.TaskCircle) { started = false }
+                    Choice("In progress", started || onItsOwn, c.main, icon = AppIcons.InProgress) { started = true }
+                }
             }
 
             Field("Priority") {

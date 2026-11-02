@@ -62,6 +62,8 @@ enum class SwipeAction(val label: String) {
     RemindLater("Remind in 1 h"),
     Day("Pick a day"),
     Deadline("Deadline"),
+    /** Starts the task, or puts it back to do when it was started by hand. */
+    Start("In progress"),
 }
 
 data class Task(
@@ -83,6 +85,12 @@ data class Task(
     val who: String = "",
     val location: String = "",
     val done: Boolean = false,
+    /**
+     * Started by hand: in progress before its time, or without one. A task with a day and a time is in progress on its
+     * own once they have come ([com.gabriele.pallino.logic.tasks.statusAt]); completing, snoozing or moving it later
+     * puts this back to false.
+     */
+    val started: Boolean = false,
     /** The note this task belongs to. The link goes one way: the note's text knows nothing about it. */
     val noteId: NoteId? = null,
     /** The task this is a subtask of. Two levels only: a subtask has no subtasks ([MAX_TASK_LEVELS]). */

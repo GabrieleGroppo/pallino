@@ -6,6 +6,7 @@ import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.logic.dayLabel
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.tasks.descendantsOf
+import com.gabriele.pallino.logic.tasks.startedOnItsOwn
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.flow.first
 import java.time.Clock
@@ -37,6 +38,20 @@ class TaskCommands(private val tasks: TaskRepository, private val messages: Mess
     suspend fun snooze(task: Task, today: LocalDate) {
         tasks.moveToTomorrow(task.id)
         messages.show("“${task.title}”: " + dayLabel(current(task.id)?.day, today).lowercase(), "Undo") { tasks.update(task) }
+    }
+
+    /**
+     * Starts [task] by hand, or puts it back to do when it was started by hand; Undo goes back. One whose day and time
+     * have come is in progress already: only moving it takes it back.
+     */
+    suspend fun toggleStarted(task: Task, now: LocalDateTime) {
+        if (task.done) return
+        if (task.startedOnItsOwn(now)) {
+            messages.show("“${task.title}” is in progress since ${task.time}")
+            return
+        }
+        tasks.setStarted(task.id, !task.started)
+        messages.show(if (task.started) "“${task.title}”: to do" else "“${task.title}” in progress", "Undo") { tasks.setStarted(task.id, task.started) }
     }
 
     /** A reminder in an hour; Undo takes it away. */

@@ -225,7 +225,7 @@ Tasks: Finalize charity dinner menu
 **Swipe sulle task** (nella lista Tasks): verso destra e verso sinistra fanno un'azione che si sceglie nel Profilo →
 *Swipe on a task*: *Complete* (default a destra), *Snooze a day* (default a sinistra: il giorno dopo il suo, o domani se
 era in ritardo o senza data), *Remind in 1 h*, *Pick a day* e *Deadline* (aprono il calendario; la scadenza tiene la
-sua ora), oppure *Off*. La riga
+sua ora), *In progress* (avvia la task, o la rimette da fare se era avviata a mano), oppure *Off*. La riga
 si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrere la lista); oltre il **40%** della
 larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
 veloce che si ferma prima non fa niente. Con TalkBack le due azioni sono nel menu delle azioni della riga.
@@ -495,7 +495,16 @@ foglio **Filtri**, che si sommano tra loro:
 - *When*: Any, *Overdue* (aperte, con il giorno o la scadenza passati), *Today* e *Next 7 days* (con il giorno o la scadenza), *With a deadline*, *No date* (nella Inbox, anche con una scadenza);
 - *Project*: Any, *No project* (anche su tutti gli spazi) e, scelto uno spazio, i suoi progetti (gli stessi dei chip in alto);
 - *Assigned to*: Anyone, Me, *Nobody* e, scelto uno spazio, le sue persone;
+- *Status*: Any, *To do*, *In progress*;
 - *Hide completed*: **acceso di default**, le task completate non si vedono finché non lo si spegne.
+
+**Status**: una task è *To do*, *In progress* o *Done*. Con un giorno **e** un'ora va *In progress* da sola quando
+arriva quel momento (anche mentre la guardi), finché non è fatta, rimandata o spostata più avanti: lo snooze, *Tomorrow*,
+un altro giorno o un'ora dopo la rimettono da fare. Con solo il giorno, o senza data, si avvia a mano: *Start* nella
+pagina della task, lo stato nell'editor (*To do* / *In progress*) o lo swipe *In progress*; completarla, rimandarla o
+spostarla più avanti la riporta da fare, e riaperta è di nuovo da fare. Una task in corso ha il **pallino pieno a
+metà** (in Tasks, in Focus e nella sua pagina, dove *Status* dice anche da quando), e in Focus sale un po' ("In
+progress"). Toccare il pallino la completa, come sempre. I sottotask non cambiano lo stato del genitore.
 
 Spazio e filtri **restano come li lasci**, anche chiudendo l'app: sono tra le preferenze (nel database e nel backup).
 Così le completate restano nascoste finché non si tocca *Hide completed*; con loro nascoste, una task spuntata (anche

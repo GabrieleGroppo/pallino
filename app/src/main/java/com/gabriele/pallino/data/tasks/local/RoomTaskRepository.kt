@@ -23,6 +23,7 @@ class RoomTaskRepository(private val data: RoomStore) : TaskRepository {
     override suspend fun complete(id: TaskId) = data.edit { setDone(id) }
     override suspend fun completeTree(id: TaskId) = data.edit { completeTree(id) }
     override suspend fun restore(before: List<Task>) = data.edit { restoreTasks(before) }
+    override suspend fun setStarted(id: TaskId, started: Boolean) = data.edit { setStarted(id, started) }
     override suspend fun moveToTomorrow(id: TaskId) = data.edit { moveToTomorrow(id) }
     override suspend fun remindAgain(id: TaskId, at: LocalDateTime) = data.edit { remindAgain(id, at) }
     override suspend fun dropPastReminders(now: LocalDateTime) = data.edit { dropPastReminders(now) }

@@ -2,7 +2,10 @@ package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.tasks.TaskStatus
+import com.gabriele.pallino.logic.tasks.statusAt
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 /** [TaskFilters.project] for the tasks without a project (project ids are UUIDs, never empty). */
 const val NO_PROJECT = ""
@@ -46,11 +49,15 @@ data class TaskFilters(
     /** Who the task is for: [ME], a person of its space, "" for nobody, or null for anyone. */
     val who: String? = null,
     val day: DayFilter = DayFilter.Any,
+    /** To do or in progress ([statusAt]), or null for any; completed tasks are [hideDone]'s. */
+    val status: TaskStatus? = null,
     val hideDone: Boolean = true,
 ) {
-    fun matches(t: Task, today: LocalDate): Boolean =
+    /** Whether [t] passes, on [today] at [now] (for the tasks whose day and time have come: in progress). */
+    fun matches(t: Task, today: LocalDate, now: LocalDateTime = today.atStartOfDay()): Boolean =
         (project == null || (t.projectId?.value ?: NO_PROJECT) == project) && (prio == 0 || t.prio == prio) &&
-            (who == null || t.who == who) && day.matches(t, today) && (!hideDone || !t.done)
+            (who == null || t.who == who) && day.matches(t, today) && (status == null || t.statusAt(now) == status) &&
+            (!hideDone || !t.done)
 
     /** Whether a filter is changed from how they start (with completed tasks hidden). */
     val any: Boolean get() = this != TaskFilters()

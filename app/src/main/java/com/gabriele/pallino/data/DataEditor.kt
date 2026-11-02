@@ -3,6 +3,7 @@ package com.gabriele.pallino.data
 import com.gabriele.pallino.data.ai.AiStep
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.ExtractionMode
+import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.logic.DayFilter
 import com.gabriele.pallino.logic.FocusContext
 import com.gabriele.pallino.logic.NO_PRIORITY
@@ -19,6 +20,7 @@ import com.gabriele.pallino.logic.spaceGuide
 import com.gabriele.pallino.logic.stripTags
 import com.gabriele.pallino.logic.toggleTodoLine
 import com.gabriele.pallino.logic.sinkDone
+import com.gabriele.pallino.logic.timeOf
 import com.gabriele.pallino.data.tasks.Proposed
 import java.time.Clock
 import java.time.LocalDate
@@ -339,6 +341,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             persistence?.setSetting("tasksPrio", v.prio.toString())
             persistence?.setSetting("tasksWho", choice(v.who))
             persistence?.setSetting("tasksDay", v.day.name)
+            persistence?.setSetting("tasksStatus", v.status?.name.orEmpty())
             persistence?.setSetting("tasksHideDone", v.hideDone.toString())
         }
 
@@ -507,6 +510,8 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             prio = get("tasksPrio")?.toIntOrNull()?.takeIf { it in 0..NO_PRIORITY } ?: none.prio,
             who = choiceOf(get("tasksWho")),
             day = DayFilter.entries.firstOrNull { it.name == get("tasksDay") } ?: none.day,
+            // done is the switch's: only to do and in progress are kept
+            status = TaskStatus.entries.firstOrNull { it.name == get("tasksStatus") && it != TaskStatus.Done },
             hideDone = get("tasksHideDone")?.toBooleanStrictOrNull() ?: none.hideDone,
         )
         sharedSpaceNavigationState = get("sharedSpaceNavigation") == "true"
@@ -1153,13 +1158,17 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         return entry
     }
 
-    /** Saves a change to a task. Its subtasks in its space that were in its project follow it to the new one. */
+    /**
+     * Saves a change to a task. Its subtasks in its space that were in its project follow it to the new one. Moved to a
+     * later day or time, a task started by hand is to do again, unless the same change starts it.
+     */
     fun updateTask(task: Task) {
         val i = tasks.indexOfFirst { it.id == task.id }
         if (i >= 0) {
             val before = tasks[i]
-            val edited = if (task.day != before.day && task.recurrence == before.recurrence)
+            val dated = if (task.day != before.day && task.recurrence == before.recurrence)
                 task.copy(recurrence = task.recurrence?.copy(anchorDay = null)) else task
+            val edited = if (dated.started && before.started && movedLater(before, dated)) dated.copy(started = false) else dated
             val now = fit(knowWho(edited))
             tasks[i] = now
             if (now.projectId != before.projectId) {
@@ -1168,6 +1177,23 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
                 }
             }
         }
+        saveTasks()
+    }
+
+    /** Whether [after] is planned later than [before]: a later day, or the same day at a later time (or newly dated). */
+    private fun movedLater(before: Task, after: Task): Boolean {
+        val day = after.day ?: return false
+        val was = before.day ?: return true
+        if (day != was) return day.isAfter(was)
+        val t = timeOf(after.time) ?: return false
+        return timeOf(before.time)?.let(t::isAfter) ?: true
+    }
+
+    /** Starts a task by hand, or with false puts it back to do; nothing for one that is done. */
+    fun setStarted(id: TaskId, started: Boolean) {
+        val i = tasks.indexOfFirst { it.id == id }
+        if (i < 0 || tasks[i].done || tasks[i].started == started) return
+        tasks[i] = tasks[i].copy(started = started)
         saveTasks()
     }
 
@@ -1199,13 +1225,13 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         val i = tasks.indexOfFirst { it.id == id }
         val r = t.recurrence
         if (r == null) {
-            tasks[i] = t.copy(done = true)
+            tasks[i] = t.copy(done = true, started = false)
         } else {
             val today = currentDay()
             val scheduled = t.day ?: today
             val next = r.next(scheduled, today)
             tasks[i] = t.copy(
-                day = next, done = false,
+                day = next, done = false, started = false,
                 habit = t.habit.completed(r, scheduled, today),
                 // Absolute reminders belong to this occurrence; relative ones follow the next date.
                 reminders = t.reminders.filterIsInstance<Reminder.Before>(),
@@ -1214,7 +1240,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             val shift = ChronoUnit.DAYS.between(scheduled, next)
             tasks.forEachIndexed { j, child ->
                 if (child.parentId == id && child.recurrence == null) tasks[j] = child.copy(
-                    done = false, day = child.day?.plusDays(shift),
+                    done = false, started = false, day = child.day?.plusDays(shift),
                     reminders = child.reminders.filterIsInstance<Reminder.Before>(),
                 )
             }
@@ -1231,12 +1257,20 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         saveTasks()
     }
 
-    /** Moves a task to tomorrow: the day after its own, or after today when it was overdue or had no date. */
+    /**
+     * Moves a task to tomorrow: the day after its own, or after today when it was overdue or had no date. Snoozed, a
+     * task started by hand is to do again.
+     */
     fun moveToTomorrow(id: TaskId) {
         val i = tasks.indexOfFirst { it.id == id }
         if (i < 0) return
         val today = currentDay()
-        tasks[i] = fit(tasks[i].copy(day = maxOf(tasks[i].day ?: today, today).plusDays(1), recurrence = tasks[i].recurrence?.copy(anchorDay = null)))
+        tasks[i] = fit(
+            tasks[i].copy(
+                day = maxOf(tasks[i].day ?: today, today).plusDays(1), recurrence = tasks[i].recurrence?.copy(anchorDay = null),
+                started = false,
+            ),
+        )
         saveTasks()
     }
 

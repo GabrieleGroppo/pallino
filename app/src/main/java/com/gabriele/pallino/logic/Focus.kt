@@ -4,6 +4,8 @@ import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.tasks.TaskStatus
+import com.gabriele.pallino.logic.tasks.statusAt
 import java.time.LocalDateTime
 
 /**
@@ -111,6 +113,8 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
             d <= 7 -> score += 10
         }
     }
+    // started, by hand or by its time: better finished than left halfway
+    if (t.statusAt(context.now) == TaskStatus.InProgress) { score += 20; reasons += "In progress" }
     when (t.who) {
         ME -> { score += 10; reasons += "Assigned to you" }
         "" -> Unit // nobody's: no change

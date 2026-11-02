@@ -65,6 +65,8 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.data.tasks.TaskStatus
+import com.gabriele.pallino.logic.tasks.statusAt
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.Bucket
 import com.gabriele.pallino.logic.Ranked
@@ -202,7 +204,10 @@ private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onRe
                     }
                     items.forEach { r ->
                         n++
-                        FocusRow(n, r, state.spaceOf(r.task.space), onOpen = { onOpenTask(r.task.id) }) { onAction(FocusAction.Toggled(r.task.id)) }
+                        FocusRow(
+                            n, r, state.spaceOf(r.task.space), inProgress = r.task.statusAt(state.context.now) == TaskStatus.InProgress,
+                            onOpen = { onOpenTask(r.task.id) },
+                        ) { onAction(FocusAction.Toggled(r.task.id)) }
                     }
                 }
             }
@@ -228,7 +233,7 @@ private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onRe
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusRow(n: Int, r: Ranked, c: Space, onOpen: () -> Unit, onToggle: () -> Unit) {
+private fun FocusRow(n: Int, r: Ranked, c: Space, inProgress: Boolean, onOpen: () -> Unit, onToggle: () -> Unit) {
     val t = r.task
     Row(verticalAlignment = Alignment.Top) {
         Text(
@@ -241,10 +246,12 @@ private fun FocusRow(n: Int, r: Ranked, c: Space, onOpen: () -> Unit, onToggle: 
                 .size(44.dp)
                 .clip(CircleShape)
                 .clickable(role = Role.Checkbox, onClick = onToggle)
-                .semantics { contentDescription = "Complete: " + t.title },
+                .semantics { contentDescription = (if (inProgress) "In progress. Complete: " else "Complete: ") + t.title },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(24.dp).background(c.container, CircleShape).border(2.dp, c.main, CircleShape))
+            Box(Modifier.size(24.dp).background(c.container, CircleShape).border(2.dp, c.main, CircleShape), contentAlignment = Alignment.Center) {
+                if (inProgress) Icon(AppIcons.HalfDisk, null, tint = c.main, modifier = Modifier.size(24.dp))
+            }
         }
         Column(
             Modifier.weight(1f).clickable(onClickLabel = "Open task", onClick = onOpen).padding(top = 11.dp, end = 8.dp, bottom = 12.dp),

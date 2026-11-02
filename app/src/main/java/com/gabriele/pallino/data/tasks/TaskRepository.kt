@@ -25,7 +25,10 @@ interface TaskRepository {
     /** Adds a task with a new id (its person known by name in its space, tags capped); returns it as saved. */
     suspend fun add(task: Task): Task
 
-    /** Saves a change to a task; its subtasks in its project follow it to a new one. */
+    /**
+     * Saves a change to a task; its subtasks in its project follow it to a new one. Moved to a later day or time, one
+     * started by hand is to do again, unless the same change starts it.
+     */
     suspend fun update(task: Task)
 
     /** Ticks a task (a habit moves to its next date instead), or unticks it. */
@@ -40,7 +43,16 @@ interface TaskRepository {
     /** Puts tasks back as they were before a completion (dates, habit statistics, subtasks), in one write. */
     suspend fun restore(before: List<Task>)
 
-    /** Moves a task to tomorrow: the day after its own, or after today when it was overdue or had no date. */
+    /**
+     * Starts a task by hand ([Task.started]), or with false puts it back to do; nothing for one that is done. One with
+     * a day and a time that have come stays in progress all the same.
+     */
+    suspend fun setStarted(id: TaskId, started: Boolean)
+
+    /**
+     * Moves a task to tomorrow: the day after its own, or after today when it was overdue or had no date. One started
+     * by hand is to do again.
+     */
     suspend fun moveToTomorrow(id: TaskId)
 
     /** Adds a reminder at [at]. */

@@ -17,10 +17,10 @@ import androidx.room.RoomDatabase
         NoteTagEntity::class, TaskEntity::class, TaskTagEntity::class, ReminderEntity::class, TrashEntity::class,
         SettingEntity::class, MetaEntity::class,
     ],
-    // 2: the words of its note a task was extracted from (tasks.source)
-    version = 2,
+    // 2: the words of its note a task was extracted from (tasks.source); 3: a task started by hand (tasks.started)
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class PallinoDatabase : RoomDatabase() {
     abstract fun data(): DataDao
