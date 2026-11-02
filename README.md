@@ -40,7 +40,8 @@ tiene nell'account il profilo (nome e cognome). Cosa manca per la beta è in [do
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
   L'unico controllo è **Preview** (to-do spuntabili).
 - Solo due tile, **Preview** e **Project**, sotto il testo e nella riga sopra la tastiera (il resto si
-  scrive). I menu aperti dalla riga non chiudono la tastiera. Si spengono dal Profilo.
+  scrive). I menu aperti dalla riga non chiudono la tastiera. Sono accesi di default; si spengono dal Profilo →
+  *Add* → **Quick toggles**, un foglio dal basso come quello della barra di navigazione (*Reset* li riaccende).
 - Scrivendo `at ` la riga sopra la tastiera propone i **known locations** del Profilo; un luogo noto è
   riconosciuto anche se ha più parole ("at the main library").
 - **Promemoria** con `;` (uno solo, senza chiusura): `;tomorrow morning` (domani alle 9), `;fri 18:00`, `;evening`,
@@ -351,7 +352,7 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema e Low colour), interruttori per i quick toggles, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+(tema e Low colour), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 schedule e navigazione condivisa tra le schede), e in fondo la versione installata
 ("0.14-beta (build N)").
 

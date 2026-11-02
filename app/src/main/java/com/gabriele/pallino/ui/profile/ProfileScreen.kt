@@ -126,6 +126,7 @@ fun ProfileScreen(
     var showTrash by remember { mutableStateOf(false) }
     var showAutoBackups by remember { mutableStateOf(false) }
     var showNavigation by remember { mutableStateOf(false) }
+    var showQuickToggles by remember { mutableStateOf(false) }
     var showSpaceSchedules by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
@@ -353,17 +354,8 @@ fun ProfileScreen(
             ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder tabs or choose which ones to show") { showNavigation = true }
 
             Spacer(Modifier.height(8.dp))
-            Section("Quick toggles on Add")
-            SettingSwitch(
-                "Under the text",
-                "Preview and Project, for tasks and notes. Everything else is typed: tomorrow 5pm, !!!, #tag, &project.",
-                settings.addTiles,
-            ) { change { s -> s.copy(addTiles = it) } }
-            SettingSwitch(
-                "Above the keyboard",
-                "Preview and Project in one row while you type. Suggestions for & show up anyway.",
-                settings.keyboardBar,
-            ) { change { s -> s.copy(keyboardBar = it) } }
+            Section("Add")
+            ActionRow(AppIcons.Sliders, "Quick toggles", quickTogglesSummary(settings.addTiles, settings.keyboardBar)) { showQuickToggles = true }
 
             Spacer(Modifier.height(8.dp))
             Section("Pallino Cloud")
@@ -447,6 +439,11 @@ fun ProfileScreen(
 
     if (showNavigation) NavigationSettingsSheet(
         preferences = settings.navigation, onChange = { n -> change { s -> s.copy(navigation = n) } }, onDismiss = { showNavigation = false },
+    )
+
+    if (showQuickToggles) QuickTogglesSheet(
+        underText = settings.addTiles, aboveKeyboard = settings.keyboardBar,
+        onChange = { under, above -> change { s -> s.copy(addTiles = under, keyboardBar = above) } }, onDismiss = { showQuickToggles = false },
     )
 
     if (exportNotes) {
