@@ -155,9 +155,7 @@ func isDomainError(err error) bool {
 	return errors.Is(err, cloud.ErrUnauthorized) || errors.Is(err, cloud.ErrForbidden) || errors.Is(err, cloud.ErrNotFound) || errors.Is(err, cloud.ErrConflict) || errors.Is(err, cloud.ErrInvalid)
 }
 func (a *API) refresh(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Token string `json:"refresh_token"`
-	}
+	var in refreshRequest
 	if !decodeJSON(w, r, &in) {
 		return
 	}
@@ -170,7 +168,7 @@ func (a *API) refresh(w http.ResponseWriter, r *http.Request) {
 		cloudError(w, err)
 		return
 	}
-	writeJSON(w, 200, t)
+	writeJSON(w, 200, tokensFrom(t))
 }
 func (a *API) events(w http.ResponseWriter, r *http.Request) {
 	token := bearerToken(r)

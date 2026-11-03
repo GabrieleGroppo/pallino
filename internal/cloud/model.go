@@ -1,5 +1,5 @@
-// Package cloud defines the API-independent space contract. Spaces carry no
-// JSON: their HTTP DTOs are in internal/httpapi.
+// Package cloud defines the API-independent space contract. Its types carry no
+// JSON: the HTTP DTOs are in internal/httpapi.
 package cloud
 
 import (
@@ -16,16 +16,16 @@ var (
 )
 
 type Principal struct {
-	UserID    string    `json:"user_id,omitempty"`
-	SessionID string    `json:"-"`
-	Expires   time.Time `json:"-"`
+	UserID    string
+	SessionID string
+	Expires   time.Time
 }
 type Tokens struct {
-	AccessToken      string    `json:"access_token"`
-	RefreshToken     string    `json:"refresh_token"`
-	TokenType        string    `json:"token_type"`
-	ExpiresAt        time.Time `json:"expires_at"`
-	RefreshExpiresAt time.Time `json:"refresh_expires_at"`
+	AccessToken      string
+	RefreshToken     string
+	TokenType        string
+	ExpiresAt        time.Time
+	RefreshExpiresAt time.Time
 }
 
 // Space is always read through the caller's membership. Only the owner role

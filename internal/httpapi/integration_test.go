@@ -109,7 +109,7 @@ func TestAccountLifecycle(t *testing.T) {
 	registration := `{"email":" Ada@Example.COM ","first_name":"Ada","last_name":"Lovelace","password":"` + password + `"}`
 	call("GET", "/health/ready", "", "", 200)
 	body := call("POST", "/v1/auth/register", registration, "", 201)
-	var user auth.User
+	var user userJSON
 	if err := json.Unmarshal([]byte(body), &user); err != nil {
 		t.Fatal(err)
 	}

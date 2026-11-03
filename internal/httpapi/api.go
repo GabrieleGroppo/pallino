@@ -107,13 +107,7 @@ func (a *API) register(w http.ResponseWriter, r *http.Request) {
 		cloudError(w, cloud.ErrForbidden)
 		return
 	}
-	var input struct {
-		Username  string `json:"username"`
-		Email     string `json:"email"`
-		FirstName string `json:"first_name"`
-		LastName  string `json:"last_name"`
-		Password  string `json:"password"`
-	}
+	var input registerRequest
 	if !decodeJSON(w, r, &input) {
 		return
 	}
@@ -146,15 +140,11 @@ func (a *API) register(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, "register")
 		return
 	}
-	writeJSON(w, http.StatusCreated, user)
+	writeJSON(w, http.StatusCreated, userFrom(user))
 }
 
 func (a *API) login(w http.ResponseWriter, r *http.Request) {
-	var input struct {
-		Username string `json:"username"`
-		Email    string `json:"email"`
-		Password string `json:"password"`
-	}
+	var input loginRequest
 	if !decodeJSON(w, r, &input) {
 		return
 	}
@@ -192,10 +182,7 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		a.internalError(w, "create_session")
 		return
 	}
-	writeJSON(w, 200, struct {
-		cloud.Tokens
-		User auth.User `json:"user"`
-	}{t, account.User})
+	writeJSON(w, 200, loginResponseDTO{tokensFrom(t), userFrom(account.User)})
 }
 
 type accountHandler func(http.ResponseWriter, *http.Request, auth.Account)
@@ -244,15 +231,11 @@ func (a *API) logout(w http.ResponseWriter, r *http.Request, _ auth.Account) {
 }
 
 func (a *API) me(w http.ResponseWriter, r *http.Request, account auth.Account) {
-	writeJSON(w, http.StatusOK, account.User)
+	writeJSON(w, http.StatusOK, userFrom(account.User))
 }
 
 func (a *API) updateProfile(w http.ResponseWriter, r *http.Request, account auth.Account) {
-	var input struct {
-		Username  *string `json:"username"`
-		FirstName *string `json:"first_name"`
-		LastName  *string `json:"last_name"`
-	}
+	var input profileRequest
 	if !decodeJSON(w, r, &input) {
 		return
 	}
@@ -284,14 +267,11 @@ func (a *API) updateProfile(w http.ResponseWriter, r *http.Request, account auth
 		a.internalError(w, "update_profile")
 		return
 	}
-	writeJSON(w, 200, user)
+	writeJSON(w, 200, userFrom(user))
 }
 
 func (a *API) changePassword(w http.ResponseWriter, r *http.Request, account auth.Account) {
-	var input struct {
-		Current string `json:"current_password"`
-		New     string `json:"new_password"`
-	}
+	var input passwordRequest
 	if !decodeJSON(w, r, &input) {
 		return
 	}

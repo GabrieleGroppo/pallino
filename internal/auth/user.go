@@ -21,17 +21,19 @@ var (
 )
 
 type User struct {
-	Username  string    `json:"username"`
-	ID        string    `json:"id"`
-	Email     string    `json:"email"`
-	FirstName string    `json:"first_name"`
-	LastName  string    `json:"last_name"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Username  string
+	ID        string
+	Email     string
+	FirstName string
+	LastName  string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type Account struct {
 	User
+	// Never serialized: responses go through the HTTP DTOs, and "-" keeps it
+	// out of any accidental encoding too.
 	PasswordHash string `json:"-"`
 }
 

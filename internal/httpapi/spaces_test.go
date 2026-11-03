@@ -70,10 +70,10 @@ func parse[T any](t *testing.T, b []byte) T {
 	}
 	return v
 }
-func (f *fixture) account(username string) (auth.User, cloud.Tokens) {
+func (f *fixture) account(username string) (userJSON, tokensJSON) {
 	f.t.Helper()
-	u := parse[auth.User](f.t, f.call("POST", "/v1/auth/register", map[string]any{"username": username, "email": username + "@example.com", "first_name": "First", "last_name": "Last", "password": "a long test passphrase"}, "", 201))
-	tokens := parse[cloud.Tokens](f.t, f.call("POST", "/v1/auth/login", map[string]string{"username": strings.ToUpper(username), "password": "a long test passphrase"}, "", 200))
+	u := parse[userJSON](f.t, f.call("POST", "/v1/auth/register", map[string]any{"username": username, "email": username + "@example.com", "first_name": "First", "last_name": "Last", "password": "a long test passphrase"}, "", 201))
+	tokens := parse[tokensJSON](f.t, f.call("POST", "/v1/auth/login", map[string]string{"username": strings.ToUpper(username), "password": "a long test passphrase"}, "", 200))
 	return u, tokens
 }
 func (f *fixture) space(token, name string) spaceJSON {
@@ -139,7 +139,7 @@ func TestUsername(t *testing.T) {
 	f.account("owner")
 	user, member := f.account("member")
 	f.call("PATCH", "/v1/users/me", map[string]string{"first_name": "First", "last_name": "Last", "username": "OWNER"}, member.AccessToken, 409)
-	updated := parse[auth.User](t, f.call("PATCH", "/v1/users/me", map[string]string{"username": "New_name"}, member.AccessToken, 200))
+	updated := parse[userJSON](t, f.call("PATCH", "/v1/users/me", map[string]string{"username": "New_name"}, member.AccessToken, 200))
 	if updated.Username != "new_name" || updated.FirstName != "First" || updated.LastName != "Last" {
 		t.Fatal("username not normalized")
 	}
@@ -157,7 +157,7 @@ func TestRefreshAndLegacySessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.call("GET", "/v1/users/me", nil, tokens.AccessToken, 401)
-	rotated := parse[cloud.Tokens](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": tokens.RefreshToken}, "", 200))
+	rotated := parse[tokensJSON](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": tokens.RefreshToken}, "", 200))
 	if time.Until(rotated.ExpiresAt) < 14*time.Minute || time.Until(rotated.RefreshExpiresAt) < 89*24*time.Hour {
 		t.Fatal("wrong renewal lifetime")
 	}
@@ -178,7 +178,7 @@ func TestRefreshAndLegacySessions(t *testing.T) {
 	f.call("GET", "/v1/spaces/"+s.ID, nil, legacy, 200)
 	f.call("POST", "/v1/auth/logout", nil, legacy, 204)
 	f.call("GET", "/v1/users/me", nil, legacy, 401)
-	fresh := parse[cloud.Tokens](t, f.call("POST", "/v1/auth/login", map[string]string{"username": "owner", "password": "a long test passphrase"}, "", 200))
+	fresh := parse[tokensJSON](t, f.call("POST", "/v1/auth/login", map[string]string{"username": "owner", "password": "a long test passphrase"}, "", 200))
 	f.call("POST", "/v1/users/me/password", map[string]string{"current_password": "a long test passphrase", "new_password": "a different long passphrase"}, fresh.AccessToken, 204)
 	f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": fresh.RefreshToken}, "", 401)
 	if _, err = f.store.IssueSession(ctx, user.ID, account.PasswordHash); err != auth.ErrInvalidCredentials {
@@ -188,8 +188,8 @@ func TestRefreshAndLegacySessions(t *testing.T) {
 func TestPruneConsumedRefreshTokens(t *testing.T) {
 	f := newFixture(t)
 	_, first := f.account("owner")
-	second := parse[cloud.Tokens](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": first.RefreshToken}, "", 200))
-	current := parse[cloud.Tokens](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": second.RefreshToken}, "", 200))
+	second := parse[tokensJSON](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": first.RefreshToken}, "", 200))
+	current := parse[tokensJSON](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": second.RefreshToken}, "", 200))
 	if _, err := f.store.DB.Exec(`UPDATE refresh_tokens SET created_at=now()-interval '91 days' WHERE digest=$1`, auth.TokenHash(first.RefreshToken)); err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestRateLimitBudgets(t *testing.T) {
 		f.call("GET", "/v1/spaces/"+s.ID, nil, owner.AccessToken, 200)
 	}
 	// Refresh keeps its own tight per-route budget.
-	rotated := parse[cloud.Tokens](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": owner.RefreshToken}, "", 200))
+	rotated := parse[tokensJSON](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": owner.RefreshToken}, "", 200))
 	for range 19 {
 		unknown, _ := auth.NewToken()
 		f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": unknown}, "", 401)
@@ -298,7 +298,7 @@ func TestRegistrationDisabled(t *testing.T) {
 	if _, err := store.CreateUserWithUsername(context.Background(), "admin@example.com", "A", "B", auth.HashPassword("a long test passphrase"), "admin"); err != nil {
 		t.Fatal(err)
 	}
-	tokens := parse[cloud.Tokens](t, f.call("POST", "/v1/auth/login", map[string]string{"username": "admin", "password": "a long test passphrase"}, "", 200))
+	tokens := parse[tokensJSON](t, f.call("POST", "/v1/auth/login", map[string]string{"username": "admin", "password": "a long test passphrase"}, "", 200))
 	f.space(tokens.AccessToken, "Closed server")
 }
 
