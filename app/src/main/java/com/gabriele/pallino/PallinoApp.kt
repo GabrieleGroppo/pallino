@@ -13,6 +13,8 @@ import com.gabriele.pallino.data.local.PallinoDatabase
 import com.gabriele.pallino.data.account.local.KeystoreSessionVault
 import com.gabriele.pallino.data.account.remote.CloudAccountRepository
 import com.gabriele.pallino.data.account.remote.CloudApi
+import com.gabriele.pallino.data.account.remote.CloudSession
+import com.gabriele.pallino.data.remote.CloudHttp
 import com.gabriele.pallino.data.remote.UrlConnectionTransport
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.notify.Notifier
@@ -26,7 +28,9 @@ import kotlinx.coroutines.launch
 class PallinoApp : Application() {
     val database: PallinoDatabase by lazy { PallinoDatabase.open(this) }
     val container: AppContainer by lazy {
-        val account = CloudAccountRepository(CloudApi(UrlConnectionTransport()), KeystoreSessionVault(this))
+        val cloudApi = CloudApi(CloudHttp(UrlConnectionTransport()))
+        val session = CloudSession(cloudApi, KeystoreSessionVault(this))
+        val account = CloudAccountRepository(cloudApi, session)
         val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
         val aiKeys = KeystoreAiKeyVault(this)
         // a model answering a long note takes longer than Pallino Cloud

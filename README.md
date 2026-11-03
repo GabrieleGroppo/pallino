@@ -440,8 +440,10 @@ schedule e navigazione condivisa tra le schede), e in fondo la versione installa
 (in sviluppo: `docker compose up` sul computer, e la build di debug usa `http://10.0.2.2:8080`, il computer visto
 dall'emulatore; la release non ha un server predefinito). Dopo l'accesso il profilo del telefono prende il nome
 dell'account; poi un nome salvato dalla pagina Profilo va sul server, e uno cambiato altrove arriva quando l'app torna
-in primo piano (se cambiano entrambi vince il server). Il token è cifrato con una chiave del Keystore di Android e
-resta fuori dai backup; la sessione dura 24 ore, poi si rientra. Spegnendo l'interruttore si esce anche dal server;
+in primo piano (se cambiano entrambi vince il server). I token sono cifrati con una chiave del Keystore di Android e
+restano fuori dai backup. La sessione si rinnova da sola: l'access token dura 15 minuti, poco prima della fine il
+refresh token li rinnova entrambi (il server li ruota); si rientra solo dopo 90 giorni senza aprire l'app, o se la
+password cambia o si esce da un altro dispositivo. Senza rete la sessione resta. Spegnendo l'interruttore si esce anche dal server;
 il profilo resta sul telefono.
 Sezione **Data**:
 - *Export all notes*: zip di file `.md` o `.pallino`;

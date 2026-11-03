@@ -322,7 +322,7 @@ Stato: fasi 1–9 completate; Pallino Cloud collegato per il profilo; ritocchi a
 `feature/cloud-ai`, con Google AI Studio e la chiave dell'utente, scegliendo per passo (sezione sotto). Da fare:
 
 1. Sincronizzazione dei dati con Pallino Cloud (serve prima l'API sul backend): `updatedAt`/`deletedAt`, outbox,
-   conflitti; poi spazi condivisi. Rinnovo della sessione invece del login ogni 24 ore.
+   conflitti; poi spazi condivisi. Il rinnovo della sessione è fatto (`CloudSession`, refresh token rotanti).
 2. Contratti dei repository come test astratti eseguiti da Room e dai fake.
 3. Chiavi esterne (migrazione alla versione 2) e verifica delle regole di backup Android sul dispositivo.
 4. Altre funzioni AI (Focus, prompt degli spazi) come nuovi `AiStep`; misurare la qualità di Gemini 3.5 Flash-Lite

@@ -10,7 +10,10 @@ sealed interface CloudAccount {
     /** [profile] is the server's as last seen: what the profile on the phone was last in step with. */
     data class SignedIn(val server: String, val profile: CloudProfile) : CloudAccount
 
-    /** The session has ended (after 24 hours, or a password changed elsewhere): signing in again resumes the sync. */
+    /**
+     * The session has ended: 90 days without renewing it, a password changed or a sign-out elsewhere. Signing in again
+     * resumes the sync; nothing on the phone was touched.
+     */
     data class Expired(val server: String, val email: String) : CloudAccount
 }
 
