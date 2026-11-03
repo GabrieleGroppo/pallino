@@ -42,6 +42,8 @@ per il rinnovo. Non è sufficiente mantenere aperto SSE per rinnovare la session
 
 Il client deve serializzare i refresh **per sessione** e salvare atomicamente
 la nuova coppia. Riutilizzare un refresh consumato revoca quella sessione.
+I token consumati da oltre 90 giorni vengono eliminati: riusarli produce `401`
+senza revocare la sessione.
 Se perde definitivamente la risposta, deve accedere o abbinarsi nuovamente.
 Le vecchie sessioni pre-migrazione mantengono la scadenza originaria e non
 acquisiscono un refresh token: serve un nuovo login.
@@ -130,6 +132,11 @@ e i precedenti ritiri non ancora eseguiti. Il nome può essere riassegnato
 all'approvazione. Fino a quel momento il vecchio dispositivo resta autorizzato.
 Nessun recupero di account è disponibile all'owner tramite questo meccanismo.
 
+Una membership autonoma possiede solo le credenziali ritirate. Dopo un logout, un
+ritiro non eseguito entro 10 minuti o 90 giorni senza refresh resta nello space
+senza accesso, finché l'owner non avvia un recupero o la rimuove. Il client deve
+proporre l'uscita dallo space (`DELETE …/members/{id}`), non il logout.
+
 ## SSE e riallineamento
 
 `GET /v1/events`, con Bearer nell'header. Risposta `text/event-stream`:
@@ -163,15 +170,18 @@ locali. Un errore di rete non dimostra una revoca.
 
 ## Limiti e operatività
 
-Le route collaborazione/refresh/eventi consentono 20 richieste/minuto per IP e
-pattern di route, per processo. Il polling consigliato è ogni 5 secondi; fermarlo
+Le route pubbliche (anteprima, creazione, esito e ritiro delle richieste) e il
+refresh consentono 20 richieste/minuto per IP e pattern di route. Le route con
+Bearer, eventi compresi, condividono 300 richieste/minuto per IP. Entrambi i
+limiti sono per processo. Il polling consigliato è ogni 5 secondi; fermarlo
 quando la richiesta raggiunge uno stato terminale. Ogni invito ammette al massimo
 10 richieste pendenti valide e 100 totali; ogni space 20 inviti attivi. `429`
 include `Retry-After: 60`. Dietro proxy configurare anche limiti all'edge.
 
-Le operazioni di collaborazione e revoca sono serializzate da un advisory lock
-transazionale nel database: scelta iniziale per self-hosting, da misurare prima
-di aumentare il carico. Non effettuare chiamate di rete sotto questo lock.
-Pulizia oraria di sessioni scadute e richieste/inviti scaduti da oltre un giorno.
+Le scritture di collaborazione e le revoche sono serializzate da un advisory lock
+transazionale nel database; le letture non lo acquisiscono. È una scelta iniziale
+per self-hosting, da misurare prima di aumentare il carico. Non effettuare chiamate di rete sotto questo lock.
+Pulizia oraria di sessioni scadute, refresh consumati da oltre 90 giorni e
+richieste/inviti scaduti da oltre un giorno.
 Le membership rimangono fino a rimozione o uscita; non esistono identità ospiti
 separate da ripulire. Non registrare token o body privati nei log.

@@ -27,13 +27,22 @@ func secretValid(s string) bool {
 	b, e := base64.RawURLEncoding.Strict().DecodeString(s)
 	return e == nil && len(b) == 32
 }
-func (a *API) limited(next http.HandlerFunc) http.HandlerFunc {
+
+// publicOps work without a bearer token. Together with refresh they keep a tight
+// per-route budget; bearer routes share a wider per-IP budget so that clients
+// behind a shared NAT can still reload snapshots after every event.
+var publicOps = map[string]bool{"preview": true, "pair.create": true, "pair.status": true, "pair.claim": true}
+
+func (a *API) limited(l *ipLimiter, perRoute bool, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		ip, _, err := net.SplitHostPort(r.RemoteAddr)
+		key, _, err := net.SplitHostPort(r.RemoteAddr)
 		if err != nil {
-			ip = r.RemoteAddr
+			key = r.RemoteAddr
 		}
-		if !a.publicLimiter.allow(ip+":"+r.Pattern, time.Now()) {
+		if perRoute {
+			key += ":" + r.Pattern
+		}
+		if !l.allow(key, time.Now()) {
 			rateLimited(w)
 			return
 		}
@@ -73,10 +82,15 @@ func (a *API) collaborationRoutes(mux *http.ServeMux) {
 		"POST /v1/pairings/preview": "preview", "POST /v1/pairings": "pair.create", "GET /v1/pairings/{id}": "pair.status", "POST /v1/pairings/{id}/claim": "pair.claim",
 	}
 	for pattern, op := range routes {
-		mux.HandleFunc(pattern, a.limited(func(w http.ResponseWriter, r *http.Request) { a.command(w, r, op) }))
+		handler := func(w http.ResponseWriter, r *http.Request) { a.command(w, r, op) }
+		if publicOps[op] {
+			mux.HandleFunc(pattern, a.limited(a.publicLimiter, true, handler))
+		} else {
+			mux.HandleFunc(pattern, a.limited(a.apiLimiter, false, handler))
+		}
 	}
-	mux.HandleFunc("POST /v1/auth/refresh", a.limited(a.refresh))
-	mux.HandleFunc("GET /v1/events", a.limited(a.events))
+	mux.HandleFunc("POST /v1/auth/refresh", a.limited(a.publicLimiter, true, a.refresh))
+	mux.HandleFunc("GET /v1/events", a.limited(a.apiLimiter, false, a.events))
 }
 func (a *API) command(w http.ResponseWriter, r *http.Request, op string) {
 	c := cloud.Command{Op: op, SpaceID: r.PathValue("space"), ID: r.PathValue("id"), PublicURL: a.options.PublicURL}

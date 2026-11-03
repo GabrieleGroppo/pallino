@@ -44,10 +44,21 @@ func spaceList(ctx context.Context, tx *sql.Tx, p cloud.Principal, id string) ([
 	return result, rows.Err()
 }
 
+// readOnlyOps neither write nor notify. They read authorization and data from
+// one snapshot without the shared lock: a read racing a revocation is
+// equivalent to a read served just before it, and SSE checks stay concurrent.
+var readOnlyOps = map[string]bool{"spaces.list": true, "spaces.get": true, "members.list": true, "invitations.list": true, "pairings.list": true, "preview": true, "pair.status": true}
+
 // Execute checks authorization within the same transaction as the command.
-// This also prevents in-flight writes from bypassing membership revocation.
+// Writes take the shared lock, so in-flight writes cannot bypass revocation.
 func (s *Store) Execute(ctx context.Context, digest []byte, c cloud.Command) (any, error) {
-	tx, err := s.locked(ctx)
+	var tx *sql.Tx
+	var err error
+	if readOnlyOps[c.Op] {
+		tx, err = s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	} else {
+		tx, err = s.locked(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +81,7 @@ func (s *Store) Execute(ctx context.Context, digest []byte, c cloud.Command) (an
 		}
 		return nil, err
 	}
-	if c.Op != "spaces.list" && c.Op != "spaces.get" && c.Op != "members.list" && c.Op != "invitations.list" && c.Op != "pairings.list" && c.Op != "preview" && c.Op != "pair.status" {
+	if !readOnlyOps[c.Op] {
 		if _, err = tx.ExecContext(ctx, `SELECT pg_notify('pallino_changes',current_schema())`); err != nil {
 			return nil, err
 		}

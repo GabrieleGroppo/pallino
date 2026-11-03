@@ -16,8 +16,10 @@ nominali dell'app non diventano account. Ordinamento e preferenze restano locali
 
 `auth_sessions` ha esattamente un soggetto: `user_id` oppure `membership_id`.
 Ogni sessione ha un access token da 15 minuti e refresh da 90 giorni rinnovabili.
-`refresh_tokens` conserva i digest dei token correnti e consumati fino alla
-scadenza definitiva della sessione, permettendo di rilevare il riutilizzo.
+`refresh_tokens` conserva i digest dei token correnti e di quelli consumati
+negli ultimi 90 giorni, permettendo di rilevare il riutilizzo. Il rinnovo
+scorrevole può tenere viva una sessione indefinitamente, quindi la pulizia oraria
+elimina i consumati più vecchi.
 Rotazione e revoca operano sulla sessione intera, senza influire sulle altre.
 `user_sessions` resta per compatibilità con i vecchi token fino a scadenza.
 
@@ -47,9 +49,13 @@ Il modello non garantisce anonimato rispetto a correlazioni tramite metadati.
 
 ## Transazioni, eventi e struttura
 
-Le operazioni di collaborazione e le revoche/rotazioni acquisiscono un advisory
-lock transazionale comune. Questo serializza decisioni, claim, recuperi e accessi
-agli space per prevenire corse con le revoche. È una scelta iniziale adatta a
+Le scritture di collaborazione e le revoche/rotazioni acquisiscono un advisory
+lock transazionale comune. Questo serializza decisioni, claim, recuperi e modifiche
+agli space per prevenire corse con le revoche. Le letture (snapshot, membri,
+inviti, richieste, anteprima ed esito) non lo prendono: verificano autorizzazione
+e dati in un'unica transazione read-only `REPEATABLE READ`. Una lettura concorrente
+a una revoca equivale quindi a una lettura servita subito prima, e i controlli
+periodici SSE non competono con le scritture. È una scelta iniziale adatta a
 installazioni piccole, con un limite di throughput esplicito; prima di scalare
 valutare lock per sessione/space mantenendo l'ordine di acquisizione.
 Non eseguire hashing costoso o chiamate esterne dentro il lock.

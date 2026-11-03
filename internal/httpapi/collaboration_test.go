@@ -259,6 +259,74 @@ func TestRefreshAndLegacySessions(t *testing.T) {
 		t.Fatalf("stale password issued session: %v", err)
 	}
 }
+func TestPruneConsumedRefreshTokens(t *testing.T) {
+	f := newFixture(t)
+	_, first := f.account("owner")
+	second := parse[cloud.Tokens](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": first.RefreshToken}, "", 200))
+	current := parse[cloud.Tokens](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": second.RefreshToken}, "", 200))
+	if _, err := f.store.DB.Exec(`UPDATE refresh_tokens SET created_at=now()-interval '91 days' WHERE digest=$1`, auth.TokenHash(first.RefreshToken)); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.PruneSessions(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var consumed, active int
+	if err := f.store.DB.QueryRow(`SELECT count(*) FILTER (WHERE consumed),count(*) FILTER (WHERE NOT consumed) FROM refresh_tokens`).Scan(&consumed, &active); err != nil {
+		t.Fatal(err)
+	}
+	if consumed != 1 || active != 1 {
+		t.Fatalf("pruned wrong refresh tokens: consumed=%d active=%d", consumed, active)
+	}
+	// A pruned token is unknown: rejected without revoking the live session.
+	f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": first.RefreshToken}, "", 401)
+	f.call("GET", "/v1/users/me", nil, current.AccessToken, 200)
+	f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": current.RefreshToken}, "", 200)
+}
+func TestRateLimitBudgets(t *testing.T) {
+	f := newFixture(t)
+	_, owner := f.account("owner")
+	s := f.space(owner.AccessToken, "Team")
+	// Bearer routes share a wider per-IP budget: snapshot reloads exceed 20/min.
+	for range 30 {
+		f.call("GET", "/v1/spaces", nil, owner.AccessToken, 200)
+		f.call("GET", "/v1/spaces/"+s.ID+"/members", nil, owner.AccessToken, 200)
+	}
+	unknown, _ := auth.NewToken()
+	for range 20 {
+		f.call("POST", "/v1/pairings/preview", map[string]string{"invitation_token": unknown}, "", 410)
+	}
+	f.call("POST", "/v1/pairings/preview", map[string]string{"invitation_token": unknown}, "", 429)
+	// The public budget is per route and does not consume the bearer budget.
+	f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": owner.RefreshToken}, "", 200)
+	f.call("GET", "/v1/spaces", nil, owner.AccessToken, 401)
+}
+func TestReadsDoNotWaitForWriteLock(t *testing.T) {
+	f := newFixture(t)
+	_, owner := f.account("owner")
+	s := f.space(owner.AccessToken, "Team")
+	ctx := context.Background()
+	holder, err := f.store.DB.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Rollback()
+	if _, err = holder.Exec(`SELECT pg_advisory_xact_lock(726155902)`); err != nil {
+		t.Fatal(err)
+	}
+	digest := auth.TokenHash(owner.AccessToken)
+	readCtx, stopRead := context.WithTimeout(ctx, 2*time.Second)
+	defer stopRead()
+	for _, op := range []string{"spaces.list", "spaces.get", "members.list", "invitations.list", "pairings.list"} {
+		if _, err = f.store.Execute(readCtx, digest, cloud.Command{Op: op, SpaceID: s.ID}); err != nil {
+			t.Fatalf("%s waited for the write lock: %v", op, err)
+		}
+	}
+	writeCtx, stopWrite := context.WithTimeout(ctx, 300*time.Millisecond)
+	defer stopWrite()
+	if _, err = f.store.Execute(writeCtx, digest, cloud.Command{Op: "spaces.update", SpaceID: s.ID, Name: "Racing", Palette: 1, Version: s.Version}); err == nil {
+		t.Fatal("write did not wait for the shared lock")
+	}
+}
 func TestConcurrentApprovalAndRefresh(t *testing.T) {
 	f := newFixture(t)
 	_, owner := f.account("owner")
@@ -457,6 +525,53 @@ func TestEventsAcrossInstances(t *testing.T) {
 		t.Fatal("revoked stream did not close")
 	}
 	f.call("GET", "/v1/spaces/"+other.ID, nil, owner.AccessToken, 200)
+}
+
+// cmd/api sets server read/write timeouts that httptest servers lack. Streams
+// must outlive both: the handler extends the write deadline before each write.
+func TestEventsSurviveServerTimeouts(t *testing.T) {
+	store := testStore(t)
+	server := httptest.NewUnstartedServer(httpapi.NewWithOptions(store, slog.New(slog.NewTextHandler(io.Discard, nil)), httpapi.Options{PublicURL: "https://spaces.example"}))
+	server.Config.ReadTimeout = time.Second
+	server.Config.WriteTimeout = time.Second
+	server.Start()
+	t.Cleanup(server.Close)
+	f := &fixture{t, store, server}
+	_, owner := f.account("owner")
+	s := f.space(owner.AccessToken, "Team")
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", server.URL+"/v1/events", nil)
+	req.Header.Set("Authorization", "Bearer "+owner.AccessToken)
+	response, err := server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	lines := make(chan string, 32)
+	go func() {
+		defer close(lines)
+		scanner := bufio.NewScanner(response.Body)
+		for scanner.Scan() {
+			if strings.HasPrefix(scanner.Text(), "event:") {
+				lines <- scanner.Text()
+			}
+		}
+	}()
+	if _, ok := <-lines; !ok {
+		t.Fatal("no initial event")
+	}
+	time.Sleep(1500 * time.Millisecond)
+	f.call("PATCH", "/v1/spaces/"+s.ID, map[string]any{"name": "Updated", "palette": 1, "version": s.Version}, owner.AccessToken, 200)
+	// Without a listener the periodic check (every 5 seconds) reports the change.
+	select {
+	case _, ok := <-lines:
+		if !ok {
+			t.Fatal("stream closed by a server timeout")
+		}
+	case <-time.After(7 * time.Second):
+		t.Fatal("no update after the server timeouts")
+	}
 }
 
 func testDSN(t *testing.T, s *postgres.Store) string {

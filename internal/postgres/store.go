@@ -162,7 +162,9 @@ func (s *Store) PruneSessions(ctx context.Context) error {
 		return err
 	}
 	defer tx.Rollback()
-	for _, query := range []string{`DELETE FROM user_sessions WHERE expires_at<=now()`, `DELETE FROM auth_sessions WHERE refresh_expires_at<=now()`, `DELETE FROM pairings WHERE expires_at < now()-interval '1 day' AND (claim_until IS NULL OR claim_until<now()-interval '1 day')`, `DELETE FROM space_invitations WHERE expires_at<now()-interval '1 day'`} {
+	// Consumed refresh tokens older than the renewal window no longer prove
+	// replay; reusing one then fails as unknown without revoking the session.
+	for _, query := range []string{`DELETE FROM user_sessions WHERE expires_at<=now()`, `DELETE FROM auth_sessions WHERE refresh_expires_at<=now()`, `DELETE FROM refresh_tokens WHERE consumed AND created_at<now()-interval '90 days'`, `DELETE FROM pairings WHERE expires_at < now()-interval '1 day' AND (claim_until IS NULL OR claim_until<now()-interval '1 day')`, `DELETE FROM space_invitations WHERE expires_at<now()-interval '1 day'`} {
 		if _, err = tx.ExecContext(ctx, query); err != nil {
 			return err
 		}

@@ -13,11 +13,15 @@ type attempts struct {
 }
 type ipLimiter struct {
 	mu        sync.Mutex
+	max       int
 	entries   map[string]attempts
 	nextSweep time.Time
 }
 
-func newIPLimiter() *ipLimiter { return &ipLimiter{entries: make(map[string]attempts)} }
+// newIPLimiter allows max requests per key in each one-minute window.
+func newIPLimiter(max int) *ipLimiter {
+	return &ipLimiter{max: max, entries: make(map[string]attempts)}
+}
 
 func (l *ipLimiter) allow(ip string, now time.Time) bool {
 	l.mu.Lock()
@@ -37,7 +41,7 @@ func (l *ipLimiter) allow(ip string, now time.Time) bool {
 		}
 		entry = attempts{reset: now.Add(time.Minute)}
 	}
-	if entry.count >= 20 {
+	if entry.count >= l.max {
 		return false
 	}
 	entry.count++

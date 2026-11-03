@@ -25,3 +25,16 @@
   di introdurre lock per space/sessione, metriche dedicate o un broker.
 - **Gestione account.** Recupero account e trasferimento della proprietà degli
   space. L'abbinamento di recupero è limitato alle membership autonome.
+- **Membership autonome senza credenziali.** Indicare in `members` se una
+  membership autonoma ha una sessione attiva, così l'owner sa quando serve un
+  recupero. Valutare la rimozione automatica delle approvazioni mai ritirate.
+  Prevedere il passaggio da membership autonoma ad account.
+- **Modello dati.** Separare la versione dei membri da quella dei metadati, per
+  evitare `409` spuri sulle PATCH concorrenti. Al trasferimento di proprietà
+  riconciliare `spaces.owner_id` con la membership owner. Aggiungere `created_at`
+  alle tabelle di collaborazione. Calcolare le scadenze dei token con l'orologio
+  del database. Definire le regole `ON DELETE` per la futura cancellazione account
+  e un limite configurabile di space per account con registrazione aperta.
+- **Pulizia del codice.** Quando le vecchie sessioni saranno scadute, rimuovere il
+  percorso legacy `user_sessions` insieme a `CreateUser`, `UpdateProfile` e
+  `CreateSession`.

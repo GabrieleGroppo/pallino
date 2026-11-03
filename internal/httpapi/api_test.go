@@ -38,7 +38,7 @@ func TestRequestValidationAndAuthentication(t *testing.T) {
 }
 
 func TestIPLimiter(t *testing.T) {
-	limiter := newIPLimiter()
+	limiter := newIPLimiter(20)
 	now := time.Now()
 	for range 20 {
 		if !limiter.allow("127.0.0.1", now) {
@@ -63,7 +63,7 @@ func TestIPLimiter(t *testing.T) {
 }
 
 func TestHashConcurrencyLimit(t *testing.T) {
-	a := &API{limiter: newIPLimiter(), hashSlots: make(chan struct{}, 1)}
+	a := &API{limiter: newIPLimiter(20), hashSlots: make(chan struct{}, 1)}
 	a.hashSlots <- struct{}{}
 	called := false
 	handler := a.expensive(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { called = true }))
