@@ -9,7 +9,10 @@ Le dipendenze dirette rimangono pgx/v5 e golang.org/x/crypto.
 `users` conserva account con username univoco canonico, email normalizzata,
 nome, cognome e hash password.
 
-`spaces` contiene metadati e versione. Ogni space ha esattamente una membership
+`spaces` contiene metadati, versione e `updated_at`, l'istante dell'ultima modifica
+usato dalla sincronizzazione. `space_tombstones` conserva per 90 giorni la traccia
+degli space eliminati (ID, owner, istante), così i dispositivi che li hanno ancora
+ricevono l'eliminazione invece di ricaricarli. Ogni space ha esattamente una membership
 (`space_memberships`) con ruolo `owner`, creata insieme allo space per l'account
 che lo crea. Elenco, lettura e autorizzazione passano sempre da questa membership:
 la modifica è permessa a qualsiasi membership, l'eliminazione solo al ruolo
@@ -54,12 +57,22 @@ installazioni piccole, con un limite di throughput esplicito; prima di scalare
 valutare lock per sessione/space mantenendo l'ordine di acquisizione.
 Non eseguire hashing costoso o chiamate esterne dentro il lock.
 
-`internal/cloud` definisce modelli e comandi indipendenti da HTTP. Gli handler
-costruiscono comandi tipizzati e validano il protocollo; `internal/postgres`
+`internal/cloud` definisce modelli e comandi indipendenti da HTTP, senza JSON.
+Il contratto HTTP sta nei DTO di `internal/httpapi/dto.go`: gli handler decodificano
+le richieste in DTO, li convertono in comandi tipizzati, validano il protocollo e
+rispondono convertendo i risultati in DTO. Contratto e modello salvato possono
+così cambiare separatamente; `internal/postgres`
 verifica autorizzazioni nello stesso confine transazionale dell'operazione.
 `internal/auth` mantiene primitive password/token e account.
 
-Ogni modifica a uno space esegue `pg_notify` nella transazione.
+La sincronizzazione (`spaces.sync`) è una scrittura come le altre: nella stessa
+transazione con lock confronta ogni space ricevuto con quello del server e tiene
+il più recente (last write wins). Gli istanti del client sono limitati all'orologio
+del database. Gli ID già usati da un altro account vengono rifiutati senza toccarli.
+La regola resta per space: non ci sono merge di campi né storico.
+
+Ogni modifica a uno space esegue `pg_notify` nella transazione; un sync che non
+cambia nulla non notifica.
 Il listener usa una connessione pgx diretta e riconnette con backoff; gli avvisi
 risvegliano i gestori SSE. Il gestore rilegge lo snapshot autorizzato e confronta
 il suo digest: nessun evento per modifiche a space di altri account. Un controllo
@@ -75,7 +88,7 @@ isolati, compresa la verifica di aggiornamento dallo schema precedente.
 ## Limiti del rilascio
 
 Vedere [contratto API](API.md) per campi, scadenze, codici errore e limiti.
-Nessuna condivisione degli space, sincronizzazione dei contenuti, federazione,
-notifica push o modifica Android in questo rilascio. La verifica email e il reset
+Nessuna condivisione degli space, sincronizzazione dei contenuti, federazione
+o notifica push in questo rilascio. La verifica email e il reset
 password restano futuri. Prima di più repliche esposte configurare limiti
 condivisi all'edge: quelli applicativi sono per processo e IP remoto.

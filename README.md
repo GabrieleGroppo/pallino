@@ -1,11 +1,12 @@
 # Pallino Cloud
 
 Backend Go di Pallino: account con username/email e password, sessioni rinnovabili
-e space personali con aggiornamenti in tempo reale fra i dispositivi dell'account.
+e space personali, sincronizzati fra i dispositivi dell'account (vince l'ultima
+modifica) con aggiornamenti in tempo reale.
 La condivisione degli space è rinviata ([proposta](docs/proposals/shared-spaces.md)).
 PostgreSQL, HTTP con `net/http`, SQL esplicito e due sole dipendenze dirette:
 `pgx/v5` e `golang.org/x/crypto/argon2`. Le passkey sono nel
-[backlog](docs/BACKLOG.md). L'app Android non viene modificata in questa fase.
+[backlog](docs/BACKLOG.md).
 
 ## Avvio con Docker Compose
 
@@ -164,7 +165,10 @@ scadenza/logout, cambio password e revoca di tutte le sessioni, migrazioni
 idempotenti e controllo checksum. Coprono inoltre username, rotazione e riuso dei
 refresh concorrenti e pulizia dei consumati, space privati per account,
 validazione, conflitti di versione, letture senza lock, limiti di richieste,
-SSE fra due istanze e aggiornamento dallo schema con condivisione.
+SSE fra due istanze e aggiornamento dallo schema con condivisione. Per il sync
+coprono ultima modifica vincente, upload di space sconosciuti, tracce delle
+eliminazioni e loro pulizia, ID di altri account, limiti e notifiche solo sui
+cambiamenti.
 
 La [GitHub Action dev](.github/workflows/dev.yml) viene eseguita sui push e sulle
 PR verso `dev`: formattazione, moduli, vet, test con race detector e PostgreSQL
@@ -177,9 +181,11 @@ Gli account esistenti ricevono uno username generato, modificabile dal profilo.
 
 Ogni space appartiene a un server e all'account che lo crea, che ne è l'owner:
 `GET/POST /v1/spaces` e `GET/PATCH/DELETE /v1/spaces/{id}`, con versione attesa
-sulle modifiche. Il modello passa già dalle membership per accogliere la futura
-condivisione. L'integrazione Android e i contenuti degli space restano successivi:
-questa versione fornisce le API.
+sulle modifiche. `POST /v1/spaces/sync` unisce lo stato di un dispositivo a quello
+dell'account: per ogni space vince l'ultima modifica, anche per le eliminazioni,
+e ciò che esiste solo sul dispositivo viene caricato. Il modello passa già dalle
+membership per accogliere la futura condivisione. L'integrazione Android usa
+questa API per gli space; i loro contenuti (note, task) restano successivi.
 
 Per struttura e scelte tecniche vedere [architettura](docs/architecture.md).
 

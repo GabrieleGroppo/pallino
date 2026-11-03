@@ -76,9 +76,9 @@ func (f *fixture) account(username string) (auth.User, cloud.Tokens) {
 	tokens := parse[cloud.Tokens](f.t, f.call("POST", "/v1/auth/login", map[string]string{"username": strings.ToUpper(username), "password": "a long test passphrase"}, "", 200))
 	return u, tokens
 }
-func (f *fixture) space(token, name string) cloud.Space {
+func (f *fixture) space(token, name string) spaceJSON {
 	f.t.Helper()
-	return parse[cloud.Space](f.t, f.call("POST", "/v1/spaces", map[string]any{"name": name, "palette": 1, "prompt": "test"}, token, 201))
+	return parse[spaceJSON](f.t, f.call("POST", "/v1/spaces", map[string]any{"name": name, "palette": 1, "prompt": "test"}, token, 201))
 }
 func TestSpaceLifecycle(t *testing.T) {
 	f := newFixture(t)
@@ -93,14 +93,14 @@ func TestSpaceLifecycle(t *testing.T) {
 	if err := f.store.DB.QueryRow(`SELECT count(*) FROM space_memberships WHERE space_id=$1 AND user_id=$2 AND role='owner' AND id=$3`, s.ID, owner.ID, s.MembershipID).Scan(&memberships); err != nil || memberships != 1 {
 		t.Fatalf("owner membership missing: %d %v", memberships, err)
 	}
-	if list := parse[[]cloud.Space](t, f.call("GET", "/v1/spaces", nil, tokens.AccessToken, 200)); len(list) != 2 {
+	if list := parse[[]spaceJSON](t, f.call("GET", "/v1/spaces", nil, tokens.AccessToken, 200)); len(list) != 2 {
 		t.Fatalf("expected two spaces: %+v", list)
 	}
-	if got := parse[cloud.Space](t, f.call("GET", "/v1/spaces/"+s.ID, nil, tokens.AccessToken, 200)); got != s {
+	if got := parse[spaceJSON](t, f.call("GET", "/v1/spaces/"+s.ID, nil, tokens.AccessToken, 200)); got != s {
 		t.Fatalf("space changed on read: %+v", got)
 	}
 	// PATCH replaces all metadata: an omitted prompt is cleared.
-	changed := parse[cloud.Space](t, f.call("PATCH", "/v1/spaces/"+s.ID, map[string]any{"name": " Racing ", "palette": 2, "version": s.Version}, tokens.AccessToken, 200))
+	changed := parse[spaceJSON](t, f.call("PATCH", "/v1/spaces/"+s.ID, map[string]any{"name": " Racing ", "palette": 2, "version": s.Version}, tokens.AccessToken, 200))
 	if changed.Name != "Racing" || changed.Palette != 2 || changed.Prompt != "" || changed.Version != s.Version+1 {
 		t.Fatalf("update not applied: %+v", changed)
 	}
@@ -116,14 +116,14 @@ func TestSpaceLifecycle(t *testing.T) {
 	f.call("GET", "/v1/spaces", nil, "malformed", 401)
 	// Spaces are private to their owner: other accounts cannot see or touch them.
 	_, stranger := f.account("stranger")
-	if list := parse[[]cloud.Space](t, f.call("GET", "/v1/spaces", nil, stranger.AccessToken, 200)); len(list) != 0 {
+	if list := parse[[]spaceJSON](t, f.call("GET", "/v1/spaces", nil, stranger.AccessToken, 200)); len(list) != 0 {
 		t.Fatalf("foreign spaces listed: %+v", list)
 	}
 	f.call("GET", "/v1/spaces/"+s.ID, nil, stranger.AccessToken, 404)
 	f.call("PATCH", "/v1/spaces/"+s.ID, map[string]any{"name": "Taken", "palette": 1, "version": changed.Version}, stranger.AccessToken, 404)
 	f.call("DELETE", "/v1/spaces/"+s.ID, nil, stranger.AccessToken, 404)
 	mine := f.space(stranger.AccessToken, "Mine")
-	if list := parse[[]cloud.Space](t, f.call("GET", "/v1/spaces", nil, stranger.AccessToken, 200)); len(list) != 1 || list[0].ID != mine.ID {
+	if list := parse[[]spaceJSON](t, f.call("GET", "/v1/spaces", nil, stranger.AccessToken, 200)); len(list) != 1 || list[0].ID != mine.ID {
 		t.Fatalf("wrong spaces for second account: %+v", list)
 	}
 	f.call("DELETE", "/v1/spaces/"+s.ID, nil, tokens.AccessToken, 204)

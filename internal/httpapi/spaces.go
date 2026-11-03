@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
@@ -63,6 +64,7 @@ func (a *API) spaceRoutes(mux *http.ServeMux) {
 	routes := map[string]string{
 		"GET /v1/spaces": "spaces.list", "POST /v1/spaces": "spaces.create",
 		"GET /v1/spaces/{space}": "spaces.get", "PATCH /v1/spaces/{space}": "spaces.update", "DELETE /v1/spaces/{space}": "spaces.delete",
+		"POST /v1/spaces/sync": "spaces.sync",
 	}
 	for pattern, op := range routes {
 		mux.HandleFunc(pattern, a.limited(a.apiLimiter, false, func(w http.ResponseWriter, r *http.Request) { a.command(w, r, op) }))
@@ -82,16 +84,23 @@ func (a *API) command(w http.ResponseWriter, r *http.Request, op string) {
 		return
 	}
 	if op == "spaces.create" || op == "spaces.update" {
-		var in struct {
-			Name    string `json:"name"`
-			Palette int    `json:"palette"`
-			Prompt  string `json:"prompt"`
-			Version int64  `json:"version"`
-		}
+		var in spaceInput
 		if !decodeJSON(w, r, &in) {
 			return
 		}
 		c.Name, c.Palette, c.Prompt, c.Version = in.Name, in.Palette, in.Prompt, in.Version
+	}
+	if op == "spaces.sync" {
+		var in syncRequestDTO
+		// Prompts reach 10,000 characters each: a full state needs more room.
+		if !decodeJSONUpTo(w, r, &in, syncBodyKiB) {
+			return
+		}
+		c.Spaces, c.Deleted = in.states()
+		if !validSync(c.Spaces, c.Deleted) {
+			cloudError(w, cloud.ErrInvalid)
+			return
+		}
 	}
 	result, err := a.store.Execute(r.Context(), auth.TokenHash(token), c)
 	if err != nil {
@@ -109,7 +118,38 @@ func (a *API) command(w http.ResponseWriter, r *http.Request, op string) {
 	if op == "spaces.create" {
 		status = 201
 	}
-	writeJSON(w, status, result)
+	writeJSON(w, status, spaceResponse(result))
+}
+
+// Limits of one synchronization request.
+const (
+	syncBodyKiB    = 1024
+	maxSyncSpaces  = 100
+	maxSyncDeleted = 1000
+)
+
+// validSync checks the protocol: valid UUIDs, each at most once across both
+// lists, within the limits. Fields are validated by the store.
+func validSync(spaces []cloud.SpaceState, deleted []cloud.Tombstone) bool {
+	if len(spaces) > maxSyncSpaces || len(deleted) > maxSyncDeleted {
+		return false
+	}
+	seen := map[string]bool{}
+	ids := make([]string, 0, len(spaces)+len(deleted))
+	for _, s := range spaces {
+		ids = append(ids, s.ID)
+	}
+	for _, d := range deleted {
+		ids = append(ids, d.ID)
+	}
+	for _, id := range ids {
+		key := strings.ToLower(id)
+		if !uuidPattern.MatchString(id) || seen[key] {
+			return false
+		}
+		seen[key] = true
+	}
+	return true
 }
 func isDomainError(err error) bool {
 	return errors.Is(err, cloud.ErrUnauthorized) || errors.Is(err, cloud.ErrForbidden) || errors.Is(err, cloud.ErrNotFound) || errors.Is(err, cloud.ErrConflict) || errors.Is(err, cloud.ErrInvalid)
@@ -178,7 +218,7 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
-		body, e := json.Marshal(snapshot)
+		body, e := json.Marshal(spaceResponse(snapshot))
 		if e != nil {
 			return
 		}

@@ -1,4 +1,5 @@
-// Package cloud defines the API-independent space contract.
+// Package cloud defines the API-independent space contract. Spaces carry no
+// JSON: their HTTP DTOs are in internal/httpapi.
 package cloud
 
 import (
@@ -30,13 +31,40 @@ type Tokens struct {
 // Space is always read through the caller's membership. Only the owner role
 // exists for now; role and membership ID are kept for future sharing.
 type Space struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	Palette      int    `json:"palette"`
-	Prompt       string `json:"prompt"`
-	Version      int64  `json:"version"`
-	Role         string `json:"role"`
-	MembershipID string `json:"membership_id"`
+	ID           string
+	Name         string
+	Palette      int
+	Prompt       string
+	Version      int64
+	Role         string
+	MembershipID string
+	// UpdatedAt is when name, palette or prompt last changed: synchronization
+	// keeps the latest change.
+	UpdatedAt time.Time
+}
+
+// SpaceState is a client's copy of a space, sent to synchronize it.
+type SpaceState struct {
+	ID        string
+	Name      string
+	Palette   int
+	Prompt    string
+	UpdatedAt time.Time
+}
+
+// Tombstone records that a space was deleted, so that devices still holding
+// it learn about the deletion instead of uploading it again.
+type Tombstone struct {
+	ID        string
+	DeletedAt time.Time
+}
+
+// SyncResult is the account's state after a synchronization: live spaces,
+// tombstones and the IDs that belong to another account.
+type SyncResult struct {
+	Spaces   []Space
+	Deleted  []Tombstone
+	Rejected []string
 }
 
 // Command is an internal command, never decoded directly from an HTTP request.
@@ -45,4 +73,7 @@ type Command struct {
 	Name, Prompt string
 	Palette      int
 	Version      int64
+	// Spaces and Deleted are the client's state for spaces.sync.
+	Spaces  []SpaceState
+	Deleted []Tombstone
 }

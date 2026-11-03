@@ -49,8 +49,10 @@ bru run Local --env Local --env-var base_url=http://localhost:18080 --bail
 La cartella **Spaces** è indipendente da **Local**. Eseguirla in ordine con
 l'ambiente Local: crea un account con username ed email casuali, esegue login
 tramite username e refresh, crea uno space, lo legge nell'elenco, lo modifica
-con la versione attesa, lo elimina e verifica il `404`. Infine chiude la sessione
-owner. L'account di test rimane.
+con la versione attesa, lo elimina e verifica il `404`. **Sync Spaces** carica uno
+space presente solo sul client e verifica che una modifica precedente
+all'eliminazione non riporti lo space eliminato. Infine chiude la sessione
+owner. L'account di test e lo space caricato rimangono.
 
 ```sh
 bru run Spaces --env Local --bail

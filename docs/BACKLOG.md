@@ -19,11 +19,13 @@
   distribuzione; aggiungere il deploy alla pipeline quando disponibili.
 - **Protezione accessi distribuita.** Prima di esporre più repliche configurare
   limiti all'edge e proxy fidati. Il limite attuale è per processo e IP remoto.
-- **App Android.** Integrare username, refresh serializzati per sessione,
-  account per server, space personali e SSE con snapshot. Mantenere le
-  credenziali nel Keystore.
+- **App Android.** L'integrazione usa refresh serializzati per sessione,
+  `POST /v1/spaces/sync` e SSE con credenziali nel Keystore. Restano il login
+  con username e più account o server sullo stesso telefono.
 - **Contenuti degli space.** Definire API e sincronizzazione offline di note,
-  task, progetti e meeting; mantenere il comportamento offline esistente.
+  task, progetti e meeting, sul modello di `POST /v1/spaces/sync` (ultima
+  modifica vincente, tracce delle eliminazioni); mantenere il comportamento
+  offline esistente. Ordine degli space e persone restano locali per ora.
 - **Scala e operatività.** Misurare contesa del lock transazionale comune prima
   di introdurre lock per space/sessione, metriche dedicate o un broker.
 - **Gestione account.** Recupero dell'account. Il trasferimento della proprietà

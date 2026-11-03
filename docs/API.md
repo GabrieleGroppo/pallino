@@ -1,4 +1,4 @@
-# API v1: account, sessioni e space
+# API v1: account, sessioni, space e sincronizzazione
 
 JSON, `Content-Type: application/json` sui body; limite 16 KiB. Autenticazione
 `Authorization: Bearer <access_token>`. Nessuna credenziale in query string.
@@ -55,7 +55,8 @@ acquisiscono un refresh token: serve un nuovo login.
 | `POST /v1/spaces` | `name`, `palette` (0–7), `prompt`; `201` |
 | `GET /v1/spaces/{space}` | Space dell'account; altrimenti `404` |
 | `PATCH /v1/spaces/{space}` | `name`, `palette`, `prompt`, `version` attesa; `200` |
-| `DELETE /v1/spaces/{space}` | Solo owner; `204` |
+| `DELETE /v1/spaces/{space}` | Solo owner; `204`, lascia una traccia dell'eliminazione |
+| `POST /v1/spaces/sync` | Stato del client; restituisce lo stato unito (sotto) |
 
 Ogni space appartiene all'account che lo crea, che ne è l'unico owner. Gli space
 di altri account non compaiono nell'elenco e rispondono `404`, come quelli
@@ -64,12 +65,43 @@ inesistenti. La condivisione è rinviata: la proposta è in
 
 PATCH dello space sostituisce tutti i metadati; omettere `prompt` lo svuota.
 La risposta space contiene `id`, `name`, `palette`, `prompt`, `version`, `role`,
-`membership_id`. In questa iterazione `role` vale sempre `owner`: i client
+`membership_id`, `updated_at` (ultima modifica di nome, palette o prompt). In questa iterazione `role` vale sempre `owner`: i client
 dovrebbero già basarsi sul ruolo, che resterà valido con la condivisione. La
 versione parte da 1 e aumenta a ogni modifica; una versione superata produce `409`.
 Nome: 1–100 caratteri, senza a capo, spazi esterni rimossi. Prompt: massimo 10.000
 caratteri. Nessun limite server sul numero di space. UUID non validi nel percorso
 producono `400`.
+
+## Sincronizzazione
+
+`POST /v1/spaces/sync` unisce gli space di un client a quelli dell'account. Vince
+l'ultima modifica, space per space, anche per le eliminazioni. Il body arriva fino a 1 MiB:
+
+```json
+{
+  "spaces": [{"id": "uuid", "name": "Personal", "palette": 1, "prompt": "", "updated_at": "2026-11-03T15:00:00.123Z"}],
+  "deleted": [{"id": "uuid", "deleted_at": "2026-11-03T15:01:00Z"}]
+}
+```
+
+- `spaces` contiene gli space del client con l'istante della loro ultima modifica (massimo 100). `deleted` contiene
+  le eliminazioni fatte sul client (massimo 1000). Ogni UUID compare una sola volta fra le due liste. I campi
+  seguono le regole di creazione. Un formato non valido produce `400` e non applica nulla.
+- Uno space che il server non ha mai visto viene **creato** con l'ID del client: quello che esiste solo sul
+  client non viene mai scartato. Uno space dell'account viene sostituito solo se il client lo ha modificato
+  **dopo** il server. A parità di istante resta quello del server. La versione aumenta come con PATCH.
+- Un'eliminazione cancella lo space se non è più vecchia dell'ultima modifica sul server, e lascia una traccia
+  (`deleted_at`). Una copia modificata dopo la traccia ricrea lo space con lo stesso ID; una copia più vecchia
+  non lo riporta. Anche `DELETE /v1/spaces/{space}` lascia la traccia.
+- Gli istanti successivi all'orologio del database contano come adesso: un dispositivo con l'orologio avanti
+  non vince ogni modifica successiva.
+- Gli ID di space o tracce di un altro account non vengono toccati e tornano in `rejected`: il client deve
+  usare un nuovo ID.
+
+La risposta `200` è lo stato unito: `spaces` (tutti gli space dell'account, con `updated_at`), `deleted` (le
+tracce dell'account) e `rejected`. Il client applica sul proprio stato ciò che è più recente. Un sync che non
+cambia nulla non genera eventi. Le tracce vengono eliminate dopo 90 giorni: un dispositivo rimasto offline più
+a lungo ricarica gli space che ha ancora.
 
 ## SSE e riallineamento
 
@@ -86,7 +118,7 @@ segnalano variazioni degli space dell'account, anche se fatte da un altro
 dispositivo; i commenti heartbeat non sono eventi.
 
 Gli eventi sono avvisi senza storico: avvio e riconnessione rileggono sempre
-`GET /v1/spaces`. Non usare `Last-Event-ID` come protocollo incrementale.
+`GET /v1/spaces` (oppure eseguono un sync). Non usare `Last-Event-ID` come protocollo incrementale.
 Il listener PostgreSQL distribuisce segnali tra istanze; un controllo ogni 5
 secondi copre notifiche perse e listener disconnessi. Gli snapshot autorizzati
 impediscono di esporre eventi di space di altri account. La revoca della sessione
