@@ -41,6 +41,7 @@ import com.gabriele.pallino.logic.transfer.addedMessage
 import com.gabriele.pallino.data.account.CloudError
 import com.gabriele.pallino.logic.account.DeleteCloudAccount
 import com.gabriele.pallino.logic.account.SyncProfile
+import com.gabriele.pallino.logic.transfer.EraseThisPhone
 import com.gabriele.pallino.ui.common.Messages
 import com.gabriele.pallino.ui.common.text
 import com.gabriele.pallino.ui.ai.text
@@ -122,6 +123,7 @@ class ProfileViewModel(
     private val models: LocalModelRepository? = null,
     private val aiKey: AiKeyRepository? = null,
     private val deleteCloudAccount: DeleteCloudAccount = DeleteCloudAccount(account, null),
+    private val eraseThisPhone: EraseThisPhone = EraseThisPhone(account, transfer),
 ) : ViewModel() {
     private val modelJobs = mutableMapOf<LocalModel, Job>()
     private val modelStates = models?.states ?: MutableStateFlow(emptyMap<LocalModel, ModelState>())
@@ -196,7 +198,7 @@ class ProfileViewModel(
                 ProfileAction.BackupDismissed -> pending.value = null
                 is ProfileAction.TrashRestored -> if (trash.restore(action.id)) messages.show("Put back")
                 ProfileAction.TrashEmptied -> trash.empty()
-                ProfileAction.EraseAll -> transfer.eraseAll()
+                ProfileAction.EraseAll -> eraseThisPhone()
                 ProfileAction.CloudTurnedOff -> {
                     account.signOut()
                     messages.show("Signed out of Pallino Cloud")
@@ -278,6 +280,7 @@ class ProfileViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
                     container.syncProfile, defaultServer, container.localModels, container.aiKey, container.deleteCloudAccount,
+                    container.eraseThisPhone,
                 )
             }
         }

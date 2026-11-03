@@ -463,12 +463,14 @@ il profilo resta sul telefono.
 **Account cloud e account locale** sono distinti.
 - *Delete Pallino Cloud account*, da connessi e con la password, elimina l'account e tutto ciò che il server conserva
   (gli space). Tutti i dispositivi escono; il telefono conserva tutti i suoi dati, che restano solo locali.
-- I dati del telefono si cancellano invece con *Erase all data* (sezione Data).
+- I dati del telefono si cancellano invece con *Erase all data* (sezione Data), che fa uscire anche da Pallino
+  Cloud: l'account e i suoi space restano sul server e rientrando tornano.
 Sezione **Data**:
 - *Export all notes*: zip di file `.md` o `.pallino`;
 - *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;
 - *Import*: un backup `.json` si **aggiunge** a quello che c'è (dopo conferma), senza cancellare niente: i suoi spazi e progetti si uniscono a quelli con lo stesso nome (uno spazio prende le persone che non ha, e il prompt se non ne ha), i luoghi a quelli noti; le task prendono id nuovi, e una nota con l'id di un'altra nota ne prende uno nuovo. Quello che c'è già uguale non si duplica (una nota con lo stesso id e lo stesso contenuto, una task uguale in tutto tranne l'id), così reimportare lo stesso file non aggiunge niente; una nota cambiata da allora entra come copia. Le preferenze restano quelle del telefono. Su un telefono vuoto (il solo *Personal* di partenza) gli spazi restano nell'ordine del backup. Un `.md`, un `.pallino` o uno zip di note vengono aggiunti allo spazio corrente;
-- *Erase all data*: cancella task, note e preferenze e riporta alla schermata di benvenuto.
+- *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
+  riporta alla schermata di benvenuto.
 
 Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, spazio e filtri di Tasks) sono salvate nel database.
 

@@ -538,7 +538,7 @@ fun ProfileScreen(
         AlertDialog(
             onDismissRequest = { confirmErase = false },
             title = { Text("Erase all data?") },
-            text = { Text("Every task, note, space, project, place and preference on this phone is deleted, and the trash is emptied. The automatic backups stay, to restore one if you change your mind.") },
+            text = { Text("Every task, note, space, project, place and preference on this phone is deleted, and the trash is emptied. The automatic backups stay, to restore one if you change your mind. You're signed out of Pallino Cloud too; the account and its spaces stay there.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmErase = false

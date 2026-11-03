@@ -9,6 +9,7 @@ import com.gabriele.pallino.data.account.AccountRepository
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.logic.account.DeleteCloudAccount
 import com.gabriele.pallino.logic.account.SyncProfile
+import com.gabriele.pallino.logic.transfer.EraseThisPhone
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.notes.local.RoomNoteRepository
 import com.gabriele.pallino.data.places.PlaceRepository
@@ -77,6 +78,9 @@ class AppContainer(
 
     /** Deleting the Pallino Cloud account: the phone keeps everything and forgets the account's spaces. */
     val deleteCloudAccount = DeleteCloudAccount(account, spaceSync)
+
+    /** Erase all data: this phone only, signed out of Pallino Cloud; the account stays. */
+    val eraseThisPhone = EraseThisPhone(account, transfer)
 
     /** When the spaces go to the Pallino Cloud account and come back. */
     val keepSpacesInSync: KeepSpacesInSync? = spaceSync?.let { KeepSpacesInSync(account, it, appScope) }

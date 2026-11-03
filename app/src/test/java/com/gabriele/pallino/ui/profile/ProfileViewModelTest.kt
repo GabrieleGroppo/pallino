@@ -200,6 +200,20 @@ class ProfileViewModelTest {
         assertEquals("grace@example.com", (model.uiState.value.cloud as CloudAccount.SignedIn).profile.email)
     }
 
+    @Test fun erasingThisPhoneSignsOutAndLeavesTheCloudAccount() = runTest {
+        val r = Repositories()
+        val model = model(r)
+        model.signIn("http://10.0.2.2:8080", "ada@example.com", r.account.password)
+        runCurrent()
+        model.onAction(ProfileAction.EraseAll)
+        runCurrent()
+        assertTrue(r.transfer.erased)
+        assertEquals(CloudAccount.SignedOut, model.uiState.value.cloud)
+        // the account is still there: signing in again works
+        assertNotNull(r.account.onServer)
+        assertNull(model.signIn("http://10.0.2.2:8080", "ada@example.com", r.account.password))
+    }
+
     @Test fun deletingTheCloudAccountKeepsThePhonesData() = runTest {
         val r = Repositories()
         val model = model(r)

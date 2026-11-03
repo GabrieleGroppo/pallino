@@ -403,6 +403,18 @@ legge ancora la durata dalle note.
     space restano sul telefono, nuovi per qualunque account futuro.
   - In Profilo → Pallino Cloud, da connessi, c'è "Delete Pallino Cloud account": un dialogo con la password, che
     mostra l'errore al suo interno.
+  - "Erase all data" riguarda l'account locale: `EraseThisPhone` (`logic/transfer`) prima esce da Pallino Cloud,
+    così le modifiche dell'erase non fanno partire un sync, poi cancella il telefono. L'account e i suoi space restano
+    sul server.
+- Prova sul Pixel 10 (emulatore) con il backend locale:
+  - eliminazione con password sbagliata: "Wrong password" nel dialogo, e si resta connessi;
+  - con la password giusta: account eliminato (il login risponde `401`), i 3 space restano sul telefono e
+    `space_sync` è vuota;
+  - accesso con un altro account: gli space vengono caricati come nuovi;
+  - "Erase all data": schermata di benvenuto, disconnessi; sul server l'account ha ancora i 3 space e nessuna
+    traccia di eliminazione;
+  - nuovo accesso: gli space tornano e "Personal" si unisce a quello dell'account;
+  - nessun crash.
 - Prossime API, in ordine (accoppiamento, criticità, difficoltà):
   1. sync incrementale generico con cursore, primo cliente i progetti;
   2. note;
