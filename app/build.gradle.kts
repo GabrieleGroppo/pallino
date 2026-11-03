@@ -28,7 +28,7 @@ val releaseKey: Map<String, String>? = System.getenv("PALLINO_KEYSTORE")?.let { 
     p.stringPropertyNames().associateWith { p.getProperty(it) }
 }
 
-val pallinoApplicationId = "com.gabriele.pallino"
+val pallinoApplicationId = "it.gabrielegroppo.pallino"
 
 // Public client configuration stays outside the repo. Credentials are server-only.
 val firebasePath = providers.gradleProperty("firebaseConfig").orNull ?: System.getenv("PALLINO_FIREBASE_CONFIG")

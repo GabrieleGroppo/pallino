@@ -40,13 +40,14 @@ disattivare il controllo periodico dopo registrazione riuscita. Nessuna garanzia
 
 ## Firebase
 
-L'utente ha creato un progetto Firebase; ID e file di configurazione non sono ancora stati forniti a questa chat.
-Usare un progetto dev; prod sarà separato. Il progetto potrà essere trasferito in una futura Organization.
+Il progetto dev è `pallino-dev`; prod sarà separato. Il progetto potrà essere trasferito in una futura Organization.
 
 - `play`: Firebase Messaging, inizializzato solo dopo login e verifica della capacità del server.
 - `foss`: nessuna dipendenza Firebase; sincronizzazione via apertura, SSE e WorkManager.
-- Build Play con `-PfirebaseConfig=/percorso/google-services.json` oppure `PALLINO_FIREBASE_CONFIG`.
-- Il JSON deve contenere l'app Android con applicationId **com.gabriele.pallino**, non il namespace Kotlin.
+- Build Play con `-PfirebaseConfig=/percorso/google-services.json` oppure `PALLINO_FIREBASE_CONFIG`. Sul proprio
+  computer conviene `firebaseConfig=/percorso/assoluto` in `~/.gradle/gradle.properties`, valido anche per Android
+  Studio. Il plugin `google-services` non è usato: il file non va in `app/` e i passaggi Gradle della console si saltano.
+- Il JSON deve contenere l'app Android con applicationId **it.gabrielegroppo.pallino**, non il namespace Kotlin.
 - Senza configurazione il build riesce e usa il recupero periodico; non viene creato un progetto fittizio.
 - Il backend annuncia `push_project_id` in `/v1/capabilities`; deve coincidere col progetto del client.
 - Il client registra il token in `/v1/devices/me`; le destinazioni appartengono alla sessione e vengono rimosse al logout.
@@ -65,7 +66,7 @@ Provare sul solo AVD Pixel_10; distinguere test del mittente con trasporto finto
 
 La consegna sincronizza space e progetti. Note e task, condivisione, pagamenti, potatura/reset e inoltro push per
 terzi restano successivi. Prima della pubblicazione configurare Firebase prod e i segreti CI. La consegna FCM reale
-resta da verificare quando sono disponibili configurazione client e credenziali server del progetto dev.
+è verificata sul progetto dev: esito in `docs/SYNC-VERIFICATION.md` di pallino-cloud.
 
 ## Esito delle verifiche locali
 
@@ -77,7 +78,7 @@ ritorno della rete, mentre l'app era in background. Nessun crash. Report complet
 La pipeline APK legge opzionalmente PALLINO_FIREBASE_CONFIG_DEV o PALLINO_FIREBASE_CONFIG_PROD dai secret
 GitHub, senza stampare il JSON. Le credenziali del service account non appartengono al build Android.
 
-La registrazione Firebase corrente deve riferire **com.gabriele.pallino**. Se nel progetto esiste già una
-registrazione Android com.gabriele.taskapp, aggiungere una nuova app Android nello stesso progetto e scaricare
+La registrazione Firebase corrente deve riferire **it.gabrielegroppo.pallino**. Se nel progetto esiste già una
+registrazione Android com.gabriele.taskapp o com.gabriele.pallino, aggiungere una nuova app Android nello stesso progetto e scaricare
 il suo google-services.json; non serve creare un altro progetto Firebase. Il rapporto della prova precedente
 si riferisce all'APK con il vecchio identificativo.

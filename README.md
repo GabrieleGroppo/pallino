@@ -561,10 +561,11 @@ utente in `~/.sonar/pallino-token`. Le versioni delle dipendenze sono in `gradle
 
 Serve un JDK 25 (quello di Android Studio, che usano anche gli script e la CI) e l'Android SDK (API 35, build tools 36).
 
-Il codice e l'identità Android (`applicationId`) usano **`com.gabriele.pallino`**. La registrazione Android in
-Firebase deve usare lo stesso identificativo. Le vecchie build `com.gabriele.taskapp` sono app distinte: per
-trasferire task, note e preferenze esportare un backup dalla vecchia app e ripristinarlo nella nuova. Le due
-installazioni possono coesistere; la nuova non legge automaticamente i dati privati della precedente.
+L'identità Android (`applicationId`) è **`it.gabrielegroppo.pallino`**: usare questo package nella registrazione
+Android di Firebase. Il codice Kotlin e il namespace restano `com.gabriele.pallino`. Le vecchie build
+`com.gabriele.taskapp` e `com.gabriele.pallino` sono app distinte: per trasferire task, note e preferenze esportare
+un backup dalla vecchia app e ripristinarlo nella nuova. Le installazioni possono coesistere; la nuova non legge
+automaticamente i dati privati delle precedenti.
 
 ```bash
 ./gradlew testPlayDebugUnitTest   # test: parser, database, promemoria (Robolectric)
@@ -604,5 +605,5 @@ Rese con Compose Desktop, quindi il font differisce leggermente da quello di And
 Pallino Cloud sincronizza anche i progetti con un cursore incrementale. Note e task restano per ora sul telefono.
 La variante `play` include push FCM opzionali: per una build con il progetto Firebase configurato passare
 `-PfirebaseConfig=/percorso/google-services.json` oppure la variabile PALLINO_FIREBASE_CONFIG. La configurazione
-client deve riferire com.gabriele.pallino. La variante `foss` non include Firebase e usa il controllo periodico.
+client deve riferire it.gabrielegroppo.pallino. La variante `foss` non include Firebase e usa il controllo periodico.
 Il backend rimane utilizzabile su un proprio server. Dettagli e limiti: docs/SYNC.md.

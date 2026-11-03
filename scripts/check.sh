@@ -30,6 +30,6 @@ PY
 if [[ "${1:-}" == "--install" && $code -eq 0 ]]; then
   adb="$HOME/Android/Sdk/platform-tools/adb"
   device_serial="${ANDROID_SERIAL:-emulator-5554}"
-  "$adb" -s "$device_serial" install -r app/build/outputs/apk/play/debug/app-play-debug.apk >/dev/null && "$adb" -s "$device_serial" shell am start -n com.gabriele.pallino/com.gabriele.pallino.MainActivity >/dev/null && echo "installed on the emulator"
+  "$adb" -s "$device_serial" install -r app/build/outputs/apk/play/debug/app-play-debug.apk >/dev/null && "$adb" -s "$device_serial" shell am start -n it.gabrielegroppo.pallino/com.gabriele.pallino.MainActivity >/dev/null && echo "installed on the emulator"
 fi
 exit $code

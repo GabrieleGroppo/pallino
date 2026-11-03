@@ -637,11 +637,11 @@ condividono il motore. Fare riferimento a docs/SYNC.md per configurazione e veri
 
 ## Identità Android Pallino (3 novembre 2026)
 
-ApplicationId e namespace sono com.gabriele.pallino; Gradle usa lo stesso identificativo per selezionare il client
-Firebase e rifiuta una configurazione che riferisce soltanto un'altra app. Le build com.gabriele.taskapp rimangono
-installazioni separate, con i propri dati: trasferimento esplicito tramite backup, senza cancellazione automatica.
+L'applicationId è it.gabrielegroppo.pallino. Il codice Kotlin e il namespace restano com.gabriele.pallino.
+Gradle usa l'applicationId per selezionare il client Firebase e rifiuta configurazioni riferite soltanto ad altre
+app Android. Le build com.gabriele.taskapp e com.gabriele.pallino rimangono installazioni separate, con i propri
+dati: trasferimento esplicito tramite backup, senza cancellazione automatica delle installazioni precedenti.
 
-Verifica: 453 test Play passati, lint senza errori, APK Play e FOSS con package com.gabriele.pallino. Sul Pixel_10
-la build Play 0.14-beta (18) si avvia alla schermata di benvenuto senza crash. Installata accanto a
-com.gabriele.taskapp, che conserva i dati della prova sync precedente; nessun dato creato nella nuova app.
-Provata anche la selezione Firebase: JSON con vecchio package rifiutato, JSON con nuovo package accettato.
+Verifica: 453 test Play passati, lint senza errori, APK Play e FOSS compilati. La build Play 0.14-beta (18) con il
+nuovo package si avvia sul Pixel_10a senza crash e riceve le push reali del progetto `pallino-dev`; esito in
+`docs/SYNC-VERIFICATION.md` di pallino-cloud.
