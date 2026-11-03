@@ -1,24 +1,54 @@
 # Backlog
 
-Things agreed on but not built yet. Newest requests first.
+Things agreed on but not built yet. The first two sections are in order of priority; the others, newest requests
+first, wait for their order to be chosen.
 
-## Next up
+## Pallino Cloud and sync, in order
+
+Ordered by coupling (what points to what goes after it), how much it matters and how hard it is. Done: account,
+profile, a session that renews itself, spaces synced (the latest change wins, deletions as tombstones, live updates),
+deleting the cloud account apart from this phone's. Backend side: `docs/BACKLOG.md` of pallino-cloud.
+
+1. **Incremental sync, with projects first.** The spaces send their whole state each time (5 of them); tasks and
+   notes need deltas:
+   - an account revision on the server and `POST /v1/sync` with a cursor (`since`), one endpoint for every
+     collection, applied in one transaction (projects → notes → tasks);
+   - the same rules as the spaces: latest change wins, tombstones, client ids, `rejected`;
+   - projects first: the smallest entity `(id, space, name)`, and notes and tasks point to them;
+   - here: a per-domain sync view like `space_sync` (`project_sync`…), the cursor in `meta`, DTOs in
+     `data/projects/remote`; projects with the same name in a space join (`sameProjectName`).
+2. **Notes.** Space and project only; templates come with them.
+   - To decide: two edits of the same body on two phones lose one with "latest wins". Proposed: a conflict copy
+     when both sides changed since the last sync.
+3. **Tasks.** The most important and the most coupled (space, project, note, parent).
+   - Recurrence and habit travel as opaque values; habit counters are the weak spot with "latest wins".
+   - Reminders follow on their own (`watchReminders`).
+4. **People and the order of the spaces**, in the space's record (`/v1/spaces/sync`). People are recreated from
+   tasks already (`peopleOfTasks`), so it matters little.
+5. **Places**: a global list of names.
+6. **A server to use from real phones**: deploy (host, TLS) on the backend; today only the emulator reaches the
+   development server. It can go alongside 2–3, and is needed to try the sync between two real phones.
+7. **Email in the app**, after the backend's: verify the address, change it, reset a forgotten password.
+8. **Shared spaces**, last: they need notes and tasks synced and permissions per space on every collection.
+   The backend's proposal and code exist (`docs/proposals/shared-spaces.md` in pallino-cloud).
+9. Later: sign in with the username (the API has it), several accounts or servers on one phone, passkeys.
+
+Preferences, space schedules and the trash stay on each phone.
+
+## Technical, in order
+
+1. **Repository contracts as abstract tests** run by Room and by the fakes (`docs/MVVM.md`).
+2. **Foreign keys in Room** (a migration), to decide before notes and tasks sync: they constrain the order in which
+   synced rows are written.
+3. **Android backup rules checked on the device** (what a restore brings back, the old `pallino.db` included).
+4. Move the UI files still flat (`ui/TaskEditor.kt`, `ui/NoteViews.kt`, …) into domain packages when they are
+   touched; `continueLists` toward the editor's UI.
+
+## Product, order to choose
 
 - **Planning in Pallino (phase 3).** Tasks with a day, a time and a duration become blocks of the day; with the ones
   without a time: "I have 30 minutes, what can I do?", the day's totals, a filter by duration; the AI reads the
-  duration from a note. The status (To do / In progress / Done) and the duration come first, on
-  `feature/status-duration`. (Requested 2026-11-02.)
-
-- **Refactor Compose screens to MVVM, starting from the Models.** Separate the domain models (`Task`,
-  `Recurrence`, `HabitProgress`, `Note`, `Space`, `Project`) from Compose state and persistence; move `AppStore`
-  operations behind repositories and use cases (including completion/rescheduling of habits). Introduce a
-  `ViewModel` per screen exposing an immutable `UiState` via `StateFlow`, collected with
-  `collectAsStateWithLifecycle`, and explicit user actions/events. Keep Composables focused on rendering and
-  state hoisting, replacing direct store writes and global mutable state (`Spaces`, `Appearance`). Migrate
-  incrementally, covering ViewModels/domain behaviour with tests. Search is done; the phases, their order
-  (contracts first, then Notes, Tasks, Add and Focus, Profile) and the decisions are in `docs/MVVM.md`: the
-  Room release uses a new schema and imports the legacy database once, while `.pallino` files and older
-  backups stay importable. (Requested 2026-10-31; plan updated 2026-11-01.)
+  duration from a note. The status (To do / In progress / Done) and the duration are done. (Requested 2026-11-02.)
 
 - **Completed tasks that don't pile up.** Hidden by default in Tasks is not enough: in a year there can be a
   thousand of them. Ideas to choose from: archive them (an archive for tasks, like the one for notes, by hand or
@@ -26,7 +56,7 @@ Things agreed on but not built yet. Newest requests first.
   what was done), or both. To decide what Search and Focus do with them. (Requested 2026-10-28.)
 - **An activity log: who did what.** A page that lists what happened (a task made, completed, moved, assigned;
   a note written or archived) with who and when. Alone on the phone it is all "you"; it means more with shared
-  spaces, and the sync's per-row `updatedAt` and outbox can feed it. (Requested 2026-10-28.)
+  spaces, and the sync's per-row `updated_at` and revisions can feed it. (Requested 2026-10-28.)
 - **Pallino as the database for AI.** Use the app as the database an AI works with: its tasks, notes, lists,
   spaces and people are the data the AI reads and writes. (Requested 2026-10-28; not planned yet.)
 - **Ideas, with a status, voted by teams.** A repository of ideas, each with its status, that the team of a
@@ -61,22 +91,14 @@ Things agreed on but not built yet. Newest requests first.
   (AICore) remains future work; a choice of cloud model (3.8 Flash) if Flash-Lite falls short.
 - Real voice input: Whisper on the phone for dictation and meetings.
 
-## Data and sync
+## Data
 
 - A note archive, so merging notes can be undone.
-- UUIDs for tasks too, as notes already have (part of the Room phase in `docs/MVVM.md`).
-- Sync foundations: `updatedAt`/`deletedAt` per row, an outbox of changes, and per-row writes instead of
-  rewriting whole tables (per-row writes come with the Room phase; the sync details wait for the cloud service).
-- Space ids and members (spaces are still referred to by position), for sync and shared spaces (space ids
-  are part of the Room phase).
 - Reordering spaces and projects; archiving a space instead of deleting it.
 
-## Backend (Pallino Cloud)
+## Backend features beyond the sync
 
-- Accounts: sign-in, sign-up, the profile (name) kept in step, a session that renews itself (rotating refresh
-  tokens), spaces synced between devices (name, colour, prompt; the latest change wins) and deleting the cloud
-  account (the phone keeps its data) are done (Pallino Cloud in the settings). Next: sync of tasks, notes and projects, then the order of the spaces and their people, then
-  shared spaces with other people; passkeys, email verification and reset (backend backlog).
+- The account and the sync are in "Pallino Cloud and sync, in order" above. Later, beyond them:
 - **Meeting mode** (a simulated demo until 0.14, then removed): on Add, record a meeting; the phone transcribes
   (Whisper), the transcript goes to the remote AI, which pulls out the tasks and writes the minutes (the minutes
   don't repeat the tasks). A card in Focus brings them back to review: the minutes become a note, the tasks are
