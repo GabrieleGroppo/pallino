@@ -28,11 +28,11 @@
   offline esistente. Ordine degli space e persone restano locali per ora.
 - **Scala e operatività.** Misurare contesa del lock transazionale comune prima
   di introdurre lock per space/sessione, metriche dedicate o un broker.
-- **Gestione account.** Recupero dell'account. Il trasferimento della proprietà
-  degli space arriverà con la condivisione.
+- **Gestione account.** Recupero dell'account. L'eliminazione è fatta
+  (`POST /v1/users/me/delete`); il trasferimento della proprietà degli space
+  arriverà con la condivisione.
 - **Modello dati.** Calcolare le scadenze dei token con l'orologio del database.
-  Definire le regole `ON DELETE` per la futura cancellazione account e un limite
-  configurabile di space per account con registrazione aperta.
+  Un limite configurabile di space per account con registrazione aperta.
 - **Pulizia del codice.** Quando le vecchie sessioni saranno scadute, rimuovere il
   percorso legacy `user_sessions` insieme a `CreateUser`, `UpdateProfile` e
   `CreateSession`.

@@ -153,6 +153,32 @@ func (s *Store) ChangePassword(ctx context.Context, id, oldHash, newHash string)
 	return tx.Commit()
 }
 
+// DeleteUser deletes an account and, by cascade, everything that belongs to
+// it. expectedHash guards against a password changed meanwhile, like
+// ChangePassword. Open SSE streams close at their next check.
+func (s *Store) DeleteUser(ctx context.Context, id, expectedHash string) error {
+	tx, err := s.locked(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id=$1 AND password_hash=$2`, id, expectedHash)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return auth.ErrInvalidCredentials
+	}
+	if _, err = tx.ExecContext(ctx, `SELECT pg_notify('pallino_changes',current_schema())`); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *Store) PruneSessions(ctx context.Context) error {
 	tx, err := s.locked(ctx)
 	if err != nil {

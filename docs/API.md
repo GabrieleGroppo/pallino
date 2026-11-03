@@ -15,6 +15,11 @@ Gli errori sono `{"error":{"code":"...","message":"..."}}`.
   i campi omessi restano invariati. Username duplicato: `409 username_exists`.
 - `POST /v1/users/me/password`: `current_password`, `new_password`; `204`,
   revoca tutte le sessioni dell'account.
+- `POST /v1/users/me/delete`: `{"password":"..."}`; `204`. Elimina l'account e tutto ciò che il server conserva per
+  lui: space (con le loro membership), tracce delle eliminazioni, sessioni e refresh, quindi tutti i dispositivi
+  escono e gli stream SSE si chiudono al controllo successivo. Password sbagliata: `401 invalid_credentials`, distinto
+  da `401 unauthorized` (sessione finita); nulla viene toccato. Email e username tornano disponibili. È un POST
+  perché il body di un DELETE non ha semantica definita. Il client conserva i propri dati locali.
 - `POST /v1/auth/logout`: `204`, revoca la sessione corrente, incluso il refresh.
 - `POST /v1/auth/refresh`: `{"refresh_token":"..."}`, senza access token.
 

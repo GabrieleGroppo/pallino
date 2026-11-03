@@ -75,6 +75,7 @@ Gli errori hanno forma `{"error":{"code":"...","message":"..."}}`.
 | GET | `/v1/users/me` | Bearer | Restituisce il proprio profilo |
 | PATCH | `/v1/users/me` | Bearer | Aggiorna username, nome e cognome; campi opzionali |
 | POST | `/v1/users/me/password` | Bearer | Cambia password e revoca tutte le sessioni; `204` |
+| POST | `/v1/users/me/delete` | Bearer + password | Elimina l'account e tutto ciò che il server conserva per lui; `204` |
 | GET | `/health/live` | No | Verifica il processo |
 | GET | `/health/ready` | No | Verifica database e presenza dello schema |
 
@@ -136,7 +137,7 @@ Per cambiare nome usare `{"first_name":"Ada","last_name":"Byron"}`. Per cambiare
 password usare `{"current_password":"...","new_password":"..."}`; dopo il `204`
 serve un nuovo login su tutti i dispositivi.
 
-Registrazione, login e cambio password condividono un limite di 20 richieste al
+Registrazione, login, cambio password ed eliminazione dell'account condividono un limite di 20 richieste al
 minuto per IP remoto e quattro operazioni contemporanee per processo (`429`,
 `Retry-After: 60`). Non vengono fidati gli header `X-Forwarded-For`: dietro proxy
 il limite si applica al proxy. Prima di scalare servono limiti condivisi/all'edge.

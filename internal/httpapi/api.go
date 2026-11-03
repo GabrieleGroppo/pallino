@@ -32,6 +32,7 @@ type Store interface {
 	Authenticate(context.Context, []byte) (auth.Account, error)
 	DeleteSession(context.Context, []byte) error
 	ChangePassword(context.Context, string, string, string) error
+	DeleteUser(context.Context, string, string) error
 }
 
 type Options struct {
@@ -79,6 +80,7 @@ func NewWithOptions(store Store, logger *slog.Logger, options Options) http.Hand
 	mux.Handle("GET /v1/users/me", a.authenticated(a.me))
 	mux.Handle("PATCH /v1/users/me", a.authenticated(a.updateProfile))
 	mux.Handle("POST /v1/users/me/password", a.expensive(a.authenticated(a.changePassword)))
+	mux.Handle("POST /v1/users/me/delete", a.expensive(a.authenticated(a.deleteAccount)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -290,6 +292,30 @@ func (a *API) changePassword(w http.ResponseWriter, r *http.Request, account aut
 	}
 	if err != nil {
 		a.internalError(w, "change_password")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// deleteAccount deletes the caller's account and everything it keeps, after
+// checking the password again. It is a POST because a DELETE body has no
+// defined meaning and some clients and proxies drop it.
+func (a *API) deleteAccount(w http.ResponseWriter, r *http.Request, account auth.Account) {
+	var input deleteAccountRequest
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if len(input.Password) > 1024 || !auth.VerifyPassword(account.PasswordHash, input.Password) {
+		invalidCredentials(w)
+		return
+	}
+	err := a.store.DeleteUser(r.Context(), account.ID, account.PasswordHash)
+	if errors.Is(err, auth.ErrInvalidCredentials) {
+		invalidCredentials(w)
+		return
+	}
+	if err != nil {
+		a.internalError(w, "delete_account")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

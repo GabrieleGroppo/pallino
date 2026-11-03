@@ -38,6 +38,11 @@ type passwordRequest struct {
 	New     string `json:"new_password"`
 }
 
+// deleteAccountRequest confirms the deletion with the password.
+type deleteAccountRequest struct {
+	Password string `json:"password"`
+}
+
 type refreshRequest struct {
 	Token string `json:"refresh_token"`
 }

@@ -9,6 +9,11 @@ Le dipendenze dirette rimangono pgx/v5 e golang.org/x/crypto.
 `users` conserva account con username univoco canonico, email normalizzata,
 nome, cognome e hash password.
 
+Eliminare un account (`POST /v1/users/me/delete`) elimina in cascata tutto ciò che gli appartiene: i suoi space e le
+loro membership, le sue membership, le sessioni con i refresh token, le tracce delle eliminazioni (`006`). Ogni nuova
+tabella di contenuto riferisce space o utente con `ON DELETE CASCADE`. Con la condivisione andrà deciso il
+trasferimento della proprietà; oggi gli space hanno un solo owner.
+
 `spaces` contiene metadati, versione e `updated_at`, l'istante dell'ultima modifica
 usato dalla sincronizzazione. `space_tombstones` conserva per 90 giorni la traccia
 degli space eliminati (ID, owner, istante), così i dispositivi che li hanno ancora

@@ -13,14 +13,16 @@ Eseguire la cartella **Local** in ordine, senza parallelismo:
 6. **Me After Password Change**: verifica che il vecchio token restituisca `401`.
 7. **Login With New Password**: ottiene un nuovo token.
 8. **Logout**, **Me After Logout**: revoca il token e verifica il successivo `401`.
+9. **Login Before Delete**, **Delete Account**, **Me After Delete**: elimina l'account di test (la password è
+   richiesta di nuovo) e verifica che il suo token non valga più.
 
-I `401` delle due richieste di controllo sono risultati attesi e fanno passare
+I `401` delle richieste di controllo sono risultati attesi e fanno passare
 i relativi test. Tutte le richieste hanno controlli automatici sul risultato.
 
 L'ambiente contiene credenziali dimostrative. Con `email` vuota, **Register**
 genera un indirizzo univoco per rendere ripetibile il flusso. Ogni esecuzione
-crea un account di test che resta nel database: le API attuali non includono
-l'eliminazione utenti. Usare un database di sviluppo.
+completa elimina alla fine l'account di test che ha creato; un'esecuzione
+interrotta lo lascia. Usare un database di sviluppo.
 
 Per provare un account di test esistente, impostare `email` e `password`
 nell'ambiente Local e iniziare da **Login**. **Register** restituisce `409` se
