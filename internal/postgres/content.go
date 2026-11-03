@@ -1,0 +1,307 @@
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"sort"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+)
+
+func projectKey(name string) string {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	var b strings.Builder
+	for _, r := range lower {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 {
+		return "symbols:" + lower
+	}
+	return b.String()
+}
+func nextRevision(ctx context.Context, tx *sql.Tx, user string) (int64, error) {
+	var n int64
+	err := tx.QueryRowContext(ctx, `UPDATE users SET revision=revision+1 WHERE id=$1 RETURNING revision`, user).Scan(&n)
+	return n, err
+}
+func projectAt(ctx context.Context, tx *sql.Tx, user, id string) (*cloud.Project, *cloud.ContentDeletion, bool, error) {
+	var owner string
+	var p cloud.Project
+	err := tx.QueryRowContext(ctx, `SELECT id::text,owner_id::text,space_id::text,name,updated_at,revision FROM projects WHERE id=$1`, id).Scan(&p.ID, &owner, &p.SpaceID, &p.Name, &p.UpdatedAt, &p.Revision)
+	if err == nil {
+		return &p, nil, owner != user, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, false, err
+	}
+	var d cloud.ContentDeletion
+	err = tx.QueryRowContext(ctx, `SELECT id::text,owner_id::text,deleted_at,revision FROM content_tombstones WHERE kind='project' AND id=$1`, id).Scan(&d.ID, &owner, &d.DeletedAt, &d.Revision)
+	if err == nil {
+		return nil, &d, owner != user, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, nil, false, err
+	}
+	return nil, nil, false, nil
+}
+func resolveProject(ctx context.Context, tx *sql.Tx, user, id string) (string, bool, error) {
+	var target, owner string
+	err := tx.QueryRowContext(ctx, `SELECT target_id::text,owner_id::text FROM project_aliases WHERE id=$1`, id).Scan(&target, &owner)
+	if errors.Is(err, sql.ErrNoRows) {
+		return id, false, nil
+	}
+	return target, owner != user, err
+}
+func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) (any, bool, error) {
+	var head int64
+	var now time.Time
+	if err := tx.QueryRowContext(ctx, `SELECT revision,clock_timestamp() FROM users WHERE id=$1`, user).Scan(&head, &now); err != nil {
+		return nil, false, err
+	}
+	if c.Since < 0 || c.Since > head {
+		return nil, false, cloud.ErrInvalid
+	}
+	for _, p := range c.Projects {
+		if !validName(p.Name) || p.UpdatedAt.IsZero() || p.BaseRevision < 0 || p.BaseRevision > head {
+			return nil, false, cloud.ErrInvalid
+		}
+	}
+	for _, d := range c.ProjectDeleted {
+		if d.DeletedAt.IsZero() || d.BaseRevision < 0 || d.BaseRevision > head {
+			return nil, false, cloud.ErrInvalid
+		}
+	}
+	clamp := func(t time.Time) time.Time {
+		if t.After(now) {
+			return now
+		}
+		return t.UTC().Truncate(time.Microsecond)
+	}
+	start := head
+	if c.SyncSpaces {
+		_, wrote, err := syncSpaces(ctx, tx, user, cloud.Command{Spaces: c.Spaces})
+		if err != nil {
+			return nil, false, err
+		}
+		if wrote {
+			if _, err = nextRevision(ctx, tx, user); err != nil {
+				return nil, false, err
+			}
+		}
+	}
+	out := cloud.SyncDelta{Projects: []cloud.Project{}, Deleted: []cloud.ContentDeletion{}, Outcomes: []cloud.SyncOutcome{}}
+	for _, v := range c.Projects {
+		id, foreign, err := resolveProject(ctx, tx, user, v.ID)
+		if err != nil {
+			return nil, false, err
+		}
+		p, d, foreignRecord, err := projectAt(ctx, tx, user, id)
+		if err != nil {
+			return nil, false, err
+		}
+		outcome := cloud.SyncOutcome{ID: v.ID, Code: "settled", Project: p, Deleted: d}
+		if foreign || foreignRecord {
+			outcome.Code = "foreign_id"
+			outcome.Project = nil
+			outcome.Deleted = nil
+			out.Outcomes = append(out.Outcomes, outcome)
+			continue
+		}
+		kind, _, _, err := spaceKindOf(ctx, tx, user, v.SpaceID)
+		if err != nil {
+			return nil, false, err
+		}
+		if kind != liveSpace {
+			outcome.Code = "invalid_space"
+			out.Outcomes = append(out.Outcomes, outcome)
+			continue
+		}
+		at := clamp(v.UpdatedAt)
+		rev := int64(0)
+		var current time.Time
+		if p != nil {
+			rev = p.Revision
+			current = p.UpdatedAt
+		}
+		if d != nil {
+			rev = d.Revision
+			current = d.DeletedAt
+		}
+		// An alias is a settled identity, never a second creation overwriting its target.
+		win := id == v.ID && (v.BaseRevision == rev || (!v.UpdatedAt.After(now) && at.After(current)))
+		same := p != nil && p.SpaceID == v.SpaceID && p.Name == strings.TrimSpace(v.Name)
+		if win && !same {
+			var duplicate string
+			err = tx.QueryRowContext(ctx, `SELECT id::text FROM projects WHERE owner_id=$1 AND space_id=$2 AND name_key=$3 AND id<>$4`, user, v.SpaceID, projectKey(v.Name), id).Scan(&duplicate)
+			if err == nil {
+				if p == nil && d == nil {
+					if _, err = tx.ExecContext(ctx, `INSERT INTO project_aliases(id,owner_id,target_id) VALUES($1,$2,$3)`, v.ID, user, duplicate); err != nil {
+						return nil, false, err
+					}
+					outcome.Project, outcome.Deleted, _, err = projectAt(ctx, tx, user, duplicate)
+					outcome.Code = "joined"
+				} else {
+					outcome.Code = "name_taken"
+				}
+				if err != nil {
+					return nil, false, err
+				}
+			} else if !errors.Is(err, sql.ErrNoRows) {
+				return nil, false, err
+			} else {
+				n, err := nextRevision(ctx, tx, user)
+				if err != nil {
+					return nil, false, err
+				}
+				if _, err = tx.ExecContext(ctx, `DELETE FROM content_tombstones WHERE kind='project' AND id=$1`, id); err != nil {
+					return nil, false, err
+				}
+				if _, err = tx.ExecContext(ctx, `INSERT INTO projects(id,owner_id,space_id,name,name_key,updated_at,revision) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO UPDATE SET space_id=EXCLUDED.space_id,name=EXCLUDED.name,name_key=EXCLUDED.name_key,updated_at=EXCLUDED.updated_at,revision=EXCLUDED.revision`, id, user, v.SpaceID, strings.TrimSpace(v.Name), projectKey(v.Name), at, n); err != nil {
+					return nil, false, err
+				}
+				outcome.Project = &cloud.Project{ID: id, SpaceID: v.SpaceID, Name: strings.TrimSpace(v.Name), UpdatedAt: at, Revision: n}
+				outcome.Deleted = nil
+			}
+		}
+		out.Outcomes = append(out.Outcomes, outcome)
+	}
+	for _, v := range c.ProjectDeleted {
+		id, foreign, err := resolveProject(ctx, tx, user, v.ID)
+		if err != nil {
+			return nil, false, err
+		}
+		p, d, foreignRecord, err := projectAt(ctx, tx, user, id)
+		if err != nil {
+			return nil, false, err
+		}
+		outcome := cloud.SyncOutcome{ID: v.ID, Code: "settled", Project: p, Deleted: d}
+		if foreign || foreignRecord {
+			outcome.Code = "foreign_id"
+			outcome.Project = nil
+			outcome.Deleted = nil
+		} else if p != nil && (v.BaseRevision == p.Revision || (!v.DeletedAt.After(now) && clamp(v.DeletedAt).After(p.UpdatedAt))) {
+			n, err := nextRevision(ctx, tx, user)
+			if err != nil {
+				return nil, false, err
+			}
+			at := clamp(v.DeletedAt)
+			if _, err = tx.ExecContext(ctx, `DELETE FROM projects WHERE id=$1`, id); err != nil {
+				return nil, false, err
+			}
+			if _, err = tx.ExecContext(ctx, `INSERT INTO content_tombstones(kind,id,owner_id,deleted_at,revision) VALUES('project',$1,$2,$3,$4)`, id, user, at, n); err != nil {
+				return nil, false, err
+			}
+			outcome.Project = nil
+			outcome.Deleted = &cloud.ContentDeletion{ID: id, DeletedAt: at, Revision: n}
+		}
+		out.Outcomes = append(out.Outcomes, outcome)
+	}
+	if c.SyncSpaces {
+		_, wrote, err := syncSpaces(ctx, tx, user, cloud.Command{Deleted: c.Deleted})
+		if err != nil {
+			return nil, false, err
+		}
+		if wrote {
+			if _, err = nextRevision(ctx, tx, user); err != nil {
+				return nil, false, err
+			}
+		}
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT revision FROM users WHERE id=$1`, user).Scan(&out.Revision); err != nil {
+		return nil, false, err
+	}
+	// Read both collections from the same transaction. Acknowledgements don't move the pull cursor.
+	rows, err := tx.QueryContext(ctx, `SELECT id::text,space_id::text,name,updated_at,revision,false FROM projects WHERE owner_id=$1 AND revision>$2 UNION ALL SELECT id::text,'','',deleted_at,revision,true FROM content_tombstones WHERE owner_id=$1 AND revision>$2 ORDER BY 5 LIMIT 501`, user, c.Since)
+	if err != nil {
+		return nil, false, err
+	}
+	type change struct {
+		p       cloud.Project
+		deleted bool
+	}
+	var changes []change
+	for rows.Next() {
+		var x change
+		if err = rows.Scan(&x.p.ID, &x.p.SpaceID, &x.p.Name, &x.p.UpdatedAt, &x.p.Revision, &x.deleted); err != nil {
+			rows.Close()
+			return nil, false, err
+		}
+		changes = append(changes, x)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, false, err
+	}
+	out.More = len(changes) > 500
+	if out.More {
+		changes = changes[:500]
+	}
+	out.NextSince = out.Revision
+	for _, x := range changes {
+		if x.deleted {
+			out.Deleted = append(out.Deleted, cloud.ContentDeletion{ID: x.p.ID, DeletedAt: x.p.UpdatedAt, Revision: x.p.Revision})
+		} else {
+			out.Projects = append(out.Projects, x.p)
+		}
+	}
+	if out.More {
+		out.NextSince = changes[len(changes)-1].p.Revision
+	}
+	out.Spaces.Spaces, err = spaceList(ctx, tx, user, "")
+	if err != nil {
+		return nil, false, err
+	}
+	out.Spaces.Deleted, err = tombstones(ctx, tx, user)
+	if err != nil {
+		return nil, false, err
+	}
+	out.Spaces.Rejected = []string{}
+	out.Spaces.Revision = out.Revision
+	// Later operations in this same batch may have deleted an acknowledged project.
+	for i := range out.Outcomes {
+		o := &out.Outcomes[i]
+		if o.Project != nil {
+			o.Project, o.Deleted, _, err = projectAt(ctx, tx, user, o.Project.ID)
+			if err != nil {
+				return nil, false, err
+			}
+		}
+	}
+	return out, out.Revision != start, nil
+}
+
+// PendingPushes returns one current revision per active registered device.
+func (s *Store) PushDevices(ctx context.Context) ([]PushDevice, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT d.token,u.id::text,u.revision FROM push_devices d JOIN auth_sessions a ON a.id=d.session_id JOIN users u ON u.id=a.user_id WHERE a.refresh_expires_at>now()`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []PushDevice
+	for rows.Next() {
+		var d PushDevice
+		if err = rows.Scan(&d.Token, &d.UserID, &d.Revision); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Token < out[j].Token })
+	return out, rows.Err()
+}
+
+type PushDevice struct {
+	Token, UserID string
+	Revision      int64
+}
+
+func (s *Store) RemovePushDevice(ctx context.Context, token string) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM push_devices WHERE token=$1`, token)
+	return err
+}

@@ -119,6 +119,7 @@ type syncRequestDTO struct {
 }
 
 type syncResponseDTO struct {
+	Revision int64          `json:"revision"`
 	Spaces   []spaceDTO     `json:"spaces"`
 	Deleted  []tombstoneDTO `json:"deleted"`
 	Rejected []string       `json:"rejected"`
@@ -154,7 +155,7 @@ func syncResponseFrom(r cloud.SyncResult) syncResponseDTO {
 		deleted = append(deleted, tombstoneDTO{d.ID, d.DeletedAt.UTC()})
 	}
 	rejected := append([]string{}, r.Rejected...)
-	return syncResponseDTO{spacesFrom(r.Spaces), deleted, rejected}
+	return syncResponseDTO{r.Revision, spacesFrom(r.Spaces), deleted, rejected}
 }
 
 // spaceResponse is the DTO of what a space operation returned.

@@ -11,10 +11,11 @@ type Config struct {
 	DatabaseURL          string
 	DirectDatabaseURL    string
 	RegistrationDisabled bool
+	FCMCredentialsFile   string
 }
 
 func Load() (Config, error) {
-	c := Config{Address: os.Getenv("HTTP_ADDR"), DatabaseURL: os.Getenv("DATABASE_URL"), DirectDatabaseURL: os.Getenv("DIRECT_DATABASE_URL")}
+	c := Config{FCMCredentialsFile: os.Getenv("FCM_CREDENTIALS_FILE"), Address: os.Getenv("HTTP_ADDR"), DatabaseURL: os.Getenv("DATABASE_URL"), DirectDatabaseURL: os.Getenv("DIRECT_DATABASE_URL")}
 	if c.Address == "" {
 		c.Address = ":8080"
 	}

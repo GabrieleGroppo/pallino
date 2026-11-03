@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"time"
 
@@ -16,9 +17,36 @@ func (s *Store) Changes() <-chan struct{} {
 	}
 	return s.changed
 }
+func (s *Store) ChangesFor(user string) <-chan struct{} {
+	s.changeMu.Lock()
+	defer s.changeMu.Unlock()
+	if s.userChanges == nil {
+		s.userChanges = map[string]chan struct{}{}
+	}
+	if s.userChanges[user] == nil {
+		s.userChanges[user] = make(chan struct{})
+	}
+	return s.userChanges[user]
+}
+func (s *Store) signalUser(user string) {
+	s.changeMu.Lock()
+	defer s.changeMu.Unlock()
+	if s.changed != nil {
+		close(s.changed)
+	}
+	s.changed = make(chan struct{})
+	if ch := s.userChanges[user]; ch != nil {
+		close(ch)
+		delete(s.userChanges, user)
+	}
+}
 func (s *Store) signal() {
 	s.changeMu.Lock()
 	defer s.changeMu.Unlock()
+	for id, ch := range s.userChanges {
+		close(ch)
+		delete(s.userChanges, id)
+	}
 	if s.changed != nil {
 		close(s.changed)
 	}
@@ -46,8 +74,18 @@ func (s *Store) Listen(ctx context.Context, dsn string, logger *slog.Logger) {
 			for err == nil {
 				n, waitErr := conn.WaitForNotification(ctx)
 				err = waitErr
-				if err == nil && n.Payload == schema {
-					s.signal()
+				if err == nil {
+					if n.Payload == schema {
+						s.signal()
+					} else {
+						var p struct {
+							Schema string `json:"schema"`
+							User   string `json:"user"`
+						}
+						if json.Unmarshal([]byte(n.Payload), &p) == nil && p.Schema == schema && p.User != "" {
+							s.signalUser(p.User)
+						}
+					}
 				}
 			}
 			closeCtx, done := context.WithTimeout(context.Background(), 2*time.Second)

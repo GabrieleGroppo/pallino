@@ -15,7 +15,7 @@ tabella di contenuto riferisce space o utente con `ON DELETE CASCADE`. Con la co
 trasferimento della proprietà; oggi gli space hanno un solo owner.
 
 `spaces` contiene metadati, versione e `updated_at`, l'istante dell'ultima modifica
-usato dalla sincronizzazione. `space_tombstones` conserva per 90 giorni la traccia
+usato dalla sincronizzazione. `space_tombstones` conserva la traccia
 degli space eliminati (ID, owner, istante), così i dispositivi che li hanno ancora
 ricevono l'eliminazione invece di ricaricarli. Ogni space ha esattamente una membership
 (`space_memberships`) con ruolo `owner`, creata insieme allo space per l'account
@@ -93,7 +93,26 @@ isolati, compresa la verifica di aggiornamento dallo schema precedente.
 ## Limiti del rilascio
 
 Vedere [contratto API](API.md) per campi, scadenze, codici errore e limiti.
-Nessuna condivisione degli space, sincronizzazione dei contenuti, federazione
+Nessuna condivisione degli space, sincronizzazione di note e task, federazione
 o notifica push in questo rilascio. La verifica email e il reset
 password restano futuri. Prima di più repliche esposte configurare limiti
 condivisi all'edge: quelli applicativi sono per processo e IP remoto.
+
+
+## Progetti, revisioni e push
+
+La migrazione 007 aggiunge progetti, tombstone dei contenuti, alias delle creazioni omonime e dispositivi push.
+`POST /v1/sync` sincronizza progetti e, quando presenti nella richiesta, space nella stessa transazione. Il
+lock esistente ordina le revisioni; `next_since` distingue il cursore della pagina dall'head dell'account.
+Gli esiti delle scritture sono indipendenti dal pull. Eliminare uno space registra prima le cancellazioni dei
+progetti; un trasferimento incluso nello stesso giro è applicato prima della cancellazione del parent.
+
+Le tombstone degli space e dei contenuti sono conservate fino all'introduzione di un protocollo di reset.
+Le notifiche PostgreSQL portano schema, account e revisione; SSE legge soltanto la revisione, con fallback a
+25 secondi. Le revoche svegliano anche gli stream locali, oltre a notificare le altre istanze.
+
+`internal/push` è opzionale: con FCM_CREDENTIALS_FILE usa OAuth con service account e FCM HTTP v1. Il mittente
+ascolta gli avvisi dopo il commit, accorpa i cambiamenti per circa due secondi e riprova gli invii falliti al
+controllo successivo. Non usa il lock SQL durante le chiamate esterne. Dopo un riavvio può rinviare avvisi:
+il client li tratta come suggerimenti idempotenti. Non è una coda durevole delle singole notifiche.
+I contenuti non passano da FCM. Senza credenziali il backend resta funzionante e annuncia push disabilitate.

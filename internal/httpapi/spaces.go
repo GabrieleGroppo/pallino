@@ -2,9 +2,7 @@ package httpapi
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -200,15 +198,18 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Accel-Buffering", "no")
 	ctx, cancel := context.WithDeadline(r.Context(), p.Expires)
 	defer cancel()
-	ticker := time.NewTicker(5 * time.Second)
+	ticker := time.NewTicker(25 * time.Second)
 	defer ticker.Stop()
-	var previous [32]byte
+	var previous int64
 	first := true
 	for {
 		changed := a.store.Changes()
+		if targeted, ok := a.store.(interface{ ChangesFor(string) <-chan struct{} }); ok {
+			changed = targeted.ChangesFor(p.UserID)
+		}
 		// Periodic revalidation is also the fallback for disconnected LISTEN clients.
 		checkCtx, stop := context.WithTimeout(ctx, 5*time.Second)
-		snapshot, e := a.store.Execute(checkCtx, digest, cloud.Command{Op: "spaces.list"})
+		snapshot, e := a.store.Execute(checkCtx, digest, cloud.Command{Op: "account.revision"})
 		stop()
 		if e != nil {
 			if first {
@@ -216,17 +217,16 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
-		body, e := json.Marshal(spaceResponse(snapshot))
-		if e != nil {
+		revision, ok := snapshot.(int64)
+		if !ok {
 			return
 		}
-		hash := sha256.Sum256(body)
 		if err = rc.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
 			return
 		}
-		if first || hash != previous {
-			_, err = fmt.Fprint(w, "event: changed\ndata: {}\n\n")
-			previous = hash
+		if first || revision != previous {
+			_, err = fmt.Fprintf(w, "event: changed\ndata: {\"revision\":%d}\n\n", revision)
+			previous = revision
 			first = false
 		} else {
 			_, err = fmt.Fprint(w, ": heartbeat\n\n")

@@ -37,6 +37,7 @@ type Store interface {
 
 type Options struct {
 	RegistrationDisabled bool
+	PushProjectID        string
 }
 
 type API struct {
@@ -59,6 +60,7 @@ func NewWithOptions(store Store, logger *slog.Logger, options Options) http.Hand
 	a := &API{options: options, publicLimiter: newIPLimiter(20), apiLimiter: newIPLimiter(300), streamSlots: make(chan struct{}, 128), store: store, logger: logger, dummyHash: auth.HashPassword(secret), hashSlots: make(chan struct{}, 4), limiter: newIPLimiter(20)}
 	mux := http.NewServeMux()
 	a.spaceRoutes(mux)
+	a.contentRoutes(mux)
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})

@@ -15,9 +15,10 @@ import (
 )
 
 type Store struct {
-	DB       *sql.DB
-	changeMu sync.Mutex
-	changed  chan struct{}
+	DB          *sql.DB
+	changeMu    sync.Mutex
+	changed     chan struct{}
+	userChanges map[string]chan struct{}
 }
 
 func Open(ctx context.Context, url string) (*Store, error) {
@@ -36,7 +37,7 @@ func Open(ctx context.Context, url string) (*Store, error) {
 }
 
 func (s *Store) Ready(ctx context.Context) error {
-	rows, err := s.DB.QueryContext(ctx, `SELECT u.username,s.version,m.role,a.refresh_expires_at,r.created_at FROM users u CROSS JOIN spaces s CROSS JOIN space_memberships m CROSS JOIN auth_sessions a CROSS JOIN refresh_tokens r LIMIT 0`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT u.username,u.revision,s.version,m.role,a.refresh_expires_at,r.created_at,p.revision FROM users u CROSS JOIN spaces s CROSS JOIN space_memberships m CROSS JOIN auth_sessions a CROSS JOIN refresh_tokens r CROSS JOIN projects p LIMIT 0`)
 	if err != nil {
 		return err
 	}
@@ -94,7 +95,7 @@ func (s *Store) CreateSession(ctx context.Context, id, expectedHash string, dige
 	if _, err := tx.ExecContext(ctx, `INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES ($1,$2,$3)`, digest, id, expires); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return s.commitAndSignal(ctx, tx)
 }
 
 func (s *Store) Authenticate(ctx context.Context, digest []byte) (auth.Account, error) {
@@ -119,7 +120,7 @@ func (s *Store) DeleteSession(ctx context.Context, digest []byte) error {
 	if _, err = tx.ExecContext(ctx, `DELETE FROM user_sessions WHERE token_hash=$1`, digest); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return s.commitAndSignal(ctx, tx)
 }
 
 func (s *Store) UpdateProfile(ctx context.Context, id, first, last string) (auth.User, error) {
@@ -150,7 +151,7 @@ func (s *Store) ChangePassword(ctx context.Context, id, oldHash, newHash string)
 	if _, err = tx.ExecContext(ctx, `DELETE FROM auth_sessions WHERE user_id=$1`, id); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return s.commitAndSignal(ctx, tx)
 }
 
 // DeleteUser deletes an account and, by cascade, everything that belongs to
@@ -176,7 +177,7 @@ func (s *Store) DeleteUser(ctx context.Context, id, expectedHash string) error {
 	if _, err = tx.ExecContext(ctx, `SELECT pg_notify('pallino_changes',current_schema())`); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return s.commitAndSignal(ctx, tx)
 }
 
 func (s *Store) PruneSessions(ctx context.Context) error {
@@ -187,14 +188,13 @@ func (s *Store) PruneSessions(ctx context.Context) error {
 	defer tx.Rollback()
 	// Consumed refresh tokens older than the renewal window no longer prove
 	// replay; reusing one then fails as unknown without revoking the session.
-	// Space tombstones are kept as long: a device offline for longer uploads
-	// the spaces it still has again.
-	for _, query := range []string{`DELETE FROM user_sessions WHERE expires_at<=now()`, `DELETE FROM auth_sessions WHERE refresh_expires_at<=now()`, `DELETE FROM refresh_tokens WHERE consumed AND created_at<now()-interval '90 days'`, `DELETE FROM space_tombstones WHERE deleted_at<now()-interval '90 days'`} {
+	// Sync tombstones are retained until a reset protocol is introduced.
+	for _, query := range []string{`DELETE FROM user_sessions WHERE expires_at<=now()`, `DELETE FROM auth_sessions WHERE refresh_expires_at<=now()`, `DELETE FROM refresh_tokens WHERE consumed AND created_at<now()-interval '90 days'`} {
 		if _, err = tx.ExecContext(ctx, query); err != nil {
 			return err
 		}
 	}
-	return tx.Commit()
+	return s.commitAndSignal(ctx, tx)
 }
 
 func (s *Store) UpdateProfileUsername(ctx context.Context, id, first, last, username string) (auth.User, error) {
@@ -204,4 +204,16 @@ func (s *Store) UpdateProfileUsername(ctx context.Context, id, first, last, user
 		return a.User, auth.ErrUsernameExists
 	}
 	return a.User, err
+}
+
+// Session changes wake local and remote streams so revocation need not wait for a heartbeat.
+func (s *Store) commitAndSignal(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `SELECT pg_notify('pallino_changes',current_schema())`); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.signal()
+	return nil
 }

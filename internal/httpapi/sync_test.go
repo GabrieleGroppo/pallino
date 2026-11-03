@@ -148,15 +148,15 @@ func TestSyncDeletions(t *testing.T) {
 	if len(r.Deleted) != 1 {
 		t.Fatalf("unknown deletion recorded: %+v", r.Deleted)
 	}
-	// Tombstones are pruned with the sessions after 90 days.
+	// Tombstones survive session pruning, including after 90 days offline.
 	if _, err := f.store.DB.Exec(`UPDATE space_tombstones SET deleted_at=now()-interval '91 days'`); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.store.PruneSessions(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if r = f.sync(owner.AccessToken, syncBody{}); len(r.Deleted) != 0 {
-		t.Fatalf("old tombstones kept: %+v", r.Deleted)
+	if r = f.sync(owner.AccessToken, syncBody{}); len(r.Deleted) != 1 {
+		t.Fatalf("old tombstones lost: %+v", r.Deleted)
 	}
 }
 

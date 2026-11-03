@@ -62,6 +62,7 @@ type Tombstone struct {
 // SyncResult is the account's state after a synchronization: live spaces,
 // tombstones and the IDs that belong to another account.
 type SyncResult struct {
+	Revision int64
 	Spaces   []Space
 	Deleted  []Tombstone
 	Rejected []string
@@ -74,6 +75,48 @@ type Command struct {
 	Palette      int
 	Version      int64
 	// Spaces and Deleted are the client's state for spaces.sync.
-	Spaces  []SpaceState
-	Deleted []Tombstone
+	Since          int64
+	Projects       []ProjectState
+	ProjectDeleted []ProjectDeletion
+	SyncSpaces     bool
+	DeviceToken    string
+	Spaces         []SpaceState
+	Deleted        []Tombstone
+}
+
+// Project revisions are server cursors; timestamps decide only concurrent edits.
+type ProjectState struct {
+	ID, SpaceID, Name string
+	UpdatedAt         time.Time
+	BaseRevision      int64
+}
+type ProjectDeletion struct {
+	ID           string
+	DeletedAt    time.Time
+	BaseRevision int64
+}
+type Project struct {
+	ID, SpaceID, Name string
+	UpdatedAt         time.Time
+	Revision          int64
+}
+type ContentDeletion struct {
+	ID        string
+	DeletedAt time.Time
+	Revision  int64
+}
+
+// Each attempted write has an outcome, even when it falls outside the pull page.
+type SyncOutcome struct {
+	ID, Code string
+	Project  *Project
+	Deleted  *ContentDeletion
+}
+type SyncDelta struct {
+	Revision, NextSince int64
+	More                bool
+	Projects            []Project
+	Deleted             []ContentDeletion
+	Outcomes            []SyncOutcome
+	Spaces              SyncResult
 }

@@ -53,7 +53,7 @@ func spaceList(ctx context.Context, tx *sql.Tx, userID, id string) ([]cloud.Spac
 // readOnlyOps neither write nor notify. They read authorization and data from
 // one snapshot without the shared lock: a read racing a revocation is
 // equivalent to a read served just before it, and SSE checks stay concurrent.
-var readOnlyOps = map[string]bool{"spaces.list": true, "spaces.get": true}
+var readOnlyOps = map[string]bool{"account.revision": true, "spaces.list": true, "spaces.get": true}
 
 // Execute checks authorization within the same transaction as the command.
 // Writes take the shared lock, so in-flight writes cannot bypass revocation.
@@ -84,19 +84,49 @@ func (s *Store) Execute(ctx context.Context, digest []byte, c cloud.Command) (an
 		}
 		return nil, err
 	}
+	var revision int64
+	if wrote && c.Op != "sync" {
+		if err = tx.QueryRowContext(ctx, `UPDATE users SET revision=revision+1 WHERE id=$1 RETURNING revision`, p.UserID).Scan(&revision); err != nil {
+			return nil, err
+		}
+	} else if err = tx.QueryRowContext(ctx, `SELECT revision FROM users WHERE id=$1`, p.UserID).Scan(&revision); err != nil {
+		return nil, err
+	}
+	if v, ok := result.(cloud.SyncResult); ok {
+		v.Revision = revision
+		result = v
+	}
 	// A synchronization that changed nothing wakes no other device.
 	if wrote {
-		if _, err = tx.ExecContext(ctx, `SELECT pg_notify('pallino_changes',current_schema())`); err != nil {
+		if _, err = tx.ExecContext(ctx, `SELECT pg_notify('pallino_changes',json_build_object('schema',current_schema(),'user', $1::text,'revision',$2::bigint)::text)`, p.UserID, revision); err != nil {
 			return nil, err
 		}
 	}
 	if err = tx.Commit(); err != nil {
 		return nil, err
 	}
+	if wrote {
+		s.signalUser(p.UserID)
+	}
 	return result, nil
 }
 func execute(ctx context.Context, tx *sql.Tx, p cloud.Principal, c cloud.Command) (any, bool, error) {
 	switch c.Op {
+	case "account.revision":
+		var revision int64
+		err := tx.QueryRowContext(ctx, `SELECT revision FROM users WHERE id=$1`, p.UserID).Scan(&revision)
+		return revision, false, err
+	case "sync":
+		return syncContent(ctx, tx, p.UserID, c)
+	case "devices.register":
+		if p.SessionID == "" || len(c.DeviceToken) > 4096 || strings.TrimSpace(c.DeviceToken) == "" {
+			return nil, false, cloud.ErrInvalid
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO push_devices(token,session_id) VALUES($1,$2) ON CONFLICT(token) DO UPDATE SET session_id=EXCLUDED.session_id,updated_at=now()`, c.DeviceToken, p.SessionID)
+		return nil, false, err
+	case "devices.delete":
+		_, err := tx.ExecContext(ctx, `DELETE FROM push_devices WHERE session_id=$1`, p.SessionID)
+		return nil, false, err
 	case "spaces.list":
 		list, err := spaceList(ctx, tx, p.UserID, "")
 		return list, false, err
@@ -170,11 +200,41 @@ func insertSpace(ctx context.Context, tx *sql.Tx, userID, id, name string, palet
 // deleteSpace removes a space and leaves its tombstone, keeping the latest
 // deletion time. A nil deletedAt is the database's now().
 func deleteSpace(ctx context.Context, tx *sql.Tx, id string, deletedAt *time.Time) error {
+	// Record every cascaded content deletion before its live row disappears.
+	rows, err := tx.QueryContext(ctx, `SELECT id::text,owner_id::text FROM projects WHERE space_id=$1 ORDER BY id`, id)
+	if err != nil {
+		return err
+	}
+	type child struct{ id, owner string }
+	var children []child
+	for rows.Next() {
+		var c child
+		if err = rows.Scan(&c.id, &c.owner); err != nil {
+			rows.Close()
+			return err
+		}
+		children = append(children, c)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	for _, c := range children {
+		var rev int64
+		if err = tx.QueryRowContext(ctx, `UPDATE users SET revision=revision+1 WHERE id=$1 RETURNING revision`, c.owner).Scan(&rev); err != nil {
+			return err
+		}
+		if _, err = tx.ExecContext(ctx, `INSERT INTO content_tombstones(kind,id,owner_id,deleted_at,revision) VALUES('project',$1,$2,coalesce($3::timestamptz,now()),$4) ON CONFLICT(kind,id) DO UPDATE SET deleted_at=EXCLUDED.deleted_at,revision=EXCLUDED.revision`, c.id, c.owner, deletedAt, rev); err != nil {
+			return err
+		}
+	}
+
 	if _, err := tx.ExecContext(ctx, `INSERT INTO space_tombstones(id,owner_id,deleted_at) SELECT id,owner_id,coalesce($2::timestamptz,now()) FROM spaces WHERE id=$1
 ON CONFLICT (id) DO UPDATE SET deleted_at=GREATEST(space_tombstones.deleted_at,EXCLUDED.deleted_at)`, id, deletedAt); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `DELETE FROM spaces WHERE id=$1`, id)
+	_, err = tx.ExecContext(ctx, `DELETE FROM spaces WHERE id=$1`, id)
 	return err
 }
 

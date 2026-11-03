@@ -6,3 +6,6 @@ coverage.*
 *.test
 bin
 .cache
+
+secrets
+*service-account*.json

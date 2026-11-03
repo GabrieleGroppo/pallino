@@ -7,20 +7,11 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
 
 ## Contenuti e sincronizzazione
 
-1. **Sincronizzazione incrementale, partendo dai progetti.** Gli space mandano ogni volta lo stato completo (sono
-   al massimo 5); note e task richiedono delta.
-   - Una `revision` per account che cresce a ogni scrittura; righe e tracce salvano la revisione del loro ultimo
-     cambiamento.
-   - `POST /v1/sync`:
-     - richiesta: `{since, changes:{projects,notes,tasks}, deleted:{…}}`;
-     - risposta: `{revision, changes da since, deleted da since, rejected}`.
-   - Un solo endpoint e una sola transazione per tutte le collezioni, in ordine di dipendenza (progetti → note →
-     task; eliminazioni al contrario), così le chiavi esterne reggono anche per contenuti creati offline insieme.
-   - Le regole sono quelle degli space: ultima modifica vincente, clamp all'orologio del DB, ID del client,
-     `rejected`.
-   - Le tabelle riferiscono space e utente con `ON DELETE CASCADE`.
-   - Lotti e paginazione per i volumi.
-   - Gli space possono passare all'endpoint generico più avanti.
+1. **Sync incrementale e progetti: implementazione presente.** Cursore distinto dalla revisione dell'account,
+   esiti indipendenti dalle pagine, unione dei progetti omonimi, trasferimenti prima delle eliminazioni space,
+   tombstone conservate, SSE per account e mittente FCM opzionale. Test PostgreSQL con race detector verificati.
+   Resta la prova della consegna FCM reale con la configurazione dev dell'app e le credenziali del server.
+
 2. **Note** (dipendono da space e progetto). Da decidere: una copia in conflitto quando lo stesso corpo è cambiato
    su due dispositivi, invece di perderne uno.
 3. **Task** (dipendono da space, progetto, nota, task padre). Ricorrenza e abitudine come valori opachi; i contatori

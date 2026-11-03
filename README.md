@@ -185,8 +185,8 @@ Ogni space appartiene a un server e all'account che lo crea, che ne è l'owner:
 sulle modifiche. `POST /v1/spaces/sync` unisce lo stato di un dispositivo a quello
 dell'account: per ogni space vince l'ultima modifica, anche per le eliminazioni,
 e ciò che esiste solo sul dispositivo viene caricato. Il modello passa già dalle
-membership per accogliere la futura condivisione. L'integrazione Android usa
-questa API per gli space; i loro contenuti (note, task) restano successivi.
+membership per accogliere la futura condivisione. L'integrazione Android può sincronizzare space e progetti nella stessa transazione tramite
+`POST /v1/sync`; note e task restano successivi.
 
 Per struttura e scelte tecniche vedere [architettura](docs/architecture.md).
 
@@ -196,3 +196,14 @@ e verifica della revoca delle sessioni. Aprire `bruno/Pallino Cloud` in Bruno,
 selezionare l'ambiente **Local** ed eseguire **Local** per gli account oppure
 **Spaces** per creazione, modifica ed eliminazione di uno space. Le due cartelle
 sono indipendenti.
+
+
+## FCM opzionale
+
+Per abilitare le push configurare `FCM_CREDENTIALS_FILE` con il percorso del JSON del service account.
+Senza questa variabile il backend funziona con le push disabilitate. Le credenziali non vanno inserite nel
+repository o nell'immagine: `secrets/` è esclusa dalla build. Nel Compose il percorso è quello nel container,
+per esempio `/run/secrets/firebase-dev.json`; il file può essere in `./secrets` oppure in una directory host
+indicata da `FCM_CREDENTIALS_DIR`. Il container legge questa directory in sola lettura.
+L'app Play richiede la configurazione client del medesimo progetto Firebase; vedere `docs/SYNC.md` nell'app.
+Il mittente usa solo avvisi di cambiamento; note e task non sono contenuti nei messaggi Google.

@@ -105,8 +105,7 @@ l'ultima modifica, space per space, anche per le eliminazioni. Il body arriva fi
 
 La risposta `200` è lo stato unito: `spaces` (tutti gli space dell'account, con `updated_at`), `deleted` (le
 tracce dell'account) e `rejected`. Il client applica sul proprio stato ciò che è più recente. Un sync che non
-cambia nulla non genera eventi. Le tracce vengono eliminate dopo 90 giorni: un dispositivo rimasto offline più
-a lungo ricarica gli space che ha ancora.
+cambia nulla non genera eventi. Le tracce vengono conservate: la loro potatura richiederà prima un protocollo di reset.
 
 ## SSE e riallineamento
 
@@ -114,7 +113,7 @@ a lungo ricarica gli space che ha ancora.
 
 ```text
 event: changed
-data: {}
+data: {"revision": 42}
 
 ```
 
@@ -124,7 +123,7 @@ dispositivo; i commenti heartbeat non sono eventi.
 
 Gli eventi sono avvisi senza storico: avvio e riconnessione rileggono sempre
 `GET /v1/spaces` (oppure eseguono un sync). Non usare `Last-Event-ID` come protocollo incrementale.
-Il listener PostgreSQL distribuisce segnali tra istanze; un controllo ogni 5
+Il listener PostgreSQL distribuisce segnali tra istanze; un controllo ogni 25
 secondi copre notifiche perse e listener disconnessi. Gli snapshot autorizzati
 impediscono di esporre eventi di space di altri account. La revoca della sessione
 (logout, cambio password, riuso di un refresh) chiude lo stream al più tardi al
@@ -153,3 +152,56 @@ transazionale nel database; le letture non lo acquisiscono. È una scelta inizia
 per self-hosting, da misurare prima di aumentare il carico. Non effettuare chiamate
 di rete sotto questo lock. La pulizia oraria elimina le sessioni scadute e i
 refresh consumati da oltre 90 giorni. Non registrare token o body privati nei log.
+
+
+## Sincronizzazione incrementale dei progetti
+
+`POST /v1/sync`, Bearer, JSON fino a 1 MiB. Massimo 200 progetti/eliminazioni per richiesta.
+Il client può includere anche `spaces` e `deleted_spaces`, con i campi e limiti del sync degli space.
+La transazione applica creazioni/modifiche degli space, progetti, eliminazioni dei progetti, eliminazioni degli space.
+Le cancellazioni a cascata producono tombstone dei progetti. Le tombstone non vengono potate.
+
+Richiesta:
+
+```json
+{"since":0,"projects":[{"id":"uuid","space_id":"uuid","name":"Progetto","updated_at":"2026-11-03T12:00:00Z","base_revision":0}],"deleted":[],"spaces":[],"deleted_spaces":[]}
+```
+
+La risposta contiene:
+
+- `revision`: revisione attuale dell'account;
+- `next_since`: cursore raggiunto dalla pagina, da salvare solo insieme ai dati applicati;
+- `more`: altri cambiamenti remoti da scaricare;
+- `projects`: record cambiati, ciascuno con `revision`;
+- `deleted`: ID, `deleted_at`, `revision` delle eliminazioni;
+- `outcomes`: un esito per ogni invio, indipendente dalla pagina;
+- `spaces`: snapshot degli space e relative eliminazioni, letto dalla stessa transazione.
+
+Le pagine hanno al massimo 500 cambiamenti, ordinati per revisione. Gli esiti non fanno avanzare il cursore.
+`since=0` legge lo stato iniziale; cursori negativi o oltre la revisione attuale sono rifiutati.
+Il client continua finché ha pagine remote o modifiche locali inviabili, non soltanto finché `more=true`.
+
+`base_revision` uguale alla revisione corrente accetta una modifica causale anche con l'orologio indietro.
+Altrimenti vince il tempo strettamente successivo; a parità resta il server. Un tempo futuro viene limitato
+all'orologio server per una modifica causale; se anche la base è superata resta il server, evitando che un retry
+con clock avanti sovrascriva una modifica intervenuta dopo il primo invio.
+Un retry con gli stessi dati non avanza la revisione e riceve comunque lo stato corrente nell'esito.
+Il ripristino conosce la revisione della tombstone. Gli esiti sono `settled`, `joined`, `name_taken`,
+`foreign_id`, `invalid_space`; gli ultimi due non espongono dati appartenenti ad altri account.
+
+Creazioni concorrenti con lo stesso nome normalizzato nello stesso space convergono sul primo progetto
+salvato sotto il lock. Un alias stabile conserva la corrispondenza nei retry; l'esito `joined` contiene l'ID
+canonico. Rinomine che collidono con un progetto già esistente restituiscono `name_taken` e lo stato corrente.
+
+Lo snapshot degli space e i progetti hanno una sola revisione coerente. Sul client applicare prima i parent
+vivi, poi i progetti e infine le eliminazioni degli space, dopo aver scaricato tutte le pagine necessarie.
+
+## Push opzionali
+
+`GET /v1/capabilities` restituisce `{"push_project_id":"..."}`; stringa vuota se FCM non è configurato.
+`PUT /v1/devices/me`, autenticato, registra `{"token":"..."}` per la sessione corrente; `204`.
+`DELETE /v1/devices/me` rimuove le registrazioni della sessione; `204`.
+Il logout e l'eliminazione della sessione eliminano le registrazioni in cascata. Il token del dispositivo
+non va registrato nei log. Il client registra push soltanto se il progetto del server coincide con il proprio.
+Gli avvisi contengono solo `changed` e `revision`, sono accorpabili e avviano il normale worker di sync.
+La consegna non è una garanzia temporale; avvio, riconnessione e cursore restano il recupero autorevole.

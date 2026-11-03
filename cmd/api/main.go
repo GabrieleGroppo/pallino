@@ -14,6 +14,7 @@ import (
 	"github.com/GabrieleGroppo/pallino-cloud/internal/config"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
+	"github.com/GabrieleGroppo/pallino-cloud/internal/push"
 )
 
 func main() {
@@ -41,7 +42,18 @@ func run(logger *slog.Logger) error {
 	listenerDone := make(chan struct{})
 	go func() { defer close(listenerDone); store.Listen(ctx, cfg.DirectDatabaseURL, logger) }()
 	defer func() { stop(); <-listenerDone }()
-	server := &http.Server{Addr: cfg.Address, Handler: httpapi.NewWithOptions(store, logger, httpapi.Options{RegistrationDisabled: cfg.RegistrationDisabled}), ReadHeaderTimeout: 5 * time.Second,
+	var pushProject string
+	if cfg.FCMCredentialsFile != "" {
+		sender, err := push.New(cfg.FCMCredentialsFile)
+		if err != nil {
+			return err
+		}
+		pushProject = sender.ProjectID
+		done := make(chan struct{})
+		go func() { defer close(done); sender.Run(ctx, store, logger) }()
+		defer func() { stop(); <-done }()
+	}
+	server := &http.Server{Addr: cfg.Address, Handler: httpapi.NewWithOptions(store, logger, httpapi.Options{RegistrationDisabled: cfg.RegistrationDisabled, PushProjectID: pushProject}), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024, BaseContext: func(net.Listener) context.Context { return ctx }}
 	result := make(chan error, 1)
 	go func() { result <- server.ListenAndServe() }()
