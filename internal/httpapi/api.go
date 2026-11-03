@@ -33,6 +33,10 @@ type Store interface {
 	ChangePassword(context.Context, string, string, string) error
 }
 
+type Options struct {
+	RegistrationDisabled bool
+}
+
 type API struct {
 	options       Options
 	publicLimiter *ipLimiter
@@ -46,13 +50,13 @@ type API struct {
 }
 
 func New(store Store, logger *slog.Logger) http.Handler {
-	return NewWithOptions(store, logger, Options{PublicURL: "http://localhost:8080"})
+	return NewWithOptions(store, logger, Options{})
 }
 func NewWithOptions(store Store, logger *slog.Logger, options Options) http.Handler {
 	secret, _ := auth.NewToken()
 	a := &API{options: options, publicLimiter: newIPLimiter(20), apiLimiter: newIPLimiter(300), streamSlots: make(chan struct{}, 128), store: store, logger: logger, dummyHash: auth.HashPassword(secret), hashSlots: make(chan struct{}, 4), limiter: newIPLimiter(20)}
 	mux := http.NewServeMux()
-	a.collaborationRoutes(mux)
+	a.spaceRoutes(mux)
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -205,10 +209,6 @@ func (a *API) authenticated(next accountHandler) http.Handler {
 		account, err := a.store.Authenticate(r.Context(), auth.TokenHash(token))
 		if errors.Is(err, auth.ErrNotFound) {
 			unauthorized(w)
-			return
-		}
-		if errors.Is(err, cloud.ErrForbidden) {
-			cloudError(w, err)
 			return
 		}
 		if err != nil {

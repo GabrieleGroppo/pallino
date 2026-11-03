@@ -1,7 +1,7 @@
 info:
   name: Delete Space
   type: http
-  seq: 24
+  seq: 7
 http:
   method: DELETE
   url: '{{base_url}}/v1/spaces/{{space_id}}'

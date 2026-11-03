@@ -14,18 +14,20 @@ http:
     type: json
     data: |-
       {
-        "name": "Bruno shared space",
+        "name": "Bruno space",
         "palette": 1,
-        "prompt": "Shared work"
+        "prompt": "Personal work"
       }
 runtime:
   scripts:
   - type: after-response
     code: |-
       bru.setVar("space_id", res.getBody().id);
+      bru.setVar("space_version", res.getBody().version);
   - type: tests
     code: |
       test("HTTP 201", function () { expect(res.getStatus()).to.equal(201); });
+      test("Owner dello space", function () { expect(res.getBody().role).to.equal("owner"); });
 settings:
   encodeUrl: true
   timeout: 15000

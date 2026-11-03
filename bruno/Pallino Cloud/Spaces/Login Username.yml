@@ -2,12 +2,13 @@ info:
   name: Login Username
   type: http
   seq: 2
+
 http:
   method: POST
-  url: '{{base_url}}/v1/auth/login'
+  url: "{{base_url}}/v1/auth/login"
   headers:
-  - name: Content-Type
-    value: application/json
+    - name: Content-Type
+      value: application/json
   body:
     type: json
     data: |-
@@ -15,15 +16,19 @@ http:
         "username": "{{spaces_username}}",
         "password": "{{password}}"
       }
+
 runtime:
+  variables:
+    - name: spaces_username
+      value: gabrielegroppo
   scripts:
-  - type: after-response
-    code: |-
-      bru.setVar("owner_token", res.getBody().access_token);
-      bru.setVar("owner_refresh", res.getBody().refresh_token);
-  - type: tests
-    code: |
-      test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+    - type: after-response
+      code: |-
+        bru.setVar("owner_token", res.getBody().access_token);
+        bru.setVar("owner_refresh", res.getBody().refresh_token);
+    - type: tests
+      code: test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+
 settings:
   encodeUrl: true
   timeout: 15000

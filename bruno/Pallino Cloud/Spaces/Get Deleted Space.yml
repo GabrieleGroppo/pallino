@@ -1,18 +1,18 @@
 info:
-  name: Remove Guest
+  name: Get Deleted Space
   type: http
-  seq: 22
+  seq: 8
 http:
-  method: DELETE
-  url: '{{base_url}}/v1/spaces/{{space_id}}/members/{{membership_id}}'
+  method: GET
+  url: '{{base_url}}/v1/spaces/{{space_id}}'
   headers:
   - name: Authorization
     value: Bearer {{owner_token}}
 runtime:
   scripts:
   - type: tests
-    code: |
-      test("HTTP 204", function () { expect(res.getStatus()).to.equal(204); });
+    code: |-
+      test("HTTP 404", function () { expect(res.getStatus()).to.equal(404); });
 settings:
   encodeUrl: true
   timeout: 15000

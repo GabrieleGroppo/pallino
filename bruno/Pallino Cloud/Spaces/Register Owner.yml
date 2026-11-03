@@ -2,12 +2,13 @@ info:
   name: Register Owner
   type: http
   seq: 1
+
 http:
   method: POST
-  url: '{{base_url}}/v1/auth/register'
+  url: "{{base_url}}/v1/auth/register"
   headers:
-  - name: Content-Type
-    value: application/json
+    - name: Content-Type
+      value: application/json
   body:
     type: json
     data: |-
@@ -18,16 +19,22 @@ http:
         "last_name": "Owner",
         "password": "{{password}}"
       }
+
 runtime:
+  variables:
+    - name: spaces_username
+      value: gabrielegroppo
+    - name: spaces_email
+      value: gabriele.groppo@pallino.com
   scripts:
-  - type: before-request
-    code: |-
-      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      bru.setVar("spaces_username", "space_" + id);
-      bru.setVar("spaces_email", "space." + id + "@example.com");
-  - type: tests
-    code: |
-      test("HTTP 201", function () { expect(res.getStatus()).to.equal(201); });
+    - type: before-request
+      code: |-
+        const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        bru.setVar("spaces_username", "space_" + id);
+        bru.setVar("spaces_email", "space." + id + "@example.com");
+    - type: tests
+      code: test("HTTP 201", function () { expect(res.getStatus()).to.equal(201); });
+
 settings:
   encodeUrl: true
   timeout: 15000

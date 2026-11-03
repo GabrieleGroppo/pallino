@@ -44,21 +44,19 @@ Per una porta differente:
 bru run Local --env Local --env-var base_url=http://localhost:18080 --bail
 ```
 
-## Space condivisi
+## Space
 
 La cartella **Spaces** è indipendente da **Local**. Eseguirla in ordine con
 l'ambiente Local: crea un account con username ed email casuali, esegue login
-tramite username e refresh, crea uno space e un invito, confronta il codice,
-approva e ritira una credenziale autonoma. Verifica isolamento dalle API account,
-rinnovo, recupero con revoca del vecchio dispositivo e rimozione del membro.
-Infine elimina lo space e chiude la sessione owner. L'account di test rimane.
+tramite username e refresh, crea uno space, lo legge nell'elenco, lo modifica
+con la versione attesa, lo elimina e verifica il `404`. Infine chiude la sessione
+owner. L'account di test rimane.
 
 ```sh
-bru run Spaces --env Local --sandbox developer --bail
+bru run Spaces --env Local --bail
 ```
 
-Gli script generano segreti crittografici con il modulo Node `crypto`; occorre
-il runtime JavaScript Bruno che consente questo modulo. Non esportare variabili
-runtime o report con credenziali. Il confronto dei codici nello script è soltanto
-per il test automatico: nell'app richiederà il confronto umano fra i partecipanti.
-SSE e concorrenza sono verificati nei test Go con PostgreSQL reale.
+Gli space appartengono soltanto all'account che li crea: la condivisione è
+rinviata (vedere [la proposta](../../docs/proposals/shared-spaces.md)). Non
+esportare variabili runtime o report con credenziali. SSE e concorrenza sono
+verificati nei test Go con PostgreSQL reale.

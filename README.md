@@ -1,7 +1,8 @@
 # Pallino Cloud
 
-Backend Go di Pallino: account con username/email e password, sessioni rinnovabili,
-space condivisi e abbinamento tramite link o QR approvato dal proprietario.
+Backend Go di Pallino: account con username/email e password, sessioni rinnovabili
+e space personali con aggiornamenti in tempo reale fra i dispositivi dell'account.
+La condivisione degli space è rinviata ([proposta](docs/proposals/shared-spaces.md)).
 PostgreSQL, HTTP con `net/http`, SQL esplicito e due sole dipendenze dirette:
 `pgx/v5` e `golang.org/x/crypto/argon2`. Le passkey sono nel
 [backlog](docs/BACKLOG.md). L'app Android non viene modificata in questa fase.
@@ -37,10 +38,9 @@ go run ./cmd/api
 ```
 
 `HTTP_ADDR` è opzionale, default `:8080`. `DATABASE_URL` è obbligatoria.
-`PUBLIC_URL` imposta l'origine pubblica dei link (default `http://localhost:8080`).
-`REGISTRATION_MODE=open|disabled` controlla la registrazione pubblica degli account;
-non disabilita gli abbinamenti. Per Neon impostare `DIRECT_DATABASE_URL` con la
-stringa non pooled: viene usata da migrazioni e listener `LISTEN/NOTIFY`.
+`REGISTRATION_MODE=open|disabled` controlla la registrazione pubblica degli account.
+Per Neon impostare `DIRECT_DATABASE_URL` con la stringa non pooled: viene usata
+da migrazioni e listener `LISTEN/NOTIFY`.
 Senza questa variabile viene usata `DATABASE_URL` anche per queste operazioni.
 
 Per un server con registrazione disabilitata, dopo le migrazioni creare il primo
@@ -162,25 +162,24 @@ Senza `TEST_DATABASE_URL` i test PostgreSQL vengono esplicitamente saltati.
 Coprono registrazione, vincolo email, password con hash, login, profilo,
 scadenza/logout, cambio password e revoca di tutte le sessioni, migrazioni
 idempotenti e controllo checksum. Coprono inoltre username, rotazione e riuso dei
-refresh, membership autonome/account, concorrenza degli abbinamenti, recupero,
-revoche, conflitti di versione e SSE fra due istanze.
+refresh concorrenti e pulizia dei consumati, space privati per account,
+validazione, conflitti di versione, letture senza lock, limiti di richieste,
+SSE fra due istanze e aggiornamento dallo schema con condivisione.
 
 La [GitHub Action dev](.github/workflows/dev.yml) viene eseguita sui push e sulle
 PR verso `dev`: formattazione, moduli, vet, test con race detector e PostgreSQL
 reale, compilazione, build e smoke test dell'intero Compose. Il deploy resta
 nel backlog finché non vengono definiti host e credenziali.
 
-Le [API complete](docs/API.md) descrivono anche username, refresh, space, membri,
-inviti, abbinamento, recupero e SSE. Lo username è univoco (3–40 caratteri,
+Le [API complete](docs/API.md) descrivono anche username, refresh, space e SSE. Lo username è univoco (3–40 caratteri,
 lettere minuscole, numeri e underscore); il login accetta `username` oppure `email`.
 Gli account esistenti ricevono uno username generato, modificabile dal profilo.
 
-Ogni space appartiene a un server. Un account può avere più membership; un ospite
-senza account riceve credenziali valide soltanto per uno space. Il proprietario
-approva il codice mostrato dal destinatario; link monouso di 7 giorni e QR
-rappresentano lo stesso invito. Non servono email, broker o notifiche per abbinare.
-La pagina web del link, l'integrazione Android, i contenuti e i backup delle
-credenziali restano successivi: questa versione fornisce le API.
+Ogni space appartiene a un server e all'account che lo crea, che ne è l'owner:
+`GET/POST /v1/spaces` e `GET/PATCH/DELETE /v1/spaces/{id}`, con versione attesa
+sulle modifiche. Il modello passa già dalle membership per accogliere la futura
+condivisione. L'integrazione Android e i contenuti degli space restano successivi:
+questa versione fornisce le API.
 
 Per struttura e scelte tecniche vedere [architettura](docs/architecture.md).
 
@@ -188,4 +187,5 @@ La [collezione Bruno](bruno/Pallino%20Cloud/README.md) contiene tutte le API ute
 i controlli di salute e un flusso completo con token automatico, cambio password
 e verifica della revoca delle sessioni. Aprire `bruno/Pallino Cloud` in Bruno,
 selezionare l'ambiente **Local** ed eseguire **Local** per gli account oppure
-**Spaces** per abbinamento, recupero e revoca. Le due cartelle sono indipendenti.
+**Spaces** per creazione, modifica ed eliminazione di uno space. Le due cartelle
+sono indipendenti.

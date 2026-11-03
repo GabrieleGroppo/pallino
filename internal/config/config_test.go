@@ -20,21 +20,18 @@ func TestLoad(t *testing.T) {
 	}
 }
 
-func TestCollaborationConfig(t *testing.T) {
+func TestDirectDatabaseAndRegistrationConfig(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://localhost/pallino")
 	t.Setenv("DIRECT_DATABASE_URL", "")
 	t.Setenv("HTTP_ADDR", ":8080")
 	t.Setenv("REGISTRATION_MODE", "open")
-	for _, value := range []string{"ftp://host", "https://user:secret@host", "https://host/path", "https://host?x=y", "https://host#token", "://bad"} {
-		t.Setenv("PUBLIC_URL", value)
-		if _, err := Load(); err == nil {
-			t.Fatalf("accepted public origin %q", value)
-		}
-	}
-	t.Setenv("PUBLIC_URL", "https://spaces.example/")
-	t.Setenv("REGISTRATION_MODE", "disabled")
 	c, err := Load()
-	if err != nil || c.PublicURL != "https://spaces.example" || !c.RegistrationDisabled || c.DirectDatabaseURL != c.DatabaseURL {
+	if err != nil || c.RegistrationDisabled {
+		t.Fatalf("registration not open by default: %+v %v", c, err)
+	}
+	t.Setenv("REGISTRATION_MODE", "disabled")
+	c, err = Load()
+	if err != nil || !c.RegistrationDisabled || c.DirectDatabaseURL != c.DatabaseURL {
 		t.Fatalf("bad configuration: %+v %v", c, err)
 	}
 	t.Setenv("DIRECT_DATABASE_URL", "postgres://direct/pallino")

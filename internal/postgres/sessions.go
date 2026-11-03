@@ -11,7 +11,7 @@ import (
 )
 
 // All authorization-sensitive writes take this transaction lock. It deliberately
-// serializes the small self-hosted installation, including revocation and claim.
+// serializes the small self-hosted installation, including revocation and rotation.
 func (s *Store) locked(ctx context.Context) (*sql.Tx, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -30,7 +30,7 @@ type queryer interface {
 
 func principal(ctx context.Context, q queryer, digest []byte) (cloud.Principal, error) {
 	var p cloud.Principal
-	err := q.QueryRowContext(ctx, `SELECT id::text,coalesce(user_id::text,''),coalesce(membership_id::text,''),expires_at FROM auth_sessions WHERE access_hash=$1 AND expires_at>now() AND refresh_expires_at>now()`, digest).Scan(&p.SessionID, &p.UserID, &p.MembershipID, &p.Expires)
+	err := q.QueryRowContext(ctx, `SELECT id::text,user_id::text,expires_at FROM auth_sessions WHERE access_hash=$1 AND expires_at>now() AND refresh_expires_at>now()`, digest).Scan(&p.SessionID, &p.UserID, &p.Expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = q.QueryRowContext(ctx, `SELECT user_id::text,expires_at FROM user_sessions WHERE token_hash=$1 AND expires_at>now()`, digest).Scan(&p.UserID, &p.Expires)
 	}
@@ -42,12 +42,12 @@ func principal(ctx context.Context, q queryer, digest []byte) (cloud.Principal, 
 func (s *Store) Principal(ctx context.Context, digest []byte) (cloud.Principal, error) {
 	return principal(ctx, s.DB, digest)
 }
-func issue(ctx context.Context, tx *sql.Tx, userID, memberID string) (cloud.Tokens, error) {
+func issue(ctx context.Context, tx *sql.Tx, userID string) (cloud.Tokens, error) {
 	access, ad := auth.NewToken()
 	refresh, rd := auth.NewToken()
 	t := cloud.Tokens{AccessToken: access, RefreshToken: refresh, TokenType: "Bearer", ExpiresAt: time.Now().UTC().Add(15 * time.Minute), RefreshExpiresAt: time.Now().UTC().Add(90 * 24 * time.Hour)}
 	var id string
-	err := tx.QueryRowContext(ctx, `INSERT INTO auth_sessions(user_id,membership_id,access_hash,expires_at,refresh_expires_at) VALUES(nullif($1,'')::uuid,nullif($2,'')::uuid,$3,$4,$5) RETURNING id`, userID, memberID, ad, t.ExpiresAt, t.RefreshExpiresAt).Scan(&id)
+	err := tx.QueryRowContext(ctx, `INSERT INTO auth_sessions(user_id,access_hash,expires_at,refresh_expires_at) VALUES($1,$2,$3,$4) RETURNING id`, userID, ad, t.ExpiresAt, t.RefreshExpiresAt).Scan(&id)
 	if err == nil {
 		_, err = tx.ExecContext(ctx, `INSERT INTO refresh_tokens(digest,session_id) VALUES($1,$2)`, rd, id)
 	}
@@ -66,7 +66,7 @@ func (s *Store) IssueSession(ctx context.Context, userID, expectedHash string) (
 	if hash != expectedHash {
 		return cloud.Tokens{}, auth.ErrInvalidCredentials
 	}
-	t, err := issue(ctx, tx, userID, "")
+	t, err := issue(ctx, tx, userID)
 	if err != nil {
 		return t, err
 	}

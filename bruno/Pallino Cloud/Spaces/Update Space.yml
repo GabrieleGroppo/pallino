@@ -1,0 +1,34 @@
+info:
+  name: Update Space
+  type: http
+  seq: 6
+http:
+  method: PATCH
+  url: '{{base_url}}/v1/spaces/{{space_id}}'
+  headers:
+  - name: Content-Type
+    value: application/json
+  - name: Authorization
+    value: Bearer {{owner_token}}
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Bruno space renamed",
+        "palette": 2,
+        "prompt": "Updated work",
+        "version": {{space_version}}
+      }
+runtime:
+  scripts:
+  - type: tests
+    code: |-
+      test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+      test("Versione incrementata", function () { expect(res.getBody().version).to.equal(Number(bru.getVar("space_version")) + 1); });
+      test("Metadati aggiornati", function () { expect(res.getBody().name).to.equal("Bruno space renamed"); expect(res.getBody().palette).to.equal(2); });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

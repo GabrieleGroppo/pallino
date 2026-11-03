@@ -1,19 +1,19 @@
 info:
-  name: Guest Spaces
+  name: List Spaces
   type: http
-  seq: 12
+  seq: 5
 http:
   method: GET
   url: '{{base_url}}/v1/spaces'
   headers:
   - name: Authorization
-    value: Bearer {{guest_token}}
+    value: Bearer {{owner_token}}
 runtime:
   scripts:
   - type: tests
     code: |-
       test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
-      test("Solo lo space abbinato", function () { expect(res.getBody()).to.have.length(1); expect(res.getBody()[0].id).to.equal(bru.getVar("space_id")); });
+      test("Contiene lo space creato", function () { expect(res.getBody().map(function (s) { return s.id; })).to.include(bru.getVar("space_id")); });
 settings:
   encodeUrl: true
   timeout: 15000

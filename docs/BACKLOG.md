@@ -1,5 +1,11 @@
 # Backlog
 
+- **Space condivisi (rinviati).** Inviti tramite link/QR con confronto del codice
+  e approvazione dell'owner, membri con account o autonomi, recupero, gestione e
+  uscita dei membri. Già implementati e poi rimossi: la proposta completa, le
+  questioni aperte e i passi per reintrodurli sono in
+  [proposals/shared-spaces.md](proposals/shared-spaces.md); il codice è nel commit
+  `a3bc9b7`. Il modello attuale a membership owner è già predisposto.
 - **Passkey / WebAuthn (priorità futura).** Registrazione della passkey dopo
   autenticazione recente, accesso con user verification obbligatoria, challenge
   persistenti a scadenza e monouso, credenziali pubbliche, revoca e gestione di più
@@ -13,28 +19,18 @@
   distribuzione; aggiungere il deploy alla pipeline quando disponibili.
 - **Protezione accessi distribuita.** Prima di esporre più repliche configurare
   limiti all'edge e proxy fidati. Il limite attuale è per processo e IP remoto.
-- **App Android e link.** Integrare username, refresh serializzati per sessione,
-  account/server e membership autonome, link/QR con confronto e approvazione,
-  recupero membership e SSE con snapshot. Implementare la pagina di invito
-  `/invite` o un gestore dei link nel client. Mantenere le credenziali nel Keystore.
+- **App Android.** Integrare username, refresh serializzati per sessione,
+  account per server, space personali e SSE con snapshot. Mantenere le
+  credenziali nel Keystore.
 - **Contenuti degli space.** Definire API e sincronizzazione offline di note,
   task, progetti e meeting; mantenere il comportamento offline esistente.
-- **Backup delle credenziali.** Progettare backup cifrato lato client e recupero
-  compatibile con rotazione/revoca. Per ora recupero tramite owner.
 - **Scala e operatività.** Misurare contesa del lock transazionale comune prima
   di introdurre lock per space/sessione, metriche dedicate o un broker.
-- **Gestione account.** Recupero account e trasferimento della proprietà degli
-  space. L'abbinamento di recupero è limitato alle membership autonome.
-- **Membership autonome senza credenziali.** Indicare in `members` se una
-  membership autonoma ha una sessione attiva, così l'owner sa quando serve un
-  recupero. Valutare la rimozione automatica delle approvazioni mai ritirate.
-  Prevedere il passaggio da membership autonoma ad account.
-- **Modello dati.** Separare la versione dei membri da quella dei metadati, per
-  evitare `409` spuri sulle PATCH concorrenti. Al trasferimento di proprietà
-  riconciliare `spaces.owner_id` con la membership owner. Aggiungere `created_at`
-  alle tabelle di collaborazione. Calcolare le scadenze dei token con l'orologio
-  del database. Definire le regole `ON DELETE` per la futura cancellazione account
-  e un limite configurabile di space per account con registrazione aperta.
+- **Gestione account.** Recupero dell'account. Il trasferimento della proprietà
+  degli space arriverà con la condivisione.
+- **Modello dati.** Calcolare le scadenze dei token con l'orologio del database.
+  Definire le regole `ON DELETE` per la futura cancellazione account e un limite
+  configurabile di space per account con registrazione aperta.
 - **Pulizia del codice.** Quando le vecchie sessioni saranno scadute, rimuovere il
   percorso legacy `user_sessions` insieme a `CreateUser`, `UpdateProfile` e
   `CreateSession`.
