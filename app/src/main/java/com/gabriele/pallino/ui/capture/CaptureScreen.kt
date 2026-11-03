@@ -647,14 +647,18 @@ fun CaptureScreen(
                     }
                 }
 
-                // space switcher + task/note toggle
+                // space switcher + task/note toggle: the modes keep their room, a long space name gives way
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pill(onClick = { go(1) }, background = h.fill, startPad = 18.dp, endPad = 14.dp,
-                        modifier = Modifier.semantics { contentDescription = "Switch space. Current: ${cur.name}" }) {
-                        Text(cur.name, color = h.title, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                        Icon(AppIcons.UpDown, null, tint = h.title, modifier = Modifier.size(16.dp))
+                    Box(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Pill(onClick = { go(1) }, background = h.fill, startPad = 18.dp, endPad = 14.dp,
+                            modifier = Modifier.semantics { contentDescription = "Switch space. Current: ${cur.name}" }) {
+                            Text(
+                                cur.name, color = h.title, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Icon(AppIcons.UpDown, null, tint = h.title, modifier = Modifier.size(16.dp))
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
                     Row(
                         Modifier
                             .clip(RoundedCornerShape(24.dp))
