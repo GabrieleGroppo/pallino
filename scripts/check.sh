@@ -29,6 +29,7 @@ print(f"tests {tot}, failed {fail}; {lint}")
 PY
 if [[ "${1:-}" == "--install" && $code -eq 0 ]]; then
   adb="$HOME/Android/Sdk/platform-tools/adb"
-  "$adb" install -r app/build/outputs/apk/play/debug/app-play-debug.apk >/dev/null && "$adb" shell am start -n com.gabriele.taskapp/com.gabriele.pallino.MainActivity >/dev/null && echo "installed on the emulator"
+  device_serial="${ANDROID_SERIAL:-emulator-5554}"
+  "$adb" -s "$device_serial" install -r app/build/outputs/apk/play/debug/app-play-debug.apk >/dev/null && "$adb" -s "$device_serial" shell am start -n com.gabriele.pallino/com.gabriele.pallino.MainActivity >/dev/null && echo "installed on the emulator"
 fi
 exit $code

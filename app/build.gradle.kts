@@ -28,13 +28,18 @@ val releaseKey: Map<String, String>? = System.getenv("PALLINO_KEYSTORE")?.let { 
     p.stringPropertyNames().associateWith { p.getProperty(it) }
 }
 
+val pallinoApplicationId = "com.gabriele.pallino"
+
 // Public client configuration stays outside the repo. Credentials are server-only.
 val firebasePath = providers.gradleProperty("firebaseConfig").orNull ?: System.getenv("PALLINO_FIREBASE_CONFIG")
 @Suppress("UNCHECKED_CAST")
 val firebaseConfig = firebasePath?.let { JsonSlurper().parse(file(it)) as Map<String, Any> }
 val projectInfo = firebaseConfig?.get("project_info") as? Map<*, *>
 val firebaseClient = (firebaseConfig?.get("client") as? List<*>)?.mapNotNull { it as? Map<*, *> }?.firstOrNull {
-    ((it["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == "com.gabriele.taskapp"
+    ((it["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == pallinoApplicationId
+}
+require(firebaseConfig == null || firebaseClient != null) {
+    "Firebase configuration must contain the Android app $pallinoApplicationId"
 }
 fun firebaseValue(value: Any?) = "\"" + (value?.toString() ?: "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
@@ -43,9 +48,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // the app's identity on Android, from when it was "TaskApp": the code is com.gabriele.pallino, but changing this
-        // would make another app, which doesn't install over this one nor keep its data
-        applicationId = "com.gabriele.taskapp"
+        // The Android identity and Firebase registration share the Pallino package name.
+        applicationId = pallinoApplicationId
         minSdk = 26
         targetSdk = 35
         versionCode = 18

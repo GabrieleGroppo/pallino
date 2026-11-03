@@ -166,9 +166,9 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   "Archived" accanto allo spazio, niente Pin; Indietro torna all'archivio; *Unarchive* → è di nuovo in Notes, fissata.
   Una lista si archivia allo stesso modo. Il menu ⋯ ha gli export e *Delete*. Dopo un riavvio e un backup/ripristino è
   ancora archiviata; la ricerca la trova, *Attach to a note* no.
-- [ ] Aggiornamento dal package `com.gabriele.taskapp` del codice a `com.gabriele.pallino` (stesso applicationId): l'APK si
-  installa sopra il precedente e tiene task, note e preferenze; i promemoria arrivano ancora (si rimettono da soli
-  all'aggiornamento). Le notifiche già mostrate prima dell'aggiornamento possono non rispondere a *Done* / *In 1 h*.
+- [ ] Identità Android `com.gabriele.pallino`: la nuova app si installa accanto alle vecchie build
+  `com.gabriele.taskapp`. Esportare un backup dalla vecchia app e ripristinarlo nella nuova per trasferire task,
+  note e preferenze; verificare i promemoria ripristinati. Conservare la vecchia installazione durante la verifica.
 - [ ] Orario delle scadenze (database v12): su Add `Consegnare la relazione entro venerdì alle 12` → chip "Deadline
   Venerdì · 12:00", anteprima "Deadline Fri …, 12:00 PM" e nessuna data; salvata, sta nella Inbox (in cima se è la
   scadenza più vicina), la pagina della task e la riga in Tasks mostrano l'ora, e nessuna notifica arriva a quell'ora.

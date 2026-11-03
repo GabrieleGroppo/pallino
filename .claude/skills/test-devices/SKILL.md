@@ -41,12 +41,12 @@ The commands below use `$phone`; on an emulator use `$emulator` (its screen is 1
 export JAVA_HOME=~/.local/share/JetBrains/Toolbox/apps/android-studio/jbr
 ./gradlew -q :app:assemblePlayDebug
 $adb -s "$phone" install -r -t app/build/outputs/apk/play/debug/app-play-debug.apk
-$adb -s "$phone" shell am start -n com.gabriele.taskapp/com.gabriele.pallino.MainActivity
+$adb -s "$phone" shell am start -n com.gabriele.pallino/com.gabriele.pallino.MainActivity
 ```
 
 `./gradlew -q :app:assemblePlayRelease` gives `app/build/outputs/apk/play/release/app-play-release.apk`, signed with the release key
 (`~/.android/pallino-release.properties`), like the GitHub releases: it doesn't install over a debug build (see above).
-Check what's installed with `$adb -s "$phone" shell dumpsys package com.gabriele.taskapp | grep -E "versionName|pkgFlags"`
+Check what's installed with `$adb -s "$phone" shell dumpsys package com.gabriele.pallino | grep -E "versionName|pkgFlags"`
 (`DEBUGGABLE` is a debug build).
 
 ## Drive it
@@ -66,8 +66,8 @@ $adb -s "$phone" shell input text "Buy%smilk%s#shop"   # %s is a space
 $adb -s "$phone" shell input keyevent KEYCODE_BACK
 ```
 
-Notification destinations: `am start -n com.gabriele.taskapp/com.gabriele.pallino.MainActivity --ei
-com.gabriele.taskapp.TASK <id>` or `--es com.gabriele.taskapp.OPEN tasks|review`. Crashes:
+Notification destinations: `am start -n com.gabriele.pallino/com.gabriele.pallino.MainActivity --ei
+com.gabriele.pallino.TASK <id>` or `--es com.gabriele.pallino.OPEN tasks|review`. Crashes:
 `$adb -s "$phone" logcat -d -t 300 | grep -E "FATAL|AndroidRuntime"`.
 
 When done, say which build is on which device and what test data you left there or deleted.

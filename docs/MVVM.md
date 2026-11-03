@@ -633,3 +633,15 @@ nelle unioni e sposta i contenuti locali collegati quando cambia lo space del pr
 KeepInSync usa i contratti di sync, push e scheduler. background contiene solo gli entrypoint Android per
 WorkManager e ricezione FCM; i dettagli HTTP/Firebase restano nelle implementazioni data. Le varianti play/foss
 condividono il motore. Fare riferimento a docs/SYNC.md per configurazione e verifiche richieste.
+
+
+## Identità Android Pallino (3 novembre 2026)
+
+ApplicationId e namespace sono com.gabriele.pallino; Gradle usa lo stesso identificativo per selezionare il client
+Firebase e rifiuta una configurazione che riferisce soltanto un'altra app. Le build com.gabriele.taskapp rimangono
+installazioni separate, con i propri dati: trasferimento esplicito tramite backup, senza cancellazione automatica.
+
+Verifica: 453 test Play passati, lint senza errori, APK Play e FOSS con package com.gabriele.pallino. Sul Pixel_10
+la build Play 0.14-beta (18) si avvia alla schermata di benvenuto senza crash. Installata accanto a
+com.gabriele.taskapp, che conserva i dati della prova sync precedente; nessun dato creato nella nuova app.
+Provata anche la selezione Firebase: JSON con vecchio package rifiutato, JSON con nuovo package accettato.

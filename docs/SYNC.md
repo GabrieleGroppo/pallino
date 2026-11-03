@@ -46,7 +46,7 @@ Usare un progetto dev; prod sarà separato. Il progetto potrà essere trasferito
 - `play`: Firebase Messaging, inizializzato solo dopo login e verifica della capacità del server.
 - `foss`: nessuna dipendenza Firebase; sincronizzazione via apertura, SSE e WorkManager.
 - Build Play con `-PfirebaseConfig=/percorso/google-services.json` oppure `PALLINO_FIREBASE_CONFIG`.
-- Il JSON deve contenere l'app Android con applicationId **com.gabriele.taskapp**, non il namespace Kotlin.
+- Il JSON deve contenere l'app Android con applicationId **com.gabriele.pallino**, non il namespace Kotlin.
 - Senza configurazione il build riesce e usa il recupero periodico; non viene creato un progetto fittizio.
 - Il backend annuncia `push_project_id` in `/v1/capabilities`; deve coincidere col progetto del client.
 - Il client registra il token in `/v1/devices/me`; le destinazioni appartengono alla sessione e vengono rimosse al logout.
@@ -76,3 +76,8 @@ ritorno della rete, mentre l'app era in background. Nessun crash. Report complet
 
 La pipeline APK legge opzionalmente PALLINO_FIREBASE_CONFIG_DEV o PALLINO_FIREBASE_CONFIG_PROD dai secret
 GitHub, senza stampare il JSON. Le credenziali del service account non appartengono al build Android.
+
+La registrazione Firebase corrente deve riferire **com.gabriele.pallino**. Se nel progetto esiste già una
+registrazione Android com.gabriele.taskapp, aggiungere una nuova app Android nello stesso progetto e scaricare
+il suo google-services.json; non serve creare un altro progetto Firebase. Il rapporto della prova precedente
+si riferisce all'APK con il vecchio identificativo.

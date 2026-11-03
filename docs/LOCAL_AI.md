@@ -66,6 +66,6 @@ salvataggio, includendo falsi positivi, omissioni, titoli, lingua, date, parent 
 
 Per le prestazioni distinguere avvio a freddo, inizializzazione, generazione e rilascio; annotare
 backend effettivo, versione SDK/build, temperatura, modello e lunghezza input. Campionare la memoria
-con `adb -s <serial> shell dumpsys meminfo com.gabriele.taskapp` durante inizializzazione e inferenza,
+con `adb -s <serial> shell dumpsys meminfo com.gabriele.pallino` durante inizializzazione e inferenza,
 confrontandola con l'app inattiva. Ripetere separatamente per ciascun modello. I tempi dell'emulatore
 non vanno usati come misura del telefono.
