@@ -9,8 +9,8 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
 
 1. **Sync incrementale e progetti: implementazione presente.** Cursore distinto dalla revisione dell'account,
    esiti indipendenti dalle pagine, unione dei progetti omonimi, trasferimenti prima delle eliminazioni space,
-   tombstone conservate, SSE per account e mittente FCM opzionale. Test PostgreSQL con race detector verificati.
-   Resta la prova della consegna FCM reale con la configurazione dev dell'app e le credenziali del server.
+   tombstone conservate, SSE per account e mittente FCM opzionale. Test PostgreSQL con race detector e consegna
+   FCM reale sul progetto dev verificati (`docs/SYNC-VERIFICATION.md`).
 
 2. **Note** (dipendono da space e progetto). Da decidere: una copia in conflitto quando lo stesso corpo è cambiato
    su due dispositivi, invece di perderne uno.
