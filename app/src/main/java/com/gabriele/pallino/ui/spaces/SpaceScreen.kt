@@ -73,6 +73,9 @@ import com.gabriele.pallino.logic.spaceGuide
 
 /** The index that opens [SpaceScreen] on a new space, not created until its Create button. */
 
+/** The longest space name the field takes. Only what is typed: a longer one from a backup or Pallino Cloud stays as it is. */
+private const val SpaceNameMax = 40
+
 /**
  * One space's settings: name, colour, the prompt that tells the AI what matters here, its projects and its people.
  * Everything is saved as it is changed; the name when you finish editing it, and only if no other space has it.
@@ -165,7 +168,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             }
             BasicTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { if (it.length <= SpaceNameMax || it.length < name.length) name = it },
                 singleLine = true,
                 textStyle = TextStyle(color = h.title, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
                 cursorBrush = SolidColor(h.title),
