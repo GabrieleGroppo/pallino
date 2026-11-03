@@ -451,6 +451,8 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
 - Uno space eliminato altrove va nel **cestino** del telefono con il suo contenuto, a meno che qui non sia stato
   modificato dopo; ripristinato, torna anche sull'account.
 - La sincronizzazione avviene all'accesso, quando l'app torna in primo piano e un paio di secondi dopo una modifica.
+  Con l'app aperta, una modifica fatta su un altro dispositivo arriva subito: l'app ascolta gli eventi del server e
+  smette di farlo quando esce dallo schermo.
 - Ordine degli space, persone, note e task restano sul telefono.
 - *Erase all data* e il ripristino di un backup riguardano solo il telefono: non eliminano space sull'account. Al
   sync successivo gli space dell'account tornano e si uniscono per nome a quelli del telefono.

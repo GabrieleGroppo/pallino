@@ -53,6 +53,17 @@ class MainActivity : ComponentActivity() {
         if (pendingOpening == null) pendingOpening = Open.App
     }
 
+    override fun onStart() {
+        super.onStart()
+        // while on screen, a change to the spaces on another phone shows here at once
+        (application as PallinoApp).container.keepSpacesInSync?.listen()
+    }
+
+    override fun onStop() {
+        (application as PallinoApp).container.keepSpacesInSync?.stopListening()
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         pendingOpening?.let { toOpen.value = it; pendingOpening = null }

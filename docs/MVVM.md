@@ -368,10 +368,16 @@ legge ancora la durata dalle note.
   - quando l'app torna in primo piano (`MainActivity.onResume`);
   - circa 2 s dopo una modifica locale (`observeSpacesToSync`).
   - Gli errori sono silenziosi e si riprova al trigger successivo.
+  - Con l'app sullo schermo (`onStart`/`onStop`), `listen()` ascolta `GET /v1/events` (`SpaceEvents`,
+    `UrlConnectionEventStream`, timeout di lettura 30 s contro un heartbeat di 5 s) e sincronizza a ogni
+    `event: changed`.
+  - Quando il server chiude lo stream alla scadenza del token, l'ascolto riparte con un token rinnovato; se la
+    connessione si perde, riprova con un'attesa crescente da 2 s a 1 minuto.
 - Test:
   - `SpaceMergeTest` (regole);
   - `SpaceSyncTest` (Room in memoria con un server finto che si comporta come il backend);
-  - `KeepSpacesInSyncTest` (tempo virtuale);
+  - `KeepSpacesInSyncTest` (tempo virtuale, anche l'ascolto);
+  - `SpaceEventsTest` (righe SSE, 401 con rinnovo, connessione persa);
   - migrazione 4→5.
   - Lato server: `sync_test.go` su PostgreSQL.
 - Prova sul Pixel 10 (emulatore) con il backend locale:
@@ -379,7 +385,8 @@ legge ancora la durata dalle note.
     (solo sul telefono) è stato caricato;
   - Work rinominato e Rotaract eliminato da un altro client: al ritorno in primo piano Work è cambiato e Rotaract è
     finito nel cestino con le sue 9 task;
-  - Rotaract ripristinato è tornato sull'account con lo stesso ID.
+  - Rotaract ripristinato è tornato sull'account con lo stesso ID;
+  - con l'app aperta, Office rinominato da un altro client è arrivato in meno di 4 s senza riaprirla.
 
 ## Fasi successive
 

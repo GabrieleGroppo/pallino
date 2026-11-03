@@ -17,7 +17,9 @@ import com.gabriele.pallino.data.account.remote.CloudSession
 import com.gabriele.pallino.data.remote.CloudHttp
 import com.gabriele.pallino.data.spaces.local.RoomSpaceSyncStore
 import com.gabriele.pallino.data.spaces.remote.CloudSpaceSyncRepository
+import com.gabriele.pallino.data.spaces.remote.SpaceEvents
 import com.gabriele.pallino.data.spaces.remote.SpacesApi
+import com.gabriele.pallino.data.remote.UrlConnectionEventStream
 import com.gabriele.pallino.data.remote.UrlConnectionTransport
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.notify.Notifier
@@ -35,7 +37,7 @@ class PallinoApp : Application() {
         val cloudApi = CloudApi(cloudHttp)
         val session = CloudSession(cloudApi, KeystoreSessionVault(this))
         val account = CloudAccountRepository(cloudApi, session)
-        val spaceSync = CloudSpaceSyncRepository(session, SpacesApi(cloudHttp), RoomSpaceSyncStore(data))
+        val spaceSync = CloudSpaceSyncRepository(session, SpacesApi(cloudHttp), RoomSpaceSyncStore(data), SpaceEvents(session, UrlConnectionEventStream()))
         val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
         val aiKeys = KeystoreAiKeyVault(this)
         // a model answering a long note takes longer than Pallino Cloud

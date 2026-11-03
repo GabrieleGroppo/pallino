@@ -13,4 +13,11 @@ interface SpaceSyncRepository {
 
     /** Brings the spaces here and on the account in step, one sync at a time. */
     suspend fun sync(): SyncSpacesResult
+
+    /**
+     * What the account says while this is collected: [SpaceEvent.Changed] when listening starts and after every change
+     * there. The flow ends when the account stops the listening (its token ended: listen again), after a
+     * [SpaceEvent.Lost], or at once when there is no session.
+     */
+    fun observeEvents(): Flow<SpaceEvent>
 }
