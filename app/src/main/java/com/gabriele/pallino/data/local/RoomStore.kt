@@ -40,13 +40,23 @@ class RoomStore(
     private val scope = CoroutineScope(SupervisorJob() + io)
 
     /** Brings a new database to its first state (the Personal space, the rules' fixes), once, before anything reads it. */
-    fun prepare() = db.runInTransaction { DataEditor(RoomPersistence(db), clock) }
+    fun prepare() = db.runInTransaction { DataEditor(RoomPersistence(db, clock), clock) }
 
     /** Applies [change] in one transaction, off the main thread; returns what it returns. */
-    suspend fun <R> edit(change: DataEditor.() -> R): R = db.withTransaction { DataEditor(RoomPersistence(db), clock).change() }
+    suspend fun <R> edit(change: DataEditor.() -> R): R = db.withTransaction { DataEditor(RoomPersistence(db, clock), clock).change() }
+
+    /**
+     * [change] with the DAO too, in one transaction: the sync with Pallino Cloud applies what the account has with the
+     * app's rules, then writes its own bookkeeping (space_sync, meta) over what the change marked.
+     */
+    suspend fun <R> editWithSync(change: (DataEditor, DataDao) -> R): R =
+        db.withTransaction { change(DataEditor(RoomPersistence(db, clock), clock), db.data()) }
+
+    /** Whether a space change hasn't reached the account yet; emits again after every change to the spaces. */
+    fun observeSpacesToSync(): Flow<Boolean> = db.data().observeSpacesToSync()
 
     /** Everything as stored, read in one transaction; read only: what it would save goes nowhere. */
-    private fun read(): DataEditor = db.runInTransaction<DataEditor> { DataEditor(ReadOnly(RoomPersistence(db)), clock) }
+    private fun read(): DataEditor = db.runInTransaction<DataEditor> { DataEditor(ReadOnly(RoomPersistence(db, clock)), clock) }
 
     /** The reading after every change, shared by every observer. */
     private val changes: Flow<DataEditor> = db.invalidationTracker.createFlow(*TABLES)

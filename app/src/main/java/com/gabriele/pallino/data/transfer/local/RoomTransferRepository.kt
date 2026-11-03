@@ -1,6 +1,7 @@
 package com.gabriele.pallino.data.transfer.local
 
 import com.gabriele.pallino.data.DataEditor
+import com.gabriele.pallino.data.local.DataDao
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.data.Backup
 import com.gabriele.pallino.data.ImportedNote
@@ -14,9 +15,20 @@ class RoomTransferRepository(private val data: RoomStore) : TransferRepository {
     override suspend fun importBackup(contents: Backup.Contents) = data.edit {
         importBackup(contents).let { (tasks, notes) -> ImportResult(tasks, notes) }
     }
-    override suspend fun restoreBackup(contents: Backup.Contents) = data.edit {
-        replaceAll(contents.tasks, contents.notes, contents.settings, contents.spaces, contents.projects, contents.places)
+    override suspend fun restoreBackup(contents: Backup.Contents) = data.editWithSync { editor, dao ->
+        editor.replaceAll(contents.tasks, contents.notes, contents.settings, contents.spaces, contents.projects, contents.places)
+        forgetTheAccount(dao)
     }
     override suspend fun importNotes(notes: List<ImportedNote>, space: SpaceId) = data.edit { importNotes(notes, space) }
-    override suspend fun eraseAll() = data.edit { eraseAll() }
+    override suspend fun eraseAll() = data.editWithSync { editor, dao ->
+        editor.eraseAll()
+        forgetTheAccount(dao)
+    }
+
+    /**
+     * Erasing and restoring are about this phone: the spaces they take away aren't deleted on the Pallino Cloud account
+     * (nor, through it, on other phones). What the phone knew of the account is forgotten instead; the next sync brings
+     * the account's spaces back, joining those here by name, the account's fields winning.
+     */
+    private fun forgetTheAccount(dao: DataDao) = dao.clearSpaceSync()
 }

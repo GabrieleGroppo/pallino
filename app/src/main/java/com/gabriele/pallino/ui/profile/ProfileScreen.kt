@@ -410,14 +410,14 @@ fun ProfileScreen(
             SettingSwitch(
                 "Pallino Cloud",
                 when (cloud) {
-                    CloudAccount.SignedOut -> "Sign in to keep your profile in your account"
-                    is CloudAccount.SignedIn -> "${cloud.profile.email} · profile in step"
+                    CloudAccount.SignedOut -> "Sign in to keep your profile and spaces in your account"
+                    is CloudAccount.SignedIn -> "${cloud.profile.email} · profile and spaces in step"
                     is CloudAccount.Expired -> "${cloud.email} · the session has ended"
                 },
                 cloud != CloudAccount.SignedOut,
                 icon = AppIcons.Cloud,
             ) { on -> if (on) signingIn = true else viewModel.onAction(ProfileAction.CloudTurnedOff) }
-            if (cloud is CloudAccount.Expired) ActionRow(AppIcons.Cloud, "Sign in again", "To keep the profile in step") { signingIn = true }
+            if (cloud is CloudAccount.Expired) ActionRow(AppIcons.Cloud, "Sign in again", "To keep the profile and spaces in step") { signingIn = true }
 
             Spacer(Modifier.height(8.dp))
             Section("Data")

@@ -15,6 +15,9 @@ import com.gabriele.pallino.data.account.remote.CloudAccountRepository
 import com.gabriele.pallino.data.account.remote.CloudApi
 import com.gabriele.pallino.data.account.remote.CloudSession
 import com.gabriele.pallino.data.remote.CloudHttp
+import com.gabriele.pallino.data.spaces.local.RoomSpaceSyncStore
+import com.gabriele.pallino.data.spaces.remote.CloudSpaceSyncRepository
+import com.gabriele.pallino.data.spaces.remote.SpacesApi
 import com.gabriele.pallino.data.remote.UrlConnectionTransport
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.notify.Notifier
@@ -28,15 +31,20 @@ import kotlinx.coroutines.launch
 class PallinoApp : Application() {
     val database: PallinoDatabase by lazy { PallinoDatabase.open(this) }
     val container: AppContainer by lazy {
-        val cloudApi = CloudApi(CloudHttp(UrlConnectionTransport()))
+        val cloudHttp = CloudHttp(UrlConnectionTransport())
+        val cloudApi = CloudApi(cloudHttp)
         val session = CloudSession(cloudApi, KeystoreSessionVault(this))
         val account = CloudAccountRepository(cloudApi, session)
+        val spaceSync = CloudSpaceSyncRepository(session, SpacesApi(cloudHttp), RoomSpaceSyncStore(data))
         val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
         val aiKeys = KeystoreAiKeyVault(this)
         // a model answering a long note takes longer than Pallino Cloud
         val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
         val ai = RoutingAiProvider(onDevice = LiteRtAiProvider(models), cloud = GeminiAiProvider(aiKeys, aiTransport))
-        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport)).also(::watchReminders)
+        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), spaceSync = spaceSync).also { c ->
+            watchReminders(c)
+            c.keepSpacesInSync?.start()
+        }
     }
     private val data: RoomStore by lazy {
         // the first start on Room moves the old database in (or fails, leaving it as it was, rather than start empty)

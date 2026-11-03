@@ -9,13 +9,18 @@ import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TrashCodec
 import com.gabriele.pallino.data.Trashed
 import java.io.Closeable
+import java.time.Clock
 
 /**
  * The data in the Room database, as [com.gabriele.pallino.data.DataEditor] loads and saves it: each save is compared
  * with what was loaded or last written, and only the rows that changed are written. [RoomStore] uses it inside a
  * transaction; the legacy importer to write and read back what it moved.
  */
-class RoomPersistence(private val db: PallinoDatabase) : Persistence, Closeable {
+class RoomPersistence(
+    private val db: PallinoDatabase,
+    /** When a space change happens, for the sync with Pallino Cloud (space_sync). */
+    private val clock: Clock = Clock.systemUTC(),
+) : Persistence, Closeable {
     private val dao = db.data()
 
     private var lastSpaces: Map<String, SpaceRows>? = null
@@ -61,9 +66,34 @@ class RoomPersistence(private val db: PallinoDatabase) : Persistence, Closeable 
             dao.upsertSpaces(changed.map { it.space })
             chunked(changed.map { it.space.id }) { dao.deletePeople(it) }
             dao.insertPeople(changed.flatMap { it.people })
+            markChanged(before, rows)
             markSaved("spaces")
         }
         lastSpaces = rows.associateBy { it.space.id }
+    }
+
+    /**
+     * Notes in space_sync what the account doesn't have yet: a new space, a new name, colour or prompt, a space deleted
+     * (one the account never had is simply forgotten), one back from the trash. Order and people aren't synced.
+     */
+    private fun markChanged(before: Map<String, SpaceRows>, rows: List<SpaceRows>) {
+        val now = clock.instant().toString()
+        val sync = dao.spaceSync().associateBy { it.spaceId }
+        val ids = rows.map { it.space.id }.toSet()
+        val gone = (before.keys - ids).mapNotNull(sync::get)
+        chunked(gone.filter { it.remoteId == null }.map { it.spaceId }) { dao.deleteSpaceSync(it) }
+        val marked = gone.filter { it.remoteId != null && it.deletedAt == null }.map { it.copy(deletedAt = now, pending = true) } +
+            rows.mapNotNull { row ->
+                val old = before[row.space.id]?.space
+                val r = sync[row.space.id]
+                val changed = old == null || old.name != row.space.name || old.palette != row.space.palette || old.prompt != row.space.prompt
+                when {
+                    !changed && r?.deletedAt == null -> null
+                    r == null -> SpaceSyncEntity(row.space.id, null, now, null, pending = true)
+                    else -> r.copy(updatedAt = now, deletedAt = null, pending = true)
+                }
+            }
+        dao.upsertSpaceSync(marked)
     }
 
     override fun loadProjects(): List<Project>? = if (!saved("projects")) null else dao.projects().also { rows ->

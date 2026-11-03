@@ -17,6 +17,8 @@ import com.gabriele.pallino.data.projects.local.RoomProjectRepository
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.settings.local.RoomSettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
+import com.gabriele.pallino.data.spaces.SpaceSyncRepository
+import com.gabriele.pallino.logic.spaces.KeepSpacesInSync
 import com.gabriele.pallino.data.spaces.local.RoomSpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.tasks.local.RoomTaskRepository
@@ -46,6 +48,8 @@ class AppContainer(
     /** The user's own Google AI Studio key, for the steps they delegate to the cloud. */
     val aiKey: AiKeyRepository? = null,
     val clock: Clock = Clock.systemDefaultZone(),
+    /** The spaces kept in step with the Pallino Cloud account; none in tests that don't need it. */
+    spaceSync: SpaceSyncRepository? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -69,4 +73,7 @@ class AppContainer(
 
     /** Keeps the name in Profile and in the Pallino Cloud account the same. */
     val syncProfile = SyncProfile(account, settings)
+
+    /** When the spaces go to the Pallino Cloud account and come back. */
+    val keepSpacesInSync: KeepSpacesInSync? = spaceSync?.let { KeepSpacesInSync(account, it, appScope) }
 }

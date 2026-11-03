@@ -24,26 +24,11 @@ import java.io.IOException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
 
 /** The account and its session against a server that answers as pallino-cloud does (Robolectric, for org.json). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class CloudAccountRepositoryTest {
-    class MemoryVault(var saved: SavedSession? = null) : SessionVault {
-        override fun load() = saved
-        override fun save(session: SavedSession) { saved = session }
-        override fun clear() { saved = null }
-    }
-
-    class MovingClock(var now: Instant) : Clock() {
-        override fun instant(): Instant = now
-        override fun getZone(): ZoneId = ZoneOffset.UTC
-        override fun withZone(zone: ZoneId?): Clock = this
-        fun advance(d: Duration) { now = now.plus(d) }
-    }
-
     /**
      * One account, ada@example.com. Sessions as the backend keeps them: access tokens "a1", "a2"… for 15 minutes,
      * refresh tokens "r1", "r2"… spent when used; a spent one used again ends its session. [down] makes it

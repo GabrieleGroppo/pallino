@@ -20,6 +20,23 @@ data class SpaceEntity(
     val prompt: String,
 )
 
+/**
+ * What this phone knows of one of its spaces on its Pallino Cloud account: the view of a single user's spaces, not
+ * the server's tables (no owners, memberships or versions). [remoteId] is the space's id on the account, null until it
+ * has one; [updatedAt] is when its name, colour or prompt last changed, here or as received; [deletedAt] is when it was
+ * deleted here, kept so that the account hears of it and a space restored from the trash keeps its id there.
+ * [pending]: a change the account hasn't got yet. Order and people stay on the phone.
+ */
+@Entity(tableName = "space_sync", indices = [Index(value = ["remote_id"], unique = true)])
+data class SpaceSyncEntity(
+    @PrimaryKey @ColumnInfo(name = "space_id") val spaceId: String,
+    @ColumnInfo(name = "remote_id") val remoteId: String?,
+    /** ISO-8601 instant. */
+    @ColumnInfo(name = "updated_at") val updatedAt: String,
+    @ColumnInfo(name = "deleted_at") val deletedAt: String?,
+    val pending: Boolean,
+)
+
 /** A person of a space; tasks name them ([TaskEntity.who]). Names are unique in a space. */
 @Entity(tableName = "people", primaryKeys = ["space_id", "position"], indices = [Index("space_id")])
 data class PersonEntity(

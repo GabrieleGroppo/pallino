@@ -315,14 +315,17 @@ maniglie fuori dai pallini, Labs e foglio dei quick toggles, limite a 5 (creati 
 spazio condiviso tra Tasks, Notes e Focus, task creata da Add, completata con Undo ed eliminata dalla sua pagina,
 lista spuntata dalla sua pagina ed eliminata. Nel cestino restano quelle prove e i tre spazi "Limit".
 
-## Consegna per la prossima sessione (2 novembre 2026)
+## Consegna per la prossima sessione (3 novembre 2026)
 
 Stato: fasi 1–9 completate; Pallino Cloud collegato per il profilo; ritocchi a spazi e Profilo; tutto unito in `dev`
 (un commit per funzionalità, dal branch `refactor/mvvm`). Estrazione di task con AI locale e, sul branch
-`feature/cloud-ai`, con Google AI Studio e la chiave dell'utente, scegliendo per passo (sezione sotto). Da fare:
+`feature/cloud-ai`, con Google AI Studio e la chiave dell'utente, scegliendo per passo (sezione sotto). Sul branch
+`feature/cloud-spaces`: sessione che si rinnova e space sincronizzati con Pallino Cloud (sezione "Space
+sincronizzati"); il backend corrispondente è sul branch `feature/space-sync` di pallino-cloud. Da fare:
 
-1. Sincronizzazione dei dati con Pallino Cloud (serve prima l'API sul backend): `updatedAt`/`deletedAt`, outbox,
-   conflitti; poi spazi condivisi. Il rinnovo della sessione è fatto (`CloudSession`, refresh token rotanti).
+1. Sincronizzazione dei contenuti degli space (note, task, progetti) sul modello degli space: API backend con
+   ultima modifica vincente e tracce delle eliminazioni, poi `<dominio>_sync` locale; ordine degli space e persone
+   restano sul telefono. Poi spazi condivisi.
 2. Contratti dei repository come test astratti eseguiti da Room e dai fake.
 3. Chiavi esterne (migrazione alla versione 2) e verifica delle regole di backup Android sul dispositivo.
 4. Altre funzioni AI (Focus, prompt degli spazi) come nuovi `AiStep`; misurare la qualità di Gemini 3.5 Flash-Lite
@@ -333,6 +336,50 @@ Stato: fasi 1–9 completate; Pallino Cloud collegato per il profilo; ritocchi a
 Sul branch `feature/status-duration` (da `feature/cloud-ai`): lo status delle task (To do / In progress / Done) e la
 durata con `~`, base del planning (sezioni in fondo). Prossimo: il planning (fase 3, `docs/BACKLOG.md`); l'AI non
 legge ancora la durata dalle note.
+
+## Space sincronizzati con Pallino Cloud (3 novembre 2026)
+
+- Backend (pallino-cloud, `feature/space-sync`): `POST /v1/spaces/sync` riceve gli space del telefono con l'istante
+  della loro ultima modifica e le eliminazioni, e restituisce lo stato dell'account. Per ogni space vince l'ultima
+  modifica, anche per le eliminazioni (tracce in `space_tombstones`, 90 giorni). Uno space che il server non ha mai
+  visto viene creato con l'ID del client; gli ID di altri account tornano in `rejected`. DTO separati dal dominio
+  sia in Go (`internal/httpapi/dto.go`) sia qui (`data/*/remote/*Dtos.kt`, kotlinx.serialization).
+- Schema locale (Room 5): una vista dell'unico utente, non le tabelle del server. `space_sync` conserva per ogni
+  space l'ID sull'account (`remote_id`, null finché non ne ha uno), `updated_at` dell'ultima modifica di nome, colore
+  o prompt, `deleted_at` per le eliminazioni da comunicare e `pending`. L'account a cui si riferisce sta in `meta`
+  (`cloud_account`); con un altro account la mappatura si azzera e gli space restano. Niente owner, membership o
+  versioni. `AutoMigration(4, 5)` con test.
+- `RoomPersistence.saveSpaces` marca le modifiche nella stessa transazione del diff, qualunque sia il percorso
+  (editor, import, ripristino, cestino, importer legacy). Ordine e persone non contano. Gli space precedenti alla 5
+  non hanno riga: valgono come mai sincronizzati e con età ignota, quindi in un'unione vincono i campi del server.
+- `CloudSpaceSyncRepository` (`data/spaces/remote`), un giro alla volta:
+  - gli space senza ID sull'account prendono quello dello space dell'account con lo stesso nome non ancora
+    collegato (`remoteIdsFor`, come `joinSpace` negli import), altrimenti un UUID nuovo, salvato prima dell'invio;
+  - poi c'è il sync;
+  - infine `RoomSpaceSyncStore.apply` applica la risposta (`mergePlan`) in una transazione: prima le regole
+    dell'app (`DataEditor.takeSpace`, `deleteSpace` verso il cestino), poi le righe `space_sync` con gli istanti del
+    server e `pending = false`. Quello che arriva non torna indietro.
+  - Una modifica fatta mentre la risposta viaggia resta da inviare.
+  - L'ultimo space non viene eliminato: torna sull'account.
+  - *Erase all data* e il ripristino di un backup (`RoomTransferRepository`) svuotano `space_sync` invece di mandare
+    eliminazioni: riguardano il telefono, e gli space dell'account tornano al sync successivo, uniti per nome.
+- `KeepSpacesInSync` (`logic/spaces`) sincronizza:
+  - all'accesso;
+  - quando l'app torna in primo piano (`MainActivity.onResume`);
+  - circa 2 s dopo una modifica locale (`observeSpacesToSync`).
+  - Gli errori sono silenziosi e si riprova al trigger successivo.
+- Test:
+  - `SpaceMergeTest` (regole);
+  - `SpaceSyncTest` (Room in memoria con un server finto che si comporta come il backend);
+  - `KeepSpacesInSyncTest` (tempo virtuale);
+  - migrazione 4→5.
+  - Lato server: `sync_test.go` su PostgreSQL.
+- Prova sul Pixel 10 (emulatore) con il backend locale:
+  - accesso con un account di test che aveva già Personal e Work: Personal si è unito, Work è arrivato, Rotaract
+    (solo sul telefono) è stato caricato;
+  - Work rinominato e Rotaract eliminato da un altro client: al ritorno in primo piano Work è cambiato e Rotaract è
+    finito nel cestino con le sue 9 task;
+  - Rotaract ripristinato è tornato sull'account con lo stesso ID.
 
 ## Fasi successive
 

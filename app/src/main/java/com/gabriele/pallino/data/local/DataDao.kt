@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Whole-table reads and per-row writes for [RoomPersistence], through which [RoomStore] loads the data and saves the
@@ -55,4 +56,18 @@ interface DataDao {
 
     @Query("SELECT value FROM meta WHERE `key` = :key") fun meta(key: String): String?
     @Upsert fun upsertMeta(row: MetaEntity)
+
+    @Query("SELECT * FROM space_sync") fun spaceSync(): List<SpaceSyncEntity>
+    @Upsert fun upsertSpaceSync(rows: List<SpaceSyncEntity>)
+    @Query("DELETE FROM space_sync WHERE space_id IN (:spaceIds)") fun deleteSpaceSync(spaceIds: List<String>)
+    @Query("DELETE FROM space_sync WHERE deleted_at IS NOT NULL") fun deleteSpaceTombstones()
+    @Query("UPDATE space_sync SET remote_id = NULL, pending = 1") fun forgetRemoteSpaces()
+    @Query("DELETE FROM space_sync") fun clearSpaceSync()
+
+    /** Whether a space change hasn't reached the account yet; spaces from before the sync have no row and count too. */
+    @Query(
+        """SELECT EXISTS(SELECT 1 FROM space_sync WHERE pending)
+           OR EXISTS(SELECT 1 FROM spaces WHERE id NOT IN (SELECT space_id FROM space_sync))""",
+    )
+    fun observeSpacesToSync(): Flow<Boolean>
 }

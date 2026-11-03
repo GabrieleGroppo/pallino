@@ -9,7 +9,7 @@ e nel logo dentro l’app.
 
 App nativa nata dal design "Task app – Capture & Tasks", ora in **beta offline**: i dati stanno in un database
 Room (SQLite) sul telefono. La rete serve solo a **Pallino Cloud**, se lo si attiva nelle impostazioni: per ora
-tiene nell'account il profilo (nome e cognome). Cosa manca per la beta è in [docs/BETA.md](docs/BETA.md).
+tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e prompt). Cosa manca per la beta è in [docs/BETA.md](docs/BETA.md).
 
 ### Cosa funziona
 
@@ -443,7 +443,19 @@ dell'account; poi un nome salvato dalla pagina Profilo va sul server, e uno camb
 in primo piano (se cambiano entrambi vince il server). I token sono cifrati con una chiave del Keystore di Android e
 restano fuori dai backup. La sessione si rinnova da sola: l'access token dura 15 minuti, poco prima della fine il
 refresh token li rinnova entrambi (il server li ruota); si rientra solo dopo 90 giorni senza aprire l'app, o se la
-password cambia o si esce da un altro dispositivo. Senza rete la sessione resta. Spegnendo l'interruttore si esce anche dal server;
+password cambia o si esce da un altro dispositivo. Senza rete la sessione resta.
+Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
+- Al primo accesso quelli del telefono vengono caricati, mai eliminati; uno con lo stesso nome di uno dell'account
+  (*Personal* su due telefoni) diventa lo stesso space.
+- Poi, per ogni space, vince l'ultima modifica, fatta qui o su un altro dispositivo.
+- Uno space eliminato altrove va nel **cestino** del telefono con il suo contenuto, a meno che qui non sia stato
+  modificato dopo; ripristinato, torna anche sull'account.
+- La sincronizzazione avviene all'accesso, quando l'app torna in primo piano e un paio di secondi dopo una modifica.
+- Ordine degli space, persone, note e task restano sul telefono.
+- *Erase all data* e il ripristino di un backup riguardano solo il telefono: non eliminano space sull'account. Al
+  sync successivo gli space dell'account tornano e si uniscono per nome a quelli del telefono.
+
+Spegnendo l'interruttore si esce anche dal server;
 il profilo resta sul telefono.
 Sezione **Data**:
 - *Export all notes*: zip di file `.md` o `.pallino`;

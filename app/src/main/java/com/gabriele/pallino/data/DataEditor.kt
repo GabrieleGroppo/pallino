@@ -786,6 +786,20 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         return ok
     }
 
+    /**
+     * Space [id] as the Pallino Cloud account has it: its name, colour and prompt, keeping its people and its place; added
+     * at the end when there is none, not counting [com.gabriele.pallino.data.spaces.MAX_SPACES] (an account can bring
+     * more, as an import can). A name another space here has gets a number.
+     */
+    fun takeSpace(id: SpaceId, name: String, palette: Int, prompt: String) {
+        val index = spaceIndex(id)
+        val free = freeSpaceName(name.trim().ifEmpty { "Space" }, spaces.filter { it.id != id }.map { it.name })
+        val colour = palette.coerceIn(0, PALETTE_COUNT - 1)
+        if (index < 0) spaces.add(Space(free, colour, prompt, id = id))
+        else spaces[index] = spaces[index].copy(name = free, palette = colour, prompt = prompt)
+        saveSpaces()
+    }
+
     /** Moves the space at position [from] to position [to] (the order of the dots on Add and of every space list). */
     fun moveSpace(from: Int, to: Int) {
         if (from !in spaces.indices || to !in spaces.indices || from == to) return

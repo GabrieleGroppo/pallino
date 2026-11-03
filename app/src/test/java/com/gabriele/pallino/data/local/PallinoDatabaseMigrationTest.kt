@@ -5,6 +5,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gabriele.pallino.data.TaskId
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -91,5 +92,23 @@ class PallinoDatabaseMigrationTest {
 
     private companion object {
         const val FILE = "migration-test.db"
+    }
+
+    @Test fun version5KeepsTheSpacesOfVersion4AndKnowsNoneOnTheAccount() {
+        helper.createDatabase(FILE, 4).apply {
+            execSQL("INSERT INTO spaces (id, position, name, palette, prompt) VALUES ('s1', 0, 'Personal', 1, 'home')")
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 5, true).close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+            .allowMainThreadQueries().build()
+        try {
+            assertEquals("home", db.data().spaces().single().prompt)
+            assertEquals(emptyList<SpaceSyncEntity>(), db.data().spaceSync())
+            // a space with no row hasn't reached any account yet
+            assertEquals(true, kotlinx.coroutines.runBlocking { db.data().observeSpacesToSync().first() })
+        } finally {
+            db.close()
+        }
     }
 }

@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
             ReminderAlarms.reschedule(this@MainActivity)
             // a name changed on another phone comes here, one changed here goes there (in the app scope: it may take a while)
             c.appScope.launch { c.syncProfile() }
+            // spaces changed on another phone come here, and what changed here goes there
+            c.keepSpacesInSync?.now()
             // the day's automatic backup, written off the main thread
             val hasOwnData = c.tasks.observeTasks().first().isNotEmpty() || c.notes.observeNotes().first().isNotEmpty()
             AutoBackup.due(this@MainActivity, c.settings.observeSettings().first(), hasOwnData) { c.transfer.exportBackup() }?.let { p ->
