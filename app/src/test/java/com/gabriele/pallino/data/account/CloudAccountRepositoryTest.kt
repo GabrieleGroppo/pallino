@@ -112,7 +112,7 @@ class CloudAccountRepositoryTest {
 
     private val clock = MovingClock(Instant.parse("2026-11-02T12:00:00Z"))
     private val address = "http://10.0.2.2:8080"
-    private val ada = CloudProfile("ada@example.com", "Ada", "Lovelace")
+    private val ada = CloudProfile("ada@example.com", "Ada", "Lovelace", "u1")
 
     private fun repository(server: Server, vault: SessionVault = MemoryVault(), io: CoroutineDispatcher = Dispatchers.Unconfined): CloudAccountRepository {
         val api = CloudApi(CloudHttp(server, io))

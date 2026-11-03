@@ -111,4 +111,19 @@ class PallinoDatabaseMigrationTest {
             db.close()
         }
     }
+    @Test fun version6KeepsProjectsAndAddsSyncBookkeeping() {
+        helper.createDatabase(FILE, 5).apply {
+            execSQL("INSERT INTO projects(id,space_id,position,name) VALUES('p1','s1',0,'Project')")
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 6, true).close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+            .allowMainThreadQueries().build()
+        try {
+            assertEquals("Project", db.data().projects().single().name)
+            assertEquals(emptyList<ProjectSyncEntity>(), db.data().projectSync())
+            assertEquals(true, kotlinx.coroutines.runBlocking { db.data().observeProjectsToSync().first() })
+        } finally { db.close() }
+    }
+
 }

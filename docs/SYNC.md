@@ -1,0 +1,78 @@
+# Sincronizzazione incrementale e push
+
+Piano approvato il 3 novembre 2026, implementazione su `feature/incremental-sync` in pallino e pallino-cloud.
+Ordine: 1 backend/protocollo, 2 persistenza e merge app, 3 coordinamento/SSE/WorkManager, 4 FCM incluso nella consegna.
+Pallino offrirà in futuro hosting a pagamento e manterrà il backend autonomo.
+
+## Contratto
+
+`POST /v1/sync` sincronizza i progetti. Può ricevere anche gli space, mentre `/v1/spaces/sync` resta disponibile.
+La transazione applica creazioni/modifiche space, progetti, eliminazioni progetti, eliminazioni space. Questo
+permette trasferimenti prima della cascata. La risposta include lo snapshot degli space della stessa transazione.
+Il client applica prima i parent vivi, poi i progetti, infine le eliminazioni dei parent a fine paginazione.
+
+- `revision`: head dell'account; `next_since`: cursore della pagina effettivamente ricevuta; `more`: altre pagine.
+- Ogni record e tombstone ha una revisione; ogni invio ha un `outcome` indipendente dalla pagina.
+- Massimo 200 scritture per giro e 500 cambiamenti per pagina. Il client continua per pagine e pendenti.
+- `base_revision` riconosce modifiche causali; altrimenti ultima modifica vincente, con clamp al clock server.
+- Le creazioni omonime convergono tramite nome normalizzato e alias server stabile; le rinomine in collisione
+  restituiscono lo stato corrente e `name_taken`.
+- Tombstone conservate, anche per gli space: nessuna potatura/reset nella prima versione.
+- Nessuna outbox di tutte le mutazioni, CRDT, broker aggiuntivo o framework generico.
+
+## App
+
+Room 6 aggiunge `project_sync`: ID locale/remoto stabile, istanti, revisione di base e pending. Le modifiche sono
+marcate nella stessa transazione dei dati. La risposta applica i dati con DataEditor e aggiorna cursore e bookkeeping
+nella stessa transazione. Una modifica locale fatta durante la richiesta rimane pendente.
+Il primo collegamento termina il pull prima del push e unisce i progetti omonimi preservando i link locali.
+L'identità di sync usa server e ID immutabile dell'account, conservato nel session vault; i vecchi vault vengono
+riallineati al successivo aggiornamento del profilo/login. Cambio account, erase e restore azzerano lo stato di sync.
+
+Il motore è `CloudContentSyncRepository`; `ContentSyncRepository` estende il contratto space per conservare i
+chiamanti esistenti. `KeepInSync` coordina apertura, login, cambiamenti locali, revisione SSE e ritorno della rete.
+`KeepSpacesInSync` resta soltanto un alias di compatibilità. Il motore serializza anche gli accessi dei worker.
+SSE porta la revisione; heartbeat server 25 secondi e timeout client 60 secondi.
+
+WorkManager accoda lavoro quando ci sono pendenti. `SyncWorker` usa lo stesso motore con rete connessa e backoff.
+Senza push compatibili, il controllo periodico è richiesto ogni 15 minuti: Android può rimandarlo. Le push possono
+disattivare il controllo periodico dopo registrazione riuscita. Nessuna garanzia di aggiornamento al secondo.
+
+## Firebase
+
+L'utente ha creato un progetto Firebase; ID e file di configurazione non sono ancora stati forniti a questa chat.
+Usare un progetto dev; prod sarà separato. Il progetto potrà essere trasferito in una futura Organization.
+
+- `play`: Firebase Messaging, inizializzato solo dopo login e verifica della capacità del server.
+- `foss`: nessuna dipendenza Firebase; sincronizzazione via apertura, SSE e WorkManager.
+- Build Play con `-PfirebaseConfig=/percorso/google-services.json` oppure `PALLINO_FIREBASE_CONFIG`.
+- Il JSON deve contenere l'app Android con applicationId **com.gabriele.taskapp**, non il namespace Kotlin.
+- Senza configurazione il build riesce e usa il recupero periodico; non viene creato un progetto fittizio.
+- Il backend annuncia `push_project_id` in `/v1/capabilities`; deve coincidere col progetto del client.
+- Il client registra il token in `/v1/devices/me`; le destinazioni appartengono alla sessione e vengono rimosse al logout.
+- `onMessageReceived` accoda il normale worker. Payload solo `changed` e `revision`, mai contenuti.
+- Le credenziali private del service account stanno soltanto sul backend, configurate con `FCM_CREDENTIALS_FILE`.
+
+Il backend senza Firebase funziona. Push per server autonomi tramite un inoltro centrale ufficiale sono rinviate;
+nessuna credenziale del progetto ufficiale va distribuita ai gestori di altri server.
+
+## Verifica e lavoro successivo
+
+`scripts/check.sh`: test Play, lint Play, build FOSS. Build installabile: `:app:assemblePlayDebug`, APK in
+`app/build/outputs/apk/play/debug/app-play-debug.apk`. Per FOSS usare `:app:assembleFossDebug`.
+Backend: `go vet ./...` e `go test -race -count=1 ./...` con TEST_DATABASE_URL su PostgreSQL reale.
+Provare sul solo AVD Pixel_10; distinguere test del mittente con trasporto finto dalla consegna FCM reale.
+
+La consegna sincronizza space e progetti. Note e task, condivisione, pagamenti, potatura/reset e inoltro push per
+terzi restano successivi. Prima della pubblicazione configurare Firebase prod e i segreti CI. La consegna FCM reale
+resta da verificare quando sono disponibili configurazione client e credenziali server del progetto dev.
+
+## Esito delle verifiche locali
+
+453 test Android passati, lint senza errori (15 avvisi), build Play/FOSS riuscite. Su Pixel_10 verificati
+creazione dall'app, rinomina via API ricevuta dal menu già aperto e invio di un progetto creato offline al
+ritorno della rete, mentre l'app era in background. Nessun crash. Report completo e dati lasciati:
+`pallino-cloud/docs/SYNC-VERIFICATION.md`.
+
+La pipeline APK legge opzionalmente PALLINO_FIREBASE_CONFIG_DEV o PALLINO_FIREBASE_CONFIG_PROD dai secret
+GitHub, senza stampare il JSON. Le credenziali del service account non appartengono al build Android.

@@ -620,3 +620,16 @@ Verifica: 400 test, lint senza errori (parsing e casi esclusi, `TaskParse`, Room
 pagina *Duration*; *Other…* nell'editor salva le ore e i minuti scelti (4 h 30 min: con i tasti inviati da adb il
 `TimeInput` sposta il fuoco a modo suo, con la tastiera vera no). Resta sull'emulatore "Ripassare capitolo 3",
 domani alle 15, 4 h 30 min.
+
+
+## Sync incrementale dei progetti (3 novembre 2026)
+
+Room 6 aggiunge project_sync senza alterare backup o database legacy. RoomPersistence marca progetti creati,
+rinominati, trasferiti ed eliminati; ID remoti sono assegnati prima dell'invio. Il nuovo motore in data/sync usa
+un'unica risposta per space e progetti: applicazione e cursore nella stessa transazione, protezione delle modifiche
+in viaggio, esiti indipendenti dalla pagina, tombstone conservate. DataEditor.takeProject preserva i collegamenti
+nelle unioni e sposta i contenuti locali collegati quando cambia lo space del progetto.
+
+KeepInSync usa i contratti di sync, push e scheduler. background contiene solo gli entrypoint Android per
+WorkManager e ricezione FCM; i dettagli HTTP/Firebase restano nelle implementazioni data. Le varianti play/foss
+condividono il motore. Fare riferimento a docs/SYNC.md per configurazione e verifiche richieste.

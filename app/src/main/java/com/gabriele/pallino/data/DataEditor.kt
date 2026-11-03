@@ -1007,6 +1007,20 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     fun resolveProject(space: SpaceId, token: String): Project =
         addProject(space, projectNameFrom(token))
 
+    /** A remote project; joins local aliases while preserving every task and note link. */
+    fun takeProject(id: ProjectId, space: SpaceId, name: String, join: Set<ProjectId> = emptySet()) {
+        val replaced = join - id
+        tasks.forEachIndexed { i, t -> if (t.projectId == id || t.projectId in replaced) tasks[i] = t.copy(projectId = id, space = space) }
+        notes.forEachIndexed { i, n -> if (n.projectId == id || n.projectId in replaced) notes[i] = n.copy(projectId = id, space = space) }
+        projects.removeAll { it.id in replaced }
+        val index = projects.indexOfFirst { it.id == id }
+        val project = Project(id, space, name)
+        if (index < 0) projects.add(project) else projects[index] = project
+        saveProjects()
+        saveTasks()
+        saveNotes()
+    }
+
     /** Deletes a project (into the trash); its tasks and notes stay in the space, without a project. */
     fun deleteProject(id: ProjectId): Long? {
         val i = projects.indexOfFirst { it.id == id }

@@ -55,6 +55,8 @@ class RoomStore(
     /** Whether a space change hasn't reached the account yet; emits again after every change to the spaces. */
     fun observeSpacesToSync(): Flow<Boolean> = db.data().observeSpacesToSync()
 
+    fun observeProjectsToSync(): Flow<Boolean> = db.data().observeProjectsToSync()
+
     /** Everything as stored, read in one transaction; read only: what it would save goes nowhere. */
     private fun read(): DataEditor = db.runInTransaction<DataEditor> { DataEditor(ReadOnly(RoomPersistence(db, clock)), clock) }
 

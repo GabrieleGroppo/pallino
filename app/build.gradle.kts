@@ -1,4 +1,5 @@
 import java.util.Properties
+import groovy.json.JsonSlurper
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -27,6 +28,16 @@ val releaseKey: Map<String, String>? = System.getenv("PALLINO_KEYSTORE")?.let { 
     p.stringPropertyNames().associateWith { p.getProperty(it) }
 }
 
+// Public client configuration stays outside the repo. Credentials are server-only.
+val firebasePath = providers.gradleProperty("firebaseConfig").orNull ?: System.getenv("PALLINO_FIREBASE_CONFIG")
+@Suppress("UNCHECKED_CAST")
+val firebaseConfig = firebasePath?.let { JsonSlurper().parse(file(it)) as Map<String, Any> }
+val projectInfo = firebaseConfig?.get("project_info") as? Map<*, *>
+val firebaseClient = (firebaseConfig?.get("client") as? List<*>)?.mapNotNull { it as? Map<*, *> }?.firstOrNull {
+    ((it["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == "com.gabriele.taskapp"
+}
+fun firebaseValue(value: Any?) = "\"" + (value?.toString() ?: "").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "com.gabriele.pallino"
     compileSdk = 35
@@ -40,6 +51,18 @@ android {
         versionCode = 18
         // CI adds its build number (-PbuildNumber=…), so each published APK says which one it is
         versionName = "0.14-beta" + (project.findProperty("buildNumber")?.let { " (build $it)" } ?: "")
+    }
+
+    flavorDimensions += "push"
+    productFlavors {
+        create("play") { dimension = "push" }
+        create("foss") { dimension = "push" }
+    }
+    defaultConfig {
+        buildConfigField("String", "FIREBASE_PROJECT_ID", firebaseValue(projectInfo?.get("project_id")))
+        buildConfigField("String", "FIREBASE_SENDER_ID", firebaseValue(projectInfo?.get("project_number")))
+        buildConfigField("String", "FIREBASE_APP_ID", firebaseValue((firebaseClient?.get("client_info") as? Map<*, *>)?.get("mobilesdk_app_id")))
+        buildConfigField("String", "FIREBASE_API_KEY", firebaseValue(((firebaseClient?.get("api_key") as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("current_key")))
     }
 
     signingConfigs {
@@ -94,6 +117,9 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.litertlm)
     implementation(libs.core.ktx)
+    implementation(libs.work.runtime)
+    "playImplementation"(platform(libs.firebase.bom))
+    "playImplementation"(libs.firebase.messaging)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
@@ -132,7 +158,7 @@ plugins.withId("jacoco") {
 // what SonarQube reads besides the code: the debug variant, the unit tests' coverage and Android lint
 configure<org.sonarqube.gradle.SonarExtension> {
     properties {
-        property("sonar.androidVariant", "debug")
+        property("sonar.androidVariant", "playDebug")
         property("sonar.coverage.jacoco.xmlReportPaths", layout.buildDirectory.file("reports/coverage/test/debug/report.xml").get().asFile.path)
         property("sonar.androidLint.reportPaths", layout.buildDirectory.file("reports/lint-results-debug.xml").get().asFile.path)
     }

@@ -71,6 +71,7 @@ class CloudSession(private val api: CloudApi, private val vault: SessionVault, p
     /** A renewed session, unless another call renewed it since [seen] was read. */
     private suspend fun renew(seen: SavedSession): CloudResult<SavedSession> = renewing.withLock {
         val saved = vault.load() ?: return@withLock CloudResult.Failed(CloudError.SessionEnded)
+        if (saved.server != seen.server || saved.profile.id != seen.profile.id || saved.profile.email != seen.profile.email) return@withLock CloudResult.Failed(CloudError.SessionEnded)
         if (saved.token != seen.token && usable(saved)) return@withLock CloudResult.Ok(saved)
         val refresh = saved.refreshToken
         if (refresh == null || saved.refreshExpiresAt?.isAfter(clock.instant()) != true) {

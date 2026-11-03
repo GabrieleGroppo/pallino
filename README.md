@@ -566,8 +566,8 @@ dell'app per Android, resta `com.gabriele.taskapp`, il nome di quando si chiamav
 che non si installa sopra questa e non ne tiene i dati.
 
 ```bash
-./gradlew testDebugUnitTest   # test: parser, database, promemoria (Robolectric)
-./gradlew assembleRelease     # APK: app/build/outputs/apk/release/app-release.apk
+./gradlew testPlayDebugUnitTest   # test: parser, database, promemoria (Robolectric)
+./gradlew assemblePlayRelease     # APK: app/build/outputs/apk/play/release/app-play-release.apk
 ```
 
 **Scaricare l'ultima versione**: a ogni push su `main` il workflow `.github/workflows/build-apk.yml` fa i test,
@@ -596,3 +596,12 @@ Rese con Compose Desktop, quindi il font differisce leggermente da quello di And
 | ![](docs/preview/1_note_writing.png) | ![](docs/preview/2_note_preview.png) | ![](docs/preview/6_notes.png) |
 | **Focus** | **Review today** | **Profilo** |
 | ![](docs/preview/8_focus.png) | ![](docs/preview/9_review.png) | ![](docs/preview/10_profile.png) |
+
+
+### Sync di space e progetti
+
+Pallino Cloud sincronizza anche i progetti con un cursore incrementale. Note e task restano per ora sul telefono.
+La variante `play` include push FCM opzionali: per una build con il progetto Firebase configurato passare
+`-PfirebaseConfig=/percorso/google-services.json` oppure la variabile PALLINO_FIREBASE_CONFIG. La configurazione
+client deve riferire com.gabriele.taskapp. La variante `foss` non include Firebase e usa il controllo periodico.
+Il backend rimane utilizzabile su un proprio server. Dettagli e limiti: docs/SYNC.md.

@@ -106,6 +106,19 @@ class RoomPersistence(
         db.runInTransaction {
             chunked(before.keys - rows.map { it.id }.toSet()) { dao.deleteProjects(it) }
             dao.upsertProjects(rows.filter { before[it.id] != it })
+            val now = clock.instant().toString()
+            val sync = dao.projectSync().associateBy { it.projectId }
+            val ids = rows.map { it.id }.toSet()
+            val gone = (before.keys - ids).mapNotNull(sync::get)
+            chunked(gone.filter { it.remoteId == null }.map { it.projectId }) { dao.deleteProjectSync(it) }
+            val marked = gone.filter { it.remoteId != null && it.deletedAt == null }.map { it.copy(deletedAt = now, pending = true) } +
+                rows.mapNotNull { row ->
+                    val old = before[row.id]
+                    val state = sync[row.id]
+                    if (old != null && old.name == row.name && old.spaceId == row.spaceId && state?.deletedAt == null) null
+                    else state?.copy(updatedAt = now, deletedAt = null, pending = true) ?: ProjectSyncEntity(row.id, null, now, null)
+                }
+            dao.upsertProjectSync(marked)
             markSaved("projects")
         }
         lastProjects = rows.associateBy { it.id }

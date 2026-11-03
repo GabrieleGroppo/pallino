@@ -20,7 +20,7 @@ import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.settings.local.RoomSettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.spaces.SpaceSyncRepository
-import com.gabriele.pallino.logic.spaces.KeepSpacesInSync
+import com.gabriele.pallino.logic.sync.KeepInSync
 import com.gabriele.pallino.data.spaces.local.RoomSpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.tasks.local.RoomTaskRepository
@@ -52,6 +52,9 @@ class AppContainer(
     val clock: Clock = Clock.systemDefaultZone(),
     /** The spaces kept in step with the Pallino Cloud account; none in tests that don't need it. */
     spaceSync: SpaceSyncRepository? = null,
+    scheduler: com.gabriele.pallino.data.sync.SyncScheduler? = null,
+    push: com.gabriele.pallino.data.push.PushRegistrar? = null,
+    network: kotlinx.coroutines.flow.Flow<Unit>? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -83,5 +86,5 @@ class AppContainer(
     val eraseThisPhone = EraseThisPhone(account, transfer)
 
     /** When the spaces go to the Pallino Cloud account and come back. */
-    val keepSpacesInSync: KeepSpacesInSync? = spaceSync?.let { KeepSpacesInSync(account, it, appScope) }
+    val keepInSync: KeepInSync? = spaceSync?.let { KeepInSync(account, it, appScope, scheduler, push, network) }
 }

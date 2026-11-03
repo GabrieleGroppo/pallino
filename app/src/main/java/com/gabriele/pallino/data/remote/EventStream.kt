@@ -28,7 +28,7 @@ fun interface EventStream {
  * [EventStream] on Android's HttpURLConnection. A stream silent for [readTimeoutMs] counts as lost: the server sends a
  * heartbeat every few seconds.
  */
-class UrlConnectionEventStream(private val connectTimeoutMs: Int = 15_000, private val readTimeoutMs: Int = 30_000) : EventStream {
+class UrlConnectionEventStream(private val connectTimeoutMs: Int = 15_000, private val readTimeoutMs: Int = 60_000) : EventStream {
     override fun open(request: HttpRequest): OpenStream {
         val c = URL(request.url).openConnection() as HttpURLConnection
         try {

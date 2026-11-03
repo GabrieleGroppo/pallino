@@ -30,5 +30,11 @@ class RoomTransferRepository(private val data: RoomStore) : TransferRepository {
      * (nor, through it, on other phones). What the phone knew of the account is forgotten instead; the next sync brings
      * the account's spaces back, joining those here by name, the account's fields winning.
      */
-    private fun forgetTheAccount(dao: DataDao) = dao.clearSpaceSync()
+    private fun forgetTheAccount(dao: DataDao) {
+        dao.clearSpaceSync()
+        dao.clearProjectSync()
+        dao.deleteMeta("sync_revision")
+        dao.deleteMeta("sync_initialized")
+        dao.deleteMeta("cloud_account")
+    }
 }

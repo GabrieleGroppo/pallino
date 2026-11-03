@@ -41,3 +41,7 @@ local.properties
 *.keystore
 *keystore.properties
 pallino-release.properties
+
+# Local Firebase configuration and credentials
+google-services.json
+*service-account*.json

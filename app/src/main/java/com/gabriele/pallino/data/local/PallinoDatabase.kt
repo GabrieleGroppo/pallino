@@ -15,15 +15,15 @@ import androidx.room.RoomDatabase
     entities = [
         SpaceEntity::class, PersonEntity::class, ProjectEntity::class, PlaceEntity::class, NoteEntity::class,
         NoteTagEntity::class, TaskEntity::class, TaskTagEntity::class, ReminderEntity::class, TrashEntity::class,
-        SettingEntity::class, MetaEntity::class, SpaceSyncEntity::class,
+        SettingEntity::class, MetaEntity::class, SpaceSyncEntity::class, ProjectSyncEntity::class,
     ],
     // 2: the words of its note a task was extracted from (tasks.source); 3: a task started by hand (tasks.started);
     // 4: how long a task takes (tasks.duration_minutes); 5: the spaces on the Pallino Cloud account (space_sync)
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class PallinoDatabase : RoomDatabase() {

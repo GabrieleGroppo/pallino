@@ -9,14 +9,10 @@ Ordered by coupling (what points to what goes after it), how much it matters and
 profile, a session that renews itself, spaces synced (the latest change wins, deletions as tombstones, live updates),
 deleting the cloud account apart from this phone's. Backend side: `docs/BACKLOG.md` of pallino-cloud.
 
-1. **Incremental sync, with projects first.** The spaces send their whole state each time (5 of them); tasks and
-   notes need deltas:
-   - an account revision on the server and `POST /v1/sync` with a cursor (`since`), one endpoint for every
-     collection, applied in one transaction (projects → notes → tasks);
-   - the same rules as the spaces: latest change wins, tombstones, client ids, `rejected`;
-   - projects first: the smallest entity `(id, space, name)`, and notes and tasks point to them;
-   - here: a per-domain sync view like `space_sync` (`project_sync`…), the cursor in `meta`, DTOs in
-     `data/projects/remote`; projects with the same name in a space join (`sameProjectName`).
+1. **Incremental sync and projects: implementation present.** Room 6, cursor, write outcomes, same-name identity,
+   atomic space/project sync, SSE, WorkManager and play/foss variants. Complete the real FCM delivery check with
+   Firebase dev configuration; see docs/SYNC.md. Keep tombstones until a reset protocol exists.
+
 2. **Notes.** Space and project only; templates come with them.
    - To decide: two edits of the same body on two phones lose one with "latest wins". Proposed: a conflict copy
      when both sides changed since the last sync.

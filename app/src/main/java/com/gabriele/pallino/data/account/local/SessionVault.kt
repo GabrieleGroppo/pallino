@@ -39,7 +39,7 @@ class KeystoreSessionVault(context: Context) : SessionVault {
     override fun load(): SavedSession? {
         val server = prefs.getString(SERVER, null) ?: return null
         val email = prefs.getString(EMAIL, null) ?: return null
-        val profile = CloudProfile(email, prefs.getString(FIRST, "").orEmpty(), prefs.getString(LAST, "").orEmpty())
+        val profile = CloudProfile(email, prefs.getString(FIRST, "").orEmpty(), prefs.getString(LAST, "").orEmpty(), prefs.getString("user_id", "").orEmpty())
         val token = prefs.getString(TOKEN, null)?.let { runCatching { cipher.decrypt(it) }.getOrNull() }
         val expiresAt = prefs.getLong(EXPIRES, 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
         val refresh = prefs.getString(REFRESH, null)?.let { runCatching { cipher.decrypt(it) }.getOrNull() }
@@ -50,6 +50,7 @@ class KeystoreSessionVault(context: Context) : SessionVault {
     // written to disk before it returns: a renewed pair replaces the spent one, which the server won't take again
     override fun save(session: SavedSession) = prefs.edit(commit = true) {
         putString(SERVER, session.server)
+        putString("user_id", session.profile.id)
         putString(EMAIL, session.profile.email)
         putString(FIRST, session.profile.firstName)
         putString(LAST, session.profile.lastName)

@@ -1,7 +1,7 @@
 package com.gabriele.pallino.data.account
 
 /** The user as Pallino Cloud knows them. */
-data class CloudProfile(val email: String, val firstName: String, val lastName: String)
+data class CloudProfile(val email: String, val firstName: String, val lastName: String, val id: String = "")
 
 /** This phone's connection to Pallino Cloud. */
 sealed interface CloudAccount {

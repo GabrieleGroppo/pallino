@@ -56,11 +56,11 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // while on screen, a change to the spaces on another phone shows here at once
-        (application as PallinoApp).container.keepSpacesInSync?.listen()
+        (application as PallinoApp).container.keepInSync?.listen()
     }
 
     override fun onStop() {
-        (application as PallinoApp).container.keepSpacesInSync?.stopListening()
+        (application as PallinoApp).container.keepInSync?.stopListening()
         super.onStop()
     }
 
@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
             // a name changed on another phone comes here, one changed here goes there (in the app scope: it may take a while)
             c.appScope.launch { c.syncProfile() }
             // spaces changed on another phone come here, and what changed here goes there
-            c.keepSpacesInSync?.now()
+            c.keepInSync?.now()
             // the day's automatic backup, written off the main thread
             val hasOwnData = c.tasks.observeTasks().first().isNotEmpty() || c.notes.observeNotes().first().isNotEmpty()
             AutoBackup.due(this@MainActivity, c.settings.observeSettings().first(), hasOwnData) { c.transfer.exportBackup() }?.let { p ->

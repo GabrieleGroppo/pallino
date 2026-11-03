@@ -14,8 +14,13 @@ room = "2.8.5"
 ksp = "2.3.13"
 # already in the app through its dependencies: the DTOs of Pallino Cloud use the same one
 serialization = "1.8.1"
+work = "2.12.0"
+firebaseBom = "35.1.0"
 
 [libraries]
+work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version = "0.19.0" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }

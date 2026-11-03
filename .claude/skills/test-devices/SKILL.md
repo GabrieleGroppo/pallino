@@ -39,12 +39,12 @@ The commands below use `$phone`; on an emulator use `$emulator` (its screen is 1
 
 ```bash
 export JAVA_HOME=~/.local/share/JetBrains/Toolbox/apps/android-studio/jbr
-./gradlew -q :app:assembleDebug
-$adb -s "$phone" install -r -t app/build/outputs/apk/debug/app-debug.apk
+./gradlew -q :app:assemblePlayDebug
+$adb -s "$phone" install -r -t app/build/outputs/apk/play/debug/app-play-debug.apk
 $adb -s "$phone" shell am start -n com.gabriele.taskapp/com.gabriele.pallino.MainActivity
 ```
 
-`./gradlew -q :app:assembleRelease` gives `app/build/outputs/apk/release/app-release.apk`, signed with the release key
+`./gradlew -q :app:assemblePlayRelease` gives `app/build/outputs/apk/play/release/app-play-release.apk`, signed with the release key
 (`~/.android/pallino-release.properties`), like the GitHub releases: it doesn't install over a debug build (see above).
 Check what's installed with `$adb -s "$phone" shell dumpsys package com.gabriele.taskapp | grep -E "versionName|pkgFlags"`
 (`DEBUGGABLE` is a debug build).

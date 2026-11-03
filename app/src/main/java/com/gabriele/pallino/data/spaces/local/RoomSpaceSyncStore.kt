@@ -29,6 +29,9 @@ internal class RoomSpaceSyncStore(private val data: RoomStore, private val clock
      */
     suspend fun forAccount(account: String) = data.editWithSync { _, dao ->
         if (dao.meta(ACCOUNT) != account) {
+            dao.clearProjectSync()
+            dao.deleteMeta("sync_revision")
+            dao.deleteMeta("sync_initialized")
             dao.deleteSpaceTombstones()
             dao.forgetRemoteSpaces()
             dao.upsertMeta(MetaEntity(ACCOUNT, account))
@@ -38,6 +41,9 @@ internal class RoomSpaceSyncStore(private val data: RoomStore, private val clock
     /** Nothing known of any account: every space here is new to the next one, and no deletion is left to tell. */
     suspend fun forget() = data.editWithSync { _, dao ->
         dao.clearSpaceSync()
+        dao.clearProjectSync()
+        dao.deleteMeta("sync_revision")
+        dao.deleteMeta("sync_initialized")
         dao.deleteMeta(ACCOUNT)
     }
 
@@ -56,8 +62,12 @@ internal class RoomSpaceSyncStore(private val data: RoomStore, private val clock
 
     /** What the account answered to [sent], applied to the spaces as they are now (they may have changed since). */
     suspend fun apply(sent: LocalSpaces, remote: RemoteSpaces) = data.editWithSync { editor, dao ->
+        applyTo(editor, dao, sent, remote)
+    }
+
+    fun applyTo(editor: DataEditor, dao: DataDao, sent: LocalSpaces, remote: RemoteSpaces, remove: Boolean = true) {
         val now = localOf(editor, dao)
-        val steps = mergePlan(now, sent, remote) { id -> editor.spaceOf(id) == null && now.deleted.none { it.id == id } }
+        val steps = mergePlan(now, sent, remote) { id -> editor.spaceOf(id) == null && now.deleted.none { it.id == id } }.filter { remove || it !is SpaceSyncStep.Remove }
         // the app's rules first: what they change, the save marks as changed here; then the marks are set right
         val kept = mutableSetOf<SpaceId>()
         steps.forEach { step ->

@@ -38,7 +38,7 @@ internal data class UserDto(
     @SerialName("first_name") val firstName: String,
     @SerialName("last_name") val lastName: String,
 ) {
-    fun toProfile() = CloudProfile(email, firstName, lastName)
+    fun toProfile() = CloudProfile(email, firstName, lastName, id)
 }
 
 /** What refresh returns: a new pair, the old one is spent. */

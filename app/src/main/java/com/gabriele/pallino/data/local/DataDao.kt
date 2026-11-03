@@ -65,6 +65,13 @@ interface DataDao {
     @Query("UPDATE space_sync SET remote_id = NULL, pending = 1") fun forgetRemoteSpaces()
     @Query("DELETE FROM space_sync") fun clearSpaceSync()
 
+    @Query("SELECT * FROM project_sync") fun projectSync(): List<ProjectSyncEntity>
+    @Upsert fun upsertProjectSync(rows: List<ProjectSyncEntity>)
+    @Query("DELETE FROM project_sync WHERE project_id IN (:ids)") fun deleteProjectSync(ids: List<String>)
+    @Query("DELETE FROM project_sync") fun clearProjectSync()
+    @Query("SELECT EXISTS(SELECT 1 FROM project_sync WHERE pending) OR EXISTS(SELECT 1 FROM projects WHERE id NOT IN (SELECT project_id FROM project_sync))")
+    fun observeProjectsToSync(): Flow<Boolean>
+
     /** Whether a space change hasn't reached the account yet; spaces from before the sync have no row and count too. */
     @Query(
         """SELECT EXISTS(SELECT 1 FROM space_sync WHERE pending)

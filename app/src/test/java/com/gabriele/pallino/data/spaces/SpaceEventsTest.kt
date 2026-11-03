@@ -67,4 +67,9 @@ class SpaceEventsTest {
         val stream = Stream(listOf("event: changed"), lose = true)
         assertEquals(listOf(SpaceEvent.Changed, SpaceEvent.Lost(CloudError.Unreachable)), events(stream).events().toList())
     }
+    @Test fun revisionIsReadFromDataAndHeartbeatsDoNotRepeatIt() = runBlocking {
+        val stream = Stream(listOf("event: changed", "data: {\"revision\":42}", "", ": heartbeat", ""))
+        assertEquals(listOf(SpaceEvent.RevisionChanged(42)), events(stream).events().toList())
+    }
+
 }

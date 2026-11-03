@@ -35,12 +35,21 @@ internal class SpaceEvents(
         }
         val events = (opened as CloudResult.Ok).value
         launch(io) {
+            var changed = false
+            var revision: Long? = null
             try {
                 while (true) {
-                    val line = events.readLine() ?: break
-                    if (line.trim() == "event: changed") send(SpaceEvent.Changed)
+                    val line = events.readLine()
+                    if (line == null || line.isEmpty()) {
+                        if (changed) send(revision?.let(SpaceEvent::RevisionChanged) ?: SpaceEvent.Changed)
+                        changed = false
+                        revision = null
+                        if (line == null) break
+                    } else if (line.trim() == "event: changed") changed = true
+                    else if (line.startsWith("data:")) revision = Regex("\"revision\"\\s*:\\s*(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull()
                 }
             } catch (_: IOException) {
+                if (changed) trySend(revision?.let(SpaceEvent::RevisionChanged) ?: SpaceEvent.Changed)
                 trySend(SpaceEvent.Lost(CloudError.Unreachable))
             }
             channel.close()

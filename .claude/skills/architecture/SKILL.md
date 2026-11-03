@@ -35,10 +35,13 @@ Layer first, then domain (`notes`, `tasks`, `spaces`, `settings`, `search`…), 
 | `data/<domain>/remote` | remote sources, DTOs (future) | network client |
 | `data/transfer` | parsers and serializers of files, transfer models, importers | `data/<domain>` models and interfaces |
 | `data/legacy` | reading the old SQLite database and old backups, the one-time importer | the old formats |
+| `background` | WorkManager workers and push receivers | repositories through the app container |
+| `data/sync`, `data/push` | sync and push contracts; implementations in local/remote | domain models and interfaces |
+| `logic/sync` | sync coordinator | domain interfaces, coroutines |
 | `notify` | notifications, alarms, receivers | repositories through the app container |
 | root | `PallinoApp` (the container: one instance of each repository, `Clock`, app scope), `MainActivity` | everything, to wire it |
 
-Never: `ui`, `logic` or `notify` importing `local`, `remote`, `legacy`, `DataEditor`, `androidx.room` or
+Never: `ui`, `logic`, `background` or `notify` importing `local`, `remote`, `legacy`, `DataEditor`, `androidx.room` or
 `android.database`; `data` or `logic` importing Compose (`androidx.compose.*`). `ArchitectureTest` enforces it, with
 no exceptions left. `Appearance` (`ui/theme`) is the UI's theme state, set only by the app's root from the settings.
 

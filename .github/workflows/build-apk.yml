@@ -45,11 +45,21 @@ jobs:
             exit 1
           fi
 
+      - name: Firebase client configuration (optional)
+        env:
+          FIREBASE_JSON: ${{ github.ref == 'refs/heads/main' && secrets.PALLINO_FIREBASE_CONFIG_PROD || secrets.PALLINO_FIREBASE_CONFIG_DEV }}
+        run: |
+          if [ -n "$FIREBASE_JSON" ]; then
+            config="$RUNNER_TEMP/google-services.json"
+            printf '%s' "$FIREBASE_JSON" > "$config"
+            echo "PALLINO_FIREBASE_CONFIG=$config" >> "$GITHUB_ENV"
+          fi
+
       - name: Test and build
         env:
           PALLINO_KEYSTORE_PASSWORD: ${{ secrets.PALLINO_KEYSTORE_PASSWORD }}
           PALLINO_KEY_ALIAS: ${{ secrets.PALLINO_KEY_ALIAS }}
-        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease -PbuildNumber=${{ github.run_number }}
+        run: ./gradlew --no-daemon testPlayDebugUnitTest assemblePlayRelease -PbuildNumber=${{ github.run_number }}
 
       - name: Name the APK
         run: |
@@ -59,7 +69,7 @@ jobs:
           else
             apk="pallino-$version-build${{ github.run_number }}.apk"
           fi
-          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          cp app/build/outputs/apk/play/release/app-play-release.apk "$apk"
           echo "APK=$apk" >> "$GITHUB_ENV"
           echo "VERSION=$version" >> "$GITHUB_ENV"
 

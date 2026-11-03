@@ -22,7 +22,7 @@ class ArchitectureTest {
     @Test
     fun theUiNeverReachesTheDatabaseOrTheStore() {
         val forbidden = Regex("^import (com\\.gabriele\\.pallino\\.data\\.(DataEditor|Spaces|spaceOf|spaceFor|spaceIndex|local\\.|legacy\\.)|com\\.gabriele\\.pallino\\.data\\.\\w+\\.store\\.|androidx\\.room|android\\.database)")
-        val offenders = (sources("ui") + sources("logic") + sources("notify")).filter { it.path() !in legacyScreens }
+        val offenders = (sources("ui") + sources("logic") + sources("notify") + sources("background")).filter { it.path() !in legacyScreens }
             .filter { f -> f.imports().any(forbidden::containsMatchIn) || f.readText().contains("DataEditor") }
         assertTrue("UI files reaching the store or the database: ${offenders.map { it.path() }}", offenders.isEmpty())
     }
@@ -50,7 +50,7 @@ class ArchitectureTest {
 
     @Test
     fun roomStaysInTheDataLayer() {
-        val offenders = (sources("ui") + sources("logic") + sources("notify"))
+        val offenders = (sources("ui") + sources("logic") + sources("notify") + sources("background"))
             .filter { f -> f.imports().any { it.startsWith("import androidx.room") || it.contains(".data.local.") } }
         assertTrue("Room outside the data layer: ${offenders.map { it.path() }}", offenders.isEmpty())
     }
@@ -71,7 +71,7 @@ class ArchitectureTest {
 
     @Test fun theAiEnginesAndTheKeyStayBehindTheContracts() {
         val implementation = Regex("^import com\\.gabriele\\.pallino\\.data\\.(ai\\.(local|remote)|remote|secure)\\.")
-        val offenders = (sources("ui") + sources("logic") + sources("notify")).filter { f -> f.imports().any(implementation::containsMatchIn) }
+        val offenders = (sources("ui") + sources("logic") + sources("notify") + sources("background")).filter { f -> f.imports().any(implementation::containsMatchIn) }
         assertTrue("AI engines, HTTP or the Keystore reached outside the data layer: ${offenders.map { it.path() }}", offenders.isEmpty())
     }
 

@@ -18,7 +18,7 @@ for _ in $(seq 1 60); do
 done
 
 # tests with coverage, lint, analysis
-out=$(SONAR_TOKEN=$TOKEN ./gradlew -q -Pcoverage :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport :app:lintDebug sonar 2>&1) \
+out=$(SONAR_TOKEN=$TOKEN ./gradlew -q -Pcoverage :app:testPlayDebugUnitTest :app:createPlayDebugUnitTestCoverageReport :app:lintPlayDebug sonar 2>&1) \
   || { grep -E "^e: |FAILED|error|Error" <<<"$out" | head -20; exit 1; }
 
 # the server works on the report in the background: wait for it
