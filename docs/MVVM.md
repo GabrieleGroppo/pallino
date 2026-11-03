@@ -388,6 +388,30 @@ legge ancora la durata dalle note.
   - Rotaract ripristinato è tornato sull'account con lo stesso ID;
   - con l'app aperta, Office rinominato da un altro client è arrivato in meno di 4 s senza riaprirla.
 
+## Account cloud e account locale (3 novembre 2026)
+
+- Backend (pallino-cloud, `feature/account-deletion`): `POST /v1/users/me/delete` chiede di nuovo la password ed
+  elimina l'account con tutto ciò che il server conserva.
+  - La migrazione `006` mette `ON DELETE CASCADE` su `spaces.owner_id` e `space_memberships.user_id`; le nuove
+    tabelle di contenuto faranno lo stesso.
+  - Password sbagliata: `401 invalid_credentials`, distinto da `401 unauthorized`.
+  - È un POST perché il body di un DELETE non ha semantica.
+- App: `CloudHttp` passa a `errorFor` anche il codice d'errore, così una password sbagliata non fa partire un rinnovo
+  della sessione.
+  - `AccountRepository.deleteAccount` dimentica la sessione.
+  - `DeleteCloudAccount` (`logic/account`) svuota anche `space_sync` (`SpaceSyncRepository.forgetAccount`): gli
+    space restano sul telefono, nuovi per qualunque account futuro.
+  - In Profilo → Pallino Cloud, da connessi, c'è "Delete Pallino Cloud account": un dialogo con la password, che
+    mostra l'errore al suo interno.
+- Prossime API, in ordine (accoppiamento, criticità, difficoltà):
+  1. sync incrementale generico con cursore, primo cliente i progetti;
+  2. note;
+  3. task;
+  4. persone e ordine degli space;
+  5. luoghi;
+  6. email (verifica e reset password);
+  7. space condivisi.
+
 ## Fasi successive
 
 1. Consolidare i contratti: interfacce con `Flow` e `suspend` senza `current()`, ID opachi per dominio,

@@ -147,6 +147,7 @@ fun ProfileScreen(
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
+    var deletingCloudAccount by remember { mutableStateOf(false) }
     var editingAiKey by remember { mutableStateOf(false) }
     val exporter = rememberExporter(toaster)
     val open = state.openTasks
@@ -418,6 +419,11 @@ fun ProfileScreen(
                 icon = AppIcons.Cloud,
             ) { on -> if (on) signingIn = true else viewModel.onAction(ProfileAction.CloudTurnedOff) }
             if (cloud is CloudAccount.Expired) ActionRow(AppIcons.Cloud, "Sign in again", "To keep the profile and spaces in step") { signingIn = true }
+            if (cloud is CloudAccount.SignedIn) {
+                ActionRow(AppIcons.Trash, "Delete Pallino Cloud account", "The account and what it keeps; this phone keeps everything", danger = true) {
+                    deletingCloudAccount = true
+                }
+            }
 
             Spacer(Modifier.height(8.dp))
             Section("Data")
@@ -481,6 +487,13 @@ fun ProfileScreen(
             firstName = state.settings.firstName, lastName = state.settings.lastName,
             onSignIn = viewModel::signIn, onRegister = viewModel::register,
             onDone = { signingIn = false },
+        )
+    }
+
+    if (deletingCloudAccount) {
+        DeleteCloudAccountDialog(
+            email = (state.cloud as? CloudAccount.SignedIn)?.profile?.email.orEmpty(),
+            onDelete = viewModel::deleteCloudAccount, onDone = { deletingCloudAccount = false },
         )
     }
 

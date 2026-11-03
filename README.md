@@ -459,6 +459,11 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
 
 Spegnendo l'interruttore si esce anche dal server;
 il profilo resta sul telefono.
+
+**Account cloud e account locale** sono distinti.
+- *Delete Pallino Cloud account*, da connessi e con la password, elimina l'account e tutto ciò che il server conserva
+  (gli space). Tutti i dispositivi escono; il telefono conserva tutti i suoi dati, che restano solo locali.
+- I dati del telefono si cancellano invece con *Erase all data* (sezione Data).
 Sezione **Data**:
 - *Export all notes*: zip di file `.md` o `.pallino`;
 - *Export backup*: un `.json` con tutte le task (subtask e link alle note compresi), le note, gli spazi con i loro prompt, i progetti e le preferenze;

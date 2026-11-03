@@ -38,6 +38,8 @@ import com.gabriele.pallino.logic.notesZip
 import com.gabriele.pallino.logic.transfer.ImportPickedFile
 import com.gabriele.pallino.logic.transfer.PickedFile
 import com.gabriele.pallino.logic.transfer.addedMessage
+import com.gabriele.pallino.data.account.CloudError
+import com.gabriele.pallino.logic.account.DeleteCloudAccount
 import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.ui.common.Messages
 import com.gabriele.pallino.ui.common.text
@@ -119,6 +121,7 @@ class ProfileViewModel(
     private val defaultServer: String,
     private val models: LocalModelRepository? = null,
     private val aiKey: AiKeyRepository? = null,
+    private val deleteCloudAccount: DeleteCloudAccount = DeleteCloudAccount(account, null),
 ) : ViewModel() {
     private val modelJobs = mutableMapOf<LocalModel, Job>()
     private val modelStates = models?.states ?: MutableStateFlow(emptyMap<LocalModel, ModelState>())
@@ -236,6 +239,20 @@ class ProfileViewModel(
         }
     }.await()
 
+    /**
+     * Deletes the Pallino Cloud account after its [password]; this phone keeps everything. Returns what went wrong, or
+     * null.
+     */
+    suspend fun deleteCloudAccount(password: String): String? = appScope.async {
+        when (val r = deleteCloudAccount.invoke(password)) {
+            is CloudResult.Ok -> {
+                messages.show("Pallino Cloud account deleted. Everything stays on this phone")
+                null
+            }
+            is CloudResult.Failed -> if (r.error == CloudError.WrongCredentials) "Wrong password" else r.error.text()
+        }
+    }.await()
+
     /** Checks the Google AI Studio key typed with Google and saves it. Returns what went wrong, or null. */
     suspend fun saveAiKey(key: String): String? = appScope.async {
         when (val r = aiKey?.save(key) ?: SaveAiKeyResult.Failed(0)) {
@@ -260,7 +277,7 @@ class ProfileViewModel(
                 ProfileViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
-                    container.syncProfile, defaultServer, container.localModels, container.aiKey,
+                    container.syncProfile, defaultServer, container.localModels, container.aiKey, container.deleteCloudAccount,
                 )
             }
         }

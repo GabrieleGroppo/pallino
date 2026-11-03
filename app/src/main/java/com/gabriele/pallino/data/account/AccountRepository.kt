@@ -15,6 +15,12 @@ interface AccountRepository {
     /** Ends the session, on the server too when it can be reached, and forgets it on the phone. */
     suspend fun signOut()
 
+    /**
+     * Deletes the Pallino Cloud account and everything the server keeps for it, after the [password] again: every
+     * phone is signed out. Nothing on this phone is touched. [CloudError.WrongCredentials] when the password is wrong.
+     */
+    suspend fun deleteAccount(password: String): CloudResult<Unit>
+
     /** The profile as the server has it now. */
     suspend fun fetchProfile(): CloudResult<CloudProfile>
 

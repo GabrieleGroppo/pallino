@@ -224,6 +224,13 @@ class FakeAccountRepository(var onServer: CloudProfile? = null, var password: St
         return signIn(server, email, password)
     }
     override suspend fun signOut() { account.value = CloudAccount.SignedOut }
+    override suspend fun deleteAccount(password: String): CloudResult<Unit> {
+        signedIn()?.let { return it }
+        if (password != this.password) return CloudResult.Failed(CloudError.WrongCredentials)
+        onServer = null
+        account.value = CloudAccount.SignedOut
+        return CloudResult.Ok(Unit)
+    }
     private fun signedIn(): CloudResult.Failed? =
         failure() ?: if (account.value is CloudAccount.SignedIn) null else CloudResult.Failed(CloudError.SessionEnded)
     override suspend fun fetchProfile(): CloudResult<CloudProfile> {

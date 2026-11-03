@@ -33,6 +33,7 @@ class KeepSpacesInSyncTest {
         override fun observePending() = pending
         override suspend fun sync(): SyncSpacesResult { syncs++; pending.value = false; return SyncSpacesResult.Synced }
         override fun observeEvents(): Flow<SpaceEvent> { opened++; return listening() }
+        override suspend fun forgetAccount() = Unit
     }
 
     private val ada = CloudAccount.SignedIn("http://10.0.2.2:8080", CloudProfile("ada@example.com", "Ada", "Lovelace"))

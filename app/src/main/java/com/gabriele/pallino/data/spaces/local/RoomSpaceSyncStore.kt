@@ -35,6 +35,12 @@ internal class RoomSpaceSyncStore(private val data: RoomStore, private val clock
         }
     }
 
+    /** Nothing known of any account: every space here is new to the next one, and no deletion is left to tell. */
+    suspend fun forget() = data.editWithSync { _, dao ->
+        dao.clearSpaceSync()
+        dao.deleteMeta(ACCOUNT)
+    }
+
     suspend fun read(): LocalSpaces = data.editWithSync { editor, dao -> localOf(editor, dao) }
 
     /** Gives the spaces in [ids] their id on the account, before they are sent (so that a retry sends the same). */

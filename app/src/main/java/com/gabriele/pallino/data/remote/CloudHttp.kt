@@ -12,8 +12,9 @@ import java.io.IOException
 
 /**
  * One exchange with Pallino Cloud's API v1 (the pallino-cloud backend): a DTO out as JSON, one back, a bearer token
- * for what is the user's. What the server refuses comes back as a [CloudError]; [errorFor] says what a status means
- * for this call (a 401 at login is a wrong password, elsewhere an ended session).
+ * for what is the user's. What the server refuses comes back as a [CloudError]; [errorFor] says what a status and the
+ * error's code mean for this call (a 401 `invalid_credentials` is a wrong password, a 401 `unauthorized` an ended
+ * session).
  */
 class CloudHttp(private val transport: HttpTransport, private val io: CoroutineDispatcher = Dispatchers.IO) {
     suspend fun <T> call(
@@ -22,7 +23,7 @@ class CloudHttp(private val transport: HttpTransport, private val io: CoroutineD
         path: String,
         token: String? = null,
         body: String? = null,
-        errorFor: (status: Int) -> CloudError? = { null },
+        errorFor: (status: Int, code: String?) -> CloudError? = { _, _ -> null },
         read: (String) -> T,
     ): CloudResult<T> = withContext(io) {
         val headers = buildMap {
@@ -48,19 +49,17 @@ class CloudHttp(private val transport: HttpTransport, private val io: CoroutineD
                 unreadable()
             }
         } else {
-            CloudResult.Failed(errorFor(response.status) ?: errorOf(response))
+            val error = runCatching { CloudJson.decodeFromString<ErrorDto>(response.body).error }.getOrNull()
+            CloudResult.Failed(errorFor(response.status, error?.code) ?: errorOf(response.status, error?.message))
         }
     }
 
     private fun unreadable() = CloudResult.Failed(CloudError.Rejected("The server's answer couldn't be read"))
 
-    private fun errorOf(response: HttpResponse): CloudError = when (response.status) {
+    private fun errorOf(status: Int, message: String?): CloudError = when (status) {
         401 -> CloudError.SessionEnded
         429 -> CloudError.TooManyAttempts
-        else -> CloudError.Rejected(
-            runCatching { CloudJson.decodeFromString<ErrorDto>(response.body).error.message }.getOrNull()
-                ?: "The server answered ${response.status}",
-        )
+        else -> CloudError.Rejected(message ?: "The server answered $status")
     }
 
     /** `{"error":{"code":"…","message":"…"}}`, what every refusal of the API looks like. */

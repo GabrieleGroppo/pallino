@@ -199,4 +199,23 @@ class ProfileViewModelTest {
         assertEquals(listOf("Grace", "Hopper"), r.settings.settings.value.let { listOf(it.firstName, it.lastName) })
         assertEquals("grace@example.com", (model.uiState.value.cloud as CloudAccount.SignedIn).profile.email)
     }
+
+    @Test fun deletingTheCloudAccountKeepsThePhonesData() = runTest {
+        val r = Repositories()
+        val model = model(r)
+        model.signIn("http://10.0.2.2:8080", "ada@example.com", r.account.password)
+        runCurrent()
+        assertEquals("Wrong password", model.deleteCloudAccount("not the password"))
+        assertTrue(model.uiState.value.cloud is CloudAccount.SignedIn)
+        r.account.failNext = CloudError.Unreachable
+        assertEquals("The server can't be reached", model.deleteCloudAccount(r.account.password))
+        assertNull(model.deleteCloudAccount(r.account.password))
+        runCurrent()
+        assertEquals(CloudAccount.SignedOut, model.uiState.value.cloud)
+        assertNull(r.account.onServer)
+        assertEquals("Pallino Cloud account deleted. Everything stays on this phone", messages.current.value?.text)
+        // the profile and the data stay
+        assertEquals("Lovelace", r.settings.settings.value.lastName)
+        assertEquals(2, model.uiState.value.spaces.size)
+    }
 }

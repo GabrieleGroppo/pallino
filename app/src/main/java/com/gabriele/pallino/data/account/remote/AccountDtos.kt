@@ -21,6 +21,10 @@ internal data class RegisterRequestDto(
 @Serializable
 internal data class LoginRequestDto(val email: String, val password: String)
 
+/** POST /v1/users/me/delete: the password, asked again. */
+@Serializable
+internal data class DeleteAccountRequestDto(val password: String)
+
 @Serializable
 internal data class RefreshRequestDto(@SerialName("refresh_token") val refreshToken: String)
 

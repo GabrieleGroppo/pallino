@@ -40,6 +40,7 @@ class CloudAccountRepositoryTest {
         var last = "Lovelace"
         var down = false
         var loseNextAnswer = false
+        var deleted = false
         /** How long a refresh takes, to make two calls meet. */
         var refreshDelayMs = 0L
         val access = mutableMapOf<String, Instant>()
@@ -95,6 +96,9 @@ class CloudAccountRepositoryTest {
                 }
                 access[token]?.isAfter(clock.instant()) != true -> error(401, "unauthorized", "valid bearer token required")
                 path == "/v1/auth/logout" -> { endEverySession(); HttpResponse(204, "") }
+                path == "/v1/users/me/delete" ->
+                    if (body!!.getString("password") != "a passphrase long enough") error(401, "invalid_credentials", "invalid username, email or password")
+                    else { deleted = true; endEverySession(); HttpResponse(204, "") }
                 path == "/v1/users/me" && request.method == "GET" -> HttpResponse(200, user().toString())
                 path == "/v1/users/me" && request.method == "PATCH" -> {
                     if (body!!.getString("last_name").isBlank()) return error(400, "invalid_input", "first_name and last_name must contain 1–100 characters")
@@ -250,6 +254,25 @@ class CloudAccountRepositoryTest {
         assertEquals(CloudResult.Failed(CloudError.SessionEnded), account.fetchProfile())
         assertEquals(CloudAccount.Expired(address, "ada@example.com"), account.observeAccount().first())
         assertEquals(0, server.refreshes())
+    }
+
+    @Test fun deletingTheAccountAsksThePasswordAndSignsOut() = runBlocking {
+        val server = Server(clock)
+        val vault = MemoryVault()
+        val account = repository(server, vault)
+        account.signIn(address, "ada@example.com", "a passphrase long enough")
+        // a wrong password is not an ended session: nothing renewed, still signed in
+        assertEquals(CloudResult.Failed(CloudError.WrongCredentials), account.deleteAccount("not the password"))
+        assertEquals(0, server.refreshes())
+        assertEquals(CloudAccount.SignedIn(address, ada), account.observeAccount().first())
+        server.down = true
+        assertEquals(CloudResult.Failed(CloudError.Unreachable), account.deleteAccount("a passphrase long enough"))
+        assertEquals(CloudAccount.SignedIn(address, ada), account.observeAccount().first())
+        server.down = false
+        assertEquals(CloudResult.Ok(Unit), account.deleteAccount("a passphrase long enough"))
+        assertTrue(server.deleted)
+        assertEquals(CloudAccount.SignedOut, account.observeAccount().first())
+        assertNull(vault.saved)
     }
 
     @Test fun registeringSignsInAndMistakesComeBackAsTheyAre() = runBlocking {

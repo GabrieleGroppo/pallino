@@ -7,6 +7,7 @@ import com.gabriele.pallino.data.ai.AiKeyRepository
 import com.gabriele.pallino.data.ai.AiProvider
 import com.gabriele.pallino.data.account.AccountRepository
 import com.gabriele.pallino.data.local.RoomStore
+import com.gabriele.pallino.logic.account.DeleteCloudAccount
 import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.notes.local.RoomNoteRepository
@@ -73,6 +74,9 @@ class AppContainer(
 
     /** Keeps the name in Profile and in the Pallino Cloud account the same. */
     val syncProfile = SyncProfile(account, settings)
+
+    /** Deleting the Pallino Cloud account: the phone keeps everything and forgets the account's spaces. */
+    val deleteCloudAccount = DeleteCloudAccount(account, spaceSync)
 
     /** When the spaces go to the Pallino Cloud account and come back. */
     val keepSpacesInSync: KeepSpacesInSync? = spaceSync?.let { KeepSpacesInSync(account, it, appScope) }

@@ -74,8 +74,8 @@ Things agreed on but not built yet. Newest requests first.
 ## Backend (Pallino Cloud)
 
 - Accounts: sign-in, sign-up, the profile (name) kept in step, a session that renews itself (rotating refresh
-  tokens) and spaces synced between devices (name, colour, prompt; the latest change wins) are done (Pallino Cloud
-  in the settings). Next: sync of tasks, notes and projects, then the order of the spaces and their people, then
+  tokens), spaces synced between devices (name, colour, prompt; the latest change wins) and deleting the cloud
+  account (the phone keeps its data) are done (Pallino Cloud in the settings). Next: sync of tasks, notes and projects, then the order of the spaces and their people, then
   shared spaces with other people; passkeys, email verification and reset (backend backlog).
 - **Meeting mode** (a simulated demo until 0.14, then removed): on Add, record a meeting; the phone transcribes
   (Whisper), the transcript goes to the remote AI, which pulls out the tasks and writes the minutes (the minutes

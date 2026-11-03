@@ -30,6 +30,8 @@ class CloudSpaceSyncRepository internal constructor(
 
     override fun observePending(): Flow<Boolean> = store.observePending()
 
+    override suspend fun forgetAccount() = lock.withLock { store.forget() }
+
     override fun observeEvents(): Flow<SpaceEvent> =
         if (events != null && session.account.value is CloudAccount.SignedIn) events.events() else emptyFlow()
 

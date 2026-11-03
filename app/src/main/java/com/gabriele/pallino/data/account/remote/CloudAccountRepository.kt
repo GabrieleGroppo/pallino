@@ -36,6 +36,13 @@ class CloudAccountRepository(private val api: CloudApi, private val session: Clo
         session.forget()
     }
 
+    override suspend fun deleteAccount(password: String): CloudResult<Unit> = lock.withLock {
+        val result = session.authorized { server, token -> api.deleteMe(server, token, password) }
+        // the server ended every session with the account: nothing to sign out of
+        if (result is CloudResult.Ok) session.forget()
+        result
+    }
+
     override suspend fun fetchProfile(): CloudResult<CloudProfile> = remembered(session.authorized { server, token -> api.me(server, token) })
 
     override suspend fun updateProfile(firstName: String, lastName: String): CloudResult<CloudProfile> =

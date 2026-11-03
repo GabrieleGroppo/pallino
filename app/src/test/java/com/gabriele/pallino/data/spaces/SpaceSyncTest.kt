@@ -262,6 +262,21 @@ class SpaceSyncTest {
         assertEquals("exams", space("Uni").prompt)
     }
 
+    @Test fun aDeletedAccountIsForgottenAndTheSpacesStay() = runBlocking {
+        twoPhones()
+        sync.sync()
+        spaces.delete(space("Uni").id, null)
+        sync.forgetAccount()
+        assertEquals(listOf("Personal", "Work"), here().map { it.name })
+        assertTrue(pending())
+        // the same email made again is a new account: everything here is new to it
+        val again = SpaceServer(clock)
+        assertEquals(SyncSpacesResult.Synced, syncFor(again).sync())
+        assertEquals(setOf("Personal", "Work"), again.spaces.values.map { it.name }.toSet())
+        assertTrue(again.tombstones.isEmpty())
+        assertFalse(PERSONAL in again.spaces)
+    }
+
     @Test fun erasingThisPhoneLeavesTheAccountAndItsSpacesComeBack() = runBlocking {
         twoPhones()
         sync.sync()

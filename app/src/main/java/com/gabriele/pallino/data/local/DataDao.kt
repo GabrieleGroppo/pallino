@@ -56,6 +56,7 @@ interface DataDao {
 
     @Query("SELECT value FROM meta WHERE `key` = :key") fun meta(key: String): String?
     @Upsert fun upsertMeta(row: MetaEntity)
+    @Query("DELETE FROM meta WHERE `key` = :key") fun deleteMeta(key: String)
 
     @Query("SELECT * FROM space_sync") fun spaceSync(): List<SpaceSyncEntity>
     @Upsert fun upsertSpaceSync(rows: List<SpaceSyncEntity>)

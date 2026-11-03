@@ -14,6 +14,9 @@ interface SpaceSyncRepository {
     /** Brings the spaces here and on the account in step, one sync at a time. */
     suspend fun sync(): SyncSpacesResult
 
+    /** Forgets what this phone knew of the account (it was deleted): the spaces stay, new to any account. */
+    suspend fun forgetAccount()
+
     /**
      * What the account says while this is collected: [SpaceEvent.Changed] when listening starts and after every change
      * there. The flow ends when the account stops the listening (its token ended: listen again), after a
