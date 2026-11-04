@@ -94,4 +94,44 @@ class PeopleTest {
         assertEquals("AM", personInitials("Anna Maria"))
         assertEquals("you", whoLabel(ME))
     }
+
+    /** A second space, with as many people as it can hold. */
+    private fun DataEditor.spaceFullOfPeople(): SpaceId {
+        val space = addSpace("Club", 2)
+        repeat(com.gabriele.pallino.data.spaces.MAX_PEOPLE) { assertTrue(addPerson(space, "Person $it")) }
+        return space
+    }
+
+    @Test
+    fun aSpaceHoldsUpToThirtyPeople() {
+        val s = store()
+        val club = s.spaceFullOfPeople()
+        assertEquals(30, s.peopleIn(club).size)
+        assertFalse(s.addPerson(club, "One more"))
+        assertEquals(30, s.peopleIn(club).size)
+        // another space isn't full, and with one gone there is room again
+        assertTrue(s.addPerson(sid(0), "Elsewhere"))
+        s.removePerson(club, "Person 0")
+        assertTrue(s.addPerson(club, "One more"))
+    }
+
+    @Test
+    fun aTaskForSomeoneNewInAFullSpaceIsForNobodyAndSomeoneKnownStillWorks() {
+        val s = store()
+        val club = s.spaceFullOfPeople()
+        assertEquals("", s.addTask(Task(tid(0), club, "Bring chairs", who = "Stranger")).who)
+        assertEquals("Person 3", s.addTask(Task(tid(0), club, "Bring tables", who = "person 3")).who)
+        assertEquals(30, s.peopleIn(club).size)
+    }
+
+    @Test
+    fun undoingARemovalIsNotLimited() {
+        val s = store()
+        val club = s.spaceFullOfPeople()
+        val removed = s.removePerson(club, "Person 0")!!
+        assertTrue(s.addPerson(club, "Someone else"))
+        s.restorePerson(removed)
+        assertEquals(31, s.peopleIn(club).size)
+        assertFalse(s.addPerson(club, "One more"))
+    }
 }

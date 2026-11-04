@@ -11,15 +11,71 @@ class SpaceMergeTest {
     private val t0 = Instant.parse("2026-11-03T10:00:00Z")
     private val t1 = t0.plusSeconds(60)
     private val t2 = t0.plusSeconds(120)
-    private fun local(id: String, name: String, remote: String? = null, at: Instant = t0) = LocalSpace(SpaceId(id), name, 1, "", remote, at)
+    private fun local(id: String, name: String, remote: String? = null, at: Instant = t0, empty: Boolean = false) = LocalSpace(SpaceId(id), name, 1, "", remote, at, empty)
     private fun remote(id: String, name: String, at: Instant = t0, palette: Int = 1) = RemoteSpace(id, name, palette, "", at)
 
-    @Test fun aSpaceTakesTheIdOfTheAccountsSpaceWithItsNameOnce() {
-        val here = LocalSpaces(null, listOf(local("a", " personal "), local("b", "Personal"), local("c", "Uni"), local("d", "Work", "W")), emptyList())
-        val account = listOf(remote("P", "Personal"), remote("W", "Work"), remote("X", "Uni 2"))
+    @Test fun aNameAloneJoinsNothing() {
+        val here = LocalSpaces(null, listOf(local(U1, "Personal"), local("not-a-uuid", "Uni"), local("d", "Work", "W")), emptyList())
+        val account = listOf(remote("P", "Personal"), remote("W", "Work"), remote("X", "Uni"))
         var n = 0
         val ids = remoteIdsFor(here, account) { "new${++n}" }
-        assertEquals(mapOf(SpaceId("a") to "P", SpaceId("b") to "new1", SpaceId("c") to "new2"), ids)
+        // each goes with its own id when that can be one on the account, so that a backup restored finds it again
+        assertEquals(mapOf(SpaceId(U1) to U1, SpaceId("not-a-uuid") to "new1"), ids)
+    }
+
+    @Test fun theSameIdIsTheSameSpaceWhateverItsName() {
+        val here = LocalSpaces(null, listOf(local(U1, "Renamed here")), emptyList())
+        assertEquals(mapOf(SpaceId(U1) to U1), remoteIdsFor(here, listOf(remote(U1, "Uni"), remote(U2, "Renamed here"))) { "new" })
+    }
+
+    @Test fun anEmptySpaceTakesTheAccountsWithItsNameOnce() {
+        val here = LocalSpaces(null, listOf(local(U1, " personal ", empty = true), local(U2, "Personal", empty = true)), emptyList())
+        assertEquals(mapOf(SpaceId(U1) to "P", SpaceId(U2) to U2), remoteIdsFor(here, listOf(remote("P", "Personal"))) { "new" })
+    }
+
+    @Test fun anEmptySpaceDoesNotTakeTheOneAnotherSpaceHereIs() {
+        val here = LocalSpaces(null, listOf(local(U2, "Uni", empty = true), local(U1, "Uni")), emptyList())
+        assertEquals(mapOf(SpaceId(U1) to U1, SpaceId(U2) to U2), remoteIdsFor(here, listOf(remote(U1, "Uni"))) { "new" })
+    }
+
+    @Test fun anIdAlreadyInUseHereIsNotUsedAgain() {
+        // this space's id is what another space here is known by on the account
+        val here = LocalSpaces(null, listOf(local(U1, "Uni"), local("b", "Work", U1)), emptyList())
+        assertEquals(mapOf(SpaceId(U1) to "new"), remoteIdsFor(here, listOf(remote(U1, "Work"))) { "new" })
+    }
+
+    @Test fun whoTakesANumberDependsOnlyOnTheIds() {
+        val a = remote("a", "Uni")
+        val b = remote("b", " uni ")
+        val c = remote("c", "UNI")
+        val taken = remote("d", "Uni 2")
+        val expected = mapOf("b" to TwinName("uni 3", "a"), "c" to TwinName("UNI 4", "a"))
+        assertEquals(expected, twinNames(listOf(a, b, c, taken)))
+        assertEquals(expected, twinNames(listOf(taken, c, b, a)))
+        assertTrue(twinNames(listOf(a, remote("e", "Work"))).isEmpty())
+    }
+
+    @Test fun aNumberStaysWithinWhatTheAccountAccepts() {
+        val long = "L".repeat(100)
+        val name = twinNames(listOf(remote("a", long), remote("b", long))).getValue("b").name
+        assertTrue(name, name.length <= 100)
+        assertEquals("L".repeat(94), name)
+    }
+
+    @Test fun ofTwoWithOneNameTheHigherIdTakesANumber() {
+        val here = LocalSpaces("acc", listOf(local("a", "Uni", "A"), local("b", "Uni 2", "B")), emptyList())
+        val answer = RemoteSpaces(listOf(remote("B", "Uni"), remote("A", "Uni")), emptyList(), emptySet())
+        assertEquals(
+            listOf(SpaceSyncStep.Take(SpaceId("b"), remote("B", "Uni"), "Uni 2", "A"), SpaceSyncStep.Settle(SpaceId("a"), t0)),
+            mergePlan(here, here, answer) { true },
+        )
+    }
+
+    @Test fun whatArrivesWithANumberItNeedsNoLongerIsSetRight() {
+        // "Uni" was taken here when this came; at the same instant the account's stands
+        val here = LocalSpaces("acc", listOf(local("a", "Uni 2", "A", t1)), emptyList())
+        val answer = RemoteSpaces(listOf(remote("A", "Uni", t1)), emptyList(), emptySet())
+        assertEquals(listOf(SpaceSyncStep.Take(SpaceId("a"), remote("A", "Uni", t1))), mergePlan(here, here.copy(spaces = emptyList()), answer) { true })
     }
 
     @Test fun anIdKnownForADeletionIsNotTakenAgain() {
@@ -66,5 +122,10 @@ class SpaceMergeTest {
         // the account clamped a clock ahead to its own time
         val answer = RemoteSpaces(listOf(remote("A", "Uni", t1)), emptyList(), emptySet())
         assertEquals(listOf(SpaceSyncStep.Settle(SpaceId("a"), t1)), mergePlan(here, here, answer) { true })
+    }
+
+    private companion object {
+        const val U1 = "11111111-1111-4111-8111-111111111111"
+        const val U2 = "22222222-2222-4222-8222-222222222222"
     }
 }

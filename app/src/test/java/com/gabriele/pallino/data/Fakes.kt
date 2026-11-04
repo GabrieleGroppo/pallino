@@ -92,7 +92,7 @@ class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {
     }
     override suspend fun addPerson(space: SpaceId, name: String, role: String): Boolean {
         val s = spaces.value.first { it.id == space }
-        if (name.isBlank() || s.people.any { it.name.equals(name.trim(), true) }) return false
+        if (name.isBlank() || s.people.any { it.name.equals(name.trim(), true) } || s.people.size >= com.gabriele.pallino.data.spaces.MAX_PEOPLE) return false
         change(space) { it.copy(people = it.people + Person(name.trim(), role)) }
         return true
     }
@@ -116,9 +116,12 @@ class FakeProjectRepository(projects: List<Project> = emptyList()) : ProjectRepo
     val projects = MutableStateFlow(projects)
     override fun observeProjects() = projects
     override suspend fun resolve(space: SpaceId, token: String) = add(space, com.gabriele.pallino.logic.projectNameFrom(token))
-    override suspend fun add(space: SpaceId, name: String) =
-        projects.value.firstOrNull { it.space == space && sameProjectName(it.name, name) }
-            ?: Project(ProjectId.new(), space, name.trim()).also { projects.value += it }
+    override suspend fun add(space: SpaceId, name: String): com.gabriele.pallino.data.projects.AddProjectResult {
+        val same = projects.value.firstOrNull { it.space == space && sameProjectName(it.name, name) }
+        if (same != null) return com.gabriele.pallino.data.projects.AddProjectResult.Added(same)
+        if (projects.value.count { it.space == space } >= com.gabriele.pallino.data.projects.MAX_PROJECTS) return com.gabriele.pallino.data.projects.AddProjectResult.Full
+        return com.gabriele.pallino.data.projects.AddProjectResult.Added(Project(ProjectId.new(), space, name.trim()).also { projects.value += it })
+    }
     override suspend fun rename(id: ProjectId, name: String): Boolean {
         projects.value = projects.value.map { if (it.id == id) it.copy(name = name.trim()) else it }
         return true
@@ -242,5 +245,19 @@ class FakeAccountRepository(var onServer: CloudProfile? = null, var password: St
         signedIn()?.let { return it }
         onServer = onServer!!.copy(firstName = firstName.trim(), lastName = lastName.trim())
         return fetchProfile()
+    }
+}
+
+class FakeSpaceConflictRepository(conflicts: List<com.gabriele.pallino.data.spaces.SpaceNameConflict> = emptyList()) :
+    com.gabriele.pallino.data.spaces.SpaceConflictRepository {
+    val conflicts = MutableStateFlow(conflicts)
+    val merged = mutableListOf<com.gabriele.pallino.data.spaces.SpaceNameConflict>()
+    var canMerge = true
+    override fun observeConflicts() = conflicts
+    override suspend fun keepBoth(conflict: com.gabriele.pallino.data.spaces.SpaceNameConflict) { conflicts.value -= conflict }
+    override suspend fun merge(conflict: com.gabriele.pallino.data.spaces.SpaceNameConflict): Boolean {
+        conflicts.value -= conflict
+        if (canMerge) merged += conflict
+        return canMerge
     }
 }

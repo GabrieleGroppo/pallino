@@ -91,8 +91,8 @@ android {
             isMinifyEnabled = false
             // the same key for every release APK, so each one installs over the one before
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
-            // no public Pallino Cloud yet: the address is written when signing in
-            buildConfigField("String", "CLOUD_URL", "\"\"")
+            // the public Pallino Cloud; the sign-in sheet can still point elsewhere (a server of one's own)
+            buildConfigField("String", "CLOUD_URL", "\"https://pallino-cloud.onrender.com\"")
         }
     }
     compileOptions {

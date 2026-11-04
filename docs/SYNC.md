@@ -26,6 +26,8 @@ Room 6 aggiunge `project_sync`: ID locale/remoto stabile, istanti, revisione di 
 marcate nella stessa transazione dei dati. La risposta applica i dati con DataEditor e aggiorna cursore e bookkeeping
 nella stessa transazione. Una modifica locale fatta durante la richiesta rimane pendente.
 Il primo collegamento termina il pull prima del push e unisce i progetti omonimi preservando i link locali.
+Gli space no: uno space è il suo ID. Con lo stesso ID si uniscono da soli; con lo stesso nome e ID diversi restano
+separati, uno prende un numero anche sul server e l'utente sceglie se tenerli entrambi o unirli (`docs/MVVM.md`).
 L'identità di sync usa server e ID immutabile dell'account, conservato nel session vault; i vecchi vault vengono
 riallineati al successivo aggiornamento del profilo/login. Cambio account, erase e restore azzerano lo stato di sync.
 
@@ -59,6 +61,7 @@ nessuna credenziale del progetto ufficiale va distribuita ai gestori di altri se
 
 ## Verifica e lavoro successivo
 
+Prove sul dispositivo: `scripts/device.py` e `scripts/second_device.py` (un altro telefono sull'account, via API).
 `scripts/check.sh`: test Play, lint Play, build FOSS. Build installabile: `:app:assemblePlayDebug`, APK in
 `app/build/outputs/apk/play/debug/app-play-debug.apk`. Per FOSS usare `:app:assembleFossDebug`.
 Backend: `go vet ./...` e `go test -race -count=1 ./...` con TEST_DATABASE_URL su PostgreSQL reale.

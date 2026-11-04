@@ -5,6 +5,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gabriele.pallino.AppContainer
+import com.gabriele.pallino.data.projects.AddProjectResult
+import com.gabriele.pallino.ui.common.Messages
+import com.gabriele.pallino.ui.spaces.PEOPLE_FULL
+import com.gabriele.pallino.ui.spaces.PROJECTS_FULL
 import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Project
@@ -70,6 +74,7 @@ class CaptureViewModel(
     private val projects: ProjectRepository,
     places: PlaceRepository,
     private val settings: SettingsRepository,
+    private val messages: Messages,
 ) : ViewModel() {
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces()) {
         taskList, noteList, spaceList, projectList, placeList -> Lists(taskList, noteList, spaceList, projectList, placeList.map { it.name })
@@ -98,24 +103,36 @@ class CaptureViewModel(
                     val i = s.spaces.indexOfFirst { it.id == s.space?.id }
                     if (s.spaces.isNotEmpty()) settings.setCurrentSpace(s.spaces[(i + action.step + s.spaces.size) % s.spaces.size].id)
                 }
-                is CaptureAction.TaskWritten -> tasks.add(withProject(action.task, action.projectToken))
+                is CaptureAction.TaskWritten -> save(withProject(action.task, action.projectToken))
                 is CaptureAction.NoteWritten -> notes.add(action.note)
                 is CaptureAction.TasksHeard -> s.space?.let { space ->
                     action.texts.forEach { text ->
                         val parse = TaskParse(text, s.placeNames, dayParts = s.preferences.dayParts)
-                        tasks.add(withProject(parse.toTask(space.id), parse.projectToken))
+                        save(withProject(parse.toTask(space.id), parse.projectToken))
                     }
                 }
             }
         }
     }
 
-    private suspend fun withProject(task: Task, token: String?): Task =
-        token?.let { task.copy(projectId = projects.resolve(task.space, it).id) } ?: task
+    /** A task for someone new, in a space with no room for them, is saved for nobody; the user is told. */
+    private suspend fun save(task: Task) {
+        val saved = tasks.add(task)
+        if (task.who.isNotEmpty() && saved.who.isEmpty()) messages.show("$PEOPLE_FULL. Saved for nobody")
+    }
+
+    /** The task goes in its project; with no room for a new one it is saved all the same, and the user is told. */
+    private suspend fun withProject(task: Task, token: String?): Task {
+        if (token == null) return task
+        return when (val result = projects.resolve(task.space, token)) {
+            is AddProjectResult.Added -> task.copy(projectId = result.project.id)
+            AddProjectResult.Full -> task.also { messages.show("$PROJECTS_FULL. Saved without a project") }
+        }
+    }
 
     companion object {
         fun factory(container: AppContainer) = viewModelFactory {
-            initializer { CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings) }
+            initializer { CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings, container.messages) }
         }
     }
 }

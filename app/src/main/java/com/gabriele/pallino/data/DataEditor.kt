@@ -1,6 +1,8 @@
 package com.gabriele.pallino.data
 
 import com.gabriele.pallino.data.ai.AiStep
+import com.gabriele.pallino.data.projects.MAX_PROJECTS
+import com.gabriele.pallino.data.spaces.MAX_PEOPLE
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.ExtractionMode
 import com.gabriele.pallino.data.tasks.TaskStatus
@@ -910,12 +912,12 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     /**
      * Who [who] is in [space]: you for your first name, the person with that name (as it is written there), or a new
-     * person of the space, the way an &word makes a project.
+     * person of the space, the way an &word makes a project. Nobody ("") when the space has no room for a new one.
      */
     fun resolvePerson(space: SpaceId, who: String): String {
         val found = personFor(space, who)
-        if (found.isNotEmpty() && found != ME && peopleIn(space).none { it == found }) addPerson(space, found)
-        return found
+        val isNew = found.isNotEmpty() && found != ME && peopleIn(space).none { it == found }
+        return if (isNew && !addPerson(space, found)) "" else found
     }
 
     /** Who [who] is in [space], without adding anyone: you, the person as written there, or the name as typed. */
@@ -944,12 +946,12 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     private fun tidyName(s: String) = s.trim().replace(Regex("\\s+"), " ")
 
-    /** Adds [name] to the space's people, with their [role] there; false when the name is empty or already there. */
+    /** Adds [name] to the space's people, with their [role] there; false when it is empty, already there, or the space is full. */
     fun addPerson(space: SpaceId, name: String, role: String = ""): Boolean {
         val n = tidyName(name)
         val i = spaceIndex(space).takeIf { it >= 0 } ?: return false
         val s = spaces[i]
-        if (n.isEmpty() || n.equals(ME, true) || s.people.any { personKey(it.name) == personKey(n) }) return false
+        if (n.isEmpty() || n.equals(ME, true) || s.people.any { personKey(it.name) == personKey(n) } || s.people.size >= MAX_PEOPLE) return false
         spaces[i] = s.copy(people = s.people + Person(n, tidyName(role)))
         saveSpaces()
         return true
@@ -1003,9 +1005,16 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         saveTasks()
     }
 
-    /** The project of [space] that "&[token]" names, made if there is none. */
-    fun resolveProject(space: SpaceId, token: String): Project =
-        addProject(space, projectNameFrom(token))
+    /**
+     * What the user asks for: the project of [space] with that name, made if there is none and the space has fewer than
+     * [MAX_PROJECTS]; null when it is full. [addProject] has no limit: an import brings what it has.
+     */
+    fun makeProject(space: SpaceId, name: String): Project? =
+        projectsIn(space).firstOrNull { sameProjectName(it.name, name) }
+            ?: if (projectsIn(space).size >= MAX_PROJECTS) null else addProject(space, name)
+
+    /** The project of [space] that "&[token]" names: see [makeProject]. */
+    fun resolveProject(space: SpaceId, token: String): Project? = makeProject(space, projectNameFrom(token))
 
     /** A remote project; joins local aliases while preserving every task and note link. */
     fun takeProject(id: ProjectId, space: SpaceId, name: String, join: Set<ProjectId> = emptySet()) {
@@ -1122,9 +1131,12 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         if (i < 0) return
         val n = notes[i]
         val tags = capTags(n.tags + noteTags(n.title + " " + n.body))
-        val projectId = noteProjectToken(n.title + "\n" + n.body)?.let { resolveProject(n.space, it).id } ?: n.projectId
-        val title = stripProjects(stripTags(n.title)).ifBlank { n.title.trim() }
-        notes[i] = fit(n.copy(title = title, body = stripProjects(stripTags(n.body)), tags = tags, projectId = projectId))
+        val token = noteProjectToken(n.title + "\n" + n.body)
+        val project = token?.let { resolveProject(n.space, it) }
+        // a space with no room for it: "&name" stays in the text, so what was written isn't lost and can be tried again
+        val strip: (String) -> String = if (token != null && project == null) { it -> it } else ::stripProjects
+        val title = strip(stripTags(n.title)).ifBlank { n.title.trim() }
+        notes[i] = fit(n.copy(title = title, body = strip(stripTags(n.body)), tags = tags, projectId = project?.id ?: n.projectId))
         saveNotes()
     }
 

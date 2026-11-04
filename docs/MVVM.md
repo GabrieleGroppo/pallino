@@ -286,7 +286,7 @@ cestino, eliminata di nuovo con Undo dal toast. Nel cestino resta la task di pro
   per capire chi ha cambiato; al login vince l'account, poi un salvataggio dalla pagina Profilo va sul server e al
   ritorno nell'app arriva quello cambiato altrove (se cambiano entrambi vince il server).
 - UI: interruttore "Pallino Cloud" (nuvola) nelle impostazioni, foglio di accesso o registrazione con l'indirizzo del
-  server (`BuildConfig.CLOUD_URL`: `http://10.0.2.2:8080` in debug, vuoto in release); pagina Profilo
+  server (`BuildConfig.CLOUD_URL`: `http://10.0.2.2:8080` in debug, il server pubblico in release); pagina Profilo
   (`ui/account`) con nome e cognome salvati da un pulsante. HTTP in chiaro solo verso il computer in debug
   (`src/debug/res/xml/network_security_config.xml`); permesso `INTERNET`.
 - Tolte la modalità riunione e il cloud simulato (descritti nel backlog). Labs: provetta sugli interruttori e la
@@ -309,6 +309,11 @@ sviluppo due account di prova (`emu-…@example.com`, `ada-…@example.com`); su
 - Al massimo 5 spazi (`MAX_SPACES` in `data/spaces`): `SpaceRepository.add` restituisce `AddSpaceResult` (`Added` o
   `Full`, contati nella stessa transazione); New space sbiadito con il messaggio. Import, ripristini e cestino non
   sono limitati, così nessun dato si perde e i backup vecchi restano importabili.
+- Al massimo 10 progetti per spazio (`MAX_PROJECTS` in `data/projects`), con lo stesso schema: `ProjectRepository.add` e
+  `resolve` restituiscono `AddProjectResult`. Vale per ciò che crea l'utente (`DataEditor.makeProject`); `addProject`,
+  sync e cestino non sono limitati. Il server non lo impone, come per gli spazi.
+- Al massimo 30 persone per spazio (`MAX_PEOPLE` in `data/spaces`): `DataEditor.addPerson` restituisce false, e un
+  `@nome` nuovo in uno spazio pieno lascia la task senza assegnatario. Import, *Undo* e `peopleOfTasks` non sono limitati.
 
 Verifica: 293 test, lint senza errori. Pixel 10 (`emulator-5554`), build debug sopra i dati: lista su Add con le
 maniglie fuori dai pallini, Labs e foglio dei quick toggles, limite a 5 (creati 3 spazi di prova, poi eliminati),
@@ -353,8 +358,15 @@ legge ancora la durata dalle note.
   (editor, import, ripristino, cestino, importer legacy). Ordine e persone non contano. Gli space precedenti alla 5
   non hanno riga: valgono come mai sincronizzati e con età ignota, quindi in un'unione vincono i campi del server.
 - `CloudSpaceSyncRepository` (`data/spaces/remote`), un giro alla volta:
-  - gli space senza ID sull'account prendono quello dello space dell'account con lo stesso nome non ancora
-    collegato (`remoteIdsFor`, come `joinSpace` negli import), altrimenti un UUID nuovo, salvato prima dell'invio;
+  - gli space senza ID sull'account (`remoteIdsFor`, salvato prima dell'invio): se l'account ha lo stesso ID è lo
+    stesso space; altrimenti vanno con il proprio ID, così un backup ripristinato lo ritrova; un UUID nuovo solo se il
+    proprio non è utilizzabile o l'account lo rifiuta. Il nome da solo non unisce, tranne per uno space vuoto, che
+    prende quello dell'account con il suo nome e cede colore e prompt: non c'è niente da mescolare, e ogni telefono
+    nuovo aggiungerebbe un *Personal 2*;
+  - due space dell'account con lo stesso nome e ID diversi (`twinNames`): tiene il nome quello con l'ID più basso,
+    gli altri prendono un numero e lo inviano. La scelta dipende solo dalla risposta del server, così due telefoni
+    decidono uguale e non si rinominano a vicenda. `SpaceNameConflict`, in `meta`, resta da decidere finché l'utente
+    non sceglie (`SpaceConflictDialog`): tenerli entrambi, o unirli con `deleteSpace(moveTo)`;
   - poi c'è il sync;
   - infine `RoomSpaceSyncStore.apply` applica la risposta (`mergePlan`) in una transazione: prima le regole
     dell'app (`DataEditor.takeSpace`, `deleteSpace` verso il cestino), poi le righe `space_sync` con gli istanti del
@@ -362,7 +374,7 @@ legge ancora la durata dalle note.
   - Una modifica fatta mentre la risposta viaggia resta da inviare.
   - L'ultimo space non viene eliminato: torna sull'account.
   - *Erase all data* e il ripristino di un backup (`RoomTransferRepository`) svuotano `space_sync` invece di mandare
-    eliminazioni: riguardano il telefono, e gli space dell'account tornano al sync successivo, uniti per nome.
+    eliminazioni: riguardano il telefono, e gli space dell'account tornano al sync successivo, uniti per ID.
 - `KeepSpacesInSync` (`logic/spaces`) sincronizza:
   - all'accesso;
   - quando l'app torna in primo piano (`MainActivity.onResume`);

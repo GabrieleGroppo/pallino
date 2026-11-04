@@ -8,7 +8,10 @@ import java.time.Instant
  * (data/spaces/local), the account's (data/spaces/remote) and the rules that bring them in step (SpaceMerge).
  */
 
-/** A space here: its synced fields, its id on the account ([remoteId], null until it has one), when they last changed. */
+/**
+ * A space here: its synced fields, its id on the account ([remoteId], null until it has one), when they last changed.
+ * [empty]: nothing in it (tasks, notes, projects, people, a prompt), so nothing would mix were it to become another.
+ */
 internal data class LocalSpace(
     val id: SpaceId,
     val name: String,
@@ -16,6 +19,7 @@ internal data class LocalSpace(
     val prompt: String,
     val remoteId: String?,
     val updatedAt: Instant,
+    val empty: Boolean = false,
 )
 
 /** A space deleted here that the account had; [pending] until the account has heard of it. */

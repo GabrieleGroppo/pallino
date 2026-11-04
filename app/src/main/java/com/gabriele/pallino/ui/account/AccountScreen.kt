@@ -73,9 +73,10 @@ fun AccountScreen(state: AccountUiState, viewModel: AccountViewModel, onBack: ()
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Ink.Surface)
+                // outside the scroll: what can be seen ends at the keyboard, and the field being typed in comes into it
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .imePadding()
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

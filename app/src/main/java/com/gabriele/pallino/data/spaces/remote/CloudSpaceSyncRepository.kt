@@ -16,8 +16,8 @@ import java.util.UUID
 
 /**
  * [SpaceSyncRepository] on Pallino Cloud: the spaces here ([store]) sent to POST /v1/spaces/sync with the session's
- * token, and the account's answer applied here. Spaces the account doesn't know yet first get an id there, the one of
- * its space with the same name if there is one (GET /v1/spaces). [events] tells when another phone changed them.
+ * token, and the account's answer applied here. Spaces the account doesn't know yet first get an id there (see
+ * [remoteIdsFor], with GET /v1/spaces). [events] tells when another phone changed them.
  */
 class CloudSpaceSyncRepository internal constructor(
     private val session: CloudSession,
@@ -44,7 +44,7 @@ class CloudSpaceSyncRepository internal constructor(
                 is CloudResult.Ok -> r.value
                 is CloudResult.Failed -> return@withLock SyncSpacesResult.Failed(r.error)
             }
-            store.assign(remoteIdsFor(local, remote, newId))
+            store.assign(remoteIdsFor(local, remote, newId), remote)
             local = store.read()
         }
         val sent = local

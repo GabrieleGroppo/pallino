@@ -18,7 +18,7 @@ class ProjectTest {
         assertTrue(s.projectNameTaken(sid(0), "thesis"))
         assertFalse(s.projectNameTaken(sid(0), "Thesis", except = PROJECT_THESIS)) // its own name
         assertEquals(PROJECT_DINNER, s.addProject(sid(2), "charity-dinner").id) // as & reads it
-        assertEquals(PROJECT_DINNER, s.resolveProject(sid(2), "CharityDinner").id)
+        assertEquals(PROJECT_DINNER, s.resolveProject(sid(2), "CharityDinner")?.id)
         // another space can have one with the same name
         val other = s.addProject(sid(1), "Thesis")
         assertEquals(sid(1), other.space)
@@ -97,5 +97,44 @@ class ProjectTest {
         s.importNotes(listOf(ImportedNote("Menu", emptyList(), emptyList(), "Risotto", project = "charity dinner")), sid(2))
         assertEquals(before, s.projects.size)
         assertEquals(PROJECT_DINNER, s.notes.first { it.title == "Menu" }.projectId)
+    }
+
+    private fun DataEditor.fill(space: SpaceId) {
+        repeat(com.gabriele.pallino.data.projects.MAX_PROJECTS - projectsIn(space).size) { addProject(space, "Filler $it") }
+    }
+
+    @Test fun aSpaceHoldsUpToTenProjectsTheUserMakes() {
+        val s = demoStore()
+        s.fill(sid(1))
+        assertEquals(10, s.projectsIn(sid(1)).size)
+        assertNull(s.makeProject(sid(1), "One more"))
+        assertNull(s.resolveProject(sid(1), "OneMore"))
+        assertEquals(10, s.projectsIn(sid(1)).size)
+        // one it has is still found, and another space isn't full
+        assertEquals("Filler 0", s.makeProject(sid(1), " filler 0 ")?.name)
+        assertNotNull(s.makeProject(sid(0), "Elsewhere"))
+        // with one gone there is room again
+        s.deleteProject(s.projectsIn(sid(1)).first().id)
+        assertNotNull(s.makeProject(sid(1), "One more"))
+    }
+
+    @Test fun whatArrivesFromElsewhereIsNotLimited() {
+        val s = demoStore()
+        s.fill(sid(1))
+        s.addProject(sid(1), "From a backup")
+        s.takeProject(ProjectId("from-the-account"), sid(1), "From the account")
+        assertEquals(12, s.projectsIn(sid(1)).size)
+        assertNull(s.makeProject(sid(1), "One more"))
+    }
+
+    @Test fun aNoteInAFullSpaceKeepsWhatWasWritten() {
+        val s = demoStore()
+        s.fill(sid(1))
+        val note = s.addNote(Note(NoteId(""), sid(1), "Plan &NewProject", "Body"))
+        s.commitNote(note.id)
+        val saved = s.note(note.id)!!
+        assertEquals("Plan &NewProject", saved.title)
+        assertNull(saved.projectId)
+        assertEquals(10, s.projectsIn(sid(1)).size)
     }
 }

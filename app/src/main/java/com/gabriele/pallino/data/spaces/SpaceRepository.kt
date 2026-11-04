@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.Flow
  */
 const val MAX_SPACES = 5
 
+/** The most people the user can add to a space, for now. An import or an Undo can bring more back: nothing is lost. */
+const val MAX_PEOPLE = 30
+
 /** The spaces and their people. */
 interface SpaceRepository {
     /** The spaces in their order; emits again after every change. */
@@ -31,7 +34,7 @@ interface SpaceRepository {
      */
     suspend fun delete(id: SpaceId, moveTo: SpaceId?): Long?
 
-    /** Adds a person to a space; false if the name is empty or someone there has it. */
+    /** Adds a person to a space; false if the name is empty, someone there has it or there are already [MAX_PEOPLE]. */
     suspend fun addPerson(space: SpaceId, name: String, role: String = ""): Boolean
 
     /** Renames a person (their tasks follow) and changes their role; false if another person has the name. */

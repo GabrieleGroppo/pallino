@@ -5,16 +5,23 @@ import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.SpaceId
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * The most projects the user can make in a space, for now: a long list has no use on a phone, and a space that goes away
+ * elsewhere leaves one trash entry per project. An import, a restore, the trash or the account can bring more: nothing
+ * is lost, and a new one can be made again under the limit.
+ */
+const val MAX_PROJECTS = 10
+
 /** The projects of every space. */
 interface ProjectRepository {
     /** Every project, in list order; emits again after every change. */
     fun observeProjects(): Flow<List<Project>>
 
-    /** The project of [space] that "&[token]" names, made if the space doesn't have it yet. */
-    suspend fun resolve(space: SpaceId, token: String): Project
+    /** The project of [space] that "&[token]" names, made if the space doesn't have it yet and has room for it. */
+    suspend fun resolve(space: SpaceId, token: String): AddProjectResult
 
-    /** Adds a project; names are unique in a space, so one it has by that name is returned instead. */
-    suspend fun add(space: SpaceId, name: String): Project
+    /** Adds a project, unless there are already [MAX_PROJECTS]; names are unique in a space, so one it has by that name is returned instead. */
+    suspend fun add(space: SpaceId, name: String): AddProjectResult
 
     /** A new name; false (the old one stays) when it is empty or another project of the space has it. */
     suspend fun rename(id: ProjectId, name: String): Boolean

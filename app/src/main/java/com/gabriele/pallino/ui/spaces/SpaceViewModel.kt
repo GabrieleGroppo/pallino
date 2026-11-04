@@ -17,6 +17,9 @@ import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.sameProjectName
 import com.gabriele.pallino.data.sameSpaceName
 import com.gabriele.pallino.data.spaces.AddSpaceResult
+import com.gabriele.pallino.data.projects.AddProjectResult
+import com.gabriele.pallino.data.projects.MAX_PROJECTS
+import com.gabriele.pallino.data.spaces.MAX_PEOPLE
 import com.gabriele.pallino.data.spaces.MAX_SPACES
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
@@ -41,6 +44,12 @@ val NEW_SPACE = SpaceId("new")
 /** Said when a space can't be made: there are already [MAX_SPACES]. */
 const val SPACES_FULL = "Up to $MAX_SPACES spaces: delete one to make a new one"
 
+/** Said when a project can't be made: the space already has [MAX_PROJECTS]. */
+const val PROJECTS_FULL = "Up to $MAX_PROJECTS projects in a space: delete one to make a new one"
+
+/** Said when a person can't be added: the space already has [MAX_PEOPLE]. */
+const val PEOPLE_FULL = "Up to $MAX_PEOPLE people in a space: remove one to add another"
+
 /** A project of the space, with what it holds. */
 data class ProjectRow(val project: Project, val openTasks: Int, val notes: Int)
 
@@ -60,6 +69,12 @@ data class SpaceUiState(
     /** The first three of Focus in this space. */
     val top: List<Ranked> = emptyList(),
 ) {
+    /** Under [MAX_PROJECTS]: a new project can be made here. */
+    val canAddProject: Boolean get() = projects.size < MAX_PROJECTS
+
+    /** Under [MAX_PEOPLE]: a new person can be added here. */
+    val canAddPerson: Boolean get() = (space?.people?.size ?: 0) < MAX_PEOPLE
+
     /** Another space has this name. */
     fun nameTaken(name: String): Boolean = spaces.any { it.id != space?.id && sameSpaceName(it.name, name) }
 
@@ -145,7 +160,7 @@ class SpaceViewModel(
                     when {
                         name.isEmpty() -> Unit
                         s.projectTaken(name) -> messages.show("“$name” is already a project here")
-                        else -> projects.add(spaceId, name)
+                        else -> if (projects.add(spaceId, name) is AddProjectResult.Full) messages.show(PROJECTS_FULL)
                     }
                 }
                 is SpaceAction.ProjectRenamed -> projects.rename(action.id, action.name)
@@ -191,8 +206,10 @@ class SpaceViewModel(
     }
 
     /** Adds a person to the space; false, with a message, if someone there has the name. */
-    suspend fun addPerson(name: String): Boolean =
-        spaces.addPerson(spaceId, name.trim()).also { if (!it) messages.show("“${name.trim()}” is already here") }
+    suspend fun addPerson(name: String): Boolean {
+        val room = uiState.value.canAddPerson
+        return spaces.addPerson(spaceId, name.trim()).also { if (!it) messages.show(if (room) "“${name.trim()}” is already here" else PEOPLE_FULL) }
+    }
 
     /** Saves a person's new name (their tasks follow) and role; false, with a message, if someone else has the name. */
     suspend fun editPerson(old: String, name: String, role: String): Boolean =

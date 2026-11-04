@@ -55,6 +55,7 @@ interface DataDao {
     @Query("DELETE FROM settings") fun clearSettings()
 
     @Query("SELECT value FROM meta WHERE `key` = :key") fun meta(key: String): String?
+    @Query("SELECT value FROM meta WHERE `key` = :key") fun observeMeta(key: String): Flow<String?>
     @Upsert fun upsertMeta(row: MetaEntity)
     @Query("DELETE FROM meta WHERE `key` = :key") fun deleteMeta(key: String)
 

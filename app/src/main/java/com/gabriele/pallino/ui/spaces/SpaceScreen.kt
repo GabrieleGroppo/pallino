@@ -104,6 +104,13 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
     val focus = LocalFocusManager.current
     var name by remember(index) { mutableStateOf(space.name) }
     var prompt by remember(index) { mutableStateOf(space.prompt) }
+    // Whether the name in the field is what the user typed: only that is saved, and only that a change from elsewhere
+    // doesn't replace. Otherwise a page just opened and left would send its old name back over a newer one.
+    var nameEdited by remember(index) { mutableStateOf(false) }
+    var promptFocused by remember(index) { mutableStateOf(false) }
+    LaunchedEffect(space.name) { if (!nameEdited) name = space.name }
+    // the prompt is saved as it is typed: while typing, what comes back is what was just written
+    LaunchedEffect(space.prompt, promptFocused) { if (!promptFocused) prompt = space.prompt }
     var newProject by remember(index) { mutableStateOf("") }
     var newPerson by remember(index) { mutableStateOf("") }
     // the person being changed (name and role), while their dialog is open
@@ -120,13 +127,17 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
     // The name is saved when editing ends (Done, leaving the field or the page), not letter by letter: on the way
     // to "Personal" the space would otherwise be left called "Persona". A name in use goes back to the saved one.
     fun saveName() {
-        if (isNew || deleted || name == space.name) return
+        if (isNew || deleted || !nameEdited) return
         val typed = name
-        scope.launch { name = viewModel.rename(typed) }
+        scope.launch {
+            name = viewModel.rename(typed)
+            nameEdited = false
+        }
     }
     // leaving the page: saved all the same (the ViewModel finishes it after the page has gone)
     val latestName by rememberUpdatedState(name)
-    DisposableEffect(index) { onDispose { if (!isNew && !deleted) viewModel.onAction(SpaceAction.Renamed(latestName)) } }
+    val latestEdited by rememberUpdatedState(nameEdited)
+    DisposableEffect(index) { onDispose { if (!isNew && !deleted && latestEdited) viewModel.onAction(SpaceAction.Renamed(latestName)) } }
 
     fun create() {
         scope.launch { viewModel.create(name)?.let(onCreated) }
@@ -168,7 +179,12 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             }
             BasicTextField(
                 value = name,
-                onValueChange = { if (it.length <= SpaceNameMax || it.length < name.length) name = it },
+                onValueChange = {
+                    if (it.length <= SpaceNameMax || it.length < name.length) {
+                        name = it
+                        nameEdited = true
+                    }
+                },
                 singleLine = true,
                 textStyle = TextStyle(color = h.title, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
                 cursorBrush = SolidColor(h.title),
@@ -207,9 +223,10 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Ink.Surface)
+                // outside the scroll: what can be seen ends at the keyboard, and the field being typed in comes into it
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .imePadding()
                 .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -248,7 +265,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                 minLines = 3,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = space.main, cursorColor = space.main),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().onFocusChanged { promptFocused = it.isFocused },
             )
             // what the (rule-based, for now) AI understood
             val guide = spaceGuide(prompt)
@@ -321,40 +338,44 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                     RoundIconButton(AppIcons.Trash, "Delete project ${p.name}", { removing = p }, background = Color.Transparent, tint = Ink.Muted)
                 }
             }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
-                    .padding(start = 14.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(AppIcons.Plus, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
-                BasicTextField(
-                    value = newProject,
-                    onValueChange = { newProject = it },
-                    singleLine = true,
-                    textStyle = TextStyle(color = Ink.Text, fontSize = 16.sp),
-                    cursorBrush = SolidColor(space.main),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { addProject() }),
-                    modifier = Modifier.weight(1f).padding(vertical = 16.dp).semantics { contentDescription = "New project" },
-                    decorationBox = { inner ->
-                        Box {
-                            if (newProject.isEmpty()) Text("New project", color = Ink.Faint, fontSize = 16.sp)
-                            inner()
-                        }
-                    },
-                )
-                if (newProject.isNotBlank() && !projectTaken) RoundIconButton(AppIcons.Plus, "Add project", { addProject() }, size = 40.dp, iconSize = 18.dp, background = space.main)
-            }
-            if (projectTaken) {
-                Text(
-                    "“${newProject.trim()}” is already a project here",
-                    color = Ink.Danger, fontSize = 14.sp,
-                    modifier = Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                )
+            if (state.canAddProject) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
+                        .padding(start = 14.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(AppIcons.Plus, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
+                    BasicTextField(
+                        value = newProject,
+                        onValueChange = { newProject = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Ink.Text, fontSize = 16.sp),
+                        cursorBrush = SolidColor(space.main),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { addProject() }),
+                        modifier = Modifier.weight(1f).padding(vertical = 16.dp).semantics { contentDescription = "New project" },
+                        decorationBox = { inner ->
+                            Box {
+                                if (newProject.isEmpty()) Text("New project", color = Ink.Faint, fontSize = 16.sp)
+                                inner()
+                            }
+                        },
+                    )
+                    if (newProject.isNotBlank() && !projectTaken) RoundIconButton(AppIcons.Plus, "Add project", { addProject() }, size = 40.dp, iconSize = 18.dp, background = space.main)
+                }
+                if (projectTaken) {
+                    Text(
+                        "“${newProject.trim()}” is already a project here",
+                        color = Ink.Danger, fontSize = 14.sp,
+                        modifier = Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            } else {
+                Text(PROJECTS_FULL, color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
 
             // the people tasks here can be assigned to (also with @name when writing a task)
@@ -390,33 +411,37 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                     }, background = Color.Transparent, tint = Ink.Muted)
                 }
             }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
-                    .padding(start = 14.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(AppIcons.Plus, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
-                BasicTextField(
-                    value = newPerson,
-                    onValueChange = { newPerson = it },
-                    singleLine = true,
-                    textStyle = TextStyle(color = Ink.Text, fontSize = 16.sp),
-                    cursorBrush = SolidColor(space.main),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { addPerson() }),
-                    modifier = Modifier.weight(1f).padding(vertical = 16.dp).semantics { contentDescription = "New person" },
-                    decorationBox = { inner ->
-                        Box {
-                            if (newPerson.isEmpty()) Text("New person", color = Ink.Faint, fontSize = 16.sp)
-                            inner()
-                        }
-                    },
-                )
-                if (newPerson.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add person", { addPerson() }, size = 40.dp, iconSize = 18.dp, background = space.main)
+            if (state.canAddPerson) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, Ink.Line, RoundedCornerShape(16.dp))
+                        .padding(start = 14.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(AppIcons.Plus, null, tint = Ink.Muted, modifier = Modifier.size(18.dp))
+                    BasicTextField(
+                        value = newPerson,
+                        onValueChange = { newPerson = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Ink.Text, fontSize = 16.sp),
+                        cursorBrush = SolidColor(space.main),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { addPerson() }),
+                        modifier = Modifier.weight(1f).padding(vertical = 16.dp).semantics { contentDescription = "New person" },
+                        decorationBox = { inner ->
+                            Box {
+                                if (newPerson.isEmpty()) Text("New person", color = Ink.Faint, fontSize = 16.sp)
+                                inner()
+                            }
+                        },
+                    )
+                    if (newPerson.isNotBlank()) RoundIconButton(AppIcons.Plus, "Add person", { addPerson() }, size = 40.dp, iconSize = 18.dp, background = space.main)
+                }
+            } else {
+                Text(PEOPLE_FULL, color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
 
             Spacer(Modifier.height(8.dp))

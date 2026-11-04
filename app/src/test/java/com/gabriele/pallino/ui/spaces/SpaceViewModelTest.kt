@@ -130,4 +130,25 @@ class SpaceViewModelTest {
         runCurrent()
         assertEquals(listOf(1L), r.trash.restored)
     }
+
+    @Test fun aFullSpaceSaysSoAndMakesNoProject() = runTest {
+        val r = Repositories()
+        r.projects.projects.value = (1..com.gabriele.pallino.data.projects.MAX_PROJECTS).map { Project(ProjectId("p$it"), UNIVERSITY, "Project $it") }
+        val model = model(r, UNIVERSITY)
+        assertFalse(model.uiState.value.canAddProject)
+        model.onAction(SpaceAction.ProjectAdded("One more"))
+        runCurrent()
+        assertEquals(10, r.projects.projects.value.size)
+        assertEquals(PROJECTS_FULL, messages.current.value?.text)
+    }
+
+    @Test fun aSpaceFullOfPeopleSaysSoNotThatTheNameIsTaken() = runTest {
+        val r = Repositories()
+        val everyone = (1..com.gabriele.pallino.data.spaces.MAX_PEOPLE).map { Person("Person $it") }
+        r.spaces.spaces.value = r.spaces.spaces.value.map { if (it.id == UNIVERSITY) it.copy(people = everyone) else it }
+        val model = model(r, UNIVERSITY)
+        assertFalse(model.uiState.value.canAddPerson)
+        assertFalse(model.addPerson("One more"))
+        assertEquals(PEOPLE_FULL, messages.current.value?.text)
+    }
 }

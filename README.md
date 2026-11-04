@@ -312,7 +312,8 @@ Gli spazi sono **al massimo 5**, così la fila di pallini resta corta: con 5 spa
 dice di eliminarne uno. Import, ripristino di un backup e cestino non perdono nulla: tengono tutti i loro spazi anche
 oltre il limite, e se ne crea uno nuovo solo tornando sotto i 5.
 
-**Persone**: ogni spazio ha le sue, quelle a cui si possono assegnare le sue task. Si aggiungono dalle impostazioni
+**Persone**: ogni spazio ha le sue, **al massimo 30**, quelle a cui si possono assegnare le sue task (arrivati a 30 una
+task scritta con un `@nome` nuovo si salva senza assegnarla; import e *Undo* non perdono nulla). Si aggiungono dalle impostazioni
 dello spazio (*People*: *New person*; un tocco per cambiare nome e **ruolo**, il cestino per togliere, con *Undo*: le
 sue task restano, assegnate a nessuno) oppure scrivendo `@nome` in una task, come `&progetto` crea il progetto. `@luca` trova "Luca",
 `@anna` trova "Anna Maria" se è l'unica Anna dello spazio; `@me`, `@io` o il proprio nome sono "you". Una task salva il
@@ -333,7 +334,9 @@ task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto, ta
 tocca per tornare a scrivere), come il Preview delle note. Nel Profilo si spengono sotto il testo e sopra
 la tastiera.
 
-**Progetti**: dentro uno spazio, senza sottoprogetti. Il nome è unico nello spazio, come lo legge `&`: "Charity
+**Progetti**: dentro uno spazio, senza sottoprogetti, **al massimo 10** per spazio. Arrivati a 10 un nuovo progetto non
+si crea (una task scritta con `&nome` si salva comunque, senza progetto, e una nota tiene `&nome` nel testo); import,
+ripristino, cestino e sincronizzazione non perdono nulla e possono superare il limite. Il nome è unico nello spazio, come lo legge `&`: "Charity
 dinner", "charity-dinner" e "CharityDinner" sono lo stesso progetto (nelle impostazioni dello spazio un nome già usato
 si vede mentre lo scrivi e non si aggiunge, né si rinomina un progetto così). Due progetti con lo stesso nome (dalle versioni
 precedenti, da un backup, spostando i progetti di uno spazio eliminato in un altro, o tornando dal cestino) diventano
@@ -438,15 +441,19 @@ schedule e navigazione condivisa tra le schede), e in fondo la versione installa
 **Pallino Cloud** (impostazioni, icona della nuvola): l'interruttore apre l'accesso, o la creazione di un account
 (email, password di almeno 15 caratteri, nome e cognome). Il backend è [pallino-cloud](https://github.com/GabrieleGroppo/pallino-cloud)
 (in sviluppo: `docker compose up` sul computer, e la build di debug usa `http://10.0.2.2:8080`, il computer visto
-dall'emulatore; la release non ha un server predefinito). Dopo l'accesso il profilo del telefono prende il nome
+dall'emulatore; la release propone `https://pallino-cloud.onrender.com`, e l'indirizzo resta modificabile). Dopo l'accesso il profilo del telefono prende il nome
 dell'account; poi un nome salvato dalla pagina Profilo va sul server, e uno cambiato altrove arriva quando l'app torna
 in primo piano (se cambiano entrambi vince il server). I token sono cifrati con una chiave del Keystore di Android e
 restano fuori dai backup. La sessione si rinnova da sola: l'access token dura 15 minuti, poco prima della fine il
 refresh token li rinnova entrambi (il server li ruota); si rientra solo dopo 90 giorni senza aprire l'app, o se la
 password cambia o si esce da un altro dispositivo. Senza rete la sessione resta.
 Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
-- Al primo accesso quelli del telefono vengono caricati, mai eliminati; uno con lo stesso nome di uno dell'account
-  (*Personal* su due telefoni) diventa lo stesso space.
+- Al primo accesso quelli del telefono vengono caricati, mai eliminati.
+- Uno space è il suo ID: con lo stesso ID (un backup ripristinato, un telefono cancellato) è lo stesso space, e si
+  unisce da solo. Due space con lo stesso nome e ID diversi restano due: uno prende un numero (*Uni 2*), anche
+  sull'account, e l'app chiede se tenerli entrambi o unirli (il contenuto passa all'altro, che resta, e il secondo va
+  nel cestino). Fa eccezione uno space senza niente dentro, come il *Personal* di un telefono nuovo: non c'è niente da
+  mescolare, quindi prende quello dell'account con il suo nome, colore e prompt, senza chiedere.
 - Poi, per ogni space, vince l'ultima modifica, fatta qui o su un altro dispositivo.
 - Uno space eliminato altrove va nel **cestino** del telefono con il suo contenuto, a meno che qui non sia stato
   modificato dopo; ripristinato, torna anche sull'account.

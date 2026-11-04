@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.capture
 
+import com.gabriele.pallino.data.projects.MAX_PROJECTS
+import com.gabriele.pallino.ui.spaces.PROJECTS_FULL
 import com.gabriele.pallino.data.settings.DayParts
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
@@ -963,7 +965,10 @@ fun CaptureScreen(
                     }
                 }
                 val exact = projectsHere.any { projectKey(it.name) == projectKey(typingProject) }
-                if (typingProject.isNotEmpty() && !exact) {
+                val full = projectsHere.size >= MAX_PROJECTS
+                if (full && !exact && projectSuggestions.isEmpty()) {
+                    Text(PROJECTS_FULL, color = Ink.Faint, fontSize = 13.sp)
+                } else if (!full && typingProject.isNotEmpty() && !exact) {
                     val name = projectNameFrom(typingProject)
                     Pill(onClick = { completeProject(name) }, background = Ink.Chip, startPad = 12.dp, endPad = 14.dp,
                         modifier = Modifier.semantics { contentDescription = "New project $name" }) {
@@ -971,7 +976,7 @@ fun CaptureScreen(
                         Text("New “$name”", color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
-                if (projectSuggestions.isEmpty() && typingProject.isEmpty()) {
+                if (!full && projectSuggestions.isEmpty() && typingProject.isEmpty()) {
                     Text("Type a name: a new project is made when you save", color = Ink.Faint, fontSize = 13.sp)
                 }
             }

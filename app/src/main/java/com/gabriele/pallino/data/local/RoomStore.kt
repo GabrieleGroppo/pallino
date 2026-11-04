@@ -57,6 +57,8 @@ class RoomStore(
 
     fun observeProjectsToSync(): Flow<Boolean> = db.data().observeProjectsToSync()
 
+    fun observeMeta(key: String): Flow<String?> = db.data().observeMeta(key)
+
     /** Everything as stored, read in one transaction; read only: what it would save goes nowhere. */
     private fun read(): DataEditor = db.runInTransaction<DataEditor> { DataEditor(ReadOnly(RoomPersistence(db, clock)), clock) }
 

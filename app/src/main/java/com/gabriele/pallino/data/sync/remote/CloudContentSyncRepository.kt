@@ -36,7 +36,7 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
         if (local.spaces.any { it.remoteId == null }) {
             when (val result = session.authorized { server, token -> spacesApi.list(server, token) }) {
                 is CloudResult.Failed -> return@withLock SyncSpacesResult.Failed(result.error)
-                is CloudResult.Ok -> spaces.assign(remoteIdsFor(local, result.value) { UUID.randomUUID().toString() })
+                is CloudResult.Ok -> spaces.assign(remoteIdsFor(local, result.value) { UUID.randomUUID().toString() }, result.value)
             }
         }
         var initial = !store.initialized()

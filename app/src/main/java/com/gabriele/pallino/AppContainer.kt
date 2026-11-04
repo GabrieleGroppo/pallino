@@ -21,6 +21,8 @@ import com.gabriele.pallino.data.settings.local.RoomSettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.spaces.SpaceSyncRepository
 import com.gabriele.pallino.logic.sync.KeepInSync
+import com.gabriele.pallino.data.spaces.SpaceConflictRepository
+import com.gabriele.pallino.data.spaces.local.RoomSpaceConflictRepository
 import com.gabriele.pallino.data.spaces.local.RoomSpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.tasks.local.RoomTaskRepository
@@ -62,6 +64,7 @@ class AppContainer(
     val tasks: TaskRepository = RoomTaskRepository(data)
     val notes: NoteRepository = RoomNoteRepository(data)
     val spaces: SpaceRepository = RoomSpaceRepository(data)
+    val spaceConflicts: SpaceConflictRepository = RoomSpaceConflictRepository(data)
     val projects: ProjectRepository = RoomProjectRepository(data)
     val places: PlaceRepository = RoomPlaceRepository(data)
     val trash: TrashRepository = RoomTrashRepository(data)

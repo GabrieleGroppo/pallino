@@ -100,7 +100,7 @@ fun CaptureScreen(
     val container = data.container
     ShowMessages(container, toaster)
     val model = remember(container) {
-        CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings)
+        CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings, container.messages)
     }
     CaptureRoute(model, state, toaster, onNav, onOpenProfile)
 }

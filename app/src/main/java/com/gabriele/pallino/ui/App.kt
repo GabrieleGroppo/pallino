@@ -18,6 +18,8 @@ import com.gabriele.pallino.ui.profile.ProfileViewModel
 import com.gabriele.pallino.ui.spaces.NEW_SPACE
 import com.gabriele.pallino.ui.welcome.WelcomeRoute
 import com.gabriele.pallino.ui.welcome.WelcomeViewModel
+import com.gabriele.pallino.ui.spaces.SpaceConflictDialog
+import com.gabriele.pallino.ui.spaces.SpaceConflictViewModel
 import com.gabriele.pallino.ui.spaces.SpaceRoute
 import com.gabriele.pallino.ui.spaces.SpaceViewModel
 import com.gabriele.pallino.ui.search.SearchRoute
@@ -272,6 +274,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             dismissButton = { TextButton(onClick = { offerExact = false }) { Text("Not now") } },
         )
     }
+
+    // two spaces the sync found with one name: wherever the user is, they decide
+    val spaceConflicts: SpaceConflictViewModel = viewModel(factory = SpaceConflictViewModel.factory(container))
+    val spaceConflict by spaceConflicts.uiState.collectAsStateWithLifecycle()
+    if (app.hasUser) spaceConflict.conflict?.let { SpaceConflictDialog(it, spaceConflicts::onAction) }
 
     // No name saved (first launch, or after Erase data): start over from the welcome screen.
     LaunchedEffect(app.isLoading, app.hasUser) {
