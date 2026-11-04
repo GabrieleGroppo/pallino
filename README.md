@@ -198,6 +198,12 @@ selezionare l'ambiente **Local** ed eseguire **Local** per gli account oppure
 sono indipendenti.
 
 
+## Prova del server pubblicato
+
+`scripts/smoke.py` prova un server online attraverso le sue API in circa 3 minuti: account, sessioni, space, sync, SSE
+attraverso i proxy, concorrenza. Usa due account di prova che crea ed elimina da solo. Il server è `PALLINO_HOST`, di
+default quello pubblico.
+
 ## FCM opzionale
 
 Per abilitare le push configurare `FCM_CREDENTIALS_FILE` con il percorso del JSON del service account.
