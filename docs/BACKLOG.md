@@ -42,6 +42,13 @@ Preferences, space schedules and the trash stay on each phone.
 
 ## Product, order to choose
 
+- **An archive for projects, with their tasks.** The limit of 10 projects per space would count only the active ones. A
+  project goes to the archive with all its tasks, and a task of a project can go there earlier, on its own. The archive
+  lists *No project* first, then the projects, with a symbol for those archived whole; a task archived on its own is
+  under its project. A project archived whole comes back only when its space has fewer than 10 active. Only notes have an
+  archive today, so this needs a field on tasks and projects (a Room migration), the sync and pallino-cloud, and a decision
+  on what Search and Focus do with them. It goes with *Completed tasks that don't pile up*. (Requested 2026-11-04.)
+
 - **Planning in Pallino (phase 3).** Tasks with a day, a time and a duration become blocks of the day; with the ones
   without a time: "I have 30 minutes, what can I do?", the day's totals, a filter by duration; the AI reads the
   duration from a note. The status (To do / In progress / Done) and the duration are done. (Requested 2026-11-02.)
@@ -89,6 +96,9 @@ Preferences, space schedules and the trash stay on each phone.
 
 ## Data
 
+- **One trash entry for a space deleted elsewhere.** The sync deletes its projects one by one, so the trash gets an entry
+  per project besides the space's, and restoring the space doesn't bring them back. Each entry also encodes the whole trash
+  again: with 600 projects it took 26 s. Few projects hide the cost now that a space holds 10 (2026-11-04).
 - A note archive, so merging notes can be undone.
 - Reordering spaces and projects; archiving a space instead of deleting it.
 
