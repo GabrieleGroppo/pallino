@@ -1,9 +1,13 @@
 package com.gabriele.pallino.ui.spaces
 
 import androidx.lifecycle.ViewModelStore
+import com.gabriele.pallino.data.FakeProjectRepository
 import com.gabriele.pallino.data.FakeSpaceConflictRepository
+import com.gabriele.pallino.data.Project
+import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.spaces.SpaceNameConflict
+import com.gabriele.pallino.logic.spaces.ProjectMove
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,9 +28,9 @@ class SpaceConflictViewModelTest {
     @Before fun setMain() { Dispatchers.setMain(StandardTestDispatcher()) }
     @After fun cleanUp() { models.clear(); Dispatchers.resetMain() }
 
-    private fun TestScope.model(repository: FakeSpaceConflictRepository): SpaceConflictViewModel {
+    private fun TestScope.model(repository: FakeSpaceConflictRepository, projects: List<Project> = emptyList()): SpaceConflictViewModel {
         messages = Messages(backgroundScope)
-        val model = SpaceConflictViewModel(repository, messages, backgroundScope)
+        val model = SpaceConflictViewModel(repository, FakeProjectRepository(projects), messages, backgroundScope)
         models.put("conflicts", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
@@ -41,6 +45,15 @@ class SpaceConflictViewModelTest {
         runCurrent()
         assertEquals(work, model.uiState.value.conflict)
         assertTrue(repository.merged.isEmpty())
+    }
+
+    @Test fun saysWhatAMergeWouldDoToTheProjects() = runTest {
+        val kept = Project(ProjectId("kept"), SpaceId("a"), "Thesis")
+        val twin = Project(ProjectId("twin"), SpaceId("b"), "THESIS")
+        val alone = Project(ProjectId("alone"), SpaceId("b"), "Exams")
+        val elsewhere = Project(ProjectId("other"), SpaceId("c"), "Thesis")
+        val state = model(FakeSpaceConflictRepository(listOf(uni)), listOf(kept, twin, alone, elsewhere)).uiState.value
+        assertEquals(listOf(ProjectMove(twin, kept), ProjectMove(alone, null)), state.moves)
     }
 
     @Test fun nothingToAskWithoutConflicts() = runTest {

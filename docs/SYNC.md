@@ -7,8 +7,10 @@ Pallino offrirà in futuro hosting a pagamento e manterrà il backend autonomo.
 ## Contratto
 
 `POST /v1/sync` sincronizza i progetti. Può ricevere anche gli space, mentre `/v1/spaces/sync` resta disponibile.
-La transazione applica creazioni/modifiche space, progetti, eliminazioni progetti, eliminazioni space. Questo
-permette trasferimenti prima della cascata. La risposta include lo snapshot degli space della stessa transazione.
+La transazione applica creazioni/modifiche space, eliminazioni progetti, progetti, eliminazioni space. Questo
+permette trasferimenti prima della cascata; un progetto che esce da uno space eliminato nella stessa richiesta non la
+segue mai, e se la destinazione ha già il suo nome vi si unisce (`joined`). Spostando uno space in un altro resta il
+progetto già nella destinazione. La risposta include lo snapshot degli space della stessa transazione.
 Il client applica prima i parent vivi, poi i progetti, infine le eliminazioni dei parent a fine paginazione.
 
 - `revision`: head dell'account; `next_since`: cursore della pagina effettivamente ricevuta; `more`: altre pagine.

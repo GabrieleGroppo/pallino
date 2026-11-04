@@ -114,6 +114,48 @@ class ProjectSyncTest {
         assertNull(data.edit { spaceOf(source) })
     }
 
+    @Test fun movingASpaceSendsTheJoiningProjectAsDeletedAndLeavesTheOneThereAlone() = runBlocking {
+        val source = setup()
+        val target = data.edit { addSpace("Destination", 2) }
+        val moving = data.edit { addProject(source, "Common").id }
+        val there = data.edit { addProject(target, "Common").id }
+        val sent = store.prepare()
+        val settled = sent.mapIndexed { i, s -> RemoteProject(s.remoteId, if (s.localId == moving.value) "remote-space" else "target", "Common", s.updatedAt, i + 1L) }
+        data.editWithSync { _, dao -> dao.upsertSpaceSync(listOf(SpaceSyncEntity(target.value, "target", clock.instant().toString(), null, false))) }
+        val snapshot = SyncResponseDto(listOf(SpaceDto("remote-space", "Personal", 1, updatedAt = clock.instant().toString()), SpaceDto("target", "Destination", 2, updatedAt = clock.instant().toString())))
+        store.apply(account, spaces.read(), sent, delta(settled, outcomes = settled.map { SyncOutcome(it.id, "settled", it) }, remoteSpaces = snapshot, revision = 2), false)
+        assertTrue(store.prepare().isEmpty())
+        clock.advance(Duration.ofMinutes(1))
+        data.edit { deleteSpace(source, target) }
+        val pending = store.prepare().single()
+        assertEquals(moving.value, pending.localId)
+        assertNotNull(pending.deletedAt)
+        assertEquals(target, data.edit { project(there)!!.space })
+    }
+
+    @Test fun aProjectTheServerJoinedToOneUnknownHereStaysWithItsTasksAndGoesNowhereNearTheTrash() = runBlocking {
+        val source = setup()
+        val target = data.edit { addSpace("Destination", 2) }
+        data.editWithSync { _, dao -> dao.upsertSpaceSync(listOf(SpaceSyncEntity(target.value, "target", clock.instant().toString(), null, false))) }
+        val id = data.edit { addProject(source, "Common").id }
+        val task = data.edit { addTask(com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId(""), source, "Pay the fee", projectId = id)).id }
+        val first = store.prepare().single()
+        val known = RemoteProject(first.remoteId, "remote-space", "Common", first.updatedAt, 5)
+        store.apply(account, spaces.read(), listOf(first), delta(listOf(known), outcomes = listOf(SyncOutcome(known.id, "settled", known)), revision = 5), false)
+        clock.advance(Duration.ofMinutes(1))
+        data.edit { deleteSpace(source, target) }
+        val sent = store.prepare()
+        val twin = RemoteProject("twin", "target", "Common", clock.instant().toString(), 8)
+        val gone = ProjectDeletion(known.id, clock.instant().toString(), 7)
+        val snapshot = SyncResponseDto(listOf(SpaceDto("target", "Destination", 2, updatedAt = clock.instant().toString())), listOf(TombstoneDto("remote-space", clock.instant().toString())))
+        store.apply(account, spaces.read(), sent, delta(listOf(twin), listOf(gone), listOf(SyncOutcome(known.id, "joined", twin)), snapshot, revision = 8), false)
+        assertEquals(id, data.edit { projects.single().id })
+        assertEquals(id, data.edit { task(task)!!.projectId })
+        assertEquals("twin", db.data().projectSync().single().remoteId)
+        assertFalse(db.data().projectSync().single().pending)
+        assertTrue(data.edit { trash.none { it.projects.isNotEmpty() } })
+    }
+
     @Test fun anotherAccountsResponseCannotAdvanceTheCursor() = runBlocking {
         setup()
         assertFalse(store.apply("https://other.test|other", spaces.read(), emptyList(), delta(), false))

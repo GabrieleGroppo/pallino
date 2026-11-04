@@ -278,7 +278,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // two spaces the sync found with one name: wherever the user is, they decide
     val spaceConflicts: SpaceConflictViewModel = viewModel(factory = SpaceConflictViewModel.factory(container))
     val spaceConflict by spaceConflicts.uiState.collectAsStateWithLifecycle()
-    if (app.hasUser) spaceConflict.conflict?.let { SpaceConflictDialog(it, spaceConflicts::onAction) }
+    if (app.hasUser) spaceConflict.conflict?.let { SpaceConflictDialog(it, spaceConflict.moves, spaceConflicts::onAction) }
 
     // No name saved (first launch, or after Erase data): start over from the welcome screen.
     LaunchedEffect(app.isLoading, app.hasUser) {

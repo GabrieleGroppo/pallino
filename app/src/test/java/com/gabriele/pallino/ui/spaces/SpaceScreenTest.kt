@@ -8,6 +8,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.spaces.SpaceNameConflict
+import com.gabriele.pallino.logic.spaces.ProjectMove
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,9 +28,9 @@ class SpaceScreenTest {
     private val spaces = FakeSpaceRepository(listOf(Space("Editor base", 0, "Old prompt", id = id), Space("Personal", 1, id = SpaceId("p"))))
     private var showing by mutableStateOf(true)
 
-    private fun open() {
+    private fun open(projects: List<Project> = emptyList(), tasks: List<Task> = emptyList()) {
         val scope = CoroutineScope(Dispatchers.Main.immediate)
-        val model = SpaceViewModel(id, FakeTaskRepository(), FakeNoteRepository(), spaces, FakeProjectRepository(), FakeTrashRepository(), Messages(scope), scope)
+        val model = SpaceViewModel(id, FakeTaskRepository(tasks), FakeNoteRepository(), spaces, FakeProjectRepository(projects), FakeTrashRepository(), Messages(scope), scope)
         rule.setContent {
             val state by model.uiState.collectAsState()
             if (showing && !state.isLoading) SpaceScreen(state, model, onBack = {})
@@ -100,10 +101,42 @@ class SpaceScreenTest {
     @Test fun theDialogOffersBothChoices() {
         val conflict = SpaceNameConflict(SpaceId("a"), "Uni", SpaceId("b"), "Uni 2")
         val chosen = mutableListOf<SpaceConflictAction>()
-        rule.setContent { SpaceConflictDialog(conflict) { chosen += it } }
+        rule.setContent { SpaceConflictDialog(conflict, emptyList()) { chosen += it } }
         rule.onNodeWithText("Two spaces called “Uni”").assertExists()
+        rule.onNodeWithText("If you merge:").assertDoesNotExist()
         rule.onNodeWithText("Keep both").performClick()
         rule.onNodeWithText("Merge").performClick()
         assertEquals(listOf(SpaceConflictAction.KeepBoth(conflict), SpaceConflictAction.Merge(conflict)), chosen)
+    }
+
+    @Test fun theDialogNamesEachProjectWithItsSpace() {
+        val conflict = SpaceNameConflict(SpaceId("a"), "Uni", SpaceId("b"), "Uni 2")
+        val there = Project(ProjectId("t"), SpaceId("a"), "Thesis")
+        val moves = listOf(ProjectMove(Project(ProjectId("x"), SpaceId("b"), "thesis"), there), ProjectMove(Project(ProjectId("y"), SpaceId("b"), "Exams"), null))
+        rule.setContent { SpaceConflictDialog(conflict, moves) {} }
+        rule.onNodeWithText("Uni 2.thesis joins Uni.Thesis").assertExists()
+        rule.onNodeWithText("Uni 2.Exams moves to Uni.Exams").assertExists()
+    }
+
+    @Test fun deletingASpaceSaysWhatHappensToItsProjectsForTheChosenSpace() {
+        val other = Space("Work", 2, id = SpaceId("w"))
+        spaces.spaces.value = spaces.spaces.value + other
+        open(
+            listOf(Project(ProjectId("a"), id, "Common"), Project(ProjectId("b"), id, "Alone"), Project(ProjectId("c"), SpaceId("w"), "Common")),
+            listOf(Task(TaskId("1"), id, "Keep me here")),
+        )
+        rule.onNodeWithText("Delete space").performScrollTo().performClick()
+        rule.onNodeWithText("It has 1 open task, 0 notes and 2 projects. Move them to:").assertExists()
+        rule.onNodeWithText("Editor base.Common moves to Personal.Common").assertExists()
+        rule.onNodeWithText("Editor base.Alone moves to Personal.Alone").assertExists()
+        rule.onNodeWithText("Work").performClick()
+        rule.onNodeWithText("Editor base.Common joins Work.Common").assertExists()
+        rule.onNodeWithText("Editor base.Alone moves to Work.Alone").assertExists()
+    }
+
+    @Test fun deletingASpaceWithOnlyProjectsNamesThem() {
+        open(listOf(Project(ProjectId("a"), id, "Common")))
+        rule.onNodeWithText("Delete space").performScrollTo().performClick()
+        rule.onNodeWithText("The space and its projects are removed: Editor base.Common.").assertExists()
     }
 }

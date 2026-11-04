@@ -61,6 +61,7 @@ import com.gabriele.pallino.data.Person
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.qualifiedProjectName
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.common.EntryScope
 import androidx.lifecycle.ViewModelProvider
@@ -525,7 +526,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
     removing?.let { p ->
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text("Delete “${p.name}”?") },
+            title = { Text("Delete “${qualifiedProjectName(space.name, p.name)}”?") },
             text = { Text("Its tasks and notes stay in ${space.name}, without a project.") },
             confirmButton = {
                 TextButton(onClick = {
@@ -551,10 +552,13 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             title = { Text("Delete ${space.name}?") },
             text = {
                 if (empty) {
-                    Text("The space and its projects are removed.")
+                    Text(
+                        if (projects.isEmpty()) "The space is removed."
+                        else "The space and its projects are removed: " + projects.joinToString { qualifiedProjectName(space.name, it.project.name) } + ".",
+                    )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("It has $tasks open tasks, $notes " + (if (notes == 1) "note" else "notes") + " and ${projects.size} " + (if (projects.size == 1) "project" else "projects") + ". Move them to:")
+                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("It has $tasks open " + (if (tasks == 1) "task" else "tasks") + ", $notes " + (if (notes == 1) "note" else "notes") + " and ${projects.size} " + (if (projects.size == 1) "project" else "projects") + ". Move them to:")
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             others.forEach { s ->
                                 val i = s.id
@@ -573,6 +577,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                                 }
                             }
                         }
+                        others.firstOrNull { it.id == moveTo }?.let { target -> ProjectMoveLines(state.movesTo(target.id), space.name, target.name) }
                         Text(
                             "Delete everything instead",
                             color = Ink.Danger, fontSize = 14.sp, fontWeight = FontWeight.Medium,

@@ -52,6 +52,9 @@ fun sameProjectName(a: String, b: String): Boolean {
     return if (ka.isEmpty() || kb.isEmpty()) a.trim().equals(b.trim(), ignoreCase = true) else ka == kb
 }
 
+/** A project with its space, as an operation on it says it, since two spaces can have one by that name: "University.Thesis". */
+fun qualifiedProjectName(space: String, project: String): String = "$space.$project"
+
 /** Light, dark, or whatever the phone uses. */
 enum class ThemeMode { System, Light, Dark }
 

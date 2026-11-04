@@ -75,6 +75,28 @@ class ProjectTest {
     }
 
     @Test
+    fun movingASpaceKeepsTheProjectAlreadyInTheOtherEvenIfItCameSecond() {
+        val s = demoStore()
+        val work = s.addSpace("Work", 3)
+        val moving = s.addProject(work, "Common")
+        val there = s.addProject(sid(1), "COMMON")
+        val t = s.addTask(Task(tid(0), work, "Pay the fee", projectId = moving.id))
+        val n = s.addNote(Note(NoteId(""), work, "Receipts", "", projectId = moving.id))
+        assertTrue(s.deleteSpace(work, moveTo = sid(1)))
+        assertEquals(there, s.projects.single { it.space == sid(1) && sameProjectName(it.name, "Common") })
+        assertNull(s.project(moving.id))
+        assertEquals(there.id, s.task(t.id)!!.projectId)
+        assertEquals(there.id, s.note(n.id)!!.projectId)
+    }
+
+    @Test
+    fun aDeletedProjectSaysInTheTrashWhichSpaceItWasIn() {
+        val s = demoStore()
+        s.deleteProject(PROJECT_THESIS)
+        assertEquals("Project “University.Thesis”", s.trash.first().label)
+    }
+
+    @Test
     fun aProjectBackFromTheTrashJoinsOneMadeSinceWithItsName() {
         val s = demoStore()
         val tasks = s.tasks.filter { it.projectId == PROJECT_DINNER }.map { it.id }

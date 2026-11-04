@@ -452,7 +452,9 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
 - Uno space è il suo ID: con lo stesso ID (un backup ripristinato, un telefono cancellato) è lo stesso space, e si
   unisce da solo. Due space con lo stesso nome e ID diversi restano due: uno prende un numero (*Uni 2*), anche
   sull'account, e l'app chiede se tenerli entrambi o unirli (il contenuto passa all'altro, che resta, e il secondo va
-  nel cestino). Fa eccezione uno space senza niente dentro, come il *Personal* di un telefono nuovo: non c'è niente da
+  nel cestino). Prima di confermare elenca ogni progetto come `Space.Progetto`: *Uni 2.Tesi joins Uni.Tesi* se l'altro
+  ne ha già uno con quel nome, *Uni 2.Esami moves to Uni.Esami* altrimenti. Lo stesso elenco compare eliminando uno
+  space con *Move and delete*, e il cestino dice di quale space era un progetto. Fa eccezione uno space senza niente dentro, come il *Personal* di un telefono nuovo: non c'è niente da
   mescolare, quindi prende quello dell'account con il suo nome, colore e prompt, senza chiedere.
 - Poi, per ogni space, vince l'ultima modifica, fatta qui o su un altro dispositivo.
 - Uno space eliminato altrove va nel **cestino** del telefono con il suo contenuto, a meno che qui non sia stato

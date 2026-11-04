@@ -18,6 +18,7 @@ import com.gabriele.pallino.data.sameProjectName
 import com.gabriele.pallino.data.sameSpaceName
 import com.gabriele.pallino.data.spaces.AddSpaceResult
 import com.gabriele.pallino.data.projects.AddProjectResult
+import com.gabriele.pallino.data.qualifiedProjectName
 import com.gabriele.pallino.data.projects.MAX_PROJECTS
 import com.gabriele.pallino.data.spaces.MAX_PEOPLE
 import com.gabriele.pallino.data.spaces.MAX_SPACES
@@ -27,6 +28,8 @@ import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.logic.Ranked
 import com.gabriele.pallino.logic.focusContextOf
 import com.gabriele.pallino.logic.rankAll
+import com.gabriele.pallino.logic.spaces.ProjectMove
+import com.gabriele.pallino.logic.spaces.projectMoves
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -60,6 +63,8 @@ data class SpaceUiState(
     val isNew: Boolean = false,
     val spaces: List<Space> = emptyList(),
     val projects: List<ProjectRow> = emptyList(),
+    /** Those of every space: what is in this one meets them if it moves. */
+    val allProjects: List<Project> = emptyList(),
     val openTasks: Int = 0,
     val notes: Int = 0,
     /** No task (done or not) and no note: deleting it takes only its projects. */
@@ -69,6 +74,9 @@ data class SpaceUiState(
     /** The first three of Focus in this space. */
     val top: List<Ranked> = emptyList(),
 ) {
+    /** What becomes of this space's projects if what is in it goes to [to]. */
+    fun movesTo(to: SpaceId): List<ProjectMove> = projectMoves(allProjects, space?.id ?: NEW_SPACE, to)
+
     /** Under [MAX_PROJECTS]: a new project can be made here. */
     val canAddProject: Boolean get() = projects.size < MAX_PROJECTS
 
@@ -126,6 +134,7 @@ class SpaceViewModel(
             projects = l.projects.filter { it.space == spaceId }.map { p ->
                 ProjectRow(p, l.tasks.count { it.projectId == p.id && !it.done }, l.notes.count { it.projectId == p.id })
             },
+            allProjects = l.projects,
             openTasks = inSpace.count { !it.done }, notes = l.notes.count { it.space == spaceId },
             isEmpty = inSpace.isEmpty() && l.notes.none { it.space == spaceId },
             openByPerson = inSpace.filter { !it.done && it.who != null }.groupingBy { it.who!! }.eachCount(),
@@ -164,7 +173,10 @@ class SpaceViewModel(
                     }
                 }
                 is SpaceAction.ProjectRenamed -> projects.rename(action.id, action.name)
-                is SpaceAction.ProjectDeleted -> deleted("Project deleted", projects.delete(action.id))
+                is SpaceAction.ProjectDeleted -> {
+                    val named = s.projects.firstOrNull { it.project.id == action.id }?.let { qualifiedProjectName(space.name, it.project.name) }
+                    deleted(if (named == null) "Project deleted" else "$named deleted", projects.delete(action.id))
+                }
             }
         }
     }

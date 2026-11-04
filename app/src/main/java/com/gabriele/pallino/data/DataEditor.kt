@@ -460,10 +460,14 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
      * space's projects moved into another) become one: the first keeps its place and takes the others' tasks and
      * notes. Returns whether anything changed.
      */
-    private fun mergeSameNameProjects(): Boolean {
+    /**
+     * Those in [moved] have just arrived, so the one already there stays: the account has it in that space, and would
+     * refuse another by its name there while the space they came from goes, taking them with it.
+     */
+    private fun mergeSameNameProjects(moved: Set<ProjectId> = emptySet()): Boolean {
         val kept = mutableListOf<Project>()
         val into = mutableMapOf<ProjectId, ProjectId>()
-        projects.forEach { p ->
+        projects.sortedBy { it.id in moved }.forEach { p ->
             val same = kept.firstOrNull { it.space == p.space && sameProjectName(it.name, p.name) }
             if (same == null) kept += p else into[p.id] = same.id
         }
@@ -847,11 +851,12 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             ),
         )
         if (moveTo != null) {
+            val moved = projects.filter { it.space == id }.map { it.id }.toSet()
             tasks.forEachIndexed { i, t -> if (t.space == id) tasks[i] = t.copy(space = moveTo) }
             notes.forEachIndexed { i, n -> if (n.space == id) notes[i] = n.copy(space = moveTo) }
             projects.forEachIndexed { i, p -> if (p.space == id) projects[i] = p.copy(space = moveTo) }
             // a project the other space already has by that name joins it
-            mergeSameNameProjects()
+            mergeSameNameProjects(moved)
         } else {
             tasks.removeAll { it.id in goneTaskIds }
             // subtasks left behind in other spaces become top-level
@@ -1037,7 +1042,8 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         val p = projects[i]
         val relinks = tasks.filter { it.projectId == id }.map { Relink(LinkField.Project, id.value, null, taskId = it.id) } +
             notes.filter { it.projectId == id }.map { Relink(LinkField.Project, id.value, null, noteId = it.id) }
-        val entry = toTrash(Trashed("Project “${p.name}”", projects = listOf(p), projectIndex = i, relinks = relinks))
+        val named = spaceOf(p.space)?.let { qualifiedProjectName(it.name, p.name) } ?: p.name
+        val entry = toTrash(Trashed("Project “$named”", projects = listOf(p), projectIndex = i, relinks = relinks))
         projects.removeAll { it.id == id }
         tasks.forEachIndexed { i, t -> if (t.projectId == id) tasks[i] = t.copy(projectId = null) }
         notes.forEachIndexed { i, n -> if (n.projectId == id) notes[i] = n.copy(projectId = null) }
