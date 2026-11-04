@@ -606,14 +606,15 @@ release, e viceversa, senza disinstallare.
 
 ### Anteprime
 
-Rese con Compose Desktop, quindi il font differisce leggermente da quello di Android.
+Schermate reali acquisite su **Google Pixel 7** (1080 × 2400), con Pallino **0.14-beta**, variante Play debug,
+il 4 novembre 2026. Tema chiaro e dati di esempio da [`demo/pallino-demo.json`](demo/pallino-demo.json).
+La schermata Capture mostra una frase dimostrativa in italiano, non salvata come task.
 
-| Nota | Preview | Notes |
-|---|---|---|
-| ![](docs/preview/1_note_writing.png) | ![](docs/preview/2_note_preview.png) | ![](docs/preview/6_notes.png) |
-| **Focus** | **Review today** | **Profilo** |
-| ![](docs/preview/8_focus.png) | ![](docs/preview/9_review.png) | ![](docs/preview/10_profile.png) |
-
+| Capture · linguaggio naturale | Scrittura Markdown | Anteprima della nota | Notes |
+|---|---|---|---|
+| ![Capture con data, ora, priorità, tag e progetto riconosciuti](docs/preview/0_capture.png) | ![Editor Markdown di una nota](docs/preview/1_note_writing.png) | ![Nota formattata con evidenziazione e checklist](docs/preview/2_note_preview.png) | ![Griglia delle note, spazi e tag](docs/preview/6_notes.png) |
+| **Tasks** | **Focus** | **Review today** | **Profilo e spazi** |
+| ![Task raggruppate per giorno, con sottotask](docs/preview/3_tasks.png) | ![Task ordinate per importanza con il motivo della scelta](docs/preview/8_focus.png) | ![Revisione delle task di oggi con azioni a scorrimento](docs/preview/9_review.png) | ![Profilo locale, statistiche e spazi](docs/preview/10_profile.png) |
 
 ### Sync di space e progetti
 
