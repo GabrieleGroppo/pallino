@@ -7,6 +7,7 @@ import com.gabriele.pallino.data.local.PallinoDatabase
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.data.spaces.AddSpaceResult
 import com.gabriele.pallino.data.spaces.MAX_SPACES
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -14,6 +15,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** The repositories write to the Room database and see what is in it; the app started again finds it there. */
 @RunWith(RobolectricTestRunner::class)
@@ -22,7 +25,8 @@ class RoomRepositoriesTest {
     @Test fun repositoriesWriteToAndObserveTheDatabase() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val db = PallinoDatabase.open(context)
-        val container = AppContainer(RoomStore(db).also { it.prepare() }, FakeAccountRepository())
+        val readings = Executors.newCachedThreadPool()
+        val container = AppContainer(RoomStore(db, io = readings.asCoroutineDispatcher()).also { it.prepare() }, FakeAccountRepository())
         val space = container.spaces.observeSpaces().first().first()
         val task = container.tasks.add(Task(TaskId.new(), space.id, "Room task"))
         val note = container.notes.add(Note(NoteId.new(), space.id, "Room note", "Kept"))
@@ -34,6 +38,11 @@ class RoomRepositoriesTest {
         assertEquals(listOf("shared"), seen.preferences.recentSearches)
         container.tasks.update(task.copy(title = "Edited"))
         assertEquals("Edited", container.tasks.observeTasks().first { it.single().title == "Edited" }.single().title)
+        // The first start ends, and its readings with it. RoomStore goes on reading for 5 s after its last observer, and
+        // Room's close() doesn't wait for a runInTransaction: a reading caught halfway would keep its BEGIN IMMEDIATE on
+        // the closed connection for good, and the next start would find the file locked (SQLITE_BUSY).
+        readings.shutdown()
+        assertTrue(readings.awaitTermination(30, TimeUnit.SECONDS))
         db.close()
         // the app started again, on the same file
         val again = AppContainer(RoomStore(PallinoDatabase.open(context)), FakeAccountRepository())
