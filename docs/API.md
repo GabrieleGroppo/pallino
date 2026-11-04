@@ -158,7 +158,8 @@ refresh consumati da oltre 90 giorni. Non registrare token o body privati nei lo
 
 `POST /v1/sync`, Bearer, JSON fino a 1 MiB. Massimo 200 progetti/eliminazioni per richiesta.
 Il client può includere anche `spaces` e `deleted_spaces`, con i campi e limiti del sync degli space.
-La transazione applica creazioni/modifiche degli space, progetti, eliminazioni dei progetti, eliminazioni degli space.
+La transazione applica creazioni/modifiche degli space, eliminazioni dei progetti, progetti, eliminazioni degli space:
+un'eliminazione libera il nome per un progetto della stessa richiesta.
 Le cancellazioni a cascata producono tombstone dei progetti. Le tombstone non vengono potate.
 
 Richiesta:
@@ -192,6 +193,11 @@ Il ripristino conosce la revisione della tombstone. Gli esiti sono `settled`, `j
 Creazioni concorrenti con lo stesso nome normalizzato nello stesso space convergono sul primo progetto
 salvato sotto il lock. Un alias stabile conserva la corrispondenza nei retry; l'esito `joined` contiene l'ID
 canonico. Rinomine che collidono con un progetto già esistente restituiscono `name_taken` e lo stato corrente.
+
+Un progetto spostato fuori da uno space che la stessa richiesta elimina non segue la cascata. Se nella destinazione
+c'è già il suo nome si unisce a quel progetto: esito `joined`, tombstone del suo ID, alias verso il canonico e nuova
+revisione del canonico, perché il mittente ignora ciò che è più vecchio della sua base. Se la sua modifica perde
+sull'ultima vincente, si sposta comunque con il nome corrente.
 
 Lo snapshot degli space e i progetti hanno una sola revisione coerente. Sul client applicare prima i parent
 vivi, poi i progetti e infine le eliminazioni degli space, dopo aver scaricato tutte le pagine necessarie.

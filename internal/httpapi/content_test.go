@@ -172,6 +172,104 @@ func TestConcurrentNamesAndSpaceTransfer(t *testing.T) {
 		t.Fatal("old content tombstone pruned")
 	}
 }
+
+// What a phone sends moving a space's content elsewhere: the projects, then the space's deletion, in one request.
+func (f *fixture) moveOut(token string, since int64, space string, projects []projectWire, deleted []deletionWire) deltaWire {
+	return parse[deltaWire](f.t, f.call("POST", "/v1/sync", map[string]any{"since": since, "projects": projects, "deleted": deleted, "spaces": []any{}, "deleted_spaces": []map[string]any{{"id": space, "deleted_at": time.Now().UTC()}}}, token, 200))
+}
+func (f *fixture) projectNamed(token, name string) []projectWire {
+	var found []projectWire
+	for _, p := range f.content(token, 0, nil, nil).Projects {
+		if p.Name == name {
+			found = append(found, p)
+		}
+	}
+	return found
+}
+func TestProjectMovedOverADeletedTwinSurvivesItsSpace(t *testing.T) {
+	f := newFixture(t)
+	_, a := f.account("owner")
+	source := f.space(a.AccessToken, "Source")
+	destination := f.space(a.AccessToken, "Destination")
+	moved := projectWire{ID: newUUID(), Space: source.ID, Name: "Common", At: past(time.Minute)}
+	moved.Base = f.content(a.AccessToken, 0, []projectWire{moved}, nil).Outcomes[0].Project.Revision
+	twin := projectWire{ID: newUUID(), Space: destination.ID, Name: "Common", At: past(time.Minute)}
+	twinBase := f.content(a.AccessToken, 0, []projectWire{twin}, nil).Outcomes[0].Project.Revision
+	moved.Space, moved.At = destination.ID, time.Now().UTC()
+	f.moveOut(a.AccessToken, 0, source.ID, []projectWire{moved}, []deletionWire{{ID: twin.ID, At: time.Now().UTC(), Base: twinBase}})
+	live := f.projectNamed(a.AccessToken, "Common")
+	if len(live) != 1 || live[0].ID != moved.ID || live[0].Space != destination.ID {
+		t.Fatalf("the project was lost with its twin and its space: %+v", live)
+	}
+}
+func TestDeletedProjectFreesItsNameInTheSameRequest(t *testing.T) {
+	f := newFixture(t)
+	_, a := f.account("owner")
+	space := f.space(a.AccessToken, "Space")
+	old := projectWire{ID: newUUID(), Space: space.ID, Name: "Name", At: past(time.Minute)}
+	oldBase := f.content(a.AccessToken, 0, []projectWire{old}, nil).Outcomes[0].Project.Revision
+	renamed := projectWire{ID: newUUID(), Space: space.ID, Name: "Other", At: past(time.Minute)}
+	renamed.Base = f.content(a.AccessToken, 0, []projectWire{renamed}, nil).Outcomes[0].Project.Revision
+	renamed.Name, renamed.At = "Name", time.Now().UTC()
+	result := f.content(a.AccessToken, 0, []projectWire{renamed}, []deletionWire{{ID: old.ID, At: time.Now().UTC(), Base: oldBase}})
+	live := f.projectNamed(a.AccessToken, "Name")
+	if len(live) != 1 || live[0].ID != renamed.ID {
+		t.Fatalf("the rename lost to a project deleted with it: %+v, outcomes %+v", live, result.Outcomes)
+	}
+}
+func TestProjectMovedOntoAnUnknownTwinJoinsIt(t *testing.T) {
+	f := newFixture(t)
+	_, a := f.account("owner")
+	source := f.space(a.AccessToken, "Source")
+	destination := f.space(a.AccessToken, "Destination")
+	// made after the moved one's last revision would be fine too; here the twin is older, as the base can be ahead of it
+	twin := projectWire{ID: newUUID(), Space: destination.ID, Name: "Common", At: past(time.Minute)}
+	f.content(a.AccessToken, 0, []projectWire{twin}, nil)
+	moved := projectWire{ID: newUUID(), Space: source.ID, Name: "COMMON", At: past(time.Minute)}
+	moved.Base = f.content(a.AccessToken, 0, []projectWire{moved}, nil).Outcomes[0].Project.Revision
+	moved.Space, moved.At = destination.ID, time.Now().UTC()
+	result := f.moveOut(a.AccessToken, 0, source.ID, []projectWire{moved}, nil)
+	o := result.Outcomes[0]
+	if o.Code != "joined" || o.Project == nil || o.Project.ID != twin.ID || o.Project.Space != destination.ID {
+		t.Fatalf("the move didn't join the project there: %+v", o)
+	}
+	if o.Project.Revision <= moved.Base {
+		t.Fatalf("the sender would ignore revision %d with its base at %d", o.Project.Revision, moved.Base)
+	}
+	if live := f.projectNamed(a.AccessToken, "Common"); len(live) != 1 || live[0].ID != twin.ID {
+		t.Fatalf("the twin must stay, alone: %+v", live)
+	}
+	// another device learns the moved one ended; a retry finds the same answer
+	var ended bool
+	for _, d := range result.Deleted {
+		ended = ended || d.ID == moved.ID
+	}
+	if !ended {
+		t.Fatalf("no tombstone of the joined project: %+v", result.Deleted)
+	}
+	retry := f.moveOut(a.AccessToken, result.Next, source.ID, []projectWire{moved}, nil)
+	if retry.Outcomes[0].Project == nil || retry.Outcomes[0].Project.ID != twin.ID || retry.Revision != result.Revision {
+		t.Fatalf("the retry changed something: %+v", retry)
+	}
+}
+func TestProjectMovedOutLeavesEvenWhenItsEditLost(t *testing.T) {
+	f := newFixture(t)
+	_, a := f.account("owner")
+	source := f.space(a.AccessToken, "Source")
+	destination := f.space(a.AccessToken, "Destination")
+	moved := projectWire{ID: newUUID(), Space: source.ID, Name: "Old name", At: past(time.Hour)}
+	base := f.content(a.AccessToken, 0, []projectWire{moved}, nil).Outcomes[0].Project.Revision
+	// another device renamed it after this phone, still offline, moved it
+	newer := moved
+	newer.Name, newer.At, newer.Base = "New name", past(time.Minute), base
+	f.content(a.AccessToken, 0, []projectWire{newer}, nil)
+	moved.Space, moved.At, moved.Base = destination.ID, past(30*time.Minute), base
+	f.moveOut(a.AccessToken, 0, source.ID, []projectWire{moved}, nil)
+	live := f.projectNamed(a.AccessToken, "New name")
+	if len(live) != 1 || live[0].ID != moved.ID || live[0].Space != destination.ID {
+		t.Fatalf("the project must be in the destination with the latest name: %+v", live)
+	}
+}
 func TestContentIsolationAndValidation(t *testing.T) {
 	f := newFixture(t)
 	_, a := f.account("owner")

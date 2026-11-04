@@ -58,6 +58,45 @@ func resolveProject(ctx context.Context, tx *sql.Tx, user, id string) (string, b
 	}
 	return target, owner != user, err
 }
+
+// endProject removes a project and leaves its tombstone.
+func endProject(ctx context.Context, tx *sql.Tx, user, id string, at time.Time) (*cloud.ContentDeletion, error) {
+	n, err := nextRevision(ctx, tx, user)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM projects WHERE id=$1`, id); err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO content_tombstones(kind,id,owner_id,deleted_at,revision) VALUES('project',$1,$2,$3,$4)`, id, user, at, n); err != nil {
+		return nil, err
+	}
+	return &cloud.ContentDeletion{ID: id, DeletedAt: at, Revision: n}, nil
+}
+
+// joinProject ends project id in favour of target, and what named id now names target. Target takes a new revision:
+// the sender's base may be ahead of target's, and it ignores what is older than its base.
+func joinProject(ctx context.Context, tx *sql.Tx, user, id, target string, at time.Time) (*cloud.Project, error) {
+	if _, err := endProject(ctx, tx, user, id, at); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE project_aliases SET target_id=$2 WHERE target_id=$1`, id, target); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO project_aliases(id,owner_id,target_id) VALUES($1,$2,$3)`, id, user, target); err != nil {
+		return nil, err
+	}
+	n, err := nextRevision(ctx, tx, user)
+	if err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE projects SET revision=$2 WHERE id=$1`, target, n); err != nil {
+		return nil, err
+	}
+	joined, _, _, err := projectAt(ctx, tx, user, target)
+	return joined, err
+}
+
 func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) (any, bool, error) {
 	var head int64
 	var now time.Time
@@ -96,6 +135,38 @@ func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) 
 		}
 	}
 	out := cloud.SyncDelta{Projects: []cloud.Project{}, Deleted: []cloud.ContentDeletion{}, Outcomes: []cloud.SyncOutcome{}}
+	// Deletions first: one that frees a name lets a project in this same request take it.
+	for _, v := range c.ProjectDeleted {
+		id, foreign, err := resolveProject(ctx, tx, user, v.ID)
+		if err != nil {
+			return nil, false, err
+		}
+		p, d, foreignRecord, err := projectAt(ctx, tx, user, id)
+		if err != nil {
+			return nil, false, err
+		}
+		outcome := cloud.SyncOutcome{ID: v.ID, Code: "settled", Project: p, Deleted: d}
+		if foreign || foreignRecord {
+			outcome.Code = "foreign_id"
+			outcome.Project = nil
+			outcome.Deleted = nil
+		} else if p != nil && (v.BaseRevision == p.Revision || (!v.DeletedAt.After(now) && clamp(v.DeletedAt).After(p.UpdatedAt))) {
+			gone, err := endProject(ctx, tx, user, id, clamp(v.DeletedAt))
+			if err != nil {
+				return nil, false, err
+			}
+			outcome.Project = nil
+			outcome.Deleted = gone
+		}
+		out.Outcomes = append(out.Outcomes, outcome)
+	}
+	// A project moved out of a space this request deletes has to leave it, or the deletion takes it along.
+	deleting := map[string]bool{}
+	if c.SyncSpaces {
+		for _, d := range c.Deleted {
+			deleting[d.ID] = true
+		}
+	}
 	for _, v := range c.Projects {
 		id, foreign, err := resolveProject(ctx, tx, user, v.ID)
 		if err != nil {
@@ -135,18 +206,29 @@ func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) 
 		}
 		// An alias is a settled identity, never a second creation overwriting its target.
 		win := id == v.ID && (v.BaseRevision == rev || (!v.UpdatedAt.After(now) && at.After(current)))
-		same := p != nil && p.SpaceID == v.SpaceID && p.Name == strings.TrimSpace(v.Name)
-		if win && !same {
+		name := strings.TrimSpace(v.Name)
+		leaving := id == v.ID && p != nil && p.SpaceID != v.SpaceID && deleting[p.SpaceID]
+		if leaving && !win {
+			// The edit lost, the move doesn't: it goes as it is now.
+			name, at = p.Name, current
+		}
+		same := p != nil && p.SpaceID == v.SpaceID && p.Name == name
+		if (win || leaving) && !same {
 			var duplicate string
-			err = tx.QueryRowContext(ctx, `SELECT id::text FROM projects WHERE owner_id=$1 AND space_id=$2 AND name_key=$3 AND id<>$4`, user, v.SpaceID, projectKey(v.Name), id).Scan(&duplicate)
+			err = tx.QueryRowContext(ctx, `SELECT id::text FROM projects WHERE owner_id=$1 AND space_id=$2 AND name_key=$3 AND id<>$4`, user, v.SpaceID, projectKey(name), id).Scan(&duplicate)
 			if err == nil {
-				if p == nil && d == nil {
+				switch {
+				case p == nil && d == nil:
 					if _, err = tx.ExecContext(ctx, `INSERT INTO project_aliases(id,owner_id,target_id) VALUES($1,$2,$3)`, v.ID, user, duplicate); err != nil {
 						return nil, false, err
 					}
 					outcome.Project, outcome.Deleted, _, err = projectAt(ctx, tx, user, duplicate)
 					outcome.Code = "joined"
-				} else {
+				case leaving:
+					outcome.Project, err = joinProject(ctx, tx, user, id, duplicate, at)
+					outcome.Deleted = nil
+					outcome.Code = "joined"
+				default:
 					outcome.Code = "name_taken"
 				}
 				if err != nil {
@@ -162,43 +244,12 @@ func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) 
 				if _, err = tx.ExecContext(ctx, `DELETE FROM content_tombstones WHERE kind='project' AND id=$1`, id); err != nil {
 					return nil, false, err
 				}
-				if _, err = tx.ExecContext(ctx, `INSERT INTO projects(id,owner_id,space_id,name,name_key,updated_at,revision) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO UPDATE SET space_id=EXCLUDED.space_id,name=EXCLUDED.name,name_key=EXCLUDED.name_key,updated_at=EXCLUDED.updated_at,revision=EXCLUDED.revision`, id, user, v.SpaceID, strings.TrimSpace(v.Name), projectKey(v.Name), at, n); err != nil {
+				if _, err = tx.ExecContext(ctx, `INSERT INTO projects(id,owner_id,space_id,name,name_key,updated_at,revision) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO UPDATE SET space_id=EXCLUDED.space_id,name=EXCLUDED.name,name_key=EXCLUDED.name_key,updated_at=EXCLUDED.updated_at,revision=EXCLUDED.revision`, id, user, v.SpaceID, name, projectKey(name), at, n); err != nil {
 					return nil, false, err
 				}
-				outcome.Project = &cloud.Project{ID: id, SpaceID: v.SpaceID, Name: strings.TrimSpace(v.Name), UpdatedAt: at, Revision: n}
+				outcome.Project = &cloud.Project{ID: id, SpaceID: v.SpaceID, Name: name, UpdatedAt: at, Revision: n}
 				outcome.Deleted = nil
 			}
-		}
-		out.Outcomes = append(out.Outcomes, outcome)
-	}
-	for _, v := range c.ProjectDeleted {
-		id, foreign, err := resolveProject(ctx, tx, user, v.ID)
-		if err != nil {
-			return nil, false, err
-		}
-		p, d, foreignRecord, err := projectAt(ctx, tx, user, id)
-		if err != nil {
-			return nil, false, err
-		}
-		outcome := cloud.SyncOutcome{ID: v.ID, Code: "settled", Project: p, Deleted: d}
-		if foreign || foreignRecord {
-			outcome.Code = "foreign_id"
-			outcome.Project = nil
-			outcome.Deleted = nil
-		} else if p != nil && (v.BaseRevision == p.Revision || (!v.DeletedAt.After(now) && clamp(v.DeletedAt).After(p.UpdatedAt))) {
-			n, err := nextRevision(ctx, tx, user)
-			if err != nil {
-				return nil, false, err
-			}
-			at := clamp(v.DeletedAt)
-			if _, err = tx.ExecContext(ctx, `DELETE FROM projects WHERE id=$1`, id); err != nil {
-				return nil, false, err
-			}
-			if _, err = tx.ExecContext(ctx, `INSERT INTO content_tombstones(kind,id,owner_id,deleted_at,revision) VALUES('project',$1,$2,$3,$4)`, id, user, at, n); err != nil {
-				return nil, false, err
-			}
-			outcome.Project = nil
-			outcome.Deleted = &cloud.ContentDeletion{ID: id, DeletedAt: at, Revision: n}
 		}
 		out.Outcomes = append(out.Outcomes, outcome)
 	}
