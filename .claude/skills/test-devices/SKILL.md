@@ -70,4 +70,23 @@ Notification destinations: `am start -n it.gabrielegroppo.pallino/com.gabriele.p
 com.gabriele.pallino.TASK <id>` or `--es com.gabriele.pallino.OPEN tasks|review`. Crashes:
 `$adb -s "$phone" logcat -d -t 300 | grep -E "FATAL|AndroidRuntime"`.
 
+## Scripts that save writing it all again
+
+`scripts/device.py` drives a device by what is on screen (`dump`, `tap TEXT`, `type`, `swipeto`, `wait TEXT SECONDS`,
+`crashes`…), and `scripts/second_device.py` is another phone on a throwaway Pallino Cloud account, through the API: it
+changes things while the app is open, and `state` shows what the server has. Run either with no arguments for its commands.
+
+```bash
+d=scripts/device.py; two=scripts/second_device.py
+$two register
+$d tap "Sign in to keep"; $d field 0; $d type "$($two field email)"; $d field 1; $d type "$($two field password)"
+sid=$($two state | awk "/'Personal'/{print \$1}"); $two space-rename "$sid" "Renamed"; $d wait "Renamed" 30
+$two delete-account
+```
+
+What went wrong before: the last field on screen may be New person rather than New project, so tap a field by name; a swipe
+that starts on the keyboard types; a password field may not empty, so close and reopen its dialog. The public server is
+`https://pallino-cloud.onrender.com`; the debug build proposes the computer, so write it in the sign-in form.
+`scripts/smoke.py` in pallino-cloud checks that server through its API, with no device.
+
 When done, say which build is on which device and what test data you left there or deleted.
