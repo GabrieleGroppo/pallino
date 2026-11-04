@@ -438,7 +438,13 @@ task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo
 schedule e navigazione condivisa tra le schede), e in fondo la versione installata
 ("0.14-beta (build N)").
 
-**Pallino Cloud** (impostazioni, icona della nuvola): l'interruttore apre l'accesso, o la creazione di un account
+**Benvenuto**: al primo avvio puoi scegliere **Online**, con accesso o registrazione a Pallino Cloud, oppure
+**Offline**, con il solo profilo locale. Le due schede mostrano la mascotte: online i pallini salgono nella nuvola,
+offline restano con Pallino. L'accesso prende il nome dall'account e apre subito l'app; non serve creare prima un
+profilo locale. Offline puoi collegarti in seguito dalle impostazioni. Il ripristino di un backup resta disponibile.
+
+**Pallino Cloud**: il pulsante nel benvenuto e l'interruttore nelle impostazioni (icona della nuvola) aprono
+l'accesso o la creazione di un account
 (email, password di almeno 15 caratteri, nome e cognome). Il backend è [pallino-cloud](https://github.com/GabrieleGroppo/pallino-cloud)
 (in sviluppo: `docker compose up` sul computer, e la build di debug usa `http://10.0.2.2:8080`, il computer visto
 dall'emulatore; la release propone `https://pallino-cloud.onrender.com`, e l'indirizzo resta modificabile). Dopo l'accesso il profilo del telefono prende il nome

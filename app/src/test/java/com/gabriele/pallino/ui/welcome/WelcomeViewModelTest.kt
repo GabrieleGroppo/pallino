@@ -3,6 +3,10 @@ package com.gabriele.pallino.ui.welcome
 import androidx.lifecycle.ViewModelStore
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.settings.AppSettings
+import com.gabriele.pallino.data.account.CloudAccount
+import com.gabriele.pallino.data.account.CloudError
+import com.gabriele.pallino.data.account.CloudProfile
+import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -29,8 +33,10 @@ class WelcomeViewModelTest {
         val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(legacyName = "Ada") }
         val transfer = FakeTransferRepository()
         val messages = Messages(backgroundScope)
+        val account = FakeAccountRepository()
         val model = WelcomeViewModel(
             tasks, FakeNoteRepository(), FakeSpaceRepository(listOf(Space("University", id = UNIVERSITY))), settings, transfer, messages, backgroundScope,
+            account, SyncProfile(account, settings), "https://cloud.example",
         ).also { models.put("welcome", it) }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
@@ -47,5 +53,60 @@ class WelcomeViewModelTest {
         assertEquals("Ada", settings.settings.value.firstName)
         assertEquals("Lovelace", settings.settings.value.lastName)
         assertTrue(settings.settings.value.hasUser)
+        assertEquals(CloudAccount.SignedOut, account.account.value)
+    }
+
+    private fun TestScope.model(account: FakeAccountRepository, settings: FakeSettingsRepository): WelcomeViewModel =
+        WelcomeViewModel(
+            FakeTaskRepository(), FakeNoteRepository(), FakeSpaceRepository(), settings, FakeTransferRepository(),
+            Messages(backgroundScope), backgroundScope, account, SyncProfile(account, settings), "https://cloud.example",
+        ).also { models.put("welcome", it) }
+
+    @Test fun signingInCompletesWelcomeWithTheCloudName() = runTest {
+        val settings = FakeSettingsRepository()
+        val account = FakeAccountRepository(CloudProfile("ada@example.com", "Ada", "Lovelace"))
+        val model = model(account, settings)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        runCurrent()
+        assertEquals("https://cloud.example", model.uiState.value.defaultServer)
+        assertNull(model.signIn("https://cloud.example", "ada@example.com", account.password))
+        assertTrue(settings.settings.value.hasUser)
+        assertEquals("Ada", settings.settings.value.firstName)
+        assertEquals("Lovelace", settings.settings.value.lastName)
+        assertTrue(account.account.value is CloudAccount.SignedIn)
+    }
+
+    @Test fun failedSignInKeepsWelcomeOpenAndCanBeRetried() = runTest {
+        val settings = FakeSettingsRepository()
+        val account = FakeAccountRepository(CloudProfile("ada@example.com", "Ada", "Lovelace"))
+        val model = model(account, settings)
+        assertEquals("Wrong email or password", model.signIn("https://cloud.example", "ada@example.com", "wrong"))
+        account.failNext = CloudError.Unreachable
+        assertEquals("The server can't be reached", model.signIn("https://cloud.example", "ada@example.com", account.password))
+        assertFalse(settings.settings.value.hasUser)
+        assertEquals(CloudAccount.SignedOut, account.account.value)
+        assertNull(model.signIn("https://cloud.example", "ada@example.com", account.password))
+        assertTrue(settings.settings.value.hasUser)
+    }
+
+    @Test fun registrationCompletesWelcomeAndFailureDoesNotSaveALocalProfile() = runTest {
+        val settings = FakeSettingsRepository()
+        val account = FakeAccountRepository()
+        val model = model(account, settings)
+        account.failNext = CloudError.EmailTaken
+        assertNotNull(model.register("https://cloud.example", "ada@example.com", "Ada", "Lovelace", account.password))
+        assertFalse(settings.settings.value.hasUser)
+        assertNull(model.register("https://cloud.example", "ada@example.com", " Ada ", " Lovelace ", account.password))
+        assertEquals("Ada", settings.settings.value.firstName)
+        assertEquals("Lovelace", settings.settings.value.lastName)
+        assertTrue(account.account.value is CloudAccount.SignedIn)
+    }
+
+    @Test fun blankOfflineNameDoesNotCompleteWelcome() = runTest {
+        val settings = FakeSettingsRepository()
+        val model = model(FakeAccountRepository(), settings)
+        model.onAction(WelcomeAction.Started("   ", "Lovelace"))
+        runCurrent()
+        assertFalse(settings.settings.value.hasUser)
     }
 }

@@ -1,18 +1,11 @@
 package com.gabriele.pallino.ui.welcome
 
-import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -21,11 +14,14 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -34,23 +30,45 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.gabriele.pallino.ui.*
+import com.gabriele.pallino.ui.Pill
+import com.gabriele.pallino.ui.Toaster
 import com.gabriele.pallino.ui.common.EntryScope
+import com.gabriele.pallino.ui.profile.CloudSignInDialog
+import com.gabriele.pallino.ui.rememberExporter
+import com.gabriele.pallino.ui.theme.Appearance
+import com.gabriele.pallino.ui.theme.Brand
 
-/** First launch, or after "Erase data": the app asks who you are before anything else. */
+/** First launch, or after erasing this phone: choose Pallino Cloud or a local profile. */
 @Composable
 fun WelcomeRoute(factory: ViewModelProvider.Factory, toaster: Toaster) = EntryScope("welcome") {
     val viewModel: WelcomeViewModel = viewModel(factory = factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    if (!state.isLoading) WelcomeScreen(state, viewModel::onAction, toaster)
+    var signingIn by rememberSaveable { mutableStateOf(false) }
+    var first by rememberSaveable { mutableStateOf("") }
+    var last by rememberSaveable { mutableStateOf("") }
+    if (!state.isLoading) WelcomeScreen(
+        state, viewModel::onAction, toaster,
+        onConnect = { firstName, lastName -> first = firstName; last = lastName; signingIn = true },
+        connecting = signingIn,
+    )
+    if (signingIn && !state.isLoading) CloudSignInDialog(
+        server = state.defaultServer, email = "", firstName = first, lastName = last,
+        onSignIn = viewModel::signIn, onRegister = viewModel::register, onDone = { signingIn = false },
+    )
 }
 
 @Composable
-fun WelcomeScreen(state: WelcomeUiState, onAction: (WelcomeAction) -> Unit, toaster: Toaster) {
+fun WelcomeScreen(
+    state: WelcomeUiState,
+    onAction: (WelcomeAction) -> Unit,
+    toaster: Toaster,
+    onConnect: (String, String) -> Unit,
+    connecting: Boolean = false,
+) {
     val exporter = rememberExporter(toaster)
-    var first by remember { mutableStateOf(state.legacyName) }
-    var last by remember { mutableStateOf("") }
-    // the app's own colours: dark brown on beige, like the icon; in the dark theme the other way round
+    var online by rememberSaveable { mutableStateOf(true) }
+    var first by rememberSaveable { mutableStateOf(state.legacyName) }
+    var last by rememberSaveable { mutableStateOf("") }
     val dark = Appearance.dark
     val page = if (dark) Brand.Brown else Brand.Beige
     val ink = if (dark) Brand.Beige else Brand.Brown
@@ -63,32 +81,33 @@ fun WelcomeScreen(state: WelcomeUiState, onAction: (WelcomeAction) -> Unit, toas
     )
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .background(page)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 32.dp),
+        Modifier.fillMaxSize().background(page).statusBarsPadding().navigationBarsPadding().imePadding()
+            .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        PallinoLogo(size = 64.dp)
-        Spacer(Modifier.height(8.dp))
         Text("Welcome to Pallino", color = ink, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-        Text("Tasks and notes, sorted by space. Everything stays on this phone.", color = ink.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 22.sp)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = first, onValueChange = { first = it }, label = { Text("First name") }, singleLine = true,
-            colors = fieldColors, modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+        Text("Tasks and notes, sorted by space. Choose how to start.", color = ink.copy(alpha = 0.85f), fontSize = 16.sp, lineHeight = 22.sp)
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            WelcomeModeCard(true, online, ink, fill, Modifier.weight(1f), animate = !connecting) { online = true }
+            WelcomeModeCard(false, !online, ink, fill, Modifier.weight(1f)) { online = false }
+        }
+        Text(
+            if (online) "Sync your profile, spaces and projects with Pallino Cloud."
+            else "No account needed. You can connect to Cloud later.",
+            color = ink.copy(alpha = 0.85f), fontSize = 15.sp, lineHeight = 21.sp,
         )
-        OutlinedTextField(
-            value = last, onValueChange = { last = it }, label = { Text("Last name") }, singleLine = true,
-            colors = fieldColors, modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-        )
-        // tasks of an old install, or a backup (or the demo) just restored: they stay
+        if (!online) {
+            OutlinedTextField(
+                value = first, onValueChange = { first = it }, label = { Text("First name") }, singleLine = true,
+                colors = fieldColors, modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
+            )
+            OutlinedTextField(
+                value = last, onValueChange = { last = it }, label = { Text("Last name") }, singleLine = true,
+                colors = fieldColors, modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+            )
+        }
         if (state.hasOwnData) {
             Text(
                 "Your ${state.tasks} tasks and ${state.notes} notes are already here and stay as they are.",
@@ -96,31 +115,46 @@ fun WelcomeScreen(state: WelcomeUiState, onAction: (WelcomeAction) -> Unit, toas
                 modifier = Modifier.fillMaxWidth().background(fill, RoundedCornerShape(16.dp)).padding(16.dp),
             )
         }
-        Spacer(Modifier.height(8.dp))
-        val ready = first.isNotBlank()
+        val ready = online || first.isNotBlank()
         Pill(
-            onClick = if (ready) ({ onAction(WelcomeAction.Started(first, last)) }) else null,
+            onClick = if (!ready) null else ({
+                if (online) onConnect(first, last) else onAction(WelcomeAction.Started(first, last))
+            }),
             background = if (ready) ink else ink.copy(alpha = 0.15f),
-            height = 56.dp,
-            modifier = Modifier.fillMaxWidth(),
+            height = 56.dp, modifier = Modifier.fillMaxWidth(),
         ) {
             Spacer(Modifier.weight(1f))
-            Text("Start", color = if (ready) page else ink.copy(alpha = 0.55f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(
+                if (online) "Connect to Pallino Cloud" else "Continue offline",
+                color = if (ready) page else ink.copy(alpha = 0.55f), fontSize = 16.sp, fontWeight = FontWeight.Bold,
+            )
             Spacer(Modifier.weight(1f))
         }
         Pill(
-            onClick = {
-                exporter.openFile { name, bytes -> onAction(WelcomeAction.FileImported(name, bytes)) }
-            },
-            background = Color.Transparent,
-            height = 52.dp,
-            modifier = Modifier.fillMaxWidth(),
+            onClick = { exporter.openFile { name, bytes -> onAction(WelcomeAction.FileImported(name, bytes)) } },
+            background = Color.Transparent, height = 52.dp, modifier = Modifier.fillMaxWidth(),
         ) {
             Spacer(Modifier.weight(1f))
-            // the demo (pallino-demo.json, with each release) is a backup too
             Text("Restore a backup or the demo", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
         }
-        Text("Offline beta · nothing leaves the phone unless you export it.", color = ink.copy(alpha = 0.75f), fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun WelcomeModeCard(
+    online: Boolean, selected: Boolean, ink: Color, fill: Color, modifier: Modifier, animate: Boolean = true, onSelect: () -> Unit,
+) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier.clip(shape).background(fill)
+            .border(if (selected) 2.dp else 1.dp, ink.copy(alpha = if (selected) 1f else 0.2f), shape)
+            .selectable(selected, role = Role.RadioButton, onClick = onSelect).padding(vertical = 16.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        WelcomeModeIllustration(online, ink, Modifier.fillMaxWidth().height(144.dp), animate)
+        Text(if (online) "Online" else "Offline", color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(if (online) "Pallino Cloud" else "On this phone", color = ink.copy(alpha = 0.8f), fontSize = 13.sp)
     }
 }

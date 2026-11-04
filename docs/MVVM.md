@@ -657,3 +657,21 @@ dati: trasferimento esplicito tramite backup, senza cancellazione automatica del
 Verifica: 453 test Play passati, lint senza errori, APK Play e FOSS compilati. La build Play 0.14-beta (18) con il
 nuovo package si avvia sul Pixel_10a senza crash e riceve le push reali del progetto `pallino-dev`; esito in
 `docs/SYNC-VERIFICATION.md` di pallino-cloud.
+
+## Benvenuto online o offline (4 novembre 2026)
+
+- Due schede affiancate, **Online / Pallino Cloud** e **Offline / On this phone**, riusano la mascotte vettoriale.
+  Online cinque pallini salgono e convergono nella nuvola; offline i pallini restano attorno a Pallino. L'animazione
+  si ferma quando l'app non è in primo piano o il dialogo di accesso copre il benvenuto.
+- `WelcomeRoute` riusa `CloudSignInDialog`; `WelcomeScreen` riceve la callback di connessione. Il ViewModel usa
+  `AccountRepository` e `SyncProfile`: solo un accesso o una registrazione riusciti importano il nome dell'account
+  e completano il benvenuto. Errori e annullamento lasciano disponibile la scelta offline. Il server iniziale è lo
+  stesso delle impostazioni (locale in debug, pubblico in release), sempre modificabile.
+- Offline resta il profilo locale, senza account; nome e scelta resistono alle ricreazioni. Il ripristino dei backup
+  resta disponibile in entrambe le modalità e conserva task e note già presenti.
+- Verifica: 7 test dedicati a ViewModel e schermata; `scripts/check.sh`: 510 test passati, lint senza errori
+  (15 warning), build FOSS riuscita. Compilata anche Play debug. Pixel **10a**
+  (`Pixel_10a`, `emulator-5556`, Play debug 0.14-beta), come richiesto: registrazione sul server pubblico, accesso,
+  password errata e nuovo tentativo, annullamento, avvio offline in modalità aereo, screenshot e assenza di crash.
+  Il Pixel 10 non è stato usato. Account Cloud temporaneo eliminato e 10a lasciato al benvenuto; copia verificata
+  dei dati precedenti in `/tmp/pallino-10a-before-welcome.tar`.

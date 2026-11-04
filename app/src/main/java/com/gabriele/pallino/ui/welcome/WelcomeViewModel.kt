@@ -5,16 +5,21 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gabriele.pallino.AppContainer
+import com.gabriele.pallino.data.account.AccountRepository
+import com.gabriele.pallino.data.account.CloudResult
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.transfer.TransferRepository
+import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.logic.transfer.ImportPickedFile
 import com.gabriele.pallino.logic.transfer.PickedFile
 import com.gabriele.pallino.logic.transfer.addedMessage
 import com.gabriele.pallino.ui.common.Messages
+import com.gabriele.pallino.ui.common.text
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -26,6 +31,7 @@ data class WelcomeUiState(
     val isLoading: Boolean = true,
     /** A name typed before 0.9, to start the field with. */
     val legacyName: String = "",
+    val defaultServer: String = "",
     /** Tasks and notes already here (an old install, a backup or the demo just restored): they stay. */
     val tasks: Int = 0,
     val notes: Int = 0,
@@ -40,7 +46,7 @@ sealed interface WelcomeAction {
     class FileImported(val name: String, val bytes: ByteArray) : WelcomeAction
 }
 
-/** The first launch, or after Erase all data: the app asks who you are before anything else. */
+/** The first launch: connect to Pallino Cloud or start with a profile on this phone. */
 class WelcomeViewModel(
     tasks: TaskRepository,
     notes: NoteRepository,
@@ -49,17 +55,23 @@ class WelcomeViewModel(
     private val transfer: TransferRepository,
     private val messages: Messages,
     private val appScope: CoroutineScope,
+    private val account: AccountRepository,
+    private val syncProfile: SyncProfile,
+    private val defaultServer: String,
 ) : ViewModel() {
     private val importPicked = ImportPickedFile(transfer)
 
     val uiState: StateFlow<WelcomeUiState> = combine(tasks.observeTasks(), notes.observeNotes(), settings.observeSettings()) { t, n, s ->
-        WelcomeUiState(isLoading = false, legacyName = s.legacyName.orEmpty(), tasks = t.size, notes = n.size)
+        WelcomeUiState(isLoading = false, legacyName = s.legacyName.orEmpty(), defaultServer = defaultServer, tasks = t.size, notes = n.size)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WelcomeUiState())
 
     fun onAction(action: WelcomeAction) {
         appScope.launch {
             when (action) {
-                is WelcomeAction.Started -> settings.updateSettings { it.copy(firstName = action.firstName.trim(), lastName = action.lastName.trim()) }
+                is WelcomeAction.Started -> {
+                    val first = action.firstName.trim()
+                    if (first.isNotEmpty()) settings.updateSettings { it.copy(firstName = first, lastName = action.lastName.trim()) }
+                }
                 is WelcomeAction.FileImported -> {
                     val all = spaces.observeSpaces().first()
                     val current = settings.observeSettings().first().currentSpace
@@ -73,12 +85,27 @@ class WelcomeViewModel(
         }
     }
 
+    /** Finish the profile import even when saving the name removes this welcome screen. */
+    suspend fun signIn(server: String, email: String, password: String): String? = appScope.async {
+        when (val result = account.signIn(server, email, password)) {
+            is CloudResult.Ok -> { syncProfile.takeFromServer(result.value); null }
+            is CloudResult.Failed -> result.error.text()
+        }
+    }.await()
+
+    suspend fun register(server: String, email: String, firstName: String, lastName: String, password: String): String? = appScope.async {
+        when (val result = account.register(server, email, firstName, lastName, password)) {
+            is CloudResult.Ok -> { syncProfile.takeFromServer(result.value); null }
+            is CloudResult.Failed -> result.error.text()
+        }
+    }.await()
+
     companion object {
-        fun factory(container: AppContainer) = viewModelFactory {
+        fun factory(container: AppContainer, defaultServer: String) = viewModelFactory {
             initializer {
                 WelcomeViewModel(
                     container.tasks, container.notes, container.spaces, container.settings, container.transfer, container.messages,
-                    container.appScope,
+                    container.appScope, container.account, container.syncProfile, defaultServer,
                 )
             }
         }
