@@ -24,8 +24,14 @@ interface NoteRepository {
     /** Puts a note in the archive, or back with false; templates aren't archived. */
     suspend fun archive(id: NoteId, archived: Boolean = true)
 
+    /** The same for several notes, in one change. */
+    suspend fun archive(ids: List<NoteId>, archived: Boolean = true)
+
     /** Moves a note to the trash; its tasks stay, without the link. Returns the trash entry, or null if there was no note. */
     suspend fun delete(id: NoteId): Long?
+
+    /** The same for several notes, in one change, each with an entry of its own; returns the entries. */
+    suspend fun delete(ids: List<NoteId>): List<Long>
 
     /** Folds [otherId] into [keepId]: its tasks move to the kept note and it goes to the trash. Null for templates. */
     suspend fun merge(keepId: NoteId, otherId: NoteId): MergeResult?

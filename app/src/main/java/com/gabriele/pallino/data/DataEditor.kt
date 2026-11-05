@@ -1226,31 +1226,48 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     }
 
     /** Puts a note (or a list) in the archive, or back in Notes with false; the rest stays as it is, its pin too. */
-    fun archiveNote(id: NoteId, archived: Boolean = true) {
-        val i = notes.indexOfFirst { it.id == id }
-        if (i < 0 || notes[i].isTemplate || notes[i].archived == archived) return
-        notes[i] = notes[i].copy(archived = archived)
-        saveNotes()
+    fun archiveNote(id: NoteId, archived: Boolean = true) = archiveNotes(listOf(id), archived)
+
+    /** [archiveNote] for several at once, saved together. */
+    fun archiveNotes(ids: Collection<NoteId>, archived: Boolean = true) {
+        val wanted = ids.toSet()
+        var changed = false
+        notes.forEachIndexed { i, n ->
+            if (n.id in wanted && !n.isTemplate && n.archived != archived) {
+                notes[i] = n.copy(archived = archived)
+                changed = true
+            }
+        }
+        if (changed) saveNotes()
     }
 
     /** Deletes a note (into the trash); its tasks stay, without the link. */
-    fun deleteNote(id: NoteId): Long? {
+    fun deleteNote(id: NoteId): Long? = deleteNotes(listOf(id)).firstOrNull()
+
+    /**
+     * [deleteNote] for several at once, saved together (saving the trash encodes all of it): each note has an entry
+     * of its own, to come back alone. Returns the entries, in the order they were made.
+     */
+    fun deleteNotes(ids: Collection<NoteId>): List<Long> {
+        val linked = tasks.any { it.noteId in ids }
+        val entries = ids.mapNotNull(::moveNoteToTrash)
+        if (entries.isNotEmpty()) {
+            saveTrash()
+            saveNotes()
+        }
+        if (linked) saveTasks()
+        return entries
+    }
+
+    private fun moveNoteToTrash(id: NoteId): Long? {
         val i = notes.indexOfFirst { it.id == id }
         if (i < 0) return null
         val n = notes[i]
         val relinks = tasks.filter { it.noteId == id }.map { Relink(LinkField.Note, id.value, null, taskId = it.id) }
         val what = if (n.isTemplate) "Template" else "Note"
-        val entry = toTrash(Trashed("$what “${n.title.ifBlank { "Untitled" }}”", notes = listOf(n), noteIndex = i, relinks = relinks))
+        val entry = intoTrash(Trashed("$what “${n.title.ifBlank { "Untitled" }}”", notes = listOf(n), noteIndex = i, relinks = relinks))
         notes.removeAt(i)
-        var changed = false
-        tasks.forEachIndexed { i, t ->
-            if (t.noteId == id) {
-                tasks[i] = t.copy(noteId = null)
-                changed = true
-            }
-        }
-        saveNotes()
-        if (changed) saveTasks()
+        tasks.forEachIndexed { i, t -> if (t.noteId == id) tasks[i] = t.copy(noteId = null) }
         return entry
     }
 
@@ -1562,12 +1579,14 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     private fun purgeTrash(now: LocalDateTime = LocalDateTime.now(clock)): Boolean = trash.removeAll { it.at.isBefore(now.minusDays(TRASH_DAYS)) }
 
     /** Puts [e] in the trash, before what it holds is removed: with when, today's date and the spaces as they are. */
-    private fun toTrash(e: Trashed): Long {
+    private fun toTrash(e: Trashed): Long = intoTrash(e).also { saveTrash() }
+
+    /** [toTrash], leaving the saving to the caller. */
+    private fun intoTrash(e: Trashed): Long {
         // the time it happened, and a different one for two deletions in the same millisecond
         val id = maxOf(clock.millis(), (trash.maxOfOrNull { it.id } ?: 0) + 1)
         trash.add(0, e.copy(id = id, at = LocalDateTime.now(clock), spaceNames = spaces.associate { it.id to it.name }))
         purgeTrash()
-        saveTrash()
         return id
     }
 
@@ -1577,8 +1596,23 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
      * whose space has gone since goes to the space with that name, or the first one. A task whose id is in use again
      * gets a new one. False when there is no such entry.
      */
-    fun restore(id: Long?): Boolean {
-        val e = trash.firstOrNull { it.id == id } ?: return false
+    fun restore(id: Long?): Boolean = id != null && restoreAll(listOf(id)) == 1
+
+    /** [restore] for several entries at once, saved together, the last deleted first so each note finds its place. How many came back. */
+    fun restoreAll(ids: Collection<Long>): Int {
+        val entries = trash.filter { it.id in ids }.sortedByDescending { it.id }
+        if (entries.isEmpty()) return 0
+        entries.forEach(::putBack)
+        peopleOfTasks()
+        saveSpaces()
+        saveProjects()
+        saveNotes()
+        saveTasks()
+        saveTrash()
+        return entries.size
+    }
+
+    private fun putBack(e: Trashed) {
         val restoredSpace = e.space?.let { s ->
             val sid = s.id.takeIf { spaceOf(it) == null } ?: SpaceId.new()
             spaces.add(s.copy(name = freeSpaceName(s.name, spaces.map { it.name }), id = sid))
@@ -1640,13 +1674,6 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             }
         }
         trash.remove(e)
-        peopleOfTasks()
-        saveSpaces()
-        saveProjects()
-        saveNotes()
-        saveTasks()
-        saveTrash()
-        return true
     }
 
     /** Deletes a trash entry for good. */

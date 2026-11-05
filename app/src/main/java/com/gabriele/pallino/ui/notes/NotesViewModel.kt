@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gabriele.pallino.AppContainer
 import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
@@ -17,9 +18,12 @@ import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.settings.NotesPreferences
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
+import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.NoteFilters
 import com.gabriele.pallino.logic.filterTags
+import com.gabriele.pallino.ui.common.Messages
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -53,15 +57,24 @@ data class NotesUiState(
     /** How many notes are in the archive (the Archive button says it). */
     val archivedCount: Int = 0,
     val navigation: NavigationPreferences = NavigationPreferences(),
+    /** The notes selected, among those shown: what is out of sight is never acted on. */
+    val selected: Set<NoteId> = emptySet(),
 ) {
     val count: Int get() = pinned.size + others.size
 }
+
+internal fun noteCount(n: Int) = if (n == 1) "1 note" else "$n notes"
 
 sealed interface NotesAction {
     data class ScopePicked(val space: SpaceId?) : NotesAction
     data class ProjectPicked(val project: String?) : NotesAction
     data class TagPicked(val tag: String?) : NotesAction
     data class FiltersChanged(val filters: NoteFilters) : NotesAction
+    data class SelectionToggled(val id: NoteId) : NotesAction
+    data object SelectionCleared : NotesAction
+    /** The selected notes go to the archive, or come back from it. */
+    data object ArchiveSelected : NotesAction
+    data object DeleteSelected : NotesAction
 }
 
 /**
@@ -70,20 +83,27 @@ sealed interface NotesAction {
  */
 class NotesViewModel(
     private val mode: NotesMode,
-    notes: NoteRepository,
+    private val notes: NoteRepository,
     spaces: SpaceRepository,
     projects: ProjectRepository,
     private val settings: SettingsRepository,
+    private val trash: TrashRepository,
+    private val messages: Messages,
+    private val appScope: CoroutineScope,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val templateScope = saved.getStateFlow<String?>(TEMPLATE_SPACE, null)
     private val templateProject = saved.getStateFlow<String?>(TEMPLATE_PROJECT, null)
     private val templateTag = saved.getStateFlow<String?>(TEMPLATE_TAG, null)
     private val templateChoices = combine(templateScope, templateProject, templateTag, ::Triple)
+    private val selection = saved.getStateFlow(SELECTED, ArrayList<String>())
 
     val uiState: StateFlow<NotesUiState> = combine(
-        notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), settings.observeNotesPreferences(), templateChoices,
-    ) { all, spaceList, projectList, prefs, (tScope, tProject, tTag) -> state(all, spaceList, projectList, prefs, tScope, tProject, tTag) }
+        combine(
+            notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), settings.observeNotesPreferences(), templateChoices,
+        ) { all, spaceList, projectList, prefs, (tScope, tProject, tTag) -> state(all, spaceList, projectList, prefs, tScope, tProject, tTag) },
+        selection,
+    ) { state, ids -> state.copy(selected = (state.pinned + state.others).map { it.id }.filter { it.value in ids }.toSet()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotesUiState(mode = mode))
 
     private fun state(
@@ -136,17 +156,43 @@ class NotesViewModel(
                 if (mode == NotesMode.Templates) saved[TEMPLATE_TAG] = action.tag
                 else viewModelScope.launch { settings.setNoteFilters(state.filters.copy(tag = action.tag)) }
             is NotesAction.FiltersChanged -> viewModelScope.launch { settings.setNoteFilters(action.filters) }
+            is NotesAction.SelectionToggled -> {
+                val ids = selection.value
+                val id = action.id.value
+                saved[SELECTED] = ArrayList(if (id in ids) ids - id else ids + id)
+            }
+            NotesAction.SelectionCleared -> saved[SELECTED] = ArrayList<String>()
+            NotesAction.ArchiveSelected -> onSelected { ids ->
+                val archived = mode != NotesMode.Archive
+                notes.archive(ids, archived)
+                messages.show(noteCount(ids.size) + if (archived) " archived" else " back in Notes", "Undo") { notes.archive(ids, !archived) }
+            }
+            NotesAction.DeleteSelected -> onSelected { ids ->
+                val entries = notes.delete(ids)
+                messages.show(noteCount(ids.size) + " deleted", "Undo") { if (trash.restore(entries) > 0) messages.show("Put back") }
+            }
         }
+    }
+
+    /** Ends the selection and does [change] to what it held, in the app's scope: it must finish, whatever the screen does. */
+    private fun onSelected(change: suspend (List<NoteId>) -> Unit) {
+        val ids = uiState.value.selected.toList()
+        saved[SELECTED] = ArrayList<String>()
+        if (ids.isNotEmpty()) appScope.launch { change(ids) }
     }
 
     companion object {
         private const val TEMPLATE_SPACE = "templateSpace"
         private const val TEMPLATE_PROJECT = "templateProject"
         private const val TEMPLATE_TAG = "templateTag"
+        private const val SELECTED = "selected"
 
         fun factory(container: AppContainer, mode: NotesMode) = viewModelFactory {
             initializer {
-                NotesViewModel(mode, container.notes, container.spaces, container.projects, container.settings, createSavedStateHandle())
+                NotesViewModel(
+                    mode, container.notes, container.spaces, container.projects, container.settings, container.trash,
+                    container.messages, container.appScope, createSavedStateHandle(),
+                )
             }
         }
     }

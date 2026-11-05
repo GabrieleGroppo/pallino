@@ -50,7 +50,10 @@ fun NotesScreen(
     val container = data.container
     val mode = if (templates) NotesMode.Templates else if (archive) NotesMode.Archive else NotesMode.Notes
     val model = remember(container, mode) {
-        NotesViewModel(mode, container.notes, container.spaces, container.projects, container.settings, SavedStateHandle())
+        NotesViewModel(
+            mode, container.notes, container.spaces, container.projects, container.settings, container.trash,
+            container.messages, container.appScope, SavedStateHandle(),
+        )
     }
     NotesRoute(model, onNav, onOpenNote, onOpenArchive, onBack, onOpenTemplates, onCreateTemplate)
 }

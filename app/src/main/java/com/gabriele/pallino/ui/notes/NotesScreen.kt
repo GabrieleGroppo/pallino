@@ -83,6 +83,7 @@ import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.ui.common.EntryScope
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.TRASH_DAYS
 import com.gabriele.pallino.logic.whenLabel
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.logic.deadlineLabel
@@ -164,6 +165,10 @@ fun NotesScreen(
     val pinned = state.pinned
     val others = state.others
     val count = state.count
+    // a long press starts selecting; then a tap selects too, and the bar takes the navigation's place
+    val selecting = state.selected.isNotEmpty()
+    val openCard: (Note) -> Unit = { if (selecting) onAction(NotesAction.SelectionToggled(it.id)) else onOpenNote(it) }
+    val selectCard: ((Note) -> Unit)? = if (templates) null else { n -> onAction(NotesAction.SelectionToggled(n.id)) }
 
     // scrolling the notes takes the title up; the chips stay
     val collapsing = rememberCollapsingHeaderState()
@@ -185,7 +190,7 @@ fun NotesScreen(
                 }
                 // a little lighter than the other buttons on a header, as the Filters one in Tasks
                 val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
-                if (!templates) Box {
+                if (!templates && !selecting) Box {
                     RoundIconButton(AppIcons.Filter, if (filters.any) "Filters (active)" else "Filters", { sheet = true },
                         iconSize = 24.dp, background = fill, tint = h.fg)
                     if (filters.any) Box(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = 8.dp)
@@ -194,9 +199,9 @@ fun NotesScreen(
                 if (templates) {
                     RoundIconButton(AppIcons.Plus, "New template", { state.newTemplateSpace?.let(onCreateTemplate) }, iconSize = 22.dp, background = fill, tint = h.fg)
                     RoundIconButton(AppIcons.Close, "Close templates", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
-                } else if (archive) {
+                } else if (archive && !selecting) {
                     RoundIconButton(AppIcons.Close, "Close the archive", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
-                } else {
+                } else if (!selecting) {
                     RoundIconButton(AppIcons.Template, "Templates", onOpenTemplates, iconSize = 22.dp, background = fill, tint = h.fg)
                     val archived = state.archivedCount
                     RoundIconButton(
@@ -272,7 +277,7 @@ fun NotesScreen(
                         filters.any -> "Nothing here. Try changing the filters."
                         !archive -> "No notes here yet. Write one from Add."
                         state.archivedCount == 0 ->
-                            "Nothing archived. A note or a list you archive from its page waits here, out of the way."
+                            "Nothing archived. A note or a list you archive waits here, out of the way."
                         else -> "Nothing archived here."
                     },
                     color = Ink.Muted, fontSize = 16.sp, textAlign = TextAlign.Center,
@@ -281,18 +286,18 @@ fun NotesScreen(
             }
             if (pinned.isNotEmpty()) {
                 Text("Pinned", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
-                NoteGrid(pinned, onOpenNote, state.spaces)
+                NoteGrid(pinned, openCard, state.spaces, state.selected, selectCard)
                 Spacer(Modifier.height(4.dp))
             }
             if (others.isNotEmpty()) {
                 if (pinned.isNotEmpty()) {
                     Text("Others", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
                 }
-                NoteGrid(others, onOpenNote, state.spaces)
+                NoteGrid(others, openCard, state.spaces, state.selected, selectCard)
             }
         }
 
-        BottomNav(
+        if (selecting) SelectionBar(state.selected.size, archive, onAction) else BottomNav(
             preferences = state.navigation,
             selected = NavTab.Notes,
             activeBg = sp?.container ?: Ink.NeutralContainer,
@@ -306,6 +311,41 @@ fun NotesScreen(
         filters = filters, projects = spaceProjects, tags = tagsHere, space = sp,
         count = count, onChange = { onAction(NotesAction.FiltersChanged(it)) }, onDismiss = { sheet = false },
     )
+    }
+}
+
+/** What can be done to the selected notes, as tall as the navigation so the notes don't move; Back ends the selection. */
+@Composable
+private fun SelectionBar(count: Int, inArchive: Boolean, onAction: (NotesAction) -> Unit) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    BackHandler { onAction(NotesAction.SelectionCleared) }
+    Row(
+        Modifier.fillMaxWidth().background(Ink.Surface).navigationBarsPadding().height(80.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val fill = Ink.NeutralContainer
+        RoundIconButton(AppIcons.Close, "Clear selection", { onAction(NotesAction.SelectionCleared) }, iconSize = 22.dp, background = fill, tint = Ink.Text)
+        Text("$count selected", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
+        RoundIconButton(
+            AppIcons.Archive, if (inArchive) "Unarchive" else "Archive", { onAction(NotesAction.ArchiveSelected) },
+            iconSize = 22.dp, background = fill, tint = Ink.Text,
+        )
+        RoundIconButton(AppIcons.Trash, "Delete", { confirmDelete = true }, iconSize = 22.dp, background = fill, tint = Ink.Danger)
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete ${noteCount(count)}?") },
+            text = { Text("Kept in Trash for $TRASH_DAYS days. Any tasks stay, without the link.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onAction(NotesAction.DeleteSelected)
+                }) { Text("Delete", color = Ink.Danger) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
     }
 }
 
