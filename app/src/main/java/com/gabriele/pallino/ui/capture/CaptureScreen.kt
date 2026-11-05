@@ -61,6 +61,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -954,7 +955,8 @@ fun CaptureScreen(
             SpaceDots(
                 count = ui.spaces.size, current = ui.spaces.indexOfFirst { it.id == idx }, color = h.accent, names = ui.spaces.map { it.name },
                 onPick = { i -> onAction(CaptureAction.SpacePicked(ui.spaces[i].id)); haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp),
+                // a little below the middle, nearer the thumb
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).offset(y = 24.dp),
             )
         }
 
