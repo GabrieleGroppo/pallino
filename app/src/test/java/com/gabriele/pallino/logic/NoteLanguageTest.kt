@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.logic.notes.inlineSegments
 import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.tid
 import com.gabriele.pallino.data.NoteId

@@ -42,15 +42,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Space
-import com.gabriele.pallino.logic.BlockKind
+import com.gabriele.pallino.logic.notes.BlockKind
 import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.logic.listStyle
 import com.gabriele.pallino.data.NoteType
-import com.gabriele.pallino.logic.inlineSegments
+import com.gabriele.pallino.logic.notes.inlineSegments
 import com.gabriele.pallino.logic.isTagLine
 import com.gabriele.pallino.logic.noteTags
-import com.gabriele.pallino.logic.parseBlocks
+import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.logic.notes.titleHeadingLine
 
 /** Marker colour for ==highlight==; text on it is always dark ([HighlightInk]) so it reads on any background. */

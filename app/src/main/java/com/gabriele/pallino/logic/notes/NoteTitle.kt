@@ -2,10 +2,8 @@ package com.gabriele.pallino.logic.notes
 
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
-import com.gabriele.pallino.logic.BlockKind
 import com.gabriele.pallino.logic.autoTitle
 import com.gabriele.pallino.logic.noteTitleFrom
-import com.gabriele.pallino.logic.parseBlocks
 
 /**
  * Whether [note]'s title is the one its text gives it ([autoTitle]): the title was left empty, or written the same.

@@ -9,29 +9,24 @@ import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.capTags
+import com.gabriele.pallino.logic.notes.BlockKind
+import com.gabriele.pallino.logic.notes.Block
+import com.gabriele.pallino.logic.notes.ITALIC
 import com.gabriele.pallino.logic.notes.LinkedTasks
-
-/**
- * The Markdown subset notes understand: # heading, - list, 1. list, - [ ] to-do, > quote,
- * **bold**, *italic*, _underline_, ==highlight==, plus #tags anywhere in the title or text.
- * Written by hand, no library: it is small and Pallino's syntax differs from Markdown in places (_ underlines).
- */
-enum class BlockKind { H1, H2, Todo, Bullet, Numbered, Quote, Paragraph }
-
-/** [marker] is the number for a numbered item ("3."); [level] is 1 for a list item indented under the one above. */
-data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false, val marker: String = "", val level: Int = 0)
+import com.gabriele.pallino.logic.notes.TAG
+import com.gabriele.pallino.logic.notes.UNDERLINE
+import com.gabriele.pallino.logic.notes.bulletLineRe
+import com.gabriele.pallino.logic.notes.headingLineRe
+import com.gabriele.pallino.logic.notes.listLevel
+import com.gabriele.pallino.logic.notes.numberedLineRe
+import com.gabriele.pallino.logic.notes.parseBlocks
+import com.gabriele.pallino.logic.notes.todoLineRe
 
 /** Plain text of a line for a task title: no Markdown marks. */
 fun plainText(s: String) = s.replace("**", "").replace("==", "")
     .replace(italicRe) { it.value.substring(1, it.value.length - 1) }
     .replace(underlineRe) { it.value.substring(1, it.value.length - 1) }
     .trim()
-
-/** *italic*: only around words, so "2*3*4" and "**" stay as they are. */
-internal const val ITALIC = """(?<![\p{L}\p{N}*])\*(?![\s*])[^*\n]+(?<![\s*])\*(?![\p{L}\p{N}*])"""
-
-/** _underline_: only around words, so snake_case stays as it is. */
-internal const val UNDERLINE = """(?<![\p{L}\p{N}_])_(?![\s_])[^_\n]+(?<![\s_])_(?![\p{L}\p{N}_])"""
 
 private val italicRe = Regex(ITALIC)
 private val underlineRe = Regex(UNDERLINE)
@@ -57,15 +52,15 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
     var under: Task? = null
     note.body.split('\n').forEach { line ->
         if (line.isBlank()) return@forEach
-        val todo = todoRe.matchEntire(line)
-        val item = todo != null || bulletRe.matches(line) || numberedRe.matches(line)
-        val sub = item && levelOf(line) == 1
+        val todo = todoLineRe.matchEntire(line)
+        val item = todo != null || bulletLineRe.matches(line) || numberedLineRe.matches(line)
+        val sub = item && listLevel(line) == 1
         val text = when {
             todo != null -> if (todo.groupValues[1] == " ") todo.groupValues[2] else null
-            headingRe.matches(line) -> null
+            headingLineRe.matches(line) -> null
             else -> {
-                val content = bulletRe.matchEntire(line)?.groupValues?.get(1)
-                    ?: numberedRe.matchEntire(line)?.groupValues?.get(2)
+                val content = bulletLineRe.matchEntire(line)?.groupValues?.get(1)
+                    ?: numberedLineRe.matchEntire(line)?.groupValues?.get(2)
                     ?: line
                 val p = TaskParse(content, places, now = now, dayParts = dayParts)
                 if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineSet) content else null
@@ -89,40 +84,6 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
     return out
 }
 
-private val todoRe = Regex("^\\s*[-*] \\[( |x|X)]\\s?(.*)$")
-private val headingRe = Regex("^(#{1,3})\\s+(.*)$")
-private val bulletRe = Regex("^\\s*[-*]\\s+(.*)$")
-private val numberedRe = Regex("^\\s*(\\d+)\\.\\s+(.*)$")
-private val quoteRe = Regex("^>\\s?(.*)$")
-
-/** One level of nesting: a list item with two spaces (or a tab) before it is under the item above. */
-private fun levelOf(line: String): Int {
-    val indent = line.takeWhile { it == ' ' || it == '\t' }
-    return if ('\t' in indent || indent.length >= 2) 1 else 0
-}
-
-/** Hide Markdown comments while keeping line numbers stable for tappable to-dos. */
-fun withoutMarkdownComments(body: String): String = Regex("<!--[\\s\\S]*?-->").replace(body) { match ->
-    match.value.map { if (it == '\n') '\n' else ' ' }.joinToString("")
-}
-
-fun parseBlocks(body: String): List<Block> = withoutMarkdownComments(body).split('\n').mapIndexedNotNull { i, l ->
-    if (l.isBlank()) return@mapIndexedNotNull null
-    headingRe.matchEntire(l)?.let {
-        return@mapIndexedNotNull Block(if (it.groupValues[1].length == 1) BlockKind.H1 else BlockKind.H2, it.groupValues[2], i)
-    }
-    todoRe.matchEntire(l)?.let {
-        return@mapIndexedNotNull Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x", level = levelOf(l))
-    }
-    bulletRe.matchEntire(l)?.let { return@mapIndexedNotNull Block(BlockKind.Bullet, it.groupValues[1], i, level = levelOf(l)) }
-    numberedRe.matchEntire(l)?.let {
-        return@mapIndexedNotNull Block(BlockKind.Numbered, it.groupValues[2], i, marker = it.groupValues[1] + ".", level = levelOf(l))
-    }
-    quoteRe.matchEntire(l)?.let { return@mapIndexedNotNull Block(BlockKind.Quote, it.groupValues[1], i) }
-    Block(BlockKind.Paragraph, l, i)
-}
-
-private const val TAG = "(?<![\\w#&/])#[\\p{L}\\p{N}_-]+"
 private val tagRe = Regex(TAG)
 private val tagOnlyLineRe = Regex("^\\s*($TAG\\s*)+$")
 
@@ -199,39 +160,9 @@ private val emptyItemRe = Regex("^\\s*[-*]( \\[[ xX]])?\\s*$")
 /** What the note uses, for the feedback chips. */
 class NoteStats(body: String) {
     private val lines = body.split('\n')
-    val todos = lines.count { todoRe.matches(it) }
-    val todosOpen = lines.count { todoRe.matches(it) && it.contains("[ ]") }
-    val hasHeading = lines.any { headingRe.matches(it) }
-}
-
-data class Seg(
-    val text: String,
-    val bold: Boolean = false,
-    val italic: Boolean = false,
-    val underline: Boolean = false,
-    val highlight: Boolean = false,
-    val tag: Boolean = false,
-)
-
-private val inlineRe = Regex("""\*\*[^*]+\*\*|==[^=]+==|$TAG|$ITALIC|$UNDERLINE""")
-
-fun inlineSegments(s: String): List<Seg> {
-    val out = mutableListOf<Seg>()
-    var last = 0
-    inlineRe.findAll(s).forEach { m ->
-        if (m.range.first > last) out += Seg(s.substring(last, m.range.first))
-        val v = m.value
-        out += when {
-            v.startsWith("**") -> Seg(v.substring(2, v.length - 2), bold = true)
-            v.startsWith("==") -> Seg(v.substring(2, v.length - 2), highlight = true)
-            v.startsWith("#") -> Seg(v, tag = true)
-            v.startsWith("*") -> Seg(v.substring(1, v.length - 1), italic = true)
-            else -> Seg(v.substring(1, v.length - 1), underline = true)
-        }
-        last = m.range.last + 1
-    }
-    if (last < s.length) out += Seg(s.substring(last))
-    return out
+    val todos = lines.count { todoLineRe.matches(it) }
+    val todosOpen = lines.count { todoLineRe.matches(it) && it.contains("[ ]") }
+    val hasHeading = lines.any { headingLineRe.matches(it) }
 }
 
 /** Flips "- [ ]" ↔ "- [x]" on one line of the body. */
@@ -314,7 +245,7 @@ data class ListItem(val text: String, val done: Boolean = false, val level: Int 
 
 /** A list's style, read from its text: ticks if any item has one, and for an empty list. */
 fun listStyle(body: String): ListStyle =
-    if (body.isBlank() || body.split('\n').any { todoRe.matches(it) }) ListStyle.Checks else ListStyle.Bullets
+    if (body.isBlank() || body.split('\n').any { todoLineRe.matches(it) }) ListStyle.Checks else ListStyle.Bullets
 
 /** A list's text as items: every line is one, without its Markdown mark; the first can't be indented. */
 fun listItems(body: String): List<ListItem> =

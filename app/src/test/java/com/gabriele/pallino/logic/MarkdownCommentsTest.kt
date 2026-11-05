@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.logic.notes.parseBlocks
 import org.junit.Assert.*
 import org.junit.Test
 

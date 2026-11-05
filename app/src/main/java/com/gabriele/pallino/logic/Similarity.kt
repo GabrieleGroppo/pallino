@@ -1,5 +1,7 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.logic.notes.BlockKind
+import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
 import kotlin.math.sqrt

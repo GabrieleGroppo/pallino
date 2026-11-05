@@ -86,7 +86,7 @@ import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.prioLabel
 import com.gabriele.pallino.logic.prioMarks
 import com.gabriele.pallino.logic.reminderLabel
-import com.gabriele.pallino.logic.parseBlocks
+import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.logic.plainText
 import com.gabriele.pallino.logic.rank
 import kotlin.math.max
