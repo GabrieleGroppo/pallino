@@ -4,10 +4,14 @@ import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.sid
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import com.gabriele.pallino.logic.continueLists
 import com.gabriele.pallino.logic.extractTasks
 import com.gabriele.pallino.logic.listItems
 import com.gabriele.pallino.logic.noteTitleFrom
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MarkdownQuotesTest {
@@ -27,12 +31,42 @@ class MarkdownQuotesTest {
     }
 
     @Test
-    fun aQuoteStartingWithAnAlertIsThatAlert() {
-        val blocks = parseBlocks("> [!WARNING]\n> Back up first\n\n> [!tip]\n\n> [!OTHER]\n> text")
-        assertEquals(listOf("WARNING", "TIP", ""), blocks.map { it.marker })
-        assertEquals(listOf("Back up first", "", "[!OTHER]\ntext"), blocks.map { it.text })
-        // the title a note takes from its text skips the alert's mark
+    fun aQuoteStartingWithAKindIsACallout() {
+        val blocks = parseBlocks("> [!WARNING]\n> Back up first\n\n> [!tip]\n\n> [!info] Read *this*\n> Body")
+        assertEquals(listOf(Callout("WARNING"), Callout("TIP"), Callout("INFO", "Read *this*")), blocks.map { it.callout })
+        assertEquals(listOf("Back up first", "", "Body"), blocks.map { it.text })
+        // "+" and "-" make it fold, open or closed at first
+        assertEquals(listOf('-', '+'), parseBlocks("> [!faq]- Why?\n> Because\n\n> [!todo]+\n> x").map { it.callout?.fold })
+        // the title a note takes from its text skips the callout's mark
         assertEquals("Back up first", noteTitleFrom("> [!WARNING]\n> Back up first"))
+        assertNull(parseBlocks("> [not a kind]\n> text").single().callout)
+    }
+
+    @Test
+    fun linesOfTextRightUnderAQuoteArePartOfIt() {
+        // on a phone the words go on the next line without ">"
+        val blocks = parseBlocks("> [!NOTE]\nRemember the keys\nand the wallet\n\nAfter\n> quote\n- item")
+        assertEquals("Remember the keys\nand the wallet", blocks[0].text)
+        assertEquals(listOf(BlockKind.Quote, BlockKind.Paragraph, BlockKind.Quote, BlockKind.Bullet), blocks.map { it.kind })
+        assertEquals("quote", blocks[2].text)
+    }
+
+    @Test
+    fun enterInAQuoteGoesOnWithItsMark() {
+        fun enter(text: String) = continueLists(TextFieldValue(text, TextRange(text.length)), TextFieldValue("$text\n", TextRange(text.length + 1))).text
+        assertEquals("> [!NOTE]\n> ", enter("> [!NOTE]"))
+        assertEquals("> a\n> ", enter("> a"))
+        assertEquals(">> deep\n>> ", enter(">> deep"))
+        // on an empty one the quote ends, with an empty line: what is written next is out of it
+        assertEquals("> a\n\n", enter("> a\n> "))
+        assertEquals(listOf(BlockKind.Quote, BlockKind.Paragraph), parseBlocks(enter("> a\n> ") + "after").map { it.kind })
+    }
+
+    @Test
+    fun aCalloutLineStartsANewOneEvenRightUnderAQuote() {
+        val blocks = parseBlocks("> [!NOTE]\n> keys\n> [!TIP] Water\n> bottles")
+        assertEquals(listOf("NOTE", "TIP"), blocks.map { it.callout?.kind })
+        assertEquals(listOf("keys", "bottles"), blocks.map { it.text })
     }
 
     @Test

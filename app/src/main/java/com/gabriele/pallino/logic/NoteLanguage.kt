@@ -184,12 +184,14 @@ fun toggleTodoLine(body: String, line: Int): String {
 }
 
 private val todoPrefixRe = Regex("^(\\s*)([-*+]) \\[[ xX]]\\s?(.*)$")
+private val quotePrefixRe = Regex("^(\\s*(?:>[ \\t]?)+)(.*)$")
 private val bulletPrefixRe = Regex("^(\\s*)([-*+]) (.*)$")
 private val numberPrefixRe = Regex("^(\\s*)(\\d+)([.)]) (.*)$")
 
 /**
- * Keeps lists going: when Enter is pressed at the end of a to-do, bullet or numbered line that has
- * text, the new line starts with the same marker. Enter on an empty item removes the marker and ends the list.
+ * Keeps lists and quotes going: when Enter is pressed at the end of a to-do, bullet, numbered or quote line that has
+ * text, the new line starts with the same marker ("> " in a callout too). Enter on an empty item removes the marker
+ * and ends the list; an empty quote line ends the quote with an empty line after it.
  */
 fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
     val o = old.text
@@ -204,10 +206,14 @@ fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
     val (prefix, content) = todoPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2]} [ ] " to it.groupValues[3] }
         ?: bulletPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2]} " to it.groupValues[3] }
         ?: numberPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${(it.groupValues[2].toIntOrNull() ?: 0) + 1}${it.groupValues[3]} " to it.groupValues[4] }
+        // a quote, a callout too, goes on with its ">"
+        ?: quotePrefixRe.matchEntire(line)?.let { it.groupValues[1].trimEnd().let { marks -> "$marks " } to it.groupValues[2] }
         ?: return new
     return if (content.isBlank()) {
-        val out = n.substring(0, lineStart) + n.substring(c)
-        TextFieldValue(out, TextRange(lineStart))
+        // a quote ends with an empty line: the words written next, right under it, would still be part of it
+        val gap = if (quotePrefixRe.matches(line) && !bulletPrefixRe.matches(line)) "\n" else ""
+        val out = n.substring(0, lineStart) + gap + n.substring(c)
+        TextFieldValue(out, TextRange(lineStart + gap.length))
     } else {
         val out = n.substring(0, c) + prefix + n.substring(c)
         TextFieldValue(out, TextRange(c + prefix.length))

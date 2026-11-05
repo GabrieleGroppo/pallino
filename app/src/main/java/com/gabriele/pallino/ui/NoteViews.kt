@@ -44,7 +44,7 @@ import com.gabriele.pallino.logic.noteTags
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.logic.notes.noteReferences
 import com.gabriele.pallino.logic.notes.titleHeadingLine
-import com.gabriele.pallino.ui.notes.alertTitle
+import com.gabriele.pallino.ui.notes.calloutTitle
 import com.gabriele.pallino.ui.notes.markdownText
 import com.gabriele.pallino.ui.notes.quoteLines
 
@@ -123,7 +123,7 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
                             markdownText(
                                 when {
                                     b.kind != BlockKind.Quote -> b.text
-                                    b.marker.isNotEmpty() -> "**${alertTitle(b.marker)}:** ${quoteLines(b.text)}"
+                                    b.callout != null -> "**${calloutTitle(b.callout)}:** ${quoteLines(b.text)}"
                                     else -> quoteLines(b.text)
                                 },
                                 refs = refs,

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
@@ -66,6 +67,18 @@ class MarkdownPreviewTest {
         rule.onNodeWithText("Claim1 and docs").assertExists()
         rule.onAllNodesWithText("[^", substring = true).assertCountEquals(0)
         rule.onAllNodesWithText("https://x.org", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun aCalloutShowsItsTitleAndAClosedOneOpensWithATap() {
+        rule.setContent { NotePreview("> [!NOTE]\nRemember the keys\n\n> [!faq]- Why?\n> Because", NeutralHeader) {} }
+        rule.onNodeWithText("Note").assertExists()
+        rule.onNodeWithText("Remember the keys").assertExists()
+        rule.onAllNodesWithText("[!", substring = true).assertCountEquals(0)
+        // closed at first: its title only
+        rule.onAllNodesWithText("Because").assertCountEquals(0)
+        rule.onNodeWithText("Why?").performClick()
+        rule.onNodeWithText("Because").assertExists()
     }
 
     @Test

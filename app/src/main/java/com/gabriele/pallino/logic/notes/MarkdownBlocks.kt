@@ -2,20 +2,21 @@ package com.gabriele.pallino.logic.notes
 
 /**
  * The Markdown notes understand, line by line: # headings (to ######), - or + list, 1. or 1) list, - [ ] to-do,
- * > quote, --- rule, ``` code blocks, | tables |, [^1]: footnotes,
+ * > quote and > [!NOTE] callout, --- rule, ``` code blocks, | tables |, [^1]: footnotes,
  * and in a line **bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, links, plus #tags anywhere in the
  * title or text. Written by hand, no library: Pallino's syntax differs from Markdown in places (_ underlines), and
  * each line keeps its number, which a tap on a to-do changes. docs/MARKDOWN.md has the plan.
+ *
+ * H3 is "###" and the smaller ones, down to "######". A Footnote is a "[^id]: …" line: its [Block.marker] is the id,
+ * its [Block.level] its number.
  */
-/** H3 is "###" and the smaller ones, down to "######". */
-/** A Footnote is a "[^id]: …" line: its [Block.marker] is the id, its [Block.level] its number. */
 enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Rule, Table, Footnote }
 
 /**
- * [marker] is the number for a numbered item ("3." or "3)"), a code block's language ("kotlin"), or the kind of an
- * alert quote ("NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"). [level] is how far a list item is under the ones
- * above (0 to 3; in a list note 0 or 1), or how deep a quote is (">>" is 1). [line] is where the block starts in the
- * text; a code block's or a quote's [text] is its lines, a [table]'s its rows, their cells separated by " · ".
+ * [marker] is the number for a numbered item ("3." or "3)"), or a code block's language ("kotlin"). [level] is how far
+ * a list item is under the ones above (0 to 3; in a list note 0 or 1), or how deep a quote is (">>" is 1). [line] is
+ * where the block starts in the text; a code block's or a quote's [text] is its lines, a [table]'s its rows, their
+ * cells separated by " · ". A quote that starts with "[!TIP]" is a [callout].
  */
 data class Block(
     val kind: BlockKind,
@@ -25,7 +26,14 @@ data class Block(
     val marker: String = "",
     val level: Int = 0,
     val table: MarkdownTable? = null,
+    val callout: Callout? = null,
 )
+
+/**
+ * A callout, as GitHub and Obsidian write it ("> [!TIP] Its title"): its [kind] ("TIP", any word), its [title] (empty:
+ * the kind's name), and whether a tap folds it: '+' open at first, '-' closed, null not foldable.
+ */
+data class Callout(val kind: String, val title: String = "", val fold: Char? = null)
 
 internal val todoLineRe = Regex("^\\s*[-*+] \\[( |x|X)]\\s?(.*)$")
 internal val headingLineRe = Regex("^(#{1,6})\\s+(.*)$")
@@ -194,26 +202,35 @@ private fun nested(blocks: List<Block>, lines: List<String>): List<Block> {
 /** How far in a list item can go in a text note's preview. */
 const val MAX_LEVEL = 3
 
-/** "[!NOTE]" alone on a quote's first line: GitHub's alerts. */
-private val alertRe = Regex("""^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)]$""", RegexOption.IGNORE_CASE)
+/** "[!NOTE]" on a quote's first line, then "+" or "-" to fold it and a title: GitHub's alerts, Obsidian's callouts. */
+private val calloutRe = Regex("""^\[!([\p{L}][\p{L}\p{N}_-]*)]([+-]?)[ \t]*(.*)$""")
 
 /**
- * [blocks] with the lines of a quote, one after the other at the same depth, in one block; a quote whose first line is
- * "[!WARNING]" is that alert, without the line.
+ * [blocks] with the lines of a quote, one after the other at the same depth, in one block. A line of text right under
+ * a quote is part of it, as in any Markdown ("lazy"): on a phone, after "> [!NOTE]" the words go on the next line
+ * without a ">". A quote whose first line is "[!WARNING]" is that callout, without the line; such a line starts a new
+ * block wherever it is.
  */
 private fun quotes(blocks: List<Block>): List<Block> {
     val out = mutableListOf<Block>()
     var lastLine = -2
     for (b in blocks) {
         val prev = out.lastOrNull()
-        if (b.kind == BlockKind.Quote && prev?.kind == BlockKind.Quote && prev.level == b.level && b.line == lastLine + 1) {
-            out[out.lastIndex] = prev.copy(text = prev.text + "\n" + b.text)
+        val next = b.line == lastLine + 1 && prev?.kind == BlockKind.Quote
+        // a "[!TIP]" line starts a callout of its own, even right under another quote
+        val opensCallout = b.kind == BlockKind.Quote && calloutRe.matches(b.text.trim())
+        if (next && !opensCallout && (b.kind == BlockKind.Quote && prev!!.level == b.level || b.kind == BlockKind.Paragraph)) {
+            out[out.lastIndex] = prev!!.copy(text = prev.text + "\n" + b.text)
         } else out += b
         lastLine = b.line
     }
     return out.map { b ->
-        val kind = if (b.kind == BlockKind.Quote) alertRe.matchEntire(b.text.substringBefore('\n').trim()) else null
-        if (kind == null) b else b.copy(text = b.text.substringAfter('\n', ""), marker = kind.groupValues[1].uppercase())
+        val m = if (b.kind == BlockKind.Quote) calloutRe.matchEntire(b.text.substringBefore('\n').trim()) else null
+        if (m == null) b
+        else b.copy(
+            text = b.text.substringAfter('\n', ""),
+            callout = Callout(m.groupValues[1].uppercase(), m.groupValues[3].trim(), m.groupValues[2].firstOrNull()),
+        )
     }
 }
 

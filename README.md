@@ -63,8 +63,10 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
 - **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
 - Note in Markdown, scritte direttamente: `# titolo` (fino a `######`; `###` e i più piccoli hanno la stessa misura),
   `- elenco` (o `+`), `1. elenco` (o `1)`), sotto-elementi fino a tre livelli in anteprima, `- [ ] to-do`, `> citazione`
-  (le righe di seguito sono una citazione sola, `>>` va più dentro; `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`
-  e `[!CAUTION]` come prima riga ne fanno un riquadro con quel titolo),
+  (le righe di seguito sono una citazione sola, anche quelle di testo subito sotto senza `>`; `>>` va più dentro; Invio
+  continua con `> `, Invio su un `> ` vuoto la chiude), callout come su GitHub e Obsidian: `> [!NOTE]` (o `[!TIP]`,
+  `[!WARNING]`, `[!info]`, qualsiasi tipo) sulla prima riga fa un riquadro con quel titolo, o con quello scritto dopo
+  (`> [!TIP] Porta l'acqua`); `[!TIP]-` è chiuso e `[!TIP]+` aperto, un tocco sul titolo lo apre e chiude,
   `---` (o `***`, `___`) per una linea,
   `**grassetto**` (o `__grassetto__`), `*corsivo*`, `***entrambi***`, `_sottolineato_` (altrove `_x_` è corsivo: l'export
   Markdown lo toglie), `~~barrato~~`, `==evidenziato==`, `` `codice` `` (scritto com'è), `\*` per un simbolo che resta

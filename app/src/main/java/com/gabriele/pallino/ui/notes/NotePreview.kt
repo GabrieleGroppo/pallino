@@ -19,7 +19,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +54,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.logic.notes.Block
 import com.gabriele.pallino.logic.notes.BlockKind
+import com.gabriele.pallino.logic.notes.Callout
 import com.gabriele.pallino.logic.notes.ColumnAlign
 import com.gabriele.pallino.logic.notes.MarkdownTable
 import com.gabriele.pallino.logic.notes.References
@@ -138,7 +143,7 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLin
                 BlockKind.Code -> CodeBlock(b.text, h)
                 BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
                 BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
-                BlockKind.Quote -> if (b.marker.isNotEmpty()) AlertBlock(b, h, md) else TextBlock(b, h, md, onToggle)
+                BlockKind.Quote -> if (b.callout != null) CalloutBlock(b, b.callout, h, md) else TextBlock(b, h, md, onToggle)
                 else -> TextBlock(b, h, md, onToggle)
             }
         }
@@ -203,12 +208,16 @@ internal fun quoteLines(text: String): String = text.lines().joinToString("\n") 
 
 private val quoteItemRe = Regex("^(\\s*)[-*+] (?!\\[)")
 
-/** "WARNING" as a title: "Warning". */
-internal fun alertTitle(kind: String) = kind.lowercase().replaceFirstChar { it.uppercase() }
+/** A callout's title: the one written after its kind, or the kind's name ("WARNING" is "Warning"). */
+internal fun calloutTitle(c: Callout) = c.title.ifBlank { c.kind.lowercase().replaceFirstChar { it.uppercase() }.replace('-', ' ') }
 
-/** A GitHub alert ("> [!TIP]"): its kind as a title, then its text, in a box. */
+/**
+ * A callout ("> [!TIP] Title"): its title in bold, then its text, in a box. One written "[!TIP]-" starts closed and
+ * "[!TIP]+" open: a tap on the title opens and closes it.
+ */
 @Composable
-private fun AlertBlock(b: Block, h: Header, md: (String) -> AnnotatedString) {
+private fun CalloutBlock(b: Block, c: Callout, h: Header, md: (String) -> AnnotatedString) {
+    var open by remember(b.line, c.fold) { mutableStateOf(c.fold != '-') }
     Column(
         Modifier
             .padding(start = 28.dp * b.level)
@@ -218,8 +227,19 @@ private fun AlertBlock(b: Block, h: Header, md: (String) -> AnnotatedString) {
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(alertTitle(b.marker), color = h.fg, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
-        if (b.text.isNotBlank()) Text(md(quoteLines(b.text)), color = h.fg, fontSize = 17.sp, lineHeight = 25.sp)
+        Row(
+            if (c.fold == null) Modifier else Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = if (open) "Close" else "Open") { open = !open },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(md(calloutTitle(c)), color = h.fg, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+            if (c.fold != null) {
+                Icon(AppIcons.ChevronDown, null, tint = h.fg, modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
+            }
+        }
+        if (open && b.text.isNotBlank()) Text(md(quoteLines(b.text)), color = h.fg, fontSize = 17.sp, lineHeight = 25.sp)
     }
 }
 
