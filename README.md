@@ -250,8 +250,8 @@ Il testo resta Markdown (`- [ ] latte`, `- latte`, due spazi davanti a un sotto-
 prende i suoi elementi principali separati da virgole ("latte, pane, uova"), con la stessa regola dei 25 caratteri.
 Passando da una modalità all'altra, quello che è scritto passa solo in una modalità ancora vuota: una task diventa il
 primo elemento, le righe di una nota diventano elementi. *Clear* svuota anche la lista, che resta nel suo stile.
-Nella pagina di una lista, *Edit* apre lo stesso editor a elementi, con stile e rientri nella riga in fondo; il tipo
-non si cambia. In lettura i sotto-elementi sono rientrati (puntino vuoto se la lista è a puntini). Spuntando un
+Nella pagina di una lista, *Edit* apre lo stesso editor a elementi, con stile e rientri nella riga sopra quella in
+fondo; il tipo non si cambia. In lettura i sotto-elementi sono rientrati (puntino vuoto se la lista è a puntini). Spuntando un
 elemento, va in fondo con i suoi sotto-elementi (un sotto-elemento scende dentro il suo gruppo); con elementi spuntati
 compare *Clear done*, che li toglie, con *Undo*. In Notes la scheda di una lista a caselle mostra "2/5".
 
@@ -287,9 +287,11 @@ una volta sola, come titolo; nell'editor resta nel testo, dov'è scritto.
 Una linea sotto il titolo lo separa dal Markdown (nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto *Pin*, *Archive* e il menu ⋯ con gli export e
 *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
-pagina: a sinistra *Extract tasks* e *N tasks* (e per una lista *Clear done* o lo stile e i rientri), che scorrono di
-lato quando non ci stanno; in basso a destra il progetto (un chip con il suo menu, se lo spazio ha progetti) e
-Edit ↔ Preview. I tag restano nel testo.
+pagina: a sinistra il progetto (un chip con il suo menu, se lo spazio ha progetti), *Extract tasks* e *N tasks* (e per
+una lista *Clear done*), chip che scorrono di lato quando non ci stanno; a destra, fermo, Edit ↔ Preview, solo icona
+(matita, occhio). In Edit, con la tastiera aperta, quello che si tocca scrivendo sale in una riga sua, sopra quella in
+fondo: *Extract tasks* e *N tasks* per una nota, lo stile e i rientri per una lista (le cui azioni restano in fondo,
+dopo il progetto). I tag restano nel testo.
 
 **Filtri delle note**: il pulsante **Filters** in Notes e nell'archivio apre un foglio come quello delle task.
 Si combinano **Type** (Any, Text notes, Lists), **Pinned** (Any, Pinned, Not pinned), **Project** (Any,

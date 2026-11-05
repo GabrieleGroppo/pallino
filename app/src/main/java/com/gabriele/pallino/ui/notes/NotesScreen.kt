@@ -609,17 +609,49 @@ fun NoteDetailScreen(
                 }
             }
 
-            // one row under the text, so the text keeps the room: what to do with the note on the left (it scrolls
-            // sideways when it doesn't fit), its project and Preview ↔ Edit on the right. The #tags stay in the text.
-            val notesProjects = state.projects
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val chipsScroll = rememberScrollState()
+            // what to do with the note: take a list's ticked items away (with Undo), make tasks from it, open its tasks
+            val noteActions: @Composable () -> Unit = {
+                if (!editing && isList) {
+                    val stats = NoteStats(note.body)
+                    if (stats.todos > stats.todosOpen) {
+                        RowChip(AppIcons.Check, "Clear done", h) { onAction(NoteAction.ClearDone) }
+                    }
+                }
+                // Template to-dos become tasks only after creating a real note from the template.
+                if (!note.isTemplate) {
+                    Pill(
+                        onClick = {
+                            if (editing) finishEditing()
+                            onAction(NoteAction.ExtractTasks)
+                        },
+                        background = h.fill,
+                        height = 36.dp,
+                        startPad = 12.dp,
+                        endPad = 14.dp,
+                    ) {
+                        Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                        Text("Extract tasks", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                    if (linkedCount > 0) {
+                        Pill(onClick = { onOpenTasksForNote(noteId) }, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                            Icon(AppIcons.ListCheck, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                            Text("$linkedCount " + (if (linkedCount == 1) "task" else "tasks"), color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        }
+                    }
+                }
+            }
+
+            // editing, with the keyboard up, the project and Preview would leave too little room to tap what is used
+            // while writing: a list's ticks or dots and indent, or a text note's actions. They get a row of their own,
+            // above the one below; a list's actions stay there, next to the project
+            val actionsAbove = editing && listDraft == null && !note.isTemplate
+            if (listDraft != null || actionsAbove) {
+                val actionsScroll = rememberScrollState()
                 Row(
-                    Modifier.weight(1f).fadeScrollEdges(chipsScroll).horizontalScroll(chipsScroll),
+                    Modifier.fadeScrollEdges(actionsScroll).horizontalScroll(actionsScroll),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // a list being edited: ticks or dots, and the item's indent
                     listDraft?.let { d ->
                         val checks = d.style == ListStyle.Checks
                         RowChip(if (checks) AppIcons.Todo else AppIcons.Bullets, if (checks) "Checks" else "Bullets", h) {
@@ -629,37 +661,16 @@ fun NoteDetailScreen(
                         RowChip(AppIcons.Indent, "Indent", h) { d.focused?.let { d.indent(it); setBody(d.body()) } }
                         RowChip(AppIcons.Outdent, "Outdent", h) { d.focused?.let { d.outdent(it); setBody(d.body()) } }
                     }
-                    // a list with ticked items: take them away, with Undo
-                    if (!editing && isList) {
-                        val stats = NoteStats(note.body)
-                        if (stats.todos > stats.todosOpen) {
-                            RowChip(AppIcons.Check, "Clear done", h) { onAction(NoteAction.ClearDone) }
-                        }
-                    }
-                    // Template to-dos become tasks only after creating a real note from the template.
-                    if (!note.isTemplate) {
-                        Pill(
-                            onClick = {
-                                if (editing) finishEditing()
-                                onAction(NoteAction.ExtractTasks)
-                            },
-                            background = h.fill,
-                            height = 36.dp,
-                            startPad = 12.dp,
-                            endPad = 14.dp,
-                        ) {
-                            Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(16.dp))
-                            Text("Extract tasks", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                        }
-                        if (linkedCount > 0) {
-                            Pill(onClick = { onOpenTasksForNote(noteId) }, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                                Icon(AppIcons.ListCheck, null, tint = h.fg, modifier = Modifier.size(16.dp))
-                                Text("$linkedCount " + (if (linkedCount == 1) "task" else "tasks"), color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                            }
-                        }
-                    }
+                    if (actionsAbove) noteActions()
                 }
-                // the project, if the space has any: one chip, changed from its menu, next to Preview ↔ Edit
+            }
+
+            // one row under the text, so the text keeps the room: its project and what to do with the note on the left,
+            // chips that scroll sideways when they don't fit (the actions in the row above while a text note is edited),
+            // and Preview ↔ Edit on the right. The #tags stay in the text.
+            val notesProjects = state.projects
+            // the project, if the space has any: a chip like the others, changed from its menu
+            val projectChip: @Composable () -> Unit = {
                 if (notesProjects.isNotEmpty()) {
                     val current = notesProjects.firstOrNull { it.id == note.projectId }
                     Box {
@@ -669,7 +680,7 @@ fun NoteDetailScreen(
                             height = 36.dp,
                             startPad = 12.dp,
                             endPad = 10.dp,
-                            // a long name gives way to the switch beside it
+                            // a long name is cut, so the chips after it stay near
                             modifier = Modifier.widthIn(max = 160.dp).semantics { contentDescription = "Project: ${current?.name ?: "none"}. Change" },
                         ) {
                             Icon(AppIcons.Folder, null, tint = h.fg, modifier = Modifier.size(16.dp))
@@ -697,17 +708,26 @@ fun NoteDetailScreen(
                         }
                     }
                 }
-                // Preview ↔ edit, the same switch as on Capture
-                Pill(
-                    onClick = { if (editing) finishEditing() else startEditing() },
-                    background = h.strong,
-                    height = 48.dp,
-                    startPad = 14.dp,
-                    endPad = 18.dp,
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val chipsScroll = rememberScrollState()
+                Row(
+                    Modifier.weight(1f).fadeScrollEdges(chipsScroll).horizontalScroll(chipsScroll),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(if (editing) AppIcons.Eye else AppIcons.Edit, null, tint = h.onStrong, modifier = Modifier.size(20.dp))
-                    Text(if (editing) "Preview" else "Edit", color = h.onStrong, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    projectChip()
+                    if (!actionsAbove) noteActions()
                 }
+                // Preview ↔ edit: the icon alone (an eye, a pencil), so the row keeps its room
+                RoundIconButton(
+                    if (editing) AppIcons.Eye else AppIcons.Edit,
+                    if (editing) "Preview" else "Edit",
+                    { if (editing) finishEditing() else startEditing() },
+                    size = 48.dp,
+                    background = h.strong,
+                    tint = h.onStrong,
+                )
             }
         }
 

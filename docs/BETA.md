@@ -119,8 +119,10 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Add, Shortcuts: tirare su lo spazio sopra la barra mostra tutte le tile, giù le nasconde; Date, Priority, Tags…
   scrivono nel testo e la tile si accende; in una nota To-do mette il cursore sulla riga nuova; dal Profilo si spengono.
 - [ ] Profilo → Quick toggle order: spostare Priority in cima → l'anteprima e la prima riga di Add (Task) cambiano.
-- [ ] Pagina della nota: sotto il testo una sola riga (progetto con menu, tag, Extract tasks, N tasks, Edit/Preview);
-  con molti chip la riga scorre di lato e Edit/Preview resta fermo a destra.
+- [ ] Pagina della nota: sotto il testo una sola riga (progetto con menu per primo a sinistra, Extract tasks, N tasks;
+  Edit/Preview solo icona); con molti chip la riga scorre di lato, progetto compreso, e Edit/Preview resta fermo a
+  destra. In Edit, con la tastiera aperta, la riga sopra ha Extract tasks e N tasks (nota) o Checks/Bullets, Indent,
+  Outdent (lista), tutti toccabili; in basso progetto (e per una lista Extract tasks) e l'occhio di Preview.
 - [ ] Tre tag al massimo: in Add `#a #b #c #d` dà "#a +2" e una task con tre tag; in una nota con tre tag un `#quarto`
   scritto non compare in trasparenza ed esce dal testo al salvataggio; nell'editor della task *Tags* diventa rosso oltre
   il terzo e salva i primi tre.
@@ -145,7 +147,8 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Add → *List*: tre elementi con Invio, *Indent* sul secondo, *Outdent* su un sotto-elemento vuoto; *Style* cambia
   caselle ↔ puntini; trascinare un elemento dalla maniglia (con i suoi sotto-elementi); salvare: in Notes è una lista.
 - [ ] Backspace su un elemento vuoto con la tastiera del telefono (Gboard): l'elemento si toglie.
-- [ ] Lista nella sua pagina: Edit mostra gli elementi; *Bullets*/*Checks*, *Indent*, *Outdent* nella riga in fondo;
+- [ ] Lista nella sua pagina: Edit mostra gli elementi; *Bullets*/*Checks*, *Indent*, *Outdent* in una riga loro sopra
+  quella in fondo, tutti e tre toccabili anche con un progetto scelto e la tastiera aperta;
   spuntare porta in fondo (con i sotto-elementi); *Clear done* e *Undo*; in Notes "1/3" solo per le liste a caselle.
 - [ ] *Extract tasks* su una lista con un sotto-elemento: nel foglio è rientrato; creato, è subtask della task sopra;
   togliendo la spunta al genitore nel foglio, diventa una task a sé.
