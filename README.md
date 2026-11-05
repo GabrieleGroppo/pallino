@@ -65,6 +65,9 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   `**grassetto**` (o `__grassetto__`), `*corsivo*`, `***entrambi***`, `_sottolineato_` (altrove `_x_` è corsivo: l'export
   Markdown lo toglie), `~~barrato~~`, `==evidenziato==`, `` `codice` `` (scritto com'è), `\*` per un simbolo che resta
   tale (`\#1` non è un tag), e `#tag` ovunque nel testo (filtrabili in Notes). Gli stili vanno uno dentro l'altro.
+  Blocchi di codice tra ```` ``` ```` (o `~~~`), con la lingua dopo i primi: in anteprima com'è scritto, in un riquadro
+  che scorre di lato e si copia tenendo premuto; nella scheda le prime tre righe. Quello che c'è dentro non conta come
+  tag, to-do, titolo o task, e Invio non continua le liste. Un blocco non ancora chiuso resta testo.
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
   un indirizzo `#` e `&` non sono tag né progetti. Con Invio su un elemento di lista non vuoto

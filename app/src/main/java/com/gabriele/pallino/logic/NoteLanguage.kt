@@ -14,6 +14,7 @@ import com.gabriele.pallino.logic.notes.Block
 import com.gabriele.pallino.logic.notes.LinkedTasks
 import com.gabriele.pallino.logic.notes.TAG
 import com.gabriele.pallino.logic.notes.bulletLineRe
+import com.gabriele.pallino.logic.notes.fencedLines
 import com.gabriele.pallino.logic.notes.headingLineRe
 import com.gabriele.pallino.logic.notes.inlinePlainText
 import com.gabriele.pallino.logic.notes.listLevel
@@ -46,8 +47,10 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
     // the last top item proposed, for the items under it; or the note's task it already is
     var parent: Int? = null
     var under: Task? = null
-    note.body.split('\n').forEach { line ->
-        if (line.isBlank()) return@forEach
+    val code = fencedLines(note.body)
+    note.body.split('\n').forEachIndexed { i, line ->
+        // a code block's lines are code, not things to do
+        if (line.isBlank() || i in code) return@forEachIndexed
         val todo = todoLineRe.matchEntire(line)
         val item = todo != null || bulletLineRe.matches(line) || numberedLineRe.matches(line)
         val sub = item && listLevel(line) == 1
@@ -72,7 +75,7 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
             if (task != null && match != null) {
                 linked.refreshed(match, task, task.day.takeIf { parsed?.dateWord != null }, words)?.let { out += Proposed(it, replaces = match) }
             }
-            return@forEach
+            return@forEachIndexed
         }
         out += Proposed(task, if (sub) parent else null, under = if (sub) under else null)
         if (!sub) { parent = out.lastIndex; under = null }
@@ -158,7 +161,8 @@ private val emptyItemRe = Regex("^\\s*[-*]( \\[[ xX]])?\\s*$")
 
 /** What the note uses, for the feedback chips. */
 class NoteStats(body: String) {
-    private val lines = body.split('\n')
+    // a "- [ ]" or a "# " in a code block is code
+    private val lines = fencedLines(body).let { code -> body.split('\n').filterIndexed { i, _ -> i !in code } }
     val todos = lines.count { todoLineRe.matches(it) }
     val todosOpen = lines.count { todoLineRe.matches(it) && it.contains("[ ]") }
     val hasHeading = lines.any { headingLineRe.matches(it) }
@@ -188,6 +192,8 @@ fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
     val c = new.selection.start
     if (c == 0 || n[c - 1] != '\n' || n.removeRange(c - 1, c) != o) return new
     val lineStart = if (c < 2) 0 else n.lastIndexOf('\n', c - 2) + 1
+    // in a code block, being written too, Enter is only a new line
+    if (n.substring(0, lineStart).count { it == '\n' } in fencedLines(n, openEnded = true)) return new
     val line = n.substring(lineStart, c - 1)
     val (prefix, content) = todoPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2]} [ ] " to it.groupValues[3] }
         ?: bulletPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2]} " to it.groupValues[3] }
@@ -232,7 +238,7 @@ private const val TITLE_TRIM = ",;:.- "
  * when there is no text.
  */
 fun noteTitleFrom(body: String): String {
-    val blocks = parseBlocks(stripProjects(stripTags(body)))
+    val blocks = parseBlocks(stripProjects(stripTags(body))).filter { it.kind != BlockKind.Code }
     fun words(b: Block) = plainText(b.text).replace(Regex("\\s+"), " ").trimEnd { it in TITLE_TRIM }.takeIf { it.isNotBlank() }
     blocks.filter { it.kind == BlockKind.H1 }.firstNotNullOfOrNull(::words)?.let { return it }
     return blocks.firstNotNullOfOrNull(::words)?.let(::shortTitle) ?: "New note"
@@ -267,7 +273,7 @@ fun listStyle(body: String): ListStyle =
 
 /** A list's text as items: every line is one, without its Markdown mark; the first can't be indented. */
 fun listItems(body: String): List<ListItem> =
-    parseBlocks(body).mapIndexed { i, b -> ListItem(b.text.trim(), b.done, if (i == 0) 0 else b.level) }
+    parseBlocks(body, code = false).mapIndexed { i, b -> ListItem(b.text.trim(), b.done, if (i == 0) 0 else b.level) }
 
 /** Items back to the list's text, in its [style]: "- [ ] milk" or "- milk", two spaces before an indented one. */
 fun listBody(items: List<ListItem>, style: ListStyle): String =

@@ -154,6 +154,7 @@ import com.gabriele.pallino.logic.prioLabel
 import com.gabriele.pallino.logic.buildNote
 import com.gabriele.pallino.logic.continueLists
 import com.gabriele.pallino.logic.linkPasted
+import com.gabriele.pallino.ui.notes.NotePreview
 import com.gabriele.pallino.logic.autoTitle
 import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.listItems

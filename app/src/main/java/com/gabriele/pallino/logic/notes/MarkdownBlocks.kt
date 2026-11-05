@@ -1,13 +1,17 @@
 package com.gabriele.pallino.logic.notes
 
 /**
- * The Markdown subset notes understand: # heading, - list, 1. list, - [ ] to-do, > quote,
- * **bold**, *italic*, _underline_, ==highlight==, plus #tags anywhere in the title or text.
- * Written by hand, no library: it is small and Pallino's syntax differs from Markdown in places (_ underlines).
+ * The Markdown notes understand, line by line: # heading, - list, 1. list, - [ ] to-do, > quote, ``` code blocks,
+ * and in a line **bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, links, plus #tags anywhere in the
+ * title or text. Written by hand, no library: Pallino's syntax differs from Markdown in places (_ underlines), and
+ * each line keeps its number, which a tap on a to-do changes. docs/MARKDOWN.md has the plan.
  */
-enum class BlockKind { H1, H2, Todo, Bullet, Numbered, Quote, Paragraph }
+enum class BlockKind { H1, H2, Todo, Bullet, Numbered, Quote, Paragraph, Code }
 
-/** [marker] is the number for a numbered item ("3."); [level] is 1 for a list item indented under the one above. */
+/**
+ * [marker] is the number for a numbered item ("3."), or a code block's language ("kotlin"); [level] is 1 for a list
+ * item indented under the one above. [line] is where the block starts in the text; a code block's [text] is its lines.
+ */
 data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false, val marker: String = "", val level: Int = 0)
 
 internal val todoLineRe = Regex("^\\s*[-*] \\[( |x|X)]\\s?(.*)$")
@@ -22,23 +26,99 @@ internal fun listLevel(line: String): Int {
     return if ('\t' in indent || indent.length >= 2) 1 else 0
 }
 
-/** Hide Markdown comments while keeping line numbers stable for tappable to-dos. */
-fun withoutMarkdownComments(body: String): String = Regex("<!--[\\s\\S]*?-->").replace(body) { match ->
-    match.value.map { if (it == '\n') '\n' else ' ' }.joinToString("")
+/** A block between two fences: the lines of the fences ([open], [close]), its language, the fence's indent. */
+internal class Fence(val open: Int, val close: Int, val info: String, val indent: Int) {
+    operator fun contains(line: Int) = line in open..close
 }
 
-fun parseBlocks(body: String): List<Block> = withoutMarkdownComments(body).split('\n').mapIndexedNotNull { i, l ->
-    if (l.isBlank()) return@mapIndexedNotNull null
-    headingLineRe.matchEntire(l)?.let {
-        return@mapIndexedNotNull Block(if (it.groupValues[1].length == 1) BlockKind.H1 else BlockKind.H2, it.groupValues[2], i)
+/** ``` or ~~~ (three or more), then the language: "```kotlin". A backtick fence has no backtick after it. */
+private val fenceOpenRe = Regex("""^([ \t]*)(`{3,}|~{3,})[ \t]*([^\s`]*)[^`]*$""")
+
+/**
+ * The code blocks of [lines]: from a fence to the next one of the same mark, at least as long. A fence that isn't
+ * closed opens nothing (with [openEnded], it runs to the end: while the block is being written): the note is saved at
+ * every key, and the #tags and to-dos under a fence just typed don't come and go.
+ */
+internal fun fencesIn(lines: List<String>, openEnded: Boolean = false): List<Fence> {
+    val out = mutableListOf<Fence>()
+    var i = 0
+    while (i < lines.size) {
+        val open = fenceOpenRe.matchEntire(lines[i])
+        if (open == null) {
+            i++
+            continue
+        }
+        val mark = open.groupValues[2]
+        val closeRe = Regex("^[ \\t]*" + Regex.escape(mark.take(1)) + "{" + mark.length + ",}[ \\t]*$")
+        val close = (i + 1 until lines.size).firstOrNull { closeRe.matches(lines[it]) }
+        when {
+            close != null -> {
+                out += Fence(i, close, open.groupValues[3], open.groupValues[1].length)
+                i = close + 1
+            }
+            openEnded -> {
+                out += Fence(i, lines.size, open.groupValues[3], open.groupValues[1].length)
+                i = lines.size
+            }
+            else -> i++
+        }
     }
-    todoLineRe.matchEntire(l)?.let {
-        return@mapIndexedNotNull Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x", level = listLevel(l))
+    return out
+}
+
+/** The lines inside code blocks, their fences too: what reads to-dos, headings and tasks leaves them alone. */
+internal fun fencedLines(text: String, openEnded: Boolean = false): Set<Int> =
+    fencesIn(text.split('\n'), openEnded).flatMap { it.open..minOf(it.close, text.count { c -> c == '\n' }) }.toSet()
+
+private val commentRe = Regex("<!--[\\s\\S]*?-->")
+
+/** Hide Markdown comments while keeping line numbers stable for tappable to-dos; in a code block "<!--" is code. */
+fun withoutMarkdownComments(body: String): String {
+    val lines = body.split('\n')
+    val fenced = fencesIn(lines)
+    val search = if (fenced.isEmpty()) body
+    else lines.mapIndexed { i, l -> if (fenced.any { i in it }) " ".repeat(l.length) else l }.joinToString("\n")
+    val found = commentRe.findAll(search).toList()
+    if (found.isEmpty()) return body
+    val out = StringBuilder(body)
+    found.forEach { m -> for (i in m.range) if (out[i] != '\n') out.setCharAt(i, ' ') }
+    return out.toString()
+}
+
+/** One line as a block, or null when it is empty. */
+private fun lineBlock(l: String, i: Int): Block? {
+    if (l.isBlank()) return null
+    headingLineRe.matchEntire(l)?.let { return Block(if (it.groupValues[1].length == 1) BlockKind.H1 else BlockKind.H2, it.groupValues[2], i) }
+    todoLineRe.matchEntire(l)?.let { return Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x", level = listLevel(l)) }
+    bulletLineRe.matchEntire(l)?.let { return Block(BlockKind.Bullet, it.groupValues[1], i, level = listLevel(l)) }
+    numberedLineRe.matchEntire(l)?.let { return Block(BlockKind.Numbered, it.groupValues[2], i, marker = it.groupValues[1] + ".", level = listLevel(l)) }
+    quoteLineRe.matchEntire(l)?.let { return Block(BlockKind.Quote, it.groupValues[1], i) }
+    return Block(BlockKind.Paragraph, l, i)
+}
+
+/** [line] without the first [indent] spaces, the fence's: code in a list item keeps only its own indent. */
+private fun outdent(line: String, indent: Int): String = line.drop(minOf(indent, line.takeWhile { it == ' ' || it == '\t' }.length))
+
+/**
+ * The blocks of a note's text, each with the number of its line. With [code] false every line is a block of its
+ * own, as a list reads its items ("```" is an item there).
+ */
+fun parseBlocks(body: String, code: Boolean = true): List<Block> {
+    val raw = body.split('\n')
+    val lines = withoutMarkdownComments(body).split('\n')
+    val fences = if (code) fencesIn(raw).associateBy { it.open } else emptyMap()
+    val out = mutableListOf<Block>()
+    var i = 0
+    while (i < lines.size) {
+        val fence = fences[i]
+        if (fence != null) {
+            val text = (fence.open + 1 until fence.close).joinToString("\n") { outdent(raw[it], fence.indent) }
+            out += Block(BlockKind.Code, text, fence.open, marker = fence.info)
+            i = fence.close + 1
+            continue
+        }
+        lineBlock(lines[i], i)?.let { out += it }
+        i++
     }
-    bulletLineRe.matchEntire(l)?.let { return@mapIndexedNotNull Block(BlockKind.Bullet, it.groupValues[1], i, level = listLevel(l)) }
-    numberedLineRe.matchEntire(l)?.let {
-        return@mapIndexedNotNull Block(BlockKind.Numbered, it.groupValues[2], i, marker = it.groupValues[1] + ".", level = listLevel(l))
-    }
-    quoteLineRe.matchEntire(l)?.let { return@mapIndexedNotNull Block(BlockKind.Quote, it.groupValues[1], i) }
-    Block(BlockKind.Paragraph, l, i)
+    return out
 }

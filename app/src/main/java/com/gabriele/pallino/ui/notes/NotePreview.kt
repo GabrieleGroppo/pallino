@@ -1,0 +1,193 @@
+package com.gabriele.pallino.ui.notes
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gabriele.pallino.logic.notes.Block
+import com.gabriele.pallino.logic.notes.BlockKind
+import com.gabriele.pallino.logic.notes.inlineSegments
+import com.gabriele.pallino.logic.notes.parseBlocks
+import com.gabriele.pallino.ui.AppIcons
+import com.gabriele.pallino.ui.HighlightBg
+import com.gabriele.pallino.ui.HighlightInk
+import com.gabriele.pallino.ui.ListDot
+import com.gabriele.pallino.ui.TagBg
+import com.gabriele.pallino.ui.theme.Header
+
+/**
+ * Inline Markdown (**bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, #tag, links) as styled text.
+ * A link is underlined; with [onLink] a tap on it opens it (on a card, which is a button already, it is only
+ * underlined).
+ */
+fun markdownText(s: String, onLink: ((String) -> Unit)? = null): AnnotatedString = buildAnnotatedString {
+    inlineSegments(s).forEach { seg ->
+        val style = SpanStyle(
+            fontWeight = if (seg.bold || seg.tag) FontWeight.Bold else null,
+            fontStyle = if (seg.italic) FontStyle.Italic else null,
+            textDecoration = TextDecoration.combine(
+                listOfNotNull(
+                    TextDecoration.Underline.takeIf { seg.underline || seg.link != null },
+                    TextDecoration.LineThrough.takeIf { seg.strike },
+                ),
+            ),
+            fontFamily = if (seg.code) FontFamily.Monospace else null,
+            background = when {
+                seg.highlight -> HighlightBg
+                seg.tag || seg.code -> TagBg
+                else -> Color.Unspecified
+            },
+            color = if (seg.highlight) HighlightInk else Color.Unspecified,
+        )
+        val link = seg.link
+        if (link != null && onLink != null) {
+            withLink(LinkAnnotation.Url(link, TextLinkStyles(style)) { onLink(link) }) { append(seg.text) }
+        } else withStyle(style) { append(seg.text) }
+    }
+}
+
+/** Opens a link of a note in the app that takes it, or says that none can. */
+@Composable
+fun rememberLinkOpener(): (String) -> Unit {
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    return remember(uriHandler, context) {
+        { url ->
+            runCatching { uriHandler.openUri(url) }.onFailure {
+                Toast.makeText(context, "No app can open this link", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
+
+/**
+ * A note rendered on a header ([h]: a space colour, or grey in low colour), with tappable to-dos and links; the line
+ * [titleLine], the heading the title above it is taken from, isn't shown again.
+ */
+@Composable
+fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLine: Int? = null, onToggle: (Int) -> Unit) {
+    val all = remember(body) { parseBlocks(body) }
+    val openLink = rememberLinkOpener()
+    val blocks = remember(all, titleLine) { all.filterNot { it.line == titleLine } }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (all.isEmpty()) Text("Nothing to preview yet.", color = h.fg, fontSize = 17.sp)
+        blocks.forEach { b ->
+            when (b.kind) {
+                BlockKind.Code -> CodeBlock(b.text, h)
+                else -> TextBlock(b, h, openLink, onToggle)
+            }
+        }
+    }
+}
+
+/** A heading, a paragraph, a quote or a list item, with its tick, dot or number. */
+@Composable
+private fun TextBlock(b: Block, h: Header, openLink: (String) -> Unit, onToggle: (Int) -> Unit) {
+    Row(
+        // a sub-item sits one step in
+        Modifier.padding(top = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2) 8.dp else 0.dp, start = if (b.level == 1) 28.dp else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        when (b.kind) {
+            BlockKind.Todo -> Box(
+                Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Checkbox) { onToggle(b.line) }
+                    .semantics { contentDescription = (if (b.done) "Mark as not done: " else "Mark as done: ") + b.text },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(20.dp)
+                        .background(if (b.done) h.fg else Color.Transparent, RoundedCornerShape(6.dp))
+                        .border(2.dp, h.fg, RoundedCornerShape(6.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (b.done) Icon(AppIcons.CheckBold, null, tint = h.bg, modifier = Modifier.size(14.dp))
+                }
+            }
+            BlockKind.Bullet -> ListDot(b.level, h.fg, Modifier.padding(top = 10.dp))
+            BlockKind.Numbered -> Text(b.marker, color = h.fg, fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium)
+            else -> {}
+        }
+        val (size, weight, lh) = when (b.kind) {
+            BlockKind.H1 -> Triple(24.sp, FontWeight.Bold, 30.sp)
+            BlockKind.H2 -> Triple(20.sp, FontWeight.Bold, 26.sp)
+            else -> Triple(17.sp, FontWeight.Normal, 25.sp)
+        }
+        Text(
+            markdownText(if (b.kind == BlockKind.Quote) "“${b.text}”" else b.text, openLink),
+            modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
+            color = h.fg.copy(alpha = if (b.done) 0.8f else if (b.kind == BlockKind.Quote) 0.92f else 1f),
+            fontSize = size,
+            fontWeight = weight,
+            lineHeight = lh,
+            fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
+            textDecoration = if (b.done) TextDecoration.LineThrough else null,
+        )
+    }
+}
+
+/**
+ * A code block as it is written, in a typewriter font: long lines scroll sideways instead of wrapping, and a long
+ * press selects it, to copy.
+ */
+@Composable
+private fun CodeBlock(code: String, h: Header) {
+    SelectionContainer {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(h.fill)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Text(code, color = h.fg, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = FontFamily.Monospace, softWrap = false)
+        }
+    }
+}

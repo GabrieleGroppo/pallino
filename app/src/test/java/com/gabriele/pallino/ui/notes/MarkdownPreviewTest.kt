@@ -1,4 +1,4 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.notes
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
@@ -42,6 +42,13 @@ class MarkdownPreviewTest {
         assertEquals(listOf("https://x.org/a", "https://www.y.org"), links.map { it.url })
         links.first().linkInteractionListener!!.onClick(links.first())
         assertEquals(listOf("https://x.org/a"), opened)
+    }
+
+    @Test
+    fun aCodeBlockShowsItsLinesAsTheyAreWithoutItsFences() {
+        rule.setContent { NotePreview("Run:\n```bash\nmake   all # twice\n```", NeutralHeader) {} }
+        rule.onNodeWithText("make   all # twice").assertExists()
+        rule.onAllNodesWithText("```", substring = true).assertCountEquals(0)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.logic.notes.BlockKind
+import com.gabriele.pallino.logic.notes.fencedLines
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
@@ -65,12 +66,15 @@ fun similarNotes(note: Note, all: List<Note>, limit: Int = 3): List<Pair<Note, D
 fun mergeNotes(keep: Note, other: Note): Note {
     fun key(line: String) = plainText(line.replace(Regex("^\\s*[-*] \\[( |x|X)]\\s?"), "").replace(Regex("^\\s*([-*]|\\d+\\.)\\s+"), ""))
         .lowercase()
-    val known = keep.body.split('\n').map(::key).filter { it.isNotBlank() }.toSet()
-    val extra = other.body.split('\n').filter { it.isBlank() || key(it) !in known }.joinToString("\n").trim()
+    // a code block's lines go whole: its "}" are not lines keep already has
+    val keepCode = fencedLines(keep.body)
+    val otherCode = fencedLines(other.body)
+    val known = keep.body.split('\n').filterIndexed { i, _ -> i !in keepCode }.map(::key).filter { it.isNotBlank() }.toSet()
+    val extra = other.body.split('\n').filterIndexed { i, it -> i in otherCode || it.isBlank() || key(it) !in known }.joinToString("\n").trim()
     val body = when {
         extra.isEmpty() -> keep.body
         keep.type == NoteType.List -> {
-            val items = parseBlocks(extra).filterNot { it.kind == BlockKind.H1 || it.kind == BlockKind.H2 }
+            val items = parseBlocks(extra, code = false).filterNot { it.kind == BlockKind.H1 || it.kind == BlockKind.H2 }
                 // the first of them can't hang under keep's last item
                 .mapIndexed { i, b -> ListItem(b.text.trim(), b.done, if (i == 0) 0 else b.level) }
             if (items.isEmpty()) keep.body else sinkDone(listBody(listItems(keep.body) + items, listStyle(keep.body)))
