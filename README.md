@@ -62,9 +62,25 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
 - **Preview** è un pulsante flottante sopra quello di invio, come Edit ↔ Preview nella pagina della nota: compare
   quando c'è qualcosa di scritto e, acceso, diventa **Edit** per tornare a scrivere. Una lista non ne ha (il suo
   editor la mostra già com'è).
-- Una sola tile, **Project** (con *Style* per una lista), sotto il testo e nella riga sopra la tastiera (il resto si
-  scrive). I menu aperti dalla riga non chiudono la tastiera. È accesa di default; si spegne dal Profilo →
-  *Add* → **Quick toggles**, un foglio dal basso come quello della barra di navigazione (*Reset* la riaccende).
+- **Project** (con *Style* per una lista) è una tile sotto il testo e nella riga sopra la tastiera. I menu aperti dalla
+  riga non chiudono la tastiera.
+- **Shortcuts**: accanto a Project, una tile per ogni scorciatoia che si scrive. Sopra la barra di navigazione si vede
+  solo la prima riga (Project e Date, o le prime due); tirando su quello spazio (o toccando la sua maniglia) salgono le
+  altre, tirandolo giù tornano sotto, e Add ricorda come lo si è lasciato. Ogni tile dice cosa c'è già scritto (si
+  accende come i chip) e apre un foglio dal basso che **scrive nel testo** quello che si digiterebbe, così il testo
+  resta l'unico posto da cui la task è letta: per una task *Date* (oggi, domani, il weekend, la prossima settimana o
+  una data scelta; mattina, pomeriggio e sera con le ore del Profilo, o un'ora scelta), *Priority* (`!!!`, `!!`, `!`),
+  *Reminder* (le stesse proposte di `;`, o scritto: `fri 18:00`, `30m`), *Deadline* (`by fri 18:00`), *Duration*
+  (`~30m`, o scritta: `45`, `1h30`), *Tags* (quelli già usati nello spazio, i più usati prima, o uno nuovo: "due parole"
+  diventa `#due-parole`; toccarne uno scritto lo toglie), *Person* (tu, `@me`, le persone dello spazio per nome, o un
+  altro), *Place* (i known locations, o un altro) e *Repeat* (every day, weekday, week, month, year). Per una nota
+  *Tags* (su una riga di soli tag in fondo, come li riscrive l'app), *Date* (la data, o data e ora, nel punto del
+  cursore: come `@date` e `@datetime`), *To-do* (una riga `- [ ] ` e il cursore pronto a scriverla) e *Template*
+  (quando ce ne sono: il suo Markdown nel punto del cursore, come `@nome`); per una lista *Tags* e *Date* nel titolo.
+  Ogni foglio ha *Remove* quando c'è già qualcosa; un valore scritto che non si legge (una durata come `presto`) lo dice
+  e non scrive niente.
+- Sono accese di default; si spengono dal Profilo → *Add* → **Quick toggles**, un foglio dal basso come quello della
+  barra di navigazione con tre interruttori (*Under the text*, *Shortcuts*, *Above the keyboard*; *Reset* li riaccende).
 - Scrivendo `at ` la riga sopra la tastiera propone i **known locations** del Profilo; un luogo noto è
   riconosciuto anche se ha più parole ("at the main library").
 - **Promemoria** con `;` (uno solo, senza chiusura): `;tomorrow morning` (domani alle 9), `;fri 18:00`, `;evening`,

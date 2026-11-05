@@ -29,13 +29,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Which quick toggles Add shows, from the bottom like the navigation bar's sheet: under the text and above the
- * keyboard. Both are on until turned off here; Reset turns them on again.
+ * Which quick toggles Add shows, from the bottom like the navigation bar's sheet: under the text (Project, a list's
+ * style), the shortcuts next to them (date, priority, #tag…, the first row and the rest pulled up) and above the
+ * keyboard. All are on until turned off here; Reset turns them on again.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun QuickTogglesSheet(
-    underText: Boolean, aboveKeyboard: Boolean, onChange: (underText: Boolean, aboveKeyboard: Boolean) -> Unit, onDismiss: () -> Unit,
+    underText: Boolean, shortcuts: Boolean, aboveKeyboard: Boolean,
+    onChange: (underText: Boolean, shortcuts: Boolean, aboveKeyboard: Boolean) -> Unit, onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Ink.Elevated) {
         Column(
@@ -44,17 +46,18 @@ internal fun QuickTogglesSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Quick toggles on Add", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onChange(true, true) }) { Text("Reset", color = Ink.Text) }
+                TextButton(onClick = { onChange(true, true, true) }) { Text("Reset", color = Ink.Text) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToggleRow("Under the text", "Project, for tasks and notes, and a list's style.", underText) { onChange(it, shortcuts, aboveKeyboard) }
                 ToggleRow(
-                    "Under the text", "Project, for tasks and notes, and a list's style. Everything else is typed: tomorrow 5pm, !!!, #tag, &project.",
-                    underText,
-                ) { onChange(it, aboveKeyboard) }
+                    "Shortcuts", "Date, priority, reminder, #tag… next to Project: they write what you would type. Pull the tiles up for the others.",
+                    shortcuts,
+                ) { onChange(underText, it, aboveKeyboard) }
                 ToggleRow(
                     "Above the keyboard", "Project in one row while you type, and a list's style and indent. Suggestions for & show up anyway.",
                     aboveKeyboard,
-                ) { onChange(underText, it) }
+                ) { onChange(underText, shortcuts, it) }
             }
             Pill(onClick = onDismiss, background = Ink.Accent, height = 48.dp, modifier = Modifier.fillMaxWidth()) {
                 Spacer(Modifier.weight(1f))
@@ -85,10 +88,10 @@ private fun ToggleRow(title: String, sub: String, on: Boolean, onChange: (Boolea
     }
 }
 
-/** What the Profile row says: which quick toggles are on. */
-internal fun quickTogglesSummary(underText: Boolean, aboveKeyboard: Boolean) = when {
-    underText && aboveKeyboard -> "Under the text and above the keyboard"
-    underText -> "Under the text"
-    aboveKeyboard -> "Above the keyboard"
-    else -> "Off"
+/** What the Profile row says: which quick toggles are on ("Under the text, shortcuts and above the keyboard"). */
+internal fun quickTogglesSummary(underText: Boolean, shortcuts: Boolean, aboveKeyboard: Boolean): String {
+    val on = listOfNotNull("under the text".takeIf { underText }, "shortcuts".takeIf { shortcuts }, "above the keyboard".takeIf { aboveKeyboard })
+    if (on.isEmpty()) return "Off"
+    val said = if (on.size == 1) on[0] else on.dropLast(1).joinToString(", ") + " and " + on.last()
+    return said.replaceFirstChar { it.uppercase() }
 }

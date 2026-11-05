@@ -27,6 +27,8 @@ data class AppSettings(
     val speechLanguage: String = "",
     val keyboardBar: Boolean = true,
     val addTiles: Boolean = true,
+    /** The quick toggles for what is typed (date, priority, #tag…) next to Project on Add. */
+    val shortcutTiles: Boolean = true,
     /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task with no time written. */
     val dayParts: DayParts = DayParts(),
     val sharedNavigation: Boolean = false,

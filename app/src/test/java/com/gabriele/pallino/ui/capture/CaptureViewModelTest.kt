@@ -58,4 +58,20 @@ class CaptureViewModelTest {
         assertEquals("", tasks.tasks.value.single().who)
         assertEquals("$PEOPLE_FULL. Saved for nobody", messages.current.value?.text)
     }
+
+    @Test fun theTagsOfferedAreTheSpacesMostUsedFirst() {
+        val other = SpaceId("other")
+        val tasks = listOf(
+            Task(TaskId("1"), space, "Read", tags = listOf("a", "B")),
+            Task(TaskId("2"), space, "Write", tags = listOf("b")),
+            Task(TaskId("3"), space, "Print", tags = listOf("c")),
+            Task(TaskId("4"), other, "Elsewhere", tags = listOf("q")),
+        )
+        val notes = listOf(
+            Note(NoteId("n"), space, "Plan", "#b", tags = listOf("b")),
+            Note(NoteId("t"), space, "Template", "#z", tags = listOf("z"), type = NoteType.Template),
+        )
+        // as first written; then as often as they are used
+        assertEquals(listOf("B", "a", "c"), tagsIn(space, tasks, notes))
+    }
 }

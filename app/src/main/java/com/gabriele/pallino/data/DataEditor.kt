@@ -83,6 +83,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     private var firstNameState = ""
     private var lastNameState = ""
     private var showAddTilesState = true
+    private var showShortcutTilesState = true
     private var reminderLeadState: Int? = 0
     private var summaryAtState: LocalTime? = null
     private var eveningAtState: LocalTime? = null
@@ -211,6 +212,14 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         set(v) {
             showAddTilesState = v
             persistence?.setSetting("taskTiles", v.toString())
+        }
+
+    /** The quick toggles for what is typed (date, priority, #tag…) next to Project on Add. */
+    var showShortcutTiles: Boolean
+        get() = showShortcutTilesState
+        set(v) {
+            showShortcutTilesState = v
+            persistence?.setSetting("shortcutTiles", v.toString())
         }
 
     var firstName: String
@@ -488,6 +497,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         firstNameState = get("user_first").orEmpty()
         lastNameState = get("user_last").orEmpty()
         showAddTilesState = get("taskTiles") != "false"
+        showShortcutTilesState = get("shortcutTiles") != "false"
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         lowColourState = get("lowColour") == "true"
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
@@ -562,6 +572,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         put("user_first", firstNameState)
         put("user_last", lastNameState)
         put("taskTiles", showAddTilesState.toString())
+        put("shortcutTiles", showShortcutTilesState.toString())
         put("theme", themeState.name.lowercase())
         put("lowColour", lowColourState.toString())
         put("reminderLead", reminderLeadState?.toString() ?: "off")

@@ -44,10 +44,12 @@ class BackupTest {
         val store = demoStore(db())
         store.completeOnboarding("Ada", "")
         store.showAddTiles = false
+        store.showShortcutTiles = false
         store.eraseAll()
         assertFalse(store.hasUser)
         assertTrue(store.tasks.isEmpty() && store.notes.isEmpty())
         assertTrue(store.showAddTiles) // the preferences back to their defaults
+        assertTrue(store.showShortcutTiles)
         assertEquals(listOf("Personal"), Spaces.map { it.name })
         assertTrue(store.projects.isEmpty())
         val again = editor(db())

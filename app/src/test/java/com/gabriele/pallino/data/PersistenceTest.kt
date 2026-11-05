@@ -59,6 +59,7 @@ class PersistenceTest {
         a.firstName = "Ada"
         a.lastName = "Lovelace"
         a.showAddTiles = false
+        a.showShortcutTiles = false
 
         val b = editor(db()) // "reopen the app"
         assertEquals(a.tasks.toList(), b.tasks.toList())
@@ -78,6 +79,7 @@ class PersistenceTest {
         assertEquals("Ada", b.firstName)
         assertEquals("AL", b.initials)
         assertFalse(b.showAddTiles)
+        assertFalse(b.showShortcutTiles)
         // notes get UUIDs; tags stay in the text; to-dos stay text and make no tasks
         val g = b.notes.first { it.title == "Groceries" }
         assertEquals(groceries.id, g.id)

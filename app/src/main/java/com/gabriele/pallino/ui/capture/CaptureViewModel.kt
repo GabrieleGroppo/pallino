@@ -46,6 +46,8 @@ data class CaptureUiState(
     val placeNames: List<String> = emptyList(),
     /** Every note, for the template shortcuts ("@name"). */
     val notes: List<Note> = emptyList(),
+    /** The tags of the space's tasks and notes, the most used first: what the Tags quick toggle offers. */
+    val tags: List<String> = emptyList(),
     val preferences: CapturePreferences = CapturePreferences(),
     val counts: Counts = Counts(),
 ) {
@@ -65,6 +67,13 @@ sealed interface CaptureAction {
     /** Tasks heard by voice, as written: each is parsed like a typed one. */
     data class TasksHeard(val texts: List<String>) : CaptureAction
 }
+
+/** The tags used in [space] by its tasks and notes (not templates), the most used first, as first written. */
+internal fun tagsIn(space: SpaceId, tasks: List<Task>, notes: List<Note>): List<String> =
+    (tasks.filter { it.space == space }.flatMap { it.tags } + notes.filter { it.space == space && !it.isTemplate }.flatMap { it.tags })
+        .groupBy { it.lowercase() }.values
+        .sortedByDescending { it.size }
+        .map { it.first() }
 
 /** Add: where what is written goes, and what is needed to write it (projects, places, people, templates). */
 class CaptureViewModel(
@@ -87,6 +96,7 @@ class CaptureViewModel(
         CaptureUiState(
             isLoading = false, spaces = l.spaces, space = space, projects = l.projects.filter { it.space == space?.id },
             placeNames = l.places, notes = l.notes, preferences = prefs,
+            tags = space?.let { tagsIn(it.id, l.tasks, l.notes) }.orEmpty(),
             counts = Counts(
                 l.tasks.count { !it.done }, l.tasks.count { it.done }, l.notes.count { !it.isTemplate && !it.archived },
                 l.notes.count { !it.isTemplate && it.archived }, l.notes.count { it.isTemplate }, l.spaces.size, l.projects.size,

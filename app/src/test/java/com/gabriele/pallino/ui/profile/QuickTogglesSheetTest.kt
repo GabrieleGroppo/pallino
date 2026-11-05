@@ -21,38 +21,48 @@ import org.robolectric.annotation.Config
 class QuickTogglesSheetTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun bothAreOnByDefaultTurnOffOneByOneAndResetTurnsThemOn() {
+    @Test fun allAreOnByDefaultTurnOffOneByOneAndResetTurnsThemOn() {
         val data = TestData()
         assertTrue(data.store.showAddTiles)
+        assertTrue(data.store.showShortcutTiles)
         assertTrue(data.store.showKeyboardBar)
         var dismissed = false
         // as on Profile, the sheet gets the settings again after each change
         var under by mutableStateOf(data.store.showAddTiles)
+        var shortcuts by mutableStateOf(data.store.showShortcutTiles)
         var above by mutableStateOf(data.store.showKeyboardBar)
         rule.setContent {
-            QuickTogglesSheet(under, above, onChange = { u, a ->
+            QuickTogglesSheet(under, shortcuts, above, onChange = { u, s, a ->
                 data.store.showAddTiles = u
+                data.store.showShortcutTiles = s
                 data.store.showKeyboardBar = a
                 under = data.store.showAddTiles
+                shortcuts = data.store.showShortcutTiles
                 above = data.store.showKeyboardBar
             }, onDismiss = { dismissed = true })
         }
         rule.onNodeWithText("Under the text").assertIsOn().performClick()
         assertFalse(data.store.showAddTiles)
+        assertTrue(data.store.showShortcutTiles)
         assertTrue(data.store.showKeyboardBar)
         rule.onNodeWithText("Under the text").assertIsOff()
+        rule.onNodeWithText("Shortcuts").assertIsOn().performClick()
+        assertFalse(data.store.showShortcutTiles)
+        assertTrue(data.store.showKeyboardBar)
         rule.onNodeWithText("Above the keyboard").performClick()
         assertFalse(data.store.showKeyboardBar)
         rule.onNodeWithText("Reset").performClick()
         assertTrue(data.store.showAddTiles)
+        assertTrue(data.store.showShortcutTiles)
         assertTrue(data.store.showKeyboardBar)
         rule.onNodeWithText("Done").performClick()
         assertTrue(dismissed)
     }
 
     @Test fun theRowOnProfileSaysWhichAreOn() {
-        assertEquals("Under the text and above the keyboard", quickTogglesSummary(underText = true, aboveKeyboard = true))
-        assertEquals("Above the keyboard", quickTogglesSummary(underText = false, aboveKeyboard = true))
-        assertEquals("Off", quickTogglesSummary(underText = false, aboveKeyboard = false))
+        assertEquals("Under the text, shortcuts and above the keyboard", quickTogglesSummary(underText = true, shortcuts = true, aboveKeyboard = true))
+        assertEquals("Under the text and above the keyboard", quickTogglesSummary(underText = true, shortcuts = false, aboveKeyboard = true))
+        assertEquals("Shortcuts", quickTogglesSummary(underText = false, shortcuts = true, aboveKeyboard = false))
+        assertEquals("Off", quickTogglesSummary(underText = false, shortcuts = false, aboveKeyboard = false))
     }
 }

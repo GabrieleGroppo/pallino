@@ -48,6 +48,8 @@ data class CapturePreferences(
     val sharedNavigation: Boolean = false,
     val keyboardBar: Boolean = true,
     val addTiles: Boolean = true,
+    /** The quick toggles for what is typed (date, priority, #tag…), next to Project. */
+    val shortcutTiles: Boolean = true,
     /** The times of "tomorrow morning", "domani sera": what a task written on Add gets. */
     val dayParts: DayParts = DayParts(),
     val speechLanguage: String = "",

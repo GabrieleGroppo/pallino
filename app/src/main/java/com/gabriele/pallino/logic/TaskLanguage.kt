@@ -125,6 +125,8 @@ class TaskParse(
 
     /** The first #tags written, three at most ([capTags]); the others leave the title all the same. */
     val tags: List<String> = capTags(tagMatches.map { it.groupValues[1] }.filter { it.isNotEmpty() })
+    /** Every #tag written, past the first three too: the ones a quick toggle can take out. */
+    val tagsWritten: List<String> = tagMatches.map { it.groupValues[1] }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
     val tagVal: String = if (tags.isEmpty()) "" else "#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else ""
 
     val who: String? = whoMatch?.groupValues?.get(1)
@@ -200,6 +202,38 @@ class TaskParse(
 
     /** The text with the &project replaced (null removes it), for the Project menu. */
     fun withProject(slug: String?): String = append(without(listOf(projectMatch?.range)), slug?.let { "&$it" })
+
+    /** The deadline's time as it is read ("17:00", "5pm"), or null: none, or a deadline for the whole day. */
+    val deadlineAt: String? get() = deadlineTime
+
+    /**
+     * The text with the deadline replaced (both null remove it): "by fri", "by tomorrow 17:00", or "by 17:00" for a
+     * time alone (on the task's day, or today).
+     */
+    fun withDeadline(day: String?, time: String? = null): String =
+        append(without(listOf(deadlineMatch?.range)), if (day == null && time == null) null else listOfNotNull("by", day, time).joinToString(" "))
+
+    /** The text with its reminders replaced by one (";tomorrow morning", ";30m"; null removes them). */
+    fun withReminder(token: String?): String = append(without(reminderMatches.map { it.range }), token?.let { ";$it" })
+
+    /** The part of the day written right after the repeat ("every monday evening"), which goes with it. */
+    private val repeatPart: MatchResult? = partMatch?.takeIf { repeatMatch != null && it.range.first == repeatMatch.range.last + 1 }
+
+    /** The text with the repeat replaced (null removes it): "every week", "every weekday". */
+    fun withRepeat(phrase: String?): String =
+        append(without(listOf(repeatMatch?.range, repeatPart?.range)), phrase?.let { listOfNotNull(it, repeatPart?.let { partWord }).joinToString(" ") })
+
+    /** The text with #[tag] at the end, unless it is written already. */
+    fun withTag(tag: String): String = append(without(emptyList()), "#$tag".takeIf { tagMatches.none { m -> m.groupValues[1].equals(tag, true) } })
+
+    /** The text without #[tag]. */
+    fun withoutTag(tag: String): String = without(tagMatches.filter { it.groupValues[1].equals(tag, true) }.map { it.range })
+
+    /** The text with "@[mention]" as who it is for (null removes it): see [mentionOf]. */
+    fun withPerson(mention: String?): String = append(without(listOf(whoMatch?.range)), mention?.let { "@$it" })
+
+    /** The text with "at [place]" as where (null removes it). */
+    fun withPlace(place: String?): String = append(without(listOf(locMatch?.range)), place?.trim()?.ifEmpty { null }?.let { "at $it" })
 
     /** The text with every recognised token removed, used as the saved task's title. */
     private val cleanTitle: String =
@@ -321,6 +355,32 @@ fun String.cap(): String = replaceFirstChar { it.uppercase() }
 /** "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov". */
 fun dateWordLabel(word: String): String =
     if (Regex("\\d{1,2}/\\d{1,2}").matches(word)) dateLabel(LocalDate.now().plusDays(dayOffset(word).toLong())) else word.cap()
+
+/** The word to write for [day]: "today", "tomorrow", or "5/12" (day and month), which [dayOffset] reads back. */
+fun dateWordFor(day: LocalDate, today: LocalDate = LocalDate.now()): String = when (day) {
+    today -> "today"
+    today.plusDays(1) -> "tomorrow"
+    else -> "${day.dayOfMonth}/${day.monthValue}"
+}
+
+private val weekdayWord = Regex("^(?:mon|tue|wed|thu|fri|sat|sun|luned|marted|mercoled|gioved|venerd|sabato|domenica)")
+
+/**
+ * Which of [words] (the days a menu offers: "tomorrow", "fri") is the one [written]: the same word, or the same
+ * weekday ("friday", "venerdì" are "fri"), or else the first that falls on that day ("6/11" on a Thursday is
+ * "tomorrow"); -1 for none. Only one, though tomorrow may be a Friday.
+ */
+fun dayChoice(written: String?, words: List<String>, today: LocalDate = LocalDate.now()): Int {
+    val w = written?.lowercase()?.trim() ?: return -1
+    val weekday = { s: String -> weekdayWord.containsMatchIn(s) }
+    val same = words.indexOfFirst { it == w || (weekday(it) && weekday(w) && dayOffset(it, today) == dayOffset(w, today)) }
+    if (same >= 0) return same
+    val on = dayOffset(w, today)
+    return words.indexOfFirst { dayOffset(it, today) == on }
+}
+
+/** "17:30", a time as it is written for a task ("at 17:30", "by fri 17:30"). */
+fun timeWordFor(time: LocalTime): String = String.format(Locale.ROOT, "%d:%02d", time.hour, time.minute)
 
 /** Days from [today] for a date word ("tomorrow", "fri", "3/11", "domani", "venerdì"). */
 fun dayOffset(word: String, today: LocalDate = LocalDate.now()): Int {

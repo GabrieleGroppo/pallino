@@ -146,6 +146,7 @@ import com.gabriele.pallino.logic.autoTitle
 import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.listItems
 import com.gabriele.pallino.logic.toggleTodoLine
+import com.gabriele.pallino.logic.notes.startLine
 import java.time.Instant
 import java.time.ZoneOffset
 import com.gabriele.pallino.logic.tasks.durationLabel
@@ -176,27 +177,12 @@ class CaptureState {
     var transcribing by mutableStateOf(false)
     /** Project for what is being written; ignored if it isn't in the current space. */
     var projectId by mutableStateOf<ProjectId?>(null)
+    /** The quick toggles above the navigation bar were pulled up: all of them show, not just the first row. */
+    var moreTiles by mutableStateOf(false)
 }
 
 /** What Add writes: a task, a note (text) or a list. */
 enum class AddMode { Task, Note, List }
-
-private class Tile(
-    val label: String,
-    val icon: ImageVector,
-    val set: Boolean,
-    val sub: String = "",
-    /** When set, a tap opens this menu instead of running [onClick]. */
-    val menu: List<MenuEntry>? = null,
-    val onClick: () -> Unit,
-)
-
-/** Rows of a tile's context menu. */
-private sealed class MenuEntry {
-    class Header(val label: String) : MenuEntry()
-    class Item(val label: String, val icon: ImageVector? = null, val tint: Color? = null, val selected: Boolean = false, val action: () -> Unit) : MenuEntry()
-    data object Divider : MenuEntry()
-}
 
 private fun TextFieldValue.withText(s: String) = TextFieldValue(s, TextRange(s.length))
 
@@ -238,10 +224,19 @@ fun CaptureScreen(
     var taskFocused by remember { mutableStateOf(false) }
     var titleFocused by remember { mutableStateOf(false) }
     var bodyFocused by remember { mutableStateOf(false) }
+    // the sheet a quick toggle for what is typed opened
+    var shortcut by remember { mutableStateOf<Shortcut?>(null) }
+    // a to-do started from its quick toggle: the note's text takes the focus, to write it
+    var focusBody by remember { mutableStateOf(false) }
 
     // a note or a list: both have a title and no microphone, and are saved as notes
     val isNote = state.isNote
     val isList = isNote && state.isList
+    val mode = when {
+        !isNote -> AddMode.Task
+        isList -> AddMode.List
+        else -> AddMode.Note
+    }
     val text = state.text.text
     val title = state.title.text
     val body = state.body.text
@@ -550,6 +545,18 @@ fun CaptureScreen(
         list.style = if (checks) ListStyle.Bullets else ListStyle.Checks
     }
     val tiles: List<Tile> = listOfNotNull(if (isList) styleTile else null, projectTile)
+    // next to them, one for each shortcut that is typed (tomorrow, !!!, #tag…); each can be turned off in Profile
+    val today = LocalToday.current
+    val panelTiles = (if (prefs.addTiles) tiles else emptyList()) + if (!prefs.shortcutTiles) emptyList() else shortcutTiles(
+        mode, parse, state, ui, today, open = { shortcut = it },
+        startTodo = {
+            val b = state.body
+            val e = startLine(b.text, b.selection.min, TODO_MARKER)
+            state.preview = false
+            state.body = TextFieldValue(e.text, TextRange(e.cursor))
+            focusBody = true
+        },
+    )
 
     // the same in the row above the keyboard; for a list, also the item's indent (one step in, or back out)
     val projectPill = projectTile?.let { Tile(projectLabel ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) }
@@ -780,6 +787,13 @@ fun CaptureScreen(
                                     },
                                 )
                                 if (bodyFocused) NoteShortcuts(state.body, ui.notes, ui.spaces) { state.body = it }
+                                LaunchedEffect(focusBody) {
+                                    if (focusBody) {
+                                        focusBody = false
+                                        runCatching { bodyFocus.requestFocus() }
+                                        keyboard?.show()
+                                    }
+                                }
                             } else {
                                 NotePreview(body, h, Modifier.weight(1f).padding(top = 10.dp)) { line ->
                                     state.body = state.body.withText(toggleTodoLine(state.body.text, line))
@@ -945,11 +959,9 @@ fun CaptureScreen(
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .background(Ink.Surface),
             ) {
-                // Project (and a list's Style) can be turned off in Profile
-                if (prefs.addTiles && tiles.isNotEmpty()) {
-                    Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
-                        TileGrid(tiles, cur, onColor = false)
-                    }
+                // Project (and a list's Style), then the shortcuts: the first row, the others pulled up
+                if (panelTiles.isNotEmpty()) {
+                    TilePanel(panelTiles, cur, expanded = state.moreTiles, onExpanded = { state.moreTiles = it })
                 }
                 BottomNav(
                     preferences = prefs.navigation,
@@ -1099,6 +1111,8 @@ fun CaptureScreen(
 
     if (showPallinoInfo) PallinoInfoSheet(ui.counts) { showPallinoInfo = false }
 
+    shortcut?.let { AddShortcutSheet(it, mode, parse, state, ui) { shortcut = null } }
+
     heardTasks?.let { tasks ->
         HeardTasksSheet(
             tasks = tasks,
@@ -1128,48 +1142,6 @@ private fun Segment(label: String, icon: ImageVector, on: Boolean, h: Header, on
         Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
         // only the selected mode shows its name, so three modes fit next to the space switcher
         if (on) Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-/**
- * The dots on the right, one per space. Tap one, or slide along them, to change space; each change ticks.
- */
-/** Runs the tile's action on tap, or opens its context menu when it has one. */
-@Composable
-private fun WithMenu(t: Tile, modifier: Modifier, keepKeyboard: Boolean = false, content: @Composable (tap: () -> Unit) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier) {
-        content { if (t.menu != null) open = true else t.onClick() }
-        if (t.menu != null) {
-            DropdownMenu(
-                expanded = open,
-                onDismissRequest = { open = false },
-                // a focusable popup takes the focus from the text field, the keyboard goes down and the bar it
-                // was opened from disappears under it
-                properties = PopupProperties(focusable = !keepKeyboard),
-                shape = RoundedCornerShape(16.dp),
-                containerColor = Ink.Elevated,
-            ) {
-                t.menu.forEach { e ->
-                    when (e) {
-                        is MenuEntry.Header -> Text(
-                            e.label, color = Ink.Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
-                        )
-                        MenuEntry.Divider -> HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Ink.Line)
-                        is MenuEntry.Item -> DropdownMenuItem(
-                            text = { Text(e.label, color = Ink.Text, fontSize = 15.sp, fontWeight = if (e.selected) FontWeight.Bold else null) },
-                            onClick = {
-                                open = false
-                                e.action()
-                            },
-                            leadingIcon = if (e.icon != null) ({ Icon(e.icon, null, tint = e.tint ?: Ink.Muted, modifier = Modifier.size(20.dp)) }) else null,
-                            trailingIcon = if (e.selected) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -1212,69 +1184,6 @@ private fun TaskPreview(task: Task, project: String?, h: Header, modifier: Modif
                     Text(label, color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
             }
-        }
-    }
-}
-
-/** The tiles under the text, two per row. */
-@Composable
-private fun TileGrid(tiles: List<Tile>, cur: Space, onColor: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        tiles.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { BigTile(it, cur, onColor, Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-private fun tileColors(set: Boolean, cur: Space, onColor: Boolean): Pair<Color, Color> = when {
-    onColor && set -> Color.White to cur.dark
-    onColor -> OnColorFill to Color.White
-    set -> cur.main to Color.White
-    else -> Ink.Chip to Ink.Text
-}
-
-@Composable
-private fun BigTile(t: Tile, cur: Space, onColor: Boolean, modifier: Modifier) = WithMenu(t, modifier) { tap ->
-    val (bg, fg) = tileColors(t.set, cur, onColor)
-    val shape = RoundedCornerShape(if (onColor) 18.dp else 20.dp)
-    val tileBg by animateColorAsState(bg, label = "tile")
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(if (onColor) 52.dp else 64.dp)
-            .clip(shape)
-            .background(tileBg)
-            .clickable(role = Role.Button, onClick = tap)
-            .semantics { contentDescription = "${t.label}: ${t.sub}" }
-            .padding(start = if (onColor) 8.dp else 10.dp, end = if (onColor) 12.dp else 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (onColor) 8.dp else 10.dp),
-    ) {
-        val icoBg = when {
-            onColor && t.set -> cur.container
-            onColor -> Color.White.copy(alpha = 0.16f)
-            t.set -> Color.White.copy(alpha = 0.22f)
-            else -> Ink.Surface
-        }
-        Box(
-            Modifier
-                .size(if (onColor) 36.dp else 40.dp)
-                .background(icoBg, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(t.icon, null, tint = fg, modifier = Modifier.size(if (onColor) 18.dp else 20.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(t.label, color = fg, fontSize = if (onColor) 13.sp else 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                t.sub,
-                color = if (onColor || t.set) fg else Ink.Muted,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }

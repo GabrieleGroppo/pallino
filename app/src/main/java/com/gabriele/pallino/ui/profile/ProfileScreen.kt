@@ -376,7 +376,7 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("Add")
-            ActionRow(AppIcons.Sliders, "Quick toggles", quickTogglesSummary(settings.addTiles, settings.keyboardBar)) { showQuickToggles = true }
+            ActionRow(AppIcons.Sliders, "Quick toggles", quickTogglesSummary(settings.addTiles, settings.shortcutTiles, settings.keyboardBar)) { showQuickToggles = true }
             DayPartsCard(settings.dayParts) { change { s -> s.copy(dayParts = it) } }
 
             Spacer(Modifier.height(8.dp))
@@ -508,8 +508,9 @@ fun ProfileScreen(
     )
 
     if (showQuickToggles) QuickTogglesSheet(
-        underText = settings.addTiles, aboveKeyboard = settings.keyboardBar,
-        onChange = { under, above -> change { s -> s.copy(addTiles = under, keyboardBar = above) } }, onDismiss = { showQuickToggles = false },
+        underText = settings.addTiles, shortcuts = settings.shortcutTiles, aboveKeyboard = settings.keyboardBar,
+        onChange = { under, shortcuts, above -> change { s -> s.copy(addTiles = under, shortcutTiles = shortcuts, keyboardBar = above) } },
+        onDismiss = { showQuickToggles = false },
     )
 
     if (exportNotes) {
