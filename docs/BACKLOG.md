@@ -42,6 +42,15 @@ Preferences, space schedules and the trash stay on each phone.
 
 ## Product, order to choose
 
+- **Complete Markdown in notes.** Links, code, math, tables, strikethrough, headings to h6, rules, nested quotes and
+  lists, footnotes; plan in `docs/MARKDOWN.md`, branch `markdown`. Photos later. (Requested 2026-11-05.)
+- **Add and back-to-top buttons on the lists.** In Tasks and Notes, a button on the right opens Add, already in the
+  matching mode (a task from Tasks, a note from Notes), without going through the bottom bar (where Add can be
+  hidden). A small one on the left takes the list back to the top; also in Focus. It shows only once the page has
+  scrolled, and the header that went up (`collapsible`) comes back with it. Notes and Focus scroll with
+  `verticalScroll` (`animateScrollTo(0)`), Tasks with a `LazyColumn` (`animateScrollToItem(0)`);
+  `CollapsingHeaderState` (`ui/common/CollapsingHeader.kt`) needs a way to open again, since `offset` has a private
+  setter. Add is `NavTab.Add` → `Screen.Capture` (`ui/App.kt`). (Requested 2026-11-05.)
 - **An archive for projects, with their tasks.** The limit of 10 projects per space would count only the active ones. A
   project goes to the archive with all its tasks, and a task of a project can go there earlier, on its own. The archive
   lists *No project* first, then the projects, with a symbol for those archived whole; a task archived on its own is

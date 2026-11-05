@@ -1,0 +1,104 @@
+# Markdown completo nelle note
+
+Piano deciso il 2026-11-05. Branch `markdown`, da `dev`; i bookmark (`experiment/bookmarks`) si integrano dopo
+(sezione in fondo).
+
+## Com'è oggi
+
+In Modifica la nota è un solo `BasicTextField` con il Markdown grezzo (`ui/notes/NotesScreen.kt`); l'Anteprima viene
+da un parser scritto apposta, riga per riga con regex (`parseBlocks`, `inlineSegments` in `logic/NoteLanguage.kt`),
+mostrato da `NotePreview` e `NoteCard` (`ui/NoteViews.kt`). Riconosce: `#`/`##` (`###` appare come `##`, da `####`
+in poi è testo), `- [ ]`, `-`/`*`, `1.`, `>` riga per riga, un solo livello di sotto-elementi, `**`, `*`,
+`_sottolineato_`, `==evidenziato==`, `#tag`, `<!-- commenti -->`. Il resto si vede come testo grezzo, anche nei
+`.md` importati da altre app.
+
+Il Markdown resta testo: **nessun cambio a Room, backup, `.pallino`, export o sync**. In Modifica si scrive il
+sorgente; l'Anteprima e le card mostrano il risultato. Nessun pulsante né testo d'aiuto nuovo (Minimal UI): la
+sintassi va nel README (riga "Note in Markdown").
+
+## Decisioni
+
+- **Libreria solo per i pezzi** (formule), non per il parser: Pallino ha semantica sua (to-do toccabili, tag,
+  &progetto, titolo dal primo `#`, commenti, numeri di riga stabili per spuntare).
+- **Foto**: piano a parte, dopo. Prima fase "solo locale" (Photo Picker → copia ridotta nell'app → `![](img/…)`,
+  Coil, backup/`.pallino`, pulizia delle immagini non più usate), sync più avanti. Fino ad allora `![alt](url)` si
+  mostra come link "alt".
+- **Maniglie a 6 puntini nell'editor di testo: no.** Servirebbe un campo per riga: si perdono la selezione su più
+  righe, l'undo unico e il comportamento di Gboard; le liste le hanno già (`ListEditor`).
+- **Esclusi apposta**: titoli Setext (`Titolo` + `===`/`---` sotto: mentre si scrive, `---` trasformerebbe la riga
+  sopra; `---` resta una linea), codice rientrato di 4 spazi (si confonde con i sotto-elementi; solo blocchi
+  ```` ``` ````), HTML (resta testo, tranne i commenti), unione delle righe in paragrafi (in Pallino ogni riga resta
+  com'è scritta). `_x_` resta sottolineato (altrove è corsivo): differenza citata nel README.
+- **Regola comune**: tutto ciò che legge il testo ignora l'interno di codice, formule e indirizzi web: #tag,
+  &progetto (`?&ref=x` in un URL diventerebbe il progetto "ref" e verrebbe tolto dal testo; `&x` in un blocco di
+  codice C pure), titolo automatico, Extract tasks, conteggi dei to-do, `continueLists`, `mergeNotes` (le righe di
+  codice come `}` non si deduplicano). Le **note lista restano come sono**: `listItems` legge riga per riga come
+  oggi, così `ListDraft` non perde righe.
+- **Un blocco non chiuso resta testo** (```` ``` ````, `$$`): con il salvataggio a ogni tasto, i #tag e i to-do sotto
+  non devono sparire mentre si scrive.
+
+## Struttura
+
+- `logic/notes/MarkdownRegions.kt`: dove sono codice e formule (righe) e codice, formule, link e indirizzi in linea
+  (intervalli); `proseOnly(text)` li svuota mantenendo righe e posizioni, come `withoutMarkdownComments`.
+- `parseBlocks` e `inlineSegments` passano in `logic/notes/` (cambiano molto: la skill architecture chiede di
+  spostarli quando succede). `BlockKind` cresce (Code, Math, H3, Rule, Table, Footnote; Quote con livello), `Seg`
+  prende `code`, `math`, `strike`, `link`.
+- UI in `ui/notes/`: il testo in linea con link toccabili (`LinkAnnotation.Url`) e formule in linea
+  (`InlineTextContent`); un composable per blocco (codice, formula, tabella…).
+
+## Fasi (un commit per fase, in quest'ordine)
+
+1. **Link.** `[testo](url)` (anche `<url>` e `"titolo"`, la forma dei bookmark), `<https://…>`, URL nudi
+   (`https://…`, `www.…`) riconosciuti da soli. In Anteprima toccandoli si apre il browser; nelle card sono solo
+   colorati (la card è già un pulsante). Titoli e task prendono "testo". **Incollare un URL con del testo
+   selezionato** lo trasforma in `[testo](url)`. URL esclusi da #tag e &progetto.
+2. **Stili in linea.** `~~barrato~~`, `***grassetto corsivo***`, `__grassetto__`, `` `codice` ``, escape con `\`
+   (`\#tag` non è un tag, `\*` è un asterisco).
+3. **Blocchi di codice.** ```` ``` ```` e `~~~` con lingua; monospace su sfondo leggero, scorrimento orizzontale,
+   copia con pressione lunga; nella card massimo 3 righe. Colori della sintassi dopo, se servono.
+4. **Titoli, linee, liste.** `###` con la sua misura, `####`–`######` come `###`; `---`/`***`/`___` da soli = linea;
+   `+` come punto elenco, `1)` come numerato; in Anteprima fino a 3 livelli di sotto-elementi (le note lista
+   restano a uno).
+5. **Citazioni.** Righe `>` di seguito = un blocco solo; `>>` un passo più dentro; stili in linea dentro. Avvisi
+   GitHub `> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]` come riquadro con titolo.
+6. **Tabelle** (GitHub): intestazione, riga `|---|:--:|` con allineamenti, celle con stili in linea; scorrimento
+   orizzontale; nella card le prime righe come testo con " · ".
+7. **Matematica.** `$…$` e `$$…$$` con regole stile Pandoc perché i prezzi restino testo ("costa 5$", "da $5 a $10",
+   "US$5" no; "$x^2$" sì; `\$` è un dollaro). Candidata `ru.noties:jlatexmath-android:0.2.0` (Maven Central,
+   offline, Java puro, archiviata nel 2023). **Prima**: è GPL-2.0 e Pallino GPL-3.0, verificare "or later" o
+   l'eccezione di linking nei sorgenti, altrimenti fermarsi e chiedere; misurare l'APK.
+8. **Note a piè di pagina e link per riferimento.** `[^1]` come numero in apice, `[^1]: testo` in fondo;
+   `[testo][id]` con `[id]: url` (righe di definizione nascoste in Anteprima).
+
+## Verifica (per ogni fase)
+
+- Test unitari del parser (casi positivi e i "non deve" di ogni regola: prezzi, `snake_case`, `2*3*4`, URL con `#` e
+  `&`, blocchi non chiusi, commenti nel codice) e di chi legge il testo (tag, conteggi, Extract tasks, titolo
+  automatico, `continueLists`, `mergeNotes`, `listItems` invariato); test Compose dell'Anteprima.
+- `scripts/check.sh`.
+- Emulatore `Pixel_10` (skill test-devices): una nota con tutti i costrutti, Modifica ↔ Anteprima, card, titolo
+  automatico, filtri, Extract tasks, Share/Save as Markdown e reimport di un `.md`.
+
+## Integrare i bookmark (`experiment/bookmarks`)
+
+Revisione del 2026-11-05 dei commit `0f9a6a0` e `6fbbe54`: struttura buona (corpo in Markdown normale, nessun
+cambio a Room, backup 8, repository della preview in `data/bookmarks/remote`, test e prova su dispositivo); 585 test
+passati e lint senza errori anche rilanciati a parte. Da sistemare all'integrazione, i primi due confermati da un test:
+
+1. **Extract tasks legge anche titolo e descrizione del sito**: "Book your tickets by friday" diventa la task
+   `> Book your tickets`. Con il parser nuovo: Extract tasks deve leggere solo le annotazioni
+   (`BookmarkMarkdown.notes`).
+2. **Una citazione all'inizio delle annotazioni diventa la descrizione**, se il sito non ne ha: l'intero primo
+   paragrafo (to-do e #tag compresi) finisce nel riquadro dell'anteprima, le annotazioni restano vuote, il to-do
+   non si spunta e il tag non conta. Serve un segno che distingua la descrizione (per esempio un titolo nel link
+   dell'immagine, o la descrizione scritta solo quando c'è).
+3. **Richieste di rete mentre si scrive l'URL** su Add (650 ms di pausa, anche `https://goo` o `goo`), mentre c'è
+   già *Load web preview*. Meglio solo per un indirizzo con un punto nel nome, o per un link incollato o condiviso.
+4. **Le immagini restano sul sito**: le card le scaricano (Coil ne tiene una copia), il backup ha solo l'indirizzo.
+   Più avanti una miniatura salvata nell'app, con la fase Foto.
+5. La schermata di condivisione usa i componenti Material (`OutlinedTextField`, `FilterChip`) e frasi d'aiuto fisse,
+   diversa dal resto dell'app.
+
+Con il parser nuovo il corpo dei bookmark si legge come Markdown normale: il link `[Titolo](<url> "bookmark")` e
+`![Preview](<url>)` diventano link, e URL e titoli del sito sono già esclusi da #tag e &progetto.

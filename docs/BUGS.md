@@ -75,6 +75,12 @@ funziona). Vanno decisi: il README non li promette.
 - **U10. Testo di eliminazione.** "The note is removed from this phone" è impreciso: la nota va nel cestino, con Undo.
 - **U11. Contrasto.** I suggerimenti `@date` e `@datetime`, viola su arancione, si leggono male.
 - **U12. Titolo ripetuto.** Con `# Titolo` come prima riga e titolo vuoto, la scheda mostra lo stesso testo due volte.
+- **U13. Impostazioni: in alto non resta niente quando la pagina scorre** (segnalato il 2026-11-05). Scorrendo verso
+  il basso, foto, nome e conteggi salgono e spariscono: sopra il foglio resta solo Back, su una fascia vuota, senza
+  niente che dica dove si è, e sta male. *Dal codice:* la parte che sale è `collapsible` (`ProfileScreen.kt`,
+  `ui/common/CollapsingHeader.kt`); sotto Back restano lo `spacedBy(16.dp)` e i 24dp di margine anche a parte chiusa.
+  La pagina dello spazio (`SpaceScreen.kt`) è fatta allo stesso modo. Direzione: a parte chiusa, accanto a Back una
+  riga compatta (foto piccola e nome) e la fascia senza vuoto.
 
 ## Import
 
