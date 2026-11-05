@@ -37,13 +37,18 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.logic.notes.Block
 import com.gabriele.pallino.logic.notes.BlockKind
+import com.gabriele.pallino.logic.notes.ColumnAlign
+import com.gabriele.pallino.logic.notes.MarkdownTable
 import com.gabriele.pallino.logic.notes.inlineSegments
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.ui.AppIcons
@@ -52,6 +57,7 @@ import com.gabriele.pallino.ui.HighlightInk
 import com.gabriele.pallino.ui.ListDot
 import com.gabriele.pallino.ui.TagBg
 import com.gabriele.pallino.ui.TitleRule
+import com.gabriele.pallino.ui.fadeScrollEdges
 import com.gabriele.pallino.ui.theme.Header
 
 /**
@@ -119,6 +125,7 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLin
             when (b.kind) {
                 BlockKind.Code -> CodeBlock(b.text, h)
                 BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
+                BlockKind.Table -> b.table?.let { TableBlock(it, h, openLink) }
                 BlockKind.Quote -> if (b.marker.isNotEmpty()) AlertBlock(b, h, openLink) else TextBlock(b, h, openLink, onToggle)
                 else -> TextBlock(b, h, openLink, onToggle)
             }
@@ -204,18 +211,93 @@ private fun AlertBlock(b: Block, h: Header, openLink: (String) -> Unit) {
 }
 
 /**
+ * A table: the header in bold over a line, each column as wide as its widest cell (a long one wraps at a third of the
+ * screen, about), lined up as the line of dashes says; a table wider than the page scrolls sideways.
+ */
+@Composable
+private fun TableBlock(table: MarkdownTable, h: Header, openLink: (String) -> Unit) {
+    val rows = listOf(table.header) + table.rows
+    val columns = table.header.size
+    val scroll = rememberScrollState()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(h.fill)
+            // the side with more of the table fades out
+            .fadeScrollEdges(scroll)
+            .horizontalScroll(scroll)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+    ) {
+        Layout(
+            content = {
+                rows.forEachIndexed { r, cells ->
+                    cells.forEachIndexed { c, cell ->
+                        Text(
+                            markdownText(cell, openLink),
+                            color = h.fg, fontSize = 15.sp, lineHeight = 21.sp,
+                            fontWeight = if (r == 0) FontWeight.Bold else null,
+                            textAlign = when (table.aligns[c]) {
+                                ColumnAlign.Start -> TextAlign.Start
+                                ColumnAlign.Center -> TextAlign.Center
+                                ColumnAlign.End -> TextAlign.End
+                            },
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+                // the line under the header
+                Box(Modifier.background(h.fg.copy(alpha = 0.25f)))
+            },
+        ) { measurables, constraints ->
+            val cellMax = 240.dp.roundToPx()
+            val cells = measurables.dropLast(1).map { it.measure(Constraints(maxWidth = cellMax)) }
+            val widths = IntArray(columns) { c -> rows.indices.maxOf { r -> cells[r * columns + c].width } }
+            val heights = IntArray(rows.size) { r -> (0 until columns).maxOf { c -> cells[r * columns + c].height } }
+            val line = 1.dp.roundToPx()
+            val width = widths.sum().coerceAtLeast(constraints.minWidth)
+            val rule = measurables.last().measure(Constraints.fixed(width, line))
+            layout(width, heights.sum() + line) {
+                var y = 0
+                rows.indices.forEach { r ->
+                    var x = 0
+                    (0 until columns).forEach { c ->
+                        val cell = cells[r * columns + c]
+                        // a cell narrower than its column goes where the column lines up
+                        val dx = when (table.aligns[c]) {
+                            ColumnAlign.Start -> 0
+                            ColumnAlign.Center -> (widths[c] - cell.width) / 2
+                            ColumnAlign.End -> widths[c] - cell.width
+                        }
+                        cell.place(x + dx, y)
+                        x += widths[c]
+                    }
+                    y += heights[r]
+                    if (r == 0) {
+                        rule.place(0, y)
+                        y += line
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
  * A code block as it is written, in a typewriter font: long lines scroll sideways instead of wrapping, and a long
  * press selects it, to copy.
  */
 @Composable
 private fun CodeBlock(code: String, h: Header) {
+    val scroll = rememberScrollState()
     SelectionContainer {
         Box(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(h.fill)
-                .horizontalScroll(rememberScrollState())
+                .fadeScrollEdges(scroll)
+                .horizontalScroll(scroll)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             Text(code, color = h.fg, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = FontFamily.Monospace, softWrap = false)

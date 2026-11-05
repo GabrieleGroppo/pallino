@@ -52,6 +52,13 @@ class MarkdownPreviewTest {
     }
 
     @Test
+    fun aTableShowsItsCellsWithoutItsBars() {
+        rule.setContent { NotePreview("| Item | Cost |\n|---|--:|\n| **Room** | 120 |", NeutralHeader) {} }
+        listOf("Item", "Cost", "Room", "120").forEach { rule.onNodeWithText(it).assertExists() }
+        rule.onAllNodesWithText("|", substring = true).assertCountEquals(0)
+    }
+
+    @Test
     fun codeIsInATypewriterFontAndStrikeIsCrossedOut() {
         val text = markdownText("`x` ~~y~~")
         assertEquals("x y", text.text)

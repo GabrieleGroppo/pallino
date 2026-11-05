@@ -72,6 +72,8 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   Blocchi di codice tra ```` ``` ```` (o `~~~`), con la lingua dopo i primi: in anteprima com'è scritto, in un riquadro
   che scorre di lato e si copia tenendo premuto; nella scheda le prime tre righe. Quello che c'è dentro non conta come
   tag, to-do, titolo o task, e Invio non continua le liste. Un blocco non ancora chiuso resta testo.
+  Tabelle come su GitHub: `| A | B |`, sotto `|---|--:|` (`:-:` al centro, `--:` a destra), poi le righe; in anteprima
+  con l'intestazione in grassetto, celle con stili e link, e scorrono di lato se sono larghe. Nella scheda le prime righe.
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
   un indirizzo `#` e `&` non sono tag né progetti. Con Invio su un elemento di lista non vuoto

@@ -1,7 +1,7 @@
 package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.logic.notes.BlockKind
-import com.gabriele.pallino.logic.notes.fencedLines
+import com.gabriele.pallino.logic.notes.structuredLines
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
@@ -66,9 +66,9 @@ fun similarNotes(note: Note, all: List<Note>, limit: Int = 3): List<Pair<Note, D
 fun mergeNotes(keep: Note, other: Note): Note {
     fun key(line: String) = plainText(line.replace(Regex("^\\s*[-*+] \\[( |x|X)]\\s?"), "").replace(Regex("^\\s*([-*+]|\\d+[.)])\\s+"), ""))
         .lowercase()
-    // a code block's lines go whole: its "}" are not lines keep already has
-    val keepCode = fencedLines(keep.body)
-    val otherCode = fencedLines(other.body)
+    // a code block's lines and a table's rows go whole: its "}" are not lines keep already has
+    val keepCode = structuredLines(keep.body)
+    val otherCode = structuredLines(other.body)
     val known = keep.body.split('\n').filterIndexed { i, _ -> i !in keepCode }.map(::key).filter { it.isNotBlank() }.toSet()
     val extra = other.body.split('\n').filterIndexed { i, it -> i in otherCode || it.isBlank() || key(it) !in known }.joinToString("\n").trim()
     val body = when {

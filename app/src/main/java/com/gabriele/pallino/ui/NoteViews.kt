@@ -88,6 +88,9 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
                     // code as it is written, its first lines
                     if (b.kind == BlockKind.Rule) {
                         TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 3.dp))
+                    } else if (b.kind == BlockKind.Table) {
+                        // a table's first rows, their cells separated by " · "
+                        Text(markdownText(b.text), color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     } else if (b.kind == BlockKind.Code) {
                         // without wrapping, Ellipsis would cut after the first line: the first three, cut at the side
                         val lines = b.text.lines()

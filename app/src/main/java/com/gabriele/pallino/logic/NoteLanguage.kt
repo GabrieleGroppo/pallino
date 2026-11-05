@@ -15,6 +15,7 @@ import com.gabriele.pallino.logic.notes.LinkedTasks
 import com.gabriele.pallino.logic.notes.TAG
 import com.gabriele.pallino.logic.notes.bulletLineRe
 import com.gabriele.pallino.logic.notes.fencedLines
+import com.gabriele.pallino.logic.notes.structuredLines
 import com.gabriele.pallino.logic.notes.headingLineRe
 import com.gabriele.pallino.logic.notes.inlinePlainText
 import com.gabriele.pallino.logic.notes.listLevel
@@ -48,9 +49,9 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
     // the last top item proposed, for the items under it; or the note's task it already is
     var parent: Int? = null
     var under: Task? = null
-    val code = fencedLines(note.body)
+    val code = structuredLines(note.body)
     note.body.split('\n').forEachIndexed { i, line ->
-        // a code block's lines are code, not things to do
+        // a code block's lines are code, a table's are cells: not things to do
         if (line.isBlank() || i in code) return@forEachIndexed
         val todo = todoLineRe.matchEntire(line)
         val item = todo != null || bulletLineRe.matches(line) || numberedLineRe.matches(line)
@@ -241,7 +242,7 @@ private const val TITLE_TRIM = ",;:.- "
  * when there is no text.
  */
 fun noteTitleFrom(body: String): String {
-    val blocks = parseBlocks(stripProjects(stripTags(body))).filter { it.kind != BlockKind.Code }
+    val blocks = parseBlocks(stripProjects(stripTags(body))).filter { it.kind != BlockKind.Code && it.kind != BlockKind.Table }
     fun words(b: Block) = plainText(b.text).replace(Regex("\\s+"), " ").trimEnd { it in TITLE_TRIM }.takeIf { it.isNotBlank() }
     blocks.filter { it.kind == BlockKind.H1 }.firstNotNullOfOrNull(::words)?.let { return it }
     return blocks.firstNotNullOfOrNull(::words)?.let(::shortTitle) ?: "New note"

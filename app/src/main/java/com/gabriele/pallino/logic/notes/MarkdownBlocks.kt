@@ -2,21 +2,29 @@ package com.gabriele.pallino.logic.notes
 
 /**
  * The Markdown notes understand, line by line: # headings (to ######), - or + list, 1. or 1) list, - [ ] to-do,
- * > quote, --- rule, ``` code blocks,
+ * > quote, --- rule, ``` code blocks, | tables |,
  * and in a line **bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, links, plus #tags anywhere in the
  * title or text. Written by hand, no library: Pallino's syntax differs from Markdown in places (_ underlines), and
  * each line keeps its number, which a tap on a to-do changes. docs/MARKDOWN.md has the plan.
  */
 /** H3 is "###" and the smaller ones, down to "######". */
-enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Rule }
+enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Rule, Table }
 
 /**
  * [marker] is the number for a numbered item ("3." or "3)"), a code block's language ("kotlin"), or the kind of an
  * alert quote ("NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"). [level] is how far a list item is under the ones
  * above (0 to 3; in a list note 0 or 1), or how deep a quote is (">>" is 1). [line] is where the block starts in the
- * text; a code block's or a quote's [text] is its lines.
+ * text; a code block's or a quote's [text] is its lines, a [table]'s its rows, their cells separated by " · ".
  */
-data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false, val marker: String = "", val level: Int = 0)
+data class Block(
+    val kind: BlockKind,
+    val text: String,
+    val line: Int,
+    val done: Boolean = false,
+    val marker: String = "",
+    val level: Int = 0,
+    val table: MarkdownTable? = null,
+)
 
 internal val todoLineRe = Regex("^\\s*[-*+] \\[( |x|X)]\\s?(.*)$")
 internal val headingLineRe = Regex("^(#{1,6})\\s+(.*)$")
@@ -76,6 +84,22 @@ internal fun fencesIn(lines: List<String>, openEnded: Boolean = false): List<Fen
 /** The lines inside code blocks, their fences too: what reads to-dos, headings and tasks leaves them alone. */
 internal fun fencedLines(text: String, openEnded: Boolean = false): Set<Int> =
     fencesIn(text.split('\n'), openEnded).flatMap { it.open..minOf(it.close, text.count { c -> c == '\n' }) }.toSet()
+
+/** The lines of code blocks and tables: Extract tasks doesn't make tasks of them, a merge keeps them whole. */
+internal fun structuredLines(text: String): Set<Int> {
+    val lines = text.split('\n')
+    val code = fencedLines(text)
+    val out = code.toMutableSet()
+    var i = 0
+    while (i < lines.size) {
+        val table = if (i in code) null else tableAt(lines, i)
+        if (table != null) {
+            out += i..table.second
+            i = table.second + 1
+        } else i++
+    }
+    return out
+}
 
 private val commentRe = Regex("<!--[\\s\\S]*?-->")
 
@@ -176,6 +200,13 @@ fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
             val text = (fence.open + 1 until fence.close).joinToString("\n") { outdent(raw[it], fence.indent) }
             out += Block(BlockKind.Code, text, fence.open, marker = fence.info)
             i = fence.close + 1
+            continue
+        }
+        val table = if (perLine) null else tableAt(lines, i)
+        if (table != null) {
+            val (t, end) = table
+            out += Block(BlockKind.Table, (listOf(t.header) + t.rows).joinToString("\n") { it.joinToString(" · ") }, i, table = t)
+            i = end + 1
             continue
         }
         lineBlock(lines[i], i)?.let { out += it }
