@@ -131,9 +131,9 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Nota con titolo vuoto e `# Riunione` nel testo (anche non in cima) → il titolo è "Riunione", intero anche se lungo.
   Riaprendo la nota e cambiando `# Riunione` in `# Riunione di lunedì` il titolo cambia con lui (il campo resta vuoto, in
   trasparenza); un titolo scritto non cambia più; svuotato torna a seguire il testo.
-- [ ] Nota con titolo vuoto che comincia con `# Riunione`: la scheda in Notes e la pagina (Preview) mostrano "Riunione" solo
-  come titolo, non di nuovo sotto; in Edit `# Riunione` è nel testo. Con un titolo scritto, o con `# Riunione` più in
-  basso, il testo si vede tutto.
+- [ ] Nota con titolo vuoto e `# Riunione` nel testo (in cima o più in basso): la scheda in Notes e la pagina (Preview)
+  mostrano "Riunione" solo come titolo, non di nuovo nel testo; in Edit `# Riunione` è nel testo. Con un titolo scritto
+  il testo si vede tutto.
 - [ ] Export `.md` (menu ⋯ della nota): titolo scritto e testo senza `# titolo` → `# Titolo` in cima; titolo scritto e
   testo con un suo `# titolo` → solo quello; titolo preso dal testo → il testo così com'è. Reimportando il file
   il titolo torna com'era.

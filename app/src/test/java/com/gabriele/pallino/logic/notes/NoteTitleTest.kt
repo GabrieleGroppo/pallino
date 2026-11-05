@@ -37,9 +37,10 @@ class NoteTitleTest {
 
     @Test fun theHeadingThatNamesTheNoteIsNotRepeated() {
         assertEquals(1, titleHeadingLine(note("Agenda", "#work\n# Agenda\n- budget")))
-        // a written title, a heading further down, a title from the first words, a list: all the text shows
+        // further down too: it is the title
+        assertEquals(2, titleHeadingLine(note("Agenda", "Wednesday\n\n# Agenda\n# Budget")))
+        // a written title, a title from the first words, a list: all the text shows
         assertNull(titleHeadingLine(note("Meeting", "# Agenda\n- budget")))
-        assertNull(titleHeadingLine(note("Agenda", "Wednesday\n# Agenda")))
         assertNull(titleHeadingLine(note("Buy bread", "Buy bread")))
         assertNull(titleHeadingLine(note("milk", "- milk", NoteType.List)))
     }
