@@ -3,6 +3,7 @@ package com.gabriele.pallino.logic
 import com.gabriele.pallino.logic.notes.BlockKind
 import com.gabriele.pallino.logic.notes.UNDERLINE
 import com.gabriele.pallino.logic.notes.parseBlocks
+import com.gabriele.pallino.logic.notes.replaceInProse
 import com.gabriele.pallino.data.ImportedNote
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Note
@@ -67,8 +68,9 @@ private val underlineMarkRe = Regex(UNDERLINE)
  * there is no highlight, and _x_ would be italic). **bold**, *italic*, lists, to-dos, quotes and headings stay.
  */
 fun portableMarkdown(body: String): String = body
-    .replace(highlightRe) { it.groupValues[1] }
-    .replace(underlineMarkRe) { it.value.substring(1, it.value.length - 1) }
+    .let { replaceInProse(it, highlightRe) { m -> m.removeSurrounding("==") } }
+    // "_" in a web address ("…/a_b_") is part of it
+    .let { replaceInProse(it, underlineMarkRe) { m -> m.substring(1, m.length - 1) } }
 
 /** The note in the chosen format. */
 fun noteExport(note: Note, tasks: List<Task>, project: String?, format: NoteFormat): String =

@@ -30,7 +30,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -66,22 +72,41 @@ fun TitleRule(color: Color, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
-/** Inline Markdown (**bold**, *italic*, _underline_, ==highlight==, #tag) as styled text. */
-fun markdownText(s: String): AnnotatedString = buildAnnotatedString {
+/**
+ * Inline Markdown (**bold**, *italic*, _underline_, ==highlight==, #tag, links) as styled text. A link is underlined;
+ * with [onLink] a tap on it opens it (on a card, which is a button already, it is only underlined).
+ */
+fun markdownText(s: String, onLink: ((String) -> Unit)? = null): AnnotatedString = buildAnnotatedString {
     inlineSegments(s).forEach { seg ->
-        withStyle(
-            SpanStyle(
-                fontWeight = if (seg.bold || seg.tag) FontWeight.Bold else null,
-                fontStyle = if (seg.italic) FontStyle.Italic else null,
-                textDecoration = if (seg.underline) TextDecoration.Underline else null,
-                background = when {
-                    seg.highlight -> HighlightBg
-                    seg.tag -> TagBg
-                    else -> Color.Unspecified
-                },
-                color = if (seg.highlight) HighlightInk else Color.Unspecified,
-            ),
-        ) { append(seg.text) }
+        val style = SpanStyle(
+            fontWeight = if (seg.bold || seg.tag) FontWeight.Bold else null,
+            fontStyle = if (seg.italic) FontStyle.Italic else null,
+            textDecoration = if (seg.underline || seg.link != null) TextDecoration.Underline else null,
+            background = when {
+                seg.highlight -> HighlightBg
+                seg.tag -> TagBg
+                else -> Color.Unspecified
+            },
+            color = if (seg.highlight) HighlightInk else Color.Unspecified,
+        )
+        val link = seg.link
+        if (link != null && onLink != null) {
+            withLink(LinkAnnotation.Url(link, TextLinkStyles(style)) { onLink(link) }) { append(seg.text) }
+        } else withStyle(style) { append(seg.text) }
+    }
+}
+
+/** Opens a link of a note in the app that takes it, or says that none can. */
+@Composable
+fun rememberLinkOpener(): (String) -> Unit {
+    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    return remember(uriHandler, context) {
+        { url ->
+            runCatching { uriHandler.openUri(url) }.onFailure {
+                Toast.makeText(context, "No app can open this link", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 }
 
@@ -92,6 +117,7 @@ fun markdownText(s: String): AnnotatedString = buildAnnotatedString {
 @Composable
 fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLine: Int? = null, onToggle: (Int) -> Unit) {
     val all = remember(body) { parseBlocks(body) }
+    val openLink = rememberLinkOpener()
     val blocks = remember(all, titleLine) { all.filterNot { it.line == titleLine } }
     Column(
         modifier
@@ -135,7 +161,7 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLin
                     else -> Triple(17.sp, FontWeight.Normal, 25.sp)
                 }
                 Text(
-                    markdownText(if (b.kind == BlockKind.Quote) "“${b.text}”" else b.text),
+                    markdownText(if (b.kind == BlockKind.Quote) "“${b.text}”" else b.text, openLink),
                     modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
                     color = h.fg.copy(alpha = if (b.done) 0.8f else if (b.kind == BlockKind.Quote) 0.92f else 1f),
                     fontSize = size,

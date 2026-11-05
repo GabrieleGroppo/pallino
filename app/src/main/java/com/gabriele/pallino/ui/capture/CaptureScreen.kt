@@ -153,6 +153,7 @@ import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.prioLabel
 import com.gabriele.pallino.logic.buildNote
 import com.gabriele.pallino.logic.continueLists
+import com.gabriele.pallino.logic.linkPasted
 import com.gabriele.pallino.logic.autoTitle
 import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.listItems
@@ -790,7 +791,7 @@ fun CaptureScreen(
                             } else if (!state.preview) {
                                 BasicTextField(
                                     value = state.body,
-                                    onValueChange = { state.body = continueLists(state.body, it) },
+                                    onValueChange = { state.body = continueLists(state.body, linkPasted(state.body, it)) },
                                     textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
                                     cursorBrush = SolidColor(h.fg),
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

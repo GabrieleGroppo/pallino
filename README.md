@@ -62,7 +62,10 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   Gli swipe fuori dal selettore non cambiano spazio né aprono Search.
 - **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
 - Note in Markdown, scritte direttamente: `# titolo`, `- elenco`, `1. elenco`, `- [ ] to-do`, `> citazione`,
-  `**grassetto**`, `*corsivo*`, `_sottolineato_`, `==evidenziato==`, e `#tag` ovunque nel testo (filtrabili in Notes). Con Invio su un elemento di lista non vuoto
+  `**grassetto**`, `*corsivo*`, `_sottolineato_`, `==evidenziato==`, e `#tag` ovunque nel testo (filtrabili in Notes).
+  Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
+  aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
+  un indirizzo `#` e `&` non sono tag né progetti. Con Invio su un elemento di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
   L'unico controllo è **Preview** (to-do spuntabili).
 - **Preview** è un pulsante flottante sopra quello di invio, come Edit ↔ Preview nella pagina della nota: compare

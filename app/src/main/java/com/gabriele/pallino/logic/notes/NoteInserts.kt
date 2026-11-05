@@ -65,10 +65,11 @@ fun withTagAtEnd(title: String, tag: String): String =
  */
 fun withoutTagWritten(text: String, tag: String): String {
     val re = Regex("(?<![\\w#&/])#${Regex.escape(tag)}(?![\\p{L}\\p{N}_-])", RegexOption.IGNORE_CASE)
-    return text.split('\n').mapNotNull { line ->
-        if (!re.containsMatchIn(line)) return@mapNotNull line
+    // a #word in a link or a web address isn't the tag
+    return text.split('\n').zip(replaceInProse(text, re) { "" }.split('\n')).mapNotNull { (line, without) ->
+        if (without == line) return@mapNotNull line
         val indent = line.takeWhile { it == ' ' || it == '\t' }
-        val rest = line.drop(indent.length).replace(re, "").replace(Regex("[ \\t]{2,}"), " ").trim()
+        val rest = without.drop(indent.length).replace(Regex("[ \\t]{2,}"), " ").trim()
         if (rest.isEmpty()) null else indent + rest
     }.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trimEnd()
 }

@@ -95,6 +95,7 @@ import com.gabriele.pallino.logic.Proposed
 import com.gabriele.pallino.logic.mergeNotes
 import com.gabriele.pallino.logic.similarNotes
 import com.gabriele.pallino.logic.continueLists
+import com.gabriele.pallino.logic.linkPasted
 import com.gabriele.pallino.logic.withTagsWritten
 import com.gabriele.pallino.logic.autoTitle
 import java.time.LocalDate
@@ -560,7 +561,7 @@ fun NoteDetailScreen(
                 } else {
                     BasicTextField(
                     value = body,
-                    onValueChange = { body = continueLists(body, it); save(b = body.text) },
+                    onValueChange = { body = continueLists(body, linkPasted(body, it)); save(b = body.text) },
                     textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
                     cursorBrush = SolidColor(h.fg),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

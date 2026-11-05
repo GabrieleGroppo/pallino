@@ -11,25 +11,21 @@ import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.capTags
 import com.gabriele.pallino.logic.notes.BlockKind
 import com.gabriele.pallino.logic.notes.Block
-import com.gabriele.pallino.logic.notes.ITALIC
 import com.gabriele.pallino.logic.notes.LinkedTasks
 import com.gabriele.pallino.logic.notes.TAG
-import com.gabriele.pallino.logic.notes.UNDERLINE
 import com.gabriele.pallino.logic.notes.bulletLineRe
 import com.gabriele.pallino.logic.notes.headingLineRe
+import com.gabriele.pallino.logic.notes.inlinePlainText
 import com.gabriele.pallino.logic.notes.listLevel
 import com.gabriele.pallino.logic.notes.numberedLineRe
 import com.gabriele.pallino.logic.notes.parseBlocks
+import com.gabriele.pallino.logic.notes.proseOnly
+import com.gabriele.pallino.logic.notes.replaceInProse
 import com.gabriele.pallino.logic.notes.todoLineRe
 
-/** Plain text of a line for a task title: no Markdown marks. */
-fun plainText(s: String) = s.replace("**", "").replace("==", "")
-    .replace(italicRe) { it.value.substring(1, it.value.length - 1) }
-    .replace(underlineRe) { it.value.substring(1, it.value.length - 1) }
-    .trim()
+/** Plain text of a line for a task title: no Markdown marks, a link's words. */
+fun plainText(s: String) = inlinePlainText(s).trim()
 
-private val italicRe = Regex(ITALIC)
-private val underlineRe = Regex(UNDERLINE)
 
 /** Version 0.5 linked to-dos with a "^12" at the end of the line; this takes those markers out. */
 fun stripLinkMarkers(body: String): String = body.split('\n').joinToString("\n") { it.replace(Regex("\\s*\\^\\d+\\s*$"), "") }
@@ -89,7 +85,7 @@ private val tagOnlyLineRe = Regex("^\\s*($TAG\\s*)+$")
 
 /** "#thesis #research" → [thesis, research]; "# Heading" is not a tag. */
 fun noteTags(text: String): List<String> =
-    tagRe.findAll(text).map { it.value.drop(1) }.distinctBy { it.lowercase() }.toList()
+    tagRe.findAll(proseOnly(text)).map { it.value.drop(1) }.distinctBy { it.lowercase() }.toList()
 
 private val tagWordRe = Regex("[\\p{L}\\p{N}_-]+")
 
@@ -124,7 +120,7 @@ fun withTagsWritten(note: Note): Note {
 private val projectRe = Regex(TaskParse.PROJECT_RE)
 
 /** The first &project written in a note ("&thesis"), as typed. */
-fun noteProjectToken(text: String): String? = projectRe.find(text)?.groupValues?.get(1)
+fun noteProjectToken(text: String): String? = projectRe.find(proseOnly(text))?.groupValues?.get(1)
 
 /** Spaces left by a word taken out of [line] collapse, but not the indent of a list item. */
 private fun tidy(line: String): String {
@@ -132,9 +128,12 @@ private fun tidy(line: String): String {
     return indent + line.drop(indent.length).replace(Regex("[ \\t]{2,}"), " ").trimEnd()
 }
 
-/** The text with its &project words taken out, once the note has moved into the project. */
-fun stripProjects(text: String): String = text.split('\n')
-    .joinToString("\n") { tidy(projectRe.replace(it, "")) }
+/**
+ * The text with its &project words taken out, once the note has moved into the project. Only the lines a word left
+ * are tidied: the others keep their spaces (the columns of a code block, of a table).
+ */
+fun stripProjects(text: String): String = text.split('\n').zip(replaceInProse(text, projectRe) { "" }.split('\n'))
+    .joinToString("\n") { (was, now) -> if (now == was) was else tidy(now) }
     .trim()
 
 /** A line made only of tags, which cards show as chips instead of text. */
@@ -144,10 +143,10 @@ fun isTagLine(line: String) = tagOnlyLineRe.matches(line)
  * The text with its #tags taken out, for a title taken from it: lines that were only tags disappear, and so do list
  * items that were only tags.
  */
-fun stripTags(text: String): String = text.split('\n')
-    .filterNot { isTagLine(it) }
-    .mapNotNull { l ->
-        val s = tidy(tagRe.replace(l, ""))
+fun stripTags(text: String): String = text.split('\n').zip(replaceInProse(text, tagRe) { "" }.split('\n'))
+    .filterNot { (l, _) -> isTagLine(l) }
+    .mapNotNull { (l, without) ->
+        val s = tidy(without)
         s.takeUnless { it != l.trimEnd() && emptyItemRe.matches(it) }
     }
     .joinToString("\n")
@@ -202,6 +201,25 @@ fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
         TextFieldValue(out, TextRange(c + prefix.length))
     }
 }
+
+/**
+ * A web address pasted over selected words links them: "the docs" selected, "https://…" pasted, and the text has
+ * "[the docs](https://…)", with the cursor after it. Anything else typed or pasted stays as it is.
+ */
+fun linkPasted(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
+    if (old.selection.collapsed || !new.selection.collapsed) return new
+    val before = old.text.substring(0, old.selection.min)
+    val after = old.text.substring(old.selection.max)
+    val n = new.text
+    if (n.length <= before.length + after.length || !n.startsWith(before) || !n.endsWith(after)) return new
+    val pasted = n.substring(before.length, n.length - after.length).trim()
+    val words = old.text.substring(old.selection.min, old.selection.max)
+    if (!pastedAddressRe.matches(pasted) || words.isBlank() || '\n' in words) return new
+    val link = "[" + words.replace("[", "\\[").replace("]", "\\]") + "](" + pasted + ")"
+    return TextFieldValue(before + link + after, TextRange(before.length + link.length))
+}
+
+private val pastedAddressRe = Regex("""(?i)(?:https?://|www\.)[^\s()<>]+""")
 
 /** How long a title taken from the note's text can be. */
 const val TITLE_CHARS = 25
