@@ -8,7 +8,8 @@ e nel logo dentro l’app.
 ## Beta offline per Android (Kotlin + Jetpack Compose)
 
 App nativa nata dal design "Task app – Capture & Tasks", ora in **beta offline**: i dati stanno in un database
-Room (SQLite) sul telefono. La rete serve solo a **Pallino Cloud**, se lo si attiva nelle impostazioni: per ora
+Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'AI cloud se scelta e a
+**Pallino Cloud**, se lo si attiva nelle impostazioni: per ora
 tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e prompt). Cosa manca per la beta è in [docs/BETA.md](docs/BETA.md).
 
 ### Cosa funziona
@@ -50,7 +51,7 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
 - **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, titolo e testo della
   nota, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
-- Task / Note / List si sceglie con i pulsanti in alto (niente più doppio tap), con una vibrazione a ogni cambio come per
+- Task / Note / List / Bookmark si sceglie con i pulsanti in alto (niente più doppio tap), con una vibrazione a ogni cambio come per
   lo spazio. Accanto, lo spazio ha la grafica
   delle altre schermate (come nella pagina di una task o di una nota): il pallino del suo colore e il nome, più le
   frecce che dicono che un tocco lo cambia. La sua pillola è alta quanto il selettore, e il modo scelto lo riempie
@@ -61,6 +62,20 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini.
   Gli swipe fuori dal selettore non cambiano spazio né aprono Search.
 - **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
+- **Bookmark** (sperimentale): incolla un URL; dopo una breve pausa vengono caricati titolo, descrizione e immagine
+  pubblica della pagina (Open Graph, Twitter Card o titolo HTML). *Load web preview* permette di riprovare.
+  Titolo e annotazioni sono modificabili; senza rete o senza metadati si può salvare comunque il link.
+  In **Notes** i bookmark stanno insieme a note e liste, con un simbolo segnalibro, immagine quando disponibile,
+  filtro *Bookmarks*, pin e archivio. *Open website* apre il browser; *Edit* modifica il Markdown completo.
+  Il corpo conserva un normale link Markdown `[Titolo](<https://sito.it> "bookmark")`, l'immagine
+  `![Preview](<https://sito.it/foto.jpg>)`, la descrizione come `> citazione` e poi le annotazioni personali.
+  Il titolo del link `"bookmark"` permette di riconoscerlo anche importando un `.md`; `.pallino`, zip e backup
+  conservano tutto. Le immagini sono URL remoti, con cache locale: il backup conserva il riferimento, non il file.
+  Tag e progetti si leggono nelle annotazioni e nei titoli scritti dall'utente, senza alterare URL o metadati web.
+- **Condividi → Pallino** dal browser o da un'altra app apre un salvataggio rapido del bookmark: scegli lo spazio,
+  modifica eventualmente titolo e annotazioni e premi *Save*. L'anteprima si carica automaticamente, ma puoi
+  salvare anche prima che sia pronta. Dopo il salvataggio torni all'app di partenza; la bozza in Add resta intatta.
+  Se il testo condiviso contiene più link, il primo diventa il bookmark e il testo completo resta nelle annotazioni.
 - Note in Markdown, scritte direttamente: `# titolo` (fino a `######`; `###` e i più piccoli hanno la stessa misura),
   `- elenco` (o `+`), `1. elenco` (o `1)`), sotto-elementi fino a tre livelli in anteprima, `- [ ] to-do`, `> citazione`
   (con una barra a sinistra; le righe di seguito sono una citazione sola, anche quelle di testo subito sotto senza `>`;

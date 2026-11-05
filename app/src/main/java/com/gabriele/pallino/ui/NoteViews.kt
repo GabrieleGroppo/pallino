@@ -44,7 +44,6 @@ import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.logic.listStyle
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.logic.isTagLine
-import com.gabriele.pallino.logic.noteTags
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.logic.notes.noteReferences
 import com.gabriele.pallino.logic.notes.titleHeadingLine
@@ -52,6 +51,9 @@ import com.gabriele.pallino.ui.notes.calloutLook
 import com.gabriele.pallino.ui.notes.calloutTitle
 import com.gabriele.pallino.ui.notes.markdownText
 import com.gabriele.pallino.ui.notes.quoteLines
+import com.gabriele.pallino.logic.filterTags
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
+import com.gabriele.pallino.ui.bookmarks.BookmarkWebPreview
 
 /** Marker colour for ==highlight==; text on it is always dark ([HighlightInk]) so it reads on any background. */
 val HighlightBg = Color(0xFFFFE27A)
@@ -71,6 +73,7 @@ fun TitleRule(color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
     val c = space
+    val bookmark = remember(n.type, n.body) { if (n.type == NoteType.Bookmark) BookmarkMarkdown.read(n.body) else null }
     // tag-only lines become chips at the bottom instead of text; the heading the title is taken from is the title
     val blocks = remember(n) {
         titleHeadingLine(n).let { title ->
@@ -78,7 +81,7 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
         }.take(6)
     }
     val refs = remember(n.body) { noteReferences(n.body) }
-    val tags = remember(n.tags, n.title, n.body) { (n.tags + noteTags(n.title + " " + n.body)).distinctBy { it.lowercase() } }
+    val tags = remember(n.tags, n.title, n.body) { n.filterTags() }
     // a list with ticks: how many are ticked, of how many
     val progress = remember(n.type, n.body) {
         if (n.type == NoteType.List && listStyle(n.body) == ListStyle.Checks) NoteStats(n.body).let { (it.todos - it.todosOpen) to it.todos } else null
@@ -96,7 +99,9 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
             ProvideTextStyle(TextStyle(fontFamily = NoteFamily)) {
                 Text(n.title, color = c.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(end = 18.dp))
                 TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (bookmark != null) {
+                    BookmarkWebPreview(bookmark, c.onCard, compact = true)
+                } else Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     blocks.forEach { b ->
                         // code as it is written, its first lines
                         if (b.kind == BlockKind.Rule) {

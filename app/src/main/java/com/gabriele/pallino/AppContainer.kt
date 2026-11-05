@@ -11,6 +11,8 @@ import com.gabriele.pallino.logic.account.DeleteCloudAccount
 import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.logic.transfer.EraseThisPhone
 import com.gabriele.pallino.data.notes.NoteRepository
+import com.gabriele.pallino.data.bookmarks.BookmarkPreviewRepository
+import com.gabriele.pallino.data.bookmarks.remote.WebBookmarkPreviewRepository
 import com.gabriele.pallino.data.notes.local.RoomNoteRepository
 import com.gabriele.pallino.data.places.PlaceRepository
 import com.gabriele.pallino.data.places.local.RoomPlaceRepository
@@ -63,6 +65,7 @@ class AppContainer(
 
     val tasks: TaskRepository = RoomTaskRepository(data)
     val notes: NoteRepository = RoomNoteRepository(data)
+    val bookmarkPreviews: BookmarkPreviewRepository = WebBookmarkPreviewRepository()
     val spaces: SpaceRepository = RoomSpaceRepository(data)
     val spaceConflicts: SpaceConflictRepository = RoomSpaceConflictRepository(data)
     val projects: ProjectRepository = RoomProjectRepository(data)

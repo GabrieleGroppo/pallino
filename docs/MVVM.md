@@ -686,3 +686,48 @@ nuovo package si avvia sul Pixel_10a senza crash e riceve le push reali del prog
   `importBackup` confronta le note ignorando la data, così un backup vecchio delle stesse note non le duplica.
 - Le note non vanno ancora sul server: quando ci andranno, il DTO dovrà portare `created_at`.
 - La mostra il foglio *Merge with* (`createdLabel`: "Created today, 2:07 PM"), per distinguere note simili.
+
+## Bookmark sperimentali (5 novembre 2026)
+
+- Branch `experiment/bookmarks`, da `dev`: `NoteType.Bookmark` usa gli stessi repository di note e liste.
+  Nessuna modifica allo schema Room: il tipo resta nella colonna testuale esistente; link, immagine, descrizione
+  e annotazioni stanno nel corpo Markdown (`logic/bookmarks/BookmarkMarkdown`). Il titolo Markdown del link
+  `"bookmark"` identifica il tipo anche nei `.md`; `.pallino` usa anche `Type: bookmark`. Backup versione 8,
+  con fixture dedicata; le versioni precedenti restano leggibili.
+- `BookmarkPreviewRepository`, implementato da `data/bookmarks/remote/WebBookmarkPreviewRepository`, carica
+  HTML pubblico fuori dal thread principale (timeout e limite di risposta), legge Open Graph/Twitter/HTML
+  con jsoup e risolve le immagini relative rispetto alla destinazione dei redirect. Non esegue JavaScript.
+- `CaptureViewModel` gestisce caricamento, errori e cancellazione delle richieste obsolete. Add offre la modalità
+  Bookmark con caricamento automatico dell'URL incollato e nuovo tentativo esplicito; il link resta salvabile quando
+  la preview manca. `ui/bookmarks` rende immagine (Coil, con cache), descrizione e simbolo nella griglia e nel
+  dettaglio; le annotazioni usano il renderer Markdown delle note e mantengono le righe originali dei to-do.
+- Filtro Bookmarks, apertura nel browser, editor Markdown, pin, archivio, cestino e formati di scambio condivisi.
+  Tag/progetti non interpretano i metadati web e non riscrivono i parametri o i frammenti degli URL.
+- Test: parser Markdown, metadati HTML e immagini relative, round trip `.md`/`.pallino`/zip/backup, persistenza
+  Room, archivio/cestino, filtri, richieste fuori ordine e indisponibilità della preview, compositore e dettaglio.
+- Verifica: `scripts/check.sh`, 574 test passati; lint 18 warning e zero errori; build FOSS e Play debug riuscite.
+  Pixel 10 (AVD `Pixel_10`, `emulator-5554`, Android 17), Play debug `0.14-beta`/18 installata sopra i dati:
+  preview automatica con immagine e descrizione di `android.com`, sito senza immagine (Wikipedia), salvataggio e
+  riapertura dopo aggiornamento, filtro Bookmarks, apertura nel browser, editor Markdown e to-do spuntabile.
+  Screenshot ispezionati e nessun crash/ANR di Pallino. Rimasto un bookmark attivo `Android` in Personal, con
+  `- [ ] Explore Android #reading`; il primo bookmark temporaneo è nel cestino. Filtri di prova azzerati.
+
+## Bookmark dal menu Condividi (5 novembre 2026)
+
+- `ShareBookmarkActivity` riceve `ACTION_SEND` con `text/plain`. Ha una bozza e un ciclo di vita separati da
+  MainActivity: salva nello spazio scelto e torna al mittente senza sostituire la bozza di Add. Il selettore parte
+  dallo spazio di Add; la scelta durante la condivisione non cambia questa preferenza.
+- `logic/bookmarks/SharedBookmarkText` estrae il primo link web, preservando query, frammenti e parentesi bilanciate.
+  Titolo condiviso e testo circostante diventano titolo e annotazioni; `ClipData` testuale è un fallback.
+- `ShareBookmarkViewModel` usa i repository di note, spazi, impostazioni e preview. Il corpo si salva con
+  `BookmarkMarkdown`, senza nuovi formati o modifiche Room. Il caricamento della preview non blocca Save.
+  `SavedStateHandle` conserva bozza e spazio dopo la ricreazione; salvataggi concorrenti e azioni dopo il
+  completamento sono ignorati, gli errori di scrittura consentono un nuovo tentativo.
+- Test del parser, risoluzione dell'intent nel manifest, extra/ClipData, selezione dello spazio, doppio tap,
+  ripristino, spazio rimosso, errori di scrittura e preview lente/obsolete; test Compose del selettore e del pulsante.
+  `scripts/check.sh`: 585 test passati, lint 18 warning e zero errori, build FOSS debug riuscita; anche Play debug
+  compilata e installata sul Pixel 10 (AVD `Pixel_10`, `emulator-5554`, Android 17), versione `0.14-beta`/18.
+- Sul dispositivo: condivisione reale da Chrome, immagine e descrizione, selezione Lavoro, modifica del titolo,
+  salvataggio e ritorno a Chrome, bookmark visibile in Notes nello spazio scelto; link senza preview e annullamento.
+  Screenshot ispezionati, nessun crash/ANR. Aggiunto il bookmark di esempio `Shared Android` in Lavoro;
+  la prova con `example.invalid` è stata annullata senza salvare.

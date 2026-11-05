@@ -26,6 +26,8 @@ import com.gabriele.pallino.logic.notes.proseOnly
 import com.gabriele.pallino.logic.notes.quoteLineRe
 import com.gabriele.pallino.logic.notes.replaceInProse
 import com.gabriele.pallino.logic.notes.todoLineRe
+import com.gabriele.pallino.logic.notes.hasAutoTitle
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 
 /** Plain text of a line for a task title: no Markdown marks, a link's words. */
 fun plainText(s: String) = inlinePlainText(s).trim()
@@ -118,7 +120,9 @@ fun writtenTags(had: List<String>, title: String, body: String): List<String> {
  * end of a list's title (a line of a list would be one more item).
  */
 fun withTagsWritten(note: Note): Note {
-    val written = noteTags(note.title + " " + note.body).map { it.lowercase() }.toSet()
+    val text = if (note.type == NoteType.Bookmark) BookmarkMarkdown.notes(note.body) else note.body
+    val title = if (note.type == NoteType.Bookmark && hasAutoTitle(note)) "" else note.title
+    val written = noteTags(title + " " + text).map { it.lowercase() }.toSet()
     val missing = note.tags.filter { writable(it) && it.lowercase() !in written }
     if (missing.isEmpty()) return note
     val line = missing.joinToString(" ") { "#$it" }
@@ -272,7 +276,11 @@ fun buildNote(space: SpaceId, title: String, body: String, type: NoteType = Note
     Note(NoteId.new(), space, title.trim().ifEmpty { autoTitle(type, body) }, body.trimEnd(), type = type)
 
 /** The title a note takes when none is written: a list's items, or the first line of a text. */
-fun autoTitle(type: NoteType, body: String): String = if (type == NoteType.List) listTitleFrom(body) else noteTitleFrom(body)
+fun autoTitle(type: NoteType, body: String): String = when (type) {
+    NoteType.List -> listTitleFrom(body)
+    NoteType.Bookmark -> BookmarkMarkdown.read(body)?.title ?: "New bookmark"
+    else -> noteTitleFrom(body)
+}
 
 // ---------- lists: a note of type List, written one item per row ----------
 

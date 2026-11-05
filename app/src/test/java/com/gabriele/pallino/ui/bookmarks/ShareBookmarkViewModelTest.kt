@@ -1,0 +1,125 @@
+package com.gabriele.pallino.ui.bookmarks
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
+import com.gabriele.pallino.data.*
+import com.gabriele.pallino.data.bookmarks.*
+import com.gabriele.pallino.data.notes.NoteRepository
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
+import kotlinx.coroutines.*
+import kotlinx.coroutines.test.*
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ShareBookmarkViewModelTest {
+    private val models = ViewModelStore()
+    private val personal = Space("Personal")
+    private val work = Space("Work")
+    private val spaces = FakeSpaceRepository(listOf(personal, work))
+    private val notes = FakeNoteRepository()
+    private val settings = FakeSettingsRepository().apply { settings.value = settings.value.copy(currentSpace = work.id) }
+    private val input = SharedBookmark("https://example.org/page", "Shared title", "#reading")
+    @Before fun setMain() { Dispatchers.setMain(StandardTestDispatcher()) }
+    @After fun clear() { models.clear(); Dispatchers.resetMain() }
+
+    private fun model(saved: SavedStateHandle = SavedStateHandle(), repository: NoteRepository = notes,
+        previews: BookmarkPreviewRepository = BookmarkPreviewRepository { null }): ShareBookmarkViewModel =
+        ShareBookmarkViewModel(input, saved, repository, spaces, settings, previews).also { models.put("share", it) }
+
+    @Test fun defaultsToCurrentSpaceButSavesOnlyOnceInTheSpaceChosenByTheUser() = runTest {
+        val model = model(previews = { BookmarkPreview(it, "Web title", "Description", "https://example.org/image.jpg") })
+        runCurrent()
+        assertEquals(work.id, model.uiState.value.spaceId)
+        model.onAction(ShareBookmarkAction.SpacePicked(personal.id))
+        model.onAction(ShareBookmarkAction.Save)
+        model.onAction(ShareBookmarkAction.Save)
+        runCurrent()
+        val note = notes.notes.value.single()
+        assertEquals(personal.id, note.space)
+        assertEquals(NoteType.Bookmark, note.type)
+        assertEquals("Shared title", note.title)
+        assertEquals("https://example.org/image.jpg", BookmarkMarkdown.read(note.body)!!.imageUrl)
+        assertEquals("#reading", BookmarkMarkdown.notes(note.body))
+        assertEquals("Personal", model.uiState.value.savedIn)
+        // A share's choice doesn't alter the main editor's selected space.
+        assertEquals(work.id, settings.settings.value.currentSpace)
+    }
+
+    @Test fun savesWithoutWaitingForAnUnavailableOrSlowPreview() = runTest {
+        val model = model(previews = { awaitCancellation() })
+        runCurrent()
+        assertTrue(model.uiState.value.loadingPreview)
+        model.onAction(ShareBookmarkAction.Save)
+        runCurrent()
+        assertEquals(input.url, BookmarkMarkdown.read(notes.notes.value.single().body)!!.url)
+        assertEquals("Work", model.uiState.value.savedIn)
+    }
+
+    @Test fun restoredDraftKeepsEditsAndCompletedShareDoesNotSaveAgain() = runTest {
+        val saved = SavedStateHandle()
+        val first = model(saved)
+        runCurrent()
+        first.onAction(ShareBookmarkAction.TitleChanged("My title"))
+        first.onAction(ShareBookmarkAction.NotesChanged("My notes"))
+        first.onAction(ShareBookmarkAction.SpacePicked(personal.id))
+        val restored = model(SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }))
+        runCurrent()
+        assertEquals("My title", restored.uiState.value.title)
+        assertEquals("My notes", restored.uiState.value.notes)
+        assertEquals(personal.id, restored.uiState.value.spaceId)
+        restored.onAction(ShareBookmarkAction.Save)
+        runCurrent()
+        val completed = model(SavedStateHandle(mapOf("done" to "Personal")))
+        runCurrent()
+        completed.onAction(ShareBookmarkAction.Save)
+        runCurrent()
+        assertEquals(1, notes.notes.value.size)
+    }
+
+    @Test fun invalidLinksAndRemovedSpacesCannotBeSavedAndFailuresCanBeRetried() = runTest {
+        var fail = true
+        val repository = object : NoteRepository by notes {
+            override suspend fun add(note: Note): Note {
+                if (fail) throw java.io.IOException("Unavailable")
+                return notes.add(note)
+            }
+        }
+        val model = model(repository = repository)
+        runCurrent()
+        model.onAction(ShareBookmarkAction.UrlChanged("file:///tmp/secret"))
+        assertFalse(model.uiState.value.canSave)
+        model.onAction(ShareBookmarkAction.Save)
+        assertTrue(notes.notes.value.isEmpty())
+        model.onAction(ShareBookmarkAction.UrlChanged(input.url))
+        spaces.spaces.value = listOf(personal)
+        runCurrent()
+        assertFalse(model.uiState.value.canSave)
+        model.onAction(ShareBookmarkAction.SpacePicked(personal.id))
+        model.onAction(ShareBookmarkAction.Save)
+        runCurrent()
+        assertNotNull(model.uiState.value.error)
+        assertTrue(model.uiState.value.canSave)
+        fail = false
+        model.onAction(ShareBookmarkAction.Save)
+        runCurrent()
+        assertEquals(1, notes.notes.value.size)
+    }
+
+    @Test fun latePreviewsCannotReplaceANewerLinkOrAnEditedTitle() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val model = model(previews = { url ->
+            if (url == input.url) withContext(NonCancellable) { gate.await() }
+            BookmarkPreview(url, "Website title")
+        })
+        runCurrent()
+        model.onAction(ShareBookmarkAction.UrlChanged("https://other.org"))
+        model.onAction(ShareBookmarkAction.TitleChanged("Keep my title"))
+        advanceTimeBy(500); runCurrent()
+        gate.complete(Unit); runCurrent()
+        assertEquals("https://other.org", model.uiState.value.preview!!.url)
+        assertEquals("Keep my title", model.uiState.value.title)
+    }
+}

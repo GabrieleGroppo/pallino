@@ -1,0 +1,148 @@
+package com.gabriele.pallino.ui.bookmarks
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.gabriele.pallino.AppContainer
+import com.gabriele.pallino.data.*
+import com.gabriele.pallino.data.bookmarks.*
+import com.gabriele.pallino.data.notes.NoteRepository
+import com.gabriele.pallino.data.settings.SettingsRepository
+import com.gabriele.pallino.data.spaces.SpaceRepository
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+
+data class ShareBookmarkUiState(
+    val isLoading: Boolean = true,
+    val spaces: List<Space> = emptyList(),
+    val spaceId: SpaceId? = null,
+    val url: String = "",
+    val title: String = "",
+    val notes: String = "",
+    val preview: BookmarkPreview? = null,
+    val loadingPreview: Boolean = false,
+    val previewProblem: Boolean = false,
+    val saving: Boolean = false,
+    val savedIn: String? = null,
+    val error: String? = null,
+    val theme: ThemeMode = ThemeMode.System,
+    val lowColour: Boolean = false,
+) {
+    val space: Space? get() = spaces.firstOrNull { it.id == spaceId }
+    val canSave: Boolean get() = !isLoading && !saving && savedIn == null && space != null && BookmarkMarkdown.url(url) != null
+}
+
+sealed interface ShareBookmarkAction {
+    data class UrlChanged(val text: String) : ShareBookmarkAction
+    data class TitleChanged(val text: String) : ShareBookmarkAction
+    data class NotesChanged(val text: String) : ShareBookmarkAction
+    data class SpacePicked(val id: SpaceId) : ShareBookmarkAction
+    data object RetryPreview : ShareBookmarkAction
+    data object Save : ShareBookmarkAction
+}
+
+/** A share has its own draft and scope; visiting it never replaces what is being written on Add. */
+class ShareBookmarkViewModel(
+    initial: SharedBookmark,
+    private val saved: SavedStateHandle,
+    private val notes: NoteRepository,
+    private val spaces: SpaceRepository,
+    settings: SettingsRepository,
+    private val previews: BookmarkPreviewRepository,
+) : ViewModel() {
+    private val state = MutableStateFlow(ShareBookmarkUiState(
+        url = saved["url"] ?: initial.url, title = saved["title"] ?: initial.title, notes = saved["notes"] ?: initial.notes,
+        spaceId = saved.get<String>("space")?.let(::SpaceId), savedIn = saved["done"],
+    ))
+    val uiState: StateFlow<ShareBookmarkUiState> = state.asStateFlow()
+    private var previewJob: Job? = null
+
+    init {
+        rememberDraft()
+        viewModelScope.launch {
+            combine(spaces.observeSpaces(), settings.observeSettings(), ::Pair).collect { (available, preferences) ->
+                val selected = state.value.spaceId ?: available.firstOrNull { it.id == preferences.currentSpace }?.id ?: available.firstOrNull()?.id
+                state.update { it.copy(isLoading = false, spaces = available, spaceId = selected, theme = preferences.theme, lowColour = preferences.lowColour) }
+                rememberDraft()
+            }
+        }
+        if (state.value.savedIn == null) loadPreview()
+    }
+
+    fun onAction(action: ShareBookmarkAction) {
+        val current = state.value
+        if (current.saving || current.savedIn != null) return
+        when (action) {
+            is ShareBookmarkAction.UrlChanged -> {
+                state.update { it.copy(url = action.text, preview = null, previewProblem = false, error = null) }
+                loadPreview(debounce = true)
+            }
+            is ShareBookmarkAction.TitleChanged -> state.update { it.copy(title = action.text) }
+            is ShareBookmarkAction.NotesChanged -> state.update { it.copy(notes = action.text) }
+            is ShareBookmarkAction.SpacePicked -> if (current.spaces.any { it.id == action.id }) state.update { it.copy(spaceId = action.id, error = null) }
+            ShareBookmarkAction.RetryPreview -> loadPreview()
+            ShareBookmarkAction.Save -> save()
+        }
+        rememberDraft()
+    }
+
+    private fun rememberDraft() {
+        val s = state.value
+        saved["url"] = s.url
+        saved["title"] = s.title
+        saved["notes"] = s.notes
+        saved["space"] = s.spaceId?.value
+    }
+
+    private fun loadPreview(debounce: Boolean = false) {
+        previewJob?.cancel()
+        val url = BookmarkMarkdown.url(state.value.url)
+        state.update { it.copy(preview = null, loadingPreview = url != null, previewProblem = false) }
+        if (url == null) return
+        previewJob = viewModelScope.launch {
+            if (debounce) delay(500)
+            val page = try { previews.preview(url) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+            ensureActive()
+            state.update { it.copy(preview = page, loadingPreview = false, previewProblem = page == null) }
+        }
+    }
+
+    private fun save() {
+        val s = state.value
+        if (!s.canSave) return
+        val space = s.space ?: return
+        val url = BookmarkMarkdown.url(s.url) ?: return
+        // Save promptly even if the page is offline or its preview is still loading.
+        val page = (s.preview ?: BookmarkPreview(url, url)).let { it.copy(title = s.title.trim().ifBlank { it.title }) }
+        state.update { it.copy(saving = true, error = null) }
+        viewModelScope.launch {
+            try {
+                if (spaces.observeSpaces().first().none { it.id == space.id }) {
+                    state.update { it.copy(saving = false, error = "Choose an available space") }
+                    return@launch
+                }
+                notes.add(Note(NoteId.new(), space.id, page.title, BookmarkMarkdown.write(page, s.notes), type = NoteType.Bookmark))
+                saved["done"] = space.name
+                state.update { it.copy(saving = false, savedIn = space.name) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                state.update { it.copy(saving = false, error = "Could not save the bookmark. Try again.") }
+            }
+        }
+    }
+
+    companion object {
+        fun factory(container: AppContainer, initial: SharedBookmark) = viewModelFactory {
+            initializer { ShareBookmarkViewModel(initial, createSavedStateHandle(), container.notes, container.spaces, container.settings, container.bookmarkPreviews) }
+        }
+    }
+}

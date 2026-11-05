@@ -129,7 +129,10 @@ fun rememberLinkOpener(): (String) -> Unit {
  * [titleLine], the heading the title above it is taken from, isn't shown again.
  */
 @Composable
-fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLine: Int? = null, onToggle: (Int) -> Unit) {
+fun NotePreview(
+    body: String, h: Header, modifier: Modifier = Modifier, titleLine: Int? = null, scrollable: Boolean = true,
+    onToggle: (Int) -> Unit,
+) {
     val all = remember(body) { parseBlocks(body) }
     val openLink = rememberLinkOpener()
     val refs = remember(body) { noteReferences(body) }
@@ -142,7 +145,7 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLin
         Column(
             modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (all.isEmpty()) Text("Nothing to preview yet.", color = h.fg)

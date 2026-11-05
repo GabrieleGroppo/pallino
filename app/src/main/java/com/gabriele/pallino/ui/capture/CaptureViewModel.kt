@@ -29,6 +29,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.gabriele.pallino.data.bookmarks.BookmarkPreview
+import com.gabriele.pallino.data.bookmarks.BookmarkPreviewRepository
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 
 /** What the sheet behind the logo counts. */
 data class Counts(
@@ -50,6 +56,10 @@ data class CaptureUiState(
     val tags: List<String> = emptyList(),
     val preferences: CapturePreferences = CapturePreferences(),
     val counts: Counts = Counts(),
+    val bookmarkUrl: String? = null,
+    val bookmarkPreview: BookmarkPreview? = null,
+    val bookmarkLoading: Boolean = false,
+    val bookmarkProblem: String? = null,
 ) {
     val navigation: NavigationPreferences get() = preferences.navigation
 
@@ -64,6 +74,8 @@ sealed interface CaptureAction {
     /** A task written on Add; an "&project" in it is the project, made if the space doesn't have it. */
     data class TaskWritten(val task: Task, val projectToken: String?) : CaptureAction
     data class NoteWritten(val note: Note) : CaptureAction
+    data class PreviewBookmark(val url: String) : CaptureAction
+    data object ClearBookmarkPreview : CaptureAction
     /** Tasks heard by voice, as written: each is parsed like a typed one. */
     data class TasksHeard(val texts: List<String>) : CaptureAction
 }
@@ -84,19 +96,24 @@ class CaptureViewModel(
     places: PlaceRepository,
     private val settings: SettingsRepository,
     private val messages: Messages,
+    private val bookmarkPreviews: BookmarkPreviewRepository? = null,
 ) : ViewModel() {
+    private data class WebPreview(val url: String? = null, val page: BookmarkPreview? = null, val busy: Boolean = false, val problem: String? = null)
+    private val webPreview = MutableStateFlow(WebPreview())
+    private var previewJob: Job? = null
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces()) {
         taskList, noteList, spaceList, projectList, placeList -> Lists(taskList, noteList, spaceList, projectList, placeList.map { it.name })
     }
 
     private data class Lists(val tasks: List<Task>, val notes: List<Note>, val spaces: List<Space>, val projects: List<Project>, val places: List<String>)
 
-    val uiState: StateFlow<CaptureUiState> = combine(lists, settings.observeCapturePreferences()) { l, prefs ->
+    val uiState: StateFlow<CaptureUiState> = combine(lists, settings.observeCapturePreferences(), webPreview) { l, prefs, web ->
         val space = l.spaces.firstOrNull { it.id == prefs.currentSpace } ?: l.spaces.firstOrNull()
         CaptureUiState(
             isLoading = false, spaces = l.spaces, space = space, projects = l.projects.filter { it.space == space?.id },
             placeNames = l.places, notes = l.notes, preferences = prefs,
             tags = space?.let { tagsIn(it.id, l.tasks, l.notes) }.orEmpty(),
+            bookmarkUrl = web.url, bookmarkPreview = web.page, bookmarkLoading = web.busy, bookmarkProblem = web.problem,
             counts = Counts(
                 l.tasks.count { !it.done }, l.tasks.count { it.done }, l.notes.count { !it.isTemplate && !it.archived },
                 l.notes.count { !it.isTemplate && it.archived }, l.notes.count { it.isTemplate }, l.spaces.size, l.projects.size,
@@ -105,6 +122,26 @@ class CaptureViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CaptureUiState())
 
     fun onAction(action: CaptureAction) {
+        if (action is CaptureAction.PreviewBookmark) {
+            previewJob?.cancel()
+            val url = BookmarkMarkdown.url(action.url)
+            if (url == null) {
+                webPreview.value = WebPreview(problem = "Enter a valid web address")
+                return
+            }
+            webPreview.value = WebPreview(url = url, busy = true)
+            previewJob = viewModelScope.launch {
+                val page = bookmarkPreviews?.preview(url)
+                ensureActive()
+                webPreview.value = WebPreview(url, page, problem = if (page == null) "Preview unavailable. You can still save the link." else null)
+            }
+            return
+        }
+        if (action == CaptureAction.ClearBookmarkPreview) {
+            previewJob?.cancel()
+            webPreview.value = WebPreview()
+            return
+        }
         val s = uiState.value
         viewModelScope.launch {
             when (action) {
@@ -121,6 +158,7 @@ class CaptureViewModel(
                         save(withProject(parse.toTask(space.id), parse.projectToken))
                     }
                 }
+                is CaptureAction.PreviewBookmark, CaptureAction.ClearBookmarkPreview -> Unit
             }
         }
     }
@@ -142,7 +180,7 @@ class CaptureViewModel(
 
     companion object {
         fun factory(container: AppContainer) = viewModelFactory {
-            initializer { CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings, container.messages) }
+            initializer { CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings, container.messages, container.bookmarkPreviews) }
         }
     }
 }
