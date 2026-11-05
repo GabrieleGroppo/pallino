@@ -215,6 +215,26 @@ class BackupTest {
     }
 
     @Test
+    fun aNoteKeepsWhenItWasMadeAndOlderBackupsDontKnow() {
+        val made = java.time.Instant.parse("2026-11-05T13:07:00Z")
+        val s = editor(clock = java.time.Clock.fixed(made, java.time.ZoneOffset.UTC))
+        // a new note is made now, whatever it was copied from
+        val n = s.addNote(Note(NoteId(""), sid(0), "Groceries", "- [ ] milk", type = NoteType.List, createdAt = java.time.Instant.EPOCH))
+        assertEquals(made, n.createdAt)
+        val text = Backup.write(s)
+        assertEquals(made, Backup.read(text).notes.single { it.id == n.id }.createdAt)
+        // version 6 had no date: the note has none, and importing it over the same note adds nothing
+        val notes = org.json.JSONObject(text).getJSONArray("notes")
+        (0 until notes.length()).forEach { notes.getJSONObject(it).remove("createdAt") }
+        val v6 = Backup.read(org.json.JSONObject(text).put("version", 6).put("notes", notes).toString())
+        assertEquals(null, v6.notes.single { it.id == n.id }.createdAt)
+        val before = s.notes.size
+        s.importBackup(v6)
+        assertEquals(before, s.notes.size)
+        assertEquals(made, s.note(n.id)!!.createdAt)
+    }
+
+    @Test
     fun aNoteFromAnOlderBackupIsText() {
         val old = org.json.JSONObject("{\"id\":\"n-1\",\"space\":0,\"title\":\"Old\",\"body\":\"- [ ] milk\",\"pinned\":false,\"tags\":[],\"projectId\":null}")
         assertEquals(NoteType.Note, Backup.noteFrom(old).type)

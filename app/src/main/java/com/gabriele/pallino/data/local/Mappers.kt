@@ -16,6 +16,7 @@ import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -62,13 +63,13 @@ fun TaskRows.toModel() = Task(
 data class NoteRows(val note: NoteEntity, val tags: List<NoteTagEntity>)
 
 fun Note.toRows(position: Int) = NoteRows(
-    NoteEntity(id.value, space.value, position, title, body, pinned, projectId?.value, type.key, archived),
+    NoteEntity(id.value, space.value, position, title, body, pinned, projectId?.value, type.key, archived, createdAt?.toString()),
     tags.mapIndexed { i, tag -> NoteTagEntity(id.value, i, tag) },
 )
 
 fun NoteRows.toModel() = Note(
     NoteId(note.id), SpaceId(note.spaceId), note.title, note.body, note.pinned, tags.map { it.tag },
-    note.projectId?.let(::ProjectId), NoteType.of(note.type), note.archived,
+    note.projectId?.let(::ProjectId), NoteType.of(note.type), note.archived, note.createdAt?.let(Instant::parse),
 )
 
 /** A space as its rows. */

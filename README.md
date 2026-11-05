@@ -184,7 +184,8 @@ sincronizzano con le task.
 **Note simili e unione**: nella pagina della nota, il menu ✦ **AI** (con *Extract tasks*) ha *Merge…* con quante sono
 le note dello stesso spazio che si somigliano (coseno tra vettori di parole + tag in comune: un sostituto offline degli
 embedding); senza, *Merge* è spento con *No similar notes*. *Merge…* apre un foglio che le elenca tutte, dalla più
-simile, con quanto e *Open*, e scorre quando sono tante. Sceglierne una chiede quale tenere (di nuovo con *Open*),
+simile, con l'inizio del testo, quando sono state fatte (*Created today, 2:07 PM*; le note di prima della build con
+questa data non ce l'hanno), quanto si somigliano e *Open*, e scorre quando sono tante. Sceglierne una chiede quale tenere (di nuovo con *Open*),
 mostra l'anteprima e unisce: le righe già presenti non si ripetono, i tag si sommano (fino
 a tre), le task della nota assorbita passano a quella tenuta. Una **lista** resta una lista con il suo solo titolo: le
 righe dell'altra diventano suoi elementi, nel suo stile, senza titoli in mezzo, e le spuntate vanno in fondo.

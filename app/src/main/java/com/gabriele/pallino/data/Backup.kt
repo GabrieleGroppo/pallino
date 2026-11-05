@@ -15,11 +15,12 @@ import java.time.LocalDate
  *
  * Version 5 has ids for spaces and tasks; files up to version 4 (tasks by number, spaces by position) are read by
  * [LegacyBackup] and given ids by [LegacyMapper]. Version 6 adds the words of its note a task was extracted from
- * (`source`, only when there are some); a task from version 5 has none.
+ * (`source`, only when there are some); a task from version 5 has none. Version 7 adds when a note was made
+ * (`createdAt`, ISO-8601, only when it is known); a note from an older file has no date.
  */
 object Backup {
     private const val FORMAT = "pallino-backup"
-    const val VERSION = 6
+    const val VERSION = 7
 
     /**
      * [relativeDates]: days counted from the day the file is imported instead of real dates, so a demo's "today"
@@ -72,6 +73,7 @@ object Backup {
         .put("id", n.id.value).put("space", n.space.value).put("title", n.title).put("body", n.body)
         .put("pinned", n.pinned).put("tags", JSONArray(n.tags)).put("projectId", n.projectId?.value ?: JSONObject.NULL)
         .put("type", n.type.key).put("archived", n.archived)
+        .apply { n.createdAt?.let { put("createdAt", it.toString()) } }
 
     fun projectJson(p: Project): JSONObject = JSONObject().put("id", p.id.value).put("space", p.space.value).put("name", p.name)
 
@@ -112,6 +114,7 @@ object Backup {
         strings(o.optJSONArray("tags")), o.stringOrNull("projectId")?.let(::ProjectId),
         NoteType.of(o.optString("type")),
         o.optBoolean("archived"),
+        o.stringOrNull("createdAt")?.let { runCatching { Instant.parse(it) }.getOrNull() },
     )
 
     fun isBackup(text: String): Boolean =

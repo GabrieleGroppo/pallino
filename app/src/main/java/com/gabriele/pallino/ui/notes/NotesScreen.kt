@@ -97,6 +97,9 @@ import com.gabriele.pallino.logic.similarNotes
 import com.gabriele.pallino.logic.continueLists
 import com.gabriele.pallino.logic.withTagsWritten
 import com.gabriele.pallino.logic.autoTitle
+import java.time.LocalDate
+import java.time.ZoneId
+import com.gabriele.pallino.logic.createdLabel
 import com.gabriele.pallino.logic.notes.hasAutoTitle
 import com.gabriele.pallino.logic.notes.titleHeadingLine
 import com.gabriele.pallino.logic.notes.titleFollowingText
@@ -795,6 +798,8 @@ fun NoteDetailScreen(
 @Composable
 private fun MergePickSheet(similar: List<Pair<Note, Double>>, onDismiss: () -> Unit, onOpen: (Note) -> Unit, onPick: (Note) -> Unit) {
     BackHandler(onBack = onDismiss)
+    val zone = remember { ZoneId.systemDefault() }
+    val today = remember { LocalDate.now(zone) }
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
@@ -830,12 +835,18 @@ private fun MergePickSheet(similar: List<Pair<Note, Double>>, onDismiss: () -> U
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(AppIcons.Merge, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
-                        // notes with one title (the ones to merge, often) told apart by how their text starts
+                        // notes with one title (the ones to merge, often) told apart by how their text starts and when
+                        // they were made (unknown for notes from before it was kept)
                         val start = autoTitle(other.type, other.body).takeIf { other.body.isNotBlank() && it != other.title }
                         Column(Modifier.weight(1f)) {
                             Text(other.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            start?.let { Text(it, color = Ink.Text.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             Text(
-                                listOfNotNull("${(score * 100).toInt()}% similar", "archived".takeIf { other.archived }, start).joinToString(" · "),
+                                listOfNotNull(
+                                    other.createdAt?.let { createdLabel(it, zone, today) },
+                                    "${(score * 100).toInt()}% similar",
+                                    "archived".takeIf { other.archived },
+                                ).joinToString(" · "),
                                 color = Ink.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }

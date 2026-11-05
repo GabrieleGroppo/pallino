@@ -684,7 +684,8 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         b.notes.forEach { n ->
             val m = n.copy(space = spaceOf.getValue(n.space), projectId = n.projectId?.let(projectOf::get))
             val here = notes.firstOrNull { it.id == n.id }
-            if (here == m) noteOf[n.id] = n.id
+            // the same note, whether or not one of the two knows when it was made (older backups don't)
+            if (here != null && here.copy(createdAt = null) == m.copy(createdAt = null)) noteOf[n.id] = n.id
             else m.copy(id = n.id.takeIf { id -> here == null && newNotes.none { it.id == id } } ?: NoteId.new()).let { newNotes += it; noteOf[n.id] = it.id }
         }
 
@@ -1109,9 +1110,9 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         return t
     }
 
-    /** Adds a note (with a fresh UUID) and settles it: its written #tags become its tags. */
+    /** Adds a note (with a fresh UUID, made now) and settles it: its written #tags become its tags. */
     fun addNote(note: Note): Note {
-        val n = fit(note.copy(id = NoteId.new()))
+        val n = fit(note.copy(id = NoteId.new(), createdAt = clock.instant()))
         notes.add(0, n)
         commitNote(n.id)
         return notes.first { it.id == n.id }

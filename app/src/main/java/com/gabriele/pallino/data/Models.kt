@@ -2,6 +2,7 @@ package com.gabriele.pallino.data
 
 import com.gabriele.pallino.logic.projectKey
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -141,6 +142,8 @@ data class Note(
     val type: NoteType = NoteType.Note,
     /** In the archive: out of Notes (and of the lists that pick a note), still searched. A pinned one stays pinned for when it comes back. */
     val archived: Boolean = false,
+    /** When the note was made (a copy or a note from a template is made anew); null for notes from before it was kept. */
+    val createdAt: Instant? = null,
 ) {
     /** A reusable Markdown note, listed in Templates rather than Notes or the archive. */
     val isTemplate: Boolean get() = type == NoteType.Template

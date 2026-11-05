@@ -675,3 +675,14 @@ nuovo package si avvia sul Pixel_10a senza crash e riceve le push reali del prog
   password errata e nuovo tentativo, annullamento, avvio offline in modalità aereo, screenshot e assenza di crash.
   Il Pixel 10 non è stato usato. Account Cloud temporaneo eliminato e 10a lasciato al benvenuto; copia verificata
   dei dati precedenti in `/tmp/pallino-10a-before-welcome.tar`.
+
+## Quando è stata fatta una nota (5 novembre 2026)
+
+- `Note.createdAt` (`Instant?`): `DataEditor.addNote` la mette sempre a `clock.instant()`, quindi anche una copia,
+  un template salvato da una nota o una nota da un template sono fatti in quel momento. Le note di prima restano senza
+  data (null): non c'è modo di saperla.
+- Room 7: `notes.created_at` (ISO-8601, nullable), `AutoMigration` 6→7 provata da `PallinoDatabaseMigrationTest`.
+- Backup in versione 7 con `createdAt` (solo se c'è); la 6 si legge senza. Il cestino usa lo stesso JSON delle note.
+  `importBackup` confronta le note ignorando la data, così un backup vecchio delle stesse note non le duplica.
+- Le note non vanno ancora sul server: quando ci andranno, il DTO dovrà portare `created_at`.
+- La mostra il foglio *Merge with* (`createdLabel`: "Created today, 2:07 PM"), per distinguere note simili.

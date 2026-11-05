@@ -18,12 +18,13 @@ import androidx.room.RoomDatabase
         SettingEntity::class, MetaEntity::class, SpaceSyncEntity::class, ProjectSyncEntity::class,
     ],
     // 2: the words of its note a task was extracted from (tasks.source); 3: a task started by hand (tasks.started);
-    // 4: how long a task takes (tasks.duration_minutes); 5: the spaces on the Pallino Cloud account (space_sync)
-    version = 6,
+    // 4: how long a task takes (tasks.duration_minutes); 5: the spaces on the Pallino Cloud account (space_sync);
+    // 6: the projects on the account (project_sync); 7: when a note was made (notes.created_at)
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7),
     ],
 )
 abstract class PallinoDatabase : RoomDatabase() {

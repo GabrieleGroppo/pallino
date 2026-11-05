@@ -73,6 +73,8 @@ data class NoteEntity(
     /** "note", "list" or "template". */
     val type: String,
     val archived: Boolean,
+    /** When the note was made, ISO-8601; null for notes from before version 7. */
+    @ColumnInfo(name = "created_at") val createdAt: String?,
 )
 
 @Entity(tableName = "note_tags", primaryKeys = ["note_id", "position"], indices = [Index("tag")])

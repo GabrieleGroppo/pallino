@@ -126,4 +126,18 @@ class PallinoDatabaseMigrationTest {
         } finally { db.close() }
     }
 
+    @Test fun version7KeepsTheNotesOfVersion6WithoutADate() {
+        helper.createDatabase(FILE, 6).apply {
+            execSQL("INSERT INTO notes(id,space_id,position,title,body,pinned,project_id,type,archived) VALUES('n1','s1',0,'Groceries','- [ ] milk',0,NULL,'list',0)")
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 7, true).close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+            .allowMainThreadQueries().build()
+        try {
+            val note = db.data().notes().single()
+            assertEquals("Groceries", note.title)
+            assertEquals(null, note.createdAt)
+        } finally { db.close() }
+    }
 }

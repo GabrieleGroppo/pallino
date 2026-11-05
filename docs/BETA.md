@@ -124,7 +124,8 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   destra. In Edit, con la tastiera aperta, la riga sopra ha AI e N tasks (nota) o Checks/Bullets, Indent, Outdent
   (lista), tutti toccabili; in basso progetto (e per una lista AI) e l'occhio di Preview.
 - [ ] Menu ✦ AI: *Extract tasks* apre le proposte; *Merge…* dice quante note simili ci sono e apre il foglio *Merge with*
-  (tutte, dalla più simile, con % e *Open*; scorre se sono tante); senza note simili *Merge* è spento. Toccata una
+  (tutte, dalla più simile, con l'inizio del testo, *Created …* per le note nuove, % e *Open*; scorre se sono tante);
+  senza note simili *Merge* è spento. Toccata una
   nota, il foglio dell'unione (con *Open* per l'altra). Nella pagina non c'è più la sezione *Similar notes*.
 - [ ] Unire due liste: il risultato ha un solo titolo (quello tenuto), gli elementi dell'altra in fondo ai suoi, nessun
   `## titolo` in mezzo, le spuntate in fondo.
@@ -147,6 +148,8 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Add vuoto (task e nota): sotto il testo non c'è più la spiegazione dei comandi e del Markdown.
 - [ ] Add con testo (task, poi nota con titolo e progetto): *Clear* svuota tutto; *Undo* sul toast rimette tutto com'era;
   durante l'ascolto c'è solo *Cancel*.
+- [ ] Aggiornamento da una build di prima (Room 6 → 7, la data delle note): le note restano tutte, senza data; una nota
+  nuova ha *Created …* nel foglio *Merge with*.
 - [ ] Aggiornamento dalla build 35 (database v9 → v10, il tipo delle note): task e note restano tutte; poi installare una
   build di prova da un branch e tornare alla release: l'app si apre lo stesso.
 - [ ] Add → *List*: tre elementi con Invio, *Indent* sul secondo, *Outdent* su un sotto-elemento vuoto; *Style* cambia
