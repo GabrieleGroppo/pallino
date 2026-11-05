@@ -273,10 +273,12 @@ larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte 
 veloce che si ferma prima non fa niente. Con TalkBack le due azioni sono nel menu delle azioni della riga.
 
 **Notes**: griglia delle note per spazio, fissate in cima. Su Add una nota ha titolo e testo, come nella sua pagina.
-Il titolo si può lasciare vuoto: la nota prende la prima riga del testo (senza Markdown, #tag e &progetto), intera se
-sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; "New note" se non c'è testo. Mentre il
-titolo è vuoto, al suo posto si vede in trasparenza quello che verrà usato; lo stesso vale se lo si svuota nella
-pagina della nota.
+Il titolo si può lasciare vuoto: la nota prende il primo `# titolo` del testo, intero (in Markdown è il titolo del
+testo); senza, la prima riga (senza Markdown, #tag e &progetto), intera se sta in 25 caratteri, altrimenti fino
+all'ultima parola che ci sta, con "…"; "New note" se non c'è testo. Mentre il titolo è vuoto, al suo posto si vede in
+trasparenza quello che verrà usato. Un titolo preso dal testo **segue il testo**: cambiando il `# titolo` (o la prima
+riga, o gli elementi di una lista) cambia anche lui, comunque si modifichi la nota; nella pagina della nota il suo
+campo resta vuoto, con il titolo in trasparenza. Scriverci un titolo lo fissa, svuotarlo lo riporta al testo.
 Una linea sotto il titolo lo separa dal Markdown (nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto *Pin*, *Archive* e il menu ⋯ con gli export e
 *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la

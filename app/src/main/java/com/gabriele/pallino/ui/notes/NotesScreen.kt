@@ -97,6 +97,7 @@ import com.gabriele.pallino.logic.similarNotes
 import com.gabriele.pallino.logic.continueLists
 import com.gabriele.pallino.logic.withTagsWritten
 import com.gabriele.pallino.logic.autoTitle
+import com.gabriele.pallino.logic.notes.hasAutoTitle
 import com.gabriele.pallino.logic.clearDone
 import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.NoteStats
@@ -371,7 +372,8 @@ fun NoteDetailScreen(
     var confirmDelete by remember(noteId) { mutableStateOf(false) }
     var titleFocused by remember(noteId) { mutableStateOf(false) }
     var bodyFocused by remember(noteId) { mutableStateOf(false) }
-    var title by remember(noteId) { mutableStateOf(TextFieldValue(note.title, TextRange(note.title.length))) }
+    // a title taken from the text is shown empty, with that title in transparency: it keeps following the text
+    var title by remember(noteId) { mutableStateOf(TextFieldValue(writtenTitle(note))) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
     // a list being edited: its items, one per row
     var listDraft by remember(noteId) { mutableStateOf<ListDraft?>(null) }
@@ -391,7 +393,7 @@ fun NoteDetailScreen(
     }
 
     fun startEditing() {
-        title = TextFieldValue(shown.title, TextRange(shown.title.length))
+        title = writtenTitle(shown).let { TextFieldValue(it, TextRange(it.length)) }
         body = TextFieldValue(shown.body, TextRange(shown.body.length))
         listDraft = if (isList) ListDraft(shown.body) else null
         editing = true
@@ -834,3 +836,6 @@ private fun RowChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label
         Text(label, color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
+
+/** What the title field holds for [note]: its title, or nothing when the title is taken from the text ([hasAutoTitle]). */
+private fun writtenTitle(note: Note): String = if (hasAutoTitle(note)) "" else note.title

@@ -24,6 +24,9 @@ class NoteLanguageTest {
         // no comma or space before the "…"
         assertEquals("Call Luca, Marta, Giulia…", noteTitleFrom("Call Luca, Marta, Giulia, and Paolo"))
         assertEquals("New note", noteTitleFrom("  \n#tag"))
+        // a "# heading" is the title wherever it is, whole: in Markdown it names the text
+        assertEquals("Agenda of the residents' committee", noteTitleFrom("Wednesday, 9 pm\n\n# Agenda of the residents' committee\n- budget"))
+        assertEquals("Budget", noteTitleFrom("## Notes\n# Budget #work"))
         // a title written stays
         assertEquals("Mine", buildNote(sid(0), "Mine", "Some text here and more").title)
         assertEquals("Some text here and more", buildNote(sid(0), "  ", "Some text here and more").title)

@@ -278,13 +278,15 @@ const val TITLE_CHARS = 25
 private const val TITLE_TRIM = ",;:.- "
 
 /**
- * A title for a note whose title was left empty: its first line, without Markdown, #tags or &project, shortened
- * by [shortTitle]; "New note" when there is no text.
+ * A title for a note whose title was left empty: its first "# heading", whole, which in Markdown is the title;
+ * without one, its first line shortened by [shortTitle]. Either without Markdown, #tags or &project; "New note"
+ * when there is no text.
  */
 fun noteTitleFrom(body: String): String {
-    val first = parseBlocks(stripProjects(stripTags(body)))
-        .firstNotNullOfOrNull { b -> plainText(b.text).replace(Regex("\\s+"), " ").trimEnd { it in TITLE_TRIM }.takeIf { it.isNotBlank() } }
-    return first?.let(::shortTitle) ?: "New note"
+    val blocks = parseBlocks(stripProjects(stripTags(body)))
+    fun words(b: Block) = plainText(b.text).replace(Regex("\\s+"), " ").trimEnd { it in TITLE_TRIM }.takeIf { it.isNotBlank() }
+    blocks.filter { it.kind == BlockKind.H1 }.firstNotNullOfOrNull(::words)?.let { return it }
+    return blocks.firstNotNullOfOrNull(::words)?.let(::shortTitle) ?: "New note"
 }
 
 /** [s] as it is if it fits in [TITLE_CHARS]; otherwise up to the last word that fits (cut mid-word if one word is longer), and "…". */

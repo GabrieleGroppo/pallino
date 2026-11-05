@@ -16,6 +16,7 @@ import com.gabriele.pallino.logic.NoteContent
 import com.gabriele.pallino.logic.TaskFilters
 import com.gabriele.pallino.logic.noteProjectToken
 import com.gabriele.pallino.logic.withTagsWritten
+import com.gabriele.pallino.logic.notes.titleFollowingText
 import com.gabriele.pallino.logic.writtenTags
 import com.gabriele.pallino.logic.projectNameFrom
 import com.gabriele.pallino.logic.stripProjects
@@ -1198,9 +1199,10 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         updateNote(n.copy(body = if (n.type == NoteType.List) sinkDone(body) else body))
     }
 
+    /** Saves a change to a note; a title taken from its text, left as it was, is taken from the new text ([titleFollowingText]). */
     fun updateNote(note: Note) {
         val i = notes.indexOfFirst { it.id == note.id }
-        if (i >= 0) notes[i] = fit(note)
+        if (i >= 0) notes[i] = fit(titleFollowingText(notes[i], note))
         saveNotes()
     }
 

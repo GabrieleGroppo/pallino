@@ -1,0 +1,36 @@
+package com.gabriele.pallino.logic.notes
+
+import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.NoteType
+import com.gabriele.pallino.data.sid
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NoteTitleTest {
+    private fun note(title: String, body: String, type: NoteType = NoteType.Note) = Note(NoteId("n-1"), sid(0), title, body, type = type)
+
+    @Test fun aTitleIsTheTextsWhenItIsTheOneTheTextGives() {
+        assertTrue(hasAutoTitle(note("Agenda", "# Agenda\n- budget")))
+        assertTrue(hasAutoTitle(note("Buy bread", "Buy bread")))
+        assertTrue(hasAutoTitle(note("milk, bread", "- [ ] milk\n- [ ] bread", NoteType.List)))
+        assertFalse(hasAutoTitle(note("Meeting", "# Agenda\n- budget")))
+    }
+
+    @Test fun aTitleTakenFromTheTextFollowsIt() {
+        val old = note("Agenda", "# Agenda\n- budget")
+        assertEquals("Agenda for Monday", titleFollowingText(old, old.copy(body = "# Agenda for Monday\n- budget")).title)
+        // no heading left: the first words
+        assertEquals("Budget", titleFollowingText(old, old.copy(body = "Budget")).title)
+    }
+
+    @Test fun aWrittenTitleStays() {
+        val old = note("Meeting", "# Agenda")
+        assertEquals("Meeting", titleFollowingText(old, old.copy(body = "# Other")).title)
+        // one written now, over one taken from the text, stays too
+        val auto = note("Agenda", "# Agenda")
+        assertEquals("Mine", titleFollowingText(auto, auto.copy(title = "Mine", body = "# Other")).title)
+    }
+}

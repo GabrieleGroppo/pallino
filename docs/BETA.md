@@ -128,6 +128,9 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
   testo) il cursore va prima della prima lettera.
 - [ ] Add, nota: titolo vuoto → in trasparenza il titolo preso dal testo (25 caratteri al più, con "…"); salvando, la
   nota ha quel titolo. Un titolo scritto resta com'è; Invio nel titolo porta al testo.
+- [ ] Nota con titolo vuoto e `# Riunione` nel testo (anche non in cima) → il titolo è "Riunione", intero anche se lungo.
+  Riaprendo la nota e cambiando `# Riunione` in `# Riunione di lunedì` il titolo cambia con lui (il campo resta vuoto, in
+  trasparenza); un titolo scritto non cambia più; svuotato torna a seguire il testo.
 - [ ] Add vuoto (task e nota): sotto il testo non c'è più la spiegazione dei comandi e del Markdown.
 - [ ] Add con testo (task, poi nota con titolo e progetto): *Clear* svuota tutto; *Undo* sul toast rimette tutto com'era;
   durante l'ascolto c'è solo *Cancel*.

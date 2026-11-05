@@ -58,7 +58,7 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     override fun observeNotes() = notes
     private fun change(id: NoteId, f: (Note) -> Note) { notes.value = notes.value.map { if (it.id == id) f(it) else it } }
     override suspend fun add(note: Note) = note.copy(id = NoteId.new()).also { notes.value = listOf(it) + notes.value }
-    override suspend fun update(note: Note) = change(note.id) { note }
+    override suspend fun update(note: Note) = change(note.id) { com.gabriele.pallino.logic.notes.titleFollowingText(it, note) }
     override suspend fun commit(id: NoteId) = Unit
     override suspend fun archive(id: NoteId, archived: Boolean) = change(id) { it.copy(archived = archived && !it.isTemplate) }
     override suspend fun delete(id: NoteId): Long? = notes.value.firstOrNull { it.id == id }?.let { notes.value -= it; 1L }
