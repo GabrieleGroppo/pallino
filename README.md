@@ -21,7 +21,8 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   In italiano: `domani`, `dopodomani`, `stasera`, `lunedì`…`domenica` (anche senza accento), `la prossima settimana`,
   `alle 17`, `alle ore 18.30`, `alle 5 di pomeriggio` (un'ora da 1 a 6 da sola è di pomeriggio: `alle 5` sono le 17),
   `entro venerdì` / `scadenza venerdì`, i luoghi noti con `a`, `al`, `alla`, `all'`, `in`, `presso`; e i promemoria:
-  `;domani mattina`, `;stasera`, `;venerdì alle 18`. L'interfaccia resta in inglese.
+  `;domani mattina`, `;stasera`, `;venerdì alle 18`. Un orario che non esiste (`17:75`, `25:00`) resta nel titolo.
+  L'interfaccia resta in inglese.
 - **Parti del giorno**: `domani mattina` / `tomorrow morning`, `venerdì pomeriggio` / `friday afternoon`,
   `domani sera` / `tomorrow evening` danno alla task l'ora della parte del giorno: 10:00, 16:00 e 21:00 di default,
   da cambiare nel Profilo → *Add* → **Morning, afternoon, evening**. Valgono anche per oggi (`stamattina`, `oggi

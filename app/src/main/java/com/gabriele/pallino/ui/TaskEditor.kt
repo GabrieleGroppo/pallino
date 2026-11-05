@@ -72,12 +72,14 @@ import com.gabriele.pallino.logic.dayOffset
 import com.gabriele.pallino.logic.formatTime
 import com.gabriele.pallino.logic.MORNING
 import com.gabriele.pallino.logic.reminderLabel
+import com.gabriele.pallino.logic.timeOf
 import com.gabriele.pallino.logic.tasks.durationLabel
 import com.gabriele.pallino.logic.tasks.startedOnItsOwn
 import java.time.Instant
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 
 /**
@@ -416,8 +418,8 @@ fun TaskEditor(
         "time", "deadlineTime" -> {
             // the picker opens on the time already set, 9:00 when there is none (noon for a deadline)
             val isTime = picker == "time"
-            val (h, m) = hourMinute(if (isTime) time else deadlineTime) ?: (if (isTime) 9 to 0 else 12 to 0)
-            val state = rememberTimePickerState(initialHour = h, initialMinute = m)
+            val set = timeOf(if (isTime) time else deadlineTime) ?: if (isTime) MORNING else LocalTime.NOON
+            val state = rememberTimePickerState(initialHour = set.hour, initialMinute = set.minute)
             AlertDialog(
                 onDismissRequest = { picker = null },
                 confirmButton = {
@@ -441,12 +443,6 @@ private val USUAL_DURATIONS = listOf(15L, 30L, 60L, 120L).map(Duration::ofMinute
 private val DEADLINE_TIMES = listOf("12:00 PM", "6:00 PM", "11:59 PM")
 
 /** "5:30 PM" → 17 to 30. */
-private fun hourMinute(time: String): Pair<Int, Int>? {
-    val m = Regex("(\\d{1,2}):(\\d{2})\\s*(AM|PM)", RegexOption.IGNORE_CASE).matchEntire(time.trim()) ?: return null
-    val h12 = m.groupValues[1].toInt() % 12
-    return (if (m.groupValues[3].equals("PM", true)) h12 + 12 else h12) to m.groupValues[2].toInt()
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Field(label: String, content: @Composable () -> Unit) {

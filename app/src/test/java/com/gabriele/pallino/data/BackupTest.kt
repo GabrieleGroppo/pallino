@@ -17,6 +17,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class BackupTest {
+    @Test fun aTaskWithAnImpossibleTimeIsReadAndLeavesTheAlarmsWorking() {
+        val task = Task(tid(1), sid(0), "From a backup", day = inDays(0), deadline = inDays(0))
+        val t = Backup.taskFrom(Backup.taskJson(task, 0).put("time", "17:75 PM").put("deadlineTime", "17:75 PM"), 0)
+        assertEquals(inDays(0).atTime(com.gabriele.pallino.logic.MORNING).minusMinutes(30), com.gabriele.pallino.logic.alarms(listOf(t), inDays(0), lead = 30).single().at)
+        com.gabriele.pallino.logic.rank(t)
+    }
+
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private fun db() = testPersistence(context)
 

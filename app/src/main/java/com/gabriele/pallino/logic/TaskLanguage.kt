@@ -82,7 +82,8 @@ class TaskParse(
     /** The part of the day: its word ("tomorrow evening", "stamattina"), or the day's own ("tonight", "stasera"). */
     private val part: DayPart? = partMatch?.let { dayPartOf(it.groupValues[1]) ?: dayPartOf(it.groupValues.getOrNull(2)) }
         ?: dayPartOf(dateMatch?.groupValues?.get(1))
-    private val enTime = Regex("\\b(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2})\\b").find(lowNoDeadline)
+    // not after ":", or the end of a time that doesn't exist would be one: "00 pm" of "25:00 pm"
+    private val enTime = Regex("\\b(?<!:)($EN_TIME)\\b").find(lowNoDeadline)
     // "alle 17", "alle ore 17.30", "alle 5 di pomeriggio"
     private val itTime = Regex("$WB(?:alle(?:\\s+ore)?|ore)\\s+(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s+(?:di|del|della)\\s+($IT_PART))?$WE").find(lowNoDeadline)
     private val itTimeValue = itTime?.let { m ->
@@ -281,11 +282,17 @@ class TaskParse(
         /** The parts of the day with a time in [DayParts], after a day: "tomorrow morning", "domani sera". */
         const val PARTS = "morning|afternoon|evening|mattina|pomeriggio|sera"
 
+        /** Only an hour and minutes that exist: "17:75" and "25:00" stay text, as for [italianTime] and [parseReminder]. */
+        private const val HOUR = "(?:[01]?\\d|2[0-3])"
+        private const val MINUTES = "[0-5]\\d"
+        /** A time in English: "5pm", "5:30 pm", "17:30". */
+        private const val EN_TIME = "$HOUR(?::$MINUTES)?\\s?(?:am|pm)|$HOUR:$MINUTES"
+
         /**
          * A deadline's time: "5pm", "at 17:30", or in Italian "alle 17", "le 17.30", "ore 5 di pomeriggio" (an hour
          * that exists, so "alle 25" isn't one). Four groups: the English time, the Italian hour, minutes and part.
          */
-        const val DEADLINE_TIME = "(?:at\\s+)?(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2})" +
+        const val DEADLINE_TIME = "(?:at\\s+)?($EN_TIME)" +
             "|(?:alle|le|ore)(?:\\s+ore)?\\s+([01]?\\d|2[0-3])(?:[:.]([0-5]\\d))?(?:\\s+(?:di|del|della)\\s+($IT_PART))?"
         val PRIO_NAMES = mapOf(1 to "Urgent", 2 to "High", 3 to "Medium", 4 to "None")
 

@@ -10,6 +10,13 @@ tranne quelle segnate *dal codice*, che vengono solo dalla lettura dei sorgenti.
 
 ### B1. Un orario impossibile rende l'app inapribile
 
+**Risolto** il 2026-11-06. `timeOf` non legge più i minuti che non esistono, quindi chi ha già il dato salvato torna ad
+aprire l'app e vede la task con la sua etichetta (`5:75 PM`), da correggere con il selettore dell'ora. Anche quello
+andava in crash (`hourMinute` in `TaskEditor.kt`, non segnalato qui sotto): ora usa `timeOf`, e si apre sulle 9:00. Il
+parser accetta solo ore e minuti che esistono: `17:75` resta nel titolo, come già `alle 25` e i promemoria. Un backup con
+un orario così si importa e non dà problemi, con l'etichetta visibile. Provato sull'emulatore installando la correzione
+sopra un database con il dato rotto. Resta D14, che è un'altra cosa: lì non è un crash ma un promemoria perso.
+
 Scrivendo `Badtime today 17:75` su Add l'app va in crash al salvataggio e poi a ogni avvio (4 crash su 4 aperture):
 `DateTimeException: Invalid value for MinuteOfHour (valid values 0 - 59): 75`. Si esce solo cancellando i dati, e i
 backup automatici non sono raggiungibili perché stanno dentro l'app.
@@ -30,8 +37,8 @@ backup automatici non sono raggiungibili perché stanno dentro l'app.
 | D1 | `Pay 31/02`, `Pay 32/13` | data **oggi**: quella scritta viene persa |
 | D2 | `Pay 31/12/2026` | 31 dicembre, ma il titolo diventa `Pay /2026` |
 | D3 | `Pay rent 12/31/2026` | **oggi**, titolo `Pay rent /2026` |
-| D4 | `Meet tomorrow at 25:00` | mostra "13:00 PM" |
-| D5 | `Meet today at 24:00` | diventa le 12:00 PM |
+| D4 | `Meet tomorrow at 25:00` | **risolto con B1**: resta nel titolo |
+| D5 | `Meet today at 24:00` | **risolto con B1**: resta nel titolo |
 | D6 | `Meet today at 13pm` | diventa l'1:00 PM |
 | D7 | `email a@b.com about invoice` | titolo `Email a .com about invoice`, assegnata a "B" |
 | D8 | `Hand in homework`, `Scrivere in inglese` | "in" diventa un luogo: `Hand` + Homework, `Scrivere` + Inglese |

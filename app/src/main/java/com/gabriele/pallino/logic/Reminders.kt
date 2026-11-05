@@ -89,11 +89,16 @@ fun parseReminder(expr: String, now: LocalDateTime = LocalDateTime.now()): Remin
     return Reminder.At(moment)
 }
 
-/** "5:00 PM" (a task's time) → 17:00. */
+/**
+ * "5:00 PM" (a task's time) → 17:00; null for what isn't a time. A label can hold minutes that don't exist, from a
+ * backup or from before they were refused: this runs at every start, so it must not throw.
+ */
 fun timeOf(label: String): LocalTime? {
     val m = Regex("(\\d{1,2}):(\\d{2})\\s*(AM|PM)", RegexOption.IGNORE_CASE).matchEntire(label.trim()) ?: return null
     val h12 = m.groupValues[1].toInt() % 12
-    return LocalTime.of(if (m.groupValues[3].equals("PM", true)) h12 + 12 else h12, m.groupValues[2].toInt())
+    val minute = m.groupValues[2].toInt()
+    if (minute > 59) return null
+    return LocalTime.of(if (m.groupValues[3].equals("PM", true)) h12 + 12 else h12, minute)
 }
 
 /** When a task is due: its day at its time, in the morning when it has no time; null when it has no day. */
