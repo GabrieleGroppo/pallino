@@ -119,6 +119,7 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLin
             when (b.kind) {
                 BlockKind.Code -> CodeBlock(b.text, h)
                 BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
+                BlockKind.Quote -> if (b.marker.isNotEmpty()) AlertBlock(b, h, openLink) else TextBlock(b, h, openLink, onToggle)
                 else -> TextBlock(b, h, openLink, onToggle)
             }
         }
@@ -165,7 +166,7 @@ private fun TextBlock(b: Block, h: Header, openLink: (String) -> Unit, onToggle:
             else -> Triple(17.sp, FontWeight.Normal, 25.sp)
         }
         Text(
-            markdownText(if (b.kind == BlockKind.Quote) "“${b.text}”" else b.text, openLink),
+            markdownText(if (b.kind == BlockKind.Quote) "“${quoteLines(b.text)}”" else b.text, openLink),
             modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
             color = h.fg.copy(alpha = if (b.done) 0.8f else if (b.kind == BlockKind.Quote) 0.92f else 1f),
             fontSize = size,
@@ -174,6 +175,31 @@ private fun TextBlock(b: Block, h: Header, openLink: (String) -> Unit, onToggle:
             fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
             textDecoration = if (b.done) TextDecoration.LineThrough else null,
         )
+    }
+}
+
+/** A quote's lines as they read: an item in it ("- milk") has its dot. */
+internal fun quoteLines(text: String): String = text.lines().joinToString("\n") { it.replace(quoteItemRe, "$1• ") }
+
+private val quoteItemRe = Regex("^(\\s*)[-*+] (?!\\[)")
+
+/** "WARNING" as a title: "Warning". */
+internal fun alertTitle(kind: String) = kind.lowercase().replaceFirstChar { it.uppercase() }
+
+/** A GitHub alert ("> [!TIP]"): its kind as a title, then its text, in a box. */
+@Composable
+private fun AlertBlock(b: Block, h: Header, openLink: (String) -> Unit) {
+    Column(
+        Modifier
+            .padding(start = 28.dp * b.level)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(h.fill)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(alertTitle(b.marker), color = h.fg, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+        if (b.text.isNotBlank()) Text(markdownText(quoteLines(b.text), openLink), color = h.fg, fontSize = 17.sp, lineHeight = 25.sp)
     }
 }
 

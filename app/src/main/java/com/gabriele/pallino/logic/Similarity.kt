@@ -74,7 +74,7 @@ fun mergeNotes(keep: Note, other: Note): Note {
     val body = when {
         extra.isEmpty() -> keep.body
         keep.type == NoteType.List -> {
-            val items = parseBlocks(extra, code = false).filterNot { it.kind == BlockKind.H1 || it.kind == BlockKind.H2 || it.kind == BlockKind.H3 || it.kind == BlockKind.Rule }
+            val items = parseBlocks(extra, perLine = true).filterNot { it.kind == BlockKind.H1 || it.kind == BlockKind.H2 || it.kind == BlockKind.H3 || it.kind == BlockKind.Rule }
                 // the first of them can't hang under keep's last item
                 .mapIndexed { i, b -> ListItem(b.text.trim(), b.done, if (i == 0) 0 else b.level) }
             if (items.isEmpty()) keep.body else sinkDone(listBody(listItems(keep.body) + items, listStyle(keep.body)))

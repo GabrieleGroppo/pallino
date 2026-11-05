@@ -43,7 +43,9 @@ import com.gabriele.pallino.logic.isTagLine
 import com.gabriele.pallino.logic.noteTags
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.logic.notes.titleHeadingLine
+import com.gabriele.pallino.ui.notes.alertTitle
 import com.gabriele.pallino.ui.notes.markdownText
+import com.gabriele.pallino.ui.notes.quoteLines
 
 /** Marker colour for ==highlight==; text on it is always dark ([HighlightInk]) so it reads on any background. */
 val HighlightBg = Color(0xFFFFE27A)
@@ -109,7 +111,14 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
                             else -> {}
                         }
                         Text(
-                            markdownText(b.text), color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp,
+                            markdownText(
+                                when {
+                                    b.kind != BlockKind.Quote -> b.text
+                                    b.marker.isNotEmpty() -> "**${alertTitle(b.marker)}:** ${quoteLines(b.text)}"
+                                    else -> quoteLines(b.text)
+                                },
+                            ),
+                            color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp,
                             fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2 || b.kind == BlockKind.H3) FontWeight.Bold else null,
                             fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
                             textDecoration = if (b.done) TextDecoration.LineThrough else null,

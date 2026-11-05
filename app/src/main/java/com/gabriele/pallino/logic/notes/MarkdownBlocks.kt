@@ -11,9 +11,10 @@ package com.gabriele.pallino.logic.notes
 enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Rule }
 
 /**
- * [marker] is the number for a numbered item ("3." or "3)"), or a code block's language ("kotlin"); [level] is how far
- * a list item is under the ones above (0 to 3; in a list note 0 or 1). [line] is where the block starts in the text;
- * a code block's [text] is its lines.
+ * [marker] is the number for a numbered item ("3." or "3)"), a code block's language ("kotlin"), or the kind of an
+ * alert quote ("NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"). [level] is how far a list item is under the ones
+ * above (0 to 3; in a list note 0 or 1), or how deep a quote is (">>" is 1). [line] is where the block starts in the
+ * text; a code block's or a quote's [text] is its lines.
  */
 data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false, val marker: String = "", val level: Int = 0)
 
@@ -23,7 +24,8 @@ internal val bulletLineRe = Regex("^\\s*[-*+]\\s+(.*)$")
 internal val numberedLineRe = Regex("^\\s*(\\d+)([.)])\\s+(.*)$")
 /** ---, *** or ___ alone on a line (spaces between are fine: "- - -"): a line across. */
 internal val ruleLineRe = Regex("^ {0,3}([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$")
-internal val quoteLineRe = Regex("^>\\s?(.*)$")
+/** ">" once or more (">>", "> >"): a quote, one step deeper for each. */
+internal val quoteLineRe = Regex("^ {0,3}((?:>[ \\t]?)+)(.*)$")
 
 /** One level of nesting: a list item with two spaces (or a tab) before it is under the item above. */
 internal fun listLevel(line: String): Int {
@@ -102,7 +104,7 @@ private fun lineBlock(l: String, i: Int): Block? {
     todoLineRe.matchEntire(l)?.let { return Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x", level = listLevel(l)) }
     bulletLineRe.matchEntire(l)?.let { return Block(BlockKind.Bullet, it.groupValues[1], i, level = listLevel(l)) }
     numberedLineRe.matchEntire(l)?.let { return Block(BlockKind.Numbered, it.groupValues[3], i, marker = it.groupValues[1] + it.groupValues[2], level = listLevel(l)) }
-    quoteLineRe.matchEntire(l)?.let { return Block(BlockKind.Quote, it.groupValues[1], i) }
+    quoteLineRe.matchEntire(l)?.let { return Block(BlockKind.Quote, it.groupValues[2], i, level = it.groupValues[1].count { c -> c == '>' } - 1) }
     return Block(BlockKind.Paragraph, l, i)
 }
 
@@ -132,17 +134,40 @@ private fun nested(blocks: List<Block>, lines: List<String>): List<Block> {
 /** How far in a list item can go in a text note's preview. */
 const val MAX_LEVEL = 3
 
+/** "[!NOTE]" alone on a quote's first line: GitHub's alerts. */
+private val alertRe = Regex("""^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)]$""", RegexOption.IGNORE_CASE)
+
+/**
+ * [blocks] with the lines of a quote, one after the other at the same depth, in one block; a quote whose first line is
+ * "[!WARNING]" is that alert, without the line.
+ */
+private fun quotes(blocks: List<Block>): List<Block> {
+    val out = mutableListOf<Block>()
+    var lastLine = -2
+    for (b in blocks) {
+        val prev = out.lastOrNull()
+        if (b.kind == BlockKind.Quote && prev?.kind == BlockKind.Quote && prev.level == b.level && b.line == lastLine + 1) {
+            out[out.lastIndex] = prev.copy(text = prev.text + "\n" + b.text)
+        } else out += b
+        lastLine = b.line
+    }
+    return out.map { b ->
+        val kind = if (b.kind == BlockKind.Quote) alertRe.matchEntire(b.text.substringBefore('\n').trim()) else null
+        if (kind == null) b else b.copy(text = b.text.substringAfter('\n', ""), marker = kind.groupValues[1].uppercase())
+    }
+}
+
 /** [line] without the first [indent] spaces, the fence's: code in a list item keeps only its own indent. */
 private fun outdent(line: String, indent: Int): String = line.drop(minOf(indent, line.takeWhile { it == ' ' || it == '\t' }.length))
 
 /**
- * The blocks of a note's text, each with the number of its line. With [code] false every line is a block of its
- * own and an item is at most one step in, as a list reads its items ("```" is an item there).
+ * The blocks of a note's text, each with the number of its line. With [perLine] every line is a block of its own and
+ * an item is at most one step in, as a list reads its items ("```" and each line of a quote are items there).
  */
-fun parseBlocks(body: String, code: Boolean = true): List<Block> {
+fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
     val raw = body.split('\n')
     val lines = withoutMarkdownComments(body).split('\n')
-    val fences = if (code) fencesIn(raw).associateBy { it.open } else emptyMap()
+    val fences = if (perLine) emptyMap() else fencesIn(raw).associateBy { it.open }
     val out = mutableListOf<Block>()
     var i = 0
     while (i < lines.size) {
@@ -156,5 +181,5 @@ fun parseBlocks(body: String, code: Boolean = true): List<Block> {
         lineBlock(lines[i], i)?.let { out += it }
         i++
     }
-    return if (code) nested(out, raw) else out
+    return if (perLine) out.map { if (it.kind == BlockKind.Quote) it.copy(level = 0) else it } else quotes(nested(out, raw))
 }

@@ -21,6 +21,7 @@ import com.gabriele.pallino.logic.notes.listLevel
 import com.gabriele.pallino.logic.notes.numberedLineRe
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.logic.notes.proseOnly
+import com.gabriele.pallino.logic.notes.quoteLineRe
 import com.gabriele.pallino.logic.notes.replaceInProse
 import com.gabriele.pallino.logic.notes.todoLineRe
 
@@ -58,8 +59,10 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
             todo != null -> if (todo.groupValues[1] == " ") todo.groupValues[2] else null
             headingLineRe.matches(line) -> null
             else -> {
+                // a quote's words without its ">", an alert's "[!NOTE]" line is none
                 val content = bulletLineRe.matchEntire(line)?.groupValues?.get(1)
-                    ?: numberedLineRe.matchEntire(line)?.groupValues?.get(2)
+                    ?: numberedLineRe.matchEntire(line)?.groupValues?.get(3)
+                    ?: quoteLineRe.matchEntire(line)?.groupValues?.get(2)?.takeUnless { it.trim().startsWith("[!") }
                     ?: line
                 val p = TaskParse(content, places, now = now, dayParts = dayParts)
                 if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineSet) content else null
@@ -273,7 +276,7 @@ fun listStyle(body: String): ListStyle =
 
 /** A list's text as items: every line is one, without its Markdown mark; the first can't be indented. */
 fun listItems(body: String): List<ListItem> =
-    parseBlocks(body, code = false).mapIndexed { i, b -> ListItem(b.text.trim(), b.done, if (i == 0) 0 else b.level) }
+    parseBlocks(body, perLine = true).mapIndexed { i, b -> ListItem(b.text.trim(), b.done, if (i == 0) 0 else b.level) }
 
 /** Items back to the list's text, in its [style]: "- [ ] milk" or "- milk", two spaces before an indented one. */
 fun listBody(items: List<ListItem>, style: ListStyle): String =
