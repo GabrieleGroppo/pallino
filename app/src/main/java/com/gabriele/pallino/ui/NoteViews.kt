@@ -3,7 +3,7 @@ package com.gabriele.pallino.ui
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -30,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected as isSelected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -37,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.logic.notes.BlockKind
 import com.gabriele.pallino.logic.ListStyle
@@ -68,10 +72,10 @@ fun TitleRule(color: Color, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
-/** Compact card used in the Notes grid and in Search results. */
+/** Compact card used in the Notes grid and in Search results. [selected] is null unless notes are being selected. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
+fun NoteCard(n: Note, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = space
     val bookmark = remember(n.type, n.body) { if (n.type == NoteType.Bookmark) BookmarkMarkdown.read(n.body) else null }
     // tag-only lines become chips at the bottom instead of text; the heading the title is taken from is the title
@@ -91,7 +95,18 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(c.cardBg)
-            .clickable(onClickLabel = "Open note", onClick = onClick)
+            .then(if (selected == true) Modifier.border(2.dp, c.onCard, RoundedCornerShape(18.dp)) else Modifier)
+            .combinedClickable(
+                onClickLabel = when (selected) {
+                    null -> "Open note"
+                    true -> "Deselect note"
+                    false -> "Select note"
+                },
+                onLongClickLabel = "Select note".takeIf { selected == null && onLongClick != null },
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
+            .then(if (selected != null) Modifier.semantics { isSelected = selected } else Modifier)
             .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
     ) {
         // the typeface of notes for its title and text; the space's name below keeps the app's
@@ -179,7 +194,11 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
                 }
             }
         }
-        if (n.isTemplate) {
+        if (selected == true) {
+            Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(22.dp).background(c.onCard, CircleShape), Alignment.Center) {
+                Icon(AppIcons.Check, null, tint = c.cardBg, modifier = Modifier.size(14.dp))
+            }
+        } else if (n.isTemplate) {
             Icon(AppIcons.Template, "Template", tint = c.onCard, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
         } else if (n.archived) {
             Icon(AppIcons.ArchiveSmall, "Archived", tint = c.onCard, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
@@ -189,14 +208,21 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
     }
 }
 
-/** Two-column masonry of note cards. */
+/** Two-column masonry of note cards. With [onLongPress] they can be selected; [selected] has those that are. */
 @Composable
-fun NoteGrid(notes: List<Note>, onOpen: (Note) -> Unit, spaces: List<Space>) {
+fun NoteGrid(
+    notes: List<Note>, onOpen: (Note) -> Unit, spaces: List<Space>, selected: Set<NoteId> = emptySet(), onLongPress: ((Note) -> Unit)? = null,
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(0, 1).forEach { col ->
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 notes.filterIndexed { i, _ -> i % 2 == col }.forEach { n ->
-                    spaces.firstOrNull { it.id == n.space }?.let { space -> NoteCard(n, space) { onOpen(n) } }
+                    spaces.firstOrNull { it.id == n.space }?.let { space ->
+                        NoteCard(
+                            n, space, selected = if (selected.isEmpty()) null else n.id in selected,
+                            onLongClick = onLongPress?.let { press -> { press(n) } },
+                        ) { onOpen(n) }
+                    }
                 }
             }
         }

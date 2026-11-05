@@ -61,7 +61,9 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     override suspend fun update(note: Note) = change(note.id) { com.gabriele.pallino.logic.notes.titleFollowingText(it, note) }
     override suspend fun commit(id: NoteId) = Unit
     override suspend fun archive(id: NoteId, archived: Boolean) = change(id) { it.copy(archived = archived && !it.isTemplate) }
+    override suspend fun archive(ids: List<NoteId>, archived: Boolean) = ids.forEach { archive(it, archived) }
     override suspend fun delete(id: NoteId): Long? = notes.value.firstOrNull { it.id == id }?.let { notes.value -= it; 1L }
+    override suspend fun delete(ids: List<NoteId>): List<Long> = ids.mapNotNull { delete(it) }
     override suspend fun merge(keepId: NoteId, otherId: NoteId): com.gabriele.pallino.data.notes.MergeResult? = null
     override suspend fun saveAsTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && !it.isTemplate }?.let { add(it.copy(type = NoteType.Template)) }
     override suspend fun useTemplate(id: NoteId) = notes.value.firstOrNull { it.id == id && it.isTemplate }?.let { add(it.copy(type = NoteType.Note)) }
@@ -146,6 +148,7 @@ class FakeTrashRepository : TrashRepository {
     val restored = mutableListOf<Long>()
     override fun observeTrash() = trash
     override suspend fun restore(id: Long): Boolean { restored += id; return true }
+    override suspend fun restore(ids: List<Long>): Int { restored += ids; return ids.size }
     override suspend fun forget(id: Long) = Unit
     override suspend fun empty() { trash.value = emptyList() }
 }

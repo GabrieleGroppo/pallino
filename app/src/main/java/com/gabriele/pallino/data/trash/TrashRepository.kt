@@ -11,6 +11,9 @@ interface TrashRepository {
     /** Puts trash entry [id] back, with the links the deletion took; false when there is no such entry. */
     suspend fun restore(id: Long): Boolean
 
+    /** Puts several entries back in one change, each in its place; returns how many came back. */
+    suspend fun restore(ids: List<Long>): Int
+
     /** Deletes one entry for good. */
     suspend fun forget(id: Long)
 

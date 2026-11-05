@@ -15,7 +15,9 @@ class RoomNoteRepository(private val data: RoomStore) : NoteRepository {
     override suspend fun update(note: Note) = data.edit { updateNote(note) }
     override suspend fun commit(id: NoteId) = data.edit { commitNote(id) }
     override suspend fun archive(id: NoteId, archived: Boolean) = data.edit { archiveNote(id, archived) }
+    override suspend fun archive(ids: List<NoteId>, archived: Boolean) = data.edit { archiveNotes(ids, archived) }
     override suspend fun delete(id: NoteId) = data.edit { deleteNote(id) }
+    override suspend fun delete(ids: List<NoteId>) = data.edit { deleteNotes(ids) }
     override suspend fun merge(keepId: NoteId, otherId: NoteId) = data.edit {
         mergeNotes(keepId, otherId)?.let { MergeResult(it, trash.firstOrNull()?.id) }
     }

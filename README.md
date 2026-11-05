@@ -340,6 +340,12 @@ Edit ↔ Preview, solo icona (matita, occhio). In Edit, con la tastiera aperta, 
 riga sua, sopra quella in fondo: *AI* e *N tasks* per una nota, lo stile e i rientri per una lista (le cui azioni
 restano in fondo, dopo il progetto). I tag restano nel testo.
 
+**Selezione multipla**: in Notes e nell'archivio, una pressione lunga su una scheda la seleziona; da lì un tocco
+aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate,
+*Archive* (*Unarchive* nell'archivio) e *Delete*; ✕ o Indietro chiudono la selezione. Conta solo ciò che si vede:
+una nota nascosta da un filtro non viene toccata. *Delete* chiede conferma e ogni nota ha la sua voce nel cestino, da
+cui può tornare da sola; *Undo* nel messaggio le rimette tutte dov'erano.
+
 **Filtri delle note**: il pulsante **Filters** in Notes e nell'archivio apre un foglio come quello delle task.
 Si combinano **Type** (Any, Text notes, Lists), **Pinned** (Any, Pinned, Not pinned), **Project** (Any,
 No project e i progetti dello spazio selezionato), **Tags** (Any, No tags o un tag) e **Content** (Any,
