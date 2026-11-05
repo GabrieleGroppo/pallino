@@ -1175,8 +1175,9 @@ private fun SpacePill(name: String, index: Int, h: Header, onNext: () -> Unit) {
 
 @Composable
 private fun Segment(label: String, icon: ImageVector, on: Boolean, h: Header, onClick: () -> Unit) {
-    // the chosen mode fills the row's height, as tall as the space's pill
-    Pill(onClick = onClick, background = if (on) h.strong else Color.Transparent, height = TopRowHeight, startPad = 12.dp, endPad = if (on) 14.dp else 12.dp,
+    val haptic = LocalHapticFeedback.current
+    // the chosen mode fills the row's height, as tall as the space's pill. Changing mode ticks, as changing space does
+    Pill(onClick = { if (!on) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); onClick() }, background = if (on) h.strong else Color.Transparent, height = TopRowHeight, startPad = 12.dp, endPad = if (on) 14.dp else 12.dp,
         modifier = Modifier.semantics { contentDescription = if (on) "$label, selected" else label }) {
         val fg = if (on) h.onStrong else h.fg
         Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))

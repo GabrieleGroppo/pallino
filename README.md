@@ -47,7 +47,8 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
 - **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, titolo e testo della
   nota, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
-- Task / Note / List si sceglie con i pulsanti in alto (niente più doppio tap). Accanto, lo spazio ha la grafica
+- Task / Note / List si sceglie con i pulsanti in alto (niente più doppio tap), con una vibrazione a ogni cambio come per
+  lo spazio. Accanto, lo spazio ha la grafica
   delle altre schermate (come nella pagina di una task o di una nota): il pallino del suo colore e il nome, più le
   frecce che dicono che un tocco lo cambia. La sua pillola è alta quanto il selettore, e il modo scelto lo riempie
   in altezza: le due pillole stanno sulla stessa riga, con gli stessi bordi. Cambiando spazio il nome scorre su o
