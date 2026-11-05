@@ -49,7 +49,9 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   nota, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
 - Task / Note / List si sceglie con i pulsanti in alto (niente più doppio tap). Accanto, lo spazio ha la grafica
   delle altre schermate (come nella pagina di una task o di una nota): il pallino del suo colore e il nome, più le
-  frecce che dicono che un tocco lo cambia.
+  frecce che dicono che un tocco lo cambia. La sua pillola è alta quanto il selettore, e il modo scelto lo riempie
+  in altezza: le due pillole stanno sulla stessa riga, con gli stessi bordi. Cambiando spazio il nome scorre su o
+  giù come i pallini.
 - Tap o trascinamento sui pallini a destra per cambiare spazio, con una vibrazione a ogni cambio.
   Anche con la navigazione sperimentale di Labs Add tiene i pallini senza pillola, e il testo lascia loro la sua
   striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini.

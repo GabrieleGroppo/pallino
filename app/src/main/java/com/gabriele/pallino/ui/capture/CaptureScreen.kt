@@ -24,6 +24,12 @@ import com.gabriele.pallino.logic.fromSpeech
 import com.gabriele.pallino.logic.spokenTasks
 import com.gabriele.pallino.voice.VoiceInput
 import kotlinx.coroutines.delay
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
@@ -662,25 +668,17 @@ fun CaptureScreen(
                     }
                 }
 
-                // space switcher + task/note toggle: the modes keep their room, a long space name gives way. The space
-                // looks as on the pages of a task or a note (its dot, then its name); the arrows say a tap changes it
+                // space switcher + task/note toggle, one row of the same height: the modes keep their room, a long
+                // space name gives way
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).padding(end = 8.dp)) {
-                        Pill(onClick = { go(1) }, background = h.fill, startPad = 14.dp, endPad = 12.dp,
-                            modifier = Modifier.semantics { contentDescription = "Switch space. Current: ${cur.name}" }) {
-                            Box(Modifier.size(8.dp).background(h.accent, CircleShape))
-                            Text(
-                                cur.name, color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Icon(AppIcons.UpDown, null, tint = h.title.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
-                        }
+                        SpacePill(cur.name, ui.spaces.indexOfFirst { it.id == idx }, h) { go(1) }
                     }
                     Row(
                         Modifier
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(h.fill)
-                            .padding(2.dp),
+                            .height(TopRowHeight)
+                            .clip(CircleShape)
+                            .background(h.fill),
                     ) {
                         Segment("Task", AppIcons.TaskCircle, !isNote, h) { setMode(AddMode.Task) }
                         Segment("Note", AppIcons.NoteDoc, isNote && !isList, h) { setMode(AddMode.Note) }
@@ -1144,9 +1142,39 @@ fun CaptureScreen(
     }
 }
 
+/** The height of the space's pill and of the modes next to it, so the two line up. */
+private val TopRowHeight = 44.dp
+
+/**
+ * The space what is written goes in, as on the pages of a task or a note (its dot, then its name); the arrows say a
+ * tap goes on to the next. The name slides the way the side dots moved ([index] is its place among them).
+ */
+@Composable
+private fun SpacePill(name: String, index: Int, h: Header, onNext: () -> Unit) {
+    Pill(onClick = onNext, background = h.fill, height = TopRowHeight, startPad = 14.dp, endPad = 12.dp,
+        modifier = Modifier.semantics { contentDescription = "Switch space. Current: $name" }) {
+        Box(Modifier.size(8.dp).background(h.accent, CircleShape))
+        AnimatedContent(
+            targetState = index to name,
+            transitionSpec = {
+                val down = targetState.first > initialState.first
+                (slideInVertically(tween(220)) { if (down) it else -it } + fadeIn(tween(220))) togetherWith
+                    (slideOutVertically(tween(180)) { if (down) -it else it } + fadeOut(tween(140)))
+            },
+            contentKey = { it.first },
+            modifier = Modifier.weight(1f, fill = false),
+            label = "space name",
+        ) { (_, shown) ->
+            Text(shown, color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(AppIcons.UpDown, null, tint = h.title.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+    }
+}
+
 @Composable
 private fun Segment(label: String, icon: ImageVector, on: Boolean, h: Header, onClick: () -> Unit) {
-    Pill(onClick = onClick, background = if (on) h.strong else Color.Transparent, height = 40.dp, startPad = 12.dp, endPad = if (on) 14.dp else 12.dp,
+    // the chosen mode fills the row's height, as tall as the space's pill
+    Pill(onClick = onClick, background = if (on) h.strong else Color.Transparent, height = TopRowHeight, startPad = 12.dp, endPad = if (on) 14.dp else 12.dp,
         modifier = Modifier.semantics { contentDescription = if (on) "$label, selected" else label }) {
         val fg = if (on) h.onStrong else h.fg
         Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))

@@ -4,7 +4,10 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.gabriele.pallino.PallinoApp
@@ -13,6 +16,7 @@ import com.gabriele.pallino.data.SpaceSchedule
 import com.gabriele.pallino.data.store
 import com.gabriele.pallino.ui.Open
 import com.gabriele.pallino.ui.Pallino
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -41,5 +45,32 @@ class CaptureSpaceSwitcherTest {
         val pillEnd = rule.onNodeWithContentDescription(switcher).getBoundsInRoot().right
         val modesStart = rule.onNodeWithContentDescription("Task, selected").getBoundsInRoot().left
         assertTrue("the space switcher ($pillEnd) runs into the modes ($modesStart)", pillEnd <= modesStart)
+    }
+
+    @Test fun theSpacePillIsAsTallAsTheModesAndInLineWithThem() {
+        val app: PallinoApp = ApplicationProvider.getApplicationContext()
+        app.store.completeOnboarding("Ada", "")
+        rule.setContent { Pallino(open = Open.App) }
+        val switcher = "Switch space. Current: Personal"
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(switcher).fetchSemanticsNodes().isNotEmpty() }
+
+        val pill = rule.onNodeWithContentDescription(switcher).getBoundsInRoot()
+        val mode = rule.onNodeWithContentDescription("Task, selected").getBoundsInRoot()
+        assertEquals(pill.top.value, mode.top.value, 0.5f)
+        assertEquals(pill.bottom.value, mode.bottom.value, 0.5f)
+    }
+
+    @Test fun tappingTheSpaceGoesOnToTheNextSpace() {
+        val app: PallinoApp = ApplicationProvider.getApplicationContext()
+        app.store.completeOnboarding("Ada", "")
+        app.store.addSpace("Work", 0)
+        rule.setContent { Pallino(open = Open.App) }
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Switch space. Current: Personal").fetchSemanticsNodes().isNotEmpty() }
+
+        rule.onNodeWithContentDescription("Switch space. Current: Personal").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Switch space. Current: Work").fetchSemanticsNodes().isNotEmpty() }
+        // once the name has slid in, only the new one is on the page
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Personal").fetchSemanticsNodes().isEmpty() }
+        rule.onNodeWithText("Work").assertExists()
     }
 }
