@@ -1,0 +1,9 @@
+{
+  "format": "pallino-backup",
+  "version": 8,
+  "spaces": [{"id": "space", "name": "Personal", "palette": 1}],
+  "projects": [],
+  "places": [],
+  "tasks": [],
+  "notes": [{"id": "bookmark", "space": "space", "title": "Saved article", "type": "bookmark", "body": "[Saved article](<https://example.org/article> \"bookmark\")\n\n![Preview](<https://example.org/cover.jpg>)\n\n> An article to read.\n\n#reading", "tags": ["reading"]}]
+}

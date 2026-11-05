@@ -2,11 +2,13 @@ package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
+import com.gabriele.pallino.logic.notes.hasAutoTitle
 
 /** Empty is a deliberate 'no tags' choice; null means any. */
 const val NO_TAG = ""
 
-enum class NoteKind(val label: String) { Any("Any"), Text("Text notes"), Lists("Lists") }
+enum class NoteKind(val label: String) { Any("Any"), Text("Text notes"), Lists("Lists"), Bookmarks("Bookmarks") }
 enum class NotePin(val label: String) { Any("Any"), Pinned("Pinned"), Unpinned("Not pinned") }
 enum class NoteContent(val label: String) {
     Any("Any"), Checklist("With a checklist"), Open("With unchecked items"), Done("All items checked"), NoChecklist("No checklist");
@@ -24,7 +26,11 @@ enum class NoteContent(val label: String) {
     }
 }
 
-fun Note.filterTags(): List<String> = (tags + noteTags(title + " " + body)).distinctBy { it.lowercase() }
+fun Note.filterTags(): List<String> {
+    val text = if (type == NoteType.Bookmark) BookmarkMarkdown.notes(body) else body
+    val writtenTitle = if (type == NoteType.Bookmark && hasAutoTitle(this)) "" else title
+    return (tags + noteTags("$writtenTitle $text")).distinctBy { it.lowercase() }
+}
 
 /** Composable filters for Notes and its archive; templates have their own library. */
 data class NoteFilters(
@@ -35,7 +41,11 @@ data class NoteFilters(
     val content: NoteContent = NoteContent.Any,
 ) {
     fun matches(note: Note): Boolean = !note.isTemplate &&
-        (kind == NoteKind.Any || note.type == if (kind == NoteKind.Lists) NoteType.List else NoteType.Note) &&
+        (kind == NoteKind.Any || note.type == when (kind) {
+            NoteKind.Lists -> NoteType.List
+            NoteKind.Bookmarks -> NoteType.Bookmark
+            else -> NoteType.Note
+        }) &&
         (pin == NotePin.Any || note.pinned == (pin == NotePin.Pinned)) &&
         (project == null || (note.projectId?.value ?: NO_PROJECT) == project) &&
         (tag == null || if (tag == NO_TAG) note.filterTags().isEmpty() else note.filterTags().any { it.equals(tag, true) }) &&

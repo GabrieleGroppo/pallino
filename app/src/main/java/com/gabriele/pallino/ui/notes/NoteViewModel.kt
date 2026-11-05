@@ -26,6 +26,7 @@ import com.gabriele.pallino.logic.notes.NoteExtraction
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import com.gabriele.pallino.logic.autoTitle
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 import com.gabriele.pallino.logic.clearDone
 import com.gabriele.pallino.logic.notePallino
 import com.gabriele.pallino.logic.similarNotes
@@ -140,7 +141,7 @@ class NoteViewModel(
                 // the tags are the #tags written: one taken out of the text leaves the note
                 notes.update(n.copy(
                     title = action.title.ifBlank { autoTitle(n.type, action.body) }, body = action.body,
-                    tags = writtenTags(n.tags, action.title, action.body),
+                    tags = writtenTags(n.tags, action.title, if (n.type == NoteType.Bookmark) BookmarkMarkdown.notes(action.body) else action.body),
                 ))
             }
             NoteAction.FinishedEditing -> appScope.launch { notes.commit(id) }
@@ -254,7 +255,12 @@ class NoteViewModel(
         return result.kept
     }
 
-    private fun what(n: Note) = if (n.isTemplate) "Template" else if (n.type == NoteType.List) "List" else "Note"
+    private fun what(n: Note) = when (n.type) {
+        NoteType.Template -> "Template"
+        NoteType.List -> "List"
+        NoteType.Bookmark -> "Bookmark"
+        NoteType.Note -> "Note"
+    }
 
     companion object {
         fun factory(container: AppContainer, id: NoteId) = viewModelFactory {

@@ -107,6 +107,8 @@ import com.gabriele.pallino.logic.clearDone
 import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.data.NoteType
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
+import com.gabriele.pallino.ui.bookmarks.BookmarkWebPreview
 import com.gabriele.pallino.logic.prioMarks
 import com.gabriele.pallino.logic.noteFileName
 import com.gabriele.pallino.logic.NoteFormat
@@ -386,6 +388,8 @@ fun NoteDetailScreen(
     // a list being edited: its items, one per row
     var listDraft by remember(noteId) { mutableStateOf<ListDraft?>(null) }
     val isList = note.type == NoteType.List
+    val isBookmark = note.type == NoteType.Bookmark
+    val bookmark = remember(note.type, note.body) { if (isBookmark) BookmarkMarkdown.read(note.body) else null }
     // tags kept apart from the text by older versions are shown, and edited, in it
     val shown = remember(note) { withTagsWritten(note) }
 
@@ -448,7 +452,7 @@ fun NoteDetailScreen(
                         tint = if (note.pinned) h.onStrong else h.fg,
                     )
                 }
-                val what = if (note.isTemplate) "Template" else if (isList) "List" else "Note"
+                val what = if (note.isTemplate) "Template" else if (isBookmark) "Bookmark" else if (isList) "List" else "Note"
                 if (!note.isTemplate) RoundIconButton(
                     AppIcons.Archive,
                     if (note.archived) "Unarchive" else "Archive",
@@ -578,7 +582,16 @@ fun NoteDetailScreen(
                 Text(shown.title, color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
                 TitleRule(h.fg.copy(alpha = 0.28f))
                 // tags written back go after the text: the lines of the note's to-dos stay where they are
-                NotePreview(shown.body, h, Modifier.weight(1f), titleLine = remember(shown) { titleHeadingLine(shown) }) { line -> onAction(NoteAction.TodoToggled(line)) }
+                if (bookmark != null) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        BookmarkWebPreview(bookmark, h.fg, openLink = true)
+                        val personalNotes = remember(shown.body) { BookmarkMarkdown.notes(shown.body) }
+                        if (personalNotes.isNotBlank()) NotePreview(personalNotes, h, scrollable = false) { line ->
+                            val offset = shown.body.take(BookmarkMarkdown.notesOffset(shown.body)).count { it == '\n' }
+                            onAction(NoteAction.TodoToggled(line + offset))
+                        }
+                    }
+                } else NotePreview(shown.body, h, Modifier.weight(1f), titleLine = remember(shown) { titleHeadingLine(shown) }) { line -> onAction(NoteAction.TodoToggled(line)) }
             }
 
             // what to do with the note: take a list's ticked items away (with Undo), make tasks from it, open its tasks

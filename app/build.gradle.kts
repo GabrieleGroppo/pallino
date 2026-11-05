@@ -118,6 +118,9 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network)
+    implementation(libs.jsoup)
     implementation(platform(libs.compose.bom))
     implementation(libs.litertlm)
     implementation(libs.core.ktx)

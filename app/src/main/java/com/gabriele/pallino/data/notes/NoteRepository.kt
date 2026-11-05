@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 /** A merge: the note that stays, and the trash entry of the one that went (which puts it back). */
 data class MergeResult(val kept: Note, val trashed: Long?)
 
-/** The notes, lists and templates of every space. */
+/** The notes, lists, bookmarks and templates of every space. */
 interface NoteRepository {
     /** Every note, in list order, archived ones and templates included; emits again after every change. */
     fun observeNotes(): Flow<List<Note>>

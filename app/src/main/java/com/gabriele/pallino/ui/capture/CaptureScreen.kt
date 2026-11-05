@@ -6,6 +6,9 @@ import com.gabriele.pallino.data.settings.DayParts
 import com.gabriele.pallino.data.settings.QuickToggle
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
+import com.gabriele.pallino.data.bookmarks.BookmarkPreview
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
+import com.gabriele.pallino.ui.bookmarks.BookmarkComposer
 import android.Manifest
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.toggleable
@@ -172,6 +175,8 @@ class CaptureState {
     var isNote by mutableStateOf(false)
     /** With [isNote]: a list (a note of type List) instead of text. */
     var isList by mutableStateOf(false)
+    var isBookmark by mutableStateOf(false)
+    var bookmarkUrl by mutableStateOf(TextFieldValue(""))
     /** The list being written in List mode; the title is the note's. */
     var list by mutableStateOf(ListDraft())
     var text by mutableStateOf(TextFieldValue(""))
@@ -193,7 +198,7 @@ class CaptureState {
 }
 
 /** What Add writes: a task, a note (text) or a list. */
-enum class AddMode { Task, Note, List }
+enum class AddMode { Task, Note, List, Bookmark }
 
 private fun TextFieldValue.withText(s: String) = TextFieldValue(s, TextRange(s.length))
 
@@ -243,9 +248,20 @@ fun CaptureScreen(
     // a note or a list: both have a title and no microphone, and are saved as notes
     val isNote = state.isNote
     val isList = isNote && state.isList
+    val isBookmark = isNote && state.isBookmark
+    val bookmarkUrl = BookmarkMarkdown.url(state.bookmarkUrl.text)
+    val webPreview = ui.bookmarkPreview.takeIf { ui.bookmarkUrl == bookmarkUrl }
+    val bookmark = bookmarkUrl?.let { webPreview ?: BookmarkPreview(it, it) }
+    LaunchedEffect(isBookmark, bookmarkUrl) {
+        if (isBookmark && bookmarkUrl != null && ui.bookmarkUrl != bookmarkUrl) {
+            delay(650)
+            onAction(CaptureAction.PreviewBookmark(bookmarkUrl))
+        }
+    }
     val mode = when {
         !isNote -> AddMode.Task
         isList -> AddMode.List
+        isBookmark -> AddMode.Bookmark
         else -> AddMode.Note
     }
     val text = state.text.text
@@ -290,6 +306,7 @@ fun CaptureScreen(
         val now = when {
             !state.isNote -> AddMode.Task
             state.isList -> AddMode.List
+            state.isBookmark -> AddMode.Bookmark
             else -> AddMode.Note
         }
         if (mode == now) return
@@ -310,9 +327,13 @@ fun CaptureScreen(
                 val from = if (now == AddMode.Note) state.body.text else t
                 if (from.isNotBlank()) state.list = ListDraft(from, written.style)
             }
+            AddMode.Bookmark -> if (state.bookmarkUrl.text.isBlank()) {
+                BookmarkMarkdown.url(t)?.let { state.bookmarkUrl = TextFieldValue(it) }
+            }
         }
         state.isNote = mode != AddMode.Task
         state.isList = mode == AddMode.List
+        state.isBookmark = mode == AddMode.Bookmark
         state.preview = false
     }
 
@@ -393,11 +414,14 @@ fun CaptureScreen(
         }
     }
 
-    val canAdd = if (isNote) title.isNotBlank() || noteText.isNotBlank() else text.isNotBlank()
+    val canAdd = if (isBookmark) bookmark != null else if (isNote) title.isNotBlank() || noteText.isNotBlank() else text.isNotBlank()
 
     fun add() {
         if (!canAdd) return
-        if (isNote) {
+        if (isBookmark && bookmark != null) {
+            val page = bookmark.copy(title = title.trim().ifBlank { bookmark.title })
+            onAction(CaptureAction.NoteWritten(buildNote(idx, title, BookmarkMarkdown.write(page, body), NoteType.Bookmark).copy(projectId = chosenProject?.id)))
+        } else if (isNote) {
             // an &project written in the note wins over the one picked from the tile (it settles when the note is saved);
             // a title left empty is taken from the text, or from a list's items (buildNote)
             onAction(CaptureAction.NoteWritten(buildNote(idx, title, noteText, if (isList) NoteType.List else NoteType.Note).copy(projectId = chosenProject?.id)))
@@ -408,11 +432,14 @@ fun CaptureScreen(
         state.text = TextFieldValue("")
         state.title = TextFieldValue("")
         state.body = TextFieldValue("")
+        state.bookmarkUrl = TextFieldValue("")
+        onAction(CaptureAction.ClearBookmarkPreview)
         state.list = ListDraft(style = list.style)
         state.preview = false
         clearFocus()
         toaster.show(
             when {
+                isBookmark -> "Bookmark saved to "
                 isList -> "List saved to "
                 isNote -> "Note saved to "
                 else -> "Task added to "
@@ -425,6 +452,7 @@ fun CaptureScreen(
      * start over without holding Backspace; Undo on the toast puts it back. The mode and the space stay.
      */
     fun clearAll() {
+        val bookmarkUrl = state.bookmarkUrl
         val text = state.text
         val title = state.title
         val body = state.body
@@ -434,6 +462,7 @@ fun CaptureScreen(
         state.text = TextFieldValue("")
         state.title = TextFieldValue("")
         state.body = TextFieldValue("")
+        state.bookmarkUrl = TextFieldValue("")
         // a list starts again empty, in the same style
         state.list = ListDraft(style = written.style)
         state.projectId = null
@@ -442,6 +471,7 @@ fun CaptureScreen(
             state.text = text
             state.title = title
             state.body = body
+            state.bookmarkUrl = bookmarkUrl
             state.projectId = project
             state.preview = preview
             state.list = written
@@ -621,12 +651,12 @@ fun CaptureScreen(
     val suggest: Pair<String, () -> Unit>? = when {
         listening || taskPreview -> null
         !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(AddMode.Note) }
-        isNote && !isList && parse.dateSet && !body.contains('\n') && (title + body).length < 90 -> "Looks like a task · switch" to { setMode(AddMode.Task) }
+        isNote && !isList && !isBookmark && parse.dateSet && !body.contains('\n') && (title + body).length < 90 -> "Looks like a task · switch" to { setMode(AddMode.Task) }
         else -> null
     }
 
     // Values the long-lived gesture handlers read.
-    val hasText = if (isNote) title.isNotEmpty() || noteText.isNotEmpty() else text.isNotEmpty()
+    val hasText = if (isBookmark) state.bookmarkUrl.text.isNotEmpty() || title.isNotEmpty() || body.isNotEmpty() else if (isNote) title.isNotEmpty() || noteText.isNotEmpty() else text.isNotEmpty()
     val latestCanAdd by rememberUpdatedState(canAdd)
     val latestIsNote by rememberUpdatedState(isNote)
     val onAddAction by rememberUpdatedState({ add() })
@@ -696,8 +726,9 @@ fun CaptureScreen(
                             .background(h.fill),
                     ) {
                         Segment("Task", AppIcons.TaskCircle, !isNote, h) { setMode(AddMode.Task) }
-                        Segment("Note", AppIcons.NoteDoc, isNote && !isList, h) { setMode(AddMode.Note) }
+                        Segment("Note", AppIcons.NoteDoc, isNote && !isList && !isBookmark, h) { setMode(AddMode.Note) }
                         Segment("List", AppIcons.Bullets, isList, h) { setMode(AddMode.List) }
+                        Segment("Bookmark", AppIcons.Bookmark, isBookmark, h) { setMode(AddMode.Bookmark) }
                     }
                 }
 
@@ -740,8 +771,8 @@ fun CaptureScreen(
                         // taken from the text, or from the list's items
                         else -> Column(Modifier.fillMaxSize().padding(end = endPad)) {
                             val bodyFocus = remember { FocusRequester() }
-                            val shownTitle = remember(noteText, isList) {
-                                if (noteText.isBlank()) null else autoTitle(if (isList) NoteType.List else NoteType.Note, noteText)
+                            val shownTitle = remember(noteText, isList, isBookmark, webPreview) {
+                                if (isBookmark) webPreview?.title else if (noteText.isBlank()) null else autoTitle(if (isList) NoteType.List else NoteType.Note, noteText)
                             }
                             val titleStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
                             BasicTextField(
@@ -776,7 +807,15 @@ fun CaptureScreen(
                             )
                             if (!isList && titleFocused) NoteShortcuts(state.title) { state.title = it }
                             TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(top = 8.dp))
-                            if (isList) {
+                            if (isBookmark) {
+                                BookmarkComposer(
+                                    state.bookmarkUrl, { state.bookmarkUrl = it }, state.body, { state.body = it },
+                                    webPreview, ui.bookmarkLoading && ui.bookmarkUrl == bookmarkUrl,
+                                    ui.bookmarkProblem.takeIf { ui.bookmarkUrl == bookmarkUrl }, h,
+                                    onPreview = { clearFocus(); onAction(CaptureAction.PreviewBookmark(state.bookmarkUrl.text)) },
+                                    modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp),
+                                )
+                            } else if (isList) {
                                 ListEditor(
                                     list, h,
                                     // the list is read as it changes (noteText)
@@ -865,7 +904,7 @@ fun CaptureScreen(
                         // Preview ↔ Edit floats above the send button, as on a note's page; a list has none (its
                         // editor already shows it as it is)
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (!isList && (hasText || state.preview) && !listening && !state.transcribing) {
+                            if (!isList && !isBookmark && (hasText || state.preview) && !listening && !state.transcribing) {
                                 val on = state.preview
                                 Pill(
                                     onClick = { togglePreview() },
@@ -884,7 +923,8 @@ fun CaptureScreen(
                             val holdScale by animateFloatAsState(if (state.holding && !locked) 1.18f else 1f, label = "hold")
                             val aria = when {
                                 listening -> if (locked) "Done" else "Release to finish"
-                                canAdd -> if (isList) "Save list" else if (isNote) "Save note" else "Add task"
+                                canAdd -> if (isBookmark) "Save bookmark" else if (isList) "Save list" else if (isNote) "Save note" else "Add task"
+                                isBookmark -> "Save bookmark: enter a web address first"
                                 isList -> "Save list: write an item first"
                                 isNote -> "Save note: write something first"
                                 else -> "Hold to talk, tap for hands-free"

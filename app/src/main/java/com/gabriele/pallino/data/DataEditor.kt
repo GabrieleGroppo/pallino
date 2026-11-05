@@ -17,6 +17,8 @@ import com.gabriele.pallino.logic.TaskFilters
 import com.gabriele.pallino.logic.noteProjectToken
 import com.gabriele.pallino.logic.withTagsWritten
 import com.gabriele.pallino.logic.notes.titleFollowingText
+import com.gabriele.pallino.logic.notes.hasAutoTitle
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 import com.gabriele.pallino.logic.writtenTags
 import com.gabriele.pallino.logic.projectNameFrom
 import com.gabriele.pallino.logic.stripProjects
@@ -1167,13 +1169,17 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         val i = notes.indexOfFirst { it.id == id }
         if (i < 0) return
         val n = withTagsWritten(notes[i])
-        val tags = writtenTags(n.tags, n.title, n.body)
-        val token = noteProjectToken(n.title + "\n" + n.body)
+        val bookmark = n.type == NoteType.Bookmark && BookmarkMarkdown.read(n.body) != null
+        val writtenBody = if (bookmark) BookmarkMarkdown.notes(n.body) else n.body
+        val writtenTitle = if (bookmark && hasAutoTitle(n)) "" else n.title
+        val tags = writtenTags(n.tags, writtenTitle, writtenBody)
+        val token = noteProjectToken(writtenTitle + "\n" + writtenBody)
         val project = token?.let { resolveProject(n.space, it) }
         // a space with no room for it: "&name" stays in the text, so what was written isn't lost and can be tried again
         val strip: (String) -> String = if (token != null && project == null) { it -> it } else ::stripProjects
-        val title = strip(n.title).ifBlank { n.title.trim() }
-        notes[i] = fit(n.copy(title = title, body = strip(n.body), tags = tags, projectId = project?.id ?: n.projectId))
+        val title = if (bookmark && writtenTitle.isEmpty()) n.title else strip(n.title).ifBlank { n.title.trim() }
+        val body = if (bookmark) BookmarkMarkdown.withNotes(n.body, strip(writtenBody)) else strip(n.body)
+        notes[i] = fit(n.copy(title = title, body = body, tags = tags, projectId = project?.id ?: n.projectId))
         saveNotes()
     }
 

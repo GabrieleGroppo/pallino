@@ -6,6 +6,7 @@ import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.logic.notes.hasAutoTitle
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -50,9 +51,12 @@ fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String 
  * first words: a title taken from the text is already in it, and the file's name ([noteFileName]) says it too.
  */
 fun noteMarkdown(note: Note): String {
-    val body = portableMarkdown(note.body.trim())
+    val text = note.body.trim()
+    val body = if (note.type == NoteType.Bookmark && BookmarkMarkdown.read(text) != null) {
+        BookmarkMarkdown.withNotes(text, portableMarkdown(BookmarkMarkdown.notes(text)))
+    } else portableMarkdown(text)
     val title = note.title.replace('\n', ' ').trim()
-    val heading = title.isNotEmpty() && !hasAutoTitle(note) && parseBlocks(body).none { it.kind == BlockKind.H1 }
+    val heading = title.isNotEmpty() && !hasAutoTitle(note) && (note.type == NoteType.Bookmark || parseBlocks(body).none { it.kind == BlockKind.H1 })
     return (if (heading) "# $title\n\n" else "") + body + "\n"
 }
 
@@ -147,6 +151,8 @@ fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): Im
             body = body.lines().drop(1).joinToString("\n").trim()
         }
     }
+    if (type == NoteType.Note && BookmarkMarkdown.read(body) != null) type = NoteType.Bookmark
+    if (title == null && type == NoteType.Bookmark) title = BookmarkMarkdown.read(body)?.title
     // a file named after the title its text gives (a note exported without a heading) takes that title, and follows it
     if (title == null && fileSlug(fallbackTitle) == fileSlug(autoTitle(type, body))) title = autoTitle(type, body)
     return ImportedNote(title ?: fallbackTitle, tags, tasks, body, project, type)

@@ -10,7 +10,7 @@ database schema may change freely (`docs/MVVM.md`); these may not.
 | `.pallino` note | `notePallino` (`logic/Export.kt`) | `parseNoteMarkdown` | front matter (Title, Type, Project, Tags, Tasks by title) and the text as written |
 | Markdown `.md` | `noteMarkdown` | `parseNoteMarkdown` (a leading `# Title`; old `.md` exports had front matter too) | portable text only |
 | zip of notes | `notesZip` | `notesFromZip` | one `.pallino` or `.md` per note |
-| backup `.json` | `Backup.write` (`data/Backup.kt`), `format: pallino-backup`, `version` 7 (notes with `createdAt`) | `Backup.read` | tasks with every detail, notes, spaces with people, projects, places, settings; dates as epoch days |
+| backup `.json` | `Backup.write` (`data/Backup.kt`), `format: pallino-backup`, `version` 8 (bookmark note type; version 7 added `createdAt`) | `Backup.read` | tasks with every detail, notes, spaces with people, projects, places, settings; dates as epoch days |
 | demo | the same backup with `relativeDates` and no settings: `demo/pallino-demo.json` | `Backup.read`; `DemoFileTest` keeps it equal to `DemoData.kt` | sample data, "today" is the day it's imported |
 | automatic backups | `AutoBackup` (`data/AutoBackup.kt`), one a day, the last `KEEP` in the app's files | restored whole | as the backup |
 
