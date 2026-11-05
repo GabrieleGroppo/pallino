@@ -67,8 +67,8 @@ $adb -s "$phone" shell input keyevent KEYCODE_BACK
 ```
 
 Notification destinations: `am start -n it.gabrielegroppo.pallino/com.gabriele.pallino.MainActivity --ei
-com.gabriele.pallino.TASK <id>` or `--es com.gabriele.pallino.OPEN tasks|review`. Crashes:
-`$adb -s "$phone" logcat -d -t 300 | grep -E "FATAL|AndroidRuntime"`.
+com.gabriele.pallino.TASK <id>` or `--es com.gabriele.pallino.OPEN tasks|review`. Crashes: `$adb -s "$phone" logcat -d -b crash` (its own buffer: the last
+lines of the main log lose them). Don't judge by `pidof`: "Pallino keeps stopping" keeps a dead process listed until it closes.
 
 ## Scripts that save writing it all again
 

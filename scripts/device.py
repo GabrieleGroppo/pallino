@@ -157,7 +157,10 @@ def main():
             f.write(adb("exec-out", "screencap", "-p").stdout)
         print(args[1])
     elif cmd == "crashes":
-        lines = adb("logcat", "-d", "-t", "4000", check=False).stdout.decode("utf-8", "replace").splitlines()
+        # a crash from its own buffer: uiautomator fills the others, and it would be gone from their last lines
+        lines = []
+        for buffer in (["-b", "crash"], ["-b", "main,system", "-t", "4000"]):
+            lines += adb("logcat", "-d", *buffer, check=False).stdout.decode("utf-8", "replace").splitlines()
         hits = []
         for i, line in enumerate(lines):
             if "FATAL EXCEPTION" in line or f"ANR in {PACKAGE}" in line:

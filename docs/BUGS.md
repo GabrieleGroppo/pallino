@@ -96,8 +96,8 @@ funziona). Vanno decisi: il README non li promette.
 
 ## Strumenti di test
 
-- **T1. `scripts/device.py crashes` nasconde i crash.** Ha risposto "no crashes" subito dopo il crash di B1: legge le
-  ultime 4000 righe del log, che `uiautomator` riempie. Va usato `logcat -b crash`.
+- **T1. `scripts/device.py crashes` nascondeva i crash: risolto** il 2026-11-06. Ha risposto "no crashes" subito dopo il
+  crash di B1: leggeva le ultime 4000 righe del log, che `uiautomator` riempie. Ora legge `logcat -b crash`.
 
 ## Provato, senza problemi
 
