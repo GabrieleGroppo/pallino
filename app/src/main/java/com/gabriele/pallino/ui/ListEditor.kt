@@ -413,12 +413,12 @@ private fun ItemRow(draft: ListDraft, e: ListDraft.Entry, h: Header, style: Text
     }
 }
 
-/** A list's dot: full for an item, an outline for a sub-item (in the editor and in the note's preview). */
+/** A list's dot: full for an item, an outline for a sub-item, at any depth (in the editor and in the note's preview). */
 @Composable
 fun ListDot(level: Int, color: Color, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .size(if (level == 1) 7.dp else 6.dp)
-            .then(if (level == 1) Modifier.border(1.5.dp, color, CircleShape) else Modifier.background(color, CircleShape)),
+            .size(if (level >= 1) 7.dp else 6.dp)
+            .then(if (level >= 1) Modifier.border(1.5.dp, color, CircleShape) else Modifier.background(color, CircleShape)),
     )
 }

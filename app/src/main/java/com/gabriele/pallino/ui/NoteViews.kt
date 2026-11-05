@@ -84,7 +84,9 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 blocks.forEach { b ->
                     // code as it is written, its first lines
-                    if (b.kind == BlockKind.Code) {
+                    if (b.kind == BlockKind.Rule) {
+                        TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 3.dp))
+                    } else if (b.kind == BlockKind.Code) {
                         // without wrapping, Ellipsis would cut after the first line: the first three, cut at the side
                         val lines = b.text.lines()
                         Text(
@@ -93,7 +95,7 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
                             overflow = TextOverflow.Clip, softWrap = false,
                             modifier = Modifier.fillMaxWidth().background(TagBg, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
                         )
-                    } else Row(Modifier.padding(start = if (b.level == 1) 14.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    } else Row(Modifier.padding(start = 14.dp * b.level), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         when (b.kind) {
                             BlockKind.Todo -> Box(
                                 Modifier
@@ -108,7 +110,7 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
                         }
                         Text(
                             markdownText(b.text), color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp,
-                            fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2) FontWeight.Bold else null,
+                            fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2 || b.kind == BlockKind.H3) FontWeight.Bold else null,
                             fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
                             textDecoration = if (b.done) TextDecoration.LineThrough else null,
                             maxLines = 3, overflow = TextOverflow.Ellipsis,

@@ -51,6 +51,7 @@ import com.gabriele.pallino.ui.HighlightBg
 import com.gabriele.pallino.ui.HighlightInk
 import com.gabriele.pallino.ui.ListDot
 import com.gabriele.pallino.ui.TagBg
+import com.gabriele.pallino.ui.TitleRule
 import com.gabriele.pallino.ui.theme.Header
 
 /**
@@ -117,18 +118,21 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLin
         blocks.forEach { b ->
             when (b.kind) {
                 BlockKind.Code -> CodeBlock(b.text, h)
+                BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
                 else -> TextBlock(b, h, openLink, onToggle)
             }
         }
     }
 }
 
+private val headings = setOf(BlockKind.H1, BlockKind.H2, BlockKind.H3)
+
 /** A heading, a paragraph, a quote or a list item, with its tick, dot or number. */
 @Composable
 private fun TextBlock(b: Block, h: Header, openLink: (String) -> Unit, onToggle: (Int) -> Unit) {
     Row(
-        // a sub-item sits one step in
-        Modifier.padding(top = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2) 8.dp else 0.dp, start = if (b.level == 1) 28.dp else 0.dp),
+        // a sub-item sits one step in for each level
+        Modifier.padding(top = if (b.kind in headings) 8.dp else 0.dp, start = 28.dp * b.level),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         when (b.kind) {
@@ -157,6 +161,7 @@ private fun TextBlock(b: Block, h: Header, openLink: (String) -> Unit, onToggle:
         val (size, weight, lh) = when (b.kind) {
             BlockKind.H1 -> Triple(24.sp, FontWeight.Bold, 30.sp)
             BlockKind.H2 -> Triple(20.sp, FontWeight.Bold, 26.sp)
+            BlockKind.H3 -> Triple(18.sp, FontWeight.Bold, 24.sp)
             else -> Triple(17.sp, FontWeight.Normal, 25.sp)
         }
         Text(

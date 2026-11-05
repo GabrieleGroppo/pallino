@@ -157,7 +157,7 @@ fun stripTags(text: String): String = text.split('\n').zip(replaceInProse(text, 
     .trim()
 
 /** A list item with nothing in it: "- ", "- [ ]". */
-private val emptyItemRe = Regex("^\\s*[-*]( \\[[ xX]])?\\s*$")
+private val emptyItemRe = Regex("^\\s*[-*+]( \\[[ xX]])?\\s*$")
 
 /** What the note uses, for the feedback chips. */
 class NoteStats(body: String) {
@@ -177,9 +177,9 @@ fun toggleTodoLine(body: String, line: Int): String {
     return ls.joinToString("\n")
 }
 
-private val todoPrefixRe = Regex("^(\\s*)([-*]) \\[[ xX]]\\s?(.*)$")
-private val bulletPrefixRe = Regex("^(\\s*)([-*]) (.*)$")
-private val numberPrefixRe = Regex("^(\\s*)(\\d+)\\. (.*)$")
+private val todoPrefixRe = Regex("^(\\s*)([-*+]) \\[[ xX]]\\s?(.*)$")
+private val bulletPrefixRe = Regex("^(\\s*)([-*+]) (.*)$")
+private val numberPrefixRe = Regex("^(\\s*)(\\d+)([.)]) (.*)$")
 
 /**
  * Keeps lists going: when Enter is pressed at the end of a to-do, bullet or numbered line that has
@@ -197,7 +197,7 @@ fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
     val line = n.substring(lineStart, c - 1)
     val (prefix, content) = todoPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2]} [ ] " to it.groupValues[3] }
         ?: bulletPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2]} " to it.groupValues[3] }
-        ?: numberPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2].toInt() + 1}. " to it.groupValues[3] }
+        ?: numberPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${(it.groupValues[2].toIntOrNull() ?: 0) + 1}${it.groupValues[3]} " to it.groupValues[4] }
         ?: return new
     return if (content.isBlank()) {
         val out = n.substring(0, lineStart) + n.substring(c)

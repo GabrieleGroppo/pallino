@@ -1,23 +1,28 @@
 package com.gabriele.pallino.logic.notes
 
 /**
- * The Markdown notes understand, line by line: # heading, - list, 1. list, - [ ] to-do, > quote, ``` code blocks,
+ * The Markdown notes understand, line by line: # headings (to ######), - or + list, 1. or 1) list, - [ ] to-do,
+ * > quote, --- rule, ``` code blocks,
  * and in a line **bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, links, plus #tags anywhere in the
  * title or text. Written by hand, no library: Pallino's syntax differs from Markdown in places (_ underlines), and
  * each line keeps its number, which a tap on a to-do changes. docs/MARKDOWN.md has the plan.
  */
-enum class BlockKind { H1, H2, Todo, Bullet, Numbered, Quote, Paragraph, Code }
+/** H3 is "###" and the smaller ones, down to "######". */
+enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Rule }
 
 /**
- * [marker] is the number for a numbered item ("3."), or a code block's language ("kotlin"); [level] is 1 for a list
- * item indented under the one above. [line] is where the block starts in the text; a code block's [text] is its lines.
+ * [marker] is the number for a numbered item ("3." or "3)"), or a code block's language ("kotlin"); [level] is how far
+ * a list item is under the ones above (0 to 3; in a list note 0 or 1). [line] is where the block starts in the text;
+ * a code block's [text] is its lines.
  */
 data class Block(val kind: BlockKind, val text: String, val line: Int, val done: Boolean = false, val marker: String = "", val level: Int = 0)
 
-internal val todoLineRe = Regex("^\\s*[-*] \\[( |x|X)]\\s?(.*)$")
-internal val headingLineRe = Regex("^(#{1,3})\\s+(.*)$")
-internal val bulletLineRe = Regex("^\\s*[-*]\\s+(.*)$")
-internal val numberedLineRe = Regex("^\\s*(\\d+)\\.\\s+(.*)$")
+internal val todoLineRe = Regex("^\\s*[-*+] \\[( |x|X)]\\s?(.*)$")
+internal val headingLineRe = Regex("^(#{1,6})\\s+(.*)$")
+internal val bulletLineRe = Regex("^\\s*[-*+]\\s+(.*)$")
+internal val numberedLineRe = Regex("^\\s*(\\d+)([.)])\\s+(.*)$")
+/** ---, *** or ___ alone on a line (spaces between are fine: "- - -"): a line across. */
+internal val ruleLineRe = Regex("^ {0,3}([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$")
 internal val quoteLineRe = Regex("^>\\s?(.*)$")
 
 /** One level of nesting: a list item with two spaces (or a tab) before it is under the item above. */
@@ -88,20 +93,51 @@ fun withoutMarkdownComments(body: String): String {
 /** One line as a block, or null when it is empty. */
 private fun lineBlock(l: String, i: Int): Block? {
     if (l.isBlank()) return null
-    headingLineRe.matchEntire(l)?.let { return Block(if (it.groupValues[1].length == 1) BlockKind.H1 else BlockKind.H2, it.groupValues[2], i) }
+    headingLineRe.matchEntire(l)?.let {
+        val kind = when (it.groupValues[1].length) { 1 -> BlockKind.H1; 2 -> BlockKind.H2; else -> BlockKind.H3 }
+        return Block(kind, it.groupValues[2], i)
+    }
+    // before the lists: "- - -" and "* * *" are rules
+    if (ruleLineRe.matches(l)) return Block(BlockKind.Rule, "", i)
     todoLineRe.matchEntire(l)?.let { return Block(BlockKind.Todo, it.groupValues[2], i, done = it.groupValues[1].lowercase() == "x", level = listLevel(l)) }
     bulletLineRe.matchEntire(l)?.let { return Block(BlockKind.Bullet, it.groupValues[1], i, level = listLevel(l)) }
-    numberedLineRe.matchEntire(l)?.let { return Block(BlockKind.Numbered, it.groupValues[2], i, marker = it.groupValues[1] + ".", level = listLevel(l)) }
+    numberedLineRe.matchEntire(l)?.let { return Block(BlockKind.Numbered, it.groupValues[3], i, marker = it.groupValues[1] + it.groupValues[2], level = listLevel(l)) }
     quoteLineRe.matchEntire(l)?.let { return Block(BlockKind.Quote, it.groupValues[1], i) }
     return Block(BlockKind.Paragraph, l, i)
 }
+
+private val listKinds = setOf(BlockKind.Todo, BlockKind.Bullet, BlockKind.Numbered)
+
+/** How wide an indent is: a tab counts as four spaces. */
+private fun indentWidth(line: String) = line.takeWhile { it == ' ' || it == '\t' }.fold(0) { w, c -> w + if (c == '\t') 4 else 1 }
+
+/**
+ * [blocks] with each list item as far in as its indent puts it under the items above: deeper than the one above is one
+ * step in, as deep as an earlier one is that one's step; up to [MAX_LEVEL]. Anything but a list item ends the list.
+ */
+private fun nested(blocks: List<Block>, lines: List<String>): List<Block> {
+    val indents = ArrayDeque<Int>()
+    return blocks.map { b ->
+        if (b.kind !in listKinds) {
+            indents.clear()
+            return@map b
+        }
+        val w = indentWidth(lines[b.line])
+        while (indents.isNotEmpty() && indents.last() > w) indents.removeLast()
+        if (indents.isEmpty() || indents.last() < w) indents.addLast(w)
+        b.copy(level = (indents.size - 1).coerceAtMost(MAX_LEVEL))
+    }
+}
+
+/** How far in a list item can go in a text note's preview. */
+const val MAX_LEVEL = 3
 
 /** [line] without the first [indent] spaces, the fence's: code in a list item keeps only its own indent. */
 private fun outdent(line: String, indent: Int): String = line.drop(minOf(indent, line.takeWhile { it == ' ' || it == '\t' }.length))
 
 /**
  * The blocks of a note's text, each with the number of its line. With [code] false every line is a block of its
- * own, as a list reads its items ("```" is an item there).
+ * own and an item is at most one step in, as a list reads its items ("```" is an item there).
  */
 fun parseBlocks(body: String, code: Boolean = true): List<Block> {
     val raw = body.split('\n')
@@ -120,5 +156,5 @@ fun parseBlocks(body: String, code: Boolean = true): List<Block> {
         lineBlock(lines[i], i)?.let { out += it }
         i++
     }
-    return out
+    return if (code) nested(out, raw) else out
 }

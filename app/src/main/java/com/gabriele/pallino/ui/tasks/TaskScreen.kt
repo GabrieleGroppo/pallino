@@ -565,7 +565,7 @@ private fun NotePicker(notes: List<Note>, space: Space, current: NoteId?, onPick
                         Icon(AppIcons.NoteDoc, null, tint = c.ink, modifier = Modifier.size(20.dp))
                         Column(Modifier.weight(1f)) {
                             Text(n.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            val first = parseBlocks(n.body).firstOrNull()?.text?.let(::plainText)
+                            val first = parseBlocks(n.body).firstOrNull { it.text.isNotBlank() }?.text?.let(::plainText)
                             if (first != null) Text(first, color = Ink.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (on) Icon(AppIcons.Check, null, tint = c.ink, modifier = Modifier.size(18.dp))

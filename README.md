@@ -61,7 +61,9 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini.
   Gli swipe fuori dal selettore non cambiano spazio né aprono Search.
 - **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
-- Note in Markdown, scritte direttamente: `# titolo`, `- elenco`, `1. elenco`, `- [ ] to-do`, `> citazione`,
+- Note in Markdown, scritte direttamente: `# titolo` (fino a `######`; `###` e i più piccoli hanno la stessa misura),
+  `- elenco` (o `+`), `1. elenco` (o `1)`), sotto-elementi fino a tre livelli in anteprima, `- [ ] to-do`, `> citazione`,
+  `---` (o `***`, `___`) per una linea,
   `**grassetto**` (o `__grassetto__`), `*corsivo*`, `***entrambi***`, `_sottolineato_` (altrove `_x_` è corsivo: l'export
   Markdown lo toglie), `~~barrato~~`, `==evidenziato==`, `` `codice` `` (scritto com'è), `\*` per un simbolo che resta
   tale (`\#1` non è un tag), e `#tag` ovunque nel testo (filtrabili in Notes). Gli stili vanno uno dentro l'altro.

@@ -64,7 +64,7 @@ fun similarNotes(note: Note, all: List<Note>, limit: Int = 3): List<Pair<Note, D
  * with no title or heading among them, and the ticked ones go to the bottom.
  */
 fun mergeNotes(keep: Note, other: Note): Note {
-    fun key(line: String) = plainText(line.replace(Regex("^\\s*[-*] \\[( |x|X)]\\s?"), "").replace(Regex("^\\s*([-*]|\\d+\\.)\\s+"), ""))
+    fun key(line: String) = plainText(line.replace(Regex("^\\s*[-*+] \\[( |x|X)]\\s?"), "").replace(Regex("^\\s*([-*+]|\\d+[.)])\\s+"), ""))
         .lowercase()
     // a code block's lines go whole: its "}" are not lines keep already has
     val keepCode = fencedLines(keep.body)
@@ -74,7 +74,7 @@ fun mergeNotes(keep: Note, other: Note): Note {
     val body = when {
         extra.isEmpty() -> keep.body
         keep.type == NoteType.List -> {
-            val items = parseBlocks(extra, code = false).filterNot { it.kind == BlockKind.H1 || it.kind == BlockKind.H2 }
+            val items = parseBlocks(extra, code = false).filterNot { it.kind == BlockKind.H1 || it.kind == BlockKind.H2 || it.kind == BlockKind.H3 || it.kind == BlockKind.Rule }
                 // the first of them can't hang under keep's last item
                 .mapIndexed { i, b -> ListItem(b.text.trim(), b.done, if (i == 0) 0 else b.level) }
             if (items.isEmpty()) keep.body else sinkDone(listBody(listItems(keep.body) + items, listStyle(keep.body)))
