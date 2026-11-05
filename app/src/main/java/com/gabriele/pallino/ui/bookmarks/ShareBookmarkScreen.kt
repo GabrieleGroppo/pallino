@@ -31,7 +31,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.TitleRule
+import com.gabriele.pallino.ui.Pill
+import com.gabriele.pallino.ui.capture.MenuEntry
 import com.gabriele.pallino.ui.capture.SpacePill
+import com.gabriele.pallino.ui.capture.Tile
+import com.gabriele.pallino.ui.capture.WithMenu
+import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.notes.NoteText
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import com.gabriele.pallino.ui.theme.header
@@ -59,11 +64,13 @@ fun ShareBookmarkScreen(state: ShareBookmarkUiState, onAction: (ShareBookmarkAct
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f)) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val index = state.spaces.indexOfFirst { it.id == state.spaceId }
                 if (state.spaces.isNotEmpty()) SpacePill(space?.name ?: "Choose a space", index, h) {
                     if (!state.saving) onAction(ShareBookmarkAction.SpacePicked(state.spaces[(index + 1) % state.spaces.size].id))
                 }
+                // the space's projects, as on Add: only when it has some
+                if (space != null && state.spaceProjects.isNotEmpty()) ProjectPill(state, h, onAction, Modifier.weight(1f, fill = false))
             }
             Box(
                 Modifier
@@ -123,6 +130,37 @@ fun ShareBookmarkScreen(state: ShareBookmarkUiState, onAction: (ShareBookmarkAct
             Text(
                 if (state.saving) "Saving…" else space?.let { "Save to ${it.name}" } ?: "Save bookmark",
                 color = h.onStrong, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+            )
+        }
+    }
+}
+
+/** The project the bookmark goes in: a tap opens the space's projects, and "No project" once one is picked. */
+@Composable
+private fun ProjectPill(state: ShareBookmarkUiState, h: Header, onAction: (ShareBookmarkAction) -> Unit, modifier: Modifier) {
+    val project = state.project
+    val menu = buildList {
+        add(MenuEntry.Header("Project in ${state.space?.name.orEmpty()}"))
+        state.spaceProjects.forEach { p ->
+            add(MenuEntry.Item(p.name, AppIcons.Folder, selected = p.id == project?.id) { onAction(ShareBookmarkAction.ProjectPicked(p.id)) })
+        }
+        if (project != null) {
+            add(MenuEntry.Divider)
+            add(MenuEntry.Item("No project", AppIcons.Close) { onAction(ShareBookmarkAction.ProjectPicked(null)) })
+        }
+    }
+    val tile = Tile(project?.name ?: "Project", AppIcons.Folder, project != null, menu = menu, onClick = {})
+    WithMenu(tile, modifier) { open ->
+        Pill(
+            onClick = { if (!state.saving) open() }, background = if (project != null) h.strong else h.fill,
+            height = 44.dp, startPad = 14.dp, endPad = 14.dp,
+            modifier = Modifier.semantics { contentDescription = "Project: ${project?.name ?: "none"}. Change" },
+        ) {
+            val fg = if (project != null) h.onStrong else h.fg
+            Icon(AppIcons.Folder, null, tint = fg, modifier = Modifier.size(16.dp))
+            Text(
+                project?.name ?: "Project", color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
         }
     }

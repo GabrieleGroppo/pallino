@@ -77,7 +77,8 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   conservano tutto. Le immagini sono URL remoti, con cache locale: il backup conserva il riferimento, non il file.
   Tag e progetti si leggono nelle annotazioni e nei titoli scritti dall'utente, senza alterare URL o metadati web.
 - **Condividi → Pallino** dal browser o da un'altra app apre un salvataggio rapido del bookmark, fatto come Add in
-  modalità Bookmark e nel colore dello spazio: la pill dello spazio passa al successivo, poi titolo (quello della
+  modalità Bookmark e nel colore dello spazio: la pill dello spazio passa al successivo, quella accanto sceglie uno dei
+  suoi progetti (c'è solo se lo spazio ne ha; cambiando spazio si toglie), poi titolo (quello della
   pagina finché non ne scrivi uno), link con l'anteprima, annotazioni e *Save to …*. L'anteprima si carica da sola,
   ma puoi salvare anche prima che sia pronta. Dopo il salvataggio torni all'app di partenza; la bozza in Add resta intatta.
   Se il testo condiviso contiene più link, il primo diventa il bookmark e il testo completo resta nelle annotazioni.

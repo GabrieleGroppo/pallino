@@ -21,13 +21,16 @@ class ShareBookmarkViewModelTest {
     private val spaces = FakeSpaceRepository(listOf(personal, work))
     private val notes = FakeNoteRepository()
     private val settings = FakeSettingsRepository().apply { settings.value = settings.value.copy(currentSpace = work.id) }
+    private val reading = Project(ProjectId("reading"), work.id, "Reading")
+    private val home = Project(ProjectId("home"), personal.id, "Home")
+    private val projects = FakeProjectRepository(listOf(reading, home))
     private val input = SharedBookmark("https://example.org/page", "Shared title", "#reading")
     @Before fun setMain() { Dispatchers.setMain(StandardTestDispatcher()) }
     @After fun clear() { models.clear(); Dispatchers.resetMain() }
 
     private fun model(saved: SavedStateHandle = SavedStateHandle(), repository: NoteRepository = notes,
         previews: BookmarkPreviewRepository = BookmarkPreviewRepository { null }): ShareBookmarkViewModel =
-        ShareBookmarkViewModel(input, saved, repository, spaces, settings, previews).also { models.put("share", it) }
+        ShareBookmarkViewModel(input, saved, repository, spaces, settings, previews, projects).also { models.put("share", it) }
 
     @Test fun defaultsToCurrentSpaceButSavesOnlyOnceInTheSpaceChosenByTheUser() = runTest {
         val model = model(previews = { BookmarkPreview(it, "Web title", "Description", "https://example.org/image.jpg") })
@@ -146,5 +149,29 @@ class ShareBookmarkViewModelTest {
         model.onAction(ShareBookmarkAction.LoadPreview)
         runCurrent()
         assertEquals(listOf(input.url, "https://google.com", "https://google.com"), asked)
+    }
+
+    @Test fun theProjectIsOneOfTheChosenSpacesAndGoesWithTheBookmark() = runTest {
+        val saved = SavedStateHandle()
+        val model = model(saved)
+        runCurrent()
+        assertEquals(listOf(reading), model.uiState.value.spaceProjects)
+        // another space's project isn't taken
+        model.onAction(ShareBookmarkAction.ProjectPicked(home.id))
+        assertNull(model.uiState.value.project)
+        model.onAction(ShareBookmarkAction.ProjectPicked(reading.id))
+        assertEquals(reading, model.uiState.value.project)
+        // kept when the activity is made again (the model before it is cleared)
+        val restored = model(SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }))
+        runCurrent()
+        assertEquals(reading, restored.uiState.value.project)
+        // a space changed drops it
+        restored.onAction(ShareBookmarkAction.SpacePicked(personal.id))
+        assertNull(restored.uiState.value.project)
+        restored.onAction(ShareBookmarkAction.SpacePicked(work.id))
+        restored.onAction(ShareBookmarkAction.ProjectPicked(reading.id))
+        restored.onAction(ShareBookmarkAction.Save)
+        runCurrent()
+        assertEquals(reading.id, notes.notes.value.single().projectId)
     }
 }
