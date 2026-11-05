@@ -39,10 +39,11 @@ class ShareBookmarkActivity : ComponentActivity() {
                 Appearance.theme = state.theme
                 Appearance.lowColour = state.lowColour
             }
+            // the page is in the space's colour, as Add's header: dark icons only on the light grey of low colour
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !Appearance.dark
-                    isAppearanceLightNavigationBars = !Appearance.dark
+                    isAppearanceLightStatusBars = !Appearance.dark && Appearance.lowColour
+                    isAppearanceLightNavigationBars = !Appearance.dark && Appearance.lowColour
                 }
             }
             LaunchedEffect(state.savedIn) {

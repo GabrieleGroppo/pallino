@@ -1230,7 +1230,7 @@ private val TopRowHeight = 44.dp
  * tap goes on to the next. The name slides the way the side dots moved ([index] is its place among them).
  */
 @Composable
-private fun SpacePill(name: String, index: Int, h: Header, onNext: () -> Unit) {
+internal fun SpacePill(name: String, index: Int, h: Header, onNext: () -> Unit) {
     Pill(onClick = onNext, background = h.fill, height = TopRowHeight, startPad = 14.dp, endPad = 12.dp,
         modifier = Modifier.semantics { contentDescription = "Switch space. Current: $name" }) {
         Box(Modifier.size(8.dp).background(h.accent, CircleShape))

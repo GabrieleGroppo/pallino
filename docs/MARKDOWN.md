@@ -114,6 +114,8 @@ passati e lint senza errori anche rilanciati a parte. Da sistemare all'integrazi
    Più avanti una miniatura salvata nell'app, con la fase Foto.
 5. La schermata di condivisione usa i componenti Material (`OutlinedTextField`, `FilterChip`) e frasi d'aiuto fisse,
    diversa dal resto dell'app.
+   *Sistemato su `bookmarks`*: è fatta come Add in modalità Bookmark, nel colore dello spazio, con la sua pill
+   (`SpacePill`), il titolo nel carattere delle note e lo stesso `BookmarkComposer`; nessuna frase d'aiuto fissa.
 
 Il branch `markdown` sposta il parser in `logic/notes/` (`MarkdownBlocks.kt`, `MarkdownInline.kt`) e l'anteprima in
 `ui/notes/NotePreview.kt`: le modifiche dei bookmark a `parseBlocks` e a `NotePreview` (in `ui/NoteViews.kt` sul loro

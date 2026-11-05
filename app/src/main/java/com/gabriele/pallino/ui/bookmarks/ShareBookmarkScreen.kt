@@ -1,85 +1,129 @@
 package com.gabriele.pallino.ui.bookmarks
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.ui.AppIcons
-import com.gabriele.pallino.ui.theme.Ink
-import com.gabriele.pallino.ui.theme.main
+import com.gabriele.pallino.ui.TitleRule
+import com.gabriele.pallino.ui.capture.SpacePill
+import com.gabriele.pallino.ui.notes.NoteText
+import com.gabriele.pallino.ui.theme.NeutralHeader
+import com.gabriele.pallino.ui.theme.header
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * A bookmark shared from another app, written as on Add: in the colour of the space it goes in, whose pill goes on to
+ * the next; the title (the page's while none is written), the link with its preview, the notes, and Save.
+ */
 @Composable
 fun ShareBookmarkScreen(state: ShareBookmarkUiState, onAction: (ShareBookmarkAction) -> Unit, onCancel: () -> Unit) {
     BackHandler { if (!state.saving) onCancel() }
-    Surface(color = Ink.Surface) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(AppIcons.Bookmark, null, tint = Ink.Text)
-                Text("Save bookmark", color = Ink.Text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = onCancel, enabled = !state.saving) { Icon(AppIcons.Close, "Cancel", tint = Ink.Text) }
+    val space = state.space
+    val h = space?.header ?: NeutralHeader
+    // the fields keep their cursor here; what they say goes to the model
+    var url by remember { mutableStateOf(TextFieldValue(state.url)) }
+    var title by remember { mutableStateOf(TextFieldValue(state.title)) }
+    var notes by remember { mutableStateOf(TextFieldValue(state.notes)) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(h.bg)
+            .systemBarsPadding()
+            .imePadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) {
+                val index = state.spaces.indexOfFirst { it.id == state.spaceId }
+                if (state.spaces.isNotEmpty()) SpacePill(space?.name ?: "Choose a space", index, h) {
+                    if (!state.saving) onAction(ShareBookmarkAction.SpacePicked(state.spaces[(index + 1) % state.spaces.size].id))
+                }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Space", color = Ink.Muted, fontSize = 14.sp)
-                if (state.isLoading) CircularProgressIndicator(Modifier.size(24.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    state.spaces.forEach { space ->
-                        val selected = state.spaceId == space.id
-                        FilterChip(selected = selected, enabled = !state.saving,
-                            onClick = { onAction(ShareBookmarkAction.SpacePicked(space.id)) },
-                            label = { Text(space.name) },
-                            leadingIcon = if (selected) ({ Icon(AppIcons.Check, null, Modifier.size(16.dp)) }) else null,
-                            modifier = Modifier.semantics { contentDescription = "Space: ${space.name}" },
-                        )
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(h.fill)
+                    .clickable(enabled = !state.saving, role = Role.Button, onClick = onCancel)
+                    .semantics { contentDescription = "Cancel" },
+                contentAlignment = Alignment.Center,
+            ) { Icon(AppIcons.Close, null, tint = h.fg, modifier = Modifier.size(20.dp)) }
+        }
+        val titleStyle = NoteText.title.copy(color = h.fg)
+        BasicTextField(
+            value = title,
+            onValueChange = { title = it; onAction(ShareBookmarkAction.TitleChanged(it.text)) },
+            singleLine = true, enabled = !state.saving,
+            textStyle = titleStyle, cursorBrush = SolidColor(h.fg),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).semantics { contentDescription = "Bookmark title" },
+            decorationBox = { inner ->
+                Box {
+                    if (title.text.isEmpty()) {
+                        val page = state.preview?.title
+                        Text(page ?: "Title", style = titleStyle.copy(color = h.fg.copy(alpha = if (page != null) 0.5f else 0.8f)),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    inner()
                 }
-                if (!state.isLoading && state.space == null) Text("Choose an available space", color = Ink.Danger)
-                OutlinedTextField(value = state.url, onValueChange = {
-                        val pasted = it.length - state.url.length > 1
-                        onAction(ShareBookmarkAction.UrlChanged(it))
-                        if (pasted) onAction(ShareBookmarkAction.UrlLeft)
-                    },
-                    keyboardActions = KeyboardActions(onDone = { onAction(ShareBookmarkAction.UrlLeft); defaultKeyboardAction(ImeAction.Done) }),
-                    label = { Text("Link") }, placeholder = { Text("https://…") }, singleLine = true, enabled = !state.saving,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done), modifier = Modifier.fillMaxWidth())
-                if (state.url.isBlank()) Text("No web link found. Paste a link to save a bookmark.", color = Ink.Muted, fontSize = 13.sp)
-                OutlinedTextField(value = state.title, onValueChange = { onAction(ShareBookmarkAction.TitleChanged(it)) },
-                    label = { Text("Title (optional)") }, placeholder = { Text(state.preview?.title ?: "Page title") },
-                    singleLine = true, enabled = !state.saving, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = state.notes, onValueChange = { onAction(ShareBookmarkAction.NotesChanged(it)) },
-                    label = { Text("Notes (optional)") }, enabled = !state.saving, modifier = Modifier.fillMaxWidth(), maxLines = 4)
-                if (state.loadingPreview) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Text("Loading preview…", color = Ink.Muted, fontSize = 13.sp)
-                    }
-                }
-                if (state.previewProblem) {
-                    Text("Preview unavailable. You can still save the link.", color = Ink.Muted, fontSize = 13.sp)
-                    TextButton(onClick = { onAction(ShareBookmarkAction.LoadPreview) }, enabled = !state.saving) { Text("Retry preview") }
-                }
-                state.preview?.let { BookmarkWebPreview(it, Ink.Text) }
-            }
-            state.error?.let { Text(it, color = Ink.Danger, fontSize = 14.sp) }
-            Button(onClick = { onAction(ShareBookmarkAction.Save) }, enabled = state.canSave,
-                colors = ButtonDefaults.buttonColors(containerColor = state.space?.main ?: Ink.Accent, contentColor = Color.White),
-                modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                Text(if (state.saving) "Saving…" else state.space?.let { "Save to ${it.name}" } ?: "Save bookmark", fontSize = 16.sp)
-            }
+            },
+        )
+        TitleRule(h.fg.copy(alpha = 0.28f))
+        BookmarkComposer(
+            url, { new ->
+                url = new
+                onAction(ShareBookmarkAction.UrlChanged(new.text))
+            },
+            notes, { notes = it; onAction(ShareBookmarkAction.NotesChanged(it.text)) },
+            state.preview, state.loadingPreview, state.previewProblem, h,
+            onPreview = { onAction(ShareBookmarkAction.LoadPreview) },
+            onUrlLeft = { onAction(ShareBookmarkAction.UrlLeft) },
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        )
+        state.error?.let { Text(it, color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+        Row(
+            Modifier
+                .align(Alignment.End)
+                .height(52.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(h.strong)
+                .clickable(enabled = state.canSave, role = Role.Button) { onAction(ShareBookmarkAction.Save) }
+                .alpha(if (state.canSave || state.saving) 1f else 0.5f)
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(AppIcons.Bookmark, null, tint = h.onStrong, modifier = Modifier.size(18.dp))
+            Text(
+                if (state.saving) "Saving…" else space?.let { "Save to ${it.name}" } ?: "Save bookmark",
+                color = h.onStrong, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+            )
         }
     }
 }

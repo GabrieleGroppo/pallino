@@ -32,7 +32,8 @@ class ShareBookmarkScreenTest {
                 }
             }, { cancelled = true })
         }
-        rule.onNodeWithContentDescription("Space: Work").performClick()
+        // the space's pill goes on to the next
+        rule.onNodeWithContentDescription("Switch space. Current: Personal").performClick()
         rule.onNodeWithText("Save to Work").assertIsEnabled().performClick()
         assertTrue(saved)
         rule.onNodeWithText("Saving…").assertIsNotEnabled()
