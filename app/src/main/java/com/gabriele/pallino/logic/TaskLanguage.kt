@@ -350,6 +350,10 @@ fun inReminderAtCursor(text: String, cursor: Int): Boolean =
 fun projectTokenAtCursor(text: String, cursor: Int): String? =
     Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}_-]*)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
+/** An @ word being typed right before the cursor: what follows @ so far (who the task is for), or null. */
+fun personTokenAtCursor(text: String, cursor: Int): String? =
+    Regex("(?<![\\p{L}\\p{N}_@])@([\\p{L}\\p{N}_]*)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
+
 fun String.cap(): String = replaceFirstChar { it.uppercase() }
 
 /** "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov". */

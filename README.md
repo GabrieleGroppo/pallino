@@ -44,6 +44,9 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   che verrà: con un giorno e un'ora, una task è un blocco della giornata.
 - Scrivendo `&` la barra sopra la tastiera suggerisce i progetti dello spazio (o "New …"); un `&nome`
   che non esiste ancora crea il progetto al salvataggio. Vale anche nelle note.
+- Scrivendo `@` in una task la barra sopra la tastiera propone chi la deve fare: tu (*You*, per `@me`, `@io` o il tuo
+  nome) e le persone dello spazio il cui nome, o una sua parola, comincia con quello che è scritto; toccandone una si
+  scrive il suo `@nome`. Nelle note `@` resta per le date e i template.
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
 - **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, titolo e testo della
   nota, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.

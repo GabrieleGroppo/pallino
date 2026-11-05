@@ -123,6 +123,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gabriele.pallino.logic.personSuggestions
+import com.gabriele.pallino.logic.personTokenAtCursor
 import com.gabriele.pallino.logic.projectTokenAtCursor
 import com.gabriele.pallino.logic.projectSlug
 import com.gabriele.pallino.logic.projectNameFrom
@@ -142,6 +144,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.logic.whenLabel
 import com.gabriele.pallino.logic.deadlineLabel
+import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.NoteType
@@ -485,6 +488,17 @@ fun CaptureScreen(
     }
     val typingProject = activeField?.let { projectTokenAtCursor(it.text, it.selection.end) }
     val projectSuggestions = typingProject?.let { part -> projectsHere.filter { projectKey(it.name).startsWith(projectKey(part)) } }.orEmpty()
+    // "@…" being typed in a task: you and the space's people it could be
+    val typingPerson = if (isNote || typingProject != null) null else activeField?.let { personTokenAtCursor(it.text, it.selection.end) }
+    val personOptions = typingPerson?.let { personSuggestions(it, cur.people.map { p -> p.name }, prefs.firstName) }.orEmpty()
+    fun completePerson(mention: String) {
+        val f = activeField ?: return
+        val part = typingPerson ?: return
+        val cut = f.selection.end
+        val before = f.text.substring(0, cut).dropLast(part.length) + mention + " "
+        val after = f.text.substring(cut).trimStart()
+        state.text = TextFieldValue(before + after, TextRange(before.length))
+    }
     // "at …" being typed in a task: the known locations it could be
     val typingPlace = if (isNote || typingProject != null) null else activeField?.let { f ->
         if (inReminderAtCursor(f.text, f.selection.end)) null else placeAtCursor(f.text, f.selection.end)
@@ -1016,6 +1030,28 @@ fun CaptureScreen(
                 }
                 if (!full && projectSuggestions.isEmpty() && typingProject.isEmpty()) {
                     Text("Type a name: a new project is made when you save", color = Ink.Faint, fontSize = 13.sp)
+                }
+            }
+        } else if (personOptions.isNotEmpty()) {
+            // writing "@…": who the task is for
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("Person", color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+                personOptions.forEach { (name, mention) ->
+                    val label = if (name == ME) "You" else name
+                    Pill(onClick = { completePerson(mention) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
+                        modifier = Modifier.semantics { contentDescription = "Person $label" }) {
+                        Icon(if (name == ME) AppIcons.User else AppIcons.Person, null, tint = cur.ink, modifier = Modifier.size(18.dp))
+                        Text(label, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
                 }
             }
         } else if (placeSuggestions.isNotEmpty()) {
