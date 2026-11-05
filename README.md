@@ -118,7 +118,7 @@ del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventa
 
 **Note ↔ task** (collegamento a senso unico): ogni nota ha un UUID e una task può appartenere a una
 nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
-Dalla nota: **Extract tasks** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
+Dalla nota, nel menu ✦ **AI**: **Extract tasks** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
 In **Profile → Task extraction** si sceglie **Rules** (predefinita: to-do aperte, righe con data/priorità,
 elementi aperti delle liste) oppure **AI**. In **Profile → AI** ogni passo dell'elaborazione AI (per ora solo
 l'estrazione di task) gira sul telefono oppure, con l'interruttore **… in the cloud**, su Google AI Studio con
@@ -181,10 +181,12 @@ Qualità, memoria e tempi dei due modelli sul Pixel 10a restano da misurare su h
 Il pulsante **N tasks** apre Tasks filtrata sulla nota. Le to-do della nota restano testo: non si
 sincronizzano con le task.
 
-**Note simili e unione**: nella pagina della nota, *Similar notes* elenca le note dello stesso spazio
-che si somigliano (coseno tra vettori di parole + tag in comune: un sostituto offline degli
-embedding). *Open* la apre, *Merge* chiede quale tenere, mostra l'anteprima e unisce: le righe già
-presenti non si ripetono, i tag si sommano (fino a tre), le task della nota assorbita passano a quella tenuta.
+**Note simili e unione**: nella pagina della nota, il menu ✦ **AI** (con *Extract tasks*) elenca come *Merge with “…”*
+le note dello stesso spazio che si somigliano, con quanto (coseno tra vettori di parole + tag in comune: un sostituto
+offline degli embedding); senza note simili dice *Merge: no similar notes*. Sceglierne una chiede quale tenere (con
+*Open* per leggere l'altra), mostra l'anteprima e unisce: le righe già presenti non si ripetono, i tag si sommano (fino
+a tre), le task della nota assorbita passano a quella tenuta. Una **lista** resta una lista con il suo solo titolo: le
+righe dell'altra diventano suoi elementi, nel suo stile, senza titoli in mezzo, e le spuntate vanno in fondo.
 
 **Modifica delle task**: dalla pagina della task, *Edit* apre il modulo con titolo, descrizione,
 spazio, data, ora, scadenza e la sua ora (*Deadline time*: *Any time*, 12:00 PM, 6:00 PM, 11:59 PM o un'ora scelta),
@@ -287,11 +289,11 @@ una volta sola, come titolo; nell'editor resta nel testo, dov'è scritto.
 Una linea sotto il titolo lo separa dal Markdown (nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto *Pin*, *Archive* e il menu ⋯ con gli export e
 *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
-pagina: a sinistra il progetto (un chip con il suo menu, se lo spazio ha progetti), *Extract tasks* e *N tasks* (e per
-una lista *Clear done*), chip che scorrono di lato quando non ci stanno; a destra, fermo, Edit ↔ Preview, solo icona
-(matita, occhio). In Edit, con la tastiera aperta, quello che si tocca scrivendo sale in una riga sua, sopra quella in
-fondo: *Extract tasks* e *N tasks* per una nota, lo stile e i rientri per una lista (le cui azioni restano in fondo,
-dopo il progetto). I tag restano nel testo.
+pagina: a sinistra il progetto (un chip con il suo menu, se lo spazio ha progetti), il menu ✦ *AI* (*Extract tasks* e
+*Merge*) e *N tasks* (e per una lista *Clear done*), chip che scorrono di lato quando non ci stanno; a destra, fermo,
+Edit ↔ Preview, solo icona (matita, occhio). In Edit, con la tastiera aperta, quello che si tocca scrivendo sale in una
+riga sua, sopra quella in fondo: *AI* e *N tasks* per una nota, lo stile e i rientri per una lista (le cui azioni
+restano in fondo, dopo il progetto). I tag restano nel testo.
 
 **Filtri delle note**: il pulsante **Filters** in Notes e nell'archivio apre un foglio come quello delle task.
 Si combinano **Type** (Any, Text notes, Lists), **Pinned** (Any, Pinned, Not pinned), **Project** (Any,
@@ -333,7 +335,7 @@ della scatola sulla scheda; la ✕ (o Indietro) torna a Notes, e una nota aperta
 una nota archiviata dice "Archived" accanto allo spazio e si modifica come le altre; *Unarchive* la riporta in Notes. Una
 nota archiviata resta com'era: task collegate, progetto, tag; se era fissata lo è di nuovo quando torna (in archivio il
 pin non conta). La ricerca la trova ancora, dopo le altre; *Attach to a note* non la propone (se la task è già sua sì);
-tra le *Similar notes* compare con "archived". Archiviata resta nel database (v12), nei backup e nel cestino, se la si
+tra le note da unire (*Merge*, nel menu *AI*) compare con "archived". Archiviata resta nel database (v12), nei backup e nel cestino, se la si
 elimina; un backup di prima non ha note archiviate.
 
 **Cestino**: quello che si elimina (una task, con o senza le sottotask, una nota, un progetto, uno spazio, una task

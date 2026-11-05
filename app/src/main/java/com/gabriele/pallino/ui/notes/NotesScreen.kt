@@ -99,6 +99,7 @@ import com.gabriele.pallino.logic.withTagsWritten
 import com.gabriele.pallino.logic.autoTitle
 import com.gabriele.pallino.logic.notes.hasAutoTitle
 import com.gabriele.pallino.logic.notes.titleHeadingLine
+import com.gabriele.pallino.logic.notes.titleFollowingText
 import com.gabriele.pallino.logic.clearDone
 import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.NoteStats
@@ -367,6 +368,7 @@ fun NoteDetailScreen(
     var editing by remember(noteId) { mutableStateOf(false) }
     var moreMenu by remember(noteId) { mutableStateOf(false) }
     var projectMenu by remember(noteId) { mutableStateOf(false) }
+    var aiMenu by remember(noteId) { mutableStateOf(false) }
     val linkedCount = state.linkedTasks
     // the note to merge with, while the merge sheet is open
     var merging by remember(noteId) { mutableStateOf<Note?>(null) }
@@ -574,41 +576,6 @@ fun NoteDetailScreen(
                 NotePreview(shown.body, h, Modifier.weight(1f), titleLine = remember(shown) { titleHeadingLine(shown) }) { line -> onAction(NoteAction.TodoToggled(line)) }
             }
 
-            // notes in the same space that look like this one, to open or merge
-            if (!editing) {
-                val similar = state.similar
-                if (similar.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Similar notes", color = h.fg.copy(alpha = 0.85f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        similar.forEach { (other, score) ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(h.fill)
-                                    .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(other.title, color = h.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                                    Text(
-                                        "${(score * 100).toInt()}% similar" + if (other.archived) " · archived" else "",
-                                        color = h.fg.copy(alpha = 0.8f), fontSize = 12.sp,
-                                    )
-                                }
-                                Pill(onClick = { onOpenNote(other.id) }, background = Color.Transparent, height = 40.dp, startPad = 10.dp, endPad = 10.dp) {
-                                    Text("Open", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                                }
-                                Pill(onClick = { merging = other }, background = h.strong, height = 40.dp, startPad = 14.dp, endPad = 14.dp) {
-                                    Text("Merge", color = h.onStrong, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             // what to do with the note: take a list's ticked items away (with Undo), make tasks from it, open its tasks
             val noteActions: @Composable () -> Unit = {
                 if (!editing && isList) {
@@ -617,20 +584,62 @@ fun NoteDetailScreen(
                         RowChip(AppIcons.Check, "Clear done", h) { onAction(NoteAction.ClearDone) }
                     }
                 }
+                // the smart things to do with a note, in one menu: tasks from its text, a merge with a note like it.
                 // Template to-dos become tasks only after creating a real note from the template.
                 if (!note.isTemplate) {
-                    Pill(
-                        onClick = {
-                            if (editing) finishEditing()
-                            onAction(NoteAction.ExtractTasks)
-                        },
-                        background = h.fill,
-                        height = 36.dp,
-                        startPad = 12.dp,
-                        endPad = 14.dp,
-                    ) {
-                        Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(16.dp))
-                        Text("Extract tasks", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Box {
+                        Pill(
+                            onClick = { aiMenu = true },
+                            background = h.fill,
+                            height = 36.dp,
+                            startPad = 12.dp,
+                            endPad = 10.dp,
+                            modifier = Modifier.semantics { contentDescription = "AI: extract tasks, merge" },
+                        ) {
+                            Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                            Text("AI", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            Icon(AppIcons.ChevronDown, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                        }
+                        DropdownMenu(expanded = aiMenu, onDismissRequest = { aiMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
+                            DropdownMenuItem(
+                                text = { Text("Extract tasks", color = Ink.Text) },
+                                leadingIcon = { Icon(AppIcons.ListCheck, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                onClick = {
+                                    aiMenu = false
+                                    if (editing) finishEditing()
+                                    onAction(NoteAction.ExtractTasks)
+                                },
+                            )
+                            // the notes of the space that look like this one: one to fold in, after a look at the result
+                            val similar = state.similar
+                            if (similar.isEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Merge: no similar notes", color = Ink.Muted) },
+                                    leadingIcon = { Icon(AppIcons.Merge, null, tint = Ink.Faint, modifier = Modifier.size(20.dp)) },
+                                    onClick = {},
+                                    enabled = false,
+                                )
+                            }
+                            similar.forEach { (other, score) ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text("Merge with “${other.title}”", color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                "${(score * 100).toInt()}% similar" + if (other.archived) " · archived" else "",
+                                                color = Ink.Muted, fontSize = 12.sp,
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = { Icon(AppIcons.Merge, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                    onClick = {
+                                        aiMenu = false
+                                        if (editing) finishEditing()
+                                        merging = other
+                                    },
+                                )
+                            }
+                        }
                     }
                     if (linkedCount > 0) {
                         Pill(onClick = { onOpenTasksForNote(noteId) }, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
@@ -758,6 +767,10 @@ fun NoteDetailScreen(
                 other = other,
                 space = c,
                 onDismiss = { merging = null },
+                onOpen = {
+                    merging = null
+                    onOpenNote(other.id)
+                },
                 onMerge = { keepCurrent ->
                     merging = null
                     onMerge(other, keepCurrent)
@@ -772,10 +785,11 @@ fun NoteDetailScreen(
 
 /** Choose which of two similar notes stays, see the result, merge. */
 @Composable
-private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -> Unit, onMerge: (keepCurrent: Boolean) -> Unit) {
+private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -> Unit, onOpen: () -> Unit, onMerge: (keepCurrent: Boolean) -> Unit) {
     var keepCurrent by remember(other.id) { mutableStateOf(true) }
     val keep = if (keepCurrent) current else other
-    val merged = mergeNotes(keep, if (keepCurrent) other else current)
+    // as it will be saved: a title taken from the text follows the merged text
+    val merged = titleFollowingText(keep, mergeNotes(keep, if (keepCurrent) other else current))
     val c = space
     BackHandler(onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
@@ -818,6 +832,8 @@ private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -
                         Text("Keep “${n.title}”", color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         Text(if (isCurrent) "This note" else "The similar note", color = Ink.Muted, fontSize = 13.sp)
                     }
+                    // the similar note, to read it whole before choosing
+                    if (!isCurrent) TextButton(onClick = onOpen) { Text("Open", color = Ink.Text) }
                 }
             }
             Text("Result", color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)

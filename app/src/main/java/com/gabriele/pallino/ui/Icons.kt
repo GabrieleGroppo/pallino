@@ -105,6 +105,8 @@ object AppIcons {
     val Folder = stroke("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
     val Import = stroke("M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M8 11l4 4 4-4M12 15V3")
     val Export = stroke("M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M16 7l-4-4-4 4M12 3v12")
+    /** Two notes joining into one: Merge. */
+    val Merge = stroke("M6 3v3a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3M12 12v9M8.5 17.5L12 21l3.5-3.5")
     val Link = stroke("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1")
     val History = stroke("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2")
 }
