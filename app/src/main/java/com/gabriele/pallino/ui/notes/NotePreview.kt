@@ -8,6 +8,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -147,7 +151,7 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLin
                     BlockKind.Code -> CodeBlock(b.text, h)
                     BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
                     BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
-                    BlockKind.Quote -> if (b.callout != null) CalloutBlock(b, b.callout, md) else TextBlock(b, h, md, onToggle)
+                    BlockKind.Quote -> if (b.callout != null) CalloutBlock(b, b.callout, md) else QuoteBlock(b, h, md)
                     else -> TextBlock(b, h, md, onToggle)
                 }
             }
@@ -204,14 +208,28 @@ private fun TextBlock(b: Block, h: Header, md: (String) -> AnnotatedString, onTo
             else -> NoteText.h4
         }
         Text(
-            md(if (b.kind == BlockKind.Quote) "“${quoteLines(b.text)}”" else b.text),
+            md(b.text),
             modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
             style = style,
             // a small heading in a lighter colour, a ticked item or a quote a little lighter too
-            color = h.fg.copy(alpha = if (b.done || heading > 3) 0.8f else if (b.kind == BlockKind.Quote) 0.92f else 1f),
-            fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
+            color = h.fg.copy(alpha = if (b.done || heading > 3) 0.8f else 1f),
             textDecoration = if (b.done) TextDecoration.LineThrough else null,
         )
+    }
+}
+
+/**
+ * A quote: a bar on its left and its text a little lighter than the page's; a quote in a quote (">>") is a step in,
+ * with a bar of its own.
+ */
+@Composable
+private fun QuoteBlock(b: Block, h: Header, md: (String) -> AnnotatedString) {
+    Row(
+        Modifier.padding(start = 16.dp * b.level).fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(h.fg.copy(alpha = 0.45f)))
+        Text(md(quoteLines(b.text)), color = h.fg.copy(alpha = 0.85f), modifier = Modifier.padding(vertical = 2.dp))
     }
 }
 
@@ -221,13 +239,15 @@ internal fun quoteLines(text: String): String = text.lines().joinToString("\n") 
 private val quoteItemRe = Regex("^(\\s*)[-*+] (?!\\[)")
 
 /**
- * A table: the header in bold over a line, each column as wide as its widest cell (a long one wraps at a third of the
- * screen, about), lined up as the line of dashes says; a table wider than the page scrolls sideways.
+ * A table: the header in bold on a band of its own, a thin line between the rows, each column as wide as its widest
+ * cell (a long one wraps at a third of the screen, about), lined up as the line of dashes says. A narrow table takes
+ * the width of the page, its columns sharing what is left; a wide one scrolls sideways.
  */
 @Composable
 private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> AnnotatedString) {
     val rows = listOf(table.header) + table.rows
     val columns = table.header.size
+    val lines = rows.size - 1
     val scroll = rememberScrollState()
     Box(
         Modifier
@@ -236,11 +256,13 @@ private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotate
             .background(h.fill)
             // the side with more of the table fades out
             .fadeScrollEdges(scroll)
-            .horizontalScroll(scroll)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .horizontalScroll(scroll),
     ) {
         Layout(
             content = {
+                // the header's band, then the lines between the rows (the one under the header a little stronger)
+                Box(Modifier.background(h.fg.copy(alpha = 0.10f)))
+                repeat(lines) { Box(Modifier.background(h.fg.copy(alpha = if (it == 0) 0.22f else 0.12f))) }
                 rows.forEachIndexed { r, cells ->
                     cells.forEachIndexed { c, cell ->
                         Text(
@@ -252,22 +274,26 @@ private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotate
                                 ColumnAlign.Center -> TextAlign.Center
                                 ColumnAlign.End -> TextAlign.End
                             },
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
                 }
-                // the line under the header
-                Box(Modifier.background(h.fg.copy(alpha = 0.25f)))
             },
         ) { measurables, constraints ->
             val cellMax = 240.dp.roundToPx()
-            val cells = measurables.dropLast(1).map { it.measure(Constraints(maxWidth = cellMax)) }
-            val widths = IntArray(columns) { c -> rows.indices.maxOf { r -> cells[r * columns + c].width } }
+            val cells = measurables.drop(1 + lines).map { it.measure(Constraints(maxWidth = cellMax)) }
+            val natural = IntArray(columns) { c -> rows.indices.maxOf { r -> cells[r * columns + c].width } }
+            // narrower than the page: the room left goes to the columns, evenly
+            val extra = (constraints.minWidth - natural.sum()).coerceAtLeast(0)
+            val widths = IntArray(columns) { c -> natural[c] + extra / columns + if (c == columns - 1) extra % columns else 0 }
             val heights = IntArray(rows.size) { r -> (0 until columns).maxOf { c -> cells[r * columns + c].height } }
             val line = 1.dp.roundToPx()
-            val width = widths.sum().coerceAtLeast(constraints.minWidth)
-            val rule = measurables.last().measure(Constraints.fixed(width, line))
-            layout(width, heights.sum() + line) {
+            val width = widths.sum()
+            val band = measurables[0].measure(Constraints.fixed(width, heights[0]))
+            val rules = (1..lines).map { measurables[it].measure(Constraints.fixed(width, line)) }
+            layout(width, heights.sum() + line * lines) {
+                // drawn in the order placed: the band under the header's cells
+                band.place(0, 0)
                 var y = 0
                 rows.indices.forEach { r ->
                     var x = 0
@@ -283,8 +309,8 @@ private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotate
                         x += widths[c]
                     }
                     y += heights[r]
-                    if (r == 0) {
-                        rule.place(0, y)
+                    if (r < lines) {
+                        rules[r].place(0, y)
                         y += line
                     }
                 }

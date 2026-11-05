@@ -63,7 +63,8 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
 - **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
 - Note in Markdown, scritte direttamente: `# titolo` (fino a `######`; `###` e i più piccoli hanno la stessa misura),
   `- elenco` (o `+`), `1. elenco` (o `1)`), sotto-elementi fino a tre livelli in anteprima, `- [ ] to-do`, `> citazione`
-  (le righe di seguito sono una citazione sola, anche quelle di testo subito sotto senza `>`; `>>` va più dentro; Invio
+  (con una barra a sinistra; le righe di seguito sono una citazione sola, anche quelle di testo subito sotto senza `>`;
+  `>>` va più dentro, con una barra sua; Invio
   continua con `> `, Invio su un `> ` vuoto la chiude), callout come su GitHub e Obsidian: `> [!NOTE]` (o `[!TIP]`,
   `[!WARNING]`, `[!info]`, qualsiasi tipo) sulla prima riga fa un riquadro con quel titolo, o con quello scritto dopo
   (`> [!TIP] Porta l'acqua`); `[!TIP]-` è chiuso e `[!TIP]+` aperto, un tocco sul titolo lo apre e chiude,
@@ -75,7 +76,8 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   che scorre di lato e si copia tenendo premuto; nella scheda le prime tre righe. Quello che c'è dentro non conta come
   tag, to-do, titolo o task, e Invio non continua le liste. Un blocco non ancora chiuso resta testo.
   Tabelle come su GitHub: `| A | B |`, sotto `|---|--:|` (`:-:` al centro, `--:` a destra), poi le righe; in anteprima
-  con l'intestazione in grassetto, celle con stili e link, e scorrono di lato se sono larghe. Nella scheda le prime righe.
+  l'intestazione in grassetto su una fascia sua, una linea tra le righe, celle con stili e link; una tabella stretta
+  prende la larghezza della pagina, una larga scorre di lato. Nella scheda le prime righe.
   Note a piè di pagina: `[^1]` nel testo diventa un numero in apice, `[^1]: testo` va in fondo, numerato nell'ordine in
   cui le note sono usate. Link per riferimento: `[parole][id]`, `[id][]` o `[id]`, con `[id]: https://…` su una riga (che in
   anteprima non si vede).

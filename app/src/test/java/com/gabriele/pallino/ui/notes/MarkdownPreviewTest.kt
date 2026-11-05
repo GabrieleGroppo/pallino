@@ -91,6 +91,13 @@ class MarkdownPreviewTest {
     }
 
     @Test
+    fun aQuoteHasABarInsteadOfQuotationMarks() {
+        rule.setContent { NotePreview("> Stay hungry\n> stay foolish", NeutralHeader) {} }
+        rule.onNodeWithText("Stay hungry\nstay foolish").assertExists()
+        rule.onAllNodesWithText("“", substring = true).assertCountEquals(0)
+    }
+
+    @Test
     fun aCalloutTakesItsKindsColourAndAnUnknownKindIsANote() {
         assertEquals(CalloutTone.Amber, calloutLook("WARNING").first)
         assertEquals(CalloutTone.Red, calloutLook("CAUTION").first)

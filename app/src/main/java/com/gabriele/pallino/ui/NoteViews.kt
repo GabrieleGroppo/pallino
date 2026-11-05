@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -28,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +48,7 @@ import com.gabriele.pallino.logic.noteTags
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.logic.notes.noteReferences
 import com.gabriele.pallino.logic.notes.titleHeadingLine
+import com.gabriele.pallino.ui.notes.calloutLook
 import com.gabriele.pallino.ui.notes.calloutTitle
 import com.gabriele.pallino.ui.notes.markdownText
 import com.gabriele.pallino.ui.notes.quoteLines
@@ -110,7 +113,10 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
                                 overflow = TextOverflow.Clip, softWrap = false,
                                 modifier = Modifier.fillMaxWidth().background(TagBg, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
                             )
-                        } else Row(Modifier.padding(start = 14.dp * b.level), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        } else Row(
+                            Modifier.padding(start = 14.dp * b.level).then(if (b.kind == BlockKind.Quote) Modifier.height(IntrinsicSize.Min) else Modifier),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             when (b.kind) {
                                 BlockKind.Todo -> Box(
                                     Modifier
@@ -121,6 +127,13 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
                                 )
                                 BlockKind.Bullet -> Text("•", color = c.onCard, fontSize = 13.sp)
                                 BlockKind.Numbered -> Text(b.marker, color = c.onCard, fontSize = 13.sp)
+                                // a quote's bar; a callout's in its kind's colour
+                                BlockKind.Quote -> Box(
+                                    Modifier
+                                        .width(2.dp)
+                                        .fillMaxHeight()
+                                        .background(b.callout?.let { calloutLook(it.kind).first.accent } ?: c.onCard.copy(alpha = 0.45f)),
+                                )
                                 else -> {}
                             }
                             Text(
@@ -134,7 +147,6 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
                                 ),
                                 color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp,
                                 fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2 || b.kind == BlockKind.H3) FontWeight.Bold else null,
-                                fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
                                 textDecoration = if (b.done) TextDecoration.LineThrough else null,
                                 maxLines = 3, overflow = TextOverflow.Ellipsis,
                             )
