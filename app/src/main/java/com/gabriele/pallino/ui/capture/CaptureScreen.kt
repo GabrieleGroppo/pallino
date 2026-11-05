@@ -137,13 +137,11 @@ import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.NoteType
-import com.gabriele.pallino.data.capTags
 import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.prioLabel
 import com.gabriele.pallino.logic.buildNote
 import com.gabriele.pallino.logic.continueLists
-import com.gabriele.pallino.logic.noteTags
 import com.gabriele.pallino.logic.autoTitle
 import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.listItems
@@ -540,20 +538,20 @@ fun CaptureScreen(
         }
     }
 
-    // ---------- tiles: only Preview and Project; everything else is typed (tomorrow 5pm, !!!, #tag, &project) ----------
+    // ---------- tiles: only Project (and a list's Style); everything else is typed (tomorrow 5pm, !!!, #tag, &project).
+    // Preview floats over the writing, next to the send button, as on a note's page ----------
     val noop = {}
     // Project only when the space has projects, or one is being written
     val projectTile = if (projectsHere.isEmpty() && projectLabel == null) null else
         Tile("Project", AppIcons.Folder, projectLabel != null, sub = projectLabel ?: "None", menu = projectMenu, onClick = noop)
-    val previewTile = Tile("Preview", AppIcons.Eye, state.preview, sub = if (state.preview) "On" else "Off") { togglePreview() }
-    // a list: ticks or dots, in place of Preview (the editor already shows the list as it is)
+    // a list: ticks or dots (the editor already shows the list as it is, so it has no Preview)
     val checks = list.style == ListStyle.Checks
     val styleTile = Tile("Style", if (checks) AppIcons.Todo else AppIcons.Bullets, false, sub = if (checks) "Checks" else "Bullets") {
         list.style = if (checks) ListStyle.Bullets else ListStyle.Checks
     }
-    val tiles: List<Tile> = listOfNotNull(if (isList) styleTile else previewTile, projectTile)
+    val tiles: List<Tile> = listOfNotNull(if (isList) styleTile else null, projectTile)
 
-    // the same two in the row above the keyboard; for a list, also the item's indent (one step in, or back out)
+    // the same in the row above the keyboard; for a list, also the item's indent (one step in, or back out)
     val projectPill = projectTile?.let { Tile(projectLabel ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) }
     val pills: List<Tile> = when {
         isList -> listOfNotNull(
@@ -562,7 +560,7 @@ fun CaptureScreen(
             Tile("Outdent", AppIcons.Outdent, false) { list.focused?.let(list::outdent) },
             projectPill,
         )
-        else -> listOfNotNull(Tile("Preview", AppIcons.Eye, state.preview) { togglePreview() }, projectPill)
+        else -> listOfNotNull(projectPill)
     }
 
     // ---------- feedback row ----------
@@ -578,8 +576,7 @@ fun CaptureScreen(
                 if (stats.todos > 0) add("${stats.todos} " + if (stats.todos == 1) "to-do" else "to-dos")
                 if (stats.hasHeading) add("Headings")
             }
-            val tags = capTags(noteTags("$title $noteText"))
-            if (tags.isNotEmpty()) add("#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else "")
+            // a note's #tags stay in its text, where they already show: no chip for them
         }
         else -> parse.chips
     }
@@ -649,16 +646,18 @@ fun CaptureScreen(
                     }
                 }
 
-                // space switcher + task/note toggle: the modes keep their room, a long space name gives way
+                // space switcher + task/note toggle: the modes keep their room, a long space name gives way. The space
+                // looks as on the pages of a task or a note (its dot, then its name); the arrows say a tap changes it
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).padding(end = 8.dp)) {
-                        Pill(onClick = { go(1) }, background = h.fill, startPad = 18.dp, endPad = 14.dp,
+                        Pill(onClick = { go(1) }, background = h.fill, startPad = 14.dp, endPad = 12.dp,
                             modifier = Modifier.semantics { contentDescription = "Switch space. Current: ${cur.name}" }) {
+                            Box(Modifier.size(8.dp).background(h.accent, CircleShape))
                             Text(
-                                cur.name, color = h.title, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                                cur.name, color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                             )
-                            Icon(AppIcons.UpDown, null, tint = h.title, modifier = Modifier.size(16.dp))
+                            Icon(AppIcons.UpDown, null, tint = h.title.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
                         }
                     }
                     Row(
@@ -827,82 +826,100 @@ fun CaptureScreen(
                             }
                         }
 
-                        // Mic when empty (hold to talk, slide up to lock, tap for hands-free), send when there is text.
-                        // A note has no mic (its dictation isn't ready): send, faded until there is text.
-                        val holdScale by animateFloatAsState(if (state.holding && !locked) 1.18f else 1f, label = "hold")
-                        val aria = when {
-                            listening -> if (locked) "Done" else "Release to finish"
-                            canAdd -> if (isList) "Save list" else if (isNote) "Save note" else "Add task"
-                            isList -> "Save list: write an item first"
-                            isNote -> "Save note: write something first"
-                            else -> "Hold to talk, tap for hands-free"
-                        }
-                        Box(
-                            Modifier
-                                .scale(holdScale)
-                                .size(56.dp)
-                                .shadow(8.dp, CircleShape)
-                                .clip(CircleShape)
-                                .background(if (listening && locked) Ink.Toast else h.strong)
-                                .semantics {
-                                    role = Role.Button
-                                    contentDescription = aria
+                        // Preview ↔ Edit floats above the send button, as on a note's page; a list has none (its
+                        // editor already shows it as it is)
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (!isList && (hasText || state.preview) && !listening && !state.transcribing) {
+                                val on = state.preview
+                                Pill(
+                                    onClick = { togglePreview() },
+                                    background = if (on) h.strong else h.fill,
+                                    startPad = 12.dp, endPad = 16.dp,
+                                    modifier = Modifier.semantics { contentDescription = if (on) "Back to writing" else "Preview" },
+                                ) {
+                                    val fg = if (on) h.onStrong else h.fg
+                                    Icon(if (on) AppIcons.Edit else AppIcons.Eye, null, tint = fg, modifier = Modifier.size(20.dp))
+                                    Text(if (on) "Edit" else "Preview", color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                                 }
-                                .pointerInput(Unit) {
-                                    val lockDist = 60.dp.toPx()
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown()
-                                        down.consume()
-                                        when {
-                                            state.listening && state.locked -> {
-                                                if (waitForUpOrCancellation() != null) onFinishListening()
-                                            }
-                                            !state.listening && latestCanAdd -> {
-                                                if (waitForUpOrCancellation() != null) onAddAction()
-                                            }
-                                            latestIsNote -> waitForUpOrCancellation()
-                                            state.listening -> waitForUpOrCancellation()
-                                            else -> {
-                                                onStartListening()
-                                                var upTime = down.uptimeMillis
-                                                while (true) {
-                                                    val ev = awaitPointerEvent()
-                                                    val c = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                                    if (!state.locked && c.position.y - down.position.y < -lockDist) {
-                                                        state.locked = true
-                                                        state.holding = false
-                                                    }
-                                                    c.consume()
-                                                    if (!c.pressed) {
-                                                        upTime = c.uptimeMillis
-                                                        break
-                                                    }
+                            }
+
+                            // Mic when empty (hold to talk, slide up to lock, tap for hands-free), send when there is text.
+                            // A note has no mic (its dictation isn't ready): send, faded until there is text.
+                            val holdScale by animateFloatAsState(if (state.holding && !locked) 1.18f else 1f, label = "hold")
+                            val aria = when {
+                                listening -> if (locked) "Done" else "Release to finish"
+                                canAdd -> if (isList) "Save list" else if (isNote) "Save note" else "Add task"
+                                isList -> "Save list: write an item first"
+                                isNote -> "Save note: write something first"
+                                else -> "Hold to talk, tap for hands-free"
+                            }
+                            Box(
+                                Modifier
+                                    .scale(holdScale)
+                                    .size(56.dp)
+                                    .shadow(8.dp, CircleShape)
+                                    .clip(CircleShape)
+                                    .background(if (listening && locked) Ink.Toast else h.strong)
+                                    .semantics {
+                                        role = Role.Button
+                                        contentDescription = aria
+                                    }
+                                    .pointerInput(Unit) {
+                                        val lockDist = 60.dp.toPx()
+                                        awaitEachGesture {
+                                            val down = awaitFirstDown()
+                                            down.consume()
+                                            when {
+                                                state.listening && state.locked -> {
+                                                    if (waitForUpOrCancellation() != null) onFinishListening()
                                                 }
-                                                val short = upTime - down.uptimeMillis < 300
-                                                when {
-                                                    state.locked -> state.holding = false
-                                                    short -> {
-                                                        state.locked = true
-                                                        state.holding = false
+                                                !state.listening && latestCanAdd -> {
+                                                    if (waitForUpOrCancellation() != null) onAddAction()
+                                                }
+                                                latestIsNote -> waitForUpOrCancellation()
+                                                state.listening -> waitForUpOrCancellation()
+                                                else -> {
+                                                    onStartListening()
+                                                    var upTime = down.uptimeMillis
+                                                    while (true) {
+                                                        val ev = awaitPointerEvent()
+                                                        val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                                        if (!state.locked && c.position.y - down.position.y < -lockDist) {
+                                                            state.locked = true
+                                                            state.holding = false
+                                                        }
+                                                        c.consume()
+                                                        if (!c.pressed) {
+                                                            upTime = c.uptimeMillis
+                                                            break
+                                                        }
                                                     }
-                                                    else -> onFinishListening()
+                                                    val short = upTime - down.uptimeMillis < 300
+                                                    when {
+                                                        state.locked -> state.holding = false
+                                                        short -> {
+                                                            state.locked = true
+                                                            state.holding = false
+                                                        }
+                                                        else -> onFinishListening()
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            val icon = when {
-                                listening && locked -> AppIcons.Check
-                                !listening && (canAdd || isNote) -> AppIcons.Send
-                                else -> AppIcons.Mic
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val icon = when {
+                                    listening && locked -> AppIcons.Check
+                                    !listening && (canAdd || isNote) -> AppIcons.Send
+                                    else -> AppIcons.Mic
+                                }
+                                Icon(icon, null, tint = when {
+                                    listening && locked -> Color.White
+                                    Appearance.lowColour -> h.onStrong
+                                    else -> cur.main
+                                }.copy(alpha = if (isNote && !canAdd) 0.4f else 1f), modifier = Modifier.size(24.dp))
                             }
-                            Icon(icon, null, tint = when {
-                                listening && locked -> Color.White
-                                Appearance.lowColour -> h.onStrong
-                                else -> cur.main
-                            }.copy(alpha = if (isNote && !canAdd) 0.4f else 1f), modifier = Modifier.size(24.dp))
                         }
                     }
                     if (listening && state.holding && !locked) {
@@ -928,9 +945,8 @@ fun CaptureScreen(
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .background(Ink.Surface),
             ) {
-                // the quick options for tasks can be turned off in Profile
-                // Preview and Project can be turned off in Profile
-                if (prefs.addTiles) {
+                // Project (and a list's Style) can be turned off in Profile
+                if (prefs.addTiles && tiles.isNotEmpty()) {
                     Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
                         TileGrid(tiles, cur, onColor = false)
                     }
@@ -1055,7 +1071,7 @@ fun CaptureScreen(
                     Text("Like tomorrow 9am, fri evening or 30m (before the task)", color = Ink.Faint, fontSize = 13.sp)
                 }
             }
-        } else if (prefs.keyboardBar) {
+        } else if (prefs.keyboardBar && pills.isNotEmpty()) {
             Row(
                 Modifier
                     .fillMaxWidth()

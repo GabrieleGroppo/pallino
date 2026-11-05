@@ -15,11 +15,11 @@ import com.gabriele.pallino.logic.NotePin
 import com.gabriele.pallino.logic.NoteContent
 import com.gabriele.pallino.logic.TaskFilters
 import com.gabriele.pallino.logic.noteProjectToken
-import com.gabriele.pallino.logic.noteTags
+import com.gabriele.pallino.logic.withTagsWritten
+import com.gabriele.pallino.logic.writtenTags
 import com.gabriele.pallino.logic.projectNameFrom
 import com.gabriele.pallino.logic.stripProjects
 import com.gabriele.pallino.logic.spaceGuide
-import com.gabriele.pallino.logic.stripTags
 import com.gabriele.pallino.logic.toggleTodoLine
 import com.gabriele.pallino.logic.sinkDone
 import com.gabriele.pallino.logic.timeOf
@@ -1084,7 +1084,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         return t
     }
 
-    /** Adds a note (with a fresh UUID) and moves its #tags under it. */
+    /** Adds a note (with a fresh UUID) and settles it: its written #tags become its tags. */
     fun addNote(note: Note): Note {
         val n = fit(note.copy(id = NoteId.new()))
         notes.add(0, n)
@@ -1128,21 +1128,22 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     }
 
     /**
-     * Settles a note after it has been written or edited: #tags in the title or text move to [Note.tags] (while there
-     * is room, [MAX_TAGS]; the others leave the text all the same), and an &project puts the note in that project
-     * (made if the space doesn't have it yet).
+     * Settles a note after it has been written or edited: the #tags written in the title or text become [Note.tags]
+     * and stay in the text (while there is room, [MAX_TAGS]; see [writtenTags]), and an &project puts the note in that
+     * project (made if the space doesn't have it yet). Tags kept apart from the text by older versions go back into it
+     * ([withTagsWritten]), so none is lost.
      */
     fun commitNote(id: NoteId) {
         val i = notes.indexOfFirst { it.id == id }
         if (i < 0) return
-        val n = notes[i]
-        val tags = capTags(n.tags + noteTags(n.title + " " + n.body))
+        val n = withTagsWritten(notes[i])
+        val tags = writtenTags(n.tags, n.title, n.body)
         val token = noteProjectToken(n.title + "\n" + n.body)
         val project = token?.let { resolveProject(n.space, it) }
         // a space with no room for it: "&name" stays in the text, so what was written isn't lost and can be tried again
         val strip: (String) -> String = if (token != null && project == null) { it -> it } else ::stripProjects
-        val title = strip(stripTags(n.title)).ifBlank { n.title.trim() }
-        notes[i] = fit(n.copy(title = title, body = strip(stripTags(n.body)), tags = tags, projectId = project?.id ?: n.projectId))
+        val title = strip(n.title).ifBlank { n.title.trim() }
+        notes[i] = fit(n.copy(title = title, body = strip(n.body), tags = tags, projectId = project?.id ?: n.projectId))
         saveNotes()
     }
 

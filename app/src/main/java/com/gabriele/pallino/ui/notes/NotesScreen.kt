@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,7 +82,6 @@ import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.logic.whenLabel
 import com.gabriele.pallino.data.Task
-import com.gabriele.pallino.data.MAX_TAGS
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.dayLabel
 import com.gabriele.pallino.logic.NoteFilters
@@ -92,7 +92,7 @@ import com.gabriele.pallino.logic.Proposed
 import com.gabriele.pallino.logic.mergeNotes
 import com.gabriele.pallino.logic.similarNotes
 import com.gabriele.pallino.logic.continueLists
-import com.gabriele.pallino.logic.noteTags
+import com.gabriele.pallino.logic.withTagsWritten
 import com.gabriele.pallino.logic.autoTitle
 import com.gabriele.pallino.logic.clearDone
 import com.gabriele.pallino.logic.ListStyle
@@ -296,9 +296,9 @@ fun NotesScreen(
 }
 
 /**
- * One note on its space colour: read with tappable to-dos, or edit the Markdown. Leaving the editor moves the
- * note's #tags to the Tags section underneath. To-dos are just text; tasks can be attached to the note
- * ("Extract tasks" makes them from the text), and "Tasks from this note" opens Tasks filtered on it.
+ * One note on its space colour: read with tappable to-dos, or edit the Markdown. Its #tags are written in the text and
+ * stay there. To-dos are just text; tasks can be attached to the note ("Extract tasks" makes them from the text), and
+ * "Tasks from this note" opens Tasks filtered on it.
  */
 /**
  * A note's page, with its own [NoteViewModel] while it is open ([EntryScope]). Making a template and merging lead
@@ -371,6 +371,8 @@ fun NoteDetailScreen(
     // a list being edited: its items, one per row
     var listDraft by remember(noteId) { mutableStateOf<ListDraft?>(null) }
     val isList = note.type == NoteType.List
+    // tags kept apart from the text by older versions are shown, and edited, in it
+    val shown = remember(note) { withTagsWritten(note) }
 
     fun save(t: String = title.text, b: String = body.text) {
         // a title left empty is taken from the text (or a list's items), as on Add
@@ -384,9 +386,9 @@ fun NoteDetailScreen(
     }
 
     fun startEditing() {
-        title = TextFieldValue(note.title, TextRange(note.title.length))
-        body = TextFieldValue(note.body, TextRange(note.body.length))
-        listDraft = if (isList) ListDraft(note.body) else null
+        title = TextFieldValue(shown.title, TextRange(shown.title.length))
+        body = TextFieldValue(shown.body, TextRange(shown.body.length))
+        listDraft = if (isList) ListDraft(shown.body) else null
         editing = true
     }
 
@@ -558,9 +560,10 @@ fun NoteDetailScreen(
                     if (bodyFocused) NoteShortcuts(body, state.templates, state.spaces) { body = it; save(b = it.text) }
                 }
             } else {
-                Text(note.title, color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
+                Text(shown.title, color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
                 TitleRule(h.fg.copy(alpha = 0.28f))
-                NotePreview(note.body, h, Modifier.weight(1f)) { line -> onAction(NoteAction.TodoToggled(line)) }
+                // tags written back go after the text: the lines of the note's to-dos stay where they are
+                NotePreview(shown.body, h, Modifier.weight(1f)) { line -> onAction(NoteAction.TodoToggled(line)) }
             }
 
             // notes in the same space that look like this one, to open or merge
@@ -598,14 +601,9 @@ fun NoteDetailScreen(
                 }
             }
 
-            // one row under the text, so the text keeps the room: project, tags and tasks on the left (it scrolls
-            // sideways when they don't fit), Preview ↔ Edit on the right
+            // one row under the text, so the text keeps the room: what to do with the note on the left (it scrolls
+            // sideways when it doesn't fit), its project and Preview ↔ Edit on the right. The #tags stay in the text.
             val notesProjects = state.projects
-            // the note's tags live here, apart from the text; while editing, the ones just written show faded, those
-            // that fit (three at most)
-            val pendingTags = if (editing) noteTags(title.text + " " + body.text) else emptyList()
-            val room = (MAX_TAGS - note.tags.size).coerceAtLeast(0)
-            val shownTags = note.tags + pendingTags.filterNot { p -> note.tags.any { it.equals(p, true) } }.take(room)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val chipsScroll = rememberScrollState()
                 Row(
@@ -630,56 +628,6 @@ fun NoteDetailScreen(
                             RowChip(AppIcons.Check, "Clear done", h) { onAction(NoteAction.ClearDone) }
                         }
                     }
-                    // the project, if the space has any: one chip, changed from its menu
-                    if (notesProjects.isNotEmpty()) {
-                        val current = notesProjects.firstOrNull { it.id == note.projectId }
-                        Box {
-                            Pill(
-                                onClick = { projectMenu = true },
-                                background = h.fill,
-                                height = 36.dp,
-                                startPad = 12.dp,
-                                endPad = 10.dp,
-                                modifier = Modifier.semantics { contentDescription = "Project: ${current?.name ?: "none"}. Change" },
-                            ) {
-                                Icon(AppIcons.Folder, null, tint = h.fg, modifier = Modifier.size(16.dp))
-                                Text(
-                                    current?.name ?: "Project",
-                                    color = h.fg.copy(alpha = if (current == null) 0.8f else 1f),
-                                    fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                                )
-                                Icon(AppIcons.ChevronDown, null, tint = h.fg, modifier = Modifier.size(14.dp))
-                            }
-                            DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
-                                (listOf(null) + notesProjects).forEach { p ->
-                                    val on = note.projectId == p?.id
-                                    DropdownMenuItem(
-                                        text = { Text(p?.name ?: "No project", color = Ink.Text, fontWeight = if (on) FontWeight.Bold else null) },
-                                        leadingIcon = { Icon(if (p != null) AppIcons.Folder else AppIcons.Close, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                                        trailingIcon = if (on) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
-                                        onClick = {
-                                            projectMenu = false
-                                            onAction(NoteAction.ProjectPicked(p?.id))
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    shownTags.forEach { t ->
-                        val saved = note.tags.any { it.equals(t, true) }
-                        Pill(
-                            onClick = if (saved) ({ onAction(NoteAction.TagRemoved(t)) }) else null,
-                            background = if (saved) h.fill else h.fg.copy(alpha = 0.12f),
-                            height = 36.dp,
-                            startPad = 12.dp,
-                            endPad = if (saved) 8.dp else 12.dp,
-                            modifier = Modifier.semantics { contentDescription = if (saved) "Remove tag $t" else "Tag $t, added when you finish editing" },
-                        ) {
-                            Text("#$t", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            if (saved) Icon(AppIcons.Close, null, tint = h.fg.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
-                        }
-                    }
                     // Template to-dos become tasks only after creating a real note from the template.
                     if (!note.isTemplate) {
                         Pill(
@@ -699,6 +647,44 @@ fun NoteDetailScreen(
                             Pill(onClick = { onOpenTasksForNote(noteId) }, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
                                 Icon(AppIcons.ListCheck, null, tint = h.fg, modifier = Modifier.size(16.dp))
                                 Text("$linkedCount " + (if (linkedCount == 1) "task" else "tasks"), color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                // the project, if the space has any: one chip, changed from its menu, next to Preview ↔ Edit
+                if (notesProjects.isNotEmpty()) {
+                    val current = notesProjects.firstOrNull { it.id == note.projectId }
+                    Box {
+                        Pill(
+                            onClick = { projectMenu = true },
+                            background = h.fill,
+                            height = 36.dp,
+                            startPad = 12.dp,
+                            endPad = 10.dp,
+                            // a long name gives way to the switch beside it
+                            modifier = Modifier.widthIn(max = 160.dp).semantics { contentDescription = "Project: ${current?.name ?: "none"}. Change" },
+                        ) {
+                            Icon(AppIcons.Folder, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                            Text(
+                                current?.name ?: "Project",
+                                color = h.fg.copy(alpha = if (current == null) 0.8f else 1f),
+                                fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Icon(AppIcons.ChevronDown, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                        }
+                        DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
+                            (listOf(null) + notesProjects).forEach { p ->
+                                val on = note.projectId == p?.id
+                                DropdownMenuItem(
+                                    text = { Text(p?.name ?: "No project", color = Ink.Text, fontWeight = if (on) FontWeight.Bold else null) },
+                                    leadingIcon = { Icon(if (p != null) AppIcons.Folder else AppIcons.Close, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                    trailingIcon = if (on) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
+                                    onClick = {
+                                        projectMenu = false
+                                        onAction(NoteAction.ProjectPicked(p?.id))
+                                    },
+                                )
                             }
                         }
                     }

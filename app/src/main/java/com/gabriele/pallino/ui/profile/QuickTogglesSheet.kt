@@ -48,11 +48,11 @@ internal fun QuickTogglesSheet(
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ToggleRow(
-                    "Under the text", "Preview and Project, for tasks and notes. Everything else is typed: tomorrow 5pm, !!!, #tag, &project.",
+                    "Under the text", "Project, for tasks and notes, and a list's style. Everything else is typed: tomorrow 5pm, !!!, #tag, &project.",
                     underText,
                 ) { onChange(it, aboveKeyboard) }
                 ToggleRow(
-                    "Above the keyboard", "Preview and Project in one row while you type. Suggestions for & show up anyway.",
+                    "Above the keyboard", "Project in one row while you type, and a list's style and indent. Suggestions for & show up anyway.",
                     aboveKeyboard,
                 ) { onChange(underText, it) }
             }

@@ -29,6 +29,8 @@ import com.gabriele.pallino.logic.autoTitle
 import com.gabriele.pallino.logic.clearDone
 import com.gabriele.pallino.logic.notePallino
 import com.gabriele.pallino.logic.similarNotes
+import com.gabriele.pallino.logic.withTagsWritten
+import com.gabriele.pallino.logic.writtenTags
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
@@ -70,12 +72,11 @@ data class NoteUiState(
 sealed interface NoteAction {
     /** The title or the text was changed in the editor; a title left empty is taken from the text. */
     data class Edited(val title: String, val body: String) : NoteAction
-    /** Editing ended: #tags and &project in the text settle. */
+    /** Editing ended: the #tags written become the note's tags (they stay in the text), an &project its project. */
     data object FinishedEditing : NoteAction
     data object TogglePin : NoteAction
     data class Archive(val archived: Boolean) : NoteAction
     data class ProjectPicked(val project: ProjectId?) : NoteAction
-    data class TagRemoved(val tag: String) : NoteAction
     data class TodoToggled(val line: Int) : NoteAction
     /** Takes the ticked items out of a list, with Undo. */
     data object ClearDone : NoteAction
@@ -136,7 +137,11 @@ class NoteViewModel(
         val n = note ?: return
         when (action) {
             is NoteAction.Edited -> viewModelScope.launch {
-                notes.update(n.copy(title = action.title.ifBlank { autoTitle(n.type, action.body) }, body = action.body))
+                // the tags are the #tags written: one taken out of the text leaves the note
+                notes.update(n.copy(
+                    title = action.title.ifBlank { autoTitle(n.type, action.body) }, body = action.body,
+                    tags = writtenTags(n.tags, action.title, action.body),
+                ))
             }
             NoteAction.FinishedEditing -> appScope.launch { notes.commit(id) }
             NoteAction.TogglePin -> viewModelScope.launch { notes.update(n.copy(pinned = !n.pinned)) }
@@ -147,10 +152,12 @@ class NoteViewModel(
                 else messages.show("$what back in Notes")
             }
             is NoteAction.ProjectPicked -> viewModelScope.launch { notes.update(n.copy(projectId = action.project)) }
-            is NoteAction.TagRemoved -> viewModelScope.launch { notes.update(n.copy(tags = n.tags.filterNot { it.equals(action.tag, true) })) }
             is NoteAction.TodoToggled -> viewModelScope.launch { notes.toggleTodo(id, action.line) }
             NoteAction.ClearDone -> viewModelScope.launch {
-                notes.update(n.copy(body = clearDone(n.body)))
+                // the tags of the items taken away leave with them; those kept apart by older versions are written first
+                val shown = withTagsWritten(n)
+                val body = clearDone(shown.body)
+                notes.update(shown.copy(body = body, tags = writtenTags(shown.tags, shown.title, body)))
                 messages.show("Done items cleared", "Undo") {
                     notes.update(n)
                     messages.show("Put back")

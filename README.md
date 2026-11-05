@@ -47,7 +47,9 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
 - **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, titolo e testo della
   nota, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
-- Task / Note / List si sceglie con i pulsanti in alto (niente più doppio tap).
+- Task / Note / List si sceglie con i pulsanti in alto (niente più doppio tap). Accanto, lo spazio ha la grafica
+  delle altre schermate (come nella pagina di una task o di una nota): il pallino del suo colore e il nome, più le
+  frecce che dicono che un tocco lo cambia.
 - Tap o trascinamento sui pallini a destra per cambiare spazio, con una vibrazione a ogni cambio.
   Anche con la navigazione sperimentale di Labs Add tiene i pallini senza pillola, e il testo lascia loro la sua
   striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini.
@@ -57,9 +59,12 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   `**grassetto**`, `*corsivo*`, `_sottolineato_`, `==evidenziato==`, e `#tag` ovunque nel testo (filtrabili in Notes). Con Invio su un elemento di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
   L'unico controllo è **Preview** (to-do spuntabili).
-- Solo due tile, **Preview** e **Project**, sotto il testo e nella riga sopra la tastiera (il resto si
-  scrive). I menu aperti dalla riga non chiudono la tastiera. Sono accesi di default; si spengono dal Profilo →
-  *Add* → **Quick toggles**, un foglio dal basso come quello della barra di navigazione (*Reset* li riaccende).
+- **Preview** è un pulsante flottante sopra quello di invio, come Edit ↔ Preview nella pagina della nota: compare
+  quando c'è qualcosa di scritto e, acceso, diventa **Edit** per tornare a scrivere. Una lista non ne ha (il suo
+  editor la mostra già com'è).
+- Una sola tile, **Project** (con *Style* per una lista), sotto il testo e nella riga sopra la tastiera (il resto si
+  scrive). I menu aperti dalla riga non chiudono la tastiera. È accesa di default; si spegne dal Profilo →
+  *Add* → **Quick toggles**, un foglio dal basso come quello della barra di navigazione (*Reset* la riaccende).
 - Scrivendo `at ` la riga sopra la tastiera propone i **known locations** del Profilo; un luogo noto è
   riconosciuto anche se ha più parole ("at the main library").
 - **Promemoria** con `;` (uno solo, senza chiusura): `;tomorrow morning` (domani alle 9), `;fri 18:00`, `;evening`,
@@ -108,8 +113,8 @@ mattina/pomeriggio/sera, le persone dello spazio e i luoghi noti. Pallino contro
 campo, estratto presente nella nota, e scarta persone, luoghi e tag che nella nota non ci sono (un luogo noto
 vale anche detto in altro modo). Le proposte mostrano tutto ciò che verrebbe salvato, da rivedere prima di creare
 le task. I modelli sul telefono, piccoli, restano al protocollo breve (titolo, date, sottotask). Le task estratte
-da una nota, con le regole o con l'AI, prendono i tag della nota dopo i propri (al massimo tre): Pallino sposta
-gli #hashtag di una nota tra i suoi tag, quindi il testo inviato di solito non ne contiene. La chiave si crea su aistudio.google.com e si inserisce in **Profile → AI →
+da una nota, con le regole o con l'AI, prendono i tag della nota dopo i propri (al massimo tre): gli #hashtag
+restano nel testo della nota, quindi arrivano con il testo inviato. La chiave si crea su aistudio.google.com e si inserisce in **Profile → AI →
 Google AI Studio key**: Pallino la prova con Google (senza inviare note) e la salva solo se accettata, cifrata
 con una chiave del Keystore Android; poi mostra solo le ultime quattro cifre. Non entra nei backup di Pallino né
 in quelli e nei trasferimenti Android: su un altro telefono va reinserita. Limite di 60.000 byte UTF-8 per nota.
@@ -183,18 +188,22 @@ Undo ripristina data, statistiche e subtasks. Per terminare una habit si mette *
 per eliminarla si usa il cestino come per le altre task. Regola e statistiche restano nel database (v14), nei backup
 manuali e automatici e nel cestino; i vecchi dati restano task ordinarie.
 
-**Tag delle note**: `#tag` scritti nel testo vengono spostati, al salvataggio, sotto la nota, come chip
-nella riga in fondo alla pagina (toccandone uno lo si toglie).
+**Tag delle note**: i `#tag` restano scritti nel testo (o nel titolo), dove si leggono e si cambiano: niente chip
+flottanti in fondo alla pagina. I tag della nota, per i filtri, le schede e la ricerca, sono quelli scritti: togliendo
+un `#tag` dal testo la nota lo perde. Le versioni di prima spostavano i tag fuori dal testo: quelli che il testo non
+nomina tornano in un'ultima riga del testo (in fondo al titolo per una lista, dove una riga sarebbe un elemento in più),
+visibili subito e scritti al primo salvataggio; un tag che non si può scrivere come `#tag` (da un backup, "due parole")
+resta com'era.
 
-**Tre tag al massimo** per nota, lista o task: restano i primi, quelli scritti dopo escono dal testo lo stesso. Nella
-pagina della nota, mentre scrivi, in trasparenza compaiono solo quelli che entrano; nell'editor della task il campo
-*Tags* diventa rosso oltre il terzo. Dati di prima con più tag li tengono finché non vengono modificati.
+**Tre tag al massimo** per nota, lista o task: restano i primi; quelli scritti dopo restano nel testo ma non contano. Una
+nota piena tiene i suoi tag finché restano scritti. Nell'editor della task il campo *Tags* diventa rosso oltre il
+terzo. Dati di prima con più tag li tengono finché non vengono modificati.
 
 **Export**: dalla nota (menu ⋯: condividi, salva `.md`, salva `.pallino`) e "Export all notes" (zip, si sceglie il
 formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta.
 
 - **`.md`**, per le altre app: `# Titolo` e il testo, senza ciò che solo Pallino capisce (`==evidenziato==` e
-  `_sottolineato_` tengono solo il testo; tag, progetto e task collegate restano fuori).
+  `_sottolineato_` tengono solo il testo; i `#tag` scritti restano, progetto e task collegate restano fuori).
 - **`.pallino`**, per non perdere nulla e reimportare: in alto titolo, progetto, tag e task collegate (e `Type: list`
   per una lista), poi il testo così com'è.
 
@@ -245,8 +254,9 @@ pagina della nota.
 Una linea sotto il titolo lo separa dal Markdown (nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto *Pin*, *Archive* e il menu ⋯ con gli export e
 *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
-pagina: il progetto (un chip con il suo menu, se lo spazio ha progetti), i tag, *Extract tasks* e *N tasks*, che
-scorrono di lato quando non ci stanno, e a destra Edit ↔ Preview.
+pagina: a sinistra *Extract tasks* e *N tasks* (e per una lista *Clear done* o lo stile e i rientri), che scorrono di
+lato quando non ci stanno; in basso a destra il progetto (un chip con il suo menu, se lo spazio ha progetti) e
+Edit ↔ Preview. I tag restano nel testo.
 
 **Filtri delle note**: il pulsante **Filters** in Notes e nell'archivio apre un foglio come quello delle task.
 Si combinano **Type** (Any, Text notes, Lists), **Pinned** (Any, Pinned, Not pinned), **Project** (Any,
@@ -329,10 +339,10 @@ task di Focus per quello spazio. Focus alza le task che parlano di ciò che cont
 progetto) e abbassa quelle che possono aspettare, spiegando il motivo. Nel prototipo è un confronto di
 parole sul telefono (inglese e italiano); con Pallino Cloud il prompt andrà all'AI così com'è.
 
-**Add**: sotto il campo ci sono solo **Project** (se lo spazio ha progetti) e **Preview**, che mostra la
-task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto, tag, assegnatario, luogo; si
-tocca per tornare a scrivere), come il Preview delle note. Nel Profilo si spengono sotto il testo e sopra
-la tastiera.
+**Add**: sotto il campo c'è solo **Project** (se lo spazio ha progetti); **Preview**, flottante sopra il pulsante di
+invio, mostra la task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto, tag, assegnatario, luogo;
+si tocca, o si preme *Edit*, per tornare a scrivere), come il Preview delle note. Nel Profilo Project si spegne sotto il
+testo e sopra la tastiera.
 
 **Progetti**: dentro uno spazio, senza sottoprogetti, **al massimo 10** per spazio. Arrivati a 10 un nuovo progetto non
 si crea (una task scritta con `&nome` si salva comunque, senza progetto, e una nota tiene `&nome` nel testo); import,

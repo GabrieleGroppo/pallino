@@ -12,13 +12,13 @@ interface NoteRepository {
     /** Every note, in list order, archived ones and templates included; emits again after every change. */
     fun observeNotes(): Flow<List<Note>>
 
-    /** Adds [note] with a new id, its #tags moved to its tags and an &project into its project; returns it as saved. */
+    /** Adds [note] with a new id, the #tags it has written as its tags and an &project into its project; returns it as saved. */
     suspend fun add(note: Note): Note
 
     /** Saves a change to a note (its title, text, pin, tags, project); one that isn't there is ignored. */
     suspend fun update(note: Note)
 
-    /** Settles a note after editing: #tags in the text become its tags, an &project its project. */
+    /** Settles a note after editing: the #tags written become its tags and stay in the text, an &project its project. */
     suspend fun commit(id: NoteId)
 
     /** Puts a note in the archive, or back with false; templates aren't archived. */

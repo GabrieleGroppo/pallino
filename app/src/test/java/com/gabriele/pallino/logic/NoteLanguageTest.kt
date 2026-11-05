@@ -137,6 +137,30 @@ class ExportTest {
     }
 
     @Test
+    fun aNotesTagsAreTheOnesWritten() {
+        // the ones it had and still has written keep their place, then the new ones, three at most
+        assertEquals(listOf("research", "thesis", "draft"), writtenTags(listOf("research"), "Thesis #thesis", "Ideas #draft #research #late"))
+        // one taken out of the text leaves
+        assertEquals(listOf("thesis"), writtenTags(listOf("research", "thesis"), "", "about #thesis"))
+        // one that can't be written as a #tag stays
+        assertEquals(listOf("two words", "x"), writtenTags(listOf("two words"), "", "#x"))
+    }
+
+    @Test
+    fun tagsKeptApartAreWrittenBack() {
+        val note = com.gabriele.pallino.data.Note(NoteId("n"), sid(0), "Thesis", "Ideas about #Thesis", tags = listOf("thesis", "research", "two words"))
+        // the ones not written yet, on a last line; one already written isn't repeated, one that can't be written stays apart
+        assertEquals(note.copy(body = "Ideas about #Thesis\n\n#research"), withTagsWritten(note))
+        assertEquals("#thesis #research", withTagsWritten(note.copy(body = "")).body)
+        // a list: at the end of its title, not as one more item
+        val list = note.copy(title = "Shopping", body = "- [ ] milk", type = com.gabriele.pallino.data.NoteType.List)
+        assertEquals(list.copy(title = "Shopping #thesis #research"), withTagsWritten(list))
+        // all written: the same note
+        val written = withTagsWritten(note)
+        assertEquals(written, withTagsWritten(written))
+    }
+
+    @Test
     fun stripTagsMovesThemOut() {
         assertEquals("Call the caterer\n\nBudget: 30€", stripTags("Call the caterer #dinner\n\n#rotaract #club\nBudget: 30€"))
     }

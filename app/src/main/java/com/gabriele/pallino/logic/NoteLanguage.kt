@@ -8,6 +8,7 @@ import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.capTags
 import com.gabriele.pallino.logic.notes.LinkedTasks
 
 /**
@@ -129,6 +130,36 @@ private val tagOnlyLineRe = Regex("^\\s*($TAG\\s*)+$")
 fun noteTags(text: String): List<String> =
     tagRe.findAll(text).map { it.value.drop(1) }.distinctBy { it.lowercase() }.toList()
 
+private val tagWordRe = Regex("[\\p{L}\\p{N}_-]+")
+
+/** A tag that can be written as "#tag" and read back the same; a backup may hold others ("two words"). */
+private fun writable(tag: String) = tagWordRe.matches(tag)
+
+/**
+ * A note's tags are the #tags written in its title and text: the ones it [had] that are still written keep their
+ * place, then the others in the order they are written, while there is room ([MAX_TAGS]). A tag that can't be
+ * written as a #tag stays as it was.
+ */
+fun writtenTags(had: List<String>, title: String, body: String): List<String> {
+    val written = noteTags("$title $body")
+    val keys = written.map { it.lowercase() }.toSet()
+    return capTags(had.filter { !writable(it) || it.lowercase() in keys } + written)
+}
+
+/**
+ * [note] with its tags written in it, where they are read and changed. Older versions took the #tags out of the text
+ * and kept them apart: the ones its title and text don't mention go back, on a last line of a note's text, or at the
+ * end of a list's title (a line of a list would be one more item).
+ */
+fun withTagsWritten(note: Note): Note {
+    val written = noteTags(note.title + " " + note.body).map { it.lowercase() }.toSet()
+    val missing = note.tags.filter { writable(it) && it.lowercase() !in written }
+    if (missing.isEmpty()) return note
+    val line = missing.joinToString(" ") { "#$it" }
+    return if (note.type == NoteType.List) note.copy(title = (note.title.trimEnd() + " " + line).trim())
+    else note.copy(body = if (note.body.isBlank()) line else note.body.trimEnd() + "\n\n" + line)
+}
+
 private val projectRe = Regex(TaskParse.PROJECT_RE)
 
 /** The first &project written in a note ("&thesis"), as typed. */
@@ -149,8 +180,8 @@ fun stripProjects(text: String): String = text.split('\n')
 fun isTagLine(line: String) = tagOnlyLineRe.matches(line)
 
 /**
- * The text with its #tags taken out, for moving tags under the note: lines that were only tags disappear, and so do
- * list items that were only tags.
+ * The text with its #tags taken out, for a title taken from it: lines that were only tags disappear, and so do list
+ * items that were only tags.
  */
 fun stripTags(text: String): String = text.split('\n')
     .filterNot { isTagLine(it) }
@@ -264,7 +295,7 @@ fun shortTitle(s: String): String {
     return head.trimEnd { it in TITLE_TRIM } + "…"
 }
 
-/** Turns what was written in the note fields into a note; the store gives it an id and moves its tags. */
+/** Turns what was written in the note fields into a note; the store gives it an id and reads its tags. */
 fun buildNote(space: SpaceId, title: String, body: String, type: NoteType = NoteType.Note): Note =
     Note(NoteId.new(), space, title.trim().ifEmpty { autoTitle(type, body) }, body.trimEnd(), type = type)
 

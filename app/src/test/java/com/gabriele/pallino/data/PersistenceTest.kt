@@ -78,12 +78,12 @@ class PersistenceTest {
         assertEquals("Ada", b.firstName)
         assertEquals("AL", b.initials)
         assertFalse(b.showAddTiles)
-        // notes get UUIDs; tags move out of the text; to-dos stay text and make no tasks
+        // notes get UUIDs; tags stay in the text; to-dos stay text and make no tasks
         val g = b.notes.first { it.title == "Groceries" }
         assertEquals(groceries.id, g.id)
         assertEquals(36, g.id.value.length)
         assertEquals(listOf("shopping"), g.tags)
-        assertEquals("- [ ] milk\n- ==eggs==", g.body)
+        assertEquals("- [ ] milk\n- ==eggs== #shopping", g.body)
         assertFalse(b.tasks.any { it.title.equals("milk", true) })
         // new ids keep counting up after a restart
         b.addTask(Task(tid(0), sid(0), "Next", day = inDays(0)))

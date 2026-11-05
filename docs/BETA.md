@@ -17,7 +17,7 @@ menu vanno provati sul dispositivo.
 - **Known locations** nel Profilo: luoghi anche di più parole ("Main library") riconosciuti dopo `at`,
   proposti nell'editor della task, inclusi nel backup.
 - **Task**: modifica completa, subtask a due livelli per associazione, collegamento a una nota, progetto.
-- **Note**: Markdown con preview, `#tag` (tre al massimo, anche per liste e task) e `&progetto` che si spostano sotto la nota, note simili e unione,
+- **Note**: Markdown con preview, `#tag` che restano nel testo (tre al massimo, anche per liste e task), `&progetto` che sposta la nota nel progetto, note simili e unione,
   estrazione di task, export `.md` / `.zip`, archivio (database v12).
 - **Spazi**: creazione, colore, prompt, progetti, eliminazione (con spostamento o cancellazione del contenuto).
 - **Focus**: classifica a regole (priorità, date, scadenze, prompt dello spazio) e Review today.
