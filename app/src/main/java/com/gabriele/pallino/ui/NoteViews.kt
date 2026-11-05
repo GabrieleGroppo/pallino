@@ -39,6 +39,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -73,7 +74,7 @@ fun TitleRule(color: Color, modifier: Modifier = Modifier) {
 }
 
 /**
- * Inline Markdown (**bold**, *italic*, _underline_, ==highlight==, #tag, links) as styled text. A link is underlined;
+ * Inline Markdown (**bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, #tag, links) as styled text. A link is underlined;
  * with [onLink] a tap on it opens it (on a card, which is a button already, it is only underlined).
  */
 fun markdownText(s: String, onLink: ((String) -> Unit)? = null): AnnotatedString = buildAnnotatedString {
@@ -81,10 +82,16 @@ fun markdownText(s: String, onLink: ((String) -> Unit)? = null): AnnotatedString
         val style = SpanStyle(
             fontWeight = if (seg.bold || seg.tag) FontWeight.Bold else null,
             fontStyle = if (seg.italic) FontStyle.Italic else null,
-            textDecoration = if (seg.underline || seg.link != null) TextDecoration.Underline else null,
+            textDecoration = TextDecoration.combine(
+                listOfNotNull(
+                    TextDecoration.Underline.takeIf { seg.underline || seg.link != null },
+                    TextDecoration.LineThrough.takeIf { seg.strike },
+                ),
+            ),
+            fontFamily = if (seg.code) FontFamily.Monospace else null,
             background = when {
                 seg.highlight -> HighlightBg
-                seg.tag -> TagBg
+                seg.tag || seg.code -> TagBg
                 else -> Color.Unspecified
             },
             color = if (seg.highlight) HighlightInk else Color.Unspecified,

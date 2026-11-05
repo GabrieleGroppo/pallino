@@ -9,6 +9,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextDecoration
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,6 +42,15 @@ class MarkdownPreviewTest {
         assertEquals(listOf("https://x.org/a", "https://www.y.org"), links.map { it.url })
         links.first().linkInteractionListener!!.onClick(links.first())
         assertEquals(listOf("https://x.org/a"), opened)
+    }
+
+    @Test
+    fun codeIsInATypewriterFontAndStrikeIsCrossedOut() {
+        val text = markdownText("`x` ~~y~~")
+        assertEquals("x y", text.text)
+        fun style(of: String) = text.spanStyles.first { text.text.substring(it.start, it.end) == of }.item
+        assertEquals(FontFamily.Monospace, style("x").fontFamily)
+        assertTrue(style("y").textDecoration!!.contains(TextDecoration.LineThrough))
     }
 
     @Test
