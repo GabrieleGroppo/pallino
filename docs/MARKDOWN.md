@@ -4,7 +4,7 @@ Piano deciso il 2026-11-05. Branch `markdown`, da `dev`; i bookmark (`experiment
 (sezione in fondo).
 
 **Stato (2026-11-05):** fatte le fasi 1–6 e 8, un commit ciascuna, con test e prova sul Pixel_10. La 7 (matematica)
-aspetta una decisione sulla licenza: nei sorgenti di `jlatexmath-android` 0.2.0 i file presi da JLaTeXMath (155 su
+è rimandata, per la licenza: nei sorgenti di `jlatexmath-android` 0.2.0 i file presi da JLaTeXMath (155 su
 182) sono "GPL 2 o successiva" con l'eccezione di linking, ma i 26 del porting Android (`ru.noties.jlatexmath.*`)
 non hanno intestazione e il progetto dichiara solo "GPL version 2". Alternative: AndroidMath (MIT, solo JitPack, una
 View, FreeType: da valutare) o un porting Android scritto qui sopra le parti "o successiva". Markino (il parser
