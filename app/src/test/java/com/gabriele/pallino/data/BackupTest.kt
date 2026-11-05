@@ -45,11 +45,13 @@ class BackupTest {
         store.completeOnboarding("Ada", "")
         store.showAddTiles = false
         store.showShortcutTiles = false
+        store.quickToggleOrder = com.gabriele.pallino.data.settings.QuickToggleOrder(listOf(com.gabriele.pallino.data.settings.QuickToggle.Repeat))
         store.eraseAll()
         assertFalse(store.hasUser)
         assertTrue(store.tasks.isEmpty() && store.notes.isEmpty())
         assertTrue(store.showAddTiles) // the preferences back to their defaults
         assertTrue(store.showShortcutTiles)
+        assertEquals(com.gabriele.pallino.data.settings.QuickToggleOrder(), store.quickToggleOrder)
         assertEquals(listOf("Personal"), Spaces.map { it.name })
         assertTrue(store.projects.isEmpty())
         val again = editor(db())

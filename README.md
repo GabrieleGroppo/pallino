@@ -65,8 +65,8 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
 - **Project** (con *Style* per una lista) è una tile sotto il testo e nella riga sopra la tastiera. I menu aperti dalla
   riga non chiudono la tastiera.
 - **Shortcuts**: accanto a Project, una tile per ogni scorciatoia che si scrive. Sopra la barra di navigazione si vede
-  solo la prima riga (Project e Date, o le prime due); tirando su quello spazio (o toccando la sua maniglia) salgono le
-  altre, tirandolo giù tornano sotto, e Add ricorda come lo si è lasciato. Ogni tile dice cosa c'è già scritto (si
+  solo la prima riga, due tile (Project e Date, o le prime due); tirando su quello spazio (o toccando la sua maniglia)
+  salgono le altre, più piccole e tre per riga, tirandolo giù tornano sotto, e Add ricorda come lo si è lasciato. Ogni tile dice cosa c'è già scritto (si
   accende come i chip) e apre un foglio dal basso che **scrive nel testo** quello che si digiterebbe, così il testo
   resta l'unico posto da cui la task è letta: per una task *Date* (oggi, domani, il weekend, la prossima settimana o
   una data scelta; mattina, pomeriggio e sera con le ore del Profilo, o un'ora scelta), *Priority* (`!!!`, `!!`, `!`),
@@ -81,6 +81,10 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   e non scrive niente.
 - Sono accese di default; si spengono dal Profilo → *Add* → **Quick toggles**, un foglio dal basso come quello della
   barra di navigazione con tre interruttori (*Under the text*, *Shortcuts*, *Above the keyboard*; *Reset* li riaccende).
+- **Quick toggle order** (Profilo → *Add*): l'ordine di tutte le tile, Project e Style compresi, con le frecce come per
+  la barra di navigazione; ogni modalità mostra le sue in quell'ordine, e le prime due che ha sono la riga sempre
+  visibile. In cima un'anteprima dice quali sono per Task, Note e List; *Reset* torna all'ordine di partenza (Style,
+  Project, Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, To-do, Template).
 - Scrivendo `at ` la riga sopra la tastiera propone i **known locations** del Profilo; un luogo noto è
   riconosciuto anche se ha più parole ("at the main library").
 - **Promemoria** con `;` (uno solo, senza chiusura): `;tomorrow morning` (domani alle 9), `;fri 18:00`, `;evening`,

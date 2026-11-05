@@ -3,6 +3,7 @@ package com.gabriele.pallino.ui.capture
 import com.gabriele.pallino.data.projects.MAX_PROJECTS
 import com.gabriele.pallino.ui.spaces.PROJECTS_FULL
 import com.gabriele.pallino.data.settings.DayParts
+import com.gabriele.pallino.data.settings.QuickToggle
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import android.Manifest
@@ -533,7 +534,7 @@ fun CaptureScreen(
         }
     }
 
-    // ---------- tiles: only Project (and a list's Style); everything else is typed (tomorrow 5pm, !!!, #tag, &project).
+    // ---------- tiles: Project (and a list's Style), and the shortcuts next to them (tomorrow 5pm, !!!, #tag…).
     // Preview floats over the writing, next to the send button, as on a note's page ----------
     val noop = {}
     // Project only when the space has projects, or one is being written
@@ -544,19 +545,27 @@ fun CaptureScreen(
     val styleTile = Tile("Style", if (checks) AppIcons.Todo else AppIcons.Bullets, false, sub = if (checks) "Checks" else "Bullets") {
         list.style = if (checks) ListStyle.Bullets else ListStyle.Checks
     }
-    val tiles: List<Tile> = listOfNotNull(if (isList) styleTile else null, projectTile)
-    // next to them, one for each shortcut that is typed (tomorrow, !!!, #tag…); each can be turned off in Profile
+    // next to them, one for each shortcut that is typed (tomorrow, !!!, #tag…); both can be turned off in Profile, and
+    // all of them go in the order set there: the first two make the row always shown
     val today = LocalToday.current
-    val panelTiles = (if (prefs.addTiles) tiles else emptyList()) + if (!prefs.shortcutTiles) emptyList() else shortcutTiles(
-        mode, parse, state, ui, today, open = { shortcut = it },
-        startTodo = {
-            val b = state.body
-            val e = startLine(b.text, b.selection.min, TODO_MARKER)
-            state.preview = false
-            state.body = TextFieldValue(e.text, TextRange(e.cursor))
-            focusBody = true
-        },
-    )
+    val panelTiles = buildMap {
+        if (prefs.addTiles) {
+            if (isList) put(QuickToggle.Style, styleTile)
+            projectTile?.let { put(QuickToggle.Project, it) }
+        }
+        if (prefs.shortcutTiles) putAll(
+            shortcutTiles(
+                mode, parse, state, ui, today, open = { shortcut = it },
+                startTodo = {
+                    val b = state.body
+                    val e = startLine(b.text, b.selection.min, TODO_MARKER)
+                    state.preview = false
+                    state.body = TextFieldValue(e.text, TextRange(e.cursor))
+                    focusBody = true
+                },
+            ),
+        )
+    }.let { byToggle -> prefs.quickToggles.normalized().order.mapNotNull { byToggle[it] } }
 
     // the same in the row above the keyboard; for a list, also the item's indent (one step in, or back out)
     val projectPill = projectTile?.let { Tile(projectLabel ?: "Project", it.icon, it.set, menu = projectMenu, onClick = noop) }

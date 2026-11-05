@@ -143,6 +143,7 @@ fun ProfileScreen(
     var showAutoBackups by remember { mutableStateOf(false) }
     var showNavigation by remember { mutableStateOf(false) }
     var showQuickToggles by remember { mutableStateOf(false) }
+    var showToggleOrder by remember { mutableStateOf(false) }
     var showSpaceSchedules by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }
     var exportNotes by remember { mutableStateOf(false) }
@@ -377,6 +378,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(8.dp))
             Section("Add")
             ActionRow(AppIcons.Sliders, "Quick toggles", quickTogglesSummary(settings.addTiles, settings.shortcutTiles, settings.keyboardBar)) { showQuickToggles = true }
+            ActionRow(AppIcons.UpDown, "Quick toggle order", quickToggleOrderSummary(settings.quickToggles)) { showToggleOrder = true }
             DayPartsCard(settings.dayParts) { change { s -> s.copy(dayParts = it) } }
 
             Spacer(Modifier.height(8.dp))
@@ -511,6 +513,11 @@ fun ProfileScreen(
         underText = settings.addTiles, shortcuts = settings.shortcutTiles, aboveKeyboard = settings.keyboardBar,
         onChange = { under, shortcuts, above -> change { s -> s.copy(addTiles = under, shortcutTiles = shortcuts, keyboardBar = above) } },
         onDismiss = { showQuickToggles = false },
+    )
+
+    if (showToggleOrder) QuickToggleOrderSheet(
+        order = settings.quickToggles, underText = settings.addTiles, shortcuts = settings.shortcutTiles,
+        onChange = { o -> change { s -> s.copy(quickToggles = o) } }, onDismiss = { showToggleOrder = false },
     )
 
     if (exportNotes) {

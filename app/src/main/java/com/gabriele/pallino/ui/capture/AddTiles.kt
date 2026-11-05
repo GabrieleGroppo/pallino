@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
 import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.settings.QuickToggle
 import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.main
@@ -115,15 +117,19 @@ internal fun WithMenu(t: Tile, modifier: Modifier, keepKeyboard: Boolean = false
     }
 }
 
-/** Two tiles per row (one alone takes the row). */
+/** Two tiles in the first row (one alone takes the row)… */
 private const val PER_ROW = 2
+
+/** …and three smaller ones in each row under it. */
+private const val PER_SMALL_ROW = 3
 
 /** How fast a fling has to be (px/s) to open or close the panel whatever the distance pulled. */
 private const val FLING = 600f
 
 /**
- * The quick toggles above the navigation bar, two per row. Only the first row shows; the others are under it, and come
- * up as the panel is pulled up (or its handle tapped). Pulled down, they go back. [expanded] is where it was left.
+ * The quick toggles above the navigation bar. Only the first row shows, two tiles; the others are under it, three to
+ * a row and smaller, and come up as the panel is pulled up (or its handle tapped). Pulled down, they go back.
+ * [expanded] is where it was left.
  */
 @Composable
 internal fun TilePanel(tiles: List<Tile>, cur: Space, expanded: Boolean, onExpanded: (Boolean) -> Unit, modifier: Modifier = Modifier) {
@@ -195,7 +201,13 @@ internal fun TilePanel(tiles: List<Tile>, cur: Space, expanded: Boolean, onExpan
                         Modifier.onSizeChanged { moreHeight = it.height }.padding(top = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        more.chunked(PER_ROW).forEach { TileRow(it, cur) }
+                        more.chunked(PER_SMALL_ROW).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { SmallTile(it, cur, Modifier.weight(1f)) }
+                                // a row not full keeps the columns of the others
+                                repeat(PER_SMALL_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
                     }
                 }
             }
@@ -242,4 +254,60 @@ private fun BigTile(t: Tile, cur: Space, modifier: Modifier) = WithMenu(t, modif
             Text(t.sub, color = if (t.set) fg else Ink.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
+}
+
+/** A tile of the rows under the first: the icon without its circle, the name and what is written, smaller. */
+@Composable
+private fun SmallTile(t: Tile, cur: Space, modifier: Modifier) = WithMenu(t, modifier) { tap ->
+    val (bg, fg) = tileColors(t.set, cur)
+    val shape = RoundedCornerShape(16.dp)
+    val tileBg by animateColorAsState(bg, label = "tile")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(shape)
+            .background(tileBg)
+            .clickable(role = Role.Button, onClick = tap)
+            .semantics { contentDescription = "${t.label}: ${t.sub}" }
+            .padding(start = 10.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(t.icon, null, tint = fg, modifier = Modifier.size(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(t.label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t.sub, color = if (t.set) fg else Ink.Muted, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** What a quick toggle is called, in its tile and in Profile. */
+internal fun quickToggleLabel(t: QuickToggle): String = when (t) {
+    QuickToggle.Todo -> "To-do"
+    else -> t.name
+}
+
+internal fun quickToggleIcon(t: QuickToggle): ImageVector = when (t) {
+    QuickToggle.Style -> AppIcons.Bullets
+    QuickToggle.Project -> AppIcons.Folder
+    QuickToggle.Date -> AppIcons.Cal
+    QuickToggle.Priority -> AppIcons.Flag
+    QuickToggle.Reminder -> AppIcons.Bell
+    QuickToggle.Deadline -> AppIcons.Alarm
+    QuickToggle.Duration -> AppIcons.Hourglass
+    QuickToggle.Tags -> AppIcons.Tag
+    QuickToggle.Person -> AppIcons.Person
+    QuickToggle.Place -> AppIcons.Place
+    QuickToggle.Repeat -> AppIcons.Repeat
+    QuickToggle.Todo -> AppIcons.Todo
+    QuickToggle.Template -> AppIcons.Template
+}
+
+/** The modes of Add that have [t]: a task all of the shortcuts, a note its few, a list Style and its title's. */
+internal fun quickToggleModes(t: QuickToggle): Set<AddMode> = when (t) {
+    QuickToggle.Style -> setOf(AddMode.List)
+    QuickToggle.Project, QuickToggle.Date, QuickToggle.Tags -> AddMode.entries.toSet()
+    QuickToggle.Todo, QuickToggle.Template -> setOf(AddMode.Note)
+    else -> setOf(AddMode.Task)
 }

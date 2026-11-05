@@ -16,6 +16,8 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gabriele.pallino.data.TestData
+import com.gabriele.pallino.data.settings.QuickToggle
+import com.gabriele.pallino.data.settings.QuickToggleOrder
 import com.gabriele.pallino.ui.CaptureScreen
 import com.gabriele.pallino.ui.Toaster
 import org.junit.Assert.assertEquals
@@ -114,5 +116,15 @@ class AddShortcutsScreenTest {
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Style: Checks").fetchSemanticsNodes().isNotEmpty() }
         gone("Tags: None")
         gone("More quick toggles")
+    }
+
+    @Test fun theOrderSetInProfileSaysWhichComeFirst() {
+        val data = TestData()
+        data.store.quickToggleOrder = QuickToggleOrder(listOf(QuickToggle.Repeat, QuickToggle.Place))
+        show(data = data, first = "Repeat: Never")
+        rule.onNodeWithContentDescription("Place: None").assertExists()
+        gone("Date: None")
+        rule.onNodeWithContentDescription("More quick toggles").performClick()
+        rule.onNodeWithContentDescription("Date: None").assertExists()
     }
 }

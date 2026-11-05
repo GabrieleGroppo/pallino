@@ -53,6 +53,7 @@ import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.personKey
 import com.gabriele.pallino.data.settings.DayPart
+import com.gabriele.pallino.data.settings.QuickToggle
 import com.gabriele.pallino.data.whoLabel
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.cap
@@ -104,44 +105,46 @@ internal fun usableTemplates(ui: CaptureUiState): List<Note> =
 /**
  * The quick toggles for what is typed, next to Project. Each writes in the text what would be typed (tomorrow, !!!,
  * #tag, ;evening…), so the text stays the one place what is written is read from. A task has one for each shortcut;
- * a note its #tags, the date, a to-do and the templates; a list its #tags and the date, in its title.
+ * a note its #tags, the date, a to-do and the templates; a list its #tags and the date, in its title. The screen puts
+ * them in the order set in Profile.
  */
 internal fun shortcutTiles(
     mode: AddMode, parse: TaskParse, state: CaptureState, ui: CaptureUiState, today: LocalDate,
     open: (Shortcut) -> Unit, startTodo: () -> Unit,
-): List<Tile> = when (mode) {
-    AddMode.Task -> {
-        val who = ui.withPerson(parse.toTask(ui.space?.id ?: SpaceId(""))).who
-        listOf(
-            Tile("Date", AppIcons.Cal, parse.dateSet, parse.dateVal.ifEmpty { "None" }) { open(Shortcut.Date) },
-            Tile("Priority", AppIcons.Flag, parse.prio != null, parse.prioVal.ifEmpty { "None" }) { open(Shortcut.Priority) },
-            Tile("Reminder", AppIcons.Bell, parse.reminders.isNotEmpty(), parse.reminders.firstOrNull()?.let { reminderLabel(it, today) } ?: "None") {
-                open(Shortcut.Reminder)
+): Map<QuickToggle, Tile> {
+    fun tile(t: QuickToggle, set: Boolean, sub: String, onClick: () -> Unit) = t to Tile(quickToggleLabel(t), quickToggleIcon(t), set, sub, onClick = onClick)
+    val date = tile(QuickToggle.Date, false, today.format(NOTE_DATE)) { open(Shortcut.InsertDate) }
+    return when (mode) {
+        AddMode.Task -> {
+            val who = ui.withPerson(parse.toTask(ui.space?.id ?: SpaceId(""))).who
+            mapOf(
+                tile(QuickToggle.Date, parse.dateSet, parse.dateVal.ifEmpty { "None" }) { open(Shortcut.Date) },
+                tile(QuickToggle.Priority, parse.prio != null, parse.prioVal.ifEmpty { "None" }) { open(Shortcut.Priority) },
+                tile(QuickToggle.Reminder, parse.reminders.isNotEmpty(), parse.reminders.firstOrNull()?.let { reminderLabel(it, today) } ?: "None") {
+                    open(Shortcut.Reminder)
+                },
+                tile(QuickToggle.Deadline, parse.deadlineSet, parse.deadlineVal.ifEmpty { "None" }) { open(Shortcut.Deadline) },
+                tile(QuickToggle.Duration, parse.duration != null, parse.duration?.let(::durationLabel) ?: "None") { open(Shortcut.Duration) },
+                tile(QuickToggle.Tags, parse.tags.isNotEmpty(), parse.tagVal.ifEmpty { "None" }) { open(Shortcut.Tags) },
+                tile(QuickToggle.Person, parse.who != null, if (who.isEmpty()) "None" else whoLabel(who).cap()) { open(Shortcut.Person) },
+                tile(QuickToggle.Place, parse.location != null, parse.locVal.ifEmpty { "None" }) { open(Shortcut.Place) },
+                tile(QuickToggle.Repeat, parse.recurrence != null, parse.recurrence?.label ?: "Never") { open(Shortcut.Repeat) },
+            )
+        }
+        AddMode.Note -> listOfNotNull(
+            tagsTile(noteTags(state.title.text + " " + state.body.text), open),
+            date,
+            tile(QuickToggle.Todo, false, TODO_MARKER.trim(), startTodo),
+            usableTemplates(ui).takeIf { it.isNotEmpty() }?.let { t ->
+                tile(QuickToggle.Template, false, "${t.size} " + if (t.size == 1) "template" else "templates") { open(Shortcut.Template) }
             },
-            Tile("Deadline", AppIcons.Alarm, parse.deadlineSet, parse.deadlineVal.ifEmpty { "None" }) { open(Shortcut.Deadline) },
-            Tile("Duration", AppIcons.Hourglass, parse.duration != null, parse.duration?.let(::durationLabel) ?: "None") { open(Shortcut.Duration) },
-            Tile("Tags", AppIcons.Tag, parse.tags.isNotEmpty(), parse.tagVal.ifEmpty { "None" }) { open(Shortcut.Tags) },
-            Tile("Person", AppIcons.Person, parse.who != null, if (who.isEmpty()) "None" else whoLabel(who).cap()) { open(Shortcut.Person) },
-            Tile("Place", AppIcons.Place, parse.location != null, parse.locVal.ifEmpty { "None" }) { open(Shortcut.Place) },
-            Tile("Repeat", AppIcons.Repeat, parse.recurrence != null, parse.recurrence?.label ?: "Never") { open(Shortcut.Repeat) },
-        )
+        ).toMap()
+        AddMode.List -> mapOf(tagsTile(noteTags(state.title.text), open), date)
     }
-    AddMode.Note -> listOfNotNull(
-        tagsTile(noteTags(state.title.text + " " + state.body.text), open),
-        Tile("Date", AppIcons.CalSmall, false, today.format(NOTE_DATE)) { open(Shortcut.InsertDate) },
-        Tile("To-do", AppIcons.Todo, false, TODO_MARKER.trim(), onClick = startTodo),
-        usableTemplates(ui).takeIf { it.isNotEmpty() }?.let { t ->
-            Tile("Template", AppIcons.Template, false, "${t.size} " + if (t.size == 1) "template" else "templates") { open(Shortcut.Template) }
-        },
-    )
-    AddMode.List -> listOf(
-        tagsTile(noteTags(state.title.text), open),
-        Tile("Date", AppIcons.CalSmall, false, today.format(NOTE_DATE)) { open(Shortcut.InsertDate) },
-    )
 }
 
-private fun tagsTile(tags: List<String>, open: (Shortcut) -> Unit) = Tile(
-    "Tags", AppIcons.Tag, tags.isNotEmpty(),
+private fun tagsTile(tags: List<String>, open: (Shortcut) -> Unit) = QuickToggle.Tags to Tile(
+    quickToggleLabel(QuickToggle.Tags), quickToggleIcon(QuickToggle.Tags), tags.isNotEmpty(),
     if (tags.isEmpty()) "None" else "#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else "",
 ) { open(Shortcut.Tags) }
 

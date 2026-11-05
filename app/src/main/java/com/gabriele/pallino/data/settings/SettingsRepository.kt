@@ -50,6 +50,8 @@ data class CapturePreferences(
     val addTiles: Boolean = true,
     /** The quick toggles for what is typed (date, priority, #tag…), next to Project. */
     val shortcutTiles: Boolean = true,
+    /** The order of the quick toggles: the first ones make the row always there. */
+    val quickToggles: QuickToggleOrder = QuickToggleOrder(),
     /** The times of "tomorrow morning", "domani sera": what a task written on Add gets. */
     val dayParts: DayParts = DayParts(),
     val speechLanguage: String = "",

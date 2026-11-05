@@ -29,6 +29,8 @@ data class AppSettings(
     val addTiles: Boolean = true,
     /** The quick toggles for what is typed (date, priority, #tag…) next to Project on Add. */
     val shortcutTiles: Boolean = true,
+    /** Which quick toggles come first on Add (the row always there), and the order of the others. */
+    val quickToggles: QuickToggleOrder = QuickToggleOrder(),
     /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task with no time written. */
     val dayParts: DayParts = DayParts(),
     val sharedNavigation: Boolean = false,

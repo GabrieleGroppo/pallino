@@ -28,6 +28,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import com.gabriele.pallino.data.settings.DayParts
+import com.gabriele.pallino.data.settings.QuickToggleOrder
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -84,6 +85,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     private var lastNameState = ""
     private var showAddTilesState = true
     private var showShortcutTilesState = true
+    private var quickToggleOrderState = QuickToggleOrder()
     private var reminderLeadState: Int? = 0
     private var summaryAtState: LocalTime? = null
     private var eveningAtState: LocalTime? = null
@@ -220,6 +222,14 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         set(v) {
             showShortcutTilesState = v
             persistence?.setSetting("shortcutTiles", v.toString())
+        }
+
+    /** The order of the quick toggles on Add, set in Profile. */
+    var quickToggleOrder: QuickToggleOrder
+        get() = quickToggleOrderState
+        set(v) {
+            quickToggleOrderState = v.normalized()
+            persistence?.setSetting("quickToggleOrder", quickToggleOrderState.encode())
         }
 
     var firstName: String
@@ -498,6 +508,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         lastNameState = get("user_last").orEmpty()
         showAddTilesState = get("taskTiles") != "false"
         showShortcutTilesState = get("shortcutTiles") != "false"
+        quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         lowColourState = get("lowColour") == "true"
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
@@ -573,6 +584,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         put("user_last", lastNameState)
         put("taskTiles", showAddTilesState.toString())
         put("shortcutTiles", showShortcutTilesState.toString())
+        put("quickToggleOrder", quickToggleOrderState.encode())
         put("theme", themeState.name.lowercase())
         put("lowColour", lowColourState.toString())
         put("reminderLead", reminderLeadState?.toString() ?: "off")

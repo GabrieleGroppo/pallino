@@ -118,6 +118,7 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Add mostra solo Preview e Project; dal Profilo si spengono sotto il testo e sopra la tastiera.
 - [ ] Add, Shortcuts: tirare su lo spazio sopra la barra mostra tutte le tile, giù le nasconde; Date, Priority, Tags…
   scrivono nel testo e la tile si accende; in una nota To-do mette il cursore sulla riga nuova; dal Profilo si spengono.
+- [ ] Profilo → Quick toggle order: spostare Priority in cima → l'anteprima e la prima riga di Add (Task) cambiano.
 - [ ] Pagina della nota: sotto il testo una sola riga (progetto con menu, tag, Extract tasks, N tasks, Edit/Preview);
   con molti chip la riga scorre di lato e Edit/Preview resta fermo a destra.
 - [ ] Tre tag al massimo: in Add `#a #b #c #d` dà "#a +2" e una task con tre tag; in una nota con tre tag un `#quarto`
