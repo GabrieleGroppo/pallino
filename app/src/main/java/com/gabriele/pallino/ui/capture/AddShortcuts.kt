@@ -62,7 +62,10 @@ import com.gabriele.pallino.logic.dayChoice
 import com.gabriele.pallino.logic.formatTime
 import com.gabriele.pallino.logic.mentionOf
 import com.gabriele.pallino.logic.noteTags
+import com.gabriele.pallino.logic.notes.NOTE_DATE
+import com.gabriele.pallino.logic.notes.NOTE_DATE_TIME
 import com.gabriele.pallino.logic.notes.TextEdit
+import com.gabriele.pallino.logic.notes.fillTemplateDates
 import com.gabriele.pallino.logic.notes.hasTag
 import com.gabriele.pallino.logic.notes.insertBlock
 import com.gabriele.pallino.logic.notes.insertWord
@@ -87,7 +90,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
 
 /** What a quick toggle for what is typed opens: a sheet that writes it in the text. */
 internal enum class Shortcut { Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, InsertDate, Template }
@@ -95,8 +97,6 @@ internal enum class Shortcut { Date, Priority, Reminder, Deadline, Duration, Tag
 /** The Markdown a to-do starts with. */
 internal const val TODO_MARKER = "- [ ] "
 
-private val NOTE_DATE: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
-private val NOTE_DATE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 /** The templates whose text can be put in a note, the space's first. */
 internal fun usableTemplates(ui: CaptureUiState): List<Note> =
@@ -329,7 +329,8 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
                     val where = if (templates.count { it.title.equals(n.title, ignoreCase = true) } > 1) ui.spaces.firstOrNull { it.id == n.space }?.name?.let { " · $it" }.orEmpty() else ""
                     Choice(n.title + where, AppIcons.Template) {
                         state.preview = false
-                        body(insertBlock(state.body.text, state.body.selection.min, state.body.selection.max, n.body))
+                        // its "@date" and "@datetime" become today's
+                        body(insertBlock(state.body.text, state.body.selection.min, state.body.selection.max, fillTemplateDates(n.body, LocalDateTime.now())))
                     }
                 })),
             )

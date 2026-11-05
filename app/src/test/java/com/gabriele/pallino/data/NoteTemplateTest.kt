@@ -38,6 +38,16 @@ class NoteTemplateTest {
         assertNull(store.saveNoteAsTemplate(template.id))
     }
 
+    @Test fun usingATemplateWritesTheDayInPlaceOfItsDateShortcuts() {
+        val store = editor()
+        val template = store.addNote(Note(NoteId(""), sid(0), "Meeting @date", "Started @datetime\n\n$markdown", type = NoteType.Template))
+        val note = store.useTemplate(template.id, java.time.LocalDateTime.of(2026, 11, 5, 9, 15))!!
+        assertEquals("Meeting 2026-11-05", note.title)
+        assertEquals("Started 2026-11-05 09:15\n\n$markdown", note.body)
+        // the template keeps them, for the next time
+        assertEquals("Meeting @date", store.note(template.id)!!.title)
+    }
+
     @Test fun eachUseCreatesAnIndependentNoteAndKeepsTheMarkdownAndMetadata() {
         val store = editor()
         val space = store.addSpace("Work", 0)

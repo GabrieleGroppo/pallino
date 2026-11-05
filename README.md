@@ -297,7 +297,9 @@ progetti e tag sono scorciatoie degli stessi filtri. Notes e archivio li condivi
 Nel testo sono disponibili anche i template: crea un template chiamato `event` e scegli `@event` per inserire
 il suo Markdown nel punto del cursore, senza il titolo. Gli spazi nei nomi diventano trattini; `date` e `datetime`
 sono riservati. I template con lo stesso nome appaiono come scelte separate. Per istruzioni visibili solo in
-modifica usa i commenti Markdown `<!-- istruzioni -->`; i segnaposto come `%luogo%` restano visibili.
+modifica usa i commenti Markdown `<!-- istruzioni -->`; i segnaposto come `%luogo%` restano visibili. Un `@date` o
+`@datetime` scritto nel template diventa la data (o data e ora) del momento in cui lo si usa: inserito con `@nome` o
+con la tile *Template* su Add, o con **Use template** (anche nel titolo); il template li tiene per la volta dopo.
 
 **Template per le note**: in alto in Notes, accanto all'archivio, **Templates** apre la raccolta di
 note Markdown riutilizzabili, filtrabile per spazio, progetto e tag. **New template** (il +) crea un modello

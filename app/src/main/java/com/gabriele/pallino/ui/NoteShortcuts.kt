@@ -11,15 +11,13 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.logic.notes.NOTE_DATE_SHORTCUTS
+import com.gabriele.pallino.logic.notes.fillTemplateDates
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val shortcutToken = Regex("(?:^|(?<=\\s))@([\\p{L}\\p{N}_-]*)$")
-private val dateShortcuts = linkedMapOf(
-    "date" to DateTimeFormatter.ISO_LOCAL_DATE,
-    "datetime" to DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"),
-)
+private val dateShortcuts = NOTE_DATE_SHORTCUTS
 
 /** A template's title is its reusable shortcut; the note body is inserted without its title. */
 internal fun templateShortcut(title: String): String = title.trim().lowercase(Locale.ROOT)
@@ -47,7 +45,8 @@ internal fun NoteShortcuts(value: TextFieldValue, templates: List<Note> = emptyL
         }
         snippets.forEach { (name, note) ->
             val space = if (snippets.count { it.first == name } > 1) spaces.firstOrNull { it.id == note.space }?.name?.let { " · $it" }.orEmpty() else ""
-            TextButton(onClick = { insert(note.body) }) { Text("@$name · ${note.title}$space") }
+            // the template's "@date" and "@datetime" become today's
+            TextButton(onClick = { insert(fillTemplateDates(note.body, LocalDateTime.now())) }) { Text("@$name · ${note.title}$space") }
         }
     }
 }

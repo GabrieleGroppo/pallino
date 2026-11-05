@@ -24,6 +24,7 @@ import com.gabriele.pallino.logic.toggleTodoLine
 import com.gabriele.pallino.logic.sinkDone
 import com.gabriele.pallino.logic.timeOf
 import com.gabriele.pallino.data.tasks.Proposed
+import com.gabriele.pallino.logic.notes.fillTemplateDates
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -1122,9 +1123,13 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     }
 
     /** Each use gets a new id and independent text, with the template's space, project and tags. */
-    fun useTemplate(id: NoteId): Note? {
+    fun useTemplate(id: NoteId, now: LocalDateTime = LocalDateTime.now(clock)): Note? {
         val source = note(id)?.takeIf { it.isTemplate } ?: return null
-        return addNote(source.copy(type = NoteType.Note, pinned = false, archived = false))
+        // "@date" and "@datetime" in it become the day the note is made
+        return addNote(source.copy(
+            type = NoteType.Note, pinned = false, archived = false,
+            title = fillTemplateDates(source.title, now), body = fillTemplateDates(source.body, now),
+        ))
     }
 
     /**
