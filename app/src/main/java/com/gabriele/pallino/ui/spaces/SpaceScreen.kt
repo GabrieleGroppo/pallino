@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.spaces
 
+import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
+import com.gabriele.pallino.ui.common.collapsible
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -161,7 +164,8 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
     }
 
     val h = space.header
-    Column(Modifier.fillMaxSize().background(h.bg)) {
+    val collapsing = rememberCollapsingHeaderState()
+    Column(Modifier.fillMaxSize().background(h.bg).nestedScroll(collapsing.connection)) {
         Column(
             Modifier
                 .statusBarsPadding()
@@ -178,43 +182,46 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                     }
                 }
             }
-            BasicTextField(
-                value = name,
-                onValueChange = {
-                    if (it.length <= SpaceNameMax || it.length < name.length) {
-                        name = it
-                        nameEdited = true
-                    }
-                },
-                singleLine = true,
-                textStyle = TextStyle(color = h.title, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-                cursorBrush = SolidColor(h.title),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged { if (!it.isFocused) saveName() }
-                    .semantics { contentDescription = "Space name" },
-                decorationBox = { inner ->
-                    Box {
-                        if (name.isEmpty()) Text("Space name", color = h.title.copy(alpha = 0.6f), fontSize = 36.sp, fontWeight = FontWeight.Bold)
-                        inner()
-                    }
-                },
-            )
-            if (nameTaken) {
-                Text(
-                    "“${name.trim()}” is already a space: pick another name",
-                    color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            // the name and what the space has go up as the page scrolls; Back stays
+            Column(Modifier.collapsible(collapsing), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                BasicTextField(
+                    value = name,
+                    onValueChange = {
+                        if (it.length <= SpaceNameMax || it.length < name.length) {
+                            name = it
+                            nameEdited = true
+                        }
+                    },
+                    singleLine = true,
+                    textStyle = TextStyle(color = h.title, fontSize = 36.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+                    cursorBrush = SolidColor(h.title),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { if (!it.isFocused) saveName() }
+                        .semantics { contentDescription = "Space name" },
+                    decorationBox = { inner ->
+                        Box {
+                            if (name.isEmpty()) Text("Space name", color = h.title.copy(alpha = 0.6f), fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                            inner()
+                        }
+                    },
                 )
-            } else if (isNew) {
-                Text("A new space: name it, pick its colour, then Create.", color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp)
-            } else {
-                Text(
-                    "$tasks open tasks · $notes " + (if (notes == 1) "note" else "notes") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
-                    color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp,
-                )
+                if (nameTaken) {
+                    Text(
+                        "“${name.trim()}” is already a space: pick another name",
+                        color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                } else if (isNew) {
+                    Text("A new space: name it, pick its colour, then Create.", color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp)
+                } else {
+                    Text(
+                        "$tasks open tasks · $notes " + (if (notes == 1) "note" else "notes") + " · ${projects.size} " + (if (projects.size == 1) "project" else "projects"),
+                        color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp,
+                    )
+                }
             }
         }
 

@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.tasks
 
+import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
+import com.gabriele.pallino.ui.common.collapsible
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
@@ -158,12 +161,14 @@ fun TasksScreen(
     }
     val filtersOn = filters.any
 
+    // scrolling the list takes the title up; the chips stay
+    val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize().background(main)) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             // header
             Column(Modifier.statusBarsPadding()) {
                 Row(
-                    Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp),
+                    Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = 16.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {

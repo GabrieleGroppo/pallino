@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.focus
 
+import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
+import com.gabriele.pallino.ui.common.collapsible
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import java.time.LocalDate
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
@@ -128,15 +131,17 @@ private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onRe
     val today = state.todayQueue.size
 
     val h = selectedSpace?.header ?: NeutralHeader
+    // scrolling the ranking takes the title up; Review today stays
+    val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize().background(h.bg)) {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
         Column(
             Modifier
                 .statusBarsPadding()
                 .padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Column {
+            Column(Modifier.collapsible(collapsing)) {
                 Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
                 if (state.sharedNavigation) Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {

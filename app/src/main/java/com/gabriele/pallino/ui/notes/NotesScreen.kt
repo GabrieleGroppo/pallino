@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
+import com.gabriele.pallino.ui.common.collapsible
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
@@ -153,10 +156,12 @@ fun NotesScreen(
     val others = state.others
     val count = state.count
 
+    // scrolling the notes takes the title up; the chips stay
+    val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize().background(main)) {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
         Column(Modifier.statusBarsPadding()) {
-            Row(Modifier.padding(start = 24.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (templates) "Templates" else if (archive) "Archive" else sp?.name ?: "All notes",

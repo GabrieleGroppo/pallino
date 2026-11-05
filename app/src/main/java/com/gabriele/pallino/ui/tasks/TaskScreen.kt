@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.tasks
 
+import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
+import com.gabriele.pallino.ui.common.collapsible
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
@@ -146,7 +149,8 @@ fun TaskScreen(
 
     Box(Modifier.fillMaxSize()) {
     val h = c.header
-    Column(Modifier.fillMaxSize().background(h.bg)) {
+    val collapsing = rememberCollapsingHeaderState()
+    Column(Modifier.fillMaxSize().background(h.bg).nestedScroll(collapsing.connection)) {
         Column(
             Modifier
                 .statusBarsPadding()
@@ -195,28 +199,31 @@ fun TaskScreen(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-                Box(
-                    Modifier
-                        .padding(top = 4.dp)
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(if (t.done) h.accent else Color.Transparent)
-                        .border(2.5.dp, h.accent, CircleShape)
-                        .clickable(role = Role.Checkbox) { toggleDone() }
-                        .semantics { contentDescription = if (t.done) "Mark as not done" else "Mark as done" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (t.done) Icon(AppIcons.CheckBold, null, tint = h.bg, modifier = Modifier.size(18.dp))
-                    else if (status == TaskStatus.InProgress) Icon(AppIcons.HalfDisk, null, tint = h.accent, modifier = Modifier.size(30.dp))
+            // the title and the description go up as the page scrolls; Back, Edit and Delete stay
+            Column(Modifier.collapsible(collapsing), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+                    Box(
+                        Modifier
+                            .padding(top = 4.dp)
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(if (t.done) h.accent else Color.Transparent)
+                            .border(2.5.dp, h.accent, CircleShape)
+                            .clickable(role = Role.Checkbox) { toggleDone() }
+                            .semantics { contentDescription = if (t.done) "Mark as not done" else "Mark as done" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (t.done) Icon(AppIcons.CheckBold, null, tint = h.bg, modifier = Modifier.size(18.dp))
+                        else if (status == TaskStatus.InProgress) Icon(AppIcons.HalfDisk, null, tint = h.accent, modifier = Modifier.size(30.dp))
+                    }
+                    Text(
+                        t.title, color = h.fg, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp,
+                        textDecoration = if (t.done) TextDecoration.LineThrough else null,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
-                Text(
-                    t.title, color = h.fg, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp,
-                    textDecoration = if (t.done) TextDecoration.LineThrough else null,
-                    modifier = Modifier.weight(1f),
-                )
+                if (t.desc.isNotEmpty()) Text(t.desc, color = h.fg.copy(alpha = 0.9f), fontSize = 16.sp, lineHeight = 22.sp)
             }
-            if (t.desc.isNotEmpty()) Text(t.desc, color = h.fg.copy(alpha = 0.9f), fontSize = 16.sp, lineHeight = 22.sp)
         }
 
         Column(

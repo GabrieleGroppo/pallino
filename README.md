@@ -442,6 +442,13 @@ principali (invio su Add, Done, Edit, scelte attive). Le schede delle note diven
 schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`), così le due modalità
 stanno in un posto solo.
 
+**Intestazioni che salgono**: scorrendo una pagina la parte grande dell'intestazione sale e sparisce prima che la
+pagina si muova, e torna solo quando si è di nuovo in cima e si tira giù. Il resto resta in alto: su Tasks e Notes
+(anche Templates e archivio) se ne va il titolo e restano le righe di spazi, progetti e tag; su Focus resta *Review
+today*; nel Profilo, nella pagina di una task e in quella di uno spazio restano Back e gli altri pulsanti, mentre
+salgono foto, nome e conteggi, il titolo della task con la sua descrizione, il nome dello spazio. Add e la pagina di
+una nota non cambiano.
+
 **Logo e colore dell'app**: due pallini bianchi semitrasparenti e una pillola bianca su beige (marrone chiaro,
 `#CBAE8B`), come l'icona. In alto a sinistra su Add il logo è affiancato dalla scritta **pallino** in DM Sans,
 con il punto ingrandito sulla “i”: toccandoli si apre una scheda con versione e conteggi di task, note, template,

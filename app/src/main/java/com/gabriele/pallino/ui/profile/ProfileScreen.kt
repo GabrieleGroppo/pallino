@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.profile
 
+import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
+import com.gabriele.pallino.ui.common.collapsible
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.gabriele.pallino.ui.ai.LocalModelsCard
 import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.AiStep
@@ -176,10 +179,12 @@ fun ProfileScreen(
     val exactOn = remember(permissionsSeen) { ReminderAlarms.exact(context) }
 
     val h = NeutralHeader
+    val collapsing = rememberCollapsingHeaderState()
     Column(
         Modifier
             .fillMaxSize()
-            .background(h.bg),
+            .background(h.bg)
+            .nestedScroll(collapsing.connection),
     ) {
         Column(
             Modifier
@@ -188,41 +193,44 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box {
-                    Box(
+            // the photo, the name and the counts go up as the page scrolls; Back stays
+            Column(Modifier.collapsible(collapsing), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Box {
+                        Box(
+                            Modifier
+                                .size(72.dp)
+                                .clip(CircleShape)
+                                .background(h.strong)
+                                .clickable(onClickLabel = if (ProfilePhoto.image == null) "Add a photo" else "Change or remove the photo") {
+                                    if (ProfilePhoto.image == null) choosePhoto() else photoMenu = true
+                                }
+                                .semantics { contentDescription = "Profile photo" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (!ProfilePhotoImage(72.dp)) Text(settings.initials, color = h.onStrong, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        }
+                        DropdownMenu(photoMenu, onDismissRequest = { photoMenu = false }) {
+                            DropdownMenuItem(text = { Text("Change photo") }, onClick = { photoMenu = false; choosePhoto() })
+                            DropdownMenuItem(text = { Text("Remove photo") }, onClick = { photoMenu = false; ProfilePhoto.remove(context) })
+                        }
+                    }
+                    // the name is changed in the profile page, with Pallino Cloud
+                    Column(
                         Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(h.strong)
-                            .clickable(onClickLabel = if (ProfilePhoto.image == null) "Add a photo" else "Change or remove the photo") {
-                                if (ProfilePhoto.image == null) choosePhoto() else photoMenu = true
-                            }
-                            .semantics { contentDescription = "Profile photo" },
-                        contentAlignment = Alignment.Center,
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button, onClickLabel = "Open the profile", onClick = onOpenAccount),
                     ) {
-                        if (!ProfilePhotoImage(72.dp)) Text(settings.initials, color = h.onStrong, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    }
-                    DropdownMenu(photoMenu, onDismissRequest = { photoMenu = false }) {
-                        DropdownMenuItem(text = { Text("Change photo") }, onClick = { photoMenu = false; choosePhoto() })
-                        DropdownMenuItem(text = { Text("Remove photo") }, onClick = { photoMenu = false; ProfilePhoto.remove(context) })
+                        Text(settings.firstName, color = h.title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                        if (settings.lastName.isNotBlank()) Text(settings.lastName, color = h.title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                // the name is changed in the profile page, with Pallino Cloud
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(role = Role.Button, onClickLabel = "Open the profile", onClick = onOpenAccount),
-                ) {
-                    Text(settings.firstName, color = h.title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                    if (settings.lastName.isNotBlank()) Text(settings.lastName, color = h.title, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Stat("$open", "open", h, Modifier.weight(1f))
+                    Stat("$done", "done", h, Modifier.weight(1f))
+                    Stat("${state.notes}", "notes", h, Modifier.weight(1f))
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Stat("$open", "open", h, Modifier.weight(1f))
-                Stat("$done", "done", h, Modifier.weight(1f))
-                Stat("${state.notes}", "notes", h, Modifier.weight(1f))
             }
         }
 
