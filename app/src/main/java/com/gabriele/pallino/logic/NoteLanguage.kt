@@ -53,9 +53,11 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
     var parent: Int? = null
     var under: Task? = null
     val code = structuredLines(note.body)
+    // a bookmark's first lines are what the site says, not the user's
+    val from = if (note.type == NoteType.Bookmark) BookmarkMarkdown.notesLine(note.body) else 0
     note.body.split('\n').forEachIndexed { i, line ->
         // a code block's lines are code, a table's are cells: not things to do
-        if (line.isBlank() || i in code) return@forEachIndexed
+        if (line.isBlank() || i in code || i < from) return@forEachIndexed
         val todo = todoLineRe.matchEntire(line)
         val item = todo != null || bulletLineRe.matches(line) || numberedLineRe.matches(line)
         val sub = item && listLevel(line) == 1

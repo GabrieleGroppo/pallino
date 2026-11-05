@@ -97,6 +97,8 @@ passati e lint senza errori anche rilanciati a parte. Da sistemare all'integrazi
 1. **Extract tasks legge anche titolo e descrizione del sito**: "Book your tickets by friday" diventa la task
    `> Book your tickets`. Con il parser nuovo: Extract tasks deve leggere solo le annotazioni
    (`BookmarkMarkdown.notes`).
+   *Sistemato su `bookmarks`*: le regole saltano le righe del sito (`BookmarkMarkdown.notesLine`); all'AI vanno solo
+   le annotazioni, con il titolo se l'ha scritto l'utente, e un bookmark senza annotazioni non la chiama.
 2. **Una citazione all'inizio delle annotazioni diventa la descrizione**, se il sito non ne ha: l'intero primo
    paragrafo (to-do e #tag compresi) finisce nel riquadro dell'anteprima, le annotazioni restano vuote, il to-do
    non si spunta e il tag non conta. Serve un segno che distingua la descrizione (per esempio un titolo nel link

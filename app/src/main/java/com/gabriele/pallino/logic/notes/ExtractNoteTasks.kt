@@ -1,6 +1,7 @@
 package com.gabriele.pallino.logic.notes
 
 import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.capTags
@@ -14,6 +15,7 @@ import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.Proposed
 import com.gabriele.pallino.data.tasks.TaskRepository
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 import com.gabriele.pallino.logic.extractTasks
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.formatTime
@@ -46,12 +48,12 @@ class ExtractNoteTasks(
         if (rules || preferences.extractionMode == ExtractionMode.Rules) {
             return NoteExtraction.Ready(extractTasks(note, existing, places, preferences.dayParts, now).withTagsOf(note))
         }
+        val text = writtenText(note)
+        if (text.isBlank()) return NoteExtraction.Ready(emptyList())
         val engine = preferences.aiEngine(AiStep.TaskExtraction)
         val people = spaces?.observeSpaces()?.first()?.firstOrNull { it.id == note.space }?.people.orEmpty().map { it.name }
         val parts = preferences.dayParts
-        val request = TaskExtractionRequest(
-            note.title + "\n" + note.body, now, clock.zone, people, places, parts.morning, parts.afternoon, parts.evening,
-        )
+        val request = TaskExtractionRequest(text, now, clock.zone, people, places, parts.morning, parts.afternoon, parts.evening)
         val today = now.toLocalDate()
         return when (val result = ai?.extractTasks(engine, request) ?: AiExtraction.Unavailable) {
             is AiExtraction.Success -> {
@@ -100,6 +102,16 @@ class ExtractNoteTasks(
             else -> NoteExtraction.Problem(result)
         }
     }
+}
+
+/**
+ * What the user wrote in [note], for the AI: its title and text; of a bookmark, only the notes (and the title when it
+ * isn't the page's), not what the site says.
+ */
+internal fun writtenText(note: Note): String {
+    if (note.type != NoteType.Bookmark) return note.title + "\n" + note.body
+    val notes = BookmarkMarkdown.notes(note.body)
+    return if (hasAutoTitle(note)) notes else note.title + "\n" + notes
 }
 
 /** A note's new tasks carry its tags, after their own (three at most, as always); a task changed keeps its own. */

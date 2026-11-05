@@ -3,6 +3,8 @@ package com.gabriele.pallino.logic.notes
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.ai.*
 import com.gabriele.pallino.data.settings.AppSettings
+import com.gabriele.pallino.data.bookmarks.BookmarkPreview
+import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 import java.time.*
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -189,5 +191,26 @@ class ExtractNoteTasksTest {
         assertEquals(NoteExtraction.Problem(AiExtraction.ModelMissing), extract(note, emptyList()))
         assertTrue(extract(note, emptyList(), rules = true) is NoteExtraction.Ready)
         assertEquals(1, ai.calls)
+    }
+
+    @Test fun aBookmarkGivesTasksOnlyFromItsNotes() = runTest {
+        val site = BookmarkPreview("https://example.org/show", "Book your tickets by friday", "Book your tickets by friday!")
+        val bookmark = Note(NoteId("b"), PERSONAL, site.title, BookmarkMarkdown.write(site, "- [ ] Ask Anna tomorrow"), type = NoteType.Bookmark)
+        // the rules: the to-do, not the site's title or description
+        val rules = ExtractNoteTasks(FakeSettingsRepository(), FakeTaskRepository(), Provider(AiExtraction.Failed), clock)
+        val proposals = (rules(bookmark, emptyList()) as NoteExtraction.Ready).proposals
+        assertEquals(listOf("Ask Anna"), proposals.map { it.task.title })
+        assertEquals("- [ ] Ask Anna tomorrow", proposals.single().task.source)
+        // the AI reads the notes alone, with a title the user wrote
+        val settings = FakeSettingsRepository().apply { this.settings.value = AppSettings(extractionMode = ExtractionMode.Ai) }
+        val ai = Provider(AiExtraction.Success(emptyList()))
+        ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)(bookmark, emptyList())
+        assertEquals("- [ ] Ask Anna tomorrow", ai.request?.text)
+        ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)(bookmark.copy(title = "Show"), emptyList())
+        assertEquals("Show\n- [ ] Ask Anna tomorrow", ai.request?.text)
+        // a bookmark with no notes has nothing to ask
+        val calls = ai.calls
+        assertEquals(NoteExtraction.Ready(emptyList()), ExtractNoteTasks(settings, FakeTaskRepository(), ai, clock)(bookmark.copy(body = BookmarkMarkdown.write(site)), emptyList()))
+        assertEquals(calls, ai.calls)
     }
 }
