@@ -113,6 +113,24 @@ class ExportTest {
     }
 
     @Test
+    fun markdownNeverHasTwoHeadings() {
+        fun note(title: String, body: String) = com.gabriele.pallino.data.Note(NoteId("n-5"), sid(0), title, body)
+        // a written title over a text with a heading of its own: the text's heading only
+        assertEquals("# Agenda\n\n- budget\n", noteMarkdown(note("Meeting", "# Agenda\n\n- budget")))
+        assertEquals("Monday\n\n# Agenda\n", noteMarkdown(note("Meeting", "Monday\n\n# Agenda")))
+        // a title taken from the text is already there: the text as it is
+        assertEquals("# Agenda\n- budget\n", noteMarkdown(note("Agenda", "# Agenda\n- budget")))
+        val words = note("Ideas for the charity…", "Ideas for the charity dinner menu\n- risotto")
+        assertEquals("Ideas for the charity dinner menu\n- risotto\n", noteMarkdown(words))
+        // read back from its file, it takes that title again, which follows the text
+        val back = parseNoteMarkdown(noteMarkdown(words), "Ideas for the charity")
+        assertEquals("Ideas for the charity…", back.title)
+        assertEquals(words.body, back.body)
+        // a file named otherwise keeps its name as the title
+        assertEquals("Menu", parseNoteMarkdown("Risotto\n", "Menu").title)
+    }
+
+    @Test
     fun aListKeepsItsTypeInThePallinoFile() {
         val list = com.gabriele.pallino.data.Note(NoteId("n-4"), sid(0), "Shopping", "- milk\n- bread", type = com.gabriele.pallino.data.NoteType.List)
         val file = notePallino(list, emptyList())

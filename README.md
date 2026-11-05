@@ -228,8 +228,11 @@ terzo. Dati di prima con più tag li tengono finché non vengono modificati.
 **Export**: dalla nota (menu ⋯: condividi, salva `.md`, salva `.pallino`) e "Export all notes" (zip, si sceglie il
 formato) dal Profilo. Il Markdown non usa librerie: è un parser scritto apposta.
 
-- **`.md`**, per le altre app: `# Titolo` e il testo, senza ciò che solo Pallino capisce (`==evidenziato==` e
-  `_sottolineato_` tengono solo il testo; i `#tag` scritti restano, progetto e task collegate restano fuori).
+- **`.md`**, per le altre app: il testo, senza ciò che solo Pallino capisce (`==evidenziato==` e `_sottolineato_`
+  tengono solo il testo; i `#tag` scritti restano, progetto e task collegate restano fuori). Il titolo va in cima come
+  `# Titolo` solo se è scritto a parte e il testo non ha già un suo `# titolo`: mai due titoli, né un titolo che
+  ripete le prime parole. Il nome del file è sempre il titolo; reimportato, un file senza `# titolo` che si chiama
+  come il titolo dato dal testo riprende quel titolo, che segue il testo.
 - **`.pallino`**, per non perdere nulla e reimportare: in alto titolo, progetto, tag e task collegate (e `Type: list`
   per una lista), poi il testo così com'è.
 

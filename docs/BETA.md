@@ -134,6 +134,9 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 - [ ] Nota con titolo vuoto che comincia con `# Riunione`: la scheda in Notes e la pagina (Preview) mostrano "Riunione" solo
   come titolo, non di nuovo sotto; in Edit `# Riunione` è nel testo. Con un titolo scritto, o con `# Riunione` più in
   basso, il testo si vede tutto.
+- [ ] Export `.md` (menu ⋯ della nota): titolo scritto e testo senza `# titolo` → `# Titolo` in cima; titolo scritto e
+  testo con un suo `# titolo` → solo quello; titolo preso dal testo → il testo così com'è. Reimportando il file
+  il titolo torna com'era.
 - [ ] Add vuoto (task e nota): sotto il testo non c'è più la spiegazione dei comandi e del Markdown.
 - [ ] Add con testo (task, poi nota con titolo e progetto): *Clear* svuota tutto; *Undo* sul toast rimette tutto com'era;
   durante l'ascolto c'è solo *Cancel*.

@@ -5,6 +5,7 @@ import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.logic.notes.hasAutoTitle
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -43,8 +44,17 @@ fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String 
     append(note.body.trim()).append('\n')
 }
 
-/** A note as plain Markdown: the title as "# Title", then the text without what only Pallino understands. */
-fun noteMarkdown(note: Note): String = "# " + note.title.replace('\n', ' ').trim() + "\n\n" + portableMarkdown(note.body.trim()) + "\n"
+/**
+ * A note as plain Markdown: its text without what only Pallino understands, under "# Title" only when the title is
+ * one written apart and the text has no "# heading" of its own. Never two headings, nor a title repeating the text's
+ * first words: a title taken from the text is already in it, and the file's name ([noteFileName]) says it too.
+ */
+fun noteMarkdown(note: Note): String {
+    val body = portableMarkdown(note.body.trim())
+    val title = note.title.replace('\n', ' ').trim()
+    val heading = title.isNotEmpty() && !hasAutoTitle(note) && parseBlocks(body).none { it.kind == BlockKind.H1 }
+    return (if (heading) "# $title\n\n" else "") + body + "\n"
+}
 
 private val highlightRe = Regex("==([^=]+)==")
 private val underlineMarkRe = Regex(UNDERLINE)
@@ -63,13 +73,15 @@ fun noteExport(note: Note, tasks: List<Task>, project: String?, format: NoteForm
 
 /** "Charity dinner – menu" → "charity-dinner-menu.md" (or .pallino). */
 fun noteFileName(note: Note, format: NoteFormat = NoteFormat.Markdown): String {
-    val slug = note.title.lowercase()
-        .replace(Regex("[^\\p{L}\\p{N}]+"), "-")
-        .trim('-')
-        .take(60)
-        .ifEmpty { "note-${note.id.value.take(8)}" }
+    val slug = fileSlug(note.title).ifEmpty { "note-${note.id.value.take(8)}" }
     return "$slug.${format.ext}"
 }
+
+/** "Charity dinner – menu" → "charity-dinner-menu": a title as a file's name. */
+private fun fileSlug(title: String) = title.lowercase()
+    .replace(Regex("[^\\p{L}\\p{N}]+"), "-")
+    .trim('-')
+    .take(60)
 
 /** Every note as its own file in one zip archive; same-name files get the note id appended. */
 fun notesZip(
@@ -135,6 +147,8 @@ fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): Im
             body = body.lines().drop(1).joinToString("\n").trim()
         }
     }
+    // a file named after the title its text gives (a note exported without a heading) takes that title, and follows it
+    if (title == null && fileSlug(fallbackTitle) == fileSlug(autoTitle(type, body))) title = autoTitle(type, body)
     return ImportedNote(title ?: fallbackTitle, tags, tasks, body, project, type)
 }
 
