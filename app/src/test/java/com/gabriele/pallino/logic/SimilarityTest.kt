@@ -51,6 +51,20 @@ class SimilarityTest {
     }
 
     @Test
+    fun aMergedListKeepsOneTitleAndOnlyItems() {
+        val list = com.gabriele.pallino.data.NoteType.List
+        val groceries = Note(NoteId("a"), sid(0), "Groceries", "- [ ] milk\n- [x] bread", type = list)
+        val saturday = Note(NoteId("b"), sid(0), "Saturday shopping", "- [ ] Milk\n- [ ] eggs\n  - [ ] free range\n- [x] coffee", type = list)
+        val merged = mergeNotes(groceries, saturday)
+        assertEquals("Groceries", merged.title)
+        // no "## Saturday shopping": its items join, in the list's style, the ticked ones at the bottom
+        assertEquals("- [ ] milk\n- [ ] eggs\n  - [ ] free range\n- [x] bread\n- [x] coffee", merged.body)
+        // a text note folded into a list gives items, not headings
+        val note = Note(NoteId("c"), sid(0), "Market", "# Market\nApples\n\n## Fruit\n- pears")
+        assertEquals("- [ ] milk\n- [ ] Apples\n- [ ] pears\n- [x] bread", mergeNotes(groceries, note).body)
+    }
+
+    @Test
     fun storeMergeMovesTasksAndRemovesTheOtherNote() {
         val s = demoStore()
         val t = s.addTask(com.gabriele.pallino.data.Task(tid(0), sid(2), "Book a tasting", day = inDays(1), noteId = NOTE_DINNER_IDEAS))

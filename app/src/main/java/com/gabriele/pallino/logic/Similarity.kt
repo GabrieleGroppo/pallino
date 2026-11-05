@@ -1,6 +1,7 @@
 package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteType
 import kotlin.math.sqrt
 
 /**
@@ -56,14 +57,24 @@ fun similarNotes(note: Note, all: List<Note>, limit: Int = 3): List<Pair<Note, D
 /**
  * [other] folded into [keep]: keep's text, then other's under a heading with its title, minus the lines keep
  * already has (to-dos match whether ticked or not); tags together; pinned if either was. It stays in the archive, or
- * out of it, as [keep] is.
+ * out of it, as [keep] is. A list stays one list under its one title: other's lines become its items, in its style,
+ * with no title or heading among them, and the ticked ones go to the bottom.
  */
 fun mergeNotes(keep: Note, other: Note): Note {
     fun key(line: String) = plainText(line.replace(Regex("^\\s*[-*] \\[( |x|X)]\\s?"), "").replace(Regex("^\\s*([-*]|\\d+\\.)\\s+"), ""))
         .lowercase()
     val known = keep.body.split('\n').map(::key).filter { it.isNotBlank() }.toSet()
     val extra = other.body.split('\n').filter { it.isBlank() || key(it) !in known }.joinToString("\n").trim()
-    val body = if (extra.isEmpty()) keep.body else keep.body.trimEnd() + "\n\n## " + other.title + "\n" + extra
+    val body = when {
+        extra.isEmpty() -> keep.body
+        keep.type == NoteType.List -> {
+            val items = parseBlocks(extra).filterNot { it.kind == BlockKind.H1 || it.kind == BlockKind.H2 }
+                // the first of them can't hang under keep's last item
+                .mapIndexed { i, b -> ListItem(b.text.trim(), b.done, if (i == 0) 0 else b.level) }
+            if (items.isEmpty()) keep.body else sinkDone(listBody(listItems(keep.body) + items, listStyle(keep.body)))
+        }
+        else -> keep.body.trimEnd() + "\n\n## " + other.title + "\n" + extra
+    }
     return keep.copy(
         body = body,
         tags = (keep.tags + other.tags).distinctBy { it.lowercase() },
