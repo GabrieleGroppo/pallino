@@ -2,13 +2,14 @@ package com.gabriele.pallino.logic.notes
 
 /**
  * The Markdown notes understand, line by line: # headings (to ######), - or + list, 1. or 1) list, - [ ] to-do,
- * > quote, --- rule, ``` code blocks, | tables |,
+ * > quote, --- rule, ``` code blocks, | tables |, [^1]: footnotes,
  * and in a line **bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, links, plus #tags anywhere in the
  * title or text. Written by hand, no library: Pallino's syntax differs from Markdown in places (_ underlines), and
  * each line keeps its number, which a tap on a to-do changes. docs/MARKDOWN.md has the plan.
  */
 /** H3 is "###" and the smaller ones, down to "######". */
-enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Rule, Table }
+/** A Footnote is a "[^id]: …" line: its [Block.marker] is the id, its [Block.level] its number. */
+enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Rule, Table, Footnote }
 
 /**
  * [marker] is the number for a numbered item ("3." or "3)"), a code block's language ("kotlin"), or the kind of an
@@ -85,11 +86,46 @@ internal fun fencesIn(lines: List<String>, openEnded: Boolean = false): List<Fen
 internal fun fencedLines(text: String, openEnded: Boolean = false): Set<Int> =
     fencesIn(text.split('\n'), openEnded).flatMap { it.open..minOf(it.close, text.count { c -> c == '\n' }) }.toSet()
 
-/** The lines of code blocks and tables: Extract tasks doesn't make tasks of them, a merge keeps them whole. */
+/** "[^note]: words": a footnote. */
+internal val footnoteDefRe = Regex("""^ {0,3}\[\^([^\]\s]+)]:[ \t]*(.*)$""")
+
+/** "[id]: https://… "title"": what "[words][id]" opens. Only a web address, so that "[note]: words" stays words. */
+private val linkDefRe = Regex("""^ {0,3}\[((?:\\.|[^\]\\^])(?:\\.|[^\]\\])*)]:[ \t]*(<[^<>\n]+>|\S+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$""")
+
+/** Whether [line] says what "[words][id]" opens: such a line isn't shown. */
+internal fun isLinkDefinition(line: String) = linkDefRe.matchEntire(line)?.let { webAddress(it.groupValues[2]) != null } ?: false
+
+/**
+ * The links and footnotes [text] defines, outside its code blocks: a footnote's number is the order in which the text
+ * first uses it ("see[^b] and[^a]" makes b 1 and a 2), then the order of the ones it never uses.
+ */
+fun noteReferences(text: String): References {
+    if ("]:" !in text) return References.None
+    val lines = text.split('\n')
+    val code = fencedLines(text)
+    val links = mutableMapOf<String, String>()
+    val notes = mutableListOf<String>()
+    lines.forEachIndexed { i, l ->
+        if (i in code) return@forEachIndexed
+        linkDefRe.matchEntire(l)?.takeIf { webAddress(it.groupValues[2]) != null }?.let { links.putIfAbsent(referenceKey(it.groupValues[1]), it.groupValues[2].removeSurrounding("<", ">")) }
+        footnoteDefRe.matchEntire(l)?.let { notes += referenceKey(it.groupValues[1]) }
+    }
+    if (links.isEmpty() && notes.isEmpty()) return References.None
+    val used = Regex("""\[\^([^\]\s]+)](?!:)""").findAll(lines.filterIndexed { i, _ -> i !in code }.joinToString("\n"))
+        .map { referenceKey(it.groupValues[1]) }.filter { it in notes }.distinct().toList()
+    val order = used + notes.distinct().filterNot { it in used }
+    return References(links, order.withIndex().associate { (n, id) -> id to n + 1 })
+}
+
+/**
+ * The lines of code blocks, tables and link definitions: Extract tasks doesn't make tasks of them, a merge keeps them
+ * whole.
+ */
 internal fun structuredLines(text: String): Set<Int> {
     val lines = text.split('\n')
     val code = fencedLines(text)
     val out = code.toMutableSet()
+    lines.forEachIndexed { i, l -> if (i !in code && isLinkDefinition(l)) out += i }
     var i = 0
     while (i < lines.size) {
         val table = if (i in code) null else tableAt(lines, i)
@@ -202,6 +238,18 @@ fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
             i = fence.close + 1
             continue
         }
+        if (!perLine) {
+            // what "[words][id]" opens isn't shown; a footnote is, with its number, at the end
+            if (isLinkDefinition(lines[i])) {
+                i++
+                continue
+            }
+            footnoteDefRe.matchEntire(lines[i])?.let {
+                out += Block(BlockKind.Footnote, it.groupValues[2], i, marker = it.groupValues[1])
+                i++
+                continue
+            }
+        }
         val table = if (perLine) null else tableAt(lines, i)
         if (table != null) {
             val (t, end) = table
@@ -212,5 +260,7 @@ fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
         lineBlock(lines[i], i)?.let { out += it }
         i++
     }
-    return if (perLine) out.map { if (it.kind == BlockKind.Quote) it.copy(level = 0) else it } else quotes(nested(out, raw))
+    if (perLine) return out.map { if (it.kind == BlockKind.Quote) it.copy(level = 0) else it }
+    val refs = noteReferences(body)
+    return quotes(nested(out, raw)).map { if (it.kind == BlockKind.Footnote) it.copy(level = refs.footnote(it.marker) ?: 0) else it }
 }

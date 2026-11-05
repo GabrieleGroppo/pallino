@@ -38,17 +38,22 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.logic.notes.Block
 import com.gabriele.pallino.logic.notes.BlockKind
 import com.gabriele.pallino.logic.notes.ColumnAlign
 import com.gabriele.pallino.logic.notes.MarkdownTable
+import com.gabriele.pallino.logic.notes.References
+import com.gabriele.pallino.logic.notes.noteReferences
 import com.gabriele.pallino.logic.notes.inlineSegments
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.ui.AppIcons
@@ -65,8 +70,8 @@ import com.gabriele.pallino.ui.theme.Header
  * A link is underlined; with [onLink] a tap on it opens it (on a card, which is a button already, it is only
  * underlined).
  */
-fun markdownText(s: String, onLink: ((String) -> Unit)? = null): AnnotatedString = buildAnnotatedString {
-    inlineSegments(s).forEach { seg ->
+fun markdownText(s: String, onLink: ((String) -> Unit)? = null, refs: References = References.None): AnnotatedString = buildAnnotatedString {
+    inlineSegments(s, refs).forEach { seg ->
         val style = SpanStyle(
             fontWeight = if (seg.bold || seg.tag) FontWeight.Bold else null,
             fontStyle = if (seg.italic) FontStyle.Italic else null,
@@ -83,6 +88,9 @@ fun markdownText(s: String, onLink: ((String) -> Unit)? = null): AnnotatedString
                 else -> Color.Unspecified
             },
             color = if (seg.highlight) HighlightInk else Color.Unspecified,
+            // a footnote's number, small and raised
+            fontSize = if (seg.footnote) 0.7.em else TextUnit.Unspecified,
+            baselineShift = if (seg.footnote) BaselineShift.Superscript else null,
         )
         val link = seg.link
         if (link != null && onLink != null) {
@@ -113,7 +121,11 @@ fun rememberLinkOpener(): (String) -> Unit {
 fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLine: Int? = null, onToggle: (Int) -> Unit) {
     val all = remember(body) { parseBlocks(body) }
     val openLink = rememberLinkOpener()
-    val blocks = remember(all, titleLine) { all.filterNot { it.line == titleLine } }
+    val refs = remember(body) { noteReferences(body) }
+    val md = remember(openLink, refs) { { s: String -> markdownText(s, openLink, refs) } }
+    // the footnotes go at the end, in the order of their numbers
+    val blocks = remember(all, titleLine) { all.filterNot { it.line == titleLine || it.kind == BlockKind.Footnote } }
+    val footnotes = remember(all) { all.filter { it.kind == BlockKind.Footnote }.sortedBy { it.level } }
     Column(
         modifier
             .fillMaxWidth()
@@ -125,11 +137,12 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLin
             when (b.kind) {
                 BlockKind.Code -> CodeBlock(b.text, h)
                 BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
-                BlockKind.Table -> b.table?.let { TableBlock(it, h, openLink) }
-                BlockKind.Quote -> if (b.marker.isNotEmpty()) AlertBlock(b, h, openLink) else TextBlock(b, h, openLink, onToggle)
-                else -> TextBlock(b, h, openLink, onToggle)
+                BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
+                BlockKind.Quote -> if (b.marker.isNotEmpty()) AlertBlock(b, h, md) else TextBlock(b, h, md, onToggle)
+                else -> TextBlock(b, h, md, onToggle)
             }
         }
+        if (footnotes.isNotEmpty()) Footnotes(footnotes, h, md)
     }
 }
 
@@ -137,7 +150,7 @@ private val headings = setOf(BlockKind.H1, BlockKind.H2, BlockKind.H3)
 
 /** A heading, a paragraph, a quote or a list item, with its tick, dot or number. */
 @Composable
-private fun TextBlock(b: Block, h: Header, openLink: (String) -> Unit, onToggle: (Int) -> Unit) {
+private fun TextBlock(b: Block, h: Header, md: (String) -> AnnotatedString, onToggle: (Int) -> Unit) {
     Row(
         // a sub-item sits one step in for each level
         Modifier.padding(top = if (b.kind in headings) 8.dp else 0.dp, start = 28.dp * b.level),
@@ -173,7 +186,7 @@ private fun TextBlock(b: Block, h: Header, openLink: (String) -> Unit, onToggle:
             else -> Triple(17.sp, FontWeight.Normal, 25.sp)
         }
         Text(
-            markdownText(if (b.kind == BlockKind.Quote) "“${quoteLines(b.text)}”" else b.text, openLink),
+            md(if (b.kind == BlockKind.Quote) "“${quoteLines(b.text)}”" else b.text),
             modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
             color = h.fg.copy(alpha = if (b.done) 0.8f else if (b.kind == BlockKind.Quote) 0.92f else 1f),
             fontSize = size,
@@ -195,7 +208,7 @@ internal fun alertTitle(kind: String) = kind.lowercase().replaceFirstChar { it.u
 
 /** A GitHub alert ("> [!TIP]"): its kind as a title, then its text, in a box. */
 @Composable
-private fun AlertBlock(b: Block, h: Header, openLink: (String) -> Unit) {
+private fun AlertBlock(b: Block, h: Header, md: (String) -> AnnotatedString) {
     Column(
         Modifier
             .padding(start = 28.dp * b.level)
@@ -206,7 +219,7 @@ private fun AlertBlock(b: Block, h: Header, openLink: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(alertTitle(b.marker), color = h.fg, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
-        if (b.text.isNotBlank()) Text(markdownText(quoteLines(b.text), openLink), color = h.fg, fontSize = 17.sp, lineHeight = 25.sp)
+        if (b.text.isNotBlank()) Text(md(quoteLines(b.text)), color = h.fg, fontSize = 17.sp, lineHeight = 25.sp)
     }
 }
 
@@ -215,7 +228,7 @@ private fun AlertBlock(b: Block, h: Header, openLink: (String) -> Unit) {
  * screen, about), lined up as the line of dashes says; a table wider than the page scrolls sideways.
  */
 @Composable
-private fun TableBlock(table: MarkdownTable, h: Header, openLink: (String) -> Unit) {
+private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> AnnotatedString) {
     val rows = listOf(table.header) + table.rows
     val columns = table.header.size
     val scroll = rememberScrollState()
@@ -234,7 +247,7 @@ private fun TableBlock(table: MarkdownTable, h: Header, openLink: (String) -> Un
                 rows.forEachIndexed { r, cells ->
                     cells.forEachIndexed { c, cell ->
                         Text(
-                            markdownText(cell, openLink),
+                            md(cell),
                             color = h.fg, fontSize = 15.sp, lineHeight = 21.sp,
                             fontWeight = if (r == 0) FontWeight.Bold else null,
                             textAlign = when (table.aligns[c]) {
@@ -278,6 +291,20 @@ private fun TableBlock(table: MarkdownTable, h: Header, openLink: (String) -> Un
                         y += line
                     }
                 }
+            }
+        }
+    }
+}
+
+/** The footnotes at the end of a note, under a short line: each with its number. */
+@Composable
+private fun Footnotes(notes: List<Block>, h: Header, md: (String) -> AnnotatedString) {
+    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        TitleRule(h.fg.copy(alpha = 0.28f), Modifier.fillMaxWidth(0.3f).padding(bottom = 4.dp))
+        notes.forEach { n ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("${n.level}.", color = h.fg.copy(alpha = 0.8f), fontSize = 14.sp, lineHeight = 20.sp)
+                Text(md(n.text), color = h.fg.copy(alpha = 0.8f), fontSize = 14.sp, lineHeight = 20.sp)
             }
         }
     }

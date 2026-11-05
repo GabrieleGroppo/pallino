@@ -59,6 +59,16 @@ class MarkdownPreviewTest {
     }
 
     @Test
+    fun footnotesGoAtTheEndWithTheirNumbersAndDefinitionsAreNotShown() {
+        rule.setContent { NotePreview("Claim[^src] and [docs][d]\n\n[^src]: The source\n[d]: https://x.org", NeutralHeader) {} }
+        rule.onNodeWithText("The source").assertExists()
+        rule.onNodeWithText("1.").assertExists()
+        rule.onNodeWithText("Claim1 and docs").assertExists()
+        rule.onAllNodesWithText("[^", substring = true).assertCountEquals(0)
+        rule.onAllNodesWithText("https://x.org", substring = true).assertCountEquals(0)
+    }
+
+    @Test
     fun codeIsInATypewriterFontAndStrikeIsCrossedOut() {
         val text = markdownText("`x` ~~y~~")
         assertEquals("x y", text.text)

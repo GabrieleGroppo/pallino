@@ -74,6 +74,9 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   tag, to-do, titolo o task, e Invio non continua le liste. Un blocco non ancora chiuso resta testo.
   Tabelle come su GitHub: `| A | B |`, sotto `|---|--:|` (`:-:` al centro, `--:` a destra), poi le righe; in anteprima
   con l'intestazione in grassetto, celle con stili e link, e scorrono di lato se sono larghe. Nella scheda le prime righe.
+  Note a piè di pagina: `[^1]` nel testo diventa un numero in apice, `[^1]: testo` va in fondo, numerato nell'ordine in
+  cui le note sono usate. Link per riferimento: `[parole][id]`, `[id][]` o `[id]`, con `[id]: https://…` su una riga (che in
+  anteprima non si vede).
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
   un indirizzo `#` e `&` non sono tag né progetti. Con Invio su un elemento di lista non vuoto

@@ -42,6 +42,7 @@ import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.logic.isTagLine
 import com.gabriele.pallino.logic.noteTags
 import com.gabriele.pallino.logic.notes.parseBlocks
+import com.gabriele.pallino.logic.notes.noteReferences
 import com.gabriele.pallino.logic.notes.titleHeadingLine
 import com.gabriele.pallino.ui.notes.alertTitle
 import com.gabriele.pallino.ui.notes.markdownText
@@ -66,7 +67,12 @@ fun TitleRule(color: Color, modifier: Modifier = Modifier) {
 fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
     val c = space
     // tag-only lines become chips at the bottom instead of text; the heading the title is taken from is the title
-    val blocks = remember(n) { titleHeadingLine(n).let { title -> parseBlocks(n.body).filterNot { (it.kind != BlockKind.Code && isTagLine(it.text)) || it.line == title } }.take(6) }
+    val blocks = remember(n) {
+        titleHeadingLine(n).let { title ->
+            parseBlocks(n.body).filterNot { (it.kind != BlockKind.Code && isTagLine(it.text)) || it.line == title || it.kind == BlockKind.Footnote }
+        }.take(6)
+    }
+    val refs = remember(n.body) { noteReferences(n.body) }
     val tags = remember(n.tags, n.title, n.body) { (n.tags + noteTags(n.title + " " + n.body)).distinctBy { it.lowercase() } }
     // a list with ticks: how many are ticked, of how many
     val progress = remember(n.type, n.body) {
@@ -90,7 +96,7 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
                         TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 3.dp))
                     } else if (b.kind == BlockKind.Table) {
                         // a table's first rows, their cells separated by " · "
-                        Text(markdownText(b.text), color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Text(markdownText(b.text, refs = refs), color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     } else if (b.kind == BlockKind.Code) {
                         // without wrapping, Ellipsis would cut after the first line: the first three, cut at the side
                         val lines = b.text.lines()
@@ -120,6 +126,7 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
                                     b.marker.isNotEmpty() -> "**${alertTitle(b.marker)}:** ${quoteLines(b.text)}"
                                     else -> quoteLines(b.text)
                                 },
+                                refs = refs,
                             ),
                             color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp,
                             fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2 || b.kind == BlockKind.H3) FontWeight.Bold else null,

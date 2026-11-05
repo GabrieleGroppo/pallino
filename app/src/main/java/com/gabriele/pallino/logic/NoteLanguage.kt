@@ -15,6 +15,7 @@ import com.gabriele.pallino.logic.notes.LinkedTasks
 import com.gabriele.pallino.logic.notes.TAG
 import com.gabriele.pallino.logic.notes.bulletLineRe
 import com.gabriele.pallino.logic.notes.fencedLines
+import com.gabriele.pallino.logic.notes.footnoteDefRe
 import com.gabriele.pallino.logic.notes.structuredLines
 import com.gabriele.pallino.logic.notes.headingLineRe
 import com.gabriele.pallino.logic.notes.inlinePlainText
@@ -64,6 +65,7 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
                 val content = bulletLineRe.matchEntire(line)?.groupValues?.get(1)
                     ?: numberedLineRe.matchEntire(line)?.groupValues?.get(3)
                     ?: quoteLineRe.matchEntire(line)?.groupValues?.get(2)?.takeUnless { it.trim().startsWith("[!") }
+                    ?: footnoteDefRe.matchEntire(line)?.groupValues?.get(2)
                     ?: line
                 val p = TaskParse(content, places, now = now, dayParts = dayParts)
                 if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineSet) content else null
@@ -242,11 +244,14 @@ private const val TITLE_TRIM = ",;:.- "
  * when there is no text.
  */
 fun noteTitleFrom(body: String): String {
-    val blocks = parseBlocks(stripProjects(stripTags(body))).filter { it.kind != BlockKind.Code && it.kind != BlockKind.Table }
+    val blocks = parseBlocks(stripProjects(stripTags(body))).filter { it.kind !in notTitles }
     fun words(b: Block) = plainText(b.text).replace(Regex("\\s+"), " ").trimEnd { it in TITLE_TRIM }.takeIf { it.isNotBlank() }
     blocks.filter { it.kind == BlockKind.H1 }.firstNotNullOfOrNull(::words)?.let { return it }
     return blocks.firstNotNullOfOrNull(::words)?.let(::shortTitle) ?: "New note"
 }
+
+/** Code, a table or a footnote isn't what a title is taken from. */
+private val notTitles = setOf(BlockKind.Code, BlockKind.Table, BlockKind.Footnote)
 
 /** [s] as it is if it fits in [TITLE_CHARS]; otherwise up to the last word that fits (cut mid-word if one word is longer), and "…". */
 fun shortTitle(s: String): String {
