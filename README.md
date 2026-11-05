@@ -181,10 +181,11 @@ Qualità, memoria e tempi dei due modelli sul Pixel 10a restano da misurare su h
 Il pulsante **N tasks** apre Tasks filtrata sulla nota. Le to-do della nota restano testo: non si
 sincronizzano con le task.
 
-**Note simili e unione**: nella pagina della nota, il menu ✦ **AI** (con *Extract tasks*) elenca come *Merge with “…”*
-le note dello stesso spazio che si somigliano, con quanto (coseno tra vettori di parole + tag in comune: un sostituto
-offline degli embedding); senza note simili dice *Merge: no similar notes*. Sceglierne una chiede quale tenere (con
-*Open* per leggere l'altra), mostra l'anteprima e unisce: le righe già presenti non si ripetono, i tag si sommano (fino
+**Note simili e unione**: nella pagina della nota, il menu ✦ **AI** (con *Extract tasks*) ha *Merge…* con quante sono
+le note dello stesso spazio che si somigliano (coseno tra vettori di parole + tag in comune: un sostituto offline degli
+embedding); senza, *Merge* è spento con *No similar notes*. *Merge…* apre un foglio che le elenca tutte, dalla più
+simile, con quanto e *Open*, e scorre quando sono tante. Sceglierne una chiede quale tenere (di nuovo con *Open*),
+mostra l'anteprima e unisce: le righe già presenti non si ripetono, i tag si sommano (fino
 a tre), le task della nota assorbita passano a quella tenuta. Una **lista** resta una lista con il suo solo titolo: le
 righe dell'altra diventano suoi elementi, nel suo stile, senza titoli in mezzo, e le spuntate vanno in fondo.
 

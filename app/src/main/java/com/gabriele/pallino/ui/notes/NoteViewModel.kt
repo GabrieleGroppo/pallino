@@ -124,7 +124,7 @@ class NoteViewModel(
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
             projects = projectList.filter { it.space == note.space }, linkedTasks = taskItems.count { it.noteId == id },
-            similar = similarNotes(note, all), templates = all.filter { it.id != id }, candidates = proposed.proposals,
+            similar = similarNotes(note, all, limit = 50), templates = all.filter { it.id != id }, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces,
             pallino = notePallino(note, taskItems, projectList.firstOrNull { it.id == note.projectId }?.name),

@@ -369,6 +369,8 @@ fun NoteDetailScreen(
     var moreMenu by remember(noteId) { mutableStateOf(false) }
     var projectMenu by remember(noteId) { mutableStateOf(false) }
     var aiMenu by remember(noteId) { mutableStateOf(false) }
+    // the sheet of the similar notes, to pick the one to merge with
+    var pickingMerge by remember(noteId) { mutableStateOf(false) }
     val linkedCount = state.linkedTasks
     // the note to merge with, while the merge sheet is open
     var merging by remember(noteId) { mutableStateOf<Note?>(null) }
@@ -610,35 +612,26 @@ fun NoteDetailScreen(
                                     onAction(NoteAction.ExtractTasks)
                                 },
                             )
-                            // the notes of the space that look like this one: one to fold in, after a look at the result
+                            // the notes of the space that look like this one, in a sheet of their own: there can be many
                             val similar = state.similar
-                            if (similar.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text("Merge: no similar notes", color = Ink.Muted) },
-                                    leadingIcon = { Icon(AppIcons.Merge, null, tint = Ink.Faint, modifier = Modifier.size(20.dp)) },
-                                    onClick = {},
-                                    enabled = false,
-                                )
-                            }
-                            similar.forEach { (other, score) ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text("Merge with “${other.title}”", color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(
-                                                "${(score * 100).toInt()}% similar" + if (other.archived) " · archived" else "",
-                                                color = Ink.Muted, fontSize = 12.sp,
-                                            )
-                                        }
-                                    },
-                                    leadingIcon = { Icon(AppIcons.Merge, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                                    onClick = {
-                                        aiMenu = false
-                                        if (editing) finishEditing()
-                                        merging = other
-                                    },
-                                )
-                            }
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(if (similar.isEmpty()) "Merge" else "Merge…", color = if (similar.isEmpty()) Ink.Muted else Ink.Text)
+                                        Text(
+                                            when (similar.size) { 0 -> "No similar notes"; 1 -> "1 similar note"; else -> "${similar.size} similar notes" },
+                                            color = Ink.Muted, fontSize = 12.sp,
+                                        )
+                                    }
+                                },
+                                leadingIcon = { Icon(AppIcons.Merge, null, tint = if (similar.isEmpty()) Ink.Faint else Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                onClick = {
+                                    aiMenu = false
+                                    if (editing) finishEditing()
+                                    pickingMerge = true
+                                },
+                                enabled = similar.isNotEmpty(),
+                            )
                         }
                     }
                     if (linkedCount > 0) {
@@ -761,6 +754,20 @@ fun NoteDetailScreen(
                 dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
             )
         }
+        if (pickingMerge) {
+            MergePickSheet(
+                similar = state.similar,
+                onDismiss = { pickingMerge = false },
+                onOpen = { other ->
+                    pickingMerge = false
+                    onOpenNote(other.id)
+                },
+                onPick = { other ->
+                    pickingMerge = false
+                    merging = other
+                },
+            )
+        }
         merging?.let { other ->
             MergeSheet(
                 current = note,
@@ -784,6 +791,62 @@ fun NoteDetailScreen(
 }
 
 /** Choose which of two similar notes stays, see the result, merge. */
+/** The notes like this one, most similar first, scrolling when they are many: a tap picks one to merge with, Open reads it. */
+@Composable
+private fun MergePickSheet(similar: List<Pair<Note, Double>>, onDismiss: () -> Unit, onOpen: (Note) -> Unit, onPick: (Note) -> Unit) {
+    BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0x7314141B))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+        )
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(Ink.Elevated)
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).background(Ink.Handle, RoundedCornerShape(2.dp)))
+            Text("Merge with", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+            Column(
+                Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                similar.forEach { (other, score) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Ink.Chip)
+                            .clickable(onClickLabel = "Merge with this note") { onPick(other) }
+                            .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(AppIcons.Merge, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
+                        // notes with one title (the ones to merge, often) told apart by how their text starts
+                        val start = autoTitle(other.type, other.body).takeIf { other.body.isNotBlank() && it != other.title }
+                        Column(Modifier.weight(1f)) {
+                            Text(other.title, color = Ink.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                listOfNotNull("${(score * 100).toInt()}% similar", "archived".takeIf { other.archived }, start).joinToString(" · "),
+                                color = Ink.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        TextButton(onClick = { onOpen(other) }) { Text("Open", color = Ink.Text) }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -> Unit, onOpen: () -> Unit, onMerge: (keepCurrent: Boolean) -> Unit) {
     var keepCurrent by remember(other.id) { mutableStateOf(true) }
