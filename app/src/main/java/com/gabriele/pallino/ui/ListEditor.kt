@@ -69,6 +69,7 @@ import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.listBody
 import com.gabriele.pallino.logic.listItems
 import com.gabriele.pallino.logic.listStyle
+import com.gabriele.pallino.ui.notes.NoteText
 
 /**
  * A list being written: its items, each with an id so that its field keeps the focus while others move, and its
@@ -270,7 +271,7 @@ class ListDraft(body: String = "", style: ListStyle = listStyle(body)) {
  */
 @Composable
 fun ListEditor(draft: ListDraft, h: Header, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    val style = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp)
+    val style = NoteText.body.copy(color = h.fg)
     val latestChange by rememberUpdatedState(onChange)
     Column(modifier.verticalScroll(rememberScrollState())) {
         draft.items.forEach { e ->

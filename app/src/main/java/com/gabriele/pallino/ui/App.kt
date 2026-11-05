@@ -142,6 +142,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     if (!app.isLoading) {
         if (Appearance.theme != app.theme) Appearance.theme = app.theme
         if (Appearance.lowColour != app.lowColour) Appearance.lowColour = app.lowColour
+        if (Appearance.noteFont != app.noteFont) Appearance.noteFont = app.noteFont
     }
     val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))
     val notesModel: NotesViewModel = viewModel(key = "notes", factory = NotesViewModel.factory(container, NotesMode.Notes))

@@ -533,7 +533,7 @@ fun NoteDetailScreen(
             }
 
             if (editing) {
-                val titleStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
+                val titleStyle = NoteText.title.copy(color = h.fg)
                 BasicTextField(
                     value = title,
                     onValueChange = { title = it; save(t = it.text) },
@@ -562,13 +562,13 @@ fun NoteDetailScreen(
                     BasicTextField(
                     value = body,
                     onValueChange = { body = continueLists(body, linkPasted(body, it)); save(b = body.text) },
-                    textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
+                    textStyle = NoteText.body.copy(color = h.fg),
                     cursorBrush = SolidColor(h.fg),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.reachIntoMargin().fillMaxWidth().weight(1f).onFocusChanged { bodyFocused = it.isFocused }.semantics { contentDescription = if (note.isTemplate) "Template Markdown" else "Note Markdown" },
                     decorationBox = { inner ->
                         Box(Modifier.padding(start = WritingGutter)) {
-                            if (body.text.isEmpty()) Text("Write freely. Markdown works here.", color = h.fg.copy(alpha = 0.8f), fontSize = 17.sp)
+                            if (body.text.isEmpty()) Text("Write freely. Markdown works here.", style = NoteText.body, color = h.fg.copy(alpha = 0.8f))
                             inner()
                         }
                     },
@@ -576,7 +576,7 @@ fun NoteDetailScreen(
                     if (bodyFocused) NoteShortcuts(body, state.templates, state.spaces) { body = it; save(b = it.text) }
                 }
             } else {
-                Text(shown.title, color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
+                Text(shown.title, style = NoteText.title, color = h.fg)
                 TitleRule(h.fg.copy(alpha = 0.28f))
                 // tags written back go after the text: the lines of the note's to-dos stay where they are
                 NotePreview(shown.body, h, Modifier.weight(1f), titleLine = remember(shown) { titleHeadingLine(shown) }) { line -> onAction(NoteAction.TodoToggled(line)) }

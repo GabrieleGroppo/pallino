@@ -30,6 +30,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import com.gabriele.pallino.data.settings.DayParts
+import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.settings.QuickToggleOrder
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
@@ -394,6 +395,15 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     private fun choiceOf(s: String?) = s?.takeIf { it.startsWith("=") }?.substring(1)
 
     private var themeState = ThemeMode.System
+    private var noteFontState = NoteFont.Default
+
+    /** The typeface of notes; the UI applies it. */
+    var noteFont: NoteFont
+        get() = noteFontState
+        set(v) {
+            noteFontState = v
+            persistence?.setSetting("noteFont", v.key)
+        }
 
     /** Light, dark or as the phone (the default); the UI applies it. */
     var theme: ThemeMode
@@ -513,6 +523,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         lowColourState = get("lowColour") == "true"
+        noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
         eveningAtState = get("evening")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
@@ -589,6 +600,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         put("quickToggleOrder", quickToggleOrderState.encode())
         put("theme", themeState.name.lowercase())
         put("lowColour", lowColourState.toString())
+        put("noteFont", noteFontState.key)
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")
         put("evening", eveningAtState?.toString() ?: "off")

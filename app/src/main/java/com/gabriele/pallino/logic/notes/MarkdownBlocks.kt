@@ -7,7 +7,7 @@ package com.gabriele.pallino.logic.notes
  * title or text. Written by hand, no library: Pallino's syntax differs from Markdown in places (_ underlines), and
  * each line keeps its number, which a tap on a to-do changes. docs/MARKDOWN.md has the plan.
  *
- * H3 is "###" and the smaller ones, down to "######". A Footnote is a "[^id]: …" line: its [Block.marker] is the id,
+ * H3 is "###" and the smaller ones, down to "######" (its [Block.level] says which: 0 to 3). A Footnote is a "[^id]: …" line: its [Block.marker] is the id,
  * its [Block.level] its number.
  */
 enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Rule, Table, Footnote }
@@ -164,8 +164,10 @@ fun withoutMarkdownComments(body: String): String {
 private fun lineBlock(l: String, i: Int): Block? {
     if (l.isBlank()) return null
     headingLineRe.matchEntire(l)?.let {
-        val kind = when (it.groupValues[1].length) { 1 -> BlockKind.H1; 2 -> BlockKind.H2; else -> BlockKind.H3 }
-        return Block(kind, it.groupValues[2], i)
+        val depth = it.groupValues[1].length
+        val kind = when (depth) { 1 -> BlockKind.H1; 2 -> BlockKind.H2; else -> BlockKind.H3 }
+        // "####" and smaller: an H3 a level or more down
+        return Block(kind, it.groupValues[2], i, level = (depth - 3).coerceAtLeast(0))
     }
     // before the lists: "- - -" and "* * *" are rules
     if (ruleLineRe.matches(l)) return Block(BlockKind.Rule, "", i)

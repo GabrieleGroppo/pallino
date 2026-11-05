@@ -87,6 +87,14 @@ object AppIcons {
     val Outdent = stroke("M4 6h16M11 12h9M4 18h16M7 9.5l-3 2.5 3 2.5")
     /** The handle a list item is dragged by. */
     val Grip = stroke("M9 7h.01M15 7h.01M9 12h.01M15 12h.01M9 17h.01M15 17h.01", 2.8f)
+    /** The callouts of a note ("> [!TIP]"): one for each kind of them. */
+    val Info = stroke("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01")
+    val Lightbulb = stroke("M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z")
+    val Warning = stroke("M12 3.5 2.5 20h19zM12 10v4M12 17h.01")
+    val Danger = stroke("M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5M12 16h.01")
+    val Question = stroke("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01")
+    val Important = stroke("M4 5h16v11H9l-5 4zM12 8v4M12 14.5h.01")
+    val Success = stroke("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6")
     val Quote = stroke("M10 7H6a2 2 0 0 0-2 2v3h6zM10 12c0 3-1.5 5-4 6M20 7h-4a2 2 0 0 0-2 2v3h6zM20 12c0 3-1.5 5-4 6")
     /** A box with its lid: the archive of notes. */
     val Archive = stroke("M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4")

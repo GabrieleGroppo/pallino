@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -86,54 +88,57 @@ fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
             .clickable(onClickLabel = "Open note", onClick = onClick)
             .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
     ) {
+        // the typeface of notes for its title and text; the space's name below keeps the app's
         Column {
-            Text(n.title, color = c.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(end = 18.dp))
-            TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 6.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                blocks.forEach { b ->
-                    // code as it is written, its first lines
-                    if (b.kind == BlockKind.Rule) {
-                        TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 3.dp))
-                    } else if (b.kind == BlockKind.Table) {
-                        // a table's first rows, their cells separated by " · "
-                        Text(markdownText(b.text, refs = refs), color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    } else if (b.kind == BlockKind.Code) {
-                        // without wrapping, Ellipsis would cut after the first line: the first three, cut at the side
-                        val lines = b.text.lines()
-                        Text(
-                            lines.take(3).joinToString("\n") + if (lines.size > 3) " …" else "",
-                            color = c.onCard, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = FontFamily.Monospace,
-                            overflow = TextOverflow.Clip, softWrap = false,
-                            modifier = Modifier.fillMaxWidth().background(TagBg, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
-                        )
-                    } else Row(Modifier.padding(start = 14.dp * b.level), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        when (b.kind) {
-                            BlockKind.Todo -> Box(
-                                Modifier
-                                    .padding(top = 3.dp)
-                                    .size(12.dp)
-                                    .background(if (b.done) c.onCard else Color.Transparent, RoundedCornerShape(3.dp))
-                                    .border(1.5.dp, c.onCard, RoundedCornerShape(3.dp)),
+            ProvideTextStyle(TextStyle(fontFamily = NoteFamily)) {
+                Text(n.title, color = c.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(end = 18.dp))
+                TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    blocks.forEach { b ->
+                        // code as it is written, its first lines
+                        if (b.kind == BlockKind.Rule) {
+                            TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 3.dp))
+                        } else if (b.kind == BlockKind.Table) {
+                            // a table's first rows, their cells separated by " · "
+                            Text(markdownText(b.text, refs = refs), color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        } else if (b.kind == BlockKind.Code) {
+                            // without wrapping, Ellipsis would cut after the first line: the first three, cut at the side
+                            val lines = b.text.lines()
+                            Text(
+                                lines.take(3).joinToString("\n") + if (lines.size > 3) " …" else "",
+                                color = c.onCard, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = CodeFamily,
+                                overflow = TextOverflow.Clip, softWrap = false,
+                                modifier = Modifier.fillMaxWidth().background(TagBg, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
                             )
-                            BlockKind.Bullet -> Text("•", color = c.onCard, fontSize = 13.sp)
-                            BlockKind.Numbered -> Text(b.marker, color = c.onCard, fontSize = 13.sp)
-                            else -> {}
+                        } else Row(Modifier.padding(start = 14.dp * b.level), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            when (b.kind) {
+                                BlockKind.Todo -> Box(
+                                    Modifier
+                                        .padding(top = 3.dp)
+                                        .size(12.dp)
+                                        .background(if (b.done) c.onCard else Color.Transparent, RoundedCornerShape(3.dp))
+                                        .border(1.5.dp, c.onCard, RoundedCornerShape(3.dp)),
+                                )
+                                BlockKind.Bullet -> Text("•", color = c.onCard, fontSize = 13.sp)
+                                BlockKind.Numbered -> Text(b.marker, color = c.onCard, fontSize = 13.sp)
+                                else -> {}
+                            }
+                            Text(
+                                markdownText(
+                                    when {
+                                        b.kind != BlockKind.Quote -> b.text
+                                        b.callout != null -> "**${calloutTitle(b.callout)}:** ${quoteLines(b.text)}"
+                                        else -> quoteLines(b.text)
+                                    },
+                                    refs = refs,
+                                ),
+                                color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp,
+                                fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2 || b.kind == BlockKind.H3) FontWeight.Bold else null,
+                                fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
+                                textDecoration = if (b.done) TextDecoration.LineThrough else null,
+                                maxLines = 3, overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        Text(
-                            markdownText(
-                                when {
-                                    b.kind != BlockKind.Quote -> b.text
-                                    b.callout != null -> "**${calloutTitle(b.callout)}:** ${quoteLines(b.text)}"
-                                    else -> quoteLines(b.text)
-                                },
-                                refs = refs,
-                            ),
-                            color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp,
-                            fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2 || b.kind == BlockKind.H3) FontWeight.Bold else null,
-                            fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
-                            textDecoration = if (b.done) TextDecoration.LineThrough else null,
-                            maxLines = 3, overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 }
             }

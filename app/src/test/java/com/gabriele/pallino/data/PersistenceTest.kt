@@ -16,6 +16,7 @@ import com.gabriele.pallino.logic.DayFilter
 import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.TaskFilters
 import com.gabriele.pallino.logic.extractTasks
+import com.gabriele.pallino.data.settings.NoteFont
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -289,8 +290,10 @@ class PersistenceTest {
         try {
             val a = editor(db())
             assertEquals(ThemeMode.System, a.theme)
+            assertEquals(NoteFont.Inter, a.noteFont)
             a.theme = ThemeMode.Dark
             a.lowColour = true
+            a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
             Appearance.lowColour = false
             val b = editor(db())
@@ -298,9 +301,12 @@ class PersistenceTest {
             assertTrue(b.lowColour)
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
             assertEquals("true", b.settingsSnapshot()["lowColour"])
+            assertEquals(NoteFont.Literata, b.noteFont)
+            assertEquals("literata", b.settingsSnapshot()["noteFont"])
             b.eraseAll()
             assertEquals(ThemeMode.System, b.theme)
             assertFalse(b.lowColour)
+            assertEquals(NoteFont.Inter, b.noteFont)
         } finally {
             Appearance.theme = ThemeMode.System
             Appearance.lowColour = false

@@ -10,8 +10,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
+import com.gabriele.pallino.ui.theme.CodeFamily
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -86,8 +86,16 @@ class MarkdownPreviewTest {
         val text = markdownText("`x` ~~y~~")
         assertEquals("x y", text.text)
         fun style(of: String) = text.spanStyles.first { text.text.substring(it.start, it.end) == of }.item
-        assertEquals(FontFamily.Monospace, style("x").fontFamily)
+        assertEquals(CodeFamily, style("x").fontFamily)
         assertTrue(style("y").textDecoration!!.contains(TextDecoration.LineThrough))
+    }
+
+    @Test
+    fun aCalloutTakesItsKindsColourAndAnUnknownKindIsANote() {
+        assertEquals(CalloutTone.Amber, calloutLook("WARNING").first)
+        assertEquals(CalloutTone.Red, calloutLook("CAUTION").first)
+        assertEquals(CalloutTone.Green, calloutLook("TIP").first)
+        assertEquals(CalloutTone.Blue, calloutLook("WHATEVER").first)
     }
 
     @Test

@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.ThemeMode
+import com.gabriele.pallino.data.settings.NoteFont
 
 /** The dark theme's page, which the spaces' dark tones are mixed with (declared before [Palettes], which uses it). */
 private val DarkSurface = Color(0xFF131317)
@@ -62,6 +63,8 @@ object Appearance {
     var systemDark by mutableStateOf(false)
     /** Low colour: headers become neutral, and a space's colour is kept for its name, dots and main buttons. */
     var lowColour by mutableStateOf(false)
+    /** The typeface of notes ([noteFamily]). */
+    var noteFont by mutableStateOf(NoteFont.Default)
     val dark: Boolean
         get() = when (theme) {
             ThemeMode.System -> systemDark

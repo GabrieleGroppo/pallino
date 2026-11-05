@@ -155,6 +155,7 @@ import com.gabriele.pallino.logic.buildNote
 import com.gabriele.pallino.logic.continueLists
 import com.gabriele.pallino.logic.linkPasted
 import com.gabriele.pallino.ui.notes.NotePreview
+import com.gabriele.pallino.ui.notes.NoteText
 import com.gabriele.pallino.logic.autoTitle
 import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.listItems
@@ -745,7 +746,7 @@ fun CaptureScreen(
                             val shownTitle = remember(noteText, isList) {
                                 if (noteText.isBlank()) null else autoTitle(if (isList) NoteType.List else NoteType.Note, noteText)
                             }
-                            val titleStyle = TextStyle(color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
+                            val titleStyle = NoteText.title.copy(color = h.fg)
                             BasicTextField(
                                 value = state.title,
                                 onValueChange = { state.title = it },
@@ -793,7 +794,7 @@ fun CaptureScreen(
                                 BasicTextField(
                                     value = state.body,
                                     onValueChange = { state.body = continueLists(state.body, linkPasted(state.body, it)) },
-                                    textStyle = TextStyle(color = h.fg, fontSize = 17.sp, lineHeight = 25.sp),
+                                    textStyle = NoteText.body.copy(color = h.fg),
                                     cursorBrush = SolidColor(h.fg),
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                     modifier = Modifier
@@ -805,7 +806,7 @@ fun CaptureScreen(
                                         .onFocusChanged { bodyFocused = it.isFocused },
                                     decorationBox = { inner ->
                                         Box(Modifier.padding(start = WritingGutter)) {
-                                            if (state.body.text.isEmpty()) Text("Write freely. Markdown works here.", color = h.fg.copy(alpha = 0.8f), fontSize = 17.sp, lineHeight = 25.sp)
+                                            if (state.body.text.isEmpty()) Text("Write freely. Markdown works here.", style = NoteText.body, color = h.fg.copy(alpha = 0.8f))
                                             inner()
                                         }
                                     },

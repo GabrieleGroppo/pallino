@@ -86,6 +86,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -104,6 +105,7 @@ import com.gabriele.pallino.logic.dictationLanguages
 import com.gabriele.pallino.logic.speechLanguageName
 import com.gabriele.pallino.voice.phoneLocales
 import com.gabriele.pallino.data.ThemeMode
+import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.Place
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.account.CloudAccount
@@ -373,6 +375,14 @@ fun ProfileScreen(
                 listOf(ThemeMode.System to "System", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark"),
                 settings.theme,
             ) { change { s -> s.copy(theme = it) } }
+            OptionsCard(
+                "Note font",
+                "The title and text of notes, written and read. Code is always in JetBrains Mono.",
+                NoteFont.entries.map { it to it.label },
+                settings.noteFont,
+                wrap = true,
+                fontOf = { it.family },
+            ) { change { s -> s.copy(noteFont = it) } }
             SettingSwitch(
                 "Low colour",
                 "Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.",
@@ -697,7 +707,12 @@ private fun FormatChoice(title: String, sub: String, onClick: () -> Unit) {
 /** A setting with a few options side by side, the chosen one filled; with [wrap], as many as there are, on more lines. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> OptionsCard(title: String, sub: String, options: List<Pair<T, String>>, current: T, wrap: Boolean = false, onPick: (T) -> Unit) {
+private fun <T> OptionsCard(
+    title: String, sub: String, options: List<Pair<T, String>>, current: T, wrap: Boolean = false,
+    /** The typeface of an option's name: a font is shown in itself. */
+    fontOf: (T) -> FontFamily? = { null },
+    onPick: (T) -> Unit,
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -727,7 +742,7 @@ private fun <T> OptionsCard(title: String, sub: String, options: List<Pair<T, St
                             .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(label, color = if (on) Ink.OnAccent else Ink.Text, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                        Text(label, color = if (on) Ink.OnAccent else Ink.Text, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontFamily = fontOf(value), maxLines = 1)
                     }
                 }
             }
@@ -745,7 +760,7 @@ private fun <T> OptionsCard(title: String, sub: String, options: List<Pair<T, St
                         .selectable(selected = on, role = Role.RadioButton) { onPick(value) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(label, color = if (on) Ink.OnAccent else Ink.Text, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                    Text(label, color = if (on) Ink.OnAccent else Ink.Text, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontFamily = fontOf(value), maxLines = 1)
                 }
             }
         }

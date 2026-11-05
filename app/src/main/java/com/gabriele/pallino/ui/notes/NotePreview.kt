@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,6 +69,7 @@ import com.gabriele.pallino.ui.ListDot
 import com.gabriele.pallino.ui.TagBg
 import com.gabriele.pallino.ui.TitleRule
 import com.gabriele.pallino.ui.fadeScrollEdges
+import com.gabriele.pallino.ui.theme.CodeFamily
 import com.gabriele.pallino.ui.theme.Header
 
 /**
@@ -86,7 +88,7 @@ fun markdownText(s: String, onLink: ((String) -> Unit)? = null, refs: References
                     TextDecoration.LineThrough.takeIf { seg.strike },
                 ),
             ),
-            fontFamily = if (seg.code) FontFamily.Monospace else null,
+            fontFamily = if (seg.code) CodeFamily else null,
             background = when {
                 seg.highlight -> HighlightBg
                 seg.tag || seg.code -> TagBg
@@ -131,34 +133,44 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLin
     // the footnotes go at the end, in the order of their numbers
     val blocks = remember(all, titleLine) { all.filterNot { it.line == titleLine || it.kind == BlockKind.Footnote } }
     val footnotes = remember(all) { all.filter { it.kind == BlockKind.Footnote }.sortedBy { it.level } }
-    Column(
-        modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (all.isEmpty()) Text("Nothing to preview yet.", color = h.fg, fontSize = 17.sp)
-        blocks.forEach { b ->
-            when (b.kind) {
-                BlockKind.Code -> CodeBlock(b.text, h)
-                BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
-                BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
-                BlockKind.Quote -> if (b.callout != null) CalloutBlock(b, b.callout, h, md) else TextBlock(b, h, md, onToggle)
-                else -> TextBlock(b, h, md, onToggle)
+    // the typeface of notes for all that is written in it
+    ProvideTextStyle(NoteText.body) {
+        Column(
+            modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (all.isEmpty()) Text("Nothing to preview yet.", color = h.fg)
+            blocks.forEach { b ->
+                when (b.kind) {
+                    BlockKind.Code -> CodeBlock(b.text, h)
+                    BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
+                    BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
+                    BlockKind.Quote -> if (b.callout != null) CalloutBlock(b, b.callout, md) else TextBlock(b, h, md, onToggle)
+                    else -> TextBlock(b, h, md, onToggle)
+                }
             }
+            if (footnotes.isNotEmpty()) Footnotes(footnotes, h, md)
         }
-        if (footnotes.isNotEmpty()) Footnotes(footnotes, h, md)
     }
 }
-
-private val headings = setOf(BlockKind.H1, BlockKind.H2, BlockKind.H3)
 
 /** A heading, a paragraph, a quote or a list item, with its tick, dot or number. */
 @Composable
 private fun TextBlock(b: Block, h: Header, md: (String) -> AnnotatedString, onToggle: (Int) -> Unit) {
+    val heading = when (b.kind) {
+        BlockKind.H1 -> 1
+        BlockKind.H2 -> 2
+        BlockKind.H3 -> 3 + b.level
+        else -> 0
+    }
     Row(
-        // a sub-item sits one step in for each level
-        Modifier.padding(top = if (b.kind in headings) 8.dp else 0.dp, start = 28.dp * b.level),
+        // a sub-item sits one step in for each level; a heading has room above it
+        Modifier.padding(
+            top = if (heading > 0) NoteText.spaceAbove(heading) else 0.dp,
+            start = if (heading > 0) 0.dp else 28.dp * b.level,
+        ),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         when (b.kind) {
@@ -181,22 +193,22 @@ private fun TextBlock(b: Block, h: Header, md: (String) -> AnnotatedString, onTo
                 }
             }
             BlockKind.Bullet -> ListDot(b.level, h.fg, Modifier.padding(top = 10.dp))
-            BlockKind.Numbered -> Text(b.marker, color = h.fg, fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium)
+            BlockKind.Numbered -> Text(b.marker, color = h.fg, fontWeight = FontWeight.Medium)
             else -> {}
         }
-        val (size, weight, lh) = when (b.kind) {
-            BlockKind.H1 -> Triple(24.sp, FontWeight.Bold, 30.sp)
-            BlockKind.H2 -> Triple(20.sp, FontWeight.Bold, 26.sp)
-            BlockKind.H3 -> Triple(18.sp, FontWeight.Bold, 24.sp)
-            else -> Triple(17.sp, FontWeight.Normal, 25.sp)
+        val style = when (heading) {
+            0 -> NoteText.body
+            1 -> NoteText.h1
+            2 -> NoteText.h2
+            3 -> NoteText.h3
+            else -> NoteText.h4
         }
         Text(
             md(if (b.kind == BlockKind.Quote) "“${quoteLines(b.text)}”" else b.text),
             modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
-            color = h.fg.copy(alpha = if (b.done) 0.8f else if (b.kind == BlockKind.Quote) 0.92f else 1f),
-            fontSize = size,
-            fontWeight = weight,
-            lineHeight = lh,
+            style = style,
+            // a small heading in a lighter colour, a ticked item or a quote a little lighter too
+            color = h.fg.copy(alpha = if (b.done || heading > 3) 0.8f else if (b.kind == BlockKind.Quote) 0.92f else 1f),
             fontStyle = if (b.kind == BlockKind.Quote) FontStyle.Italic else null,
             textDecoration = if (b.done) TextDecoration.LineThrough else null,
         )
@@ -207,41 +219,6 @@ private fun TextBlock(b: Block, h: Header, md: (String) -> AnnotatedString, onTo
 internal fun quoteLines(text: String): String = text.lines().joinToString("\n") { it.replace(quoteItemRe, "$1• ") }
 
 private val quoteItemRe = Regex("^(\\s*)[-*+] (?!\\[)")
-
-/** A callout's title: the one written after its kind, or the kind's name ("WARNING" is "Warning"). */
-internal fun calloutTitle(c: Callout) = c.title.ifBlank { c.kind.lowercase().replaceFirstChar { it.uppercase() }.replace('-', ' ') }
-
-/**
- * A callout ("> [!TIP] Title"): its title in bold, then its text, in a box. One written "[!TIP]-" starts closed and
- * "[!TIP]+" open: a tap on the title opens and closes it.
- */
-@Composable
-private fun CalloutBlock(b: Block, c: Callout, h: Header, md: (String) -> AnnotatedString) {
-    var open by remember(b.line, c.fold) { mutableStateOf(c.fold != '-') }
-    Column(
-        Modifier
-            .padding(start = 28.dp * b.level)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(h.fill)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Row(
-            if (c.fold == null) Modifier else Modifier
-                .fillMaxWidth()
-                .clickable(onClickLabel = if (open) "Close" else "Open") { open = !open },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(md(calloutTitle(c)), color = h.fg, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-            if (c.fold != null) {
-                Icon(AppIcons.ChevronDown, null, tint = h.fg, modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
-            }
-        }
-        if (open && b.text.isNotBlank()) Text(md(quoteLines(b.text)), color = h.fg, fontSize = 17.sp, lineHeight = 25.sp)
-    }
-}
 
 /**
  * A table: the header in bold over a line, each column as wide as its widest cell (a long one wraps at a third of the
@@ -347,7 +324,7 @@ private fun CodeBlock(code: String, h: Header) {
                 .horizontalScroll(scroll)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
-            Text(code, color = h.fg, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = FontFamily.Monospace, softWrap = false)
+            Text(code, color = h.fg, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = CodeFamily, softWrap = false)
         }
     }
 }

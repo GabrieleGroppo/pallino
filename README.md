@@ -474,6 +474,20 @@ principali (invio su Add, Done, Edit, scelte attive). Le schede delle note diven
 schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`), così le due modalità
 stanno in un posto solo.
 
+**Font delle note**: Profilo → *Appearance* → *Note font*: **Inter** (il default), **Atkinson Hyperlegible**,
+**Literata** (serif da lettura), **iA Writer Quattro** o **System** (quello del telefono, com'era prima). Vale per il
+titolo e il testo delle note, nell'editor, nell'anteprima e nelle schede; il resto dell'app resta col font del
+telefono. Ogni nome nel Profilo è scritto nel suo font. Il codice è sempre in **JetBrains Mono**. I font sono inclusi
+nell'app (licenza SIL OFL 1.1, testi in `app/src/main/assets/licenses/fonts`): circa 2,6 MB, Inter e Literata
+ridotti all'alfabeto latino, al greco e ai simboli comuni (il resto lo disegna il font del telefono). I titoli delle
+note scendono di un gradino alla volta sotto il titolo: `#` 23, `##` 20, `###` 18, da `####` in giù come il testo ma
+in seminegretto e un po' più chiari, con più spazio sopra i più grandi.
+
+**Callout colorati**: ogni tipo ha il suo colore e la sua icona, con un bordo a sinistra: blu per Note e Info, verde
+per Tip e Success, viola per Important ed Example, ambra per Warning e Question, rosso per Caution, Danger ed Error,
+turchese per Summary, grigio per Quote; un tipo sconosciuto è come Note. Come `==evidenziato==`, il riquadro ha un
+colore pieno (chiaro col testo scuro, o scuro col testo chiaro nel tema scuro), così si legge sul colore di ogni spazio.
+
 **Intestazioni che salgono**: scorrendo una pagina la parte grande dell'intestazione sale e sparisce prima che la
 pagina si muova, e torna solo quando si è di nuovo in cima e si tira giù. Il resto resta in alto: su Tasks e Notes
 (anche Templates e archivio) se ne va il titolo e restano le righe di spazi, progetti e tag; su Focus resta *Review

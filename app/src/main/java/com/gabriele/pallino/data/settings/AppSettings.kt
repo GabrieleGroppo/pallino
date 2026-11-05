@@ -17,6 +17,8 @@ data class AppSettings(
     val lastName: String = "",
     val theme: ThemeMode = ThemeMode.System,
     val lowColour: Boolean = false,
+    /** The typeface of notes. */
+    val noteFont: NoteFont = NoteFont.Default,
     val swipeRight: SwipeAction = SwipeAction.Complete,
     val swipeLeft: SwipeAction = SwipeAction.Snooze,
     /** Minutes before a task with a time it reminds of it (0 at its time), or null for none. */

@@ -12,6 +12,7 @@ import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.notes.NoteRepository
+import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.time.TodayRepository
@@ -32,6 +33,7 @@ data class AppUiState(
     val hasUser: Boolean = false,
     val theme: ThemeMode = ThemeMode.System,
     val lowColour: Boolean = false,
+    val noteFont: NoteFont = NoteFont.Default,
     /** A reminder or a summary is still to come: the app needs notifications. */
     val needsNotifications: Boolean = false,
 )
@@ -49,7 +51,7 @@ class AppViewModel(
         combine(tasks.observeTasks(), settings.observeSettings(), today.observeToday()) { t, s, day ->
             val now = LocalDateTime.now(clock)
             AppUiState(
-                isLoading = false, hasUser = s.hasUser, theme = s.theme, lowColour = s.lowColour,
+                isLoading = false, hasUser = s.hasUser, theme = s.theme, lowColour = s.lowColour, noteFont = s.noteFont,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())
