@@ -90,6 +90,11 @@ sintassi va nel README (riga "Note in Markdown").
 
 ## Integrare i bookmark (`experiment/bookmarks`)
 
+**Stato (2026-11-05)**: integrati sul branch `bookmarks` (da `note-look`, merge `e647c4b`), con i punti 1, 2, 3 e 5
+sistemati un commit ciascuno e il progetto scelto anche da *Condividi → Pallino*; il 4 resta per la fase Foto. Provati
+sul Pixel 10 (AVD `Pixel_10`) Add in modalità Bookmark, pagina, Extract tasks e condivisione; la scelta del progetto
+solo con i test. Prossimo passo: prova dell'utente, poi `note-look` e `bookmarks` verso `main`.
+
 Revisione del 2026-11-05 dei commit `0f9a6a0` e `6fbbe54`: struttura buona (corpo in Markdown normale, nessun
 cambio a Room, backup 8, repository della preview in `data/bookmarks/remote`, test e prova su dispositivo); 585 test
 passati e lint senza errori anche rilanciati a parte. Da sistemare all'integrazione, i primi due confermati da un test:
