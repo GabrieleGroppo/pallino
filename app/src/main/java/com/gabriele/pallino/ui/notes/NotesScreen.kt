@@ -588,8 +588,7 @@ fun NoteDetailScreen(
                         BookmarkWebPreview(bookmark, h.fg, openLink = true)
                         val personalNotes = remember(shown.body) { BookmarkMarkdown.notes(shown.body) }
                         if (personalNotes.isNotBlank()) NotePreview(personalNotes, h, scrollable = false) { line ->
-                            val offset = shown.body.take(BookmarkMarkdown.notesOffset(shown.body)).count { it == '\n' }
-                            onAction(NoteAction.TodoToggled(line + offset))
+                            onAction(NoteAction.TodoToggled(line + BookmarkMarkdown.notesLine(shown.body)))
                         }
                     }
                 } else NotePreview(shown.body, h, Modifier.weight(1f), titleLine = remember(shown) { titleHeadingLine(shown) }) { line -> onAction(NoteAction.TodoToggled(line)) }

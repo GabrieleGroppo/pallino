@@ -101,6 +101,8 @@ passati e lint senza errori anche rilanciati a parte. Da sistemare all'integrazi
    paragrafo (to-do e #tag compresi) finisce nel riquadro dell'anteprima, le annotazioni restano vuote, il to-do
    non si spunta e il tag non conta. Serve un segno che distingua la descrizione (per esempio un titolo nel link
    dell'immagine, o la descrizione scritta solo quando c'è).
+   *Sistemato su `bookmarks`*: link, immagine e descrizione sono un paragrafo solo, su righe consecutive; dopo la
+   riga vuota tutto è annotazione. Quello che scrive il sito ha `# & = ~ |` e gli altri segni preceduti da `\`.
 3. **Richieste di rete mentre si scrive l'URL** su Add (650 ms di pausa, anche `https://goo` o `goo`), mentre c'è
    già *Load web preview*. Meglio solo per un indirizzo con un punto nel nome, o per un link incollato o condiviso.
 4. **Le immagini restano sul sito**: le card le scaricano (Coil ne tiene una copia), il backup ha solo l'indirizzo.

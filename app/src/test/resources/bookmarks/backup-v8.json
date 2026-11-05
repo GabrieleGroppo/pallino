@@ -5,5 +5,5 @@
   "projects": [],
   "places": [],
   "tasks": [],
-  "notes": [{"id": "bookmark", "space": "space", "title": "Saved article", "type": "bookmark", "body": "[Saved article](<https://example.org/article> \"bookmark\")\n\n![Preview](<https://example.org/cover.jpg>)\n\n> An article to read.\n\n#reading", "tags": ["reading"]}]
+  "notes": [{"id": "bookmark", "space": "space", "title": "Saved article", "type": "bookmark", "body": "[Saved article](<https://example.org/article> \"bookmark\")\n![Preview](<https://example.org/cover.jpg>)\n> An article to read.\n\n#reading", "tags": ["reading"]}]
 }

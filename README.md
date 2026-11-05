@@ -67,8 +67,10 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   Titolo e annotazioni sono modificabili; senza rete o senza metadati si può salvare comunque il link.
   In **Notes** i bookmark stanno insieme a note e liste, con un simbolo segnalibro, immagine quando disponibile,
   filtro *Bookmarks*, pin e archivio. *Open website* apre il browser; *Edit* modifica il Markdown completo.
-  Il corpo conserva un normale link Markdown `[Titolo](<https://sito.it> "bookmark")`, l'immagine
-  `![Preview](<https://sito.it/foto.jpg>)`, la descrizione come `> citazione` e poi le annotazioni personali.
+  Il corpo è Markdown normale: un paragrafo con il link `[Titolo](<https://sito.it> "bookmark")` e, sulle righe
+  subito sotto, l'immagine `![Preview](<https://sito.it/foto.jpg>)` e la descrizione come `> citazione`, quando il
+  sito le ha; dopo una riga vuota le annotazioni personali (una citazione con cui iniziano resta una citazione loro).
+  Quello che scrive il sito ha i segni preceduti da `\`, così non diventa tag, progetto o stile.
   Il titolo del link `"bookmark"` permette di riconoscerlo anche importando un `.md`; `.pallino`, zip e backup
   conservano tutto. Le immagini sono URL remoti, con cache locale: il backup conserva il riferimento, non il file.
   Tag e progetti si leggono nelle annotazioni e nei titoli scritti dall'utente, senza alterare URL o metadati web.

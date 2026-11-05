@@ -14,11 +14,50 @@ class BookmarkMarkdownTest {
         val body = BookmarkMarkdown.write(page, personal)
         assertEquals(page, BookmarkMarkdown.read(body))
         assertEquals(personal, BookmarkMarkdown.notes(body))
-        assertEquals(6, body.take(BookmarkMarkdown.notesOffset(body)).count { it == '\n' })
+        // the site's paragraph (three lines), a blank line, then the notes
+        assertEquals(4, BookmarkMarkdown.notesLine(body))
+        assertEquals("- [ ] Read this", body.lines()[BookmarkMarkdown.notesLine(body) + 1])
         val updated = BookmarkMarkdown.withNotes(body, personal + "\nDone")
         assertEquals(page, BookmarkMarkdown.read(updated))
         assertEquals(personal + "\nDone", BookmarkMarkdown.notes(updated))
         assertEquals(page.title, autoTitle(NoteType.Bookmark, body))
+    }
+
+    @Test fun aQuoteTheNotesStartWithStaysTheUsers() {
+        // a site with no description: the notes' first quote isn't taken for one
+        val noDescription = page.copy(description = "")
+        val notes = "> Worth it #reading\n- [ ] Book it by friday"
+        val body = BookmarkMarkdown.write(noDescription, notes)
+        assertEquals(noDescription, BookmarkMarkdown.read(body))
+        assertEquals(notes, BookmarkMarkdown.notes(body))
+        assertEquals(listOf("reading"), Note(NoteId("b"), SpaceId("s"), page.title, body, type = NoteType.Bookmark).filterTags())
+        // nor with neither picture nor description
+        val bare = page.copy(description = "", imageUrl = null)
+        assertEquals(notes, BookmarkMarkdown.notes(BookmarkMarkdown.write(bare, notes)))
+        assertEquals("", BookmarkMarkdown.read(BookmarkMarkdown.write(bare, notes))!!.description)
+    }
+
+    @Test fun whatTheSiteWritesIsNeitherTagNorProjectNorStyle() {
+        val site = page.copy(title = "Issue #12 & more", description = "Learn #kotlin with &team, ==now== ~~old~~ | [!NOTE]")
+        val body = BookmarkMarkdown.write(site, "Mine #reading")
+        assertEquals(site, BookmarkMarkdown.read(body))
+        assertEquals(listOf("reading"), noteTags(body))
+        assertNull(noteProjectToken(body))
+        // the notes can start right under the site's paragraph, and keep their lines
+        val under = body.replace("\n\nMine", "\nMine")
+        assertEquals("Mine #reading", BookmarkMarkdown.notes(under))
+        assertEquals(3, BookmarkMarkdown.notesLine(under))
+        assertEquals(site, BookmarkMarkdown.read(under))
+    }
+
+    @Test fun notesAreReplacedAfterTheSitesParagraph() {
+        val body = BookmarkMarkdown.write(page)
+        assertEquals("", BookmarkMarkdown.notes(body))
+        assertEquals(body + "\n\nNew", BookmarkMarkdown.withNotes(body, "New"))
+        assertEquals(body, BookmarkMarkdown.withNotes(body + "\n\nOld", ""))
+        assertEquals(body + "\n\n\nSpaced", BookmarkMarkdown.withNotes(body, "\nSpaced"))
+        assertEquals("\nSpaced", BookmarkMarkdown.notes(body + "\n\n\nSpaced"))
+        assertEquals(0, BookmarkMarkdown.notesOffset("Just a note"))
     }
 
     @Test fun urlsAndMissingMetadataHaveUsefulFallbacks() {
