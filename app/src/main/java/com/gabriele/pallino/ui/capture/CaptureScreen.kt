@@ -962,10 +962,11 @@ fun CaptureScreen(
 
         // ---------- below: quick-settings tiles + navigation, or the bar above the keyboard ----------
         if (!showKb) {
+            // the quick toggles' panel has round top corners; the navigation bar alone is square, as on the other screens
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .then(if (panelTiles.isNotEmpty()) Modifier.clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) else Modifier)
                     .background(Ink.Surface),
             ) {
                 // Project (and a list's Style), then the shortcuts: the first row, the others pulled up
