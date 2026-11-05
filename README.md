@@ -279,6 +279,8 @@ all'ultima parola che ci sta, con "…"; "New note" se non c'è testo. Mentre il
 trasparenza quello che verrà usato. Un titolo preso dal testo **segue il testo**: cambiando il `# titolo` (o la prima
 riga, o gli elementi di una lista) cambia anche lui, comunque si modifichi la nota; nella pagina della nota il suo
 campo resta vuoto, con il titolo in trasparenza. Scriverci un titolo lo fissa, svuotarlo lo riporta al testo.
+Quando il titolo viene da un `# titolo` in cima al testo, la scheda e la pagina della nota lo mostrano una volta sola,
+come titolo; nell'editor resta nel testo, dov'è scritto.
 Una linea sotto il titolo lo separa dal Markdown (nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto *Pin*, *Archive* e il menu ⋯ con gli export e
 *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la

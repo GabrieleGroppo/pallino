@@ -51,6 +51,7 @@ import com.gabriele.pallino.logic.inlineSegments
 import com.gabriele.pallino.logic.isTagLine
 import com.gabriele.pallino.logic.noteTags
 import com.gabriele.pallino.logic.parseBlocks
+import com.gabriele.pallino.logic.notes.titleHeadingLine
 
 /** Marker colour for ==highlight==; text on it is always dark ([HighlightInk]) so it reads on any background. */
 val HighlightBg = Color(0xFFFFE27A)
@@ -84,17 +85,21 @@ fun markdownText(s: String): AnnotatedString = buildAnnotatedString {
     }
 }
 
-/** A note rendered on a header ([h]: a space colour, or grey in low colour), with tappable to-dos. */
+/**
+ * A note rendered on a header ([h]: a space colour, or grey in low colour), with tappable to-dos; the line
+ * [titleLine], the heading the title above it is taken from, isn't shown again.
+ */
 @Composable
-fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, onToggle: (Int) -> Unit) {
-    val blocks = remember(body) { parseBlocks(body) }
+fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, titleLine: Int? = null, onToggle: (Int) -> Unit) {
+    val all = remember(body) { parseBlocks(body) }
+    val blocks = remember(all, titleLine) { all.filterNot { it.line == titleLine } }
     Column(
         modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (blocks.isEmpty()) Text("Nothing to preview yet.", color = h.fg, fontSize = 17.sp)
+        if (all.isEmpty()) Text("Nothing to preview yet.", color = h.fg, fontSize = 17.sp)
         blocks.forEach { b ->
             Row(
                 // a sub-item sits one step in
@@ -149,8 +154,8 @@ fun NotePreview(body: String, h: Header, modifier: Modifier = Modifier, onToggle
 @Composable
 fun NoteCard(n: Note, space: Space, onClick: () -> Unit) {
     val c = space
-    // tag-only lines become chips at the bottom instead of text
-    val blocks = remember(n.body) { parseBlocks(n.body).filterNot { isTagLine(it.text) }.take(6) }
+    // tag-only lines become chips at the bottom instead of text; the heading the title is taken from is the title
+    val blocks = remember(n) { titleHeadingLine(n).let { title -> parseBlocks(n.body).filterNot { isTagLine(it.text) || it.line == title } }.take(6) }
     val tags = remember(n.tags, n.title, n.body) { (n.tags + noteTags(n.title + " " + n.body)).distinctBy { it.lowercase() } }
     // a list with ticks: how many are ticked, of how many
     val progress = remember(n.type, n.body) {

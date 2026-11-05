@@ -98,6 +98,7 @@ import com.gabriele.pallino.logic.continueLists
 import com.gabriele.pallino.logic.withTagsWritten
 import com.gabriele.pallino.logic.autoTitle
 import com.gabriele.pallino.logic.notes.hasAutoTitle
+import com.gabriele.pallino.logic.notes.titleHeadingLine
 import com.gabriele.pallino.logic.clearDone
 import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.NoteStats
@@ -570,7 +571,7 @@ fun NoteDetailScreen(
                 Text(shown.title, color = h.fg, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
                 TitleRule(h.fg.copy(alpha = 0.28f))
                 // tags written back go after the text: the lines of the note's to-dos stay where they are
-                NotePreview(shown.body, h, Modifier.weight(1f)) { line -> onAction(NoteAction.TodoToggled(line)) }
+                NotePreview(shown.body, h, Modifier.weight(1f), titleLine = remember(shown) { titleHeadingLine(shown) }) { line -> onAction(NoteAction.TodoToggled(line)) }
             }
 
             // notes in the same space that look like this one, to open or merge

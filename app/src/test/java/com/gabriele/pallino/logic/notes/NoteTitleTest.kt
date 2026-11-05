@@ -6,6 +6,7 @@ import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.sid
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,5 +33,14 @@ class NoteTitleTest {
         // one written now, over one taken from the text, stays too
         val auto = note("Agenda", "# Agenda")
         assertEquals("Mine", titleFollowingText(auto, auto.copy(title = "Mine", body = "# Other")).title)
+    }
+
+    @Test fun theHeadingThatNamesTheNoteIsNotRepeated() {
+        assertEquals(1, titleHeadingLine(note("Agenda", "#work\n# Agenda\n- budget")))
+        // a written title, a heading further down, a title from the first words, a list: all the text shows
+        assertNull(titleHeadingLine(note("Meeting", "# Agenda\n- budget")))
+        assertNull(titleHeadingLine(note("Agenda", "Wednesday\n# Agenda")))
+        assertNull(titleHeadingLine(note("Buy bread", "Buy bread")))
+        assertNull(titleHeadingLine(note("milk", "- milk", NoteType.List)))
     }
 }
