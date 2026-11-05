@@ -62,8 +62,10 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini.
   Gli swipe fuori dal selettore non cambiano spazio né aprono Search.
 - **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
-- **Bookmark** (sperimentale): incolla un URL; dopo una breve pausa vengono caricati titolo, descrizione e immagine
-  pubblica della pagina (Open Graph, Twitter Card o titolo HTML). *Load web preview* permette di riprovare.
+- **Bookmark** (sperimentale): incolla un URL e vengono caricati titolo, descrizione e immagine pubblica della pagina
+  (Open Graph, Twitter Card o titolo HTML). Un indirizzo scritto a mano si carica quando lasci il campo (o con Fine),
+  se ha un punto nel nome: mentre lo scrivi l'app non chiede niente al sito. *Load preview* la chiede comunque,
+  *No preview · Try again* la richiede se non è arrivata. Senza `https://` serve un punto nel nome (`goo` non è un link).
   Titolo e annotazioni sono modificabili; senza rete o senza metadati si può salvare comunque il link.
   In **Notes** i bookmark stanno insieme a note e liste, con un simbolo segnalibro, immagine quando disponibile,
   filtro *Bookmarks*, pin e archivio. *Open website* apre il browser; *Edit* modifica il Markdown completo.

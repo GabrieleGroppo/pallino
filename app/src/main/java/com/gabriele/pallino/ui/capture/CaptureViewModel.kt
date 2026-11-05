@@ -59,7 +59,8 @@ data class CaptureUiState(
     val bookmarkUrl: String? = null,
     val bookmarkPreview: BookmarkPreview? = null,
     val bookmarkLoading: Boolean = false,
-    val bookmarkProblem: String? = null,
+    /** The preview of [bookmarkUrl] couldn't be had (offline, no such site): the link can be saved all the same. */
+    val bookmarkFailed: Boolean = false,
 ) {
     val navigation: NavigationPreferences get() = preferences.navigation
 
@@ -74,7 +75,11 @@ sealed interface CaptureAction {
     /** A task written on Add; an "&project" in it is the project, made if the space doesn't have it. */
     data class TaskWritten(val task: Task, val projectToken: String?) : CaptureAction
     data class NoteWritten(val note: Note) : CaptureAction
-    data class PreviewBookmark(val url: String) : CaptureAction
+    /**
+     * The site's preview for [url]: [asked] with a tap, or not when a link was pasted or the address left, and then
+     * only for an address that looks complete and has no preview yet: none while it is typed.
+     */
+    data class PreviewBookmark(val url: String, val asked: Boolean = true) : CaptureAction
     data object ClearBookmarkPreview : CaptureAction
     /** Tasks heard by voice, as written: each is parsed like a typed one. */
     data class TasksHeard(val texts: List<String>) : CaptureAction
@@ -98,7 +103,7 @@ class CaptureViewModel(
     private val messages: Messages,
     private val bookmarkPreviews: BookmarkPreviewRepository? = null,
 ) : ViewModel() {
-    private data class WebPreview(val url: String? = null, val page: BookmarkPreview? = null, val busy: Boolean = false, val problem: String? = null)
+    private data class WebPreview(val url: String? = null, val page: BookmarkPreview? = null, val busy: Boolean = false, val failed: Boolean = false)
     private val webPreview = MutableStateFlow(WebPreview())
     private var previewJob: Job? = null
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces()) {
@@ -113,7 +118,7 @@ class CaptureViewModel(
             isLoading = false, spaces = l.spaces, space = space, projects = l.projects.filter { it.space == space?.id },
             placeNames = l.places, notes = l.notes, preferences = prefs,
             tags = space?.let { tagsIn(it.id, l.tasks, l.notes) }.orEmpty(),
-            bookmarkUrl = web.url, bookmarkPreview = web.page, bookmarkLoading = web.busy, bookmarkProblem = web.problem,
+            bookmarkUrl = web.url, bookmarkPreview = web.page, bookmarkLoading = web.busy, bookmarkFailed = web.failed,
             counts = Counts(
                 l.tasks.count { !it.done }, l.tasks.count { it.done }, l.notes.count { !it.isTemplate && !it.archived },
                 l.notes.count { !it.isTemplate && it.archived }, l.notes.count { it.isTemplate }, l.spaces.size, l.projects.size,
@@ -123,18 +128,7 @@ class CaptureViewModel(
 
     fun onAction(action: CaptureAction) {
         if (action is CaptureAction.PreviewBookmark) {
-            previewJob?.cancel()
-            val url = BookmarkMarkdown.url(action.url)
-            if (url == null) {
-                webPreview.value = WebPreview(problem = "Enter a valid web address")
-                return
-            }
-            webPreview.value = WebPreview(url = url, busy = true)
-            previewJob = viewModelScope.launch {
-                val page = bookmarkPreviews?.preview(url)
-                ensureActive()
-                webPreview.value = WebPreview(url, page, problem = if (page == null) "Preview unavailable. You can still save the link." else null)
-            }
+            previewBookmark(action)
             return
         }
         if (action == CaptureAction.ClearBookmarkPreview) {
@@ -175,6 +169,22 @@ class CaptureViewModel(
         return when (val result = projects.resolve(task.space, token)) {
             is AddProjectResult.Added -> task.copy(projectId = result.project.id)
             AddProjectResult.Full -> task.also { messages.show("$PROJECTS_FULL. Saved without a project") }
+        }
+    }
+
+    private fun previewBookmark(action: CaptureAction.PreviewBookmark) {
+        val url = BookmarkMarkdown.url(action.url)
+        if (!action.asked && (url == null || !BookmarkMarkdown.looksComplete(url) || url == webPreview.value.url)) return
+        previewJob?.cancel()
+        if (url == null) {
+            webPreview.value = WebPreview()
+            return
+        }
+        webPreview.value = WebPreview(url = url, busy = true)
+        previewJob = viewModelScope.launch {
+            val page = bookmarkPreviews?.preview(url)
+            ensureActive()
+            webPreview.value = WebPreview(url, page, failed = page == null)
         }
     }
 

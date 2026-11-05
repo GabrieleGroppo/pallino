@@ -255,12 +255,6 @@ fun CaptureScreen(
     val bookmarkUrl = BookmarkMarkdown.url(state.bookmarkUrl.text)
     val webPreview = ui.bookmarkPreview.takeIf { ui.bookmarkUrl == bookmarkUrl }
     val bookmark = bookmarkUrl?.let { webPreview ?: BookmarkPreview(it, it) }
-    LaunchedEffect(isBookmark, bookmarkUrl) {
-        if (isBookmark && bookmarkUrl != null && ui.bookmarkUrl != bookmarkUrl) {
-            delay(650)
-            onAction(CaptureAction.PreviewBookmark(bookmarkUrl))
-        }
-    }
     val mode = when {
         !isNote -> AddMode.Task
         isList -> AddMode.List
@@ -330,8 +324,12 @@ fun CaptureScreen(
                 val from = if (now == AddMode.Note) state.body.text else t
                 if (from.isNotBlank()) state.list = ListDraft(from, written.style)
             }
+            // a link written as a task or a note's text: its preview at once, as for one pasted
             AddMode.Bookmark -> if (state.bookmarkUrl.text.isBlank()) {
-                BookmarkMarkdown.url(t)?.let { state.bookmarkUrl = TextFieldValue(it) }
+                BookmarkMarkdown.url(t)?.let {
+                    state.bookmarkUrl = TextFieldValue(it)
+                    onAction(CaptureAction.PreviewBookmark(it, asked = false))
+                }
             }
         }
         state.isNote = mode != AddMode.Task
@@ -814,8 +812,9 @@ fun CaptureScreen(
                                 BookmarkComposer(
                                     state.bookmarkUrl, { state.bookmarkUrl = it }, state.body, { state.body = it },
                                     webPreview, ui.bookmarkLoading && ui.bookmarkUrl == bookmarkUrl,
-                                    ui.bookmarkProblem.takeIf { ui.bookmarkUrl == bookmarkUrl }, h,
+                                    ui.bookmarkFailed && ui.bookmarkUrl == bookmarkUrl, h,
                                     onPreview = { clearFocus(); onAction(CaptureAction.PreviewBookmark(state.bookmarkUrl.text)) },
+                                    onUrlLeft = { onAction(CaptureAction.PreviewBookmark(state.bookmarkUrl.text, asked = false)) },
                                     modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp),
                                 )
                             } else if (isList) {

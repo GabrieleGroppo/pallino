@@ -22,14 +22,31 @@ object BookmarkMarkdown {
     private val image = Regex("""^!\[Preview]\(<([^>]+)>\)$""")
     private val description = Regex("""^> (.*)$""")
 
-    /** An absolute HTTP(S) URL, adding HTTPS when only a host was pasted. Other schemes aren't bookmarks. */
+    /**
+     * An absolute HTTP(S) URL, adding HTTPS when only an address with a dot in its name was written ("example.org/a",
+     * not "goo"). Other schemes aren't bookmarks.
+     */
     fun url(text: String): String? = runCatching {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() || it in "<>\"" }) return null
-        val uri = URI(if ("://" in trimmed) trimmed else "https://$trimmed")
-        if (uri.scheme.lowercase() !in setOf("http", "https") || uri.host.isNullOrBlank() || uri.rawUserInfo != null) null
-        else uri.toASCIIString()
+        val scheme = "://" in trimmed
+        val uri = URI(if (scheme) trimmed else "https://$trimmed")
+        when {
+            uri.scheme.lowercase() !in setOf("http", "https") || uri.host.isNullOrBlank() || uri.rawUserInfo != null -> null
+            !scheme && '.' !in uri.host.trim('.') -> null
+            else -> uri.toASCIIString()
+        }
     }.getOrNull()
+
+    /**
+     * Whether [url] looks written to its end, for a preview nobody tapped for (a link pasted, the address left): a name
+     * with a dot and an ending of two characters or more ("example.org", not "https://goo" or "example.c").
+     */
+    fun looksComplete(url: String): Boolean {
+        val host = runCatching { URI(url).host }.getOrNull()?.trimEnd('.') ?: return false
+        val ending = host.substringAfterLast('.', "")
+        return ending.length >= 2 && ending.all { it.isLetterOrDigit() || it == '-' }
+    }
 
     fun write(preview: BookmarkPreview, notes: String = ""): String = buildString {
         require(url(preview.url) != null)

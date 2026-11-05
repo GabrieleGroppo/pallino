@@ -37,11 +37,33 @@ class BookmarkCaptureViewModelTest {
         assertEquals(requested, model.uiState.value.bookmarkUrl)
         assertNull(model.uiState.value.bookmarkPreview)
         assertFalse(model.uiState.value.bookmarkLoading)
-        assertNotNull(model.uiState.value.bookmarkProblem)
+        assertTrue(model.uiState.value.bookmarkFailed)
         model.onAction(CaptureAction.PreviewBookmark("file:///tmp/page"))
         runCurrent()
         assertNull(model.uiState.value.bookmarkUrl)
-        assertEquals("Enter a valid web address", model.uiState.value.bookmarkProblem)
+        assertFalse(model.uiState.value.bookmarkFailed)
+    }
+
+    @Test fun aPreviewNobodyTappedForIsOnlyForACompleteAddressWithoutOne() = runTest {
+        val asked = mutableListOf<String>()
+        val model = model { url -> asked += url; null }
+        listOf("goo", "https://goo", "https://example.c", "file:///tmp/page").forEach {
+            model.onAction(CaptureAction.PreviewBookmark(it, asked = false))
+        }
+        runCurrent()
+        assertTrue(asked.isEmpty())
+        model.onAction(CaptureAction.PreviewBookmark("example.org", asked = false))
+        runCurrent()
+        // left again, or pasted again: not asked twice, even when it failed
+        model.onAction(CaptureAction.PreviewBookmark("https://example.org", asked = false))
+        runCurrent()
+        assertEquals(listOf("https://example.org"), asked)
+        // a tap asks again, and asks for an address without a dot too
+        model.onAction(CaptureAction.PreviewBookmark("https://example.org"))
+        runCurrent()
+        model.onAction(CaptureAction.PreviewBookmark("http://intranet"))
+        runCurrent()
+        assertEquals(listOf("https://example.org", "https://example.org", "http://intranet"), asked)
     }
 
     @Test fun aSlowOldRequestCannotReplaceTheNewPreviewOrResurrectAClearedOne() = runTest {

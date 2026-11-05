@@ -107,6 +107,9 @@ passati e lint senza errori anche rilanciati a parte. Da sistemare all'integrazi
    riga vuota tutto è annotazione. Quello che scrive il sito ha `# & = ~ |` e gli altri segni preceduti da `\`.
 3. **Richieste di rete mentre si scrive l'URL** su Add (650 ms di pausa, anche `https://goo` o `goo`), mentre c'è
    già *Load web preview*. Meglio solo per un indirizzo con un punto nel nome, o per un link incollato o condiviso.
+   *Sistemato su `bookmarks`*: l'anteprima da sola parte solo per un link incollato o condiviso, o lasciando il campo,
+   se il nome ha un punto e una fine di almeno due caratteri (`BookmarkMarkdown.looksComplete`), e una volta per link;
+   il pulsante c'è solo finché manca l'anteprima. Senza schema, `url` vuole un punto nel nome.
 4. **Le immagini restano sul sito**: le card le scaricano (Coil ne tiene una copia), il backup ha solo l'indirizzo.
    Più avanti una miniatura salvata nell'app, con la fase Foto.
 5. La schermata di condivisione usa i componenti Material (`OutlinedTextField`, `FilterChip`) e frasi d'aiuto fisse,

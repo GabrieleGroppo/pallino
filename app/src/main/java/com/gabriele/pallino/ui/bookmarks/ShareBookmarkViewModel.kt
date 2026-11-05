@@ -15,7 +15,6 @@ import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -45,7 +44,10 @@ sealed interface ShareBookmarkAction {
     data class TitleChanged(val text: String) : ShareBookmarkAction
     data class NotesChanged(val text: String) : ShareBookmarkAction
     data class SpacePicked(val id: SpaceId) : ShareBookmarkAction
-    data object RetryPreview : ShareBookmarkAction
+    /** The link was pasted or left: its preview, if it looks complete and has none yet. */
+    data object UrlLeft : ShareBookmarkAction
+    /** A tap for the preview, or to try it again. */
+    data object LoadPreview : ShareBookmarkAction
     data object Save : ShareBookmarkAction
 }
 
@@ -81,14 +83,20 @@ class ShareBookmarkViewModel(
         val current = state.value
         if (current.saving || current.savedIn != null) return
         when (action) {
-            is ShareBookmarkAction.UrlChanged -> {
-                state.update { it.copy(url = action.text, preview = null, previewProblem = false, error = null) }
-                loadPreview(debounce = true)
+            // nothing is asked of the site while the link is typed
+            is ShareBookmarkAction.UrlChanged -> if (action.text != current.url) {
+                previewJob?.cancel()
+                previewJob = null
+                state.update { it.copy(url = action.text, preview = null, loadingPreview = false, previewProblem = false, error = null) }
             }
             is ShareBookmarkAction.TitleChanged -> state.update { it.copy(title = action.text) }
             is ShareBookmarkAction.NotesChanged -> state.update { it.copy(notes = action.text) }
             is ShareBookmarkAction.SpacePicked -> if (current.spaces.any { it.id == action.id }) state.update { it.copy(spaceId = action.id, error = null) }
-            ShareBookmarkAction.RetryPreview -> loadPreview()
+            // a preview job is this link's (a new link drops it): asked already, it isn't asked again
+            ShareBookmarkAction.UrlLeft -> if (previewJob == null && BookmarkMarkdown.url(current.url)?.let(BookmarkMarkdown::looksComplete) == true) {
+                loadPreview()
+            }
+            ShareBookmarkAction.LoadPreview -> loadPreview()
             ShareBookmarkAction.Save -> save()
         }
         rememberDraft()
@@ -102,13 +110,12 @@ class ShareBookmarkViewModel(
         saved["space"] = s.spaceId?.value
     }
 
-    private fun loadPreview(debounce: Boolean = false) {
+    private fun loadPreview() {
         previewJob?.cancel()
         val url = BookmarkMarkdown.url(state.value.url)
         state.update { it.copy(preview = null, loadingPreview = url != null, previewProblem = false) }
         if (url == null) return
         previewJob = viewModelScope.launch {
-            if (debounce) delay(500)
             val page = try { previews.preview(url) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
             ensureActive()
             state.update { it.copy(preview = page, loadingPreview = false, previewProblem = page == null) }

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -13,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,9 +48,14 @@ fun ShareBookmarkScreen(state: ShareBookmarkUiState, onAction: (ShareBookmarkAct
                     }
                 }
                 if (!state.isLoading && state.space == null) Text("Choose an available space", color = Ink.Danger)
-                OutlinedTextField(value = state.url, onValueChange = { onAction(ShareBookmarkAction.UrlChanged(it)) },
+                OutlinedTextField(value = state.url, onValueChange = {
+                        val pasted = it.length - state.url.length > 1
+                        onAction(ShareBookmarkAction.UrlChanged(it))
+                        if (pasted) onAction(ShareBookmarkAction.UrlLeft)
+                    },
+                    keyboardActions = KeyboardActions(onDone = { onAction(ShareBookmarkAction.UrlLeft); defaultKeyboardAction(ImeAction.Done) }),
                     label = { Text("Link") }, placeholder = { Text("https://…") }, singleLine = true, enabled = !state.saving,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth())
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done), modifier = Modifier.fillMaxWidth())
                 if (state.url.isBlank()) Text("No web link found. Paste a link to save a bookmark.", color = Ink.Muted, fontSize = 13.sp)
                 OutlinedTextField(value = state.title, onValueChange = { onAction(ShareBookmarkAction.TitleChanged(it)) },
                     label = { Text("Title (optional)") }, placeholder = { Text(state.preview?.title ?: "Page title") },
@@ -63,7 +70,7 @@ fun ShareBookmarkScreen(state: ShareBookmarkUiState, onAction: (ShareBookmarkAct
                 }
                 if (state.previewProblem) {
                     Text("Preview unavailable. You can still save the link.", color = Ink.Muted, fontSize = 13.sp)
-                    TextButton(onClick = { onAction(ShareBookmarkAction.RetryPreview) }, enabled = !state.saving) { Text("Retry preview") }
+                    TextButton(onClick = { onAction(ShareBookmarkAction.LoadPreview) }, enabled = !state.saving) { Text("Retry preview") }
                 }
                 state.preview?.let { BookmarkWebPreview(it, Ink.Text) }
             }

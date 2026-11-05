@@ -116,10 +116,35 @@ class ShareBookmarkViewModelTest {
         })
         runCurrent()
         model.onAction(ShareBookmarkAction.UrlChanged("https://other.org"))
+        model.onAction(ShareBookmarkAction.UrlLeft)
         model.onAction(ShareBookmarkAction.TitleChanged("Keep my title"))
-        advanceTimeBy(500); runCurrent()
+        runCurrent()
         gate.complete(Unit); runCurrent()
         assertEquals("https://other.org", model.uiState.value.preview!!.url)
         assertEquals("Keep my title", model.uiState.value.title)
+    }
+
+    @Test fun nothingIsAskedOfTheSiteWhileTheLinkIsTyped() = runTest {
+        val asked = mutableListOf<String>()
+        val model = model(previews = { asked += it; null })
+        runCurrent()
+        assertEquals(listOf(input.url), asked)
+        "https://goo".forEachIndexed { i, _ -> model.onAction(ShareBookmarkAction.UrlChanged("https://goo".take(i + 1))) }
+        advanceUntilIdle()
+        model.onAction(ShareBookmarkAction.UrlLeft)
+        runCurrent()
+        assertEquals(listOf(input.url), asked)
+        // a complete address, left: once, and not again when left again
+        model.onAction(ShareBookmarkAction.UrlChanged("https://google.com"))
+        model.onAction(ShareBookmarkAction.UrlLeft)
+        runCurrent()
+        model.onAction(ShareBookmarkAction.UrlLeft)
+        runCurrent()
+        assertEquals(listOf(input.url, "https://google.com"), asked)
+        assertTrue(model.uiState.value.previewProblem)
+        // a tap tries again
+        model.onAction(ShareBookmarkAction.LoadPreview)
+        runCurrent()
+        assertEquals(listOf(input.url, "https://google.com", "https://google.com"), asked)
     }
 }

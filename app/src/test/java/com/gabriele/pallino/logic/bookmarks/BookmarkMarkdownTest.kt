@@ -62,6 +62,12 @@ class BookmarkMarkdownTest {
 
     @Test fun urlsAndMissingMetadataHaveUsefulFallbacks() {
         assertEquals("https://example.org/path", BookmarkMarkdown.url(" example.org/path "))
+        // without its scheme an address has a dot in its name; with it, any name
+        assertNull(BookmarkMarkdown.url("goo"))
+        assertEquals("http://intranet/a", BookmarkMarkdown.url("http://intranet/a"))
+        assertTrue(BookmarkMarkdown.looksComplete("https://example.org/a"))
+        assertTrue(BookmarkMarkdown.looksComplete("http://192.168.1.10/"))
+        listOf("https://goo", "https://example.c", "https://example.", "not a url").forEach { assertFalse(it, BookmarkMarkdown.looksComplete(it)) }
         listOf("", "not a link", "javascript:alert(1)", "file:///etc/passwd", "https://user:password@example.org", "https://").forEach {
             assertNull(it, BookmarkMarkdown.url(it))
         }
