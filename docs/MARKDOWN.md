@@ -3,6 +3,13 @@
 Piano deciso il 2026-11-05. Branch `markdown`, da `dev`; i bookmark (`experiment/bookmarks`) si integrano dopo
 (sezione in fondo).
 
+**Stato (2026-11-05):** fatte le fasi 1–6 e 8, un commit ciascuna, con test e prova sul Pixel_10. La 7 (matematica)
+aspetta una decisione sulla licenza: nei sorgenti di `jlatexmath-android` 0.2.0 i file presi da JLaTeXMath (155 su
+182) sono "GPL 2 o successiva" con l'eccezione di linking, ma i 26 del porting Android (`ru.noties.jlatexmath.*`)
+non hanno intestazione e il progetto dichiara solo "GPL version 2". Alternative: AndroidMath (MIT, solo JitPack, una
+View, FreeType: da valutare) o un porting Android scritto qui sopra le parti "o successiva". Markino (il parser
+come libreria) è in `docs/BACKLOG.md`, sezione tecnica.
+
 ## Com'è oggi
 
 In Modifica la nota è un solo `BasicTextField` con il Markdown grezzo (`ui/notes/NotesScreen.kt`); l'Anteprima viene
@@ -99,6 +106,10 @@ passati e lint senza errori anche rilanciati a parte. Da sistemare all'integrazi
    Più avanti una miniatura salvata nell'app, con la fase Foto.
 5. La schermata di condivisione usa i componenti Material (`OutlinedTextField`, `FilterChip`) e frasi d'aiuto fisse,
    diversa dal resto dell'app.
+
+Il branch `markdown` sposta il parser in `logic/notes/` (`MarkdownBlocks.kt`, `MarkdownInline.kt`) e l'anteprima in
+`ui/notes/NotePreview.kt`: le modifiche dei bookmark a `parseBlocks` e a `NotePreview` (in `ui/NoteViews.kt` sul loro
+branch) vanno riportate lì.
 
 Con il parser nuovo il corpo dei bookmark si legge come Markdown normale: il link `[Titolo](<url> "bookmark")` e
 `![Preview](<url>)` diventano link, e URL e titoli del sito sono già esclusi da #tag e &progetto.

@@ -39,11 +39,29 @@ Preferences, space schedules and the trash stay on each phone.
 3. **Android backup rules checked on the device** (what a restore brings back, the old `pallino.db` included).
 4. Move the UI files still flat (`ui/TaskEditor.kt`, `ui/NoteViews.kt`, …) into domain packages when they are
    touched; `continueLists` toward the editor's UI.
+5. **Markino: the Markdown parser as a library of its own** (Mark + -ino, like Pallino; requested 2026-11-05). The
+   parser is already plain Kotlin in `logic/notes/Markdown*.kt` (blocks, inline, tables, regions) and the renderer is
+   Compose in `ui/notes/NotePreview.kt`; their tests are `logic/notes/Markdown*Test.kt` and `ui/notes/MarkdownPreviewTest.kt`.
+   - *API first, inside Pallino:* one entry point (`Markino.parse(text)`: blocks with their line numbers, references,
+     where the text isn't prose) and a flavour for what is Pallino's own: `_underline_` (italic elsewhere),
+     `==highlight==`, `#tags`, comments hidden, tappable to-dos. GitHub's flavour is the default. What only Pallino
+     does stays in Pallino on top of it: #tags and &projects (`proseOnly`), Extract tasks, titles, list notes
+     (`perLine`), merges.
+   - *Modules:* `markino` (Kotlin Multiplatform, `commonMain` only: strings and regexes; JVM and Android first, the
+     lookbehinds to check before JS or Native) and `markino-compose` (the renderer, with its own colours and type
+     instead of Pallino's `Header`); math, if it comes, as `markino-math`, so its library's license binds only that.
+   - *Tests:* the ones above move with the code, plus the CommonMark and GFM spec examples of what it supports; what
+     it leaves out on purpose (Setext headings, indented code, HTML, lines joined in paragraphs) is listed.
+   - *License and name:* Pallino is GPL-3.0; for the library it is the user's choice (GPL-3.0 the same, Apache-2.0
+     or MIT for any app). Group `it.gabrielegroppo.markino`, its own GitHub repository.
+   - *Steps:* the API and flavour in Pallino; the module in this repository (an included build); the repository of
+     its own, Maven Central 0.1; Pallino on the published version.
 
 ## Product, order to choose
 
-- **Complete Markdown in notes.** Links, code, math, tables, strikethrough, headings to h6, rules, nested quotes and
-  lists, footnotes; plan in `docs/MARKDOWN.md`, branch `markdown`. Photos later. (Requested 2026-11-05.)
+- **Math in notes** (`$…$`, `$$…$$`), the phase of `docs/MARKDOWN.md` still to do: waiting for a decision on the
+  library's license (jlatexmath-android: its Android files have no header, the project says GPL-2.0 only). The rest of
+  the plan (links, code, tables, quotes, footnotes…) is on branch `markdown`. Photos later. (Requested 2026-11-05.)
 - **Add and back-to-top buttons on the lists.** In Tasks and Notes, a button on the right opens Add, already in the
   matching mode (a task from Tasks, a note from Notes), without going through the bottom bar (where Add can be
   hidden). A small one on the left takes the list back to the top; also in Focus. It shows only once the page has
