@@ -711,3 +711,23 @@ nuovo package si avvia sul Pixel_10a senza crash e riceve le push reali del prog
   riapertura dopo aggiornamento, filtro Bookmarks, apertura nel browser, editor Markdown e to-do spuntabile.
   Screenshot ispezionati e nessun crash/ANR di Pallino. Rimasto un bookmark attivo `Android` in Personal, con
   `- [ ] Explore Android #reading`; il primo bookmark temporaneo è nel cestino. Filtri di prova azzerati.
+
+## Bookmark dal menu Condividi (5 novembre 2026)
+
+- `ShareBookmarkActivity` riceve `ACTION_SEND` con `text/plain`. Ha una bozza e un ciclo di vita separati da
+  MainActivity: salva nello spazio scelto e torna al mittente senza sostituire la bozza di Add. Il selettore parte
+  dallo spazio di Add; la scelta durante la condivisione non cambia questa preferenza.
+- `logic/bookmarks/SharedBookmarkText` estrae il primo link web, preservando query, frammenti e parentesi bilanciate.
+  Titolo condiviso e testo circostante diventano titolo e annotazioni; `ClipData` testuale è un fallback.
+- `ShareBookmarkViewModel` usa i repository di note, spazi, impostazioni e preview. Il corpo si salva con
+  `BookmarkMarkdown`, senza nuovi formati o modifiche Room. Il caricamento della preview non blocca Save.
+  `SavedStateHandle` conserva bozza e spazio dopo la ricreazione; salvataggi concorrenti e azioni dopo il
+  completamento sono ignorati, gli errori di scrittura consentono un nuovo tentativo.
+- Test del parser, risoluzione dell'intent nel manifest, extra/ClipData, selezione dello spazio, doppio tap,
+  ripristino, spazio rimosso, errori di scrittura e preview lente/obsolete; test Compose del selettore e del pulsante.
+  `scripts/check.sh`: 585 test passati, lint 18 warning e zero errori, build FOSS debug riuscita; anche Play debug
+  compilata e installata sul Pixel 10 (AVD `Pixel_10`, `emulator-5554`, Android 17), versione `0.14-beta`/18.
+- Sul dispositivo: condivisione reale da Chrome, immagine e descrizione, selezione Lavoro, modifica del titolo,
+  salvataggio e ritorno a Chrome, bookmark visibile in Notes nello spazio scelto; link senza preview e annullamento.
+  Screenshot ispezionati, nessun crash/ANR. Aggiunto il bookmark di esempio `Shared Android` in Lavoro;
+  la prova con `example.invalid` è stata annullata senza salvare.

@@ -43,6 +43,19 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ShareBookmarkActivity"
+            android:exported="true"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <receiver android:name=".notify.AlarmReceiver" android:exported="false" />
         <receiver android:name=".notify.ReminderActionReceiver" android:exported="false" />
         <!-- system broadcasts only (all protected): exported so the system can deliver them -->

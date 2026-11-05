@@ -72,6 +72,10 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   Il titolo del link `"bookmark"` permette di riconoscerlo anche importando un `.md`; `.pallino`, zip e backup
   conservano tutto. Le immagini sono URL remoti, con cache locale: il backup conserva il riferimento, non il file.
   Tag e progetti si leggono nelle annotazioni e nei titoli scritti dall'utente, senza alterare URL o metadati web.
+- **Condividi → Pallino** dal browser o da un'altra app apre un salvataggio rapido del bookmark: scegli lo spazio,
+  modifica eventualmente titolo e annotazioni e premi *Save*. L'anteprima si carica automaticamente, ma puoi
+  salvare anche prima che sia pronta. Dopo il salvataggio torni all'app di partenza; la bozza in Add resta intatta.
+  Se il testo condiviso contiene più link, il primo diventa il bookmark e il testo completo resta nelle annotazioni.
 - Note in Markdown, scritte direttamente: `# titolo`, `- elenco`, `1. elenco`, `- [ ] to-do`, `> citazione`,
   `**grassetto**`, `*corsivo*`, `_sottolineato_`, `==evidenziato==`, e `#tag` ovunque nel testo (filtrabili in Notes). Con Invio su un elemento di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
