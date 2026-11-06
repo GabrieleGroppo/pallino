@@ -88,6 +88,32 @@ sintassi va nel README (riga "Note in Markdown").
 - Emulatore `Pixel_10` (skill test-devices): una nota con tutti i costrutti, Modifica ↔ Anteprima, card, titolo
   automatico, filtri, Extract tasks, Share/Save as Markdown e reimport di un `.md`.
 
+## Prova generale del parser (2026-11-06)
+
+`MarkdownGeneralTest` prende il parser nel suo insieme: una nota con tutti i costrutti, segni non chiusi, stili uno
+dentro l'altro, link, tag, tabelle storte, altri alfabeti, testi lunghi. Le voci sotto sono buchi veri: ognuna ha il suo
+test con `@Ignore`, da togliere quando si chiude. Le differenze volute (Setext, `_x_`, righe non unite in paragrafi)
+restano quelle di **Decisioni**.
+
+| Quanto pesa | Cosa succede | Causa |
+|---|---|---|
+| Medio | `a == 1 e b == 2` evidenzia ` 1 e b `, `2 ** 3 ** 4` fa grassetto ` 3 ` | `HIGHLIGHT` e `BOLD` accettano spazi vicino ai segni |
+| Medio | `**grassetto *corsivo* qui**` resta con gli asterischi, e il contrario pure | `BOLD` non ammette `*` all'interno |
+| Medio | Righe con `\r\n` restano testo grezzo: titoli, liste, tabelle, codice | nessuno le toglie in `parseBlocks`; i file sì (`parseNoteMarkdown`), il testo incollato o sincronizzato no |
+| Basso | `## Titolo ##` tiene i `##`; `  # Titolo` non è un titolo | `headingLineRe` |
+| Basso | Una nota a piè di pagina su più righe si spezza: le righe rientrate restano nel testo | `footnoteDefRe` legge una riga |
+| Basso | `[^1]` definita due volte mostra due note col numero 1 | GitHub tiene la prima |
+| Basso | `` `<!-- x -->` `` si svuota; `a <!-- x --> b` lascia un buco nella riga | i commenti si cercano anche nel codice in linea, e al loro posto vanno spazi |
+| Basso | `___x___` resta com'è | c'è solo `***x***` |
+
+**Tempi**, misurati sul Pixel_10 sul thread principale: 79 KB di JSON su una riga 54 ms, 50 KB di `*`, `_` o `` ` ``
+sotto i 70 ms. L'unico caso cattivo è quadratico: 50.000 `[` di seguito costano 69 secondi, perché ogni `[` scorre fino
+in fondo cercando `]`; 5.000 ne costano meno di uno. Righe così non capitano scrivendo, e non mandano in crash.
+
+**Per il port su JVM** (`docs/linux-kotlin.md`): su Android le regex sono ICU, sul JVM `java.util.regex`, che ricorre a
+ogni ripetizione di un gruppo. Lì una riga lunga che comincia con `[` (3,6 KB di JSON bastano, nei test), 50.000 `*` o 5.000 `>`
+danno `StackOverflowError`, che su Android non succede. Da riscrivere `LINK` e `ruleLineRe` srotolando i gruppi prima del port.
+
 ## Integrare i bookmark (`experiment/bookmarks`)
 
 **Stato (2026-11-05)**: integrati sul branch `bookmarks` (da `note-look`, merge `e647c4b`), con i punti 1, 2, 3 e 5

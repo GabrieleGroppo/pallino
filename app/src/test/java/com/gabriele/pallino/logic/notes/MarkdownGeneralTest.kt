@@ -1,0 +1,226 @@
+package com.gabriele.pallino.logic.notes
+
+import com.gabriele.pallino.logic.noteProjectToken
+import com.gabriele.pallino.logic.noteTags
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Ignore
+import org.junit.Test
+
+/**
+ * The parser taken as a whole, on what notes and imported files really hold, more than on one rule at a time as the
+ * other Markdown tests do. The ones marked @Ignore are gaps known and not closed yet: docs/MARKDOWN.md has them.
+ */
+class MarkdownGeneralTest {
+    private fun kinds(s: String) = parseBlocks(s).map { it.kind }
+
+    /** A line as it shows: "b" for each bold piece, "i" for italic and so on, the plain ones as they are. */
+    private fun look(s: String) = inlineSegments(s).joinToString("|") { seg ->
+        val marks = listOfNotNull(
+            "b".takeIf { seg.bold }, "i".takeIf { seg.italic }, "u".takeIf { seg.underline }, "h".takeIf { seg.highlight },
+            "s".takeIf { seg.strike }, "c".takeIf { seg.code }, "t".takeIf { seg.tag }, seg.link?.let { "→$it" },
+        )
+        (if (marks.isEmpty()) "" else marks.joinToString("") + ":") + seg.text
+    }
+
+    @Test
+    fun aNoteWithALittleOfEverything() {
+        val note = """
+            # Trip
+            Some *words* with a #tag and [a link](https://x.org).
+
+            - [ ] pack
+              - [x] socks
+            1. first
+            2) second
+
+            > a quote
+            > on two lines
+
+            > [!TIP] Bring water
+            > It's hot
+
+            ---
+            ```kotlin
+            val a = 1 // #notag
+            ```
+            | Item | Cost |
+            |------|-----:|
+            | Room | 120 |
+
+            Text[^1]
+
+            [^1]: The note
+        """.trimIndent()
+        val blocks = parseBlocks(note)
+        assertEquals(
+            listOf(
+                BlockKind.H1, BlockKind.Paragraph, BlockKind.Todo, BlockKind.Todo, BlockKind.Numbered, BlockKind.Numbered,
+                BlockKind.Quote, BlockKind.Quote, BlockKind.Rule, BlockKind.Code, BlockKind.Table, BlockKind.Paragraph,
+                BlockKind.Footnote,
+            ),
+            blocks.map { it.kind },
+        )
+        assertEquals(listOf("tag"), noteTags(note))
+        assertEquals(1, blocks[3].level)
+        assertEquals("TIP", blocks[7].callout?.kind)
+    }
+
+    @Test
+    fun aHeadingNeedsASpaceAfterItsMarks() {
+        assertEquals(listOf(BlockKind.Paragraph), kinds("#tag not a heading"))
+        assertEquals(listOf(BlockKind.Paragraph), kinds("####### seven"))
+        assertEquals(listOf(BlockKind.H1), kinds("#\tTab"))
+        assertEquals("**bold** `code` #tag", parseBlocks("# **bold** `code` #tag").single().text)
+    }
+
+    @Test
+    fun listsStartInEveryWayAndKeepTheirNumbers() {
+        assertEquals(List(3) { BlockKind.Bullet }, kinds("* a\n+ b\n- c"))
+        assertEquals(listOf("5.", "7.", "1)"), parseBlocks("5. a\n7. b\n1) c").map { it.marker })
+        assertEquals(listOf(BlockKind.Paragraph, BlockKind.Paragraph), kinds("-a\n1."))
+        assertEquals(listOf(0, 1, 2, 3, 3), parseBlocks("- a\n    - b\n        - c\n            - d\n                - e").map { it.level })
+        assertEquals(listOf(0, 1, 2), parseBlocks("- a\n\t- b\n\t\t- c").map { it.level })
+        assertEquals(listOf(true, true, false), parseBlocks("- [x] a\n* [X] b\n+ [ ] c").map { it.done })
+    }
+
+    @Test
+    fun anUnclosedMarkStaysAsItIsWritten() {
+        listOf("**bold", "*it", "`code", "~~gone", "==mark", "[words](").forEach { assertEquals(it, look(it)) }
+        assertEquals(listOf(BlockKind.Paragraph, BlockKind.Paragraph), kinds("```\nnot closed"))
+    }
+
+    @Test
+    fun marksInsideWordsAndNumbersStayAsTheyAre() {
+        listOf("2*3*4", "2 * 3 * 4", "a*b*c", "snake_case_word", "* not italic *", "~~ not gone ~~", "C# a#b #").forEach {
+            assertEquals(it, look(it))
+        }
+    }
+
+    @Test
+    fun stylesGoInsideOneAnother() {
+        assertEquals("sb:x", look("~~**x**~~").replace("bs:", "sb:"))
+        assertEquals("bh:x", look("**==x==**"))
+        assertEquals("iu:x", look("_*x*_"))
+        assertEquals("bc:code|b: in bold", look("**`code` in bold**"))
+        assertEquals("c:**not bold**", look("`**not bold**`"))
+    }
+
+    @Test
+    fun linksAreOnlyWhatOpensSafely() {
+        assertEquals("→https://x.org:a", look("""[a](https://x.org "title")"""))
+        assertEquals("→https://en.wikipedia.org/wiki/Foo_(bar):a", look("[a](https://en.wikipedia.org/wiki/Foo_(bar))"))
+        assertEquals("→https://x.org/a%20b:a", look("[a](<https://x.org/a b>)"))
+        assertEquals("(|→https://x.org:https://x.org|)", look("(https://x.org)"))
+        assertEquals("→https://x.org:https://x.org|.", look("https://x.org."))
+        // words, not links: no way to open them, and nothing that could run
+        assertEquals("a", look("[a](javascript:alert(1))"))
+        assertEquals("a", look("[a](x.org)"))
+    }
+
+    @Test
+    fun onlyProseHasTagsAndProjects() {
+        assertEquals(listOf("a", "g"), noteTags("#a `#b` https://x.org/#c [#d](https://x.org) \\#e\n```\n#f\n```\n#g"))
+        assertEquals("alpha", noteProjectToken("&alpha a"))
+        assertEquals(null, noteProjectToken("`&x`"))
+        assertEquals(null, noteProjectToken("https://x.org/?a=1&ref=x"))
+    }
+
+    @Test
+    fun aTableIsOneOnlyWithAsManyColumnsAsItsHeader() {
+        assertEquals(listOf(BlockKind.Paragraph, BlockKind.Paragraph, BlockKind.Paragraph), kinds("| a | b |\n|---|\n| 1 |"))
+        assertEquals(listOf(BlockKind.Table), kinds("a | b\n---|---\n1 | 2"))
+        assertEquals(listOf("1", ""), parseBlocks("| a | b |\n|---|---|\n| 1 |").single().table!!.rows.single())
+        assertEquals(listOf("1", "2"), parseBlocks("| a | b |\n|---|---|\n| 1 | 2 | 3 |").single().table!!.rows.single())
+        assertEquals(listOf("`c|d`", "e"), parseBlocks("| a | b |\n|---|---|\n| `c|d` | e |").single().table!!.rows.single())
+        assertEquals(listOf(BlockKind.Paragraph, BlockKind.Table, BlockKind.Paragraph), kinds("text\n|a|b|\n|-|-|\n|1|2|\nafter"))
+    }
+
+    @Test
+    fun otherAlphabetsAndEmojiAreWordsLikeAnyOther() {
+        assertEquals(listOf(BlockKind.H1, BlockKind.Bullet), kinds("# 标题\n- 项目"))
+        assertEquals("مرحبا |b:بالعالم", look("مرحبا **بالعالم**"))
+        assertEquals("😀 |b:emoji| 😀", look("😀 **emoji** 😀"))
+        assertEquals("t:#età", look("#età"))
+    }
+
+    @Test
+    fun nothingWrittenIsNoBlocks() {
+        listOf("", "\n\n\n", "   ", "\t").forEach { assertEquals(emptyList<BlockKind>(), kinds(it)) }
+    }
+
+    @Test
+    fun oftenPastedTextIsReadInReasonableTime() {
+        // small enough for the JVM, as here: docs/MARKDOWN.md says what a longer line does to its regex stack
+        val json = "[" + (1..50).joinToString(",") { """{"id":$it,"n":"x"}""" } + "]"
+        val lines = (1..5000).joinToString("\n") { "line $it **bold** #tag" }
+        listOf(json, lines).forEach { text ->
+            val start = System.nanoTime()
+            parseBlocks(text).forEach { inlineSegments(it.text) }
+            proseOnly(text)
+            assertTrue((System.nanoTime() - start) / 1_000_000 < 2_000)
+        }
+    }
+
+    @Ignore("gap: a line ending in \\r isn't read: text pasted or synced with Windows line ends; files are normalised")
+    @Test
+    fun windowsLineEndsReadLikeAnyOther() {
+        assertEquals(listOf(BlockKind.H1, BlockKind.Bullet, BlockKind.Todo), kinds("# Title\r\n- a\r\n- [ ] b\r\n"))
+    }
+
+    @Ignore("gap: BOLD has no \"*\" inside it")
+    @Test
+    fun boldAroundItalicAndItalicAroundBold() {
+        assertEquals("b:bold |bi:nested|b: more", look("**bold *nested* more**"))
+        assertEquals("i:it |ib:nested|i: more", look("*it **nested** more*"))
+    }
+
+    @Ignore("gap: BOLD and HIGHLIGHT take spaces next to their marks")
+    @Test
+    fun marksWithSpacesAroundThemArentStyles() {
+        assertEquals("a == 1 and b == 2", look("a == 1 and b == 2"))
+        assertEquals("2 ** 3 ** 4", look("2 ** 3 ** 4"))
+    }
+
+    @Ignore("gap: the closing marks stay in the heading")
+    @Test
+    fun aHeadingsClosingMarksArentItsWords() {
+        assertEquals("Title", parseBlocks("## Title ##").single().text)
+    }
+
+    @Ignore("gap: only a heading right at the start of its line is one")
+    @Test
+    fun aHeadingCanStartUpToThreeSpacesIn() {
+        assertEquals(listOf(BlockKind.H1), kinds("  # Title"))
+    }
+
+    @Ignore("gap: an indented line under a footnote is a paragraph of the note")
+    @Test
+    fun aFootnoteGoesOnOnTheIndentedLinesUnderIt() {
+        assertEquals(listOf(BlockKind.Footnote), kinds("[^1]: first\n    second"))
+    }
+
+    @Ignore("gap: both show, with the same number")
+    @Test
+    fun aFootnoteWrittenTwiceKeepsTheFirst() {
+        assertEquals(listOf("one"), parseBlocks("a[^1]\n[^1]: one\n[^1]: two").filter { it.kind == BlockKind.Footnote }.map { it.text })
+    }
+
+    @Ignore("gap: comments are looked for in inline code too")
+    @Test
+    fun aCommentInCodeIsCode() {
+        assertEquals("`<!-- x -->`", parseBlocks("`<!-- x -->`").single().text)
+    }
+
+    @Ignore("gap: spaces take a comment's place, so a gap shows in the line")
+    @Test
+    fun aCommentLeavesNoGap() {
+        assertEquals("a  b", parseBlocks("a <!-- hidden --> b").single().text)
+    }
+
+    @Ignore("gap: only *** makes both; ___ stays as it is")
+    @Test
+    fun threeUnderscoresAreBoldAndUnderlined() {
+        assertEquals("bu:both", look("___both___"))
+    }
+}
