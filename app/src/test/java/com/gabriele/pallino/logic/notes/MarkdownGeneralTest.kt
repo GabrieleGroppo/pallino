@@ -237,16 +237,27 @@ class MarkdownGeneralTest {
         assertEquals(emptyList<String>(), noteTags("  # Title"))
     }
 
-    @Ignore("gap: an indented line under a footnote is a paragraph of the note")
     @Test
     fun aFootnoteGoesOnOnTheIndentedLinesUnderIt() {
-        assertEquals(listOf(BlockKind.Footnote), kinds("[^1]: first\n    second"))
+        assertEquals("first second third", parseBlocks("[^1]: first\n    second\n\tthird").single().text)
+        assertEquals("words", parseBlocks("[^1]:\n  words").single().text)
+        assertEquals(listOf(BlockKind.Footnote, BlockKind.Paragraph), kinds("[^1]: first\nnot indented"))
+        assertEquals(listOf(BlockKind.Footnote, BlockKind.Paragraph), kinds("[^1]: first\n\n    after a blank line"))
     }
 
-    @Ignore("gap: both show, with the same number")
+    @Test
+    fun whatHasAMeaningOfItsOwnDoesntGoOnAFootnote() {
+        assertEquals(listOf(BlockKind.Footnote, BlockKind.Todo), kinds("[^1]: first\n  - [ ] still a to-do"))
+        assertEquals(listOf(BlockKind.Footnote, BlockKind.Footnote), kinds("[^1]: first\n  [^2]: second"))
+        assertEquals(listOf(BlockKind.Footnote, BlockKind.Code), kinds("[^1]: first\n  ```\n  x\n  ```"))
+        assertEquals(listOf(BlockKind.Footnote, BlockKind.Table), kinds("[^1]: first\n  | a | b |\n  |---|---|\n  | 1 | 2 |"))
+    }
+
     @Test
     fun aFootnoteWrittenTwiceKeepsTheFirst() {
-        assertEquals(listOf("one"), parseBlocks("a[^1]\n[^1]: one\n[^1]: two").filter { it.kind == BlockKind.Footnote }.map { it.text })
+        fun notes(s: String) = parseBlocks(s).filter { it.kind == BlockKind.Footnote }.map { it.text to it.level }
+        assertEquals(listOf("one" to 1), notes("a[^1]\n[^1]: one\n[^1]: two"))
+        assertEquals(listOf("one" to 1), notes("a[^A]\n[^A]: one\n[^a]: two"))
     }
 
     @Ignore("gap: comments are looked for in inline code too")

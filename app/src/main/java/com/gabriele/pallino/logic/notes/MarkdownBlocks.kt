@@ -276,6 +276,13 @@ private fun quotes(blocks: List<Block>): List<Block> {
 /** [line] without the first [indent] spaces, the fence's: code in a list item keeps only its own indent. */
 private fun outdent(line: String, indent: Int): String = line.drop(minOf(indent, line.takeWhile { it == ' ' || it == '\t' }.length))
 
+/** Whether line [i] goes on the footnote above it: words indented like a list item; a to-do or a table there stays one. */
+private fun goesOnFootnote(lines: List<String>, i: Int, fences: Map<Int, Fence>): Boolean {
+    val l = lines[i]
+    return indentWidth(l) >= 2 && i !in fences && !footnoteDefRe.matches(l) && !isLinkDefinition(l) &&
+        tableAt(lines, i) == null && lineBlock(l, i)?.kind == BlockKind.Paragraph
+}
+
 /**
  * The blocks of a note's text, each with the number of its line. With [perLine] every line is a block of its own and
  * an item is at most one step in, as a list reads its items ("```" and each line of a quote are items there).
@@ -285,6 +292,7 @@ fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
     val lines = withoutMarkdownComments(body).split('\n')
     val fences = if (perLine) emptyMap() else fencesIn(raw).associateBy { it.open }
     val out = mutableListOf<Block>()
+    val footnotes = mutableSetOf<String>()
     var i = 0
     while (i < lines.size) {
         val fence = fences[i]
@@ -302,7 +310,12 @@ fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
                 continue
             }
             footnoteDefRe.matchEntire(lines[i])?.let {
-                out += Block(BlockKind.Footnote, it.groupValues[2], i, marker = it.groupValues[1])
+                val id = it.groupValues[1]
+                val line = i
+                var text = it.groupValues[2]
+                while (i + 1 < lines.size && goesOnFootnote(lines, i + 1, fences)) text = (text + " " + lines[++i].trim()).trim()
+                // written twice, the first one counts, as for what "[id]" opens
+                if (footnotes.add(referenceKey(id))) out += Block(BlockKind.Footnote, text, line, marker = id)
                 i++
                 continue
             }

@@ -101,7 +101,7 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   l'intestazione in grassetto su una fascia sua, una linea tra le righe, celle con stili e link; una tabella stretta
   prende la larghezza della pagina, una larga scorre di lato. Nella scheda le prime righe.
   Note a piè di pagina: servono due pezzi, `[^1]` nel punto del testo a cui si riferisce e `[^1]: testo` su una riga sua,
-  dove vuoi. In anteprima il primo diventa un numero in apice e il secondo va in fondo alla nota, sotto una linea breve;
+  dove vuoi, che continua sulle righe rientrate sotto. In anteprima il primo diventa un numero in apice e il secondo va in fondo alla nota, sotto una linea breve;
   senza la riga `[^1]: …` il segno resta `[^1]`. `1` è solo un nome (va bene anche `[^fonte]`): il numero che si vede segue
   l'ordine in cui le note compaiono nel testo. Nella scheda si vede il numero, non la nota. Link per riferimento: `[parole][id]`, `[id][]` o `[id]`, con `[id]: https://…` su una riga (che in
   anteprima non si vede).

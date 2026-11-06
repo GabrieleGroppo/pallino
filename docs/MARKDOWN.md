@@ -116,8 +116,6 @@ restano quelle di **Decisioni**.
 | Quanto pesa | Cosa succede | Causa |
 |---|---|---|
 | Medio | Righe con `\r\n` restano testo grezzo: titoli, liste, tabelle, codice | nessuno le toglie in `parseBlocks`; i file sì (`parseNoteMarkdown`), il testo incollato o sincronizzato no |
-| Basso | Una nota a piè di pagina su più righe si spezza: le righe rientrate restano nel testo | `footnoteDefRe` legge una riga |
-| Basso | `[^1]` definita due volte mostra due note col numero 1 | GitHub tiene la prima |
 | Basso | `` `<!-- x -->` `` si svuota; `a <!-- x --> b` lascia un buco nella riga | i commenti si cercano anche nel codice in linea, e al loro posto vanno spazi |
 
 **Tempi**, misurati sul Pixel_10 sul thread principale: 79 KB di JSON su una riga 54 ms, 50 KB di `*`, `_` o `` ` ``
