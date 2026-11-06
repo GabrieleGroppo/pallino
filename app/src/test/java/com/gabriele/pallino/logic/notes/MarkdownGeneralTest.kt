@@ -169,11 +169,34 @@ class MarkdownGeneralTest {
         assertEquals(listOf(BlockKind.H1, BlockKind.Bullet, BlockKind.Todo), kinds("# Title\r\n- a\r\n- [ ] b\r\n"))
     }
 
-    @Ignore("gap: BOLD has no \"*\" inside it")
     @Test
     fun boldAroundItalicAndItalicAroundBold() {
         assertEquals("b:bold |bi:nested|b: more", look("**bold *nested* more**"))
-        assertEquals("i:it |ib:nested|i: more", look("*it **nested** more*"))
+        assertEquals("i:it |bi:nested|i: more", look("*it **nested** more*"))
+    }
+
+    @Test
+    fun aStyleInsideAnotherCanBeAtEitherEnd() {
+        assertEquals("b:bold |bi:nested", look("**bold *nested***"))
+        assertEquals("bi:nested|b: bold", look("***nested* bold**"))
+        assertEquals("i:it |bi:nested", look("*it **nested***"))
+        assertEquals("bi:nested|i: it", look("***nested** it*"))
+        assertEquals("bi:both", look("***both***"))
+    }
+
+    @Test
+    fun oneStarInBoldIsAStar() {
+        assertEquals("b:2*3*4", look("**2*3*4**"))
+        assertEquals("b:a * b", look("**a * b**"))
+        assertEquals("b:a| and |b:b", look("**a** and **b**"))
+        assertEquals("i:a| and |i:b", look("*a* and *b*"))
+        assertEquals("bc:*|b: code", look("**`*` code**"))
+    }
+
+    @Test
+    fun marksLeftOpenByANestedStyleStayAsTheyAreWritten() {
+        listOf("**", "***", "****", "*** ***", "**a*", "*a**", "***a", "a***", "* a *").forEach { assertEquals(it, look(it)) }
+        assertEquals("*|b:a", look("***a**"))
     }
 
     @Test

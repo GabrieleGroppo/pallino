@@ -115,7 +115,6 @@ restano quelle di **Decisioni**.
 
 | Quanto pesa | Cosa succede | Causa |
 |---|---|---|
-| Medio | `**grassetto *corsivo* qui**` resta con gli asterischi, e il contrario pure | `BOLD` non ammette `*` all'interno |
 | Medio | Righe con `\r\n` restano testo grezzo: titoli, liste, tabelle, codice | nessuno le toglie in `parseBlocks`; i file sì (`parseNoteMarkdown`), il testo incollato o sincronizzato no |
 | Basso | `## Titolo ##` tiene i `##`; `  # Titolo` non è un titolo | `headingLineRe` |
 | Basso | Una nota a piè di pagina su più righe si spezza: le righe rientrate restano nel testo | `footnoteDefRe` legge una riga |

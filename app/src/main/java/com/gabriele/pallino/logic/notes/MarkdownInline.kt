@@ -3,8 +3,8 @@ package com.gabriele.pallino.logic.notes
 /** A #tag: letters, digits, "_" and "-" after a "#" that doesn't follow a word, a "#", "&" or "/" ("C#", "a/#b"). */
 internal const val TAG = "(?<![\\w#&/])#[\\p{L}\\p{N}_-]+"
 
-/** *italic*: only around words, so "2*3*4" and "**" stay as they are. */
-internal const val ITALIC = """(?<![\p{L}\p{N}*])\*(?![\s*])[^*\n]+(?<![\s*])\*(?![\p{L}\p{N}*])"""
+/** *italic*: only around words, so "2*3*4" and "**" stay as they are; "**bold**" can be inside it. */
+internal const val ITALIC = """(?<![\p{L}\p{N}*])\*(?!\s|\*(?!\*))[^*\n]*+(?:\*\*(?!\s)[^*\n]++(?<!\s)\*\*[^*\n]*+)*+(?<!\s)\*(?![\p{L}\p{N}*])"""
 
 /** _underline_: only around words, so snake_case stays as it is. */
 internal const val UNDERLINE = """(?<![\p{L}\p{N}_])_(?![\s_])[^_\n]+(?<![\s_])_(?![\p{L}\p{N}_])"""
@@ -92,8 +92,14 @@ private const val FORMULA = """[^$\\\n]*(?:\\.[^$\\\n]*)*"""
 private const val MATH = """\$\$(?!\s*\$)$FORMULA\$\$|(?<![\p{L}\p{N}$])\$(?![\s$])$FORMULA(?<!\s)\$(?![\p{L}\p{N}$])"""
 
 private const val BOLD_ITALIC = """\*\*\*(?![\s*])[^*\n]+(?<![\s*])\*\*\*"""
-/** **bold**: no space inside its marks, so "2 ** 3 ** 4" stays as it is. */
-private const val BOLD = """\*\*(?!\s)[^*\n]+(?<!\s)\*\*"""
+/** A "*" in **bold**, single or closing an *italic* right at the end of it ("**a *b***"). */
+private const val STAR_IN_BOLD = """\*(?:(?!\*)|(?=\*\*(?!\*)))"""
+
+/**
+ * **bold**: no space inside its marks, so "2 ** 3 ** 4" stays as it is; *italic* can be inside it. "***a** b*" is an
+ * italic with a bold in it, and so no bold.
+ */
+private const val BOLD = """\*\*(?!\*?\s|\*\*|\*[^*\n]+\*\*(?!\*))[^*\n]*+(?:$STAR_IN_BOLD[^*\n]*+)*+(?<!\s)\*\*"""
 /** __bold__, around words like _underline_. */
 private const val BOLD_UNDERSCORE = """(?<![\p{L}\p{N}_])__(?![\s_])[^_\n]+(?<![\s_])__(?![\p{L}\p{N}_])"""
 private const val STRIKE = """~~(?![\s~])[^~\n]+(?<![\s~])~~"""
@@ -134,8 +140,9 @@ internal fun inlinePieces(s: String, refs: References = References.None): List<P
             Piece(m.range.first until m.range.first + url.length, Inline.Url, url)
         }
         v.startsWith("#") -> Piece(m.range, Inline.Style, v)
-        v.startsWith("***") -> Piece(m.range, Inline.Style, v, 3)
-        v.startsWith("**") || v.startsWith("__") || v.startsWith("~~") || v.startsWith("==") -> Piece(m.range, Inline.Style, v, 2)
+        // "***a* b**" opens with three marks and is a bold: what a style holds starts where both its ends agree
+        v.startsWith("*") -> Piece(m.range, Inline.Style, v, minOf(v.takeWhile { it == '*' }.length, v.takeLastWhile { it == '*' }.length, 3))
+        v.startsWith("__") || v.startsWith("~~") || v.startsWith("==") -> Piece(m.range, Inline.Style, v, 2)
         else -> Piece(m.range, Inline.Style, v, 1)
     }
 }.toList()
@@ -238,11 +245,10 @@ fun inlineSegments(s: String, refs: References = References.None): List<Seg> {
                     .map { it.copy(tag = false, link = address) }
             }
             v.startsWith("#") -> listOf(Seg(v, tag = true))
-            v.startsWith("***") -> styled(v, 3) { it.copy(bold = true, italic = true) }
-            v.startsWith("**") || v.startsWith("__") -> styled(v, 2) { it.copy(bold = true) }
+            v.startsWith("*") -> styled(v, p.marks) { it.copy(bold = it.bold || p.marks >= 2, italic = it.italic || p.marks != 2) }
+            v.startsWith("__") -> styled(v, 2) { it.copy(bold = true) }
             v.startsWith("~~") -> styled(v, 2) { it.copy(strike = true) }
             v.startsWith("==") -> styled(v, 2) { it.copy(highlight = true) }
-            v.startsWith("*") -> styled(v, 1) { it.copy(italic = true) }
             else -> styled(v, 1) { it.copy(underline = true) }
         }
         last = p.range.last + 1
