@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.TextStyle
@@ -212,6 +213,7 @@ private fun CardCode(code: String, color: Color) {
     Text(
         lines.take(3).joinToString("\n") + if (lines.size > 3) " …" else "",
         color = color, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = CodeFamily,
+        style = LocalTextStyle.current.copy(fontFeatureSettings = CODE_AS_WRITTEN),
         overflow = TextOverflow.Clip, softWrap = false,
         modifier = Modifier.fillMaxWidth().background(TagBg, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
     )

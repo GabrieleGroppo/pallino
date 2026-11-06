@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.gabriele.pallino.ui.theme.CODE_AS_WRITTEN
 import com.gabriele.pallino.ui.theme.CodeFamily
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import org.junit.Assert.assertEquals
@@ -121,6 +122,13 @@ class MarkdownPreviewTest {
         fun style(of: String) = text.spanStyles.first { text.text.substring(it.start, it.end) == of }.item
         assertEquals(CodeFamily, style("x").fontFamily)
         assertTrue(style("y").textDecoration!!.contains(TextDecoration.LineThrough))
+    }
+
+    @Test
+    fun codeShowsItsMarksWithoutLigatures() {
+        val text = markdownText("`<!-- x -->` words")
+        assertEquals(CODE_AS_WRITTEN, text.spanStyles.first { it.item.fontFamily == CodeFamily }.item.fontFeatureSettings)
+        assertEquals(null, text.spanStyles.firstOrNull { text.text.substring(it.start, it.end) == " words" }?.item?.fontFeatureSettings)
     }
 
     @Test

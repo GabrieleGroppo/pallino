@@ -62,3 +62,6 @@ val NoteFamily: FontFamily get() = Appearance.noteFont.family
 
 /** Code, in a note or in a line of it: JetBrains Mono, whatever the notes' typeface. */
 val CodeFamily: FontFamily = variable(R.font.code_jetbrains_mono, R.font.code_jetbrains_mono_italic)
+
+/** Goes with [CodeFamily], whose ligatures would draw "<!--" as an arrow: code shows as it is written. */
+const val CODE_AS_WRITTEN = "liga 0, calt 0"

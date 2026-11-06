@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
@@ -76,6 +77,7 @@ import com.gabriele.pallino.ui.ListDot
 import com.gabriele.pallino.ui.TagBg
 import com.gabriele.pallino.ui.TitleRule
 import com.gabriele.pallino.ui.fadeScrollEdges
+import com.gabriele.pallino.ui.theme.CODE_AS_WRITTEN
 import com.gabriele.pallino.ui.theme.CodeFamily
 import com.gabriele.pallino.ui.theme.Header
 
@@ -97,6 +99,7 @@ fun markdownText(s: String, onLink: ((String) -> Unit)? = null, refs: References
                 ),
             ),
             fontFamily = if (seg.code || seg.math) CodeFamily else null,
+            fontFeatureSettings = if (seg.code || seg.math) CODE_AS_WRITTEN else null,
             background = when {
                 seg.highlight -> HighlightBg
                 seg.tag || seg.code -> TagBg
@@ -386,7 +389,10 @@ private fun CodeBlock(code: String, h: Header) {
                 .horizontalScroll(scroll)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
-            Text(code, color = h.fg, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = CodeFamily, softWrap = false)
+            Text(
+                code, color = h.fg, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = CodeFamily, softWrap = false,
+                style = LocalTextStyle.current.copy(fontFeatureSettings = CODE_AS_WRITTEN),
+            )
         }
     }
 }
