@@ -109,20 +109,39 @@ Più avanti, se serve: `\(…\)` e `\[…\]`, `$$x` aperto sulla riga del testo,
 ## Prova generale del parser (2026-11-06)
 
 `MarkdownGeneralTest` prende il parser nel suo insieme: una nota con tutti i costrutti, segni non chiusi, stili uno
-dentro l'altro, link, tag, tabelle storte, altri alfabeti, testi lunghi. Le voci sotto sono buchi veri: ognuna ha il suo
-test con `@Ignore`, da togliere quando si chiude. Le differenze volute (Setext, `_x_`, righe non unite in paragrafi)
-restano quelle di **Decisioni**.
+dentro l'altro, link, tag, tabelle storte, altri alfabeti, testi lunghi. I buchi trovati sono chiusi tutti; le differenze
+volute (Setext, `_x_`, righe non unite in paragrafi) restano quelle di **Decisioni**. Come si legge ora:
 
-| Quanto pesa | Cosa succede | Causa |
-|---|---|---|
+- **Segni con spazi attorno sono parole**: `a == 1 e b == 2`, `x==1 e y==2` e `2 ** 3 ** 4` restano come sono, anche
+  esportando. `==` vale solo attorno a parole, come `*` e `_`; `**` può stare dentro una parola (`x**2 + y**2` fa grassetto
+  come su GitHub).
+- **Grassetto e corsivo uno dentro l'altro**, anche alle estremità: `**a *b***`, `***a* b**`, `*a **b***`, `***a** b*`.
+  Quanti segni tiene uno stile lo dicono le due estremità insieme (`***a* b**` si apre con tre e ne ha due).
+- **`___x___`** è grassetto e sottolineato; esportato resta grassetto (`__x__`).
+- **Titoli**: fino a tre spazi prima, e i `#` di chiusura non sono parole (`## Titolo ##`). `# C#` e `# Vedi #tag` li tengono.
+  Anche la prima riga di un file importato.
+- **Note a piè di pagina**: continuano sulle righe rientrate di almeno due spazi, se sono parole (un to-do lì resta un
+  to-do); scritte due volte conta la prima, come per i link.
+- **Commenti**: spariscono senza lasciare un buco; nel codice in linea, in una formula o dopo `\` restano come sono scritti.
+- **Righe Windows**: tolte leggendo da Room e nel campo di testo (`noteTextTyped`), così vale anche per le note già
+  salvate. Entrano dall'incolla e dai backup: le note non si sincronizzano ancora.
+- **Parole di un link**: le parentesi solo in coppia (`[a [b] c](…)`); una `[` aperta non fa parte del link che segue.
 
-**Tempi**, misurati sul Pixel_10 sul thread principale: 79 KB di JSON su una riga 54 ms, 50 KB di `*`, `_` o `` ` ``
-sotto i 70 ms. L'unico caso cattivo è quadratico: 50.000 `[` di seguito costano 69 secondi, perché ogni `[` scorre fino
-in fondo cercando `]`; 5.000 ne costano meno di uno. Righe così non capitano scrivendo, e non mandano in crash.
+**Tempi**, misurati sul Pixel_10 sul thread principale, per `parseBlocks`, `inlineSegments` e `proseOnly` insieme:
 
-**Per il port su JVM** (`docs/linux-kotlin.md`): su Android le regex sono ICU, sul JVM `java.util.regex`, che ricorre a
-ogni ripetizione di un gruppo. Lì una riga lunga che comincia con `[` (3,6 KB di JSON bastano, nei test), 50.000 `*` o 5.000 `>`
-danno `StackOverflowError`, che su Android non succede. Da riscrivere `LINK` e `ruleLineRe` srotolando i gruppi prima del port.
+| Testo | Tempo |
+|---|---|
+| 79 KB di JSON su una riga | 55 ms |
+| 50 KB di `[`, `*`, `_`, `` ` ``, `$`, `=` o `<` | sotto i 100 ms (`[` prima costava 69 secondi) |
+| 48 KB di `**a** ` | 1,1 s, lineari: ogni stile è una rilettura del suo interno |
+| 55 KB con 5.000 commenti su una riga | 0,8 s |
+| 154 KB, 5.000 righe con grassetto e corsivo annidati | 2,2 s |
+
+Vanno misurati lì: i test girano su `java.util.regex` e il telefono su ICU, e un caso quadratico sul JVM può non vedersi.
+
+**Per il port su JVM** (`docs/linux-kotlin.md`): `java.util.regex` ricorre a ogni ripetizione di un gruppo. `LINK` e
+`linkDefRe` sono srotolati e non ne soffrono più; restano `ruleLineRe` (50.000 `*`) e `quoteLineRe` (5.000 `>`), che
+su Android non danno problemi.
 
 ## Integrare i bookmark (`experiment/bookmarks`)
 
