@@ -42,7 +42,7 @@ class References(val links: Map<String, String> = emptyMap(), val footnotes: Map
             if (footnotes.isNotEmpty()) add("""\[\^(?i:${footnotes.keys.joinToString("|") { Regex.escape(it) }})]""")
             if (links.isNotEmpty()) {
                 val ids = links.keys.joinToString("|") { Regex.escape(it) }
-                add("""!?\[(?:\\.|[^\]\\\n])*]\[(?i:$ids)]""")
+                add("""!?\[$LINK_WORDS]\[(?i:$ids)]""")
                 add("""!?\[(?i:$ids)](?:\[])?""")
             }
         }
@@ -64,10 +64,16 @@ class References(val links: Map<String, String> = emptyMap(), val footnotes: Map
 fun referenceKey(id: String) = id.trim().lowercase().replace(Regex("\\s+"), " ")
 
 /**
+ * A link's words: "\]" and brackets in pairs ("[a [b] c](…)"). That each "[" gives up at the next one is what keeps a
+ * line of "[[[[[" from costing a walk to its end for each of them.
+ */
+private const val LINK_WORDS = """[^\[\]\\\n]*+(?:(?:\\.|\[[^\[\]\\\n]*+])[^\[\]\\\n]*+)*+"""
+
+/**
  * [text](address "title"), and ![words](address) for a picture (shown as a link with its words for now). The address
  * can be <in angle brackets>, with spaces, as bookmarks write it, or hold balanced brackets (Wikipedia's "Foo_(bar)").
  */
-private const val LINK = """!?\[((?:\\.|[^\]\\\n])*)]\(\s*(<[^<>\n]*>|(?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.)*\))*)(?:\s+(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'))?\s*\)"""
+private const val LINK = """!?\[($LINK_WORDS)]\(\s*(<[^<>\n]*>|(?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.)*\))*)(?:\s+(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'))?\s*\)"""
 
 /** <https://…> and <name@example.com>. */
 private const val AUTOLINK = """<(?:(?:https?|mailto|tel):[^\s<>]+|[\w.%+-]+@[\w-]+(?:\.[\w-]+)+)>"""
@@ -212,7 +218,7 @@ private fun formulaText(v: String): String {
 }
 
 /** "[words][id]", "[id][]" or "[id]": the words, and the id. */
-private val referenceRe = Regex("""^!?\[((?:\\.|[^\]\\\n])*)](?:\[([^\]\n]*)])?$""")
+private val referenceRe = Regex("""^!?\[($LINK_WORDS)](?:\[([^\]\n]*)])?$""")
 
 /**
  * The pieces of a line as they are shown, with the [refs] of its note: "[words][id]" is a link when the note writes

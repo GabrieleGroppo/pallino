@@ -135,7 +135,7 @@ internal fun fencedLines(text: String, openEnded: Boolean = false): Set<Int> =
 internal val footnoteDefRe = Regex("""^ {0,3}\[\^([^\]\s]+)]:[ \t]*(.*)$""")
 
 /** "[id]: https://… "title"": what "[words][id]" opens. Only a web address, so that "[note]: words" stays words. */
-private val linkDefRe = Regex("""^ {0,3}\[((?:\\.|[^\]\\^])(?:\\.|[^\]\\])*)]:[ \t]*(<[^<>\n]+>|\S+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$""")
+private val linkDefRe = Regex("""^ {0,3}\[((?:\\.|[^\]\\^])[^\]\\]*+(?:\\.[^\]\\]*+)*+)]:[ \t]*(<[^<>\n]+>|\S+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$""")
 
 /** Whether [line] says what "[words][id]" opens: such a line isn't shown. */
 internal fun isLinkDefinition(line: String) = linkDefRe.matchEntire(line)?.let { webAddress(it.groupValues[2]) != null } ?: false

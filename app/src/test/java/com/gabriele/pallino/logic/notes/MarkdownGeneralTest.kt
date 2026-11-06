@@ -153,11 +153,28 @@ class MarkdownGeneralTest {
     }
 
     @Test
+    fun aLinksWordsHoldBracketsInPairs() {
+        assertEquals("→https://x.org:a [b] c", look("[a [b] c](https://x.org)"))
+        assertEquals("→https://x.org:[a]", look("[[a]](https://x.org)"))
+        assertEquals("→https://x.org:a]b", look("""[a\]b](https://x.org)"""))
+        assertEquals("→https://x.org:a[b", look("""[a\[b](https://x.org)"""))
+        // an open "[" isn't part of the link after it
+        assertEquals("[a |→https://x.org:b", look("[a [b](https://x.org)"))
+    }
+
+    @Test
+    fun aReferenceTakesTheSameWordsAsALink() {
+        val refs = noteReferences("[id]: https://x.org")
+        val seg = inlineSegments("[a [b] c][id]", refs).single()
+        assertEquals("a [b] c" to "https://x.org", seg.text to seg.link)
+    }
+
+    @Test
     fun oftenPastedTextIsReadInReasonableTime() {
-        // small enough for the JVM, as here: docs/MARKDOWN.md says what a longer line does to its regex stack
-        val json = "[" + (1..50).joinToString(",") { """{"id":$it,"n":"x"}""" } + "]"
+        val json = "[" + (1..2000).joinToString(",") { """{"id":$it,"n":"x"}""" } + "]"
         val lines = (1..5000).joinToString("\n") { "line $it **bold** #tag" }
-        listOf(json, lines).forEach { text ->
+        val brackets = "[".repeat(50_000)
+        listOf(json, lines, brackets, "[a".repeat(25_000), "[a]".repeat(16_000)).forEach { text ->
             val start = System.nanoTime()
             parseBlocks(text).forEach { inlineSegments(it.text) }
             proseOnly(text)
