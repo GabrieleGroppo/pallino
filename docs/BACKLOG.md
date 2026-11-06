@@ -59,11 +59,8 @@ Preferences, space schedules and the trash stay on each phone.
 
 ## Product, order to choose
 
-- **Math in notes** (`$…$`, `$$…$$`), the phase of `docs/MARKDOWN.md` left for later (2026-11-05): jlatexmath-android's
-  Android files have no header and the project says GPL-2.0 only, against Pallino's GPL-3.0; and Pallino may ship
-  closed-source, which no GPL library allows. When it comes back: AndroidMath (MIT, JitPack, a View, FreeType) is the
-  one that fits either way.
-  The rest of the plan (links, code, tables, quotes, footnotes…) is on branch `markdown`. Photos later.
+- **Photos in notes**, the part of `docs/MARKDOWN.md` left for later. Math is on branch `math`, with
+  huarangmeng/latex (MIT) instead of a GPL library: the reasons are in `docs/MARKDOWN.md`.
 - **Add and back-to-top buttons on the lists.** In Tasks and Notes, a button on the right opens Add, already in the
   matching mode (a task from Tasks, a note from Notes), without going through the bottom bar (where Add can be
   hidden). A small one on the left takes the list back to the top; also in Focus. It shows only once the page has

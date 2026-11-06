@@ -3,13 +3,8 @@
 Piano deciso il 2026-11-05. Branch `markdown`, da `dev`; i bookmark (`experiment/bookmarks`) si integrano dopo
 (sezione in fondo).
 
-**Stato (2026-11-05):** fatte le fasi 1–6 e 8, un commit ciascuna, con test e prova sul Pixel_10. La 7 (matematica)
-è rimandata, per la licenza: nei sorgenti di `jlatexmath-android` 0.2.0 i file presi da JLaTeXMath (155 su
-182) sono "GPL 2 o successiva" con l'eccezione di linking, ma i 26 del porting Android (`ru.noties.jlatexmath.*`)
-non hanno intestazione e il progetto dichiara solo "GPL version 2". Pallino potrebbe anche uscire closed source, e
-nessuna libreria GPL lo permette: l'alternativa che va bene in ogni caso è AndroidMath (MIT, solo JitPack, una View,
-FreeType: da valutare). Markino (il parser
-come libreria) è in `docs/BACKLOG.md`, sezione tecnica.
+**Stato (2026-11-06):** fatte tutte le fasi, un commit ciascuna, con test e prova sul Pixel_10; la 7 (matematica) sul
+branch `math`. Markino (il parser come libreria) è in `docs/BACKLOG.md`, sezione tecnica.
 
 ## Com'è oggi
 
@@ -73,11 +68,34 @@ sintassi va nel README (riga "Note in Markdown").
 6. **Tabelle** (GitHub): intestazione, riga `|---|:--:|` con allineamenti, celle con stili in linea; scorrimento
    orizzontale; nella card le prime righe come testo con " · ".
 7. **Matematica.** `$…$` e `$$…$$` con regole stile Pandoc perché i prezzi restino testo ("costa 5$", "da $5 a $10",
-   "US$5" no; "$x^2$" sì; `\$` è un dollaro). Candidata `ru.noties:jlatexmath-android:0.2.0` (Maven Central,
-   offline, Java puro, archiviata nel 2023). **Prima**: è GPL-2.0 e Pallino GPL-3.0, verificare "or later" o
-   l'eccezione di linking nei sorgenti, altrimenti fermarsi e chiedere; misurare l'APK.
+   "US$5" no; "$x^2$" sì; `\$` è un dollaro); più stretta di Pandoc dopo il `$` che chiude, niente lettere, per
+   `$HOME/$USER`. Resta formula `$10 e 5$` sulla stessa riga: si scrive `\$`. Vedi **La libreria delle formule**.
 8. **Note a piè di pagina e link per riferimento.** `[^1]` come numero in apice, `[^1]: testo` in fondo;
    `[testo][id]` con `[id]: url` (righe di definizione nascoste in Anteprima).
+
+## La libreria delle formule
+
+`huarangmeng/latex` 1.6.3-kt2.1.0 (`latex-renderer`, `latex-fonts-katex`), decisa il 2026-11-06. `jlatexmath-android` è
+GPL, e Pallino deve poter uscire closed source. AndroidMath (MIT) era l'alternativa prevista, ma è una View con FreeType
+nativo su quattro architetture, solo su JitPack, e non serve a iOS e Linux. Questa è MIT, come i font KaTeX, sta su Maven
+Central, è tutta Kotlin e Compose, senza codice nativo, e gira anche su iOS e Desktop. L'APK di debug cresce di 2,5 MB, aggiornamento di Compose compreso. La 1.7 chiede
+Compose 1.12 e compileSdk 37; la linea `-kt2.1.0` chiede Compose 1.9 e compileSdk 36 (`targetSdk` resta 35), ed è l'ultima:
+per aggiornarla servirà prima Compose nuovo. Il suo `ui-tooling-preview` 1.10 è escluso, altrimenti porta tutta Compose a 1.10.
+Ha un solo autore: se si ferma, resta il codice MIT.
+
+`ui/notes/NoteMath.kt` passa solo dal misuratore (`inlineContent`), mai dal composable `Latex`, e ne usa il disegno anche per
+i blocchi. Tre difese, ciascuna da un crash vero sul Pixel_10 con formule costruite apposta:
+
+- `formulaFits` (4000 caratteri, 100 livelli di graffe, 500 comandi): la libreria legge e descrive la formula per ricorsione
+  anche durante la composizione, dove uno `StackOverflowError` non si intercetta, e una nota così fermerebbe Notes a ogni
+  apertura. 800 frazioni una dentro l'altra bastavano.
+- `runCatching` attorno alla misura: i suoi `catch` prendono solo `Exception`.
+- il limite di 8000 px per lato: una formula di 4000 `a+` misura 449.000 px, e `Constraints` lancia un'eccezione.
+
+Le quindici formule peggiori entro i limiti costano in tutto circa 600 ms; una normale 1–5 ms. Una formula in linea più larga
+della pagina si taglia al bordo: la libreria ha `LatexAutoWrap`, ma lavora in una coroutine sua, senza queste difese.
+
+Più avanti, se serve: `\(…\)` e `\[…\]`, `$$x` aperto sulla riga del testo, formule che vanno a capo.
 
 ## Verifica (per ogni fase)
 

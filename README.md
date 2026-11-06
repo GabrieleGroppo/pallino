@@ -100,9 +100,17 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   Tabelle come su GitHub: `| A | B |`, sotto `|---|--:|` (`:-:` al centro, `--:` a destra), poi le righe; in anteprima
   l'intestazione in grassetto su una fascia sua, una linea tra le righe, celle con stili e link; una tabella stretta
   prende la larghezza della pagina, una larga scorre di lato. Nella scheda le prime righe.
-  Note a piè di pagina: `[^1]` nel testo diventa un numero in apice, `[^1]: testo` va in fondo, numerato nell'ordine in
-  cui le note sono usate. Link per riferimento: `[parole][id]`, `[id][]` o `[id]`, con `[id]: https://…` su una riga (che in
+  Note a piè di pagina: servono due pezzi, `[^1]` nel punto del testo a cui si riferisce e `[^1]: testo` su una riga sua,
+  dove vuoi. In anteprima il primo diventa un numero in apice e il secondo va in fondo alla nota, sotto una linea breve;
+  senza la riga `[^1]: …` il segno resta `[^1]`. `1` è solo un nome (va bene anche `[^fonte]`): il numero che si vede segue
+  l'ordine in cui le note compaiono nel testo. Nella scheda si vede il numero, non la nota. Link per riferimento: `[parole][id]`, `[id][]` o `[id]`, con `[id]: https://…` su una riga (che in
   anteprima non si vede).
+  Formule come in LaTeX: `$x^2$` nel testo, `$$ x^2 $$` da solo su una riga o tra due righe `$$` per un blocco al centro,
+  che scorre di lato se è lungo (quelle in linea più larghe della pagina si tagliano al bordo). Funzionano anche in
+  tabelle, citazioni e schede. I prezzi restano testo: il `$` che apre non ha spazi dopo né lettere o cifre prima, quello
+  che chiude non ha spazi prima né lettere o cifre dopo (`da $5 a $10`, `US$5`, `$HOME/$USER`); `\$` è sempre un dollaro,
+  e serve quando sulla stessa riga capita `$10 e 5$`. Quello che c'è dentro non conta come tag, to-do, titolo o task, un
+  blocco non chiuso resta testo e una formula che non si può disegnare si vede com'è scritta.
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
   un indirizzo `#` e `&` non sono tag né progetti. Con Invio su un elemento di lista non vuoto

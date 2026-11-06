@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -67,6 +68,28 @@ class MarkdownPreviewTest {
         // the last column is lined up on the right: its cell ends where the page does, less the cell's padding
         val right = rule.onNodeWithText("2").getUnclippedBoundsInRoot().right
         assertEquals(400.dp - 12.dp, right)
+    }
+
+    @Test
+    fun aFormulaIsDrawnInItsLineAndOnItsOwnLines() {
+        rule.setContent { NotePreview("Area \$x^2\$ here\n\$\$\n\\frac{a}{b}\n\$\$", NeutralHeader) {} }
+        rule.onNodeWithContentDescription("x squared").assertExists()
+        rule.onNodeWithContentDescription("fraction: a over b").assertExists()
+        rule.onAllNodesWithText("\$\$", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun aFormulaInATableAQuoteAndACalloutIsDrawnToo() {
+        rule.setContent { NotePreview("| A |\n|---|\n| \$x^2\$ |\n\n> \$y^2\$\n\n> [!TIP] \$z^2\$\n> \$w^2\$", NeutralHeader) {} }
+        listOf("x", "y", "z", "w").forEach { rule.onNodeWithContentDescription("$it squared").assertExists() }
+    }
+
+    @Test
+    fun whatCantBeDrawnShowsAsItIsWritten() {
+        val deep = "{".repeat(3000) + "x" + "}".repeat(3000)
+        rule.setContent { NotePreview("Broken \$\\frac{\$ here\n\$\$\n$deep\n\$\$", NeutralHeader) {} }
+        rule.onNodeWithText("\$\\frac{\$", substring = true).assertExists()
+        rule.onNodeWithText(deep).assertExists()
     }
 
     @Test

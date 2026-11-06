@@ -51,6 +51,8 @@ import com.gabriele.pallino.logic.isTagLine
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.logic.notes.noteReferences
 import com.gabriele.pallino.logic.notes.titleHeadingLine
+import com.gabriele.pallino.ui.notes.CardFormula
+import com.gabriele.pallino.ui.notes.NoteLine
 import com.gabriele.pallino.ui.notes.calloutLook
 import com.gabriele.pallino.ui.notes.calloutTitle
 import com.gabriele.pallino.ui.notes.markdownText
@@ -81,7 +83,7 @@ fun NoteCard(n: Note, space: Space, selected: Boolean? = null, onLongClick: (() 
     // tag-only lines become chips at the bottom instead of text; the heading the title is taken from is the title
     val blocks = remember(n) {
         titleHeadingLine(n).let { title ->
-            parseBlocks(n.body).filterNot { (it.kind != BlockKind.Code && isTagLine(it.text)) || it.line == title || it.kind == BlockKind.Footnote }
+            parseBlocks(n.body).filterNot { (it.kind != BlockKind.Code && it.kind != BlockKind.Math && isTagLine(it.text)) || it.line == title || it.kind == BlockKind.Footnote }
         }.take(6)
     }
     val refs = remember(n.body) { noteReferences(n.body) }
@@ -123,16 +125,11 @@ fun NoteCard(n: Note, space: Space, selected: Boolean? = null, onLongClick: (() 
                             TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 3.dp))
                         } else if (b.kind == BlockKind.Table) {
                             // a table's first rows, their cells separated by " · "
-                            Text(markdownText(b.text, refs = refs), color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            NoteLine(markdownText(b.text, refs = refs), c.onCard, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                         } else if (b.kind == BlockKind.Code) {
-                            // without wrapping, Ellipsis would cut after the first line: the first three, cut at the side
-                            val lines = b.text.lines()
-                            Text(
-                                lines.take(3).joinToString("\n") + if (lines.size > 3) " …" else "",
-                                color = c.onCard, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = CodeFamily,
-                                overflow = TextOverflow.Clip, softWrap = false,
-                                modifier = Modifier.fillMaxWidth().background(TagBg, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
-                            )
+                            CardCode(b.text, c.onCard)
+                        } else if (b.kind == BlockKind.Math) {
+                            CardFormula(b.text, c.onCard, 13.sp) { CardCode(b.text, c.onCard) }
                         } else Row(
                             Modifier.padding(start = 14.dp * b.level).then(if (b.kind == BlockKind.Quote) Modifier.height(IntrinsicSize.Min) else Modifier),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -156,7 +153,7 @@ fun NoteCard(n: Note, space: Space, selected: Boolean? = null, onLongClick: (() 
                                 )
                                 else -> {}
                             }
-                            Text(
+                            NoteLine(
                                 markdownText(
                                     when {
                                         b.kind != BlockKind.Quote -> b.text
@@ -165,7 +162,7 @@ fun NoteCard(n: Note, space: Space, selected: Boolean? = null, onLongClick: (() 
                                     },
                                     refs = refs,
                                 ),
-                                color = c.onCard, fontSize = 13.sp, lineHeight = 18.sp,
+                                c.onCard, fontSize = 13.sp, lineHeight = 18.sp,
                                 fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2 || b.kind == BlockKind.H3) FontWeight.Bold else null,
                                 textDecoration = if (b.done) TextDecoration.LineThrough else null,
                                 maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -206,6 +203,18 @@ fun NoteCard(n: Note, space: Space, selected: Boolean? = null, onLongClick: (() 
             Icon(AppIcons.PinSmall, "Pinned", tint = c.onCard, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
         }
     }
+}
+
+/** Code on a card: its first three lines; without wrapping, Ellipsis would cut after the first line, so they are cut at the side. */
+@Composable
+private fun CardCode(code: String, color: Color) {
+    val lines = code.lines()
+    Text(
+        lines.take(3).joinToString("\n") + if (lines.size > 3) " …" else "",
+        color = color, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = CodeFamily,
+        overflow = TextOverflow.Clip, softWrap = false,
+        modifier = Modifier.fillMaxWidth().background(TagBg, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
+    )
 }
 
 /** Two-column masonry of note cards. With [onLongPress] they can be selected; [selected] has those that are. */

@@ -12,12 +12,15 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -77,8 +80,9 @@ import com.gabriele.pallino.ui.theme.CodeFamily
 import com.gabriele.pallino.ui.theme.Header
 
 /**
- * Inline Markdown (**bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, #tag, links) as styled text.
- * A link is underlined; with [onLink] a tap on it opens it (on a card, which is a button already, it is only
+ * Inline Markdown (**bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, $formulas$, #tag, links) as
+ * styled text, for a [NoteLine], which draws the formulas: one it can't draw shows as it is written, in a typewriter
+ * font. A link is underlined; with [onLink] a tap on it opens it (on a card, which is a button already, it is only
  * underlined).
  */
 fun markdownText(s: String, onLink: ((String) -> Unit)? = null, refs: References = References.None): AnnotatedString = buildAnnotatedString {
@@ -92,7 +96,7 @@ fun markdownText(s: String, onLink: ((String) -> Unit)? = null, refs: References
                     TextDecoration.LineThrough.takeIf { seg.strike },
                 ),
             ),
-            fontFamily = if (seg.code) CodeFamily else null,
+            fontFamily = if (seg.code || seg.math) CodeFamily else null,
             background = when {
                 seg.highlight -> HighlightBg
                 seg.tag || seg.code -> TagBg
@@ -103,10 +107,17 @@ fun markdownText(s: String, onLink: ((String) -> Unit)? = null, refs: References
             fontSize = if (seg.footnote) 0.7.em else TextUnit.Unspecified,
             baselineShift = if (seg.footnote) BaselineShift.Superscript else null,
         )
+        val shown: AnnotatedString.Builder.() -> Unit = {
+            if (seg.math) {
+                pushStringAnnotation(FORMULA_TAG, seg.text)
+                appendInlineContent(seg.text, "$" + seg.text + "$")
+                pop()
+            } else append(seg.text)
+        }
         val link = seg.link
         if (link != null && onLink != null) {
-            withLink(LinkAnnotation.Url(link, TextLinkStyles(style)) { onLink(link) }) { append(seg.text) }
-        } else withStyle(style) { append(seg.text) }
+            withLink(LinkAnnotation.Url(link, TextLinkStyles(style)) { onLink(link) }) { shown() }
+        } else withStyle(style) { shown() }
     }
 }
 
@@ -152,6 +163,7 @@ fun NotePreview(
             blocks.forEach { b ->
                 when (b.kind) {
                     BlockKind.Code -> CodeBlock(b.text, h)
+                    BlockKind.Math -> MathBlock(b.text, h)
                     BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
                     BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
                     BlockKind.Quote -> if (b.callout != null) CalloutBlock(b, b.callout, md) else QuoteBlock(b, h, md)
@@ -210,12 +222,12 @@ private fun TextBlock(b: Block, h: Header, md: (String) -> AnnotatedString, onTo
             3 -> NoteText.h3
             else -> NoteText.h4
         }
-        Text(
+        NoteLine(
             md(b.text),
+            // a small heading in a lighter colour, a ticked item or a quote a little lighter too
+            h.fg.copy(alpha = if (b.done || heading > 3) 0.8f else 1f),
             modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
             style = style,
-            // a small heading in a lighter colour, a ticked item or a quote a little lighter too
-            color = h.fg.copy(alpha = if (b.done || heading > 3) 0.8f else 1f),
             textDecoration = if (b.done) TextDecoration.LineThrough else null,
         )
     }
@@ -232,7 +244,7 @@ private fun QuoteBlock(b: Block, h: Header, md: (String) -> AnnotatedString) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(h.fg.copy(alpha = 0.45f)))
-        Text(md(quoteLines(b.text)), color = h.fg.copy(alpha = 0.85f), modifier = Modifier.padding(vertical = 2.dp))
+        NoteLine(md(quoteLines(b.text)), h.fg.copy(alpha = 0.85f), modifier = Modifier.padding(vertical = 2.dp))
     }
 }
 
@@ -270,9 +282,9 @@ private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotate
                 repeat(lines) { Box(Modifier.background(h.fg.copy(alpha = if (it == 0) 0.22f else 0.12f))) }
                 rows.forEachIndexed { r, cells ->
                     cells.forEachIndexed { c, cell ->
-                        Text(
+                        NoteLine(
                             md(cell),
-                            color = h.fg, fontSize = 15.sp, lineHeight = 21.sp,
+                            h.fg, fontSize = 15.sp, lineHeight = 21.sp,
                             fontWeight = if (r == 0) FontWeight.Bold else null,
                             textAlign = when (table.aligns[c]) {
                                 ColumnAlign.Start -> TextAlign.Start
@@ -332,8 +344,27 @@ private fun Footnotes(notes: List<Block>, h: Header, md: (String) -> AnnotatedSt
         notes.forEach { n ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("${n.level}.", color = h.fg.copy(alpha = 0.8f), fontSize = 14.sp, lineHeight = 20.sp)
-                Text(md(n.text), color = h.fg.copy(alpha = 0.8f), fontSize = 14.sp, lineHeight = 20.sp)
+                NoteLine(md(n.text), h.fg.copy(alpha = 0.8f), fontSize = 14.sp, lineHeight = 20.sp)
             }
+        }
+    }
+}
+
+/**
+ * A formula on lines of its own, in the middle of the page; a long one scrolls sideways, as a table does. One that
+ * can't be drawn shows as it is written, like code.
+ */
+@Composable
+private fun MathBlock(latex: String, h: Header) {
+    val formula = rememberFormulas(listOf(latex), h.fg, NoteText.body.fontSize, inLine = false)[latex]
+    if (formula == null) {
+        CodeBlock(latex, h)
+        return
+    }
+    val scroll = rememberScrollState()
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 4.dp).fadeScrollEdges(scroll)) {
+        Box(Modifier.horizontalScroll(scroll).widthIn(min = maxWidth), contentAlignment = Alignment.Center) {
+            formula.children(latex)
         }
     }
 }
