@@ -185,13 +185,6 @@ internal fun structuredLines(text: String): Set<Int> {
 private const val COMMENT_OPEN = "<!--"
 private const val COMMENT_CLOSE = "-->"
 
-/** Whether the place [at] of [text] is in what its line doesn't read as prose: `code`, a formula, a link, "\<". */
-private fun isOpaqueAt(text: String, at: Int): Boolean {
-    val start = text.lastIndexOf('\n', at) + 1
-    val end = text.indexOf('\n', at).takeIf { it >= 0 } ?: text.length
-    return opaqueRanges(text.substring(start, end)).any { at - start in it }
-}
-
 /**
  * [body] without its Markdown comments, each line still where it was, for tappable to-dos. In code and formulas
  * "<!--" is what it is written; a comment between two spaces leaves one.
@@ -202,6 +195,13 @@ fun withoutMarkdownComments(body: String): String {
     val fenced = fencesIn(lines)
     val search = if (fenced.isEmpty()) body
     else lines.mapIndexed { i, l -> if (fenced.any { i in it }) " ".repeat(l.length) else l }.joinToString("\n")
+    // what isn't prose in a line: `code`, a formula, a link, "\<"; read once, a line can hold thousands of comments
+    val opaque = mutableMapOf<Int, List<IntRange>>()
+    fun isOpaqueAt(at: Int): Boolean {
+        val start = search.lastIndexOf('\n', at) + 1
+        val ranges = opaque.getOrPut(start) { opaqueRanges(search.substring(start, search.indexOf('\n', at).takeIf { it >= 0 } ?: search.length)) }
+        return ranges.binarySearch { r -> if (at - start < r.first) 1 else if (at - start > r.last) -1 else 0 } >= 0
+    }
     val out = StringBuilder()
     var kept = 0
     var from = 0
@@ -210,7 +210,7 @@ fun withoutMarkdownComments(body: String): String {
         val close = if (open < 0) -1 else search.indexOf(COMMENT_CLOSE, open + COMMENT_OPEN.length)
         if (close < 0) break
         from = open + COMMENT_OPEN.length
-        if (isOpaqueAt(search, open)) continue
+        if (isOpaqueAt(open)) continue
         out.append(body, kept, open)
         repeat(body.substring(open, close).count { it == '\n' }) { out.append('\n') }
         from = close + COMMENT_CLOSE.length
@@ -334,10 +334,10 @@ fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
             footnoteDefRe.matchEntire(lines[i])?.let {
                 val id = it.groupValues[1]
                 val line = i
-                var text = it.groupValues[2]
-                while (i + 1 < lines.size && goesOnFootnote(lines, i + 1, fences)) text = (text + " " + lines[++i].trim()).trim()
+                val words = mutableListOf(it.groupValues[2])
+                while (i + 1 < lines.size && goesOnFootnote(lines, i + 1, fences)) words += lines[++i].trim()
                 // written twice, the first one counts, as for what "[id]" opens
-                if (footnotes.add(referenceKey(id))) out += Block(BlockKind.Footnote, text, line, marker = id)
+                if (footnotes.add(referenceKey(id))) out += Block(BlockKind.Footnote, words.joinToString(" ").trim(), line, marker = id)
                 i++
                 continue
             }

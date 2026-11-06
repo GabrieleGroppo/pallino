@@ -174,7 +174,9 @@ class MarkdownGeneralTest {
         val json = "[" + (1..2000).joinToString(",") { """{"id":$it,"n":"x"}""" } + "]"
         val lines = (1..5000).joinToString("\n") { "line $it **bold** #tag" }
         val brackets = "[".repeat(50_000)
-        listOf(json, lines, brackets, "[a".repeat(25_000), "[a]".repeat(16_000)).forEach { text ->
+        val comments = "<!-- a --> ".repeat(5000)
+        val footnote = "[^1]: a\n" + "  words\n".repeat(20_000)
+        listOf(json, lines, brackets, "[a".repeat(25_000), "[a]".repeat(16_000), comments, "`<!-- a -->` ".repeat(5000), footnote).forEach { text ->
             val start = System.nanoTime()
             parseBlocks(text).forEach { inlineSegments(it.text) }
             proseOnly(text)
