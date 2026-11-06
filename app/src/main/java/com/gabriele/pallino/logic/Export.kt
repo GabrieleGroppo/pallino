@@ -1,6 +1,7 @@
 package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.logic.notes.BlockKind
+import com.gabriele.pallino.logic.notes.HIGHLIGHT
 import com.gabriele.pallino.logic.notes.UNDERLINE
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.logic.notes.replaceInProse
@@ -64,7 +65,7 @@ fun noteMarkdown(note: Note): String {
     return (if (heading) "# $title\n\n" else "") + body + "\n"
 }
 
-private val highlightRe = Regex("==([^=]+)==")
+private val highlightRe = Regex(HIGHLIGHT)
 private val underlineMarkRe = Regex(UNDERLINE)
 
 /**

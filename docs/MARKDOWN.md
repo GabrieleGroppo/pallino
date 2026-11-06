@@ -115,7 +115,6 @@ restano quelle di **Decisioni**.
 
 | Quanto pesa | Cosa succede | Causa |
 |---|---|---|
-| Medio | `a == 1 e b == 2` evidenzia ` 1 e b `, `2 ** 3 ** 4` fa grassetto ` 3 ` | `HIGHLIGHT` e `BOLD` accettano spazi vicino ai segni |
 | Medio | `**grassetto *corsivo* qui**` resta con gli asterischi, e il contrario pure | `BOLD` non ammette `*` all'interno |
 | Medio | Righe con `\r\n` restano testo grezzo: titoli, liste, tabelle, codice | nessuno le toglie in `parseBlocks`; i file sì (`parseNoteMarkdown`), il testo incollato o sincronizzato no |
 | Basso | `## Titolo ##` tiene i `##`; `  # Titolo` non è un titolo | `headingLineRe` |

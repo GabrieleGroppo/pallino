@@ -92,11 +92,13 @@ private const val FORMULA = """[^$\\\n]*(?:\\.[^$\\\n]*)*"""
 private const val MATH = """\$\$(?!\s*\$)$FORMULA\$\$|(?<![\p{L}\p{N}$])\$(?![\s$])$FORMULA(?<!\s)\$(?![\p{L}\p{N}$])"""
 
 private const val BOLD_ITALIC = """\*\*\*(?![\s*])[^*\n]+(?<![\s*])\*\*\*"""
-private const val BOLD = """\*\*[^*]+\*\*"""
+/** **bold**: no space inside its marks, so "2 ** 3 ** 4" stays as it is. */
+private const val BOLD = """\*\*(?!\s)[^*\n]+(?<!\s)\*\*"""
 /** __bold__, around words like _underline_. */
 private const val BOLD_UNDERSCORE = """(?<![\p{L}\p{N}_])__(?![\s_])[^_\n]+(?<![\s_])__(?![\p{L}\p{N}_])"""
 private const val STRIKE = """~~(?![\s~])[^~\n]+(?<![\s~])~~"""
-private const val HIGHLIGHT = """==[^=]+=="""
+/** ==highlight==: only around words, so "a == 1 and b == 2" and "x==1 and y==2" stay as they are. */
+internal const val HIGHLIGHT = """(?<![\p{L}\p{N}=])==(?![\s=])[^=\n]+(?<![\s=])==(?![\p{L}\p{N}=])"""
 
 private val inlineRe = Regex(
     """$ESCAPE|$CODE|$MATH|$LINK|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""",

@@ -2,6 +2,7 @@ package com.gabriele.pallino.logic.notes
 
 import com.gabriele.pallino.logic.noteProjectToken
 import com.gabriele.pallino.logic.noteTags
+import com.gabriele.pallino.logic.portableMarkdown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
@@ -175,11 +176,19 @@ class MarkdownGeneralTest {
         assertEquals("i:it |ib:nested|i: more", look("*it **nested** more*"))
     }
 
-    @Ignore("gap: BOLD and HIGHLIGHT take spaces next to their marks")
     @Test
     fun marksWithSpacesAroundThemArentStyles() {
-        assertEquals("a == 1 and b == 2", look("a == 1 and b == 2"))
-        assertEquals("2 ** 3 ** 4", look("2 ** 3 ** 4"))
+        listOf("a == 1 and b == 2", "x==1 and y==2", "a==b==c", "2 ** 3 ** 4", "** not bold **", "== not marked ==").forEach {
+            assertEquals(it, look(it))
+        }
+        assertEquals("(|h:marked|)", look("(==marked==)"))
+    }
+
+    @Test
+    fun exportingLeavesWhatIsntAHighlightAsItIsWritten() {
+        assertEquals("a == 1 and b == 2", portableMarkdown("a == 1 and b == 2"))
+        assertEquals("x==1\ny==2", portableMarkdown("x==1\ny==2"))
+        assertEquals("marked", portableMarkdown("==marked=="))
     }
 
     @Ignore("gap: the closing marks stay in the heading")
