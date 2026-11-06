@@ -45,7 +45,7 @@ fun firebaseValue(value: Any?) = "\"" + (value?.toString() ?: "").replace("\\", 
 
 android {
     namespace = "com.gabriele.pallino"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         // The Android identity and Firebase registration share the Pallino package name.
@@ -121,6 +121,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.jsoup)
+    // its tooling-preview would take all of Compose a version further than the library needs; the app has its own
+    implementation(libs.latex.renderer) { exclude(group = "org.jetbrains.compose.ui", module = "ui-tooling-preview") }
+    implementation(libs.latex.fonts.katex)
     implementation(platform(libs.compose.bom))
     implementation(libs.litertlm)
     implementation(libs.core.ktx)
