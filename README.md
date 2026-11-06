@@ -437,7 +437,7 @@ task di Focus per quello spazio. Focus alza le task che parlano di ciò che cont
 progetto) e abbassa quelle che possono aspettare, spiegando il motivo. Nel prototipo è un confronto di
 parole sul telefono (inglese e italiano); con Pallino Cloud il prompt andrà all'AI così com'è.
 
-**Add**: sotto il campo c'è solo **Project** (se lo spazio ha progetti); **Preview**, flottante sopra il pulsante di
+**Add**: quello che scrivi resta sul telefono anche se Android chiude l'app: lo ritrovi com'era, nella stessa modalità, finché non lo salvi. Sotto il campo c'è solo **Project** (se lo spazio ha progetti); **Preview**, flottante sopra il pulsante di
 invio, mostra la task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto, tag, assegnatario, luogo;
 si tocca, o si preme *Edit*, per tornare a scrivere), come il Preview delle note. Nel Profilo Project si spegne sotto il
 testo e sopra la tastiera.

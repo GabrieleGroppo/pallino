@@ -35,7 +35,7 @@ trovato questi punti, ora integrati nelle sezioni seguenti e nelle fasi:
   `SavedStateHandle`.
 - Allarmi, receiver, backup automatico e `MainActivity.onResume` leggono `AppStore` in modo sincrono;
   ID delle notifiche e request code dei `PendingIntent` derivano dall'ID intero delle task.
-- Le bozze non sono persistite (`CaptureState` vive in memoria); il backup JSON esclude cestino e foto profilo.
+- La bozza di Add vive in `CaptureState` e su disco (`CaptureDraftRepository`, un file in `noBackupFilesDir`); il backup JSON esclude cestino e foto profilo.
 - `android:allowBackup="true"` è attivo senza regole; KSP e plugin Room non sono ancora nella build.
 - `docs/BACKLOG.md` chiedeva ancora compatibilità SQLite e Tasks come prima schermata: ora rimanda qui.
 
@@ -124,8 +124,8 @@ ricorrenze e promemoria. Anche lo zip di `.pallino` conserva soltanto ciò che o
 L'import di questi file deve continuare a interpretare correttamente tutte le informazioni presenti.
 
 Il backup JSON contiene task complete, note, space, persone, progetti, luoghi e impostazioni, ma oggi
-esclude cestino e foto profilo. Le bozze non sono persistite (`CaptureState` vive solo in memoria), quindi
-non c'è nulla da trasferire; la loro persistenza è una funzione nuova da decidere in fase 1. I backup
+esclude cestino e foto profilo. La bozza di Add sta in un file a parte, fuori dai backup: sono parole non
+ancora salvate, solo per questo telefono, e non c'è nulla da trasferire. I backup
 automatici interni stanno nei file privati dell'app: sopravvivono a un aggiornamento, non a una reinstallazione.
 
 - Separare parser/serializer dei formati dal database: file -> modello di trasferimento -> repository.
@@ -212,7 +212,7 @@ la tastiera a schermo intero non si apre su questo emulatore. Ricerca di prova r
 - Notes, archivio e template (`NotesViewModel` con `NotesMode`), pagina della nota (`NoteViewModel`).
 - Tasks (`TasksViewModel`), pagina della task (`TaskViewModel`); azioni condivise in `TaskCommands`; albero delle
   sottotask come funzioni pure in `logic/tasks/TaskTree.kt`.
-- Add (`CaptureViewModel`, che tiene `CaptureState`, il testo digitato: resta quando il telefono ruota o cambia il tema di sistema), Focus e revisione (`FocusViewModel`, con
+- Add (`CaptureViewModel`, che tiene `CaptureState`, il testo digitato: resta quando il telefono ruota o cambia il tema di sistema, e va su disco 300 ms dopo l'ultimo tasto. Salvando si cancella solo dopo che la nota o la task sono nel database, e con Erase data sparisce anch'essa), Focus e revisione (`FocusViewModel`, con
   decisione e annullamento per carta), riunioni (`MeetingViewModel` su `MeetingRepository`, in memoria come prima).
 - Profilo (`ProfileViewModel`): tutte le preferenze come `AppSettings`, salvate con un solo
   `SettingsRepository.updateSettings`; luoghi, ordine degli space, cestino, backup, import e cancellazione.

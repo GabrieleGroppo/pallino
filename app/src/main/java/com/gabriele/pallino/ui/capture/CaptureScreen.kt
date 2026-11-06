@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.capture
 
+import com.gabriele.pallino.data.capture.CaptureDraft
 import com.gabriele.pallino.data.projects.MAX_PROJECTS
 import com.gabriele.pallino.ui.spaces.PROJECTS_FULL
 import com.gabriele.pallino.data.settings.DayParts
@@ -200,6 +201,33 @@ class CaptureState {
     var projectId by mutableStateOf<ProjectId?>(null)
     /** The quick toggles above the navigation bar were pulled up: all of them show, not just the first row. */
     var moreTiles by mutableStateOf(false)
+
+    /** What is worth finding again if the app is closed: what is written, and where. */
+    fun saved() = CaptureDraft(isNote, isList, isBookmark, text.text, title.text, body.text, list.body(), bookmarkUrl.text, projectId)
+
+    /** Add as [draft] left it. */
+    fun restore(draft: CaptureDraft) {
+        isNote = draft.isNote
+        isList = draft.isList
+        isBookmark = draft.isBookmark
+        text = text.withText(draft.task)
+        title = title.withText(draft.title)
+        body = body.withText(draft.body)
+        list = ListDraft(draft.list)
+        bookmarkUrl = bookmarkUrl.withText(draft.bookmarkUrl)
+        projectId = draft.project
+    }
+
+    /** Nothing written any more: the mode stays, and a list its style. */
+    fun emptied() {
+        projectId = null
+        text = TextFieldValue("")
+        title = TextFieldValue("")
+        body = TextFieldValue("")
+        bookmarkUrl = TextFieldValue("")
+        list = ListDraft(style = list.style)
+        preview = false
+    }
 
     /** The microphone goes with the screen that has it, and nothing is listening any more; what is written stays. */
     fun microphoneGone() {
@@ -445,14 +473,8 @@ fun CaptureScreen(
         } else {
             onAction(CaptureAction.TaskWritten(parse.toTask(idx), parse.projectToken))
         }
-        state.projectId = null
-        state.text = TextFieldValue("")
-        state.title = TextFieldValue("")
-        state.body = TextFieldValue("")
-        state.bookmarkUrl = TextFieldValue("")
+        state.emptied()
         onAction(CaptureAction.ClearBookmarkPreview)
-        state.list = ListDraft(style = list.style)
-        state.preview = false
         clearFocus()
         toaster.show(
             when {
@@ -476,14 +498,7 @@ fun CaptureScreen(
         val project = state.projectId
         val preview = state.preview
         val written = state.list
-        state.text = TextFieldValue("")
-        state.title = TextFieldValue("")
-        state.body = TextFieldValue("")
-        state.bookmarkUrl = TextFieldValue("")
-        // a list starts again empty, in the same style
-        state.list = ListDraft(style = written.style)
-        state.projectId = null
-        state.preview = false
+        state.emptied()
         toaster.show("Cleared", "Undo") {
             state.text = text
             state.title = title

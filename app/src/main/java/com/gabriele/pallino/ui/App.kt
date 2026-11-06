@@ -283,6 +283,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             screen = Screen.Capture
             tasksNoteFilter = null
             taskTrail.clear()
+            capture.emptied()
             capture.isNote = false
         }
     }

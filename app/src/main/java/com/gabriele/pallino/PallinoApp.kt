@@ -1,5 +1,6 @@
 package com.gabriele.pallino
 
+import com.gabriele.pallino.data.capture.local.FileCaptureDraftRepository
 import java.io.File
 import com.gabriele.pallino.data.ai.local.LiteRtAiProvider
 import com.gabriele.pallino.data.ai.local.FileLocalModelRepository
@@ -54,7 +55,7 @@ class PallinoApp : Application(), androidx.work.Configuration.Provider {
         // a model answering a long note takes longer than Pallino Cloud
         val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
         val ai = RoutingAiProvider(onDevice = LiteRtAiProvider(models), cloud = GeminiAiProvider(aiKeys, aiTransport))
-        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), spaceSync = spaceSync, scheduler = scheduler, push = push, network = NetworkMonitor(this).changes()).also { c ->
+        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), spaceSync = spaceSync, scheduler = scheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json"))).also { c ->
             watchReminders(c)
             c.keepInSync?.start()
         }

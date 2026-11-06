@@ -1,5 +1,6 @@
 package com.gabriele.pallino
 
+import com.gabriele.pallino.data.capture.CaptureDraftRepository
 import java.time.Clock
 import com.gabriele.pallino.logic.notes.ExtractNoteTasks
 import com.gabriele.pallino.data.ai.LocalModelRepository
@@ -59,6 +60,8 @@ class AppContainer(
     scheduler: com.gabriele.pallino.data.sync.SyncScheduler? = null,
     push: com.gabriele.pallino.data.push.PushRegistrar? = null,
     network: kotlinx.coroutines.flow.Flow<Unit>? = null,
+    /** What Add has written and not saved; none in tests that don't need it. */
+    val drafts: CaptureDraftRepository? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

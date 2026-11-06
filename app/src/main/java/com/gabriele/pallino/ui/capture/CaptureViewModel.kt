@@ -24,7 +24,14 @@ import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.personFor
+import androidx.compose.runtime.snapshotFlow
+import com.gabriele.pallino.data.capture.CaptureDraftRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -92,6 +99,9 @@ internal fun tagsIn(space: SpaceId, tasks: List<Task>, notes: List<Note>): List<
         .sortedByDescending { it.size }
         .map { it.first() }
 
+/** How long after the last key what is written goes to disk: a moment, as the app can be closed at any time. */
+private const val DRAFT_PAUSE_MS = 300L
+
 /** Add: where what is written goes, and what is needed to write it (projects, places, people, templates). */
 class CaptureViewModel(
     private val tasks: TaskRepository,
@@ -102,6 +112,7 @@ class CaptureViewModel(
     private val settings: SettingsRepository,
     private val messages: Messages,
     private val bookmarkPreviews: BookmarkPreviewRepository? = null,
+    private val drafts: CaptureDraftRepository? = null,
 ) : ViewModel() {
     /** What is being written: here it outlasts the screen, which is built again when the phone turns. */
     val draft = CaptureState()
@@ -129,6 +140,30 @@ class CaptureViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CaptureUiState())
 
+    /** Held while what was written goes to the database: taken at once, as saving starts before Add is emptied. */
+    private val saving = Mutex()
+
+    init {
+        if (drafts != null) viewModelScope.launch { keepDraftIn(drafts) }
+    }
+
+    /**
+     * Finds the draft the app was left with, then keeps [drafts] in step with what is written: a pause after the last
+     * key, so as not to write at each of them, but at once when it is emptied, or a note just saved could come back. That
+     * waits for [saving]: closed halfway, the app finds a saved note's words again, and doesn't lose them. Words written
+     * while it was being read win. With no one here yet, or the data erased, there is nothing to find.
+     */
+    private suspend fun keepDraftIn(drafts: CaptureDraftRepository) {
+        if (settings.observeSettings().first().hasUser) drafts.read()?.takeIf { draft.saved().isEmpty }?.let(draft::restore)
+        snapshotFlow { draft.saved() }.collectLatest { written ->
+            if (written.isEmpty) saving.withLock { drafts.clear() }
+            else {
+                delay(DRAFT_PAUSE_MS)
+                drafts.write(written)
+            }
+        }
+    }
+
     fun onAction(action: CaptureAction) {
         if (action is CaptureAction.PreviewBookmark) {
             previewBookmark(action)
@@ -147,8 +182,8 @@ class CaptureViewModel(
                     val i = s.spaces.indexOfFirst { it.id == s.space?.id }
                     if (s.spaces.isNotEmpty()) settings.setCurrentSpace(s.spaces[(i + action.step + s.spaces.size) % s.spaces.size].id)
                 }
-                is CaptureAction.TaskWritten -> save(withProject(action.task, action.projectToken))
-                is CaptureAction.NoteWritten -> notes.add(action.note)
+                is CaptureAction.TaskWritten -> saving.withLock { save(withProject(action.task, action.projectToken)) }
+                is CaptureAction.NoteWritten -> saving.withLock { notes.add(action.note) }
                 is CaptureAction.TasksHeard -> s.space?.let { space ->
                     action.texts.forEach { text ->
                         val parse = TaskParse(text, s.placeNames, dayParts = s.preferences.dayParts)
@@ -193,7 +228,7 @@ class CaptureViewModel(
 
     companion object {
         fun factory(container: AppContainer) = viewModelFactory {
-            initializer { CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings, container.messages, container.bookmarkPreviews) }
+            initializer { CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings, container.messages, container.bookmarkPreviews, container.drafts) }
         }
     }
 }

@@ -1,7 +1,8 @@
 # Repositories, adapters and use cases
 
 Every domain has its interface in `data/<domain>` and one implementation on Room in `data/<domain>/local`, made
-once in `AppContainer`. ViewModel tests use the in-memory fakes in `app/src/test/.../data/Fakes.kt`.
+once in `AppContainer`. ViewModel tests use the in-memory fakes in `app/src/test/.../data/Fakes.kt`. What isn't the
+user's data can sit in a file instead (`FileCaptureDraftRepository`, Add's draft), behind the same kind of interface.
 
 ## The interface
 

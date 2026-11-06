@@ -1,6 +1,9 @@
 package com.gabriele.pallino.data
 
 import com.gabriele.pallino.data.account.AccountRepository
+import com.gabriele.pallino.data.capture.CaptureDraft
+import com.gabriele.pallino.data.capture.CaptureDraftRepository
+import kotlinx.coroutines.CompletableDeferred
 import com.gabriele.pallino.data.account.CloudAccount
 import com.gabriele.pallino.data.account.CloudError
 import com.gabriele.pallino.data.account.CloudProfile
@@ -22,6 +25,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import java.time.LocalDate
 
 /* Repositories in memory, for ViewModel tests: each keeps its data in a flow the test can set. */
+
+class FakeCaptureDraftRepository(var draft: CaptureDraft? = null) : CaptureDraftRepository {
+    /** Until it completes, a reading waits: the app is still looking for its draft. */
+    var ready: CompletableDeferred<Unit>? = null
+    var writes = 0
+
+    override suspend fun read(): CaptureDraft? {
+        ready?.await()
+        return draft
+    }
+
+    override suspend fun write(draft: CaptureDraft) {
+        writes++
+        this.draft = draft
+    }
+
+    override suspend fun clear() {
+        draft = null
+    }
+}
 
 class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     val tasks = MutableStateFlow(tasks)
