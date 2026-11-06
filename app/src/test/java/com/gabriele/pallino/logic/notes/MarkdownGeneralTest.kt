@@ -1,7 +1,10 @@
 package com.gabriele.pallino.logic.notes
 
+import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.logic.noteProjectToken
 import com.gabriele.pallino.logic.noteTags
+import com.gabriele.pallino.logic.noteTitleFrom
+import com.gabriele.pallino.logic.parseNoteMarkdown
 import com.gabriele.pallino.logic.portableMarkdown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -214,16 +217,24 @@ class MarkdownGeneralTest {
         assertEquals("marked", portableMarkdown("==marked=="))
     }
 
-    @Ignore("gap: the closing marks stay in the heading")
     @Test
     fun aHeadingsClosingMarksArentItsWords() {
         assertEquals("Title", parseBlocks("## Title ##").single().text)
+        assertEquals("Title", parseBlocks("# Title ####  ").single().text)
+        assertEquals("", parseBlocks("## ##").single().text)
+        // these are its words: no space before them, a #tag, an escaped "#"
+        listOf("C#", "See #tag", "A \\#").forEach { assertEquals(it, parseBlocks("# $it").single().text) }
+        assertEquals("Title", noteTitleFrom("# Title #"))
+        assertEquals("Title", parseNoteMarkdown("# Title #\nWords").title)
     }
 
-    @Ignore("gap: only a heading right at the start of its line is one")
     @Test
     fun aHeadingCanStartUpToThreeSpacesIn() {
         assertEquals(listOf(BlockKind.H1), kinds("  # Title"))
+        assertEquals("Title", parseBlocks("   ## Title").single().text)
+        assertEquals(listOf(BlockKind.Paragraph), kinds("    # Four spaces"))
+        assertEquals(true, NoteStats("  # Title").hasHeading)
+        assertEquals(emptyList<String>(), noteTags("  # Title"))
     }
 
     @Ignore("gap: an indented line under a footnote is a paragraph of the note")

@@ -4,6 +4,7 @@ import com.gabriele.pallino.logic.notes.BOLD_UNDERLINE
 import com.gabriele.pallino.logic.notes.BlockKind
 import com.gabriele.pallino.logic.notes.HIGHLIGHT
 import com.gabriele.pallino.logic.notes.UNDERLINE
+import com.gabriele.pallino.logic.notes.headingWords
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.logic.notes.replaceInProse
 import com.gabriele.pallino.data.ImportedNote
@@ -120,6 +121,8 @@ fun notesZip(
 /** Files that hold a note: Markdown or Pallino. */
 fun isNoteFile(name: String) = listOf(".md", ".markdown", ".txt", ".pallino").any { name.endsWith(it, ignoreCase = true) }
 
+private val firstHeadingRe = Regex("^#\\s+(.+)")
+
 /**
  * Reads back a note: a .pallino file (front matter with title, project, tags and tasks), or any Markdown
  * file, where the first "# heading", or [fallbackTitle], is the title. Old .md exports had the front matter
@@ -153,9 +156,9 @@ fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): Im
     var body = lines.drop(bodyStart).joinToString("\n").trim()
     if (title == null) {
         // no front matter: a leading "# Heading" becomes the title
-        val first = body.lineSequence().firstOrNull()
-        if (first != null && Regex("^#\\s+.+").matches(first)) {
-            title = first.removePrefix("#").trim()
+        val heading = body.lineSequence().firstOrNull()?.let { firstHeadingRe.matchEntire(it) }?.groupValues?.get(1)?.let(::headingWords)?.trim()
+        if (!heading.isNullOrEmpty()) {
+            title = heading
             body = body.lines().drop(1).joinToString("\n").trim()
         }
     }

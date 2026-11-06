@@ -36,13 +36,18 @@ data class Block(
 data class Callout(val kind: String, val title: String = "", val fold: Char? = null)
 
 internal val todoLineRe = Regex("^\\s*[-*+] \\[( |x|X)]\\s?(.*)$")
-internal val headingLineRe = Regex("^(#{1,6})\\s+(.*)$")
+internal val headingLineRe = Regex("^ {0,3}(#{1,6})\\s+(.*)$")
 internal val bulletLineRe = Regex("^\\s*[-*+]\\s+(.*)$")
 internal val numberedLineRe = Regex("^\\s*(\\d+)([.)])\\s+(.*)$")
 /** ---, *** or ___ alone on a line (spaces between are fine: "- - -"): a line across. */
 internal val ruleLineRe = Regex("^ {0,3}([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$")
 /** ">" once or more (">>", "> >"): a quote, one step deeper for each. */
 internal val quoteLineRe = Regex("^ {0,3}((?:>[ \\t]?)+)(.*)$")
+
+private val headingEndRe = Regex("""(?:^|[ \t]+)#+[ \t]*$""")
+
+/** A heading's words, without the "#"s that can close it: "## Title ##". "# C#" and "# See #tag" keep theirs. */
+internal fun headingWords(words: String) = words.replace(headingEndRe, "")
 
 /** One level of nesting: a list item with two spaces (or a tab) before it is under the item above. */
 internal fun listLevel(line: String): Int {
@@ -199,7 +204,7 @@ private fun lineBlock(l: String, i: Int): Block? {
         val depth = it.groupValues[1].length
         val kind = when (depth) { 1 -> BlockKind.H1; 2 -> BlockKind.H2; else -> BlockKind.H3 }
         // "####" and smaller: an H3 a level or more down
-        return Block(kind, it.groupValues[2], i, level = (depth - 3).coerceAtLeast(0))
+        return Block(kind, headingWords(it.groupValues[2]), i, level = (depth - 3).coerceAtLeast(0))
     }
     // before the lists: "- - -" and "* * *" are rules
     if (ruleLineRe.matches(l)) return Block(BlockKind.Rule, "", i)
