@@ -5,12 +5,14 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
 import com.gabriele.pallino.ui.theme.CodeFamily
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import org.junit.Assert.assertEquals
@@ -57,6 +59,14 @@ class MarkdownPreviewTest {
         rule.setContent { NotePreview("| Item | Cost |\n|---|--:|\n| **Room** | 120 |", NeutralHeader) {} }
         listOf("Item", "Cost", "Room", "120").forEach { rule.onNodeWithText(it).assertExists() }
         rule.onAllNodesWithText("|", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun aNarrowTableTakesTheWidthOfThePage() {
+        rule.setContent { NotePreview("| A | B |\n|---|--:|\n| 1 | 2 |", NeutralHeader) {} }
+        // the last column is lined up on the right: its cell ends where the page does, less the cell's padding
+        val right = rule.onNodeWithText("2").getUnclippedBoundsInRoot().right
+        assertEquals(400.dp - 12.dp, right)
     }
 
     @Test

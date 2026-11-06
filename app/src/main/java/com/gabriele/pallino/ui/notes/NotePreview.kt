@@ -260,6 +260,8 @@ private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotate
             // the side with more of the table fades out
             .fadeScrollEdges(scroll)
             .horizontalScroll(scroll),
+        // the page's width reaches the table, which shares out what its columns leave
+        propagateMinConstraints = true,
     ) {
         Layout(
             content = {
