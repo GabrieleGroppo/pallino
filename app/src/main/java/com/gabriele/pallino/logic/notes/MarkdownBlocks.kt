@@ -182,19 +182,41 @@ internal fun structuredLines(text: String): Set<Int> {
     return out
 }
 
-private val commentRe = Regex("<!--[\\s\\S]*?-->")
+private const val COMMENT_OPEN = "<!--"
+private const val COMMENT_CLOSE = "-->"
 
-/** Hide Markdown comments while keeping line numbers stable for tappable to-dos; in a code block "<!--" is code. */
+/** Whether the place [at] of [text] is in what its line doesn't read as prose: `code`, a formula, a link, "\<". */
+private fun isOpaqueAt(text: String, at: Int): Boolean {
+    val start = text.lastIndexOf('\n', at) + 1
+    val end = text.indexOf('\n', at).takeIf { it >= 0 } ?: text.length
+    return opaqueRanges(text.substring(start, end)).any { at - start in it }
+}
+
+/**
+ * [body] without its Markdown comments, each line still where it was, for tappable to-dos. In code and formulas
+ * "<!--" is what it is written; a comment between two spaces leaves one.
+ */
 fun withoutMarkdownComments(body: String): String {
+    if (COMMENT_OPEN !in body) return body
     val lines = body.split('\n')
     val fenced = fencesIn(lines)
     val search = if (fenced.isEmpty()) body
     else lines.mapIndexed { i, l -> if (fenced.any { i in it }) " ".repeat(l.length) else l }.joinToString("\n")
-    val found = commentRe.findAll(search).toList()
-    if (found.isEmpty()) return body
-    val out = StringBuilder(body)
-    found.forEach { m -> for (i in m.range) if (out[i] != '\n') out.setCharAt(i, ' ') }
-    return out.toString()
+    val out = StringBuilder()
+    var kept = 0
+    var from = 0
+    while (true) {
+        val open = search.indexOf(COMMENT_OPEN, from)
+        val close = if (open < 0) -1 else search.indexOf(COMMENT_CLOSE, open + COMMENT_OPEN.length)
+        if (close < 0) break
+        from = open + COMMENT_OPEN.length
+        if (isOpaqueAt(search, open)) continue
+        out.append(body, kept, open)
+        repeat(body.substring(open, close).count { it == '\n' }) { out.append('\n') }
+        from = close + COMMENT_CLOSE.length
+        kept = if (out.endsWith(' ') && body.getOrNull(from) == ' ') from + 1 else from
+    }
+    return out.append(body, kept, body.length).toString()
 }
 
 /** One line as a block, or null when it is empty. */

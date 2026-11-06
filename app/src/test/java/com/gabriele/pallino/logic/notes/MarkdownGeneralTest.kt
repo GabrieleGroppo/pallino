@@ -260,16 +260,30 @@ class MarkdownGeneralTest {
         assertEquals(listOf("one" to 1), notes("a[^A]\n[^A]: one\n[^a]: two"))
     }
 
-    @Ignore("gap: comments are looked for in inline code too")
     @Test
     fun aCommentInCodeIsCode() {
-        assertEquals("`<!-- x -->`", parseBlocks("`<!-- x -->`").single().text)
+        listOf("`<!-- x -->`", "see `<!-- x -->` here", "\$a <!-- b --> c\$", "\\<!-- x -->").forEach {
+            assertEquals(it, parseBlocks(it).single().text)
+        }
+        assertEquals("see `<!--` and ", parseBlocks("see `<!--` and <!-- hidden -->").single().text)
     }
 
-    @Ignore("gap: spaces take a comment's place, so a gap shows in the line")
+    @Test
+    fun aCommentOpenedBeforeCodeEndsWhereItEnds() {
+        assertEquals("a b", parseBlocks("a <!-- `x --> b").single().text)
+    }
+
     @Test
     fun aCommentLeavesNoGap() {
-        assertEquals("a  b", parseBlocks("a <!-- hidden --> b").single().text)
+        assertEquals("a b", parseBlocks("a <!-- hidden --> b").single().text)
+        assertEquals("ab", parseBlocks("a<!-- hidden -->b").single().text)
+        assertEquals("a b", parseBlocks("a <!-- hidden -->b").single().text)
+    }
+
+    @Test
+    fun aCommentOnManyLinesKeepsTheLinesUnderItInTheirPlace() {
+        val blocks = parseBlocks("<!-- a\nb\nc --> d\n- [ ] e")
+        assertEquals(listOf(2 to " d", 3 to "e"), blocks.map { it.line to it.text })
     }
 
     @Test
