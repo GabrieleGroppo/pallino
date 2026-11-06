@@ -1,14 +1,14 @@
 package com.gabriele.pallino.logic.notes
 
 /**
- * [text] with what isn't prose blanked out: code blocks, links (their words and address, or what they stand for), web addresses, `code` and escaped marks
+ * [text] with what isn't prose blanked out: code blocks, formulas, links (their words and address, or what they stand for), web addresses, `code` and escaped marks
  * ("\#"). Spaces take their place, so lines and positions stay where they are. A "#" or "&" in there is part of an
  * address, of code or of a link's words, not a #tag or an &project: what reads tags and projects reads this.
  */
 fun proseOnly(text: String): String {
     val lines = text.split('\n')
     val fences = fencesIn(lines)
-    // a code block's lines (and its fences) go whole, and so does what "[words][id]" opens
+    // a code block's or a formula's lines (and fences) go whole, and so does what "[words][id]" opens
     val gone = lines.indices.filter { i -> fences.any { i in it } || isLinkDefinition(lines[i]) }.toSet()
     val outside = if (gone.isEmpty()) text
     else lines.mapIndexed { i, l -> if (i in gone) " ".repeat(l.length) else l }.joinToString("\n")

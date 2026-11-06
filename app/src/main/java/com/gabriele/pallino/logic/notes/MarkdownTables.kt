@@ -11,7 +11,7 @@ private val delimiterRe = Regex("""^[ \t]*\|?(?:[ \t]*:?-+:?[ \t]*\|)*[ \t]*:?-+
 
 /**
  * A row's cells: what is between the "|" (the ones at the ends are optional). "\|" is a "|" in a cell, and so is a
- * "|" in `code`.
+ * "|" in `code` or in a $formula$, where the "\|" stays as it is: it is LaTeX.
  */
 internal fun tableCells(line: String): List<String> {
     var s = line.trim()
@@ -19,11 +19,13 @@ internal fun tableCells(line: String): List<String> {
     if (s.endsWith("|") && !s.endsWith("\\|")) s = s.dropLast(1)
     val cells = mutableListOf<String>()
     val cell = StringBuilder()
+    val formulas = formulaRanges(s)
     var code = false
     var i = 0
     while (i < s.length) {
         val c = s[i]
         when {
+            formulas.any { i in it } -> cell.append(c)
             c == '\\' && i + 1 < s.length && s[i + 1] == '|' -> { cell.append('|'); i++ }
             c == '`' -> { code = !code; cell.append(c) }
             c == '|' && !code -> { cells += cell.toString().trim(); cell.clear() }

@@ -262,8 +262,8 @@ fun noteTitleFrom(body: String): String {
     return blocks.firstNotNullOfOrNull(::words)?.let(::shortTitle) ?: "New note"
 }
 
-/** Code, a table or a footnote isn't what a title is taken from. */
-private val notTitles = setOf(BlockKind.Code, BlockKind.Table, BlockKind.Footnote)
+/** Code, a formula, a table or a footnote isn't what a title is taken from. */
+private val notTitles = setOf(BlockKind.Code, BlockKind.Math, BlockKind.Table, BlockKind.Footnote)
 
 /** [s] as it is if it fits in [TITLE_CHARS]; otherwise up to the last word that fits (cut mid-word if one word is longer), and "…". */
 fun shortTitle(s: String): String {

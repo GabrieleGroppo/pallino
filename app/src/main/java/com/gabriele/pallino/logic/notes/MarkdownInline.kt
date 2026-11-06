@@ -26,6 +26,8 @@ data class Seg(
     val code: Boolean = false,
     /** A footnote's mark ("[^1]"): its [text] is the footnote's number, shown small and raised. */
     val footnote: Boolean = false,
+    /** A formula: its [text] is its LaTeX, without the "$" around it. */
+    val math: Boolean = false,
 )
 
 /**
@@ -44,7 +46,7 @@ class References(val links: Map<String, String> = emptyMap(), val footnotes: Map
                 add("""!?\[(?i:$ids)](?:\[])?""")
             }
         }
-        Regex("""$ESCAPE|$CODE|$LINK|${extra.joinToString("|")}|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""")
+        Regex("""$ESCAPE|$CODE|$MATH|$LINK|${extra.joinToString("|")}|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""")
     }
 
     /** The address [id] stands for ("[docs]" and "[Docs]" are the same). */
@@ -79,6 +81,16 @@ private const val ESCAPE = """\\[!-/:-@\[-`{-~]"""
 /** `code`, or ``code with a ` in it``. */
 private const val CODE = """``(?:[^`\n]|`(?!`))+``|`[^`\n]+`"""
 
+/** What a formula holds: anything on its line but a "$", unless it is "\$". */
+private const val FORMULA = """[^$\\\n]*(?:\\.[^$\\\n]*)*"""
+
+/**
+ * $formula$, or $$formula$$ among other words, read as Pandoc does so that prices and variables stay words: the "$"
+ * that opens has no space after it and no letter or digit before it ("US$5"), the one that closes has no space before
+ * it and no letter or digit after it ("from $5 to $10", "$HOME/$USER"). "\$" is a dollar.
+ */
+private const val MATH = """\$\$(?!\s*\$)$FORMULA\$\$|(?<![\p{L}\p{N}$])\$(?![\s$])$FORMULA(?<!\s)\$(?![\p{L}\p{N}$])"""
+
 private const val BOLD_ITALIC = """\*\*\*(?![\s*])[^*\n]+(?<![\s*])\*\*\*"""
 private const val BOLD = """\*\*[^*]+\*\*"""
 /** __bold__, around words like _underline_. */
@@ -87,15 +99,15 @@ private const val STRIKE = """~~(?![\s~])[^~\n]+(?<![\s~])~~"""
 private const val HIGHLIGHT = """==[^=]+=="""
 
 private val inlineRe = Regex(
-    """$ESCAPE|$CODE|$LINK|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""",
+    """$ESCAPE|$CODE|$MATH|$LINK|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""",
 )
 private val linkRe = Regex(LINK)
 
 /**
- * What a found piece is, for [proseOnly]: a link's words and address, code and an escaped mark aren't the note's
- * #tags or &project; a style's text is prose.
+ * What a found piece is, for [proseOnly]: a link's words and address, code, a formula and an escaped mark aren't the
+ * note's #tags or &project; a style's text is prose.
  */
-internal enum class Inline { Link, Reference, Footnote, Url, Code, Escape, Style }
+internal enum class Inline { Link, Reference, Footnote, Url, Code, Math, Escape, Style }
 
 /** A construct found in a line: where it is, what it is, its text, and how many marks open and close a style. */
 internal class Piece(val range: IntRange, val kind: Inline, val value: String, val marks: Int = 0)
@@ -109,6 +121,7 @@ internal fun inlinePieces(s: String, refs: References = References.None): List<P
     when {
         v.startsWith("\\") -> Piece(m.range, Inline.Escape, v)
         v.startsWith("`") -> Piece(m.range, Inline.Code, v)
+        v.startsWith("$") -> Piece(m.range, Inline.Math, v)
         v.startsWith("[^") && !linkRe.matches(v) -> Piece(m.range, Inline.Footnote, v)
         (v.startsWith("[") || v.startsWith("![")) && !linkRe.matches(v) -> Piece(m.range, Inline.Reference, v)
         v.startsWith("[") || v.startsWith("![") -> Piece(m.range, Inline.Link, v)
@@ -125,7 +138,11 @@ internal fun inlinePieces(s: String, refs: References = References.None): List<P
     }
 }.toList()
 
-/** Where [s] isn't prose (links, addresses, code, escaped marks), also inside a style: "**[a #b](…)**". */
+/** Where [s] has formulas: a "|" in one doesn't end a table's cell. */
+internal fun formulaRanges(s: String): List<IntRange> =
+    if ('$' in s) inlinePieces(s).filter { it.kind == Inline.Math }.map { it.range } else emptyList()
+
+/** Where [s] isn't prose (links, addresses, code, formulas, escaped marks), also inside a style: "**[a #b](…)**". */
 internal fun opaqueRanges(s: String, refs: References = References.None, offset: Int = 0): List<IntRange> = inlinePieces(s, refs).flatMap { p ->
     when {
         p.kind != Inline.Style -> listOf(p.range.first + offset..p.range.last + offset)
@@ -176,6 +193,12 @@ private fun codeText(v: String): String {
     return if (inner.length > 2 && inner.startsWith(' ') && inner.endsWith(' ') && inner.isNotBlank()) inner.substring(1, inner.length - 1) else inner
 }
 
+/** A formula's LaTeX: "$ x $" and "$$x$$" without their marks. */
+private fun formulaText(v: String): String {
+    val marks = if (v.startsWith("$$")) 2 else 1
+    return v.substring(marks, v.length - marks).trim()
+}
+
 /** "[words][id]", "[id][]" or "[id]": the words, and the id. */
 private val referenceRe = Regex("""^!?\[((?:\\.|[^\]\\\n])*)](?:\[([^\]\n]*)])?$""")
 
@@ -194,6 +217,7 @@ fun inlineSegments(s: String, refs: References = References.None): List<Seg> {
         out += when {
             p.kind == Inline.Escape -> listOf(Seg(v.substring(1)))
             p.kind == Inline.Code -> listOf(Seg(codeText(v), code = true))
+            p.kind == Inline.Math -> listOf(Seg(formulaText(v), math = true))
             p.kind == Inline.Url -> listOf(Seg(v, link = webAddress(v)))
             p.kind == Inline.Footnote -> listOf(Seg(refs.footnote(v.substring(2, v.length - 1))?.toString() ?: v, footnote = true))
             p.kind == Inline.Reference -> {

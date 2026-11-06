@@ -2,21 +2,21 @@ package com.gabriele.pallino.logic.notes
 
 /**
  * The Markdown notes understand, line by line: # headings (to ######), - or + list, 1. or 1) list, - [ ] to-do,
- * > quote and > [!NOTE] callout, --- rule, ``` code blocks, | tables |, [^1]: footnotes,
- * and in a line **bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, links, plus #tags anywhere in the
+ * > quote and > [!NOTE] callout, --- rule, ``` code blocks, $$ formulas, | tables |, [^1]: footnotes,
+ * and in a line **bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, $formulas$, links, plus #tags anywhere in the
  * title or text. Written by hand, no library: Pallino's syntax differs from Markdown in places (_ underlines), and
  * each line keeps its number, which a tap on a to-do changes. docs/MARKDOWN.md has the plan.
  *
  * H3 is "###" and the smaller ones, down to "######" (its [Block.level] says which: 0 to 3). A Footnote is a "[^id]: …" line: its [Block.marker] is the id,
  * its [Block.level] its number.
  */
-enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Rule, Table, Footnote }
+enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Math, Rule, Table, Footnote }
 
 /**
  * [marker] is the number for a numbered item ("3." or "3)"), or a code block's language ("kotlin"). [level] is how far
  * a list item is under the ones above (0 to 3; in a list note 0 or 1), or how deep a quote is (">>" is 1). [line] is
- * where the block starts in the text; a code block's or a quote's [text] is its lines, a [table]'s its rows, their
- * cells separated by " · ". A quote that starts with "[!TIP]" is a [callout].
+ * where the block starts in the text; a code block's or a quote's [text] is its lines, a formula's its LaTeX, a
+ * [table]'s its rows, their cells separated by " · ". A quote that starts with "[!TIP]" is a [callout].
  */
 data class Block(
     val kind: BlockKind,
@@ -50,23 +50,55 @@ internal fun listLevel(line: String): Int {
     return if ('\t' in indent || indent.length >= 2) 1 else 0
 }
 
-/** A block between two fences: the lines of the fences ([open], [close]), its language, the fence's indent. */
-internal class Fence(val open: Int, val close: Int, val info: String, val indent: Int) {
+/**
+ * A block between two fences: the lines of the fences ([open], [close]), its language, the fence's indent. A formula
+ * ([math]) is one too, and "$$ x $$" has its two fences on one line: what leaves code alone leaves formulas alone.
+ */
+internal class Fence(val open: Int, val close: Int, val info: String, val indent: Int, val math: Boolean = false) {
     operator fun contains(line: Int) = line in open..close
 }
 
 /** ``` or ~~~ (three or more), then the language: "```kotlin". A backtick fence has no backtick after it. */
 private val fenceOpenRe = Regex("""^([ \t]*)(`{3,}|~{3,})[ \t]*([^\s`]*)[^`]*$""")
 
+/** "$$" alone on its line: a formula starts or ends there. */
+private val mathFenceRe = Regex("""^[ \t]*\$\$[ \t]*$""")
+
+/** "$$ x^2 $$", all of its line: a formula of one line. */
+private val mathLineRe = Regex("""^[ \t]*\$\$([^$\\]*(?:\\.[^$\\]*)*)\$\$[ \t]*$""")
+
 /**
- * The code blocks of [lines]: from a fence to the next one of the same mark, at least as long. A fence that isn't
- * closed opens nothing (with [openEnded], it runs to the end: while the block is being written): the note is saved at
- * every key, and the #tags and to-dos under a fence just typed don't come and go.
+ * The formula starting at line [i] of [lines], or null. Like a code block's fence, a "$$" that isn't closed opens
+ * nothing unless [openEnded]; and one with nothing to show yet, right on another "$$", stays as it is written.
+ */
+private fun mathFenceAt(lines: List<String>, i: Int, openEnded: Boolean): Fence? {
+    val line = lines[i]
+    if ("$$" !in line) return null
+    if (mathLineRe.matchEntire(line)?.groupValues?.get(1)?.isNotBlank() == true) return Fence(i, i, "", 0, math = true)
+    if (!mathFenceRe.matches(line)) return null
+    val close = (i + 1 until lines.size).firstOrNull { mathFenceRe.matches(lines[it]) }
+    return when {
+        close == null -> if (openEnded) Fence(i, lines.size, "", 0, math = true) else null
+        (i + 1 until close).all { lines[it].isBlank() } -> null
+        else -> Fence(i, close, "", 0, math = true)
+    }
+}
+
+/**
+ * The code blocks and formulas of [lines]: from a fence to the next one of the same mark, at least as long. A fence
+ * that isn't closed opens nothing (with [openEnded], it runs to the end: while the block is being written): the note
+ * is saved at every key, and the #tags and to-dos under a fence just typed don't come and go.
  */
 internal fun fencesIn(lines: List<String>, openEnded: Boolean = false): List<Fence> {
     val out = mutableListOf<Fence>()
     var i = 0
     while (i < lines.size) {
+        val formula = mathFenceAt(lines, i, openEnded)
+        if (formula != null) {
+            out += formula
+            i = formula.close + 1
+            continue
+        }
         val open = fenceOpenRe.matchEntire(lines[i])
         if (open == null) {
             i++
@@ -90,7 +122,7 @@ internal fun fencesIn(lines: List<String>, openEnded: Boolean = false): List<Fen
     return out
 }
 
-/** The lines inside code blocks, their fences too: what reads to-dos, headings and tasks leaves them alone. */
+/** The lines of code blocks and formulas, their fences too: what reads to-dos, headings and tasks leaves them alone. */
 internal fun fencedLines(text: String, openEnded: Boolean = false): Set<Int> =
     fencesIn(text.split('\n'), openEnded).flatMap { it.open..minOf(it.close, text.count { c -> c == '\n' }) }.toSet()
 
@@ -252,8 +284,9 @@ fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
     while (i < lines.size) {
         val fence = fences[i]
         if (fence != null) {
-            val text = (fence.open + 1 until fence.close).joinToString("\n") { outdent(raw[it], fence.indent) }
-            out += Block(BlockKind.Code, text, fence.open, marker = fence.info)
+            val text = if (fence.open == fence.close) mathLineRe.matchEntire(raw[fence.open])!!.groupValues[1].trim()
+            else (fence.open + 1 until fence.close).joinToString("\n") { outdent(raw[it], fence.indent) }
+            out += Block(if (fence.math) BlockKind.Math else BlockKind.Code, text, fence.open, marker = fence.info)
             i = fence.close + 1
             continue
         }
