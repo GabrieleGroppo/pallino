@@ -4,6 +4,7 @@ import com.gabriele.pallino.data.settings.DayParts
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.withPlainLineEnds
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.NoteType
@@ -225,6 +226,16 @@ fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
         TextFieldValue(out, TextRange(c + prefix.length))
     }
 }
+
+/** [new] with the line ends pasted from Windows made plain, its selection where it was. */
+private fun plainLineEnds(new: TextFieldValue): TextFieldValue {
+    if ('\r' !in new.text) return new
+    fun place(i: Int) = new.text.take(i).withPlainLineEnds().length
+    return TextFieldValue(new.text.withPlainLineEnds(), TextRange(place(new.selection.start), place(new.selection.end)))
+}
+
+/** What a note's text field keeps of a change: plain line ends, [linkPasted] and [continueLists]. */
+fun noteTextTyped(old: TextFieldValue, new: TextFieldValue): TextFieldValue = continueLists(old, linkPasted(old, plainLineEnds(new)))
 
 /**
  * A web address pasted over selected words links them: "the docs" selected, "https://…" pasted, and the text has

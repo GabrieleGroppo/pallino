@@ -155,8 +155,7 @@ import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.prioLabel
 import com.gabriele.pallino.logic.buildNote
-import com.gabriele.pallino.logic.continueLists
-import com.gabriele.pallino.logic.linkPasted
+import com.gabriele.pallino.logic.noteTextTyped
 import com.gabriele.pallino.ui.notes.NotePreview
 import com.gabriele.pallino.ui.notes.NoteText
 import com.gabriele.pallino.logic.autoTitle
@@ -831,7 +830,7 @@ fun CaptureScreen(
                             } else if (!state.preview) {
                                 BasicTextField(
                                     value = state.body,
-                                    onValueChange = { state.body = continueLists(state.body, linkPasted(state.body, it)) },
+                                    onValueChange = { state.body = noteTextTyped(state.body, it) },
                                     textStyle = NoteText.body.copy(color = h.fg),
                                     cursorBrush = SolidColor(h.fg),
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

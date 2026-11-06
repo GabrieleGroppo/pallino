@@ -130,6 +130,9 @@ const val MAX_TAGS = 3
 /** [tags] without repeats (whatever the case), the first [MAX_TAGS] of them: the ones written later are left out. */
 fun capTags(tags: List<String>): List<String> = tags.distinctBy { it.lowercase() }.take(MAX_TAGS)
 
+/** [this] with its lines ending in "\n", the only end what reads a note knows: text from Windows ends in "\r\n". */
+fun String.withPlainLineEnds(): String = if ('\r' in this) replace("\r\n", "\n").replace('\r', '\n') else this
+
 /** A note: a title, a Markdown body and its tags (kept apart from the text). */
 data class Note(
     val id: NoteId,

@@ -115,7 +115,6 @@ restano quelle di **Decisioni**.
 
 | Quanto pesa | Cosa succede | Causa |
 |---|---|---|
-| Medio | Righe con `\r\n` restano testo grezzo: titoli, liste, tabelle, codice | nessuno le toglie in `parseBlocks`; i file sì (`parseNoteMarkdown`), il testo incollato o sincronizzato no |
 
 **Tempi**, misurati sul Pixel_10 sul thread principale: 79 KB di JSON su una riga 54 ms, 50 KB di `*`, `_` o `` ` ``
 sotto i 70 ms. L'unico caso cattivo è quadratico: 50.000 `[` di seguito costano 69 secondi, perché ogni `[` scorre fino

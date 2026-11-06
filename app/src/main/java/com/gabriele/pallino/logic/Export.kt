@@ -1,6 +1,7 @@
 package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.logic.notes.BOLD_UNDERLINE
+import com.gabriele.pallino.data.withPlainLineEnds
 import com.gabriele.pallino.logic.notes.BlockKind
 import com.gabriele.pallino.logic.notes.HIGHLIGHT
 import com.gabriele.pallino.logic.notes.UNDERLINE
@@ -129,7 +130,7 @@ private val firstHeadingRe = Regex("^#\\s+(.+)")
  * too, so it is read wherever it is there.
  */
 fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): ImportedNote {
-    val lines = text.replace("\r\n", "\n").split('\n')
+    val lines = text.withPlainLineEnds().split('\n')
     var title: String? = null
     var tags = emptyList<String>()
     var tasks = emptyList<String>()

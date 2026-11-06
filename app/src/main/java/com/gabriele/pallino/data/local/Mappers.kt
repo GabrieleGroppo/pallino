@@ -15,6 +15,7 @@ import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.data.withPlainLineEnds
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -68,7 +69,7 @@ fun Note.toRows(position: Int) = NoteRows(
 )
 
 fun NoteRows.toModel() = Note(
-    NoteId(note.id), SpaceId(note.spaceId), note.title, note.body, note.pinned, tags.map { it.tag },
+    NoteId(note.id), SpaceId(note.spaceId), note.title, note.body.withPlainLineEnds(), note.pinned, tags.map { it.tag },
     note.projectId?.let(::ProjectId), NoteType.of(note.type), note.archived, note.createdAt?.let(Instant::parse),
 )
 

@@ -8,12 +8,11 @@ import com.gabriele.pallino.logic.parseNoteMarkdown
 import com.gabriele.pallino.logic.portableMarkdown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 /**
  * The parser taken as a whole, on what notes and imported files really hold, more than on one rule at a time as the
- * other Markdown tests do. The ones marked @Ignore are gaps known and not closed yet: docs/MARKDOWN.md has them.
+ * other Markdown tests do.
  */
 class MarkdownGeneralTest {
     private fun kinds(s: String) = parseBlocks(s).map { it.kind }
@@ -164,12 +163,6 @@ class MarkdownGeneralTest {
             proseOnly(text)
             assertTrue((System.nanoTime() - start) / 1_000_000 < 2_000)
         }
-    }
-
-    @Ignore("gap: a line ending in \\r isn't read: text pasted or synced with Windows line ends; files are normalised")
-    @Test
-    fun windowsLineEndsReadLikeAnyOther() {
-        assertEquals(listOf(BlockKind.H1, BlockKind.Bullet, BlockKind.Todo), kinds("# Title\r\n- a\r\n- [ ] b\r\n"))
     }
 
     @Test
