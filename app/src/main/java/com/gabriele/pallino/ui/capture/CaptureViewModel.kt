@@ -103,6 +103,9 @@ class CaptureViewModel(
     private val messages: Messages,
     private val bookmarkPreviews: BookmarkPreviewRepository? = null,
 ) : ViewModel() {
+    /** What is being written: here it outlasts the screen, which is built again when the phone turns. */
+    val draft = CaptureState()
+
     private data class WebPreview(val url: String? = null, val page: BookmarkPreview? = null, val busy: Boolean = false, val failed: Boolean = false)
     private val webPreview = MutableStateFlow(WebPreview())
     private var previewJob: Job? = null

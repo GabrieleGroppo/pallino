@@ -6,7 +6,6 @@ import com.gabriele.pallino.ui.notes.NotesMode
 import com.gabriele.pallino.ui.notes.NotesRoute
 import com.gabriele.pallino.ui.notes.NotesViewModel
 import com.gabriele.pallino.ui.capture.CaptureRoute
-import com.gabriele.pallino.ui.capture.CaptureState
 import com.gabriele.pallino.ui.capture.CaptureViewModel
 import com.gabriele.pallino.ui.focus.FocusRoute
 import com.gabriele.pallino.ui.focus.FocusViewModel
@@ -133,7 +132,6 @@ sealed interface Open {
 fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val context = LocalContext.current
     LaunchedEffect(Unit) { ProfilePhoto.load(context) }
-    val capture = remember { CaptureState() }
     val container = remember { (context.applicationContext as PallinoApp).container }
     val appModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
     val app by appModel.uiState.collectAsStateWithLifecycle()
@@ -150,6 +148,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val templatesModel: NotesViewModel = viewModel(key = "templates", factory = NotesViewModel.factory(container, NotesMode.Templates))
     val tasksModel: TasksViewModel = viewModel(factory = TasksViewModel.factory(container))
     val captureModel: CaptureViewModel = viewModel(factory = CaptureViewModel.factory(container))
+    val capture = captureModel.draft
     val focusModel: FocusViewModel = viewModel(factory = FocusViewModel.factory(container))
     var searchFocusRequest by remember { mutableIntStateOf(0) }
     var searchBack by remember { mutableStateOf(Screen.Capture) }

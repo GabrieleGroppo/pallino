@@ -171,7 +171,10 @@ import com.gabriele.pallino.logic.tasks.durationToken
 import com.gabriele.pallino.logic.tasks.durationTokenAtCursor
 import com.gabriele.pallino.logic.tasks.parseDuration
 
-/** What is being written on Capture; kept above the screen so it survives a trip to Search or Tasks. */
+/**
+ * What is being written on Capture; [CaptureViewModel] keeps it, so it survives a trip to Search or Tasks, and the
+ * screen being built again when the phone turns or the system's theme changes.
+ */
 class CaptureState {
     /** A note or a list (see [isList]); otherwise a task. */
     var isNote by mutableStateOf(false)
@@ -197,6 +200,15 @@ class CaptureState {
     var projectId by mutableStateOf<ProjectId?>(null)
     /** The quick toggles above the navigation bar were pulled up: all of them show, not just the first row. */
     var moreTiles by mutableStateOf(false)
+
+    /** The microphone goes with the screen that has it, and nothing is listening any more; what is written stays. */
+    fun microphoneGone() {
+        listening = false
+        locked = false
+        holding = false
+        heard = ""
+        transcribing = false
+    }
 }
 
 /** What Add writes: a task, a note (text) or a list. */
@@ -359,7 +371,12 @@ fun CaptureScreen(
         // in the language picked in Profile
         VoiceInput(context, { ui.preferences.speechLanguage }, onText = { state.heard = it }, onDone = { onHeard(it) }, onFailed = { onVoiceFailed(it) })
     }
-    DisposableEffect(Unit) { onDispose { voice.destroy() } }
+    DisposableEffect(Unit) {
+        onDispose {
+            voice.destroy()
+            state.microphoneGone()
+        }
+    }
     val askMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         toaster.show(if (granted) "Microphone on: hold to talk, or tap for hands-free" else "Pallino needs the microphone to hear you")
     }
