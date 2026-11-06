@@ -47,6 +47,8 @@ class AppViewModel(
     private val messages: Messages,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) : ViewModel() {
+    val navigation = AppNavigation()
+
     val uiState: StateFlow<AppUiState> =
         combine(tasks.observeTasks(), settings.observeSettings(), today.observeToday()) { t, s, day ->
             val now = LocalDateTime.now(clock)

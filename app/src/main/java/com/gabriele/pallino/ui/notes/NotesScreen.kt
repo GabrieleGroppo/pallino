@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -410,7 +411,8 @@ fun NoteDetailScreen(
     }
     val noteId = note.id
     val exporter = rememberExporter(toaster)
-    var editing by remember(noteId) { mutableStateOf(false) }
+    // saved, as the page outlasts the screen when the phone turns: writing goes on after it
+    var editing by rememberSaveable(noteId) { mutableStateOf(initialEditing) }
     var moreMenu by remember(noteId) { mutableStateOf(false) }
     var projectMenu by remember(noteId) { mutableStateOf(false) }
     var aiMenu by remember(noteId) { mutableStateOf(false) }
@@ -451,7 +453,7 @@ fun NoteDetailScreen(
         editing = true
     }
 
-    LaunchedEffect(noteId) { if (initialEditing) startEditing() }
+    LaunchedEffect(noteId) { if (editing) startEditing() }
 
     fun finishEditing() {
         editing = false

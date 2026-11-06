@@ -212,7 +212,7 @@ la tastiera a schermo intero non si apre su questo emulatore. Ricerca di prova r
 - Notes, archivio e template (`NotesViewModel` con `NotesMode`), pagina della nota (`NoteViewModel`).
 - Tasks (`TasksViewModel`), pagina della task (`TaskViewModel`); azioni condivise in `TaskCommands`; albero delle
   sottotask come funzioni pure in `logic/tasks/TaskTree.kt`.
-- Add (`CaptureViewModel`; il testo digitato resta in `CaptureState`), Focus e revisione (`FocusViewModel`, con
+- Add (`CaptureViewModel`, che tiene `CaptureState`, il testo digitato: resta quando il telefono ruota o cambia il tema di sistema), Focus e revisione (`FocusViewModel`, con
   decisione e annullamento per carta), riunioni (`MeetingViewModel` su `MeetingRepository`, in memoria come prima).
 - Profilo (`ProfileViewModel`): tutte le preferenze come `AppSettings`, salvate con un solo
   `SettingsRepository.updateSettings`; luoghi, ordine degli space, cestino, backup, import e cancellazione.
@@ -232,7 +232,7 @@ e la task di prova.
 
 ## Avanzamento delle fasi 6–7 (1 novembre 2026)
 
-- Radice dell'app (`AppViewModel`): chi è l'utente, tema e colori ridotti, apertura dall'app o da una notifica
+- Radice dell'app (`AppViewModel`): chi è l'utente, dove si trova (`AppNavigation`: pagina aperta e dove porta Indietro, che restano quando la schermata viene ricostruita), tema e colori ridotti, apertura dall'app o da una notifica
   (`SettingsRepository.applyOpeningSpace`), allineamento degli space andando su Add, template nuovi e usati, riunioni
   simulate. `Appearance` resta in `ui/theme` come stato del tema per la UI ed è impostato solo dalla radice:
   `AppStore` non conosce più il tema dell'interfaccia.

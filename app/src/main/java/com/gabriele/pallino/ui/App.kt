@@ -14,7 +14,6 @@ import com.gabriele.pallino.ui.account.AccountRoute
 import com.gabriele.pallino.ui.account.AccountViewModel
 import com.gabriele.pallino.ui.profile.ProfileRoute
 import com.gabriele.pallino.ui.profile.ProfileViewModel
-import com.gabriele.pallino.ui.spaces.NEW_SPACE
 import com.gabriele.pallino.ui.welcome.WelcomeRoute
 import com.gabriele.pallino.ui.welcome.WelcomeViewModel
 import com.gabriele.pallino.ui.spaces.SpaceConflictDialog
@@ -68,7 +67,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -151,23 +149,22 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val capture = captureModel.draft
     val focusModel: FocusViewModel = viewModel(factory = FocusViewModel.factory(container))
     var searchFocusRequest by remember { mutableIntStateOf(0) }
-    var searchBack by remember { mutableStateOf(Screen.Capture) }
     val toaster = remember { Toaster() }
-    var screen by remember { mutableStateOf(Screen.Capture) }
-    var openNote by remember { mutableStateOf(NoteId("")) }
-    var noteStartEditing by remember { mutableStateOf(false) }
-    var tasksNoteFilter by remember { mutableStateOf<NoteId?>(null) }
-    var noteBack by remember { mutableStateOf(Screen.Notes) }
-    var openTask by remember { mutableStateOf(TaskId("")) }
-    var taskBack by remember { mutableStateOf(Screen.Tasks) }
-    // task pages opened from task pages (parent ↔ subtask), so Back walks the same way
-    val taskTrail = remember { mutableStateListOf<TaskId>() }
+    val navigation = appModel.navigation
+    var screen by navigation::screen
+    var searchBack by navigation::searchBack
+    var openNote by navigation::openNote
+    var noteStartEditing by navigation::noteStartEditing
+    var tasksNoteFilter by navigation::tasksNoteFilter
+    var noteBack by navigation::noteBack
+    var openTask by navigation::openTask
+    var taskBack by navigation::taskBack
+    val taskTrail = navigation.taskTrail
+    var openSpace by navigation::openSpace
 
     fun taskBackStep() {
         if (taskTrail.isNotEmpty()) openTask = taskTrail.removeAt(taskTrail.lastIndex) else screen = taskBack
     }
-
-    var openSpace by remember { mutableStateOf(NEW_SPACE) }
 
     fun nav(tab: NavTab) {
         if (tab == NavTab.Search && screen == Screen.Search) { searchFocusRequest++; return }
