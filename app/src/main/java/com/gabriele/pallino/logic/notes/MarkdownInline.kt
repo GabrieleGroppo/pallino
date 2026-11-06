@@ -46,7 +46,7 @@ class References(val links: Map<String, String> = emptyMap(), val footnotes: Map
                 add("""!?\[(?i:$ids)](?:\[])?""")
             }
         }
-        Regex("""$ESCAPE|$CODE|$MATH|$LINK|${extra.joinToString("|")}|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""")
+        Regex("""$ESCAPE|$CODE|$MATH|$LINK|${extra.joinToString("|")}|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERLINE|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""")
     }
 
     /** The address [id] stands for ("[docs]" and "[Docs]" are the same). */
@@ -100,6 +100,8 @@ private const val STAR_IN_BOLD = """\*(?:(?!\*)|(?=\*\*(?!\*)))"""
  * italic with a bold in it, and so no bold.
  */
 private const val BOLD = """\*\*(?!\*?\s|\*\*|\*[^*\n]+\*\*(?!\*))[^*\n]*+(?:$STAR_IN_BOLD[^*\n]*+)*+(?<!\s)\*\*"""
+/** ___bold and underlined___, around words like _underline_. */
+internal const val BOLD_UNDERLINE = """(?<![\p{L}\p{N}_])___(?![\s_])[^_\n]+(?<![\s_])___(?![\p{L}\p{N}_])"""
 /** __bold__, around words like _underline_. */
 private const val BOLD_UNDERSCORE = """(?<![\p{L}\p{N}_])__(?![\s_])[^_\n]+(?<![\s_])__(?![\p{L}\p{N}_])"""
 private const val STRIKE = """~~(?![\s~])[^~\n]+(?<![\s~])~~"""
@@ -107,7 +109,7 @@ private const val STRIKE = """~~(?![\s~])[^~\n]+(?<![\s~])~~"""
 internal const val HIGHLIGHT = """(?<![\p{L}\p{N}=])==(?![\s=])[^=\n]+(?<![\s=])==(?![\p{L}\p{N}=])"""
 
 private val inlineRe = Regex(
-    """$ESCAPE|$CODE|$MATH|$LINK|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""",
+    """$ESCAPE|$CODE|$MATH|$LINK|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERLINE|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""",
 )
 private val linkRe = Regex(LINK)
 
@@ -142,6 +144,7 @@ internal fun inlinePieces(s: String, refs: References = References.None): List<P
         v.startsWith("#") -> Piece(m.range, Inline.Style, v)
         // "***a* b**" opens with three marks and is a bold: what a style holds starts where both its ends agree
         v.startsWith("*") -> Piece(m.range, Inline.Style, v, minOf(v.takeWhile { it == '*' }.length, v.takeLastWhile { it == '*' }.length, 3))
+        v.startsWith("___") -> Piece(m.range, Inline.Style, v, 3)
         v.startsWith("__") || v.startsWith("~~") || v.startsWith("==") -> Piece(m.range, Inline.Style, v, 2)
         else -> Piece(m.range, Inline.Style, v, 1)
     }
@@ -246,6 +249,7 @@ fun inlineSegments(s: String, refs: References = References.None): List<Seg> {
             }
             v.startsWith("#") -> listOf(Seg(v, tag = true))
             v.startsWith("*") -> styled(v, p.marks) { it.copy(bold = it.bold || p.marks >= 2, italic = it.italic || p.marks != 2) }
+            v.startsWith("___") -> styled(v, 3) { it.copy(bold = true, underline = true) }
             v.startsWith("__") -> styled(v, 2) { it.copy(bold = true) }
             v.startsWith("~~") -> styled(v, 2) { it.copy(strike = true) }
             v.startsWith("==") -> styled(v, 2) { it.copy(highlight = true) }

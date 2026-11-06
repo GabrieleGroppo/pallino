@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.logic.notes.BOLD_UNDERLINE
 import com.gabriele.pallino.logic.notes.BlockKind
 import com.gabriele.pallino.logic.notes.HIGHLIGHT
 import com.gabriele.pallino.logic.notes.UNDERLINE
@@ -66,11 +67,12 @@ fun noteMarkdown(note: Note): String {
 }
 
 private val highlightRe = Regex(HIGHLIGHT)
-private val underlineMarkRe = Regex(UNDERLINE)
+private val underlineMarkRe = Regex("$BOLD_UNDERLINE|$UNDERLINE")
 
 /**
  * Markdown other apps read the same way: ==highlight== and _underline_ keep only their text (elsewhere
- * there is no highlight, and _x_ would be italic). **bold**, *italic*, lists, to-dos, quotes and headings stay.
+ * there is no highlight, and _x_ would be italic), ___both___ stays bold. **bold**, *italic*, lists, to-dos, quotes and
+ * headings stay.
  */
 fun portableMarkdown(body: String): String = body
     .let { replaceInProse(it, highlightRe) { m -> m.removeSurrounding("==") } }

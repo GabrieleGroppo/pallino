@@ -120,7 +120,6 @@ restano quelle di **Decisioni**.
 | Basso | Una nota a piè di pagina su più righe si spezza: le righe rientrate restano nel testo | `footnoteDefRe` legge una riga |
 | Basso | `[^1]` definita due volte mostra due note col numero 1 | GitHub tiene la prima |
 | Basso | `` `<!-- x -->` `` si svuota; `a <!-- x --> b` lascia un buco nella riga | i commenti si cercano anche nel codice in linea, e al loro posto vanno spazi |
-| Basso | `___x___` resta com'è | c'è solo `***x***` |
 
 **Tempi**, misurati sul Pixel_10 sul thread principale: 79 KB di JSON su una riga 54 ms, 50 KB di `*`, `_` o `` ` ``
 sotto i 70 ms. L'unico caso cattivo è quadratico: 50.000 `[` di seguito costano 69 secondi, perché ogni `[` scorre fino

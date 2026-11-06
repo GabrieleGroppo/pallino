@@ -3,7 +3,7 @@ package com.gabriele.pallino.logic.notes
 /**
  * The Markdown notes understand, line by line: # headings (to ######), - or + list, 1. or 1) list, - [ ] to-do,
  * > quote and > [!NOTE] callout, --- rule, ``` code blocks, $$ formulas, | tables |, [^1]: footnotes,
- * and in a line **bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, $formulas$, links, plus #tags anywhere in the
+ * and in a line **bold**, *italic*, ***both***, _underline_, ___bold and underlined___, ~~strike~~, ==highlight==, `code`, $formulas$, links, plus #tags anywhere in the
  * title or text. Written by hand, no library: Pallino's syntax differs from Markdown in places (_ underlines), and
  * each line keeps its number, which a tap on a to-do changes. docs/MARKDOWN.md has the plan.
  *

@@ -250,9 +250,12 @@ class MarkdownGeneralTest {
         assertEquals("a  b", parseBlocks("a <!-- hidden --> b").single().text)
     }
 
-    @Ignore("gap: only *** makes both; ___ stays as it is")
     @Test
     fun threeUnderscoresAreBoldAndUnderlined() {
         assertEquals("bu:both", look("___both___"))
+        assertEquals("a |bu:both| b", look("a ___both___ b"))
+        listOf("snake___case", "___open", "___", "___ not ___").forEach { assertEquals(it, look(it)) }
+        assertEquals(listOf(BlockKind.Rule), kinds("___"))
+        assertEquals("__both__ and x", portableMarkdown("___both___ and _x_"))
     }
 }
