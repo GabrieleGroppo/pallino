@@ -192,8 +192,8 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     fun selectSpaceScope(id: SpaceId?) {
         val chosen = id?.takeIf { spaceOf(it) != null }
-        if (chosen != tasksSpaceState) taskFilters = taskFiltersState.forOtherSpace()
-        if (chosen != notesSpaceState) noteFilters = noteFiltersState.forOtherSpace()
+        if (chosen != tasksSpaceState) taskFilters = taskFiltersState.forOtherSpace(toAll = chosen == null)
+        if (chosen != notesSpaceState) noteFilters = noteFiltersState.forOtherSpace(toAll = chosen == null)
         tasksSpace = chosen
         notesSpace = chosen
         if (chosen != null) {

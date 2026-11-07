@@ -52,7 +52,8 @@ data class NoteFilters(
         content.matches(note)
 
     val any: Boolean get() = this != NoteFilters()
-    fun forOtherSpace() = copy(project = project.takeIf { it == NO_PROJECT }, tag = tag.takeIf { it == NO_TAG })
+    /** On All ([toAll]) the projects aren't shown to be picked, so "no project" goes back to any too. */
+    fun forOtherSpace(toAll: Boolean = false) = copy(project = project.takeIf { it == NO_PROJECT && !toAll }, tag = tag.takeIf { it == NO_TAG })
     fun keeping(projects: List<String>, tags: List<String>) = copy(
         project = project.takeIf { it == null || it == NO_PROJECT || it in projects },
         tag = tag.takeIf { it == null || it == NO_TAG || tags.any { t -> t.equals(it, true) } },

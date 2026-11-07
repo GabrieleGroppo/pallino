@@ -48,5 +48,6 @@ class NoteFiltersTest {
         assertEquals(NoteFilters(kind = NoteKind.Lists), specific.forOtherSpace())
         val generic = NoteFilters(project = NO_PROJECT, tag = NO_TAG, pin = NotePin.Pinned)
         assertEquals(generic, generic.forOtherSpace())
+        assertEquals(generic.copy(project = null), generic.forOtherSpace(toAll = true))
     }
 }

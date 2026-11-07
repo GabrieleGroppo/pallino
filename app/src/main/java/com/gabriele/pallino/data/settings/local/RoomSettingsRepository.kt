@@ -34,7 +34,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
     override suspend fun showNotesOf(space: SpaceId?) = data.edit {
         if (sharedSpaceNavigation) selectSpaceScope(space) else {
-            if (notesSpace != space) noteFilters = noteFilters.forOtherSpace()
+            if (notesSpace != space) noteFilters = noteFilters.forOtherSpace(toAll = space == null)
             notesSpace = space
         }
     }
@@ -51,7 +51,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
     override suspend fun showTasksOf(space: SpaceId?) = data.edit {
         if (sharedSpaceNavigation) selectSpaceScope(space) else {
-            if (tasksSpace != space) taskFilters = taskFilters.forOtherSpace()
+            if (tasksSpace != space) taskFilters = taskFilters.forOtherSpace(toAll = space == null)
             tasksSpace = space
         }
     }

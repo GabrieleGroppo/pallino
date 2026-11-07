@@ -116,6 +116,11 @@ class TaskFiltersTest {
     }
 
     @Test
+    fun noProjectGoesBackToAnyOnAllWhereNoProjectCanBePicked() {
+        assertEquals(TaskFilters(who = ""), TaskFilters(project = NO_PROJECT, who = "").forOtherSpace(toAll = true))
+    }
+
+    @Test
     fun aProjectOrAPersonNoLongerThereCountsAsAny() {
         val f = TaskFilters(project = "thesis", who = "Luca", prio = 2)
         assertEquals(f, f.keeping(listOf("thesis", "exams"), listOf("Luca")))
