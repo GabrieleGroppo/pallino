@@ -15,7 +15,10 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   Notes/Lists/Bookmarks, nota (anteprima, editor, espansa, schermo intero, affiancate), Add, Search, Profile, Trash;
   scorciatoie da tastiera; backup JSON v8 e note `.pallino`/`.md`/`.zip` con `fflate`; `navigator.storage.persist()`;
   promemoria con l'app aperta (API Notification, solo dalla scheda leader); formule con KaTeX (`ui/notes/math.ts`,
-  stessi limiti di `NoteMath.kt`); Low colour (`data-colour="low"` sulla radice, chiave `lowColour` come su Android).
+  stessi limiti di `NoteMath.kt`), tollerante come la libreria del telefono: una formula che KaTeX rifiuterebbe si
+  corregge come la legge il telefono (`mend`: si chiude ciò che è aperto, un comando sconosciuto si scrive col suo
+  nome), i comandi che conosce solo il telefono sono in `mathMacros.ts` (112 dei 120 che KaTeX non ha), la chimica
+  viene da mhchem; Low colour (`data-colour="low"` sulla radice, chiave `lowColour` come su Android).
 - **Fase 5** in parte: manifest con icone e scorciatoie, aggiornamento con "New version" (il nuovo service worker
   aspetta), CSP stretta, font serviti dall'app.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
@@ -36,7 +39,7 @@ Playwright, Chromium headless con CPU rallentata 4× (CDP), dataset di 10.000 ta
 | JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 117 KB ✓ |
 | Worker del database | da misurare | 67 KB compressi |
 | WebAssembly di SQLite | da misurare | 398 KB compressi (in cache dopo la prima visita) |
-| KaTeX (alla prima formula) | fuori dal JavaScript iniziale | 75 KB compressi + 3,5 KB di CSS; 20 font woff2, 254 KB, in cache |
+| KaTeX (alla prima formula) | fuori dal JavaScript iniziale | 85 KB compressi con mhchem + 3,5 KB di CSS; 20 font woff2, 254 KB, in cache |
 
 Prima delle ottimizzazioni la digitazione nella nota grande dava long task di 1,7 s e l'apertura della nota 1,2 s: il
 titolo automatico rileggeva tutto il testo a ogni tasto. Ora il titolo legge solo l'inizio del testo, fino al primo

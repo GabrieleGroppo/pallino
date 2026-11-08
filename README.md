@@ -19,7 +19,8 @@ Stato, misure e differenze dal piano: [docs/WEB.md](docs/WEB.md).
 - **Notes, Lists, Bookmarks**: schede come nel design (Pinned e Others), filtri Pinned, With unchecked items,
   Archived, tag e checklist; la **nota** centrata, espansa, a schermo intero o **due note affiancate** con la maniglia
   per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
-  disegnate con KaTeX come sul telefono (caricato alla prima formula; quelle che non legge restano scritte); to-do
+  disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
+  scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; to-do
   spuntabili; editor **CodeMirror 6** caricato a richiesta; archivio, cestino, esporta `.md` / `.pallino`.
 - **Spazi e progetti** nella barra laterale, con i conteggi; nuovo spazio; persone, progetti, luoghi noti nel Profilo.
 - **Add** (`N`): task, nota, lista o bookmark, nello spazio scelto. **Search** (`Ctrl K` o `/`): task e note, anche
