@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS, type AppSettings } from '$lib/data/settings/AppSettin
 import type { ImportSummary } from '$lib/data/transfer/TransferRepository';
 import type { Person, Space } from '$lib/data/spaces/Space';
 import { isoDate } from '$lib/logic/time';
+import type { NoteFormat } from '$lib/data/transfer/NoteFiles';
 
 export interface StorageInfo {
 	where: string;
@@ -100,8 +101,14 @@ export class ProfileViewModel {
 		return this.app.projects.delete(id);
 	}
 
-	addProject(space: SpaceId, name: string) {
-		return this.app.projects.ensure(space, name);
+	/** False when the space has its ten projects already. */
+	async addProject(space: SpaceId, name: string): Promise<boolean> {
+		return (await this.app.projects.ensure(space, name)) != null;
+	}
+
+	/** Puts back what went to the trash (a project, from its toast). */
+	putBack(entry: number) {
+		return this.app.trash.restore(entry);
 	}
 
 	addPlace(name: string) {
@@ -125,8 +132,8 @@ export class ProfileViewModel {
 		return this.app.transfer.restoreBackup(demo);
 	}
 
-	async exportNotes(): Promise<{ name: string; bytes: Uint8Array }> {
-		return { name: `pallino-notes-${isoDate(this.app.clock.today())}.zip`, bytes: await this.app.transfer.exportNotes() };
+	async exportNotes(format: NoteFormat): Promise<{ name: string; bytes: Uint8Array }> {
+		return { name: `pallino-notes-${format}-${isoDate(this.app.clock.today())}.zip`, bytes: await this.app.transfer.exportNotes(format) };
 	}
 
 	importNotes(files: { name: string; bytes: Uint8Array }[], space: SpaceId) {

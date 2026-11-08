@@ -1,9 +1,9 @@
 import type { Note, NoteType } from '$lib/data/notes/Note';
 import { noteTypeOf } from '$lib/data/notes/Note';
 import type { Task } from '$lib/data/tasks/Task';
-import { readBookmark } from '$lib/logic/notes/bookmarks';
-import { headingWords } from '$lib/logic/notes/markdownBlocks';
-import { autoTitle } from '$lib/logic/notes/NoteLanguage';
+import { bookmarkNotes, bookmarkNotesOffset, readBookmark } from '$lib/logic/notes/bookmarks';
+import { headingWords, parseBlocks, replaceInProse } from '$lib/logic/notes/markdownBlocks';
+import { autoTitle, hasAutoTitle } from '$lib/logic/notes/NoteLanguage';
 
 /*
  * A note as a file (logic/Export.kt): a .pallino file is a front matter block, then the text exactly as written; it
@@ -36,6 +36,44 @@ export function notePallino(note: Note, tasks: Task[], project: string | null): 
 	out += `Tasks: ${linked.map((t) => t.title).join(', ')}\n`;
 	out += '---\n\n';
 	return out + note.body.trim() + '\n';
+}
+
+/** The two ways a note leaves Pallino: plain Markdown for other apps, or .pallino to keep everything. */
+export type NoteFormat = 'md' | 'pallino';
+
+const HIGHLIGHT = /(?<![\p{L}\p{N}=])==(?![\s=])[^=\n]+(?<![\s=])==(?![\p{L}\p{N}=])/gu;
+const UNDERLINE_MARKS = /(?<![\p{L}\p{N}_])___(?![\s_])[^_\n]+(?<![\s_])___(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])_(?![\s_])[^_\n]+(?<![\s_])_(?![\p{L}\p{N}_])/gu;
+
+/**
+ * Markdown other apps read the same way (portableMarkdown in Export.kt): ==highlight== and _underline_ keep only
+ * their text (elsewhere there is no highlight, and _x_ would be italic), ___both___ stays bold. In code, formulas
+ * and web addresses nothing changes.
+ */
+export function portableMarkdown(body: string): string {
+	const highlit = replaceInProse(body, HIGHLIGHT, (m) => m.slice(2, -2));
+	return replaceInProse(highlit, UNDERLINE_MARKS, (m) => m.slice(1, -1));
+}
+
+/**
+ * A note as plain Markdown (noteMarkdown in Export.kt): its text without what only Pallino understands, under
+ * "# Title" only when the title is one written apart and the text has no "# heading" of its own.
+ */
+export function noteMarkdown(note: Note): string {
+	const text = note.body.trim();
+	const site = note.type === 'bookmark' && readBookmark(text) ? text.slice(0, bookmarkNotesOffset(text)).trimEnd() : null;
+	let body: string;
+	if (site != null) {
+		const notes = portableMarkdown(bookmarkNotes(text));
+		body = notes.trim() === '' ? site : `${site}\n\n${notes}`;
+	} else body = portableMarkdown(text);
+	const title = note.title.replace(/\n/g, ' ').trim();
+	const heading = title !== '' && !hasAutoTitle(note) && (note.type === 'bookmark' || !parseBlocks(body).some((b) => b.kind === 'H1'));
+	return (heading ? `# ${title}\n\n` : '') + body + '\n';
+}
+
+/** The note in the chosen format. */
+export function noteExport(note: Note, tasks: Task[], project: string | null, format: NoteFormat): string {
+	return format === 'pallino' ? notePallino(note, tasks, project) : noteMarkdown(note);
 }
 
 /** "Charity dinner – menu" → "charity-dinner-menu". */

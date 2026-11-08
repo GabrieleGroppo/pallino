@@ -2,12 +2,15 @@
 	import type { Trashed } from '$lib/data/trash/Trash';
 	import { TRASH_DAYS } from '$lib/data/trash/Trash';
 	import { dateLabel, dayOfMoment, clockLabel, timeOfMoment } from '$lib/logic/time';
+	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
 
 	const { app, toast } = shell();
 	let entries = $state.raw<Trashed[]>([]);
+	/** Emptying can't be undone: it asks first. */
+	let confirmEmpty = $state(false);
 	$effect(() => app.trash.observeTrash().subscribe((v) => (entries = v)));
 
 	function what(e: Trashed): string {
@@ -22,10 +25,20 @@
 <PageHeader title="Trash" subtitle={`What was deleted in the last ${TRASH_DAYS} days`}>
 	{#snippet actions()}
 		{#if entries.length > 0}
-			<button class="empty-btn" onclick={() => app.trash.empty().then(() => toast('Trash emptied'))}><Icon name="trash" size={18} />Empty the trash</button>
+			<button class="empty-btn" onclick={() => (confirmEmpty = true)}><Icon name="trash" size={18} />Empty the trash</button>
 		{/if}
 	{/snippet}
 </PageHeader>
+
+{#if confirmEmpty}
+	<ConfirmDialog
+		open
+		title="Empty the trash?"
+		message={`${entries.length} ${entries.length === 1 ? 'thing goes' : 'things go'} for good: they can't be put back.`}
+		choices={[{ label: 'Empty the trash', danger: true, action: () => void app.trash.empty().then(() => toast('Trash emptied')) }]}
+		onclose={() => (confirmEmpty = false)}
+	/>
+{/if}
 
 <div class="panel">
 	<ul>

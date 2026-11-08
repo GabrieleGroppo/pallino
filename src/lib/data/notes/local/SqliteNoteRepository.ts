@@ -32,6 +32,8 @@ export class SqliteNoteRepository implements NoteRepository {
 		const token = noteProjectToken(`${n.title}\n${n.body}`);
 		if (token) {
 			const project = await this.projects.ensure(n.space, projectNameFrom(token));
+			// a new project beyond the space's ten isn't made: "&name" stays in the text
+			if (!project) return n;
 			const auto = hasAutoTitle(n);
 			const body = stripProjects(n.body);
 			n = { ...n, projectId: project.id, body, title: auto ? autoTitle(n.type, body) : stripProjects(n.title) || n.title };

@@ -13,7 +13,8 @@
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 
 	type Mode = 'task' | 'note' | 'list' | 'bookmark';
-	let { open, mode, scope, onclose }: { open: boolean; mode: Mode; scope: Scope; onclose: () => void } = $props();
+	/** [mode] null: Add opens as it was left (N, the Add button); a mode: in that one ("Add one" in Lists). */
+	let { open, mode, scope, onclose }: { open: boolean; mode: Mode | null; scope: Scope; onclose: () => void } = $props();
 
 	const { app, vm, toast } = shell();
 	const MODES: { id: Mode; label: string; icon: string }[] = [
@@ -38,20 +39,87 @@
 	const spaces = $derived(vm.uiState.spaces.map((r) => r.space));
 	const space = $derived(spaces.find((s) => s.id === spaceId) ?? spaces[0] ?? null);
 
-	// each opening starts clean, in the space shown (or the one Add used last)
+	/*
+	 * What is written stays until it is saved, as on the phone: closing Add (Esc, a click outside) or reloading the
+	 * page keeps it, in its mode and space. Kept in this browser only (localStorage), a convenience: without it Add
+	 * starts empty.
+	 */
+	const DRAFT_KEY = 'pallino.addDraft';
+	interface Draft {
+		mode: Mode;
+		space: SpaceId | null;
+		text: string;
+		title: string;
+		body: string;
+		url: string;
+	}
+	const hasWords = (d: Pick<Draft, 'text' | 'title' | 'body' | 'url'>) => [d.text, d.title, d.body, d.url].some((x) => x.trim() !== '');
+	let restored = false;
+
+	function readDraft(): Draft | null {
+		try {
+			const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
+			return d && typeof d === 'object' && hasWords(d) ? d : null;
+		} catch {
+			return null;
+		}
+	}
+
+	// written as it changes; an empty form leaves nothing behind
+	$effect(() => {
+		const d: Draft = { mode: current, space: spaceId, text, title, body, url };
+		if (!restored) return;
+		try {
+			if (hasWords(d)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
+			else localStorage.removeItem(DRAFT_KEY);
+		} catch {
+			// private window, storage off: the draft lives as long as the page
+		}
+	});
+
+	// each opening finds what was left, or starts in the space shown (or the one Add used last)
 	$effect(() => {
 		if (!open) return;
 		const wanted = mode;
-		// only opening resets the form: what changes meanwhile (counts, another tab) doesn't
+		// only opening sets the form: what changes meanwhile (counts, another tab) doesn't
 		untrack(() => {
-			current = wanted;
-			text = '';
-			title = '';
-			body = '';
-			url = '';
-			const last = settingsFromRows(values).currentSpace;
-			spaceId = scope.space ?? (spaces.some((s) => s.id === last) ? last : (spaces[0]?.id ?? null));
+			if (!restored) {
+				restored = true;
+				const d = readDraft();
+				if (d) {
+					current = d.mode;
+					text = d.text;
+					title = d.title;
+					body = d.body;
+					url = d.url;
+					spaceId = d.space;
+				}
+			}
+			const draft = hasWords({ text, title, body, url });
+			if (wanted) current = wanted;
+			if (!draft || !spaces.some((s) => s.id === spaceId)) {
+				const last = settingsFromRows(values).currentSpace;
+				spaceId = scope.space ?? (spaces.some((s) => s.id === last) ? last : (spaces[0]?.id ?? null));
+			}
 		});
+	});
+
+	/**
+	 * Clear: everything written goes, mode and space stay. Its Undo is in Add itself (a toast would be under the
+	 * dialog): the button says "Undo clear" until something is written again.
+	 */
+	let cleared = $state.raw<{ text: string; title: string; body: string; url: string } | null>(null);
+	function clear() {
+		cleared = { text, title, body, url };
+		text = title = body = url = '';
+	}
+	function undoClear() {
+		if (cleared) ({ text, title, body, url } = cleared);
+		cleared = null;
+	}
+	$effect(() => {
+		// writing again, or closing Add, forgets what was cleared
+		if (hasWords({ text, title, body, url }) || !open) untrack(() => (cleared = null));
 	});
 
 	const parse = $derived(current === 'task' && text.trim() ? new TaskParse(text, places, app.clock.now(), settingsFromRows(values).dayParts) : null);
@@ -77,11 +145,15 @@
 		let noteBody = body;
 		const type: NoteType = current === 'bookmark' ? 'bookmark' : current === 'list' ? 'list' : 'note';
 		if (current === 'list') {
+			// one item a line; one written further in is under the one above, as in the list's editor
 			noteBody = body
 				.split('\n')
-				.map((l) => l.trim())
-				.filter(Boolean)
-				.map((l) => (/^[-*+] /.test(l) ? l : `- [ ] ${l}`))
+				.filter((l) => l.trim() !== '')
+				.map((l) => {
+					const indent = /^[ \t]*/.exec(l)![0];
+					const item = l.trim();
+					return (indent === '' ? '' : '  ') + (/^[-*+] /.test(item) ? item : `- [ ] ${item}`);
+				})
 				.join('\n');
 		}
 		if (current === 'bookmark') {
@@ -90,14 +162,21 @@
 			noteBody = writeBookmark({ url: link, title: title.trim() || link, description: '', imageUrl: null }, body);
 		}
 		if (!noteBody.trim() && !title.trim()) return;
+		// the form empties as the note is saved (a second Ctrl Enter makes nothing), and comes back if it isn't
+		const kept = { title, body, url };
+		title = body = url = '';
 		const n = await app.notes.add({
 			space: space.id,
-			title: current === 'bookmark' ? '' : title,
+			title: current === 'bookmark' ? '' : kept.title,
 			body: noteBody,
 			pinned: false,
 			projectId: scope.project && scope.space === space.id ? scope.project : null,
 			type,
 			archived: false
+		}).catch((e) => {
+			// not saved: what was written comes back
+			({ title, body, url } = kept);
+			throw e;
 		});
 		onclose();
 		void goto(noteHref(n.id));
@@ -172,6 +251,8 @@
 
 		<footer>
 			<span class="hint">{current === 'task' ? 'Enter adds it' : 'Ctrl Enter saves'}</span>
+			{#if hasWords({ text, title, body, url })}<button type="button" class="ghost" onclick={clear}>Clear</button>
+			{:else if cleared}<button type="button" class="ghost" onclick={undoClear}><Icon name="undo" size={16} />Undo clear</button>{/if}
 			<button type="button" class="ghost" onclick={onclose}>Close</button>
 			<button type="submit" class="primary" disabled={!canSave}>{current === 'task' ? 'Add task' : 'Save'}</button>
 		</footer>
@@ -297,6 +378,9 @@
 		font-size: 13px;
 	}
 	footer button {
+		display: flex;
+		align-items: center;
+		gap: 6px;
 		height: 44px;
 		padding: 0 22px;
 		border-radius: 999px;

@@ -27,6 +27,11 @@ export default defineConfig({
 			filename: 'service-worker.ts',
 			registerType: 'prompt',
 			injectRegister: false,
+			// from the root, whatever page registers it: SvelteKit's relative paths would make it
+			// "./service-worker.js", which on /note/<id> is /note/service-worker.js (the app's HTML)
+			base: '/',
+			buildBase: '/',
+			scope: '/',
 			manifest: {
 				name: 'Pallino',
 				short_name: 'Pallino',

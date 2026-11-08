@@ -30,7 +30,7 @@
 	let toasts = $state.raw<Toast[]>([]);
 	let nextToast = 1;
 	let addOpen = $state(false);
-	let addMode = $state<'task' | 'note' | 'list' | 'bookmark'>('task');
+	let addMode = $state<'task' | 'note' | 'list' | 'bookmark' | null>(null);
 	let searchOpen = $state(false);
 	let searchText = $state('');
 	let newSpaceOpen = $state(false);
@@ -46,8 +46,8 @@
 	provideShell({
 		app: container,
 		vm,
-		openAdd(mode = 'task') {
-			addMode = mode;
+		openAdd(mode) {
+			addMode = mode ?? null;
 			addOpen = true;
 		},
 		openSearch(text = '') {
@@ -118,7 +118,7 @@
 			case 'n':
 			case 'N':
 				e.preventDefault();
-				addMode = 'task';
+				addMode = null;
 				addOpen = true;
 				break;
 			case '/':
@@ -147,7 +147,7 @@
 			{section}
 			{scope}
 			onAdd={() => {
-				addMode = 'task';
+				addMode = null;
 				addOpen = true;
 			}}
 			onSearch={(t) => {

@@ -19,6 +19,16 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   corregge come la legge il telefono (`mend`: si chiude ciò che è aperto, un comando sconosciuto si scrive col suo
   nome), i comandi che conosce solo il telefono sono in `mathMacros.ts` (112 dei 120 che KaTeX non ha), la chimica
   viene da mhchem; Low colour (`data-colour="low"` sulla radice, chiave `lowColour` come su Android).
+- **Note come sul telefono** (8 novembre): i **callout** (`> [!TIP]`) con il colore e l'icona del loro tipo e il bordo a
+  sinistra, chiari col testo scuro o scuri nel tema scuro (`logic/notes/callouts.ts`, toni in `app.css`), il titolo con
+  gli stili, `[!TIP]-` chiuso e `[!TIP]+` aperto; gli elementi di una citazione col loro puntino; le note a piè di
+  pagina in fondo, sotto una linea breve; nella scheda la barra del callout nel suo colore e "Titolo:" davanti, la
+  tabella con le prime righe, "2/5" per una lista a caselle. Nell'editor niente titoli **Setext** (`Parole` e `-` o
+  `---` sotto restano parole e linea, come nell'app).
+- **Esporta in PDF** (menu ⋯ della nota, o `Ctrl P` con la nota aperta): la nota diventa una pagina HTML bianca a sé,
+  costruita come l'anteprima con chiamate DOM (mai HTML dal testo), tutta disegnata (formule comprese, callout chiusi
+  aperti), in un iframe nascosto con i fogli di stile dell'app (Roboto e KaTeX); poi la stampa del browser, dove
+  Chrome ha "Salva come PDF". Il nome del file è il titolo della nota (`ui/notes/printNote.ts`).
 - **Fase 5** in parte: manifest con icone e scorciatoie, aggiornamento con "New version" (il nuovo service worker
   aspetta), CSP stretta, font serviti dall'app.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
@@ -109,6 +119,86 @@ quello dei 48 KB di grassetto per 0,7 s.
 - **Anteprime dei bookmark**: servono l'endpoint del server (fase 3); per ora il titolo si scrive a mano.
 - **Firefox**: la configurazione di Playwright lo prova in CI; in questo contenitore c'è solo Chromium, quindi le
   misure sopra sono di Chromium.
+
+## Sessione di test (8 novembre 2026)
+
+Prova a mano e con script Playwright (Chromium, build di produzione servita come da pallino-cloud) di tutte le
+schermate, confrontate con il README e il codice dell'app Android: Add (task, nota, lista, bookmark), linguaggio delle
+task in inglese e italiano, dettaglio ed editor della task, abitudini con Undo, sottotask, eliminazione e cestino,
+scorciatoie da tastiera, ricerca, note (editor, anteprima, titolo automatico, la stessa nota in due schede), liste,
+filtri, archivio, Profilo (spazi, progetti, persone, luoghi), backup e ripristino, export e import delle note, tema
+scuro, Low colour, finestra larga 390 px. I test nuovi sono in `tests/app.spec.ts` (24 in tutto) e in
+`src/**/*.test.ts` (60).
+
+### Bug trovati e corretti
+
+- **Titoli Setext nell'editor**: una riga con `-` o `---` sotto diventava un titolo (CodeMirror legge il CommonMark);
+  l'app li esclude apposta. Tolti dal parser dell'editor.
+- **Service worker sulle pagine delle note**: registrato come `./service-worker.js`, da `/note/<id>` diventava
+  `/note/service-worker.js`, cioè l'HTML dell'app (errore "unsupported MIME type" in console, e niente app offline
+  per chi entrava da una nota). Ora `/service-worker.js` con scope `/`.
+- **Export `.md`**: teneva `==evidenziato==` e `_sottolineato_` e metteva `# Titolo` anche sopra un testo con un suo
+  `# titolo`. Ora è `noteMarkdown` dell'app (`portableMarkdown`, mai due titoli; per un bookmark solo le annotazioni),
+  con i casi dei test Kotlin. Lo zip di tutte le note si sceglie in Markdown o in `.pallino`, come sul telefono (prima
+  solo `.pallino`). Un export fatto mentre si scrive prende anche l'ultimo tasto.
+- **Add perdeva quello che si scriveva**: chiuso con Esc o un clic fuori, si ripartiva da capo. Ora la bozza resta,
+  con modalità e spazio, anche ricaricando la pagina (in `localStorage`, solo in questo browser), finché non si salva;
+  **Clear** la svuota, e *Undo clear* (dentro Add: un toast starebbe sotto il dialogo) la rimette.
+- **Lista da Add**: i sotto-elementi rientrati perdevano il rientro. Ora restano sotto quello sopra.
+- **Progetti**: eliminarne uno dal Profilo lo cancellava subito, senza cestino né Undo. Ora va nel cestino con i suoi
+  legami (le task e le note lo ritrovano tornando) e il toast ha Undo. Al massimo **10** per spazio, come sull'app
+  (un `&nuovo` oltre il limite: la task si salva senza progetto, la nota tiene `&nuovo` nel testo; import e cestino
+  non perdono nulla). Rinominarne uno con un nome già usato o vuoto ora lo dice e rimette il nome.
+- **Tastiera nella lista Tasks**: dopo `X` o `Canc` la selezione restava sulla task sparita, e i tasti seguenti non
+  facevano niente. Ora passa alla task seguente.
+- **Cestino**: *Empty the trash* svuotava senza chiedere. Ora chiede conferma.
+- Piccoli: "Nothing to preview yet." in una nota vuota; con il solo filtro *Checklist* Notes diceva "No notes here
+  yet" invece di "Nothing matches these filters"; nelle schede le note a piè di pagina non compaiono più, come sul
+  telefono.
+
+Nessun errore in console nei giri provati, a parte quello del service worker (corretto).
+
+### Cosa c'è sul telefono e non qui
+
+Esclusi su richiesta: **Focus** e **Review**, le funzioni **AI**. Per pallino-cloud (fasi 3–4): account, sync, Web
+Push. Il resto, dal più utile:
+
+- **Template**: raccolta, *Use template*, *Save as template*, `@date`, `@datetime` e `@nome` nel testo. I template di
+  un backup del telefono si ripristinano ma qui **non si vedono** da nessuna parte (né in Notes né nella ricerca).
+- **Ripristino di un backup**: qui **sostituisce** tutto (con conferma), sul telefono *Import* lo **aggiunge** a quello
+  che c'è (spazi e progetti uniti per nome, niente doppioni). Anche la demo qui sostituisce. Mancano i **backup
+  automatici** (uno al giorno, gli ultimi 7).
+- **Extract tasks** con le regole (to-do aperte, righe con data o priorità): sul telefono sta nel menu AI ma non usa
+  l'AI. Manca anche *Merge* delle note simili.
+- **Editor delle liste**: qui una lista si modifica come testo in CodeMirror; sul telefono ha l'editor a elementi
+  (stile caselle/puntini, *Indent*/*Outdent*, riordino trascinando, *Clear done*).
+- **Add**: niente tile e fogli delle scorciatoie (data, priorità, promemoria, scadenza, durata, tag, persona, luogo,
+  ripetizione), niente *Preview* della task, niente scelta del progetto (solo `&progetto` o lo spazio/progetto
+  aperto). I suggerimenti dopo `&` e `@` ci sono nel campo in cima a Tasks, non nel dialogo Add; mancano quelli dopo
+  `at ` (luoghi noti), `;` (promemoria) e `~` (durata).
+- **Pagina della nota**: niente scelta del progetto (si cambia solo scrivendo `&progetto`); niente selezione multipla
+  in Notes e nell'archivio (archivia ed elimina più note).
+- **Filtri**: in Tasks manca *Project* (anche *No project*); in Notes mancano *Not pinned* e *Type* (qui sono le
+  sezioni Notes, Lists, Bookmarks). La ricerca non ha il filtro per spazio né le ultime tre ricerche.
+- **Spazi**: eliminandone uno il telefono chiede se spostarne task, note e progetti in un altro; qui vanno nel cestino
+  con lui. Il **ruolo** delle persone si vede ma non si scrive. Niente foto profilo.
+- **Azioni rapide sulle task**: su un computer niente swipe; ci sono `X`, `T` (domani) e `Canc`, e *In progress* e
+  *Tomorrow* nel dettaglio. Mancano *Snooze*, *Remind in 1 h*, *Pick a day*, *Deadline* come azioni rapide.
+- **Notifiche**: solo i promemoria, con l'app aperta (fase 4 per il resto); niente riepilogo del mattino e della sera,
+  niente *Done*, *In 1 h*, *Tomorrow* sulla notifica.
+- **Aspetto**: niente scelta del font delle note (Inter, Atkinson Hyperlegible, Literata, iA Writer Quattro); il
+  codice non ha JetBrains Mono (usa il monospazio del sistema); `####`–`######` hanno la misura di `###` invece di
+  quella del testo, più chiari. Tra un blocco e l'altro dell'anteprima c'è più spazio che sul telefono (18 px contro 6).
+- **Bookmark**: titolo, descrizione e immagine del sito servono l'endpoint di pallino-cloud (fase 3).
+- Diverso ma voluto: eliminare una nota non chiede conferma (c'è Undo); `Ctrl P` stampa la nota aperta invece della
+  pagina dell'app.
+
+### Limiti noti, non corretti
+
+- Su una finestra stretta (telefono) la barra della nota va su tre righe: *Side by side* ed *Expand* lì non servono.
+- Un progetto rimesso dal cestino torna in fondo alla lista dei progetti, non al suo posto.
+- Completando con `X` una task che ha sottotask aperte, dopo la domanda la selezione resta su di lei.
+- Firefox non c'è in questo contenitore: le prove sono solo su Chromium (la CI prova anche Firefox).
 
 ## Prossimi passi
 

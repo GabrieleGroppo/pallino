@@ -7,7 +7,7 @@ import type { NoteRepository } from '$lib/data/notes/NoteRepository';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
 import { spaceStatements } from '$lib/data/spaces/local/SqliteSpaceRepository';
 import { readBackup, writeBackup } from '../Backup';
-import { isNoteFile, notePallino, noteFileName, parseNoteMarkdown, titleFromFileName } from '../NoteFiles';
+import { isNoteFile, noteExport, noteFileName, parseNoteMarkdown, titleFromFileName, type NoteFormat } from '../NoteFiles';
 import type { ImportSummary, TransferRepository } from '../TransferRepository';
 import { trashedJson } from '$lib/data/trash/Trash';
 import { isoDateTime } from '$lib/logic/time';
@@ -57,14 +57,14 @@ export class SqliteTransferRepository implements TransferRepository {
 		return { tasks: c.tasks.length, notes: c.notes.length, spaces: spaces.length };
 	}
 
-	async exportNotes(): Promise<Uint8Array> {
+	async exportNotes(format: NoteFormat): Promise<Uint8Array> {
 		const [notes, tasks, projects] = await Promise.all([this.store.notes.current(), this.store.tasks.current(), this.store.projects.current()]);
 		const files: Record<string, Uint8Array> = {};
 		for (const n of notes) {
-			let name = noteFileName(n);
-			if (files[name]) name = name.replace(/\.pallino$/, `-${n.id.slice(0, 8)}.pallino`);
+			let name = noteFileName(n, format);
+			if (files[name]) name = name.slice(0, -(format.length + 1)) + `-${n.id.slice(0, 8)}.${format}`;
 			const project = projects.find((p) => p.id === n.projectId)?.name ?? null;
-			files[name] = strToU8(notePallino(n, tasks, project));
+			files[name] = strToU8(noteExport(n, tasks, project, format));
 		}
 		return zipSync(files, { level: 6 });
 	}
@@ -80,7 +80,7 @@ export class SqliteTransferRepository implements TransferRepository {
 		let count = 0;
 		for (const { name, text } of texts) {
 			const imported = parseNoteMarkdown(text, titleFromFileName(name));
-			const project = imported.project ? await this.projects.ensure(space, imported.project) : null;
+			const project = imported.project ? await this.projects.ensure(space, imported.project, true) : null;
 			await this.notes.add({
 				space,
 				title: imported.title,

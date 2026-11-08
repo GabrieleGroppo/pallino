@@ -5,7 +5,7 @@ modalità SPA e SQLite in un Web Worker. Il telefono resta l'app Android
 ([GabrieleGroppo/pallino](https://github.com/GabrieleGroppo/pallino)); questo repository è la cartella `web/` del piano
 della versione web (`docs/WEB.md`), in un repository suo.
 
-Stato, misure e differenze dal piano: [docs/WEB.md](docs/WEB.md).
+Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 novembre): [docs/WEB.md](docs/WEB.md).
 
 ## Cosa c'è
 
@@ -21,13 +21,18 @@ Stato, misure e differenze dal piano: [docs/WEB.md](docs/WEB.md).
   per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
   scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; to-do
-  spuntabili; editor **CodeMirror 6** caricato a richiesta; archivio, cestino, esporta `.md` / `.pallino`.
+  spuntabili; **callout** (`> [!TIP] Titolo`, `[!WARNING]-` chiuso) col colore e l'icona del loro tipo, come sul
+  telefono; editor **CodeMirror 6** caricato a richiesta (senza titoli Setext, come l'app); archivio, cestino, esporta
+  `.md` / `.pallino` e **PDF** (menu ⋯ o `Ctrl P`: la nota come pagina HTML a sé, poi la stampa del browser, "Salva
+  come PDF" in Chrome).
 - **Spazi e progetti** nella barra laterale, con i conteggi; nuovo spazio; persone, progetti, luoghi noti nel Profilo.
-- **Add** (`N`): task, nota, lista o bookmark, nello spazio scelto. **Search** (`Ctrl K` o `/`): task e note, anche
+- **Add** (`N`): task, nota, lista o bookmark, nello spazio scelto; quello che è scritto resta finché non lo salvi
+  (anche chiudendo Add o ricaricando), **Clear** lo svuota. **Search** (`Ctrl K` o `/`): task e note, anche
   "due this week", "assigned to me", il nome di uno spazio.
 - **Profile**: nome, tema chiaro/scuro, **Low colour** (cornice e intestazioni grigie, il colore dello spazio resta
   su nome, pallini e pulsanti principali, come sul telefono), mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
-  con l'app aperta), spazi, backup e ripristino nel formato del telefono, note in `.zip`, demo, cancella tutto,
+  con l'app aperta), spazi (al massimo 5, 10 progetti ciascuno; un progetto eliminato va nel cestino), backup e
+  ripristino nel formato del telefono, note in `.zip` (Markdown o `.pallino`), demo, cancella tutto,
   stato dello storage. **Trash** per 30 giorni.
 - **Offline**: l'app si apre dalla cache del service worker; i dati restano nel browser (OPFS), anche con più schede
   aperte: una tiene il database, le altre le parlano.

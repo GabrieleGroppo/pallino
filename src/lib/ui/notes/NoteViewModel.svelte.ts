@@ -4,7 +4,7 @@ import type { Note } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
 import type { Space } from '$lib/data/spaces/Space';
 import type { Task } from '$lib/data/tasks/Task';
-import { notePallino, noteFileName } from '$lib/data/transfer/NoteFiles';
+import { noteExport, noteFileName } from '$lib/data/transfer/NoteFiles';
 import { createdLabel, editedLabel } from '$lib/logic/dates';
 import { hasAutoTitle, titleHeadingLine, autoTitle } from '$lib/logic/notes/NoteLanguage';
 
@@ -152,9 +152,7 @@ export class NoteViewModel {
 		const n = this.note;
 		if (!n) return null;
 		const project = this.projects.find((p) => p.id === n.projectId)?.name ?? null;
-		if (format === 'pallino') return { name: noteFileName(n, 'pallino'), text: notePallino(n, this.tasks, project) };
-		const heading = !hasAutoTitle(n) ? `# ${n.title}\n\n` : '';
-		return { name: noteFileName(n, 'md'), text: heading + n.body.trim() + '\n' };
+		return { name: noteFileName(n, format), text: noteExport(n, this.tasks, project, format) };
 	}
 
 	private scheduled = false;

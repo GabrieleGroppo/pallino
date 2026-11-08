@@ -95,7 +95,7 @@
 		{#if s.loaded && rows.length === 0}
 			<div class="empty">
 				<p>
-					{quick.pinned || quick.open || quick.archived || quick.tag
+					{quick.pinned || quick.open || quick.archived || quick.tag || quick.content !== 'Any'
 						? 'Nothing matches these filters.'
 						: `No ${section} here yet.`}
 				</p>

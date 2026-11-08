@@ -155,6 +155,151 @@ test.describe('Notes', () => {
 	});
 });
 
+test.describe('Notes, as on the phone', () => {
+	test('"-" or "---" under a line leaves it a line, not a heading (no Setext)', async ({ page }) => {
+		await start(page);
+		await page.goto('/notes');
+		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.locator('.cm-content').click();
+		await page.keyboard.press('Control+End');
+		await page.keyboard.type('\nWords\n-');
+		const words = page.locator('.cm-line').filter({ hasText: /^Words$/ });
+		// a heading would be drawn in a span of its own, larger
+		await expect(words.locator('span')).toHaveCount(0);
+		await page.keyboard.type('--');
+		await expect(words.locator('span')).toHaveCount(0);
+	});
+
+	test('draws callouts in their kind\'s colour, with an icon; a folded one opens', async ({ page }) => {
+		await start(page);
+		await page.keyboard.press('n');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('radio', { name: 'Note' }).click();
+		await add.getByLabel('Title').fill('Callouts');
+		await add.getByLabel('Text').fill('> [!TIP] Bring water\n> - a bottle\n\n> [!WARNING]- Careful\n> hidden at first\n\n> [!whatever]');
+		await add.getByRole('button', { name: 'Save' }).click();
+		const note = page.getByRole('article', { name: 'Callouts' });
+		await expect(note.locator('[data-callout="tip"]')).toHaveClass(/tone-green/);
+		await expect(note.locator('[data-callout="tip"]')).toContainText('Bring water');
+		await expect(note.locator('[data-callout="tip"]')).toContainText('• a bottle');
+		await expect(note.locator('[data-callout="tip"] svg')).toHaveCount(1);
+		await expect(note.locator('[data-callout="whatever"]')).toHaveClass(/tone-blue/);
+		await expect(note.locator('[data-callout="whatever"]')).toContainText('Whatever');
+		const warning = note.locator('[data-callout="warning"]');
+		await expect(warning).not.toContainText('hidden at first');
+		await warning.getByRole('button', { name: /Careful/ }).click();
+		await expect(warning).toContainText('hidden at first');
+	});
+
+	test('exports a note as PDF: a page of its own, whole, to the browser\'s print', async ({ page, context }) => {
+		// the print dialog can't be driven: the page given to it is kept instead
+		await context.addInitScript(() => {
+			if (window.parent === window) return;
+			window.print = () => {
+				const top = window.parent as Window & { printed?: { title: string; text: string; formulas: number; callouts: number } };
+				top.printed = {
+					title: document.title,
+					text: (document.body.textContent ?? '').replace(/\s+/g, ' '),
+					formulas: document.querySelectorAll('.katex').length,
+					callouts: document.querySelectorAll('.callout').length
+				};
+				setTimeout(() => window.dispatchEvent(new Event('afterprint')), 0);
+			};
+		});
+		await start(page);
+		await page.keyboard.press('n');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('radio', { name: 'Note' }).click();
+		await add.getByLabel('Title').fill('Printable');
+		await add.getByLabel('Text').fill('Text with $x^2$ and **bold**[^1]\n\n> [!TIP]- Folded\n> shown on paper\n\n[^1]: The note.');
+		await add.getByRole('button', { name: 'Save' }).click();
+		await page.getByRole('article', { name: 'Printable' }).getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: /Export as PDF/ }).click();
+		await expect.poll(() => page.evaluate(() => (window as Window & { printed?: unknown }).printed)).toBeTruthy();
+		const printed = await page.evaluate(() => (window as Window & { printed?: { title: string; text: string; formulas: number; callouts: number } }).printed!);
+		expect(printed.title).toBe('Printable');
+		expect(printed.text).toContain('shown on paper');
+		expect(printed.text).toContain('1.The note.');
+		expect(printed.formulas).toBe(1);
+		expect(printed.callouts).toBe(1);
+		// the frame goes, and the tab has its title back
+		await expect(page.locator('iframe')).toHaveCount(0);
+		await expect(page).toHaveTitle(/Printable · Pallino/);
+		// Ctrl P prints the note too, not the app around it
+		await page.evaluate(() => delete (window as Window & { printed?: unknown }).printed);
+		await page.keyboard.press('Control+p');
+		await expect.poll(() => page.evaluate(() => (window as Window & { printed?: { title: string } }).printed?.title)).toBe('Printable');
+	});
+
+	test('Add keeps what was written until it is saved, even after a reload', async ({ page }) => {
+		await start(page);
+		await page.keyboard.press('n');
+		let add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('radio', { name: 'Note' }).click();
+		await add.getByLabel('Title').fill('Half a thought');
+		await add.getByLabel('Text').fill('Not finished');
+		await page.keyboard.press('Escape');
+		await expect(add).toBeHidden();
+		await page.reload();
+		await expect(page.locator('.scroller[data-ready="true"]')).toBeVisible();
+		await page.keyboard.press('n');
+		add = page.getByRole('dialog', { name: 'Add' });
+		await expect(add.getByLabel('Text')).toHaveValue('Not finished');
+		await add.getByRole('button', { name: 'Clear' }).click();
+		await expect(add.getByLabel('Title')).toHaveValue('');
+		await add.getByRole('button', { name: 'Undo clear' }).click();
+		await expect(add.getByLabel('Title')).toHaveValue('Half a thought');
+		await add.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByRole('article', { name: 'Half a thought' })).toBeVisible();
+		await page.keyboard.press('n');
+		await expect(page.getByRole('dialog', { name: 'Add' }).getByLabel('Text')).toHaveValue('');
+	});
+
+	test('a list from Add keeps its sub-items, and its card says how many are ticked', async ({ page }) => {
+		await start(page);
+		await page.keyboard.press('n');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('radio', { name: 'List' }).click();
+		await add.getByLabel('Title').fill('Groceries');
+		await add.getByLabel('Items').fill('milk\n  oat milk\neggs');
+		await add.getByRole('button', { name: 'Save' }).click();
+		const list = page.getByRole('article', { name: 'Groceries' });
+		await list.getByRole('checkbox', { name: 'eggs' }).check();
+		await expect(list.locator('.item').filter({ hasText: 'oat milk' })).toHaveCSS('margin-left', '28px');
+		await page.goto('/lists');
+		await expect(page.locator('[data-note]').filter({ hasText: 'Groceries' })).toContainText('1/3');
+	});
+});
+
+test.describe('Projects and the keyboard', () => {
+	test('a deleted project goes to the trash, and Undo gives it back to its tasks', async ({ page }) => {
+		await start(page);
+		await page.goto('/profile');
+		const uni = page.locator('.space-card').first();
+		await uni.getByRole('button', { name: 'Delete Thesis' }).click();
+		await expect(uni.getByLabel('Project name')).toHaveCount(1);
+		await page.getByRole('button', { name: 'Undo' }).click();
+		await expect(uni.getByLabel('Project name')).toHaveCount(2);
+		await page.goto(`/tasks?today=${TODAY}`);
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Thesis/ }).click();
+		await expect(page.getByRole('heading', { name: 'Thesis', level: 1 })).toBeVisible();
+		await expect(page.locator('[data-task]').first()).toBeVisible();
+	});
+
+	test('X completes the selected task and the next one is selected', async ({ page }) => {
+		await start(page);
+		await page.keyboard.press('j');
+		const selected = page.locator('[data-task][aria-selected="true"]');
+		await expect(selected).toContainText('Buy a birthday gift for Marta');
+		await page.keyboard.press('x');
+		await expect(selected).toContainText('Book venue for club meeting');
+		await page.keyboard.press('Delete');
+		await expect(page.locator('[data-task]').filter({ hasText: 'Book venue for club meeting' })).toHaveCount(0);
+		await expect(selected).toHaveCount(1);
+	});
+});
+
 test.describe('Low colour', () => {
 	test('grey frame and headers, the space’s colour on its marks; kept after a reload', async ({ page }) => {
 		await start(page);

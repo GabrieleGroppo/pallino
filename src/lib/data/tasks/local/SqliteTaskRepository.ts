@@ -52,7 +52,8 @@ export class SqliteTaskRepository implements TaskRepository {
 
 	async add(task: NewTask, projectToken?: string | null): Promise<Task> {
 		const t: Task = { ...task, id: newTaskId(), tags: capTags(task.tags) };
-		if (projectToken) t.projectId = (await this.projects.ensure(t.space, projectNameFrom(projectToken))).id;
+		// a new project beyond the space's ten: the task is saved without it
+		if (projectToken) t.projectId = (await this.projects.ensure(t.space, projectNameFrom(projectToken)))?.id ?? t.projectId;
 		t.who = await this.resolvePerson(t.space, t.who);
 		if (t.parentId) {
 			// a subtask takes its parent's tags first and its project, if it has one

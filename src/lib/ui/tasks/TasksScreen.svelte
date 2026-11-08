@@ -178,9 +178,10 @@
 		if (undo) toast(t.recurrence ? `“${t.title}” moved to its next date` : `Completed “${t.title}”`, undo);
 	}
 
-	function remove(t: Task) {
+	/** Deletes [t] (asking about its subtasks); a selected one leaves the selection to [next]. */
+	function remove(t: Task, next: TaskId | null = null) {
 		const run = async (tree: boolean) => {
-			if (selectedId === t.id) open(null);
+			if (selectedId === t.id) open(next);
 			const undo = await vm.delete(t.id, tree);
 			if (undo) toast(`Deleted “${t.title}”`, undo);
 		};
@@ -200,6 +201,23 @@
 	function typing(target: EventTarget | null) {
 		const el = target as HTMLElement | null;
 		return !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
+	}
+
+	/** The task after [id] in the list (or before it, for the last): where the keyboard goes when [id] leaves it. */
+	function neighbourOf(id: TaskId): TaskId | null {
+		const keys = s.rows.filter((r) => r.kind === 'task').map((r) => r.key as TaskId);
+		const at = keys.indexOf(id);
+		if (at < 0) return null;
+		return keys[at + 1] ?? keys[at - 1] ?? null;
+	}
+
+	/** After [action] on the selected task: if it has left the list (completed, deleted), the next one is selected. */
+	async function thenNext(id: TaskId, action: () => Promise<unknown> | void) {
+		const next = neighbourOf(id);
+		await action();
+		// the list follows the database a moment later; a task that stays (a habit's next date) keeps the selection
+		for (let i = 0; i < 20 && s.rows.some((r) => r.key === id); i++) await new Promise((r) => setTimeout(r, 25));
+		if (selectedId === id && !s.rows.some((r) => r.key === id)) open(next);
 	}
 
 	function move(step: number) {
@@ -233,7 +251,7 @@
 			case ' ':
 				if (t) {
 					e.preventDefault();
-					void toggle(t);
+					void thenNext(t.id, () => toggle(t));
 				}
 				break;
 			case 'e':
@@ -247,7 +265,8 @@
 			case 'Backspace':
 				if (t) {
 					e.preventDefault();
-					remove(t);
+					const next = neighbourOf(t.id);
+					remove(t, next);
 				}
 				break;
 			case 't':

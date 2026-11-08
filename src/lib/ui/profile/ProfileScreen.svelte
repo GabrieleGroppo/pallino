@@ -2,6 +2,7 @@
 	import { onDestroy } from 'svelte';
 	import type { SpaceId } from '$lib/data/ids';
 	import { DAY_PART_ORDER, type DayPart, type ThemeMode } from '$lib/data/settings/AppSettings';
+	import { MAX_PROJECTS } from '$lib/data/projects/Project';
 	import { MAX_SPACES, type Space } from '$lib/data/spaces/Space';
 	import { isoTime, parseIsoTime } from '$lib/logic/time';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
@@ -207,9 +208,26 @@
 						<span class="label">Projects</span>
 						{#each s.projects.filter((p) => p.space === space.id) as p (p.id)}
 							<span class="chip"
-								><input class="inline" value={p.name} aria-label="Project name" onchange={(e) => vm.renameProject(p.id, e.currentTarget.value)} /><button
+								><input
+									class="inline"
+									value={p.name}
+									aria-label="Project name"
+									onchange={(e) => {
+										const field = e.currentTarget;
+										const typed = field.value;
+										void vm.renameProject(p.id, typed).then((ok) => {
+											if (ok) return;
+											// an empty name, or one the space has: the project keeps its own
+											field.value = p.name;
+											toast(typed.trim() === '' ? 'A project needs a name' : 'This space has a project with that name');
+										});
+									}}
+								/><button
 									aria-label={`Delete ${p.name}`}
-									onclick={() => vm.deleteProject(p.id)}>×</button
+									onclick={() =>
+										void vm.deleteProject(p.id).then((entry) => {
+											if (entry != null) toast(`Deleted “${p.name}”`, () => void vm.putBack(entry));
+										})}>×</button
 								></span
 							>
 						{/each}
@@ -217,7 +235,7 @@
 							onsubmit={(e) => {
 								e.preventDefault();
 								const name = (newProject[space.id] ?? '').trim();
-								if (name) void vm.addProject(space.id, name);
+								if (name) void vm.addProject(space.id, name).then((ok) => !ok && toast(`Up to ${MAX_PROJECTS} projects in a space: delete one to make a new one`));
 								newProject = { ...newProject, [space.id]: '' };
 							}}
 						>
@@ -276,16 +294,19 @@
 						})}><Icon name="download" size={18} />Save a backup</button
 				>
 				<button class="secondary" disabled={busy} onclick={() => backupInput?.click()}><Icon name="upload" size={18} />Restore a backup…</button>
-				<button
-					class="secondary"
-					disabled={busy}
-					onclick={() =>
-						run('Export', async () => {
-							const z = await vm.exportNotes();
-							download(z.name, z.bytes, 'application/zip');
-							return 'Notes saved';
-						})}><Icon name="download" size={18} />Save all notes (.zip)</button
-				>
+				{#each [['md', 'All notes as Markdown (.zip)'], ['pallino', 'All notes as .pallino (.zip)']] as const as [format, label] (format)}
+					<button
+						class="secondary"
+						disabled={busy}
+						title={format === 'md' ? 'For other apps: the title and the text, without highlight and underline' : 'To keep everything: project, tags and linked tasks too'}
+						onclick={() =>
+							run('Export', async () => {
+								const z = await vm.exportNotes(format);
+								download(z.name, z.bytes, 'application/zip');
+								return 'Notes saved';
+							})}><Icon name="download" size={18} />{label}</button
+					>
+				{/each}
 				<span class="import">
 					<select bind:value={notesSpace} aria-label="Space for imported notes">
 						{#each s.spaces as sp (sp.id)}<option value={sp.id}>{sp.name}</option>{/each}

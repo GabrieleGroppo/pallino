@@ -1,6 +1,9 @@
 import type { ProjectId, SpaceId } from '$lib/data/ids';
 import { projectKey } from '$lib/logic/tasks/TaskLanguage';
 
+/** How many projects a space has at most (data/projects, MAX_PROJECTS): import, restore and the trash can go beyond. */
+export const MAX_PROJECTS = 10;
+
 /** A project inside a space (no subprojects). Tasks and notes can belong to one. */
 export interface Project {
 	id: ProjectId;
