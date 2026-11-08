@@ -1,0 +1,31 @@
+import { defineConfig, devices } from '@playwright/test';
+
+/*
+ * End-to-end tests and the performance thresholds of docs/WEB.md §2, on Linux, with Chromium (CPU slowed 4× in the
+ * @perf tests) and Firefox. They run against the production build, served as pallino-cloud will serve it:
+ *
+ *   npm run build && npm run test:e2e
+ */
+export default defineConfig({
+	testDir: 'tests',
+	timeout: 90_000,
+	expect: { timeout: 10_000 },
+	fullyParallel: false,
+	workers: 1,
+	retries: process.env.CI ? 1 : 0,
+	reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+	use: {
+		baseURL: 'http://localhost:4173',
+		trace: 'off',
+		viewport: { width: 1440, height: 960 }
+	},
+	projects: [
+		{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 960 } } },
+		{ name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 960 } } }
+	],
+	webServer: {
+		command: 'node scripts/serve.mjs 4173',
+		url: 'http://localhost:4173',
+		reuseExistingServer: !process.env.CI
+	}
+});

@@ -75,7 +75,7 @@ export function taskRows(input: RowInputs): TaskListRow[] {
 	const out: TaskListRow[] = [];
 	for (const day of days) {
 		let list = groups.get(day)!;
-		if (day == null) list = [...list].sort((a, b) => (a.deadline ?? Infinity) - (b.deadline ?? Infinity));
+		if (day == null) list = [...list].sort((a, b) => (a.deadline == null ? 1 : 0) - (b.deadline == null ? 1 : 0) || (a.deadline ?? 0) - (b.deadline ?? 0));
 		out.push({
 			kind: 'header',
 			key: `h${day ?? 'inbox'}`,
