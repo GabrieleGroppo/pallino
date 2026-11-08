@@ -1,0 +1,154 @@
+/*
+ * Pallino's colours (ui/theme/Colors.kt and the desktop design): a dark frame (#2A2A33) around a white page, and each
+ * space drawn in its palette's tones (--main, --container, --bg, --dark, set where a space is shown). The dark theme
+ * mixes the spaces' tones with the dark page, as the app does.
+ */
+@import '@fontsource/roboto/latin-400.css';
+@import '@fontsource/roboto/latin-500.css';
+@import '@fontsource/roboto/latin-700.css';
+
+:root {
+	color-scheme: light;
+	--frame: #2a2a33;
+	--frame-raised: #3e3e48;
+	--frame-strong: #4a4a55;
+	--frame-deep: #34343d;
+	--frame-text: #ededf2;
+	--frame-muted: #c9c9d3;
+	--frame-faint: #a4a4b0;
+	--frame-outline: #6e6e7a;
+
+	--surface: #ffffff;
+	--elevated: #ffffff;
+	--text: #1b1b21;
+	--muted: #4a4a55;
+	--faint: #6b6b76;
+	--line: #ececf1;
+	--chip: #f1f1f5;
+	--handle: #c9c9d1;
+	--neutral-container: #e6e6ec;
+	--placeholder: #a4a4b0;
+	--highlight: #ffe07a;
+	--danger: #b3261e;
+	--toast: #141418;
+	--scrim: rgba(16, 16, 22, 0.55);
+
+	/* the space shown, when none is: neutral */
+	--main: #505866;
+	--container: #e2e5ea;
+	--bg: #f6f7f9;
+	--dark: #262b33;
+	--tint: var(--container);
+	--tint-faint: var(--bg);
+	--ink: var(--dark);
+	--pill: color-mix(in srgb, var(--main) 84%, black);
+
+	--radius-page: 32px;
+	font-family: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	font-size: 14px;
+	line-height: 1.4;
+	-webkit-font-smoothing: antialiased;
+}
+
+/* a space's tones on the page: pale tints in the light theme, deep mixes in the dark */
+[style*='--main'] {
+	--tint: var(--container);
+	--tint-faint: var(--bg);
+	--ink: var(--dark);
+	--pill: color-mix(in srgb, var(--main) 84%, black);
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--surface: #131317;
+	--elevated: #1e1e24;
+	--text: #ededf2;
+	--muted: #b4b4c0;
+	--faint: #8e8e9b;
+	--line: #2c2c34;
+	--chip: #25252c;
+	--handle: #4a4a55;
+	--neutral-container: #34343d;
+	--placeholder: #6e6e7a;
+	--danger: #ff8a80;
+	--toast: #3a3a44;
+	--tint: #34343d;
+	--tint-faint: #1e1e24;
+	--ink: #ededf2;
+}
+
+:root[data-theme='dark'] [style*='--main'] {
+	--tint: color-mix(in srgb, var(--main) 30%, #131317);
+	--tint-faint: color-mix(in srgb, var(--main) 14%, #131317);
+	--ink: color-mix(in srgb, var(--main) 45%, white);
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	height: 100%;
+	background: var(--frame);
+	color: var(--text);
+}
+
+button,
+input,
+textarea,
+select {
+	font: inherit;
+	color: inherit;
+}
+
+button {
+	cursor: pointer;
+}
+
+button:disabled {
+	cursor: default;
+}
+
+a {
+	color: inherit;
+}
+
+input::placeholder,
+textarea::placeholder {
+	color: var(--placeholder);
+}
+
+:focus-visible {
+	outline: 2px solid #8fb0ff;
+	outline-offset: 2px;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+.kbd {
+	font-size: 12px;
+	color: var(--faint);
+	border: 1px solid var(--handle);
+	border-radius: 6px;
+	padding: 1px 6px;
+	line-height: 1.4;
+	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	* {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
+}

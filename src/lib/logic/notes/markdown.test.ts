@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import { parseBlocks, proseOnly, withoutMarkdownComments } from './markdownBlocks';
+import { inlineSegments, inlinePlainText } from './markdownInline';
+import { autoTitle, listTitleFrom, noteStats, noteTags, noteTitleFrom, sinkDone, toggleTodoLine } from './NoteLanguage';
+import { readBookmark, writeBookmark } from './bookmarks';
+
+const styles = (s: string) =>
+	inlineSegments(s)
+		.filter((x) => x.bold || x.italic || x.underline || x.strike || x.highlight || x.code || x.tag || x.link || x.math)
+		.map((x) => ({ text: x.text, ...Object.fromEntries(Object.entries(x).filter(([k, v]) => k !== 'text' && v)) }));
+
+describe('inline Markdown', () => {
+	it('reads the styles', () => {
+		expect(styles('**bold** and *italic*')).toEqual([
+			{ text: 'bold', bold: true },
+			{ text: 'italic', italic: true }
+		]);
+		expect(styles('***both***')).toEqual([{ text: 'both', bold: true, italic: true }]);
+		expect(styles('_under_ __bold__ ___both___')).toEqual([
+			{ text: 'under', underline: true },
+			{ text: 'bold', bold: true },
+			{ text: 'both', bold: true, underline: true }
+		]);
+		expect(styles('~~gone~~ ==mark== `x = 1`')).toEqual([
+			{ text: 'gone', strike: true },
+			{ text: 'mark', highlight: true },
+			{ text: 'x = 1', code: true }
+		]);
+		expect(styles('**a *b* c**')).toEqual([
+			{ text: 'a ', bold: true },
+			{ text: 'b', bold: true, italic: true },
+			{ text: ' c', bold: true }
+		]);
+	});
+
+	it("leaves what isn't a style", () => {
+		expect(styles('2*3*4')).toEqual([]);
+		expect(styles('snake_case_name')).toEqual([]);
+		expect(styles('a == 1 and b == 2')).toEqual([]);
+		expect(styles('from $5 to $10')).toEqual([]);
+		expect(styles('C# and a/#b')).toEqual([]);
+		expect(inlinePlainText('\\*not italic\\*')).toBe('*not italic*');
+	});
+
+	it('reads links, addresses, tags and formulas', () => {
+		expect(styles('[docs](https://example.org "x")')).toEqual([{ text: 'docs', link: 'https://example.org' }]);
+		expect(styles('see www.example.org.')).toEqual([{ text: 'www.example.org', link: 'https://www.example.org' }]);
+		expect(styles('<mail@example.org>')).toEqual([{ text: 'mail@example.org', link: 'mailto:mail@example.org' }]);
+		expect(styles('#thesis and [a #b](https://x.org)')).toEqual([
+			{ text: '#thesis', tag: true },
+			// a link's words keep their pieces, none of them a tag
+			{ text: 'a ', link: 'https://x.org' },
+			{ text: '#b', link: 'https://x.org' }
+		]);
+		expect(styles('$x^2$')).toEqual([{ text: 'x^2', math: true }]);
+	});
+});
+
+describe('blocks', () => {
+	it('reads every kind', () => {
+		const body = [
+			'# Title',
+			'## Sub',
+			'- item',
+			'  - nested',
+			'1. one',
+			'- [ ] todo',
+			'- [x] done',
+			'> quote',
+			'> [!TIP] Bring water',
+			'> inside',
+			'---',
+			'```kotlin',
+			'val x = 1',
+			'```',
+			'| A | B |',
+			'|---|--:|',
+			'| 1 | 2 |',
+			'text[^1]',
+			'[^1]: a note'
+		].join('\n');
+		const blocks = parseBlocks(body);
+		expect(blocks.map((b) => b.kind)).toEqual([
+			'H1', 'H2', 'Bullet', 'Bullet', 'Numbered', 'Todo', 'Todo', 'Quote', 'Quote', 'Rule', 'Code', 'Table', 'Paragraph', 'Footnote'
+		]);
+		expect(blocks[3].level).toBe(1);
+		expect(blocks[6].done).toBe(true);
+		expect(blocks[8].callout).toEqual({ kind: 'TIP', title: 'Bring water', fold: null });
+		expect(blocks[10].marker).toBe('kotlin');
+		expect(blocks[11].table?.aligns).toEqual(['Start', 'End']);
+		expect(blocks[13].level).toBe(1);
+	});
+
+	it('leaves an open fence as text', () => {
+		expect(parseBlocks('```\n- [ ] still a todo').map((b) => b.kind)).toEqual(['Paragraph', 'Todo']);
+	});
+
+	it('takes comments out, line by line', () => {
+		expect(withoutMarkdownComments('a <!-- b --> c\n`<!-- d -->`')).toBe('a c\n`<!-- d -->`');
+	});
+
+	it('blanks what is not prose', () => {
+		expect(proseOnly('see `#x` and [#y](https://a.org) #z')).toBe('see ' + ' '.repeat(4) + ' and ' + ' '.repeat(19) + ' #z');
+	});
+});
+
+describe('slow cases (docs/MARKDOWN.md) stay fast', () => {
+	const cases: Record<string, string> = {
+		lines: Array.from({ length: 5000 }, (_, i) => `line ${i} **bold** *it* #tag`).join('\n'),
+		brackets: '['.repeat(50_000),
+		bracketA: '[a'.repeat(25_000),
+		bracketPairs: '[a]'.repeat(16_000),
+		stars: '*'.repeat(50_000),
+		unders: '_'.repeat(50_000),
+		ticks: '`'.repeat(50_000),
+		dollars: '$'.repeat(50_000),
+		equals: '='.repeat(50_000),
+		angles: '<'.repeat(50_000),
+		bolds: '**a** '.repeat(8000),
+		openBolds: '**a '.repeat(12_000),
+		comments: '<!-- a --> '.repeat(5000),
+		codeComments: '`<!-- a -->` '.repeat(5000),
+		footnote: '[^1]: a\n' + '  words\n'.repeat(20_000),
+		nested: Array.from({ length: 5000 }, () => '**bold *it ==hl _u ~~s~~ u_ hl== it* bold** and *x **y** z*').join('\n')
+	};
+	for (const [name, text] of Object.entries(cases)) {
+		it(name, () => {
+			const start = performance.now();
+			const blocks = parseBlocks(text);
+			for (const b of blocks) inlineSegments(b.text);
+			noteTags(text);
+			expect(performance.now() - start).toBeLessThan(2000);
+		});
+	}
+});
+
+describe('notes', () => {
+	it('reads tags, outside code and links', () => {
+		expect(noteTags('#thesis `#code` [#no](https://a.org) # Heading #Thesis #research')).toEqual(['thesis', 'research']);
+	});
+
+	it('takes a title from the text', () => {
+		expect(noteTitleFrom('Some words\n# The heading')).toBe('The heading');
+		expect(noteTitleFrom('A first line that is much too long to be a title')).toBe('A first line that is much…');
+		expect(noteTitleFrom('')).toBe('New note');
+		expect(listTitleFrom('- [ ] milk\n- [ ] bread')).toBe('milk, bread');
+		expect(autoTitle('list', '')).toBe('New list');
+	});
+
+	it('counts and toggles to-dos', () => {
+		expect(noteStats('- [ ] a\n- [x] b\n```\n- [ ] c\n```')).toEqual({ todos: 2, todosOpen: 1, hasHeading: false });
+		expect(toggleTodoLine('- [ ] a\n- [x] b', 0)).toBe('- [x] a\n- [x] b');
+		expect(sinkDone('- [x] a\n- [ ] b\n  - [x] c\n  - [ ] d')).toBe('- [ ] b\n  - [ ] d\n  - [x] c\n- [x] a');
+	});
+
+	it('writes and reads bookmarks', () => {
+		const body = writeBookmark({ url: 'https://example.org/a', title: 'A #page', description: 'What it says', imageUrl: null }, 'Mine');
+		expect(body).toBe('[A \\#page](<https://example.org/a> "bookmark")\n> What it says\n\nMine');
+		expect(readBookmark(body)).toEqual({ url: 'https://example.org/a', title: 'A #page', description: 'What it says', imageUrl: null });
+	});
+});

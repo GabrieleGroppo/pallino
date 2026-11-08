@@ -1,0 +1,151 @@
+<script lang="ts">
+	import type { Note } from '$lib/data/notes/Note';
+	import type { Project } from '$lib/data/projects/Project';
+	import type { Space } from '$lib/data/spaces/Space';
+	import Icon from '$lib/ui/components/Icon.svelte';
+	import { noteHref } from '$lib/ui/navigation';
+	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import Inline from './Inline.svelte';
+	import { cardPreview } from '$lib/logic/notes/preview';
+
+	let { note, space, project, showSpace }: { note: Note; space: Space | undefined; project: Project | undefined; showSpace: boolean } = $props();
+
+	const preview = $derived(cardPreview(note));
+	let host = $derived(preview.bookmark ? new URL(preview.bookmark.url).hostname.replace(/^www\./, '') : '');
+</script>
+
+<a class="card" href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id}>
+	<div class="head">
+		<span class="title">
+			{#if note.type === 'bookmark'}<Icon name="bookmark" size={18} />{:else if note.type === 'list'}<Icon name="lists" size={18} />{/if}
+			{note.title}
+		</span>
+		{#if note.pinned}<Icon name="pin" size={18} label="Pinned" />{/if}
+	</div>
+	<div class="rule"></div>
+	{#if preview.bookmark}
+		{#if preview.bookmark.imageUrl}
+			<img src={preview.bookmark.imageUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />
+		{/if}
+		<div class="site"><Icon name="link" size={14} />{host}</div>
+		{#if preview.bookmark.description}<div class="text">{preview.bookmark.description}</div>{/if}
+	{/if}
+	{#if preview.blocks.length > 0}
+		<div class="text">
+			{#each preview.blocks as b (b.line)}
+				<div class="line" class:done={b.done} class:heading={b.kind === 'H1' || b.kind === 'H2' || b.kind === 'H3'} style:padding-left={`${b.level * 14}px`}>
+					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}{b.done ? '☑' : '☐'}&nbsp;{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
+					{#if b.kind === 'Code' || b.kind === 'Math'}<code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code>
+					{:else if b.kind === 'Quote'}<span class="quote">{#each b.lines ?? [] as l, i (i)}<Inline segs={l} />{' '}{/each}</span>
+					{:else if b.kind === 'Table'}<span class="quote">{b.table?.header.map((c) => c.map((x) => x.text).join('')).join(' · ')}</span>
+					{:else if b.kind === 'Rule'}<span class="hr"></span>
+					{:else}<Inline segs={b.segs} />{/if}
+				</div>
+			{/each}
+		</div>
+	{/if}
+	<div class="foot">
+		{#if showSpace || project}<span class="dot"></span>{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{project?.name ?? ''}{/if}
+		{#each note.tags as t (t)}<span class="chip">#{t}</span>{/each}
+	</div>
+</a>
+
+<style>
+	.card {
+		text-decoration: none;
+		background: var(--tint);
+		color: var(--ink);
+		border-radius: 24px;
+		padding: 18px 20px;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		min-width: 0;
+		transition: transform 0.12s ease;
+	}
+	.card:hover {
+		box-shadow: 0 0 0 2px color-mix(in srgb, var(--main) 40%, transparent);
+	}
+	.head {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+	}
+	.title {
+		font-size: 19px;
+		font-weight: 700;
+		display: flex;
+		gap: 6px;
+		align-items: flex-start;
+		overflow-wrap: anywhere;
+	}
+	.title :global(.ico) {
+		margin-top: 3px;
+	}
+	.rule {
+		height: 1.5px;
+		background: color-mix(in srgb, var(--main) 22%, var(--tint));
+	}
+	.text {
+		font-size: 15px;
+		line-height: 1.45;
+		overflow-wrap: anywhere;
+	}
+	.line.done {
+		text-decoration: line-through;
+		opacity: 0.85;
+	}
+	.line.heading {
+		font-weight: 700;
+	}
+	.quote {
+		opacity: 0.85;
+		font-style: italic;
+	}
+	code {
+		font-family: ui-monospace, monospace;
+		font-size: 13px;
+		white-space: pre-wrap;
+	}
+	.hr {
+		display: block;
+		height: 1px;
+		background: currentColor;
+		opacity: 0.25;
+		margin: 6px 0;
+	}
+	img {
+		width: 100%;
+		max-height: 140px;
+		object-fit: cover;
+		border-radius: 14px;
+	}
+	.site {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 13px;
+		opacity: 0.8;
+	}
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		font-size: 14px;
+		font-weight: 500;
+	}
+	.foot:empty {
+		display: none;
+	}
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--main);
+	}
+	.chip {
+		font-weight: 400;
+		opacity: 0.8;
+	}
+</style>
