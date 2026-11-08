@@ -359,4 +359,9 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
+	/* low colour: the header on the page's grey, its title in the space's ink */
+	:global(:root[data-colour='low']) header {
+		background: var(--backdrop);
+		color: var(--ink);
+	}
 </style>

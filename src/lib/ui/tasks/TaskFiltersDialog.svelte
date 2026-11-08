@@ -132,8 +132,8 @@
 		font-size: 15px;
 	}
 	.primary {
-		background: var(--frame);
-		color: #fff;
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 	.ghost {
 		background: var(--chip);

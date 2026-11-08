@@ -405,4 +405,43 @@
 		background: transparent;
 		font-size: 16px;
 	}
+	/* low colour: the header on the page's grey (Space.header); the title in the space's ink, its marks in its colour */
+	:global(:root[data-colour='low']) .top {
+		background: var(--backdrop);
+		color: var(--text);
+	}
+	:global(:root[data-colour='low']) .pill,
+	:global(:root[data-colour='low']) .seg,
+	:global(:root[data-colour='low']) .round {
+		background: var(--neutral-container);
+	}
+	:global(:root[data-colour='low']) .round,
+	:global(:root[data-colour='low']) .seg button {
+		color: var(--text);
+	}
+	:global(:root[data-colour='low']) .seg button[aria-pressed='true'] {
+		background: var(--main);
+		color: #fff;
+	}
+	:global(:root[data-colour='low']) .round:hover,
+	:global(:root[data-colour='low']) .seg button:not([aria-pressed='true']):hover {
+		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
+	}
+	:global(:root[data-colour='low']) .dot {
+		background: var(--main);
+	}
+	:global(:root[data-colour='low']) .tick {
+		border-color: var(--main);
+		color: #fff;
+	}
+	:global(:root[data-colour='low']) .tick.done {
+		background: var(--main);
+	}
+	:global(:root[data-colour='low']) h2 {
+		color: var(--ink);
+	}
+	:global(:root[data-colour='low']) .top p,
+	:global(:root[data-colour='low']) .parent {
+		color: var(--muted);
+	}
 </style>

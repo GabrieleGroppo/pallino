@@ -1,9 +1,24 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { SvelteKitPWA } from '@vite-pwa/sveltekit';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+
+/**
+ * KaTeX's stylesheet with only its woff2 fonts (every browser the app supports reads them): its woff and ttf copies
+ * would be built for nothing. The woff2 ones are cached with the app, so formulas draw offline too.
+ */
+const katexWoff2Only: Plugin = {
+	name: 'katex-woff2-only',
+	enforce: 'pre',
+	transform(code, id) {
+		if (!/[\\/]katex[\\/]dist[\\/]katex(\.min)?\.css($|\?)/.test(id)) return null;
+		return { code: code.replace(/,\s*url\([^)]+\.(?:woff|ttf)\)\s*format\(["'](?:woff|truetype)["']\)/g, ''), map: null };
+	}
+};
 
 export default defineConfig({
 	plugins: [
+		katexWoff2Only,
 		sveltekit(),
 		SvelteKitPWA({
 			// our own service worker (src/service-worker.ts): app cache now, push and notification clicks later
@@ -44,7 +59,11 @@ export default defineConfig({
 	],
 	worker: { format: 'es' },
 	optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
-	build: { target: 'es2022' },
+	build: {
+		target: 'es2022',
+		// a font is always a file of its own: the CSP takes fonts only from the app (font-src 'self'), not data: URLs
+		assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined)
+	},
 	server: {
 		// one origin with pallino-cloud in development: /v1 goes to the local Go server
 		proxy: { '/v1': 'http://localhost:8080' }

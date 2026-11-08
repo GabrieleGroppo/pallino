@@ -243,7 +243,7 @@
 		line-height: 1.5;
 		overflow-wrap: anywhere;
 		scrollbar-width: thin;
-		scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+		scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent;
 		contain: strict;
 	}
 	.flow {

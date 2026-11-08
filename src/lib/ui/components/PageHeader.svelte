@@ -38,7 +38,7 @@
 		line-height: 1.05;
 		font-weight: 700;
 		letter-spacing: -1px;
-		color: #fff;
+		color: var(--frame-title);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -61,7 +61,7 @@
 		border-radius: 50%;
 		border: 0;
 		background: var(--frame-raised);
-		color: #fff;
+		color: var(--frame-title);
 		align-items: center;
 		justify-content: center;
 		align-self: flex-start;

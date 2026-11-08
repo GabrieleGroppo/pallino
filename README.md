@@ -18,12 +18,14 @@ Stato, misure e differenze dal piano: [docs/WEB.md](docs/WEB.md).
   Undo.
 - **Notes, Lists, Bookmarks**: schede come nel design (Pinned e Others), filtri Pinned, With unchecked items,
   Archived, tag e checklist; la **nota** centrata, espansa, a schermo intero o **due note affiancate** con la maniglia
-  per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); to-do spuntabili; editor
-  **CodeMirror 6** caricato a richiesta; archivio, cestino, esporta `.md` / `.pallino`.
+  per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
+  disegnate con KaTeX come sul telefono (caricato alla prima formula; quelle che non legge restano scritte); to-do
+  spuntabili; editor **CodeMirror 6** caricato a richiesta; archivio, cestino, esporta `.md` / `.pallino`.
 - **Spazi e progetti** nella barra laterale, con i conteggi; nuovo spazio; persone, progetti, luoghi noti nel Profilo.
 - **Add** (`N`): task, nota, lista o bookmark, nello spazio scelto. **Search** (`Ctrl K` o `/`): task e note, anche
   "due this week", "assigned to me", il nome di uno spazio.
-- **Profile**: nome, tema chiaro/scuro, mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
+- **Profile**: nome, tema chiaro/scuro, **Low colour** (cornice e intestazioni grigie, il colore dello spazio resta
+  su nome, pallini e pulsanti principali, come sul telefono), mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
   con l'app aperta), spazi, backup e ripristino nel formato del telefono, note in `.zip`, demo, cancella tutto,
   stato dello storage. **Trash** per 30 giorni.
 - **Offline**: l'app si apre dalla cache del service worker; i dati restano nel browser (OPFS), anche con più schede

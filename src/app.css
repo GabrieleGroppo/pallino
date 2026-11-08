@@ -2,6 +2,10 @@
  * Pallino's colours (ui/theme/Colors.kt and the desktop design): a dark frame (#2A2A33) around a white page, and each
  * space drawn in its palette's tones (--main, --container, --bg, --dark, set where a space is shown). The dark theme
  * mixes the spaces' tones with the dark page, as the app does.
+ *
+ * Low colour (Profile, data-colour="low" on the root; ui/theme/Theme.kt): the frame and the headers drawn in a space's
+ * colour turn grey (--backdrop) with the page's text, and cards take a neutral chip; the space's colour stays for its
+ * name, its dots and the main buttons. The frame's tokens change here; each space header says what it becomes.
  */
 @import '@fontsource/roboto/latin-400.css';
 @import '@fontsource/roboto/latin-500.css';
@@ -17,6 +21,14 @@
 	--frame-muted: #c9c9d3;
 	--frame-faint: #a4a4b0;
 	--frame-outline: #6e6e7a;
+	/* on the frame: titles and chosen items, a hover, the white pill (Add, a chip that is on) */
+	--frame-title: #fff;
+	--frame-hover: rgba(255, 255, 255, 0.05);
+	--frame-pill: #fff;
+	--frame-on-pill: #1b1b21;
+	--frame-pill-hover: #f1f1f5;
+	--frame-pill-faint: #6b6b76;
+	--frame-strong-hover: #55555f;
 
 	--surface: #ffffff;
 	--elevated: #ffffff;
@@ -32,6 +44,12 @@
 	--danger: #b3261e;
 	--toast: #141418;
 	--scrim: rgba(16, 16, 22, 0.55);
+	/* a chosen neutral control on the page (a segment, the main button of a dialog) */
+	--accent: #2a2a33;
+	--on-accent: #fff;
+	/* behind cards and sheets; the headers in low colour */
+	--backdrop: #f6f6f9;
+	--outline: #8a8a96;
 
 	/* the space shown, when none is: neutral */
 	--main: #505866;
@@ -72,6 +90,8 @@
 	--placeholder: #6e6e7a;
 	--danger: #ff8a80;
 	--toast: #3a3a44;
+	--backdrop: #0d0d10;
+	--outline: #6e6e7a;
 	--tint: #34343d;
 	--tint-faint: #1e1e24;
 	--ink: #ededf2;
@@ -81,6 +101,43 @@
 	--tint: color-mix(in srgb, var(--main) 30%, #131317);
 	--tint-faint: color-mix(in srgb, var(--main) 14%, #131317);
 	--ink: color-mix(in srgb, var(--main) 45%, white);
+}
+
+/* low colour: the frame is the page's grey, with the page's text, and its strong pill is the neutral accent */
+:root[data-colour='low'] {
+	--frame: #f6f6f9;
+	--frame-raised: #e6e6ec;
+	--frame-strong: #e6e6ec;
+	--frame-deep: #ececf1;
+	--frame-text: #1b1b21;
+	--frame-muted: #4a4a55;
+	--frame-faint: #6b6b76;
+	--frame-outline: #8a8a96;
+	--frame-title: #1b1b21;
+	--frame-hover: rgba(0, 0, 0, 0.04);
+	--frame-pill: #2a2a33;
+	--frame-on-pill: #fff;
+	--frame-pill-hover: #3e3e48;
+	--frame-pill-faint: #c9c9d3;
+	--frame-strong-hover: #dcdce3;
+}
+
+:root[data-colour='low'][data-theme='dark'] {
+	--frame: #0d0d10;
+	--frame-raised: #34343d;
+	--frame-strong: #34343d;
+	--frame-deep: #18181d;
+	--frame-text: #ededf2;
+	--frame-muted: #b4b4c0;
+	--frame-faint: #8e8e9b;
+	--frame-outline: #6e6e7a;
+	--frame-title: #ededf2;
+	--frame-hover: rgba(255, 255, 255, 0.05);
+	--frame-pill: #e2e2e8;
+	--frame-on-pill: #1b1b21;
+	--frame-pill-hover: #ffffff;
+	--frame-pill-faint: #4a4a55;
+	--frame-strong-hover: #3e3e48;
 }
 
 *,

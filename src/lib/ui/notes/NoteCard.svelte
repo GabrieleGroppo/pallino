@@ -6,6 +6,7 @@
 	import { noteHref } from '$lib/ui/navigation';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import Inline from './Inline.svelte';
+	import { formula } from './math';
 	import { cardPreview } from '$lib/logic/notes/preview';
 
 	let { note, space, project, showSpace }: { note: Note; space: Space | undefined; project: Project | undefined; showSpace: boolean } = $props();
@@ -35,7 +36,8 @@
 			{#each preview.blocks as b (b.line)}
 				<div class="line" class:done={b.done} class:heading={b.kind === 'H1' || b.kind === 'H2' || b.kind === 'H3'} style:padding-left={`${b.level * 14}px`}>
 					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}{b.done ? '☑' : '☐'}&nbsp;{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
-					{#if b.kind === 'Code' || b.kind === 'Math'}<code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code>
+					{#if b.kind === 'Code'}<code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code>
+					{:else if b.kind === 'Math'}<span class="formula" use:formula={b.raw ?? ''}><code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code></span>
 					{:else if b.kind === 'Quote'}<span class="quote">{#each b.lines ?? [] as l, i (i)}<Inline segs={l} />{' '}{/each}</span>
 					{:else if b.kind === 'Table'}<span class="quote">{b.table?.header.map((c) => c.map((x) => x.text).join('')).join(' · ')}</span>
 					{:else if b.kind === 'Rule'}<span class="hr"></span>
@@ -107,6 +109,22 @@
 		font-size: 13px;
 		white-space: pre-wrap;
 	}
+	/* a formula drawn small, cut at the card's side (NoteMath.kt CardFormula); as written until then */
+	.formula {
+		display: block;
+		overflow: hidden;
+	}
+	.formula:global(.drawn) > code {
+		display: none;
+	}
+	.formula :global(.katex-display),
+	.formula :global(.katex-display > .katex) {
+		margin: 0;
+		text-align: left;
+	}
+	.formula :global(.katex) {
+		font-size: 1.05em;
+	}
 	.hr {
 		display: block;
 		height: 1px;
@@ -147,5 +165,19 @@
 	.chip {
 		font-weight: 400;
 		opacity: 0.8;
+	}
+	/* low colour: a neutral chip with the page's text; the space's name and dot keep its colour (Space.cardBg) */
+	:global(:root[data-colour='low']) .card {
+		background: var(--chip);
+		color: var(--text);
+	}
+	:global(:root[data-colour='low']) .rule {
+		background: color-mix(in srgb, var(--text) 18%, transparent);
+	}
+	:global(:root[data-colour='low']) .foot {
+		color: var(--ink);
+	}
+	:global(:root[data-colour='low']) .chip {
+		color: var(--text);
 	}
 </style>

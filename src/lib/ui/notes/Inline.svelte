@@ -1,5 +1,6 @@
 <script lang="ts" module>
 	import type { Seg } from '$lib/logic/notes/markdownInline';
+	import { drawFormula } from './math';
 
 	/**
 	 * A line's pieces as DOM nodes: the text is always a text node, never HTML (Pallino's Markdown takes no HTML,
@@ -46,6 +47,15 @@
 			}
 			if (cls) el.className += (el.className ? ' ' : '') + cls;
 			el.textContent = s.text;
+			if (s.math) {
+				// as written ("$x^2$") until KaTeX draws it, and if it can't
+				const host = el;
+				host.textContent = '$' + s.text + '$';
+				drawFormula(s.text, false, (f) => {
+					host.replaceChildren(f);
+					host.classList.add('drawn');
+				});
+			}
 			nodes.push(el);
 		}
 		target.replaceChildren(...nodes);
@@ -103,8 +113,11 @@
 		padding: 1px 5px;
 		border-radius: 6px;
 	}
-	.inline :global(.math) {
-		font-style: italic;
+	.inline :global(.math.drawn) {
+		font-family: inherit;
+		font-size: inherit;
+		background: none;
+		padding: 0;
 	}
 	.inline :global(.tag) {
 		opacity: 0.85;

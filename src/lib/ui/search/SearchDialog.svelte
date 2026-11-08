@@ -145,9 +145,9 @@
 		font-weight: 500;
 	}
 	.types button[aria-checked='true'] {
-		background: var(--frame);
-		border-color: var(--frame);
-		color: #fff;
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--on-accent);
 	}
 	.hint {
 		margin: 0;

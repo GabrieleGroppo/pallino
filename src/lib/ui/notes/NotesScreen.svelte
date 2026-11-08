@@ -245,8 +245,8 @@
 		background: var(--chip);
 	}
 	.primary {
-		background: var(--frame);
-		color: #fff;
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 	@media (max-width: 860px) {
 		.scroller {

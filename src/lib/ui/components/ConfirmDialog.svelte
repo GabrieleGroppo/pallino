@@ -72,8 +72,8 @@
 		color: var(--muted);
 	}
 	.choice {
-		background: var(--frame);
-		color: #fff;
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 	.danger {
 		background: var(--danger);

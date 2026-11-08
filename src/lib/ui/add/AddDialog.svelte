@@ -314,4 +314,24 @@
 	.primary:disabled {
 		opacity: 0.45;
 	}
+	/* low colour: the header on the page's grey (Space.header); the chosen kind and the space's dot in its colour */
+	:global(:root[data-colour='low']) .top {
+		background: var(--backdrop);
+		color: var(--text);
+	}
+	:global(:root[data-colour='low']) .modes,
+	:global(:root[data-colour='low']) .space {
+		background: var(--neutral-container);
+	}
+	:global(:root[data-colour='low']) .modes button,
+	:global(:root[data-colour='low']) .space {
+		color: var(--text);
+	}
+	:global(:root[data-colour='low']) .modes button[aria-checked='true'] {
+		background: var(--main);
+		color: #fff;
+	}
+	:global(:root[data-colour='low']) .dot {
+		background: var(--main);
+	}
 </style>

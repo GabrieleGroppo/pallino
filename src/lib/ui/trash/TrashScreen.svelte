@@ -104,7 +104,7 @@
 		height: 44px;
 		border: 0;
 		background: var(--frame-strong);
-		color: #fff;
+		color: var(--frame-title);
 		padding: 0 18px;
 	}
 </style>

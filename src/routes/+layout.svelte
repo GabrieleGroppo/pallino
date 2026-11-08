@@ -83,6 +83,12 @@
 		return () => media.removeEventListener('change', apply);
 	});
 
+	// low colour (Profile): grey headers and frame, as on the phone; app.css and each header read the attribute
+	$effect(() => {
+		if (ui.settings.lowColour) document.documentElement.dataset.colour = 'low';
+		else delete document.documentElement.dataset.colour;
+	});
+
 	const anyDialog = $derived(addOpen || searchOpen || newSpaceOpen || shortcutsOpen || welcome);
 
 	function typing(target: EventTarget | null): boolean {

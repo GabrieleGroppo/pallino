@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { DrawnBlock } from '$lib/logic/notes/preview';
 	import Inline from './Inline.svelte';
+	import { formula } from './math';
 
 	/** One block of a note's preview, as nodes: a heading, an item, a to-do, a quote or callout, code, a table… */
 	let {
@@ -56,7 +57,7 @@
 {:else if b.kind === 'Code'}
 	<pre class="code" data-lang={b.marker || undefined}><code>{b.raw}</code></pre>
 {:else if b.kind === 'Math'}
-	<pre class="math"><code>{b.raw}</code></pre>
+	<div class="formula" use:formula={b.raw ?? ''}><pre class="math"><code>{b.raw}</code></pre></div>
 {:else if b.kind === 'Rule'}
 	<hr />
 {:else if b.kind === 'Table' && b.table}
@@ -175,9 +176,18 @@
 	code {
 		font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
 	}
-	.math {
-		text-align: center;
-		font-style: italic;
+	/* a formula as written until KaTeX draws it (math.ts), and if it can't: like code */
+	.formula:global(.drawn) > pre {
+		display: none;
+	}
+	.formula :global(.drawn-formula) {
+		display: block;
+		overflow-x: auto;
+		overflow-y: hidden;
+		padding: 4px 0;
+	}
+	.formula :global(.katex-display) {
+		margin: 0;
 	}
 	hr {
 		width: 100%;

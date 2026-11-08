@@ -169,6 +169,11 @@
 		border-radius: 0;
 		background: var(--pane-bg);
 	}
+	/* the note's own grey, around a wide or full-screen note in low colour */
+	:global(:root[data-colour='low']) .area.wide,
+	:global(:root[data-colour='low']) .area.full {
+		background: var(--backdrop);
+	}
 	.split-area {
 		flex: 1;
 		min-height: 0;
@@ -200,7 +205,7 @@
 	}
 	.handle:hover span,
 	.handle:focus-visible span {
-		background: #fff;
+		background: var(--frame-title);
 	}
 	.picker {
 		padding: 22px 24px;

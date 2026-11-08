@@ -81,6 +81,18 @@
 					<button role="radio" aria-checked={s.settings.theme === id} onclick={() => vm.update((x) => ({ ...x, theme: id as ThemeMode }))}>{label}</button>
 				{/each}
 			</div>
+			<label class="switch"
+				><input
+					type="checkbox"
+					checked={s.settings.lowColour}
+					onchange={(e) => {
+						// read now: the change is applied after a read of the settings, when the event is over
+						const on = e.currentTarget.checked;
+						void vm.update((x) => ({ ...x, lowColour: on }));
+					}}
+				/>Low colour</label
+			>
+			<p class="help">Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.</p>
 		</section>
 
 		<section>
@@ -467,9 +479,9 @@
 		font-weight: 500;
 	}
 	.seg button[aria-checked='true'] {
-		background: var(--frame);
-		border-color: var(--frame);
-		color: #fff;
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--on-accent);
 	}
 	.space-card {
 		border: 1px solid var(--line);

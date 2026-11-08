@@ -45,6 +45,7 @@
     "@lezer/highlight": "1.2.5",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "@tanstack/svelte-virtual": "3.13.52",
-    "fflate": "0.8.3"
+    "fflate": "0.8.3",
+    "katex": "0.19.1"
   }
 }

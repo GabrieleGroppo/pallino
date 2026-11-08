@@ -26,7 +26,7 @@
 		border-radius: 999px;
 		border: 1.5px solid var(--frame-outline);
 		background: transparent;
-		color: #fff;
+		color: var(--frame-title);
 		font-size: 15px;
 		font-weight: 500;
 		display: flex;
@@ -34,12 +34,12 @@
 		gap: 8px;
 	}
 	.chip:hover {
-		background: rgba(255, 255, 255, 0.06);
+		background: var(--frame-hover);
 	}
 	.chip[aria-pressed='true'] {
-		background: #fff;
-		border-color: #fff;
-		color: #1b1b21;
+		background: var(--frame-pill);
+		border-color: var(--frame-pill);
+		color: var(--frame-on-pill);
 	}
 	.solid {
 		border: 0;
@@ -47,14 +47,14 @@
 		padding: 0 18px;
 	}
 	.solid:hover {
-		background: #55555f;
+		background: var(--frame-strong-hover);
 	}
 	.badge {
 		min-width: 20px;
 		height: 20px;
 		border-radius: 999px;
-		background: #fff;
-		color: #1b1b21;
+		background: var(--frame-pill);
+		color: var(--frame-on-pill);
 		font-size: 12px;
 		font-weight: 700;
 		display: flex;

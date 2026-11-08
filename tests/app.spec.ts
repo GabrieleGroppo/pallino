@@ -133,6 +133,49 @@ test.describe('Notes', () => {
 		await add.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('article', { name: 'Reading list' })).toBeVisible();
 	});
+
+	test('draws formulas; prices and what KaTeX can’t read stay as written', async ({ page }) => {
+		await start(page);
+		await page.keyboard.press('n');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('radio', { name: 'Note' }).click();
+		await add.getByLabel('Title').fill('Formulas');
+		await add.getByLabel('Text').fill('Loss $x^2$, from $5 to $10\n\n$$\n\\frac{a}{b}\n$$\n\nBroken $\\frac{1}{$');
+		await add.getByRole('button', { name: 'Save' }).click();
+		const note = page.getByRole('article', { name: 'Formulas' });
+		// one in the line, one on lines of its own
+		await expect(note.locator('.katex')).toHaveCount(2);
+		await expect(note.locator('.katex-display')).toHaveCount(1);
+		await expect(note.getByText('from $5 to $10')).toBeVisible();
+		await expect(note.getByText('$\\frac{1}{$')).toBeVisible();
+	});
+});
+
+test.describe('Low colour', () => {
+	test('grey frame and headers, the space’s colour on its marks; kept after a reload', async ({ page }) => {
+		await start(page);
+		await page.goto('/profile');
+		await page.getByLabel('Low colour').check();
+		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
+		await page.goto('/notes');
+		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).click();
+		const pane = page.getByRole('article', { name: 'Thesis ideas' });
+		const backdrop = await page.evaluate(() => {
+			const probe = document.createElement('div');
+			probe.style.background = 'var(--backdrop)';
+			document.body.append(probe);
+			const c = getComputedStyle(probe).backgroundColor;
+			probe.remove();
+			return c;
+		});
+		await expect(pane).toHaveCSS('background-color', backdrop);
+		await expect(pane.getByRole('button', { name: 'Edit', exact: true })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
+		await page.reload();
+		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
+		await page.goto('/profile');
+		await page.getByLabel('Low colour').uncheck();
+		await expect(page.locator('html')).not.toHaveAttribute('data-colour', 'low');
+	});
 });
 
 test.describe('Everywhere', () => {

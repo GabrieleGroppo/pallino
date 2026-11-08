@@ -134,7 +134,7 @@
 					aria-current={current ? 'true' : undefined}
 					onclick={onNavigate}
 				>
-					<span class="dot" style:background={paletteOf(row.space).container}></span>{row.space.name}<span class="count"
+					<span class="dot" style:--dot={paletteOf(row.space).container} style:--dot-low={paletteOf(row.space).main}></span>{row.space.name}<span class="count"
 						>{row.count}</span
 					>
 				</a>
@@ -190,7 +190,7 @@
 		font-size: 28px;
 		font-weight: 700;
 		letter-spacing: -0.5px;
-		color: #fff;
+		color: var(--frame-title);
 	}
 	.add {
 		display: flex;
@@ -200,18 +200,18 @@
 		padding: 0 18px;
 		border-radius: 999px;
 		border: 0;
-		background: #fff;
-		color: #1b1b21;
+		background: var(--frame-pill);
+		color: var(--frame-on-pill);
 		font-size: 16px;
 		font-weight: 500;
 	}
 	.add:hover {
-		background: #f1f1f5;
+		background: var(--frame-pill-hover);
 	}
 	.hint {
 		margin-left: auto;
 		font-size: 13px;
-		color: #6b6b76;
+		color: var(--frame-pill-faint);
 	}
 	.search {
 		display: flex;
@@ -230,7 +230,7 @@
 		border: 0;
 		outline: none;
 		background: transparent;
-		color: #fff;
+		color: var(--frame-title);
 		font-size: 15px;
 		cursor: text;
 	}
@@ -261,13 +261,13 @@
 	.space.current,
 	.project[aria-current] {
 		background: var(--frame-raised);
-		color: #fff;
+		color: var(--frame-title);
 	}
 	.section:hover,
 	.all:hover,
 	.project:hover,
 	.space:hover {
-		background: rgba(255, 255, 255, 0.05);
+		background: var(--frame-hover);
 	}
 	.count {
 		margin-left: auto;
@@ -304,7 +304,7 @@
 	}
 	.spaces-head button:hover {
 		background: var(--frame-raised);
-		color: #fff;
+		color: var(--frame-title);
 	}
 	.all {
 		display: flex;
@@ -339,11 +339,16 @@
 		font-weight: 500;
 		min-width: 0;
 	}
+	/* the space's pale tint on the charcoal, its colour on the grey of low colour */
 	.dot {
 		width: 10px;
 		height: 10px;
 		border-radius: 50%;
 		flex: none;
+		background: var(--dot);
+	}
+	:global(:root[data-colour='low']) .dot {
+		background: var(--dot-low);
 	}
 	.project {
 		display: flex;
@@ -365,14 +370,14 @@
 		color: var(--frame-text);
 	}
 	.profile:hover {
-		background: rgba(255, 255, 255, 0.05);
+		background: var(--frame-hover);
 	}
 	.avatar {
 		width: 40px;
 		height: 40px;
 		border-radius: 50%;
 		background: var(--frame-raised);
-		color: #fff;
+		color: var(--frame-title);
 		display: flex;
 		align-items: center;
 		justify-content: center;

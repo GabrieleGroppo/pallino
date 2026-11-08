@@ -46,6 +46,8 @@ export interface AppSettings {
 	firstName: string;
 	lastName: string;
 	theme: ThemeMode;
+	/** Grey headers instead of the space's colour; its name, dots and main buttons keep it (ui/theme/Theme.kt). */
+	lowColour: boolean;
 	/** Minutes before a task with a time it reminds of it (0 at its time), or null for none. */
 	reminderLead: number | null;
 	dayParts: DayParts;
@@ -60,6 +62,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	firstName: '',
 	lastName: '',
 	theme: 'system',
+	lowColour: false,
 	reminderLead: 0,
 	dayParts: DEFAULT_DAY_PARTS,
 	autoBackup: true,
@@ -78,6 +81,7 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		user_first: s.firstName,
 		user_last: s.lastName,
 		theme: s.theme,
+		lowColour: String(s.lowColour),
 		reminderLead: s.reminderLead == null ? 'off' : String(s.reminderLead),
 		dayParts: encodeDayParts(s.dayParts),
 		autoBackup: String(s.autoBackup),
@@ -93,6 +97,7 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		firstName: rows.user_first ?? '',
 		lastName: rows.user_last ?? '',
 		theme: theme === 'light' || theme === 'dark' ? theme : 'system',
+		lowColour: rows.lowColour === 'true',
 		reminderLead: lead === 'off' ? null : lead != null && /^\d+$/.test(lead) ? Number(lead) : 0,
 		dayParts: readDayParts(rows.dayParts),
 		autoBackup: rows.autoBackup !== 'false',

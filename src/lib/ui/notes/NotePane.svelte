@@ -478,6 +478,56 @@
 		font-size: 16px;
 		gap: 8px;
 	}
+	/*
+	 * Low colour: the note on the page's grey with the page's text (ui/theme/Theme.kt, Space.header). The title is in
+	 * the space's ink; its dot, a chosen button and Edit keep the space's colour.
+	 */
+	:global(:root[data-colour='low']) .pane {
+		background: var(--backdrop);
+		color: var(--text);
+		box-shadow: var(--pane-shadow, 0 12px 36px rgba(0, 0, 0, 0.14));
+	}
+	:global(:root[data-colour='low']) .pane.edge,
+	:global(:root[data-colour='low']) .pane.split {
+		box-shadow: none;
+	}
+	:global(:root[data-colour='low']) .pane.split.focused {
+		box-shadow: 0 0 0 3px var(--main);
+	}
+	:global(:root[data-colour='low']) .round,
+	:global(:root[data-colour='low']) .pill,
+	:global(:root[data-colour='low']) .crumb,
+	:global(:root[data-colour='low']) .bookmark {
+		background: var(--neutral-container);
+		color: var(--text);
+	}
+	:global(:root[data-colour='low']) .round:hover,
+	:global(:root[data-colour='low']) .pill:hover {
+		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
+	}
+	:global(:root[data-colour='low']) .round.on,
+	:global(:root[data-colour='low']) .pill.on,
+	:global(:root[data-colour='low']) .edit {
+		background: var(--main);
+		color: #fff;
+	}
+	:global(:root[data-colour='low']) .dot {
+		background: var(--main);
+	}
+	:global(:root[data-colour='low']) .sep,
+	:global(:root[data-colour='low']) .rule {
+		background: color-mix(in srgb, var(--text) 18%, transparent);
+	}
+	:global(:root[data-colour='low']) h1,
+	:global(:root[data-colour='low']) .title-input {
+		color: var(--ink);
+	}
+	:global(:root[data-colour='low']) .title-input::placeholder {
+		color: color-mix(in srgb, var(--ink) 55%, transparent);
+	}
+	:global(:root[data-colour='low']) .edited {
+		color: var(--muted);
+	}
 	@media (max-width: 860px) {
 		.pane {
 			padding: 16px;
