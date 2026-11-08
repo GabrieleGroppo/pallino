@@ -22,7 +22,9 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
   scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; to-do
   spuntabili; **callout** (`> [!TIP] Titolo`, `[!WARNING]-` chiuso) col colore e l'icona del loro tipo, come sul
-  telefono; editor **CodeMirror 6** caricato a richiesta (senza titoli Setext, come l'app); archivio, cestino, esporta
+  telefono; editor **CodeMirror 6** caricato a richiesta (senza titoli Setext, come l'app; con delle parole
+  selezionate `*`, `_`, `=`, `~`, `` ` ``, `$`, `[`, `(` le mettono tra i loro segni: `**` per il grassetto, `=` fa
+  `==evidenziato==`, anche nei campi di Add); archivio, cestino, esporta
   `.md` / `.pallino` e **PDF** (menu ⋯ o `Ctrl P`: la nota come pagina HTML a sé, poi la stampa del browser, "Salva
   come PDF" in Chrome).
 - **Spazi e progetti** nella barra laterale, con i conteggi; nuovo spazio; persone, progetti, luoghi noti nel Profilo.

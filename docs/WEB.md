@@ -21,10 +21,14 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   viene da mhchem; Low colour (`data-colour="low"` sulla radice, chiave `lowColour` come su Android).
 - **Note come sul telefono** (8 novembre): i **callout** (`> [!TIP]`) con il colore e l'icona del loro tipo e il bordo a
   sinistra, chiari col testo scuro o scuri nel tema scuro (`logic/notes/callouts.ts`, toni in `app.css`), il titolo con
-  gli stili, `[!TIP]-` chiuso e `[!TIP]+` aperto; gli elementi di una citazione col loro puntino; le note a piè di
-  pagina in fondo, sotto una linea breve; nella scheda la barra del callout nel suo colore e "Titolo:" davanti, la
-  tabella con le prime righe, "2/5" per una lista a caselle. Nell'editor niente titoli **Setext** (`Parole` e `-` o
-  `---` sotto restano parole e linea, come nell'app).
+  gli stili, `[!TIP]-` chiuso e `[!TIP]+` aperto; gli elementi di una citazione col loro puntino; nella scheda la
+  barra del callout nel suo colore e "Titolo:" davanti, la tabella con le prime righe, "2/5" per una lista a caselle.
+  Nell'editor niente titoli **Setext** (`Parole` e `-` o `---` sotto restano parole e linea, come nell'app).
+- **Segni attorno alla selezione** (nell'editor della nota e nei campi di testo di Add): con delle parole selezionate,
+  `*` le mette tra `*…*` (un secondo `*` le fa grassetto, perché restano selezionate), `_` tra `_…_`, `=` tra `==…==`,
+  `~` tra `~~…~~`, `` ` `` tra `` `…` ``, `$` tra `$…$`, `[` e `(` tra parentesi. Una selezione di più righe va riga per
+  riga, dopo il segno di elenco, to-do, citazione o titolo; gli spazi ai bordi restano fuori. Un passo di Undo
+  (`logic/notes/wrapMarks.ts`).
 - **Esporta in PDF** (menu ⋯ della nota, o `Ctrl P` con la nota aperta): la nota diventa una pagina HTML bianca a sé,
   costruita come l'anteprima con chiamate DOM (mai HTML dal testo), tutta disegnata (formule comprese, callout chiusi
   aperti), in un iframe nascosto con i fogli di stile dell'app (Roboto e KaTeX); poi la stampa del browser, dove
@@ -127,8 +131,8 @@ schermate, confrontate con il README e il codice dell'app Android: Add (task, no
 task in inglese e italiano, dettaglio ed editor della task, abitudini con Undo, sottotask, eliminazione e cestino,
 scorciatoie da tastiera, ricerca, note (editor, anteprima, titolo automatico, la stessa nota in due schede), liste,
 filtri, archivio, Profilo (spazi, progetti, persone, luoghi), backup e ripristino, export e import delle note, tema
-scuro, Low colour, finestra larga 390 px. I test nuovi sono in `tests/app.spec.ts` (24 in tutto) e in
-`src/**/*.test.ts` (60).
+scuro, Low colour, finestra larga 390 px. I test nuovi sono in `tests/app.spec.ts` (25 in tutto) e in
+`src/**/*.test.ts` (64).
 
 ### Bug trovati e corretti
 
@@ -153,8 +157,7 @@ scuro, Low colour, finestra larga 390 px. I test nuovi sono in `tests/app.spec.t
   facevano niente. Ora passa alla task seguente.
 - **Cestino**: *Empty the trash* svuotava senza chiedere. Ora chiede conferma.
 - Piccoli: "Nothing to preview yet." in una nota vuota; con il solo filtro *Checklist* Notes diceva "No notes here
-  yet" invece di "Nothing matches these filters"; nelle schede le note a piè di pagina non compaiono più, come sul
-  telefono.
+  yet" invece di "Nothing matches these filters".
 
 Nessun errore in console nei giri provati, a parte quello del service worker (corretto).
 

@@ -1,9 +1,10 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory } from '@codemirror/commands';
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
+import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
 
 /*
  * The note editor: CodeMirror 6 draws only the lines in view, so a note of 150 KB types like a short one
@@ -38,6 +39,37 @@ const theme = EditorView.theme({
 	'.cm-line': { padding: '0' }
 });
 
+/**
+ * A mark typed over selected words goes around them (wrapMarks.ts): "*" on "word" makes "*word*", and "word" stays
+ * selected, so a second "*" makes it bold. Each selection is wrapped line by line; a cursor with nothing selected
+ * gets the character as usual.
+ */
+const wrapOnType = EditorView.inputHandler.of((view, _from, _to, text) => {
+	const marks = WRAP_MARKS[text];
+	const { state } = view;
+	if (!marks || state.readOnly || state.selection.ranges.every((r) => r.empty)) return false;
+	view.dispatch(
+		state.changeByRange((range) => {
+			// only the lines the selection is on are read, however long the note
+			const at = state.doc.lineAt(range.from).from;
+			const lines = state.doc.sliceString(at, state.doc.lineAt(range.to).to);
+			const wrapped = range.empty ? null : wrapSelection(lines, range.from - at, range.to - at, marks[0], marks[1]);
+			if (!wrapped) {
+				return { changes: { from: range.from, to: range.to, insert: text }, range: EditorSelection.cursor(range.from + text.length) };
+			}
+			const start = range.from + wrapped.start;
+			const end = range.from + wrapped.end;
+			return {
+				changes: { from: range.from, to: range.to, insert: wrapped.replacement },
+				range: range.anchor <= range.head ? EditorSelection.range(start, end) : EditorSelection.range(end, start)
+			};
+		}),
+		// each mark is a step of its own: Ctrl Z after "**" then "=" takes off the "==" only
+		{ userEvent: 'input.type', scrollIntoView: true, annotations: isolateHistory.of('full') }
+	);
+	return true;
+});
+
 export interface NoteEditorHandle {
 	destroy(): void;
 	focus(): void;
@@ -59,6 +91,7 @@ export function createEditor(parent: HTMLElement, text: string, onChange: (text:
 				// stays words, and "---" is a line
 				markdown({ base: markdownLanguage, extensions: [{ remove: ['SetextHeading'] }] }),
 				syntaxHighlighting(highlight),
+				wrapOnType,
 				keymap.of([...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
 				placeholder(hint),
 				theme,

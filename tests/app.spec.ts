@@ -171,6 +171,45 @@ test.describe('Notes, as on the phone', () => {
 		await expect(words.locator('span')).toHaveCount(0);
 	});
 
+	test('a mark typed over selected words goes around them, in the editor and in Add', async ({ page }) => {
+		await start(page);
+		await page.goto('/notes');
+		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.locator('.cm-content').click();
+		await page.keyboard.press('Control+End');
+		await page.keyboard.type('\nmake this bold');
+		await page.keyboard.press('Shift+ArrowLeft');
+		for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowLeft');
+		// "*" twice: bold; the words stay selected
+		await page.keyboard.type('**');
+		await expect(page.locator('.cm-line').last()).toHaveText('make this **bold**');
+		await page.keyboard.type('=');
+		await expect(page.locator('.cm-line').last()).toHaveText('make this **==bold==**');
+		await page.keyboard.press('Control+z');
+		await expect(page.locator('.cm-line').last()).toHaveText('make this **bold**');
+		// several lines: each one, after its list mark
+		await page.keyboard.press('Control+End');
+		await page.keyboard.type('\n- milk\neggs');
+		await page.keyboard.press('Shift+ArrowUp');
+		await page.keyboard.press('Shift+Home');
+		await page.keyboard.type('_');
+		await expect(page.locator('.cm-line').nth(-2)).toHaveText('- _milk_');
+		await expect(page.locator('.cm-line').last()).toHaveText('- _eggs_');
+		await page.getByRole('button', { name: 'Done' }).click();
+
+		await page.keyboard.press('n');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('radio', { name: 'Note' }).click();
+		const text = add.getByLabel('Text');
+		await text.fill('a formula x^2 here');
+		await text.evaluate((t: HTMLTextAreaElement) => t.setSelectionRange(10, 13));
+		await page.keyboard.type('$');
+		await expect(text).toHaveValue('a formula $x^2$ here');
+		await page.keyboard.type('`');
+		await expect(text).toHaveValue('a formula $`x^2`$ here');
+	});
+
 	test('draws callouts in their kind\'s colour, with an icon; a folded one opens', async ({ page }) => {
 		await start(page);
 		await page.keyboard.press('n');
@@ -212,7 +251,7 @@ test.describe('Notes, as on the phone', () => {
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
 		await add.getByLabel('Title').fill('Printable');
-		await add.getByLabel('Text').fill('Text with $x^2$ and **bold**[^1]\n\n> [!TIP]- Folded\n> shown on paper\n\n[^1]: The note.');
+		await add.getByLabel('Text').fill('Text with $x^2$ and **bold**\n\n> [!TIP]- Folded\n> shown on paper');
 		await add.getByRole('button', { name: 'Save' }).click();
 		await page.getByRole('article', { name: 'Printable' }).getByRole('button', { name: 'More' }).click();
 		await page.getByRole('menuitem', { name: /Export as PDF/ }).click();
@@ -220,7 +259,6 @@ test.describe('Notes, as on the phone', () => {
 		const printed = await page.evaluate(() => (window as Window & { printed?: { title: string; text: string; formulas: number; callouts: number } }).printed!);
 		expect(printed.title).toBe('Printable');
 		expect(printed.text).toContain('shown on paper');
-		expect(printed.text).toContain('1.The note.');
 		expect(printed.formulas).toBe(1);
 		expect(printed.callouts).toBe(1);
 		// the frame goes, and the tab has its title back

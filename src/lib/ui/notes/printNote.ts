@@ -59,9 +59,7 @@ hr.rule { width: 100%; border: 0; border-top: 1.2px solid #c9c9d1; margin: 3pt 0
 table { border-collapse: collapse; font-size: 0.9em; min-width: 60%; break-inside: avoid; }
 th { background: #ececf1; font-weight: 700; }
 th, td { padding: 4px 10px; border-bottom: 1px solid #d6d6de; vertical-align: top; }
-.footnotes { margin-top: 8pt; display: flex; flex-direction: column; gap: 3px; font-size: 0.85em; color: #33333c; }
-.footnotes::before { content: ''; display: block; width: 30%; border-top: 1.2px solid #c9c9d1; margin-bottom: 4px; }
-.footnote { display: flex; gap: 5px; }
+.footnote { font-size: 0.85em; color: #33333c; border-top: 1px solid #d6d6de; padding-top: 5px; }
 .bookmark { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #f1f1f5; break-inside: avoid; }
 .bookmark img { max-width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px; }
 .bookmark .b-title { font-weight: 700; font-size: 1.1em; }
@@ -189,7 +187,8 @@ function blockNode(b: DrawnBlock): HTMLElement | null {
 		}
 		case 'Footnote': {
 			const row = el('div', 'footnote');
-			row.append(el('span', '', `${b.level || b.marker}.`), inline('span', b.segs));
+			const n = el('sup', '', String(b.level || b.marker));
+			row.append(n, document.createTextNode(' '), inline('span', b.segs));
 			return row;
 		}
 		default:
@@ -200,7 +199,7 @@ function blockNode(b: DrawnBlock): HTMLElement | null {
 const hasMath = (b: DrawnBlock) =>
 	b.kind === 'Math' || [b.segs, ...(b.lines ?? []), ...(b.table ? [...b.table.header, ...b.table.rows.flat()] : [])].some((segs) => segs.some((s) => s.math));
 
-/** The note as an article: its title, the bookmark's site, then its blocks, the footnotes at the end. */
+/** The note as an article: its title, the bookmark's site, then its blocks. */
 async function noteNodes(note: PrintableNote): Promise<HTMLElement> {
 	const bookmark = note.type === 'bookmark' ? readBookmark(note.body) : null;
 	const parsed = parseNote(bookmark ? bookmarkNotes(note.body) : note.body);
@@ -227,15 +226,8 @@ async function noteNodes(note: PrintableNote): Promise<HTMLElement> {
 		article.append(box);
 	}
 	for (const b of blocks) {
-		const node = b.kind === 'Footnote' ? null : blockNode(b);
+		const node = blockNode(b);
 		if (node) article.append(node);
-	}
-	// the footnotes at the end, in the order of their numbers, under a short line
-	const footnotes = blocks.filter((b) => b.kind === 'Footnote').sort((a, z) => a.level - z.level);
-	if (footnotes.length > 0) {
-		const box = el('div', 'footnotes');
-		box.append(...footnotes.map(blockNode).filter((n) => n != null));
-		article.append(box);
 	}
 	return article;
 }

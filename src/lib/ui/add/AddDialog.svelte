@@ -8,6 +8,7 @@
 	import { TaskParse } from '$lib/logic/tasks/TaskLanguage';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import { wrapMarks } from '$lib/ui/components/wrapMarks';
 	import { shell } from '$lib/ui/context';
 	import { noteHref, type Scope } from '$lib/ui/navigation';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
@@ -236,11 +237,12 @@
 				<!-- svelte-ignore a11y_autofocus -->
 				<input class="big" bind:value={url} autofocus aria-label="Link" placeholder="https://…" inputmode="url" />
 				<input class="line" bind:value={title} aria-label="Title" placeholder="Title (the page's, if you leave it empty)" />
-				<textarea bind:value={body} rows="5" aria-label="Notes" placeholder="Your notes"></textarea>
+				<textarea use:wrapMarks bind:value={body} rows="5" aria-label="Notes" placeholder="Your notes"></textarea>
 			{:else}
 				<!-- svelte-ignore a11y_autofocus -->
 				<input class="big" bind:value={title} autofocus aria-label="Title" placeholder={current === 'list' ? 'List title' : 'Title'} />
 				<textarea
+					use:wrapMarks
 					bind:value={body}
 					rows="9"
 					aria-label={current === 'list' ? 'Items' : 'Text'}

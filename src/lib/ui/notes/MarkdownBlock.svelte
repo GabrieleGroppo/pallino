@@ -8,15 +8,12 @@
 	/** One block of a note's preview, as nodes: a heading, an item, a to-do, a quote or callout, code, a table… */
 	let {
 		block: b,
-		first = false,
 		folded,
 		onfold,
 		ontodo = undefined,
 		ontag = undefined
 	}: {
 		block: DrawnBlock;
-		/** The first of the footnotes, which have a short line above them. */
-		first?: boolean;
 		folded: boolean;
 		onfold: () => void;
 		ontodo?: (line: number) => void;
@@ -89,7 +86,7 @@
 		</table>
 	</div>
 {:else if b.kind === 'Footnote'}
-	<div class="footnote" class:first><span class="fn-num">{b.level || b.marker}.</span><span><Inline segs={b.segs} /></span></div>
+	<div class="footnote"><sup>{b.level || b.marker}</sup> <Inline segs={b.segs} /></div>
 {:else}
 	<p class="para"><Inline segs={b.segs} {ontag} /></p>
 {/if}
@@ -254,20 +251,10 @@
 		padding: 6px 12px;
 		border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
 	}
-	/* the footnotes at the end of the note, under a short line, each with its number (NotePreview.kt) */
 	.footnote {
-		display: flex;
-		gap: 6px;
 		font-size: 0.8em;
-		line-height: 1.45;
 		opacity: 0.85;
-	}
-	.footnote.first {
-		margin-top: 8px;
-		padding-top: 10px;
-		background: linear-gradient(color-mix(in srgb, currentColor 30%, transparent), color-mix(in srgb, currentColor 30%, transparent)) top left / 30% 1.5px no-repeat;
-	}
-	.fn-num {
-		flex: none;
+		border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+		padding-top: 8px;
 	}
 </style>

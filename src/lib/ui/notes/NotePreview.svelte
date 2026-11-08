@@ -57,15 +57,7 @@
 	});
 
 	const refs = $derived(referencesOf(note));
-	/** The blocks shown: the footnotes at the end, in the order of their numbers, as on the phone. */
-	const blocks = $derived.by(() => {
-		const shown = skipLine == null ? note.blocks : note.blocks.filter((b) => b.line !== skipLine);
-		if (!shown.some((b) => b.kind === 'Footnote')) return shown;
-		const notes = shown.filter((b) => b.kind === 'Footnote').sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
-		return [...shown.filter((b) => b.kind !== 'Footnote'), ...notes];
-	});
-	/** The first footnote has the short line above them all. */
-	const firstNote = $derived(blocks.find((b) => b.kind === 'Footnote')?.line ?? -1);
+	const blocks = $derived(skipLine == null ? note.blocks : note.blocks.filter((b) => b.line !== skipLine));
 
 	/**
 	 * What the list draws: the blocks, and a paragraph of thousands of pieces (a line of 50 KB, 8,000 bold words) in
@@ -226,7 +218,7 @@
 						{#if isPart(it)}
 							<p class="part"><Inline segs={it.segs} {ontag} /></p>
 						{:else}
-							<MarkdownBlock block={drawBlock(b, refs)} first={b.line === firstNote} folded={isFolded(b)} onfold={() => (folded = { ...folded, [b.line]: !isFolded(b) })} {ontodo} {ontag} />
+							<MarkdownBlock block={drawBlock(b, refs)} folded={isFolded(b)} onfold={() => (folded = { ...folded, [b.line]: !isFolded(b) })} {ontodo} {ontag} />
 						{/if}
 					</div>
 				{/if}
@@ -236,7 +228,7 @@
 		<div class="flow">
 			{#if !reading && blocks.length === 0}<p class="nothing">Nothing to preview yet.</p>{/if}
 			{#each blocks as b (b.line)}
-				<MarkdownBlock block={drawBlock(b, refs)} first={b.line === firstNote} folded={isFolded(b)} onfold={() => (folded = { ...folded, [b.line]: !isFolded(b) })} {ontodo} {ontag} />
+				<MarkdownBlock block={drawBlock(b, refs)} folded={isFolded(b)} onfold={() => (folded = { ...folded, [b.line]: !isFolded(b) })} {ontodo} {ontag} />
 			{/each}
 		</div>
 	{/if}

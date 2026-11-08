@@ -115,7 +115,7 @@ export function cardPreview(note: Note): CardPreview {
 	const skip = bookmark ? null : titleHeadingLine({ ...note, body: head });
 	const lines = head.split('\n');
 	const blocks = parseBlocks(head)
-		.filter((b) => b.line !== skip && b.kind !== 'Footnote' && !(b.kind === 'Paragraph' && isTagLine(lines[b.line] ?? '')))
+		.filter((b) => b.line !== skip && !(b.kind === 'Paragraph' && isTagLine(lines[b.line] ?? '')))
 		.slice(0, CARD_BLOCKS)
 		.map((b) => draw(b, { links: new Map(), footnotes: new Map() }));
 	return { blocks, bookmark, tags: note.tags };
