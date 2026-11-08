@@ -1,17 +1,22 @@
 <script lang="ts">
 	import type { DrawnBlock } from '$lib/logic/notes/preview';
+	import { calloutLook } from '$lib/logic/notes/callouts';
+	import Icon from '$lib/ui/components/Icon.svelte';
 	import Inline from './Inline.svelte';
 	import { formula } from './math';
 
 	/** One block of a note's preview, as nodes: a heading, an item, a to-do, a quote or callout, code, a table… */
 	let {
 		block: b,
+		first = false,
 		folded,
 		onfold,
 		ontodo = undefined,
 		ontag = undefined
 	}: {
 		block: DrawnBlock;
+		/** The first of the footnotes, which have a short line above them. */
+		first?: boolean;
 		folded: boolean;
 		onfold: () => void;
 		ontodo?: (line: number) => void;
@@ -19,7 +24,7 @@
 	} = $props();
 
 	const align = (a: string | undefined) => (a === 'Center' ? 'center' : a === 'End' ? 'right' : 'left');
-	const calloutTitle = $derived(b.callout ? b.callout.title || b.callout.kind.charAt(0) + b.callout.kind.slice(1).toLowerCase() : '');
+	const look = $derived(b.callout ? calloutLook(b.callout.kind) : null);
 </script>
 
 {#if b.kind === 'H1'}
@@ -38,15 +43,25 @@
 		<span><Inline segs={b.segs} {ontag} /></span>
 	</label>
 {:else if b.kind === 'Quote'}
-	{#if b.callout}
-		<div class="callout">
+	{#if b.callout && look}
+		<!-- a box in its kind's colour, an edge on the left, its icon and title; "[!TIP]-" starts closed (CalloutBlock.kt) -->
+		<div class="callout tone-{look.tone}" style:margin-left={`${b.level * 28}px`} data-callout={b.callout.kind.toLowerCase()}>
 			{#if b.callout.fold}
-				<button class="callout-title" aria-expanded={!folded} onclick={onfold}>{calloutTitle}</button>
+				<button class="callout-head" aria-expanded={!folded} onclick={onfold}>
+					<Icon name={look.icon} size={18} />
+					<span class="callout-title"><Inline segs={b.title ?? []} {ontag} /></span>
+					<span class="chevron" class:open={!folded}><Icon name="chevronDown" size={16} strokeWidth={2.4} /></span>
+				</button>
 			{:else}
-				<div class="callout-title">{calloutTitle}</div>
+				<div class="callout-head">
+					<Icon name={look.icon} size={18} />
+					<span class="callout-title"><Inline segs={b.title ?? []} {ontag} /></span>
+				</div>
 			{/if}
-			{#if !folded}
-				{#each b.lines ?? [] as l, i (i)}<p><Inline segs={l} {ontag} /></p>{/each}
+			{#if !folded && (b.lines?.length ?? 0) > 0}
+				<div class="callout-text">
+					{#each b.lines ?? [] as l, i (i)}<p><Inline segs={l} {ontag} /></p>{/each}
+				</div>
 			{/if}
 		</div>
 	{:else}
@@ -74,7 +89,7 @@
 		</table>
 	</div>
 {:else if b.kind === 'Footnote'}
-	<div class="footnote"><sup>{b.level || b.marker}</sup> <Inline segs={b.segs} /></div>
+	<div class="footnote" class:first><span class="fn-num">{b.level || b.marker}.</span><span><Inline segs={b.segs} /></span></div>
 {:else}
 	<p class="para"><Inline segs={b.segs} {ontag} /></p>
 {/if}
@@ -141,28 +156,55 @@
 		border-left: 3px solid color-mix(in srgb, currentColor 45%, transparent);
 		opacity: 0.92;
 	}
+	/* a pale box with dark text in the light theme, a deep one with light text in the dark: the tones are in app.css */
 	.callout {
-		border-radius: 14px;
-		background: color-mix(in srgb, currentColor 10%, transparent);
-		padding: 12px 16px;
+		--c-text: #1b1b21;
+		border-radius: 12px;
+		background: var(--c-bg);
+		color: var(--c-text);
+		/* a straight edge on the left, cut by the box's corners */
+		box-shadow: inset 4px 0 0 var(--c-accent);
+		padding: 10px 14px 10px 16px;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 4px;
 	}
-	.callout-title {
+	:global(:root[data-theme='dark']) .callout {
+		--c-text: #ededf2;
+	}
+	.callout-head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: var(--c-accent);
 		font-weight: 700;
+		font-size: 0.88em;
+		line-height: 1.35;
 		border: 0;
 		background: none;
 		padding: 0;
 		text-align: left;
-		font-size: inherit;
-		color: inherit;
+		width: 100%;
 	}
-	button.callout-title::before {
-		content: '▸ ';
+	button.callout-head {
+		cursor: pointer;
 	}
-	button.callout-title[aria-expanded='true']::before {
-		content: '▾ ';
+	.callout-title {
+		min-width: 0;
+	}
+	.chevron {
+		display: flex;
+		transition: transform 0.15s ease;
+	}
+	.chevron.open {
+		transform: rotate(180deg);
+	}
+	.callout-text {
+		display: flex;
+		flex-direction: column;
+	}
+	.callout :global(.hl) {
+		color: #1b1b21;
 	}
 	pre {
 		margin: 0;
@@ -212,10 +254,20 @@
 		padding: 6px 12px;
 		border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
 	}
+	/* the footnotes at the end of the note, under a short line, each with its number (NotePreview.kt) */
 	.footnote {
+		display: flex;
+		gap: 6px;
 		font-size: 0.8em;
+		line-height: 1.45;
 		opacity: 0.85;
-		border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-		padding-top: 8px;
+	}
+	.footnote.first {
+		margin-top: 8px;
+		padding-top: 10px;
+		background: linear-gradient(color-mix(in srgb, currentColor 30%, transparent), color-mix(in srgb, currentColor 30%, transparent)) top left / 30% 1.5px no-repeat;
+	}
+	.fn-num {
+		flex: none;
 	}
 </style>

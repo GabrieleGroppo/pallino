@@ -30,6 +30,7 @@
 			'Notes',
 			[
 				['E', 'Edit the note shown'],
+				['Ctrl P', 'Export the note as PDF (print)'],
 				['Esc', 'Back to the preview, or out of full screen'],
 				['Ctrl Enter', 'Save in Add']
 			]

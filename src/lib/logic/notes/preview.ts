@@ -1,5 +1,6 @@
 import type { Note } from '$lib/data/notes/Note';
 import { bookmarkNotes, readBookmark, type BookmarkPreview } from './bookmarks';
+import { calloutTitle, quoteLine } from './callouts';
 import { parseBlocks, type Block, type BlockKind, type ColumnAlign } from './markdownBlocks';
 import { inlineSegments, type References, type Seg } from './markdownInline';
 import { isTagLine, titleHeadingLine } from './NoteLanguage';
@@ -18,6 +19,8 @@ export interface DrawnBlock {
 	raw?: string;
 	table?: { header: Seg[][]; rows: Seg[][][]; aligns: ColumnAlign[] };
 	callout?: { kind: string; title: string; fold: '+' | '-' | null };
+	/** A callout's title, read: the one written, or its kind's name. */
+	title?: Seg[];
 }
 
 function draw(b: Block, refs: References): DrawnBlock {
@@ -30,8 +33,11 @@ function draw(b: Block, refs: References): DrawnBlock {
 		segs: b.kind === 'Code' || b.kind === 'Math' || b.kind === 'Table' || b.kind === 'Quote' ? [] : inlineSegments(b.text, refs)
 	};
 	if (b.kind === 'Code' || b.kind === 'Math') out.raw = b.text;
-	if (b.kind === 'Quote') out.lines = b.text === '' ? [] : b.text.split('\n').map((l) => inlineSegments(l, refs));
-	if (b.callout) out.callout = b.callout;
+	if (b.kind === 'Quote') out.lines = b.text === '' ? [] : b.text.split('\n').map((l) => inlineSegments(quoteLine(l), refs));
+	if (b.callout) {
+		out.callout = b.callout;
+		out.title = inlineSegments(calloutTitle(b.callout), refs);
+	}
 	if (b.table) {
 		out.table = {
 			header: b.table.header.map((c) => inlineSegments(c, refs)),
@@ -109,7 +115,7 @@ export function cardPreview(note: Note): CardPreview {
 	const skip = bookmark ? null : titleHeadingLine({ ...note, body: head });
 	const lines = head.split('\n');
 	const blocks = parseBlocks(head)
-		.filter((b) => b.line !== skip && !(b.kind === 'Paragraph' && isTagLine(lines[b.line] ?? '')))
+		.filter((b) => b.line !== skip && b.kind !== 'Footnote' && !(b.kind === 'Paragraph' && isTagLine(lines[b.line] ?? '')))
 		.slice(0, CARD_BLOCKS)
 		.map((b) => draw(b, { links: new Map(), footnotes: new Map() }));
 	return { blocks, bookmark, tags: note.tags };

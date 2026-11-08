@@ -10,6 +10,7 @@
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import NoteEditor from './NoteEditor.svelte';
 	import NotePreview from './NotePreview.svelte';
+	import { printNote } from './printNote';
 	import { NoteViewModel } from './NoteViewModel.svelte';
 
 	type View = 'center' | 'wide' | 'full';
@@ -57,10 +58,24 @@
 		if (entry != null) toast(`Deleted “${title}”`, async () => void (await app.trash.restore(entry)));
 	}
 
-	function exportAs(format: 'pallino' | 'md') {
+	async function exportAs(format: 'pallino' | 'md') {
 		menuOpen = false;
+		// what was typed a moment ago is in the file too
+		await vm.flush();
 		const f = vm.exportFile(format);
 		if (f) download(f.name, f.text, format === 'md' ? 'text/markdown' : 'text/plain');
+	}
+
+	/** The note as a page of its own, to the browser's print: "Save as PDF" in Chrome. */
+	async function exportPdf() {
+		menuOpen = false;
+		const n = s.note;
+		if (!n) return;
+		try {
+			await printNote({ title: s.note?.title ?? n.title, body: s.body, type: n.type, skipLine: s.skipLine });
+		} catch {
+			toast("Couldn't prepare the note for printing");
+		}
 	}
 
 	function onKeydown(e: KeyboardEvent) {
@@ -71,6 +86,12 @@
 			if (menuOpen) menuOpen = false;
 			else if (editing) void stopEditing();
 			else if (view === 'full') onview('center');
+			return;
+		}
+		// the browser's print would print the app around the note: Ctrl P prints the note, as Export as PDF
+		if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p' && s.note) {
+			e.preventDefault();
+			void exportPdf();
 			return;
 		}
 		if (!inField && !editing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'e' && s.note) {
@@ -114,6 +135,7 @@
 						>
 						<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
 						<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
+						<button role="menuitem" title="Ctrl P" onclick={exportPdf}><Icon name="printer" size={18} />Export as PDF…</button>
 						{#if s.spaces.length > 1}
 							<label class="move"
 								><span>Move to</span><select

@@ -215,3 +215,64 @@ textarea::placeholder {
 		transition-duration: 0.01ms !important;
 	}
 }
+
+/*
+ * The tones of a note's callouts ("> [!TIP]", ui/notes/CalloutBlock.kt): a box and an accent (its title, icon and
+ * edge), pale in the light theme and deep in the dark, so that it reads on every space's colour, like ==highlight==.
+ */
+.tone-blue {
+	--c-bg: #e6eeff;
+	--c-accent: #1e5bd6;
+}
+.tone-green {
+	--c-bg: #e3f4e8;
+	--c-accent: #1c7a3a;
+}
+.tone-purple {
+	--c-bg: #f0e8ff;
+	--c-accent: #6b3cc9;
+}
+.tone-amber {
+	--c-bg: #fff1d9;
+	--c-accent: #955600;
+}
+.tone-red {
+	--c-bg: #fde6e6;
+	--c-accent: #c0302b;
+}
+.tone-teal {
+	--c-bg: #def3f2;
+	--c-accent: #00756a;
+}
+.tone-grey {
+	--c-bg: #efeff3;
+	--c-accent: #4a4a55;
+}
+:root[data-theme='dark'] .tone-blue {
+	--c-bg: #1b2740;
+	--c-accent: #8db4ff;
+}
+:root[data-theme='dark'] .tone-green {
+	--c-bg: #16301f;
+	--c-accent: #7cd39a;
+}
+:root[data-theme='dark'] .tone-purple {
+	--c-bg: #271f40;
+	--c-accent: #c2a5ff;
+}
+:root[data-theme='dark'] .tone-amber {
+	--c-bg: #35290f;
+	--c-accent: #ffc46b;
+}
+:root[data-theme='dark'] .tone-red {
+	--c-bg: #3a1a1a;
+	--c-accent: #ff8f87;
+}
+:root[data-theme='dark'] .tone-teal {
+	--c-bg: #12302f;
+	--c-accent: #70d5ca;
+}
+:root[data-theme='dark'] .tone-grey {
+	--c-bg: #26262d;
+	--c-accent: #c4c4cf;
+}

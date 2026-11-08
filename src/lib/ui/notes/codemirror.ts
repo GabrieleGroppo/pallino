@@ -55,7 +55,9 @@ export function createEditor(parent: HTMLElement, text: string, onChange: (text:
 				history(),
 				drawSelection(),
 				EditorView.lineWrapping,
-				markdown({ base: markdownLanguage }),
+				// no Setext headings, as on the phone (docs/MARKDOWN.md): "Words" with "-" or "---" typed under it
+				// stays words, and "---" is a line
+				markdown({ base: markdownLanguage, extensions: [{ remove: ['SetextHeading'] }] }),
 				syntaxHighlighting(highlight),
 				keymap.of([...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
 				placeholder(hint),

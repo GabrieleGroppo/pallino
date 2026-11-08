@@ -199,6 +199,11 @@ function load(): Promise<Render<HTMLElement>> {
 	return loading;
 }
 
+/** KaTeX loaded: after it, [drawFormula] draws at once (a note printed whole needs its formulas there). */
+export function formulasReady(): Promise<void> {
+	return render ? Promise.resolve() : load().then(() => undefined);
+}
+
 /** A formula as it is shown: a link in it is words that open nothing, as on the phone; one with nothing to see is null. */
 function drawn(r: Render<HTMLElement>, latex: string, display: boolean): HTMLElement | null {
 	let out: HTMLElement | null;

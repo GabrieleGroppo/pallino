@@ -8,7 +8,7 @@
 	 * styled words (a note of 150 KB) costs a loop, not thousands of reactive blocks. A link opens in a new tab, only
 	 * for http(s), mailto and tel (webAddress keeps no other).
 	 */
-	function build(target: HTMLElement, segs: Seg[], ontag?: (tag: string) => void) {
+	export function build(target: HTMLElement, segs: Seg[], ontag?: (tag: string) => void) {
 		const nodes: Node[] = [];
 		for (const s of segs) {
 			let cls = '';

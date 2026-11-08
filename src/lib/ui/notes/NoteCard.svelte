@@ -8,10 +8,18 @@
 	import Inline from './Inline.svelte';
 	import { formula } from './math';
 	import { cardPreview } from '$lib/logic/notes/preview';
+	import { calloutLook } from '$lib/logic/notes/callouts';
+	import { listStyle, noteStats } from '$lib/logic/notes/NoteLanguage';
 
 	let { note, space, project, showSpace }: { note: Note; space: Space | undefined; project: Project | undefined; showSpace: boolean } = $props();
 
 	const preview = $derived(cardPreview(note));
+	/** A list with ticks: how many are ticked, of how many (NoteViews.kt). */
+	const progress = $derived.by(() => {
+		if (note.type !== 'list' || listStyle(note.body) !== 'Checks') return null;
+		const st = noteStats(note.body);
+		return st.todos > 0 ? `${st.todos - st.todosOpen}/${st.todos}` : null;
+	});
 	let host = $derived(preview.bookmark ? new URL(preview.bookmark.url).hostname.replace(/^www\./, '') : '');
 </script>
 
@@ -38,8 +46,14 @@
 					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}{b.done ? '☑' : '☐'}&nbsp;{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
 					{#if b.kind === 'Code'}<code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code>
 					{:else if b.kind === 'Math'}<span class="formula" use:formula={b.raw ?? ''}><code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code></span>
-					{:else if b.kind === 'Quote'}<span class="quote">{#each b.lines ?? [] as l, i (i)}<Inline segs={l} />{' '}{/each}</span>
-					{:else if b.kind === 'Table'}<span class="quote">{b.table?.header.map((c) => c.map((x) => x.text).join('')).join(' · ')}</span>
+					{:else if b.kind === 'Quote'}<span class="quote {b.callout ? `callout tone-${calloutLook(b.callout.kind).tone}` : ''}"
+							>{#if b.callout}<b><Inline segs={b.title ?? []} />:</b>{' '}{/if}{#each b.lines ?? [] as l, i (i)}<Inline segs={l} />{' '}{/each}</span
+						>
+					{:else if b.kind === 'Table' && b.table}<span class="rows"
+							>{#each [b.table.header, ...b.table.rows].slice(0, 3) as r, ri (ri)}<span class="row" class:heading={ri === 0}
+									>{#each r as c, ci (ci)}{#if ci > 0}{' · '}{/if}<Inline segs={c} />{/each}</span
+								>{/each}</span
+						>
 					{:else if b.kind === 'Rule'}<span class="hr"></span>
 					{:else}<Inline segs={b.segs} />{/if}
 				</div>
@@ -49,6 +63,7 @@
 	<div class="foot">
 		{#if showSpace || project}<span class="dot"></span>{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{project?.name ?? ''}{/if}
 		{#each note.tags as t (t)}<span class="chip">#{t}</span>{/each}
+		{#if progress}<span class="progress" aria-label={`${progress} ticked`}>{progress}</span>{/if}
 	</div>
 </a>
 
@@ -100,9 +115,22 @@
 	.line.heading {
 		font-weight: 700;
 	}
+	/* a quote's bar; a callout's in its kind's colour, with its title (NoteViews.kt) */
 	.quote {
-		opacity: 0.85;
-		font-style: italic;
+		display: block;
+		border-left: 2px solid color-mix(in srgb, currentColor 45%, transparent);
+		padding-left: 6px;
+	}
+	.quote.callout {
+		border-left-color: var(--c-accent);
+	}
+	/* a table's first rows, their cells separated by " · " */
+	.rows {
+		display: flex;
+		flex-direction: column;
+	}
+	.row.heading {
+		font-weight: 700;
 	}
 	code {
 		font-family: ui-monospace, monospace;
@@ -164,6 +192,10 @@
 	}
 	.chip {
 		font-weight: 400;
+		opacity: 0.8;
+	}
+	.progress {
+		margin-left: auto;
 		opacity: 0.8;
 	}
 	/* low colour: a neutral chip with the page's text; the space's name and dot keep its colour (Space.cardBg) */
