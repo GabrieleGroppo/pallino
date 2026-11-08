@@ -147,6 +147,19 @@ describe('notes', () => {
 		expect(autoTitle('list', '')).toBe('New list');
 	});
 
+	it("takes a long note's title from its start, as a short one", () => {
+		const filler = '- an item #tag\n'.repeat(500);
+		expect(noteTitleFrom('Intro line\n# The heading\n' + filler)).toBe('The heading');
+		expect(noteTitleFrom('```\n# not a heading\n```\n# Real one\n' + filler)).toBe('Real one');
+		expect(noteTitleFrom('**bold** '.repeat(8000))).toBe('bold bold bold bold bold…');
+		// what a short note gives, a long one gives
+		expect(noteTitleFrom('# #only #tags\nFirst words here\n' + filler)).toBe(noteTitleFrom('# #only #tags\nFirst words here'));
+		const big = '# Big\n\n' + 'Some text.\n'.repeat(20_000);
+		const t0 = performance.now();
+		for (let i = 0; i < 20; i++) noteTitleFrom(big + i);
+		expect(performance.now() - t0).toBeLessThan(200);
+	});
+
 	it('counts and toggles to-dos', () => {
 		expect(noteStats('- [ ] a\n- [x] b\n```\n- [ ] c\n```')).toEqual({ todos: 2, todosOpen: 1, hasHeading: false });
 		expect(toggleTodoLine('- [ ] a\n- [x] b', 0)).toBe('- [x] a\n- [x] b');

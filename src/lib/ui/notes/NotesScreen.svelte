@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
+	import { measureLater } from '$lib/ui/components/measureLater';
 	import type { Note } from '$lib/data/notes/Note';
 	import { NOTE_CONTENT_LABELS, NO_TAG, type NoteContent } from '$lib/logic/notes/NoteFilters';
 	import Chip from '$lib/ui/components/Chip.svelte';
@@ -73,9 +74,8 @@
 			})
 		);
 	});
-	function measure(node: HTMLDivElement) {
-		$virtualizer.measureElement(node);
-	}
+	// measured together after each batch of rows, so the page is laid out once (measureLater)
+	const measure = measureLater((node) => $virtualizer.measureElement(node as HTMLDivElement));
 
 	let filtersOpen = $state(false);
 	const ADD_MODE = { notes: 'note', lists: 'list', bookmarks: 'bookmark' } as const;

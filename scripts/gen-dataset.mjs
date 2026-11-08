@@ -113,4 +113,8 @@ const backup = {
 };
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(backup));
+
+// the heavy notes alone, for the test of a long note's preview (restored in a moment)
+const heavy = { ...backup, tasks: [], notes: notes.filter((n) => n.id === BIG_NOTE_ID || n.title.startsWith('Slow:')) };
+writeFileSync(join(dirname(out), 'heavy-notes.json'), JSON.stringify(heavy));
 console.log(`${tasks.length} tasks, ${notes.length} notes (big note ${Math.round(big.length / 1024)} KB) → ${out}`);

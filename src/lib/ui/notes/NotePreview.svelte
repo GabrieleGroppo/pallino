@@ -1,11 +1,17 @@
 <script lang="ts">
-	import type { DrawnBlock } from '$lib/logic/notes/preview';
+	import { untrack } from 'svelte';
+	import { createVirtualizer } from '@tanstack/svelte-virtual';
+	import { measureLater } from '$lib/ui/components/measureLater';
+	import { drawBlock, referencesOf, type DrawnBlock, type ParsedBlock, type ParsedNote } from '$lib/logic/notes/preview';
+	import type { Seg } from '$lib/logic/notes/markdownInline';
 	import Inline from './Inline.svelte';
-	import { readBlocks } from './markdownClient';
+	import MarkdownBlock from './MarkdownBlock.svelte';
+	import { readNote } from './markdownClient';
 
 	/**
-	 * A note's text as it reads: nodes built from its blocks, never HTML from the text. A long note's blocks come from
-	 * the markdown worker, and are drawn a slice at a time, so the page never waits on them.
+	 * A note's text as it reads, and the box it scrolls in. Nodes are built from its blocks, never HTML from the text.
+	 * A long note opens on its start, read at once, while the markdown worker reads the rest; then only the blocks in
+	 * view are drawn (what the task list does with its tasks), so 150 KB opens, scrolls and ticks like a short note.
 	 */
 	let {
 		body,
@@ -14,245 +20,254 @@
 		ontag = undefined
 	}: { body: string; skipLine?: number | null; ontodo?: (line: number) => void; ontag?: (tag: string) => void } = $props();
 
-	const SLICE = 150;
-	let blocks = $state.raw<DrawnBlock[]>([]);
-	let shown = $state(SLICE);
+	/** Up to this many blocks all of them are drawn (finding in the page works); beyond, the ones in view. */
+	const VIRTUAL_FROM = 150;
+
+	let note = $state.raw<ParsedNote>({ blocks: [], links: [], footnotes: [] });
 	let reading = $state(false);
+	/** A text long enough for the worker: drawn as a virtual list from its first screen. */
+	let long = $state(false);
 	let folded = $state<Record<number, boolean>>({});
 	let generation = 0;
 
 	$effect(() => {
 		const text = body;
-		const skip = skipLine;
 		const mine = ++generation;
-		const r = readBlocks(text, skip);
-		if (Array.isArray(r)) {
-			blocks = r;
-			reading = false;
-		} else {
-			reading = true;
-			r.then((b) => {
+		const r = readNote(text);
+		// a changed text (a to-do ticked) keeps what is drawn until the worker has read it again
+		untrack(() => {
+			reading = r.later != null;
+			long = r.later != null;
+			if (!r.later) note = r.now;
+			// a long note's first screen comes in the task after the page's frame: two short tasks, not a long one
+			else if (note.blocks.length === 0)
+				setTimeout(() => {
+					if (mine === generation && note.blocks.length === 0) note = r.now;
+				}, 0);
+		});
+		r.later
+			?.then(async (full) => {
+				// receiving thousands of blocks is a task; drawing them is the next one, so neither blocks the page long
+				await new Promise((resolve) => setTimeout(resolve, 0));
 				if (mine !== generation) return;
-				blocks = b;
+				note = full;
 				reading = false;
-			}).catch(() => (reading = false));
+			})
+			.catch(() => (reading = false));
+	});
+
+	const refs = $derived(referencesOf(note));
+	const blocks = $derived(skipLine == null ? note.blocks : note.blocks.filter((b) => b.line !== skipLine));
+
+	/**
+	 * What the list draws: the blocks, and a paragraph of thousands of pieces (a line of 50 KB, 8,000 bold words) in
+	 * parts of a few hundred, each drawn only when in view. A part ends at a space, so the text reads on.
+	 */
+	/** A part of a long paragraph: its pieces; [more] when another part follows it. Other items are the blocks. */
+	interface Part {
+		part: true;
+		key: string;
+		block: ParsedBlock;
+		segs: Seg[];
+		more: boolean;
+	}
+	type Item = ParsedBlock | Part;
+	const isPart = (it: Item): it is Part => 'part' in it;
+	const keyOf = (it: Item) => (isPart(it) ? it.key : it.line);
+	const blockOf = (it: Item) => (isPart(it) ? it.block : it);
+	const PART_SEGS = 60;
+	const PART_CHARS = 1000;
+
+	function parts(d: DrawnBlock): Seg[][] {
+		const out: Seg[][] = [];
+		let cur: Seg[] = [];
+		let chars = 0;
+		const flush = () => {
+			if (cur.length > 0) out.push(cur);
+			cur = [];
+			chars = 0;
+		};
+		for (const seg of d.segs) {
+			let text = seg.text;
+			// a piece of plain text longer than a part goes in several, cut at a space when there is one
+			while (text.length > PART_CHARS) {
+				let cut = text.lastIndexOf(' ', PART_CHARS);
+				if (cut < PART_CHARS / 2) cut = PART_CHARS;
+				cur.push({ ...seg, text: text.slice(0, cut) });
+				flush();
+				text = text.slice(cut);
+			}
+			cur.push(text === seg.text ? seg : { ...seg, text });
+			chars += text.length;
+			if (cur.length >= PART_SEGS || chars >= PART_CHARS) flush();
 		}
-	});
+		flush();
+		return out;
+	}
 
-	// the next slice after each frame, until every block is drawn
+	const tooLong = (b: ParsedBlock) => b.kind === 'Paragraph' && b.drawn != null && (b.drawn.segs.length > PART_SEGS || b.text.length > PART_CHARS);
+	const items = $derived.by<Item[]>(() => {
+		// most notes have no such paragraph: the blocks are the items, with nothing made for them
+		if (!blocks.some(tooLong)) return blocks;
+		const out: Item[] = [];
+		for (const b of blocks) {
+			if (tooLong(b)) {
+				const ps = parts(b.drawn!);
+				ps.forEach((segs, i) => out.push({ part: true, key: `${b.line}:${i}`, block: b, segs, more: i < ps.length - 1 }));
+			} else out.push(b);
+		}
+		return out;
+	});
+	const virtual = $derived(long || items.length > VIRTUAL_FROM || items.length > blocks.length);
+
+	// while nothing else happens, the blocks' pieces are read ahead, so scrolling only builds nodes
 	$effect(() => {
-		const total = blocks.length;
-		if (shown >= total) return;
-		const handle = requestAnimationFrame(() => (shown = Math.min(total, shown + SLICE)));
-		return () => cancelAnimationFrame(handle);
+		const list = blocks;
+		const r = refs;
+		let i = 0;
+		let handle = 0;
+		const idle = (globalThis.requestIdleCallback ?? ((f: IdleRequestCallback) => setTimeout(() => f({ didTimeout: false, timeRemaining: () => 8 }), 50))) as typeof requestIdleCallback;
+		const cancel = (globalThis.cancelIdleCallback ?? clearTimeout) as typeof cancelIdleCallback;
+		const work = (deadline: IdleDeadline) => {
+			// a few milliseconds at a time: the browser's idle time can be 50 ms, a long task of its own
+			const until = performance.now() + 8;
+			while (i < list.length && deadline.timeRemaining() > 1 && performance.now() < until) drawBlock(list[i++], r);
+			if (i < list.length) handle = idle(work);
+		};
+		if (list.length > VIRTUAL_FROM) handle = idle(work);
+		return () => cancel(handle);
 	});
 
-	const visible = $derived(blocks.length > shown ? blocks.slice(0, shown) : blocks);
-
-	function foldedAt(b: DrawnBlock): boolean {
+	function isFolded(b: ParsedBlock): boolean {
 		return folded[b.line] ?? b.callout?.fold === '-';
 	}
+
+	// ---- only the blocks in view, for a long note ----
+	let scrollEl = $state<HTMLDivElement | null>(null);
+	const virtualizer = createVirtualizer<HTMLDivElement, HTMLDivElement>({
+		count: 0,
+		getScrollElement: () => scrollEl,
+		estimateSize: () => 44,
+		// blocks can be tall (a table, a code block): a few beyond the screen are enough
+		overscan: 5
+	});
+
+	/** A first guess of a block's height, before it is measured: by its kind and how much text it has. */
+	function lines(text: string): number {
+		let n = 1;
+		for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) n++;
+		return n;
+	}
+
+	function estimate(item: Item | undefined): number {
+		if (!item) return 44;
+		if (isPart(item)) return Math.ceil(item.segs.reduce((n, x) => n + x.text.length, 0) / 64) * 29 + (item.more ? 0 : 16);
+		const b = item;
+		const line = 29;
+		const gap = 16;
+		switch (b.kind) {
+			case 'H1':
+				return 46 + gap;
+			case 'H2':
+				return 38 + gap;
+			case 'H3':
+				return line + gap;
+			case 'Rule':
+				return 12 + gap;
+			case 'Code':
+			case 'Math':
+				return (lines(b.text) + 1) * 21 + gap;
+			case 'Table':
+				return ((b.table?.rows.length ?? 0) + 1) * 34 + gap;
+			case 'Quote':
+				return lines(b.text) * line + (b.callout ? 30 : 0) + gap;
+			default:
+				return Math.max(1, Math.ceil(b.text.length / 64)) * line + gap;
+		}
+	}
+
+	$effect(() => {
+		const list = items;
+		const on = virtual;
+		// the virtualizer asks for the key and the guessed height of every row below one just measured, at each
+		// scroll: worked out once per text, they are a look-up
+		const keys = on ? list.map(keyOf) : [];
+		const sizes = on ? Float64Array.from(list, estimate) : new Float64Array(0);
+		// setOptions updates the virtualizer's store: untracked, or this effect would run again forever
+		untrack(() =>
+			$virtualizer.setOptions({
+				count: on ? list.length : 0,
+				getItemKey: (i) => keys[i] ?? i,
+				estimateSize: (i) => sizes[i] ?? 44
+			})
+		);
+	});
+
+	// measured together after each batch of rows, so the page is laid out once (measureLater)
+	const measure = measureLater((node) => $virtualizer.measureElement(node as HTMLDivElement));
 </script>
 
-<div class="md" aria-busy={reading}>
-	{#each visible as b (b.line)}
-		{#if b.kind === 'H1'}
-			<h2 class="h1"><Inline segs={b.segs} {ontag} /></h2>
-		{:else if b.kind === 'H2'}
-			<h3 class="h2"><Inline segs={b.segs} {ontag} /></h3>
-		{:else if b.kind === 'H3'}
-			<h4 class="h3"><Inline segs={b.segs} {ontag} /></h4>
-		{:else if b.kind === 'Bullet'}
-			<div class="item" style:margin-left={`${b.level * 28}px`}><span class="bullet" class:hollow={b.level % 2 === 1}></span><span><Inline segs={b.segs} {ontag} /></span></div>
-		{:else if b.kind === 'Numbered'}
-			<div class="item" style:margin-left={`${b.level * 28}px`}><span class="num">{b.marker}</span><span><Inline segs={b.segs} {ontag} /></span></div>
-		{:else if b.kind === 'Todo'}
-			<label class="item todo" class:done={b.done} style:margin-left={`${b.level * 28}px`}>
-				<input type="checkbox" checked={b.done} disabled={!ontodo} onchange={() => ontodo?.(b.line)} />
-				<span><Inline segs={b.segs} {ontag} /></span>
-			</label>
-		{:else if b.kind === 'Quote'}
-			{#if b.callout}
-				<div class="callout" class:folded={foldedAt(b)}>
-					{#if b.callout.fold}
-						<button class="callout-title" aria-expanded={!foldedAt(b)} onclick={() => (folded = { ...folded, [b.line]: !foldedAt(b) })}
-							>{b.callout.title || b.callout.kind.charAt(0) + b.callout.kind.slice(1).toLowerCase()}</button
-						>
-					{:else}
-						<div class="callout-title">{b.callout.title || b.callout.kind.charAt(0) + b.callout.kind.slice(1).toLowerCase()}</div>
-					{/if}
-					{#if !foldedAt(b)}
-						{#each b.lines ?? [] as l, i (i)}<p><Inline segs={l} {ontag} /></p>{/each}
-					{/if}
-				</div>
-			{:else}
-				<blockquote style:margin-left={`${b.level * 18}px`}>
-					{#each b.lines ?? [] as l, i (i)}<p><Inline segs={l} {ontag} /></p>{/each}
-				</blockquote>
-			{/if}
-		{:else if b.kind === 'Code'}
-			<pre class="code" data-lang={b.marker || undefined}><code>{b.raw}</code></pre>
-		{:else if b.kind === 'Math'}
-			<pre class="math"><code>{b.raw}</code></pre>
-		{:else if b.kind === 'Rule'}
-			<hr />
-		{:else if b.kind === 'Table' && b.table}
-			<div class="table-wrap">
-				<table>
-					<thead>
-						<tr>{#each b.table.header as c, i (i)}<th style:text-align={b.table.aligns[i] === 'Center' ? 'center' : b.table.aligns[i] === 'End' ? 'right' : 'left'}><Inline segs={c} /></th>{/each}</tr>
-					</thead>
-					<tbody>
-						{#each b.table.rows as r, ri (ri)}
-							<tr>{#each r as c, i (i)}<td style:text-align={b.table.aligns[i] === 'Center' ? 'center' : b.table.aligns[i] === 'End' ? 'right' : 'left'}><Inline segs={c} /></td>{/each}</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		{:else if b.kind === 'Footnote'}
-			<div class="footnote"><sup>{b.level || b.marker}</sup> <Inline segs={b.segs} /></div>
-		{:else}
-			<p class="para"><Inline segs={b.segs} {ontag} /></p>
-		{/if}
-	{/each}
+<div class="preview" bind:this={scrollEl} aria-busy={reading} data-blocks={blocks.length}>
+	{#if virtual}
+		<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
+			{#each $virtualizer.getVirtualItems() as row (row.key)}
+				{@const it = items[row.index]}
+				{#if it}
+					{@const b = blockOf(it)}
+					<div class="item" class:more={isPart(it) && it.more} data-index={row.index} use:measure style:transform={`translateY(${row.start}px)`}>
+						{#if isPart(it)}
+							<p class="part"><Inline segs={it.segs} {ontag} /></p>
+						{:else}
+							<MarkdownBlock block={drawBlock(b, refs)} folded={isFolded(b)} onfold={() => (folded = { ...folded, [b.line]: !isFolded(b) })} {ontodo} {ontag} />
+						{/if}
+					</div>
+				{/if}
+			{/each}
+		</div>
+	{:else}
+		<div class="flow">
+			{#each blocks as b (b.line)}
+				<MarkdownBlock block={drawBlock(b, refs)} folded={isFolded(b)} onfold={() => (folded = { ...folded, [b.line]: !isFolded(b) })} {ontodo} {ontag} />
+			{/each}
+		</div>
+	{/if}
 </div>
 
 <style>
-	.md {
-		display: flex;
-		flex-direction: column;
-		gap: var(--md-gap, 14px);
+	.preview {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		padding-bottom: 24px;
 		font-size: var(--md-size, 19px);
 		line-height: 1.5;
 		overflow-wrap: anywhere;
+		scrollbar-width: thin;
+		scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+		contain: strict;
 	}
-	h2,
-	h3,
-	h4,
-	p {
-		margin: 0;
-	}
-	.h1 {
-		font-size: 1.45em;
-		line-height: 1.2;
-		font-weight: 700;
-		margin-top: 0.3em;
-	}
-	.h2 {
-		font-size: 1.2em;
-		font-weight: 700;
-		margin-top: 0.2em;
-	}
-	.h3 {
-		font-size: 1.05em;
-		font-weight: 700;
-	}
-	.item {
-		display: flex;
-		align-items: flex-start;
-		gap: 14px;
-	}
-	.bullet {
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		background: currentColor;
-		margin: 0.62em 8px 0 7px;
-		flex: none;
-	}
-	.bullet.hollow {
-		background: transparent;
-		box-shadow: inset 0 0 0 1.5px currentColor;
-	}
-	.num {
-		min-width: 22px;
-		text-align: right;
-		flex: none;
-	}
-	.todo input {
-		width: 22px;
-		height: 22px;
-		margin: 0.2em 0 0;
-		accent-color: currentColor;
-		flex: none;
-		cursor: pointer;
-	}
-	.todo.done span {
-		text-decoration: line-through;
-		opacity: 0.75;
-	}
-	blockquote {
-		margin: 0;
-		padding-left: 16px;
-		border-left: 3px solid color-mix(in srgb, currentColor 45%, transparent);
-		opacity: 0.92;
-	}
-	.callout {
-		border-radius: 14px;
-		background: color-mix(in srgb, currentColor 10%, transparent);
-		padding: 12px 16px;
+	.flow {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--md-gap, 14px);
 	}
-	.callout-title {
-		font-weight: 700;
-		border: 0;
-		background: none;
-		padding: 0;
-		text-align: left;
-		font-size: inherit;
-		color: inherit;
-	}
-	button.callout-title::before {
-		content: '▸ ';
-	}
-	button.callout-title[aria-expanded='true']::before {
-		content: '▾ ';
-	}
-	pre {
-		margin: 0;
-		padding: 12px 14px;
-		border-radius: 12px;
-		background: color-mix(in srgb, currentColor 10%, transparent);
-		overflow-x: auto;
-		font-size: 0.75em;
-		line-height: 1.5;
-	}
-	code {
-		font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', monospace;
-	}
-	.math {
-		text-align: center;
-		font-style: italic;
-	}
-	hr {
+	.sizer {
+		position: relative;
 		width: 100%;
-		border: 0;
-		border-top: 1.5px solid color-mix(in srgb, currentColor 30%, transparent);
-		margin: 4px 0;
 	}
-	.table-wrap {
-		overflow-x: auto;
+	.item {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 100%;
+		padding-bottom: var(--md-gap, 14px);
+		contain: layout style;
 	}
-	table {
-		border-collapse: collapse;
-		font-size: 0.85em;
-		min-width: 100%;
+	/* the parts of one long paragraph follow each other without the space between blocks */
+	.item.more {
+		padding-bottom: 0;
 	}
-	th {
-		background: color-mix(in srgb, currentColor 12%, transparent);
-		font-weight: 700;
-	}
-	th,
-	td {
-		padding: 6px 12px;
-		border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-	}
-	.footnote {
-		font-size: 0.8em;
-		opacity: 0.85;
-		border-top: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-		padding-top: 8px;
+	.part {
+		margin: 0;
 	}
 </style>

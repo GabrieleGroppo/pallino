@@ -157,7 +157,19 @@ export class NoteViewModel {
 		return { name: noteFileName(n, 'md'), text: heading + n.body.trim() + '\n' };
 	}
 
+	private scheduled = false;
+
+	/** A burst of changes (the five flows at start, a save and its echo) draws once. */
 	private compute() {
+		if (this.scheduled) return;
+		this.scheduled = true;
+		queueMicrotask(() => {
+			this.scheduled = false;
+			this.computeNow();
+		});
+	}
+
+	private computeNow() {
 		if (this.seen !== 0b11111) return;
 		const n = this.note;
 		if (!n) {

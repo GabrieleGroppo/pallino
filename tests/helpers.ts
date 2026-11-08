@@ -18,9 +18,10 @@ export async function start(page: Page, demo = true) {
 }
 
 /** The dataset of docs/WEB.md §2 (10,000 tasks, 2,000 notes), made once. */
-export function datasetPath(): string {
-	const path = join(process.cwd(), 'tests', '.cache', 'dataset.json');
-	if (!existsSync(path)) execFileSync('node', ['scripts/gen-dataset.mjs', path], { stdio: 'inherit' });
+export function datasetPath(name: 'dataset' | 'heavy-notes' = 'dataset'): string {
+	const dir = join(process.cwd(), 'tests', '.cache');
+	const path = join(dir, `${name}.json`);
+	if (!existsSync(path)) execFileSync('node', ['scripts/gen-dataset.mjs', join(dir, 'dataset.json')], { stdio: 'inherit' });
 	return path;
 }
 

@@ -70,9 +70,11 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	await start(page, false);
 	await restoreBackup(page, datasetPath());
 
-	if (browserName === 'chromium') {
+	// the plan's measure: Chromium with the CPU 4× slower; PERF_CPU_SLOWDOWN=1 measures at the machine's speed
+	const slowdown = Number(process.env.PERF_CPU_SLOWDOWN ?? 4);
+	if (browserName === 'chromium' && slowdown > 1) {
 		const cdp = await page.context().newCDPSession(page);
-		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+		await cdp.send('Emulation.setCPUThrottlingRate', { rate: slowdown });
 	}
 	const measures: Record<string, number> = {};
 
@@ -141,7 +143,7 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	mkdirSync('test-results', { recursive: true });
 	writeFileSync(`test-results/perf-${browserName}.json`, JSON.stringify(measures, null, 2));
 	await info.attach('measures', { body: JSON.stringify(measures, null, 2), contentType: 'application/json' });
-	console.log(`${browserName}${browserName === 'chromium' ? ' (CPU 4× slower)' : ''}:`, measures);
+	console.log(`${browserName}${browserName === 'chromium' && slowdown > 1 ? ` (CPU ${slowdown}× slower)` : ''}:`, measures);
 
 	expect.soft(measures.openToTasksMs, 'open from the cache to the Tasks list').toBeLessThan(1000);
 	expect.soft(measures.filterClickMs, 'a filter click').toBeLessThan(100);

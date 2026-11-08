@@ -173,9 +173,11 @@
 						<span class="b-url"><Icon name="link" size={14} />{bookmark.url}</span>
 					</a>
 				{/if}
-				<div class="scroll">
-					<NotePreview body={bookmark ? bookmarkNotes(s.body) : s.body} skipLine={bookmark ? null : s.skipLine} ontodo={bookmark ? undefined : (line) => vm.toggleTodo(line)} />
-				</div>
+				<NotePreview
+					body={bookmark ? bookmarkNotes(s.body) : s.body}
+					skipLine={bookmark ? null : s.skipLine}
+					ontodo={bookmark ? undefined : (line) => vm.toggleTodo(line)}
+				/>
 			{/if}
 		</div>
 
@@ -409,14 +411,6 @@
 		height: 1.5px;
 		background: rgba(255, 255, 255, 0.3);
 		flex: none;
-	}
-	.scroll {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		padding-bottom: 24px;
-		scrollbar-width: thin;
-		scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
 	}
 	.bookmark {
 		display: flex;

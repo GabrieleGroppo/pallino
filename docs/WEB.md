@@ -31,7 +31,7 @@ Playwright, Chromium headless con CPU rallentata 4× (CDP), dataset di 10.000 ta
 | Long task dopo il clic su un filtro | ≤ 50 ms | 50–60 ms ✗ (al limite) |
 | Tasto nella lista (task seguente) | nessun long task > 50 ms | 0–76 ms ✗ (al limite) |
 | Digitazione in una nota da 150 KB: frame | ≤ 50 ms | 50 ms ✓ (al limite) |
-| Anteprima Markdown di 150 KB | nel worker, senza bloccare | analisi nel worker ✓; disegno a fette di 150 blocchi, long task fino a 180–330 ms ✗ |
+| Anteprima Markdown di 150 KB | nel worker, senza bloccare | analisi nel worker, disegno dei soli blocchi in vista: vedi sotto ✓ (al limite con CPU 4×) |
 | JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 117 KB ✓ |
 | Worker del database | da misurare | 67 KB compressi |
 | WebAssembly di SQLite | da misurare | 398 KB compressi (in cache dopo la prima visita) |
@@ -39,6 +39,41 @@ Playwright, Chromium headless con CPU rallentata 4× (CDP), dataset di 10.000 ta
 Prima delle ottimizzazioni la digitazione nella nota grande dava long task di 1,7 s e l'apertura della nota 1,2 s: il
 titolo automatico rileggeva tutto il testo a ogni tasto. Ora il titolo legge solo l'inizio del testo, fino al primo
 `# titolo` (`titleRegion` in `logic/notes/NoteLanguage.ts`).
+
+### Nota Markdown pesante (`tests/note-perf.spec.ts`)
+
+La nota di 150 KB del dataset (4.554 blocchi: titoli, elenchi, to-do, citazioni, tabelle, codice) e i casi lenti di
+`docs/MARKDOWN.md`, ciascuno una nota: aperti dalla scheda, scorsi dall'inizio alla fine con la rotella (400 px a
+fotogramma), saltati in cima e a metà, con un to-do spuntato a metà.
+
+Come è fatta l'anteprima (`ui/notes/NotePreview.svelte`):
+
+- l'inizio del testo (2.000 caratteri) si legge subito sul thread principale, il resto nel worker del Markdown, che
+  manda blocchi semplici; i pezzi in linea (stili, link, tag) si leggono solo per i blocchi che entrano in vista, e
+  nel tempo libero per gli altri, a fette di 8 ms;
+- oltre 150 blocchi (e sempre per una nota lunga) si disegnano solo quelli in vista (TanStack Virtual), misurati tutti
+  insieme dopo ogni gruppo, così la pagina si impagina una volta sola; chiavi e altezze stimate calcolate una volta per
+  testo;
+- un paragrafo di migliaia di pezzi (una riga di 50 KB, 8.000 grassetti) va a parti di 60 pezzi, interrotte a uno
+  spazio, ognuna disegnata solo in vista;
+- i pezzi si costruiscono con chiamate DOM dirette (sempre nodi di testo, mai HTML), non con un blocco reattivo per
+  pezzo; ricevere i blocchi dal worker e disegnarli sono due task distinti.
+
+| Cosa | Velocità della macchina | CPU 4× più lenta |
+| :--- | :--- | :--- |
+| Primi blocchi visibili dopo il clic | 114 ms | 250–360 ms |
+| Nota intera letta (worker) | 176 ms | 380–500 ms |
+| Blocchi nel DOM (su 4.554) | 23 | 23 |
+| Long task all'apertura | 0 | 0–87 ms |
+| Scorrimento con la rotella: frame più lungo | 17 ms | 50–100 ms |
+| Salto in cima e a metà: long task | 0 | 0–53 ms |
+| To-do spuntato a metà: long task | 0 | 0 |
+| Casi lenti (50 KB di `[`, 5.000 commenti, 154 KB di stili, 48 KB di grassetto): apertura | 140–220 ms, nessun long task | 0–77 ms di long task |
+
+Alla velocità della macchina la nota pesante scorre a 60 fotogrammi al secondo senza un long task; con la CPU 4× più
+lenta i picchi restano vicini ai 50 ms (questo contenitore è rumoroso: ±30 ms tra un'esecuzione e l'altra), e il test
+li segnala. Prima di queste modifiche l'apertura bloccava la pagina per 1,2 s, il caso dei 5.000 commenti per 0,8 s e
+quello dei 48 KB di grassetto per 0,7 s.
 
 **Da decidere prima della fase 3** (il piano dice: se le soglie non sono rispettate si decide prima di andare avanti):
 
@@ -48,7 +83,6 @@ titolo automatico rileggeva tutto il testo a ogni tasto. Ora il titolo legge sol
    del resto.
 3. Long task dei filtri e dei tasti (circa 15 ms senza rallentamento): la ricostruzione delle righe a ogni cambio.
    Opzione: tenere le righe per giorno e rifare solo quelle toccate.
-4. Anteprima: il disegno di 3.900 blocchi; opzione: virtualizzare anche l'anteprima, come la lista.
 
 ## Differenze dal piano
 

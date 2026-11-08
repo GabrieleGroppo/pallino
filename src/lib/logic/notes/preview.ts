@@ -42,12 +42,53 @@ function draw(b: Block, refs: References): DrawnBlock {
 	return out;
 }
 
-/** Every block of [body], read for drawing (what the markdown worker does for long notes). */
-export function drawBlocks(body: string, skipLine: number | null = null): DrawnBlock[] {
+/**
+ * A note's text read into blocks: what the markdown worker sends for a long note. Plain blocks are cheap to send
+ * and to receive; the page draws a block's pieces (its styles, links, tags) only when the block comes into view. A
+ * block of very long text comes drawn already, so even that never weighs on the page.
+ */
+export interface ParsedNote {
+	blocks: ParsedBlock[];
+	links: [string, string][];
+	footnotes: [string, number][];
+}
+
+export type ParsedBlock = Block & { drawn?: DrawnBlock };
+
+/** Beyond this many characters a block's pieces are read in the worker too. */
+const LONG_BLOCK = 2000;
+
+export function parseNote(body: string): ParsedNote {
 	const refs = noteReferences(body);
-	return parseBlocks(body)
-		.filter((b) => b.line !== skipLine)
-		.map((b) => draw(b, refs));
+	const blocks: ParsedBlock[] = parseBlocks(body).map((b) => (b.text.length > LONG_BLOCK ? { ...b, drawn: draw(b, refs) } : b));
+	return { blocks, links: [...refs.links], footnotes: [...refs.footnotes] };
+}
+
+/**
+ * The start of a long text, read at once for the first screen while the worker reads the rest: up to [chars], cut
+ * at the end of a line. The worker's blocks then take their place, with the same line numbers.
+ */
+export function parseHead(body: string, chars = 2000): ParsedNote {
+	if (body.length <= chars) return parseNote(body);
+	const cut = body.lastIndexOf('\n', chars);
+	return parseNote(body.slice(0, cut > 0 ? cut : chars));
+}
+
+export function referencesOf(p: ParsedNote): References {
+	return { links: new Map(p.links), footnotes: new Map(p.footnotes) };
+}
+
+const drawnBlocks = new WeakMap<Block, DrawnBlock>();
+
+/** A block's pieces, read the first time it is drawn and kept with it. */
+export function drawBlock(b: ParsedBlock, refs: References): DrawnBlock {
+	if (b.drawn) return b.drawn;
+	let d = drawnBlocks.get(b);
+	if (!d) {
+		d = draw(b, refs);
+		drawnBlocks.set(b, d);
+	}
+	return d;
 }
 
 /** The first lines of a note, for its card: only the start of the text is read, however long it is. */

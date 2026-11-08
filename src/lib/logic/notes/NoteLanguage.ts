@@ -139,10 +139,24 @@ export function shortTitle(s: string): string {
 const NOT_TITLES = new Set<BlockKind>(['Code', 'Math', 'Table', 'Footnote']);
 
 /**
- * The lines a title can come from: up to the first "# heading" outside code blocks, or the first lines when there is
- * none. A title never depends on what comes after, so a note of 150 KB costs what its start costs, at every key.
+ * Where a long note's title comes from: the line of its first "# heading" outside code blocks, or else its first
+ * words. A title never depends on what comes after, so a note of 150 KB, or a line of 50 KB, costs what its start
+ * costs, at every key.
  */
-function titleRegion(body: string): { text: string; h1: number | null } {
+interface TitleRegion {
+	/** The first heading's line, and its number; null without one at the start. */
+	heading: string | null;
+	line: number | null;
+	/** The start of the text, for a title from the first words. */
+	head: string;
+}
+
+/** How far into a long note its title's heading is looked for (Android reads it all; a heading this far down is rare). */
+const REGION_LINES = 2000;
+/** How much of a long text without a heading gives its first words: more than a title ever takes. */
+const HEAD_CHARS = 1500;
+
+function titleRegion(body: string): TitleRegion {
 	const lines = body.split('\n', REGION_LINES);
 	let fence: string | null = null;
 	for (let i = 0; i < lines.length; i++) {
@@ -153,22 +167,14 @@ function titleRegion(body: string): { text: string; h1: number | null } {
 			else if (l.trim().startsWith(fence)) fence = null;
 			continue;
 		}
-		if (fence == null && /^ {0,3}#\s+\S/.test(l)) return { text: lines.slice(0, i + 1).join('\n'), h1: i };
+		if (fence == null && /^ {0,3}#\s+\S/.test(l)) return { heading: l.slice(0, HEAD_CHARS), line: i, head: '' };
 	}
-	// no heading at the start: a short text is read whole; a long one gives its first block's words, near the top
-	return { text: body.length <= 20_000 ? body : lines.slice(0, 200).join('\n'), h1: null };
+	const head = body.length <= 20_000 ? body : lines.slice(0, 200).join('\n').slice(0, HEAD_CHARS);
+	return { heading: null, line: null, head };
 }
 
-/** How far into a long note its title's heading is looked for (Android reads it all; a heading this far down is rare). */
-const REGION_LINES = 2000;
-
-/**
- * A title for a note whose title was left empty: its first "# heading", whole; without one, its first line
- * shortened. Either without Markdown, #tags or &project; "New note" when there is no text.
- */
-export function noteTitleFrom(body: string): string {
-	const region = body.length > 4000 ? titleRegion(body).text : body;
-	const blocks = parseBlocks(stripProjects(stripTags(region))).filter((b) => !NOT_TITLES.has(b.kind));
+function titleFromText(text: string): string {
+	const blocks = parseBlocks(stripProjects(stripTags(text))).filter((b) => !NOT_TITLES.has(b.kind));
 	const words = (b: Block) => {
 		const w = trimEndChars(plainText(b.text).replace(/\s+/gu, ' '), TITLE_TRIM);
 		return w.trim() === '' ? null : w;
@@ -182,6 +188,22 @@ export function noteTitleFrom(body: string): string {
 		if (w) return shortTitle(w);
 	}
 	return 'New note';
+}
+
+/**
+ * A title for a note whose title was left empty: its first "# heading", whole; without one, its first line
+ * shortened. Either without Markdown, #tags or &project; "New note" when there is no text.
+ */
+export function noteTitleFrom(body: string): string {
+	if (body.length <= 4000) return titleFromText(body);
+	const r = titleRegion(body);
+	if (r.heading != null) {
+		const t = titleFromText(r.heading);
+		// a heading of only #tags gives no title: the start of the text does
+		if (t !== 'New note') return t;
+		return titleFromText(body.split('\n', 200).join('\n').slice(0, HEAD_CHARS));
+	}
+	return titleFromText(r.head);
 }
 
 // ---------- lists ----------
@@ -240,10 +262,17 @@ export function listTitleFrom(body: string): string {
 
 /** The title a note takes when none is written: a list's items, a bookmark's page, or the first line of a text. */
 export function autoTitle(type: NoteType, body: string): string {
-	if (type === 'list') return listTitleFrom(body);
-	if (type === 'bookmark') return readBookmark(body)?.title ?? 'New bookmark';
-	return noteTitleFrom(body);
+	// asked again and again for the same text (each screen that shows the note, each change): read once
+	const cache = titleCache[type];
+	const known = cache.get(body);
+	if (known !== undefined) return known;
+	const title = type === 'list' ? listTitleFrom(body) : type === 'bookmark' ? (readBookmark(body)?.title ?? 'New bookmark') : noteTitleFrom(body);
+	if (cache.size >= 64) cache.delete(cache.keys().next().value!);
+	cache.set(body, title);
+	return title;
 }
+
+const titleCache: Record<NoteType, Map<string, string>> = { note: new Map(), list: new Map(), template: new Map(), bookmark: new Map() };
 
 /** Whether [note]'s title is the one its text gives it: such a title follows the text. */
 export function hasAutoTitle(note: Pick<Note, 'title' | 'type' | 'body'>): boolean {
@@ -256,9 +285,14 @@ export function hasAutoTitle(note: Pick<Note, 'title' | 'type' | 'body'>): boole
  */
 export function titleHeadingLine(note: Pick<Note, 'title' | 'type' | 'body'>): number | null {
 	if (note.type === 'list' || !hasAutoTitle(note)) return null;
-	// only the start of the text holds the heading a title comes from
-	const region = note.body.length > 4000 ? titleRegion(note.body).text : note.body;
-	return parseBlocks(region).find((b) => b.kind === 'H1' && noteTitleFrom('# ' + b.text) === note.title)?.line ?? null;
+	if (note.body.length > 4000) {
+		// only the first heading can be the one a title comes from
+		const r = titleRegion(note.body);
+		if (r.heading == null || r.line == null) return null;
+		const h = parseBlocks(r.heading)[0];
+		return h?.kind === 'H1' && noteTitleFrom('# ' + h.text) === note.title ? r.line : null;
+	}
+	return parseBlocks(note.body).find((b) => b.kind === 'H1' && noteTitleFrom('# ' + b.text) === note.title)?.line ?? null;
 }
 
 /** The tags a note is filtered by: its own, and the #tags in its title and text (a bookmark's notes only). */

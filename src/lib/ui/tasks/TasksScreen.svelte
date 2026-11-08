@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
+	import { measureLater } from '$lib/ui/components/measureLater';
 	import type { NoteId, TaskId } from '$lib/data/ids';
 	import type { Task } from '$lib/data/tasks/Task';
 	import { personTokenAtCursor, projectSlug, projectTokenAtCursor } from '$lib/logic/tasks/TaskLanguage';
@@ -89,19 +90,21 @@
 	});
 	$effect(() => {
 		const rows = s.rows;
+		// asked for every row below one just measured: worked out once per list
+		const keys = rows.map((r) => r.key);
+		const sizes = Float64Array.from(rows, (r, i) => (r.kind === 'header' ? (i === 0 ? 34 : 52) : 84));
 		// setOptions updates the virtualizer's store: read without tracking it, or this effect would run again forever
 		untrack(() =>
 			$virtualizer.setOptions({
 			count: rows.length,
-			getItemKey: (i) => rows[i]?.key ?? i,
-			estimateSize: (i) => (rows[i]?.kind === 'header' ? (i === 0 ? 34 : 52) : 84)
+			getItemKey: (i) => keys[i] ?? i,
+			estimateSize: (i) => sizes[i] ?? 84
 			})
 		);
 	});
 
-	function measure(node: HTMLDivElement) {
-		$virtualizer.measureElement(node);
-	}
+	// measured together after each batch of rows, so the page is laid out once (measureLater)
+	const measure = measureLater((node) => $virtualizer.measureElement(node as HTMLDivElement));
 
 	// ---- quick add ----
 	let draft = $state('');
