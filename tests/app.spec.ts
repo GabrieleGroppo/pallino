@@ -134,20 +134,24 @@ test.describe('Notes', () => {
 		await expect(page.getByRole('article', { name: 'Reading list' })).toBeVisible();
 	});
 
-	test('draws formulas; prices and what KaTeX can’t read stay as written', async ({ page }) => {
+	test('draws formulas as the phone does, half-written and chemistry too, never as errors; prices stay words', async ({ page }) => {
 		await start(page);
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
 		await add.getByLabel('Title').fill('Formulas');
-		await add.getByLabel('Text').fill('Loss $x^2$, from $5 to $10\n\n$$\n\\frac{a}{b}\n$$\n\nBroken $\\frac{1}{$');
+		await add
+			.getByLabel('Text')
+			.fill('Loss $x^2$, from $5 to $10\n\n$$\n\\frac{a}{b}\n$$\n\nBroken $\\frac{1}{$, $\\ce{H2O}$, $\\badcommand{x}$, $E = mc^2 \\tag{1}$');
 		await add.getByRole('button', { name: 'Save' }).click();
 		const note = page.getByRole('article', { name: 'Formulas' });
-		// one in the line, one on lines of its own
-		await expect(note.locator('.katex')).toHaveCount(2);
+		// five in the line, one on lines of its own: none left as written, none in KaTeX's error red
+		await expect(note.locator('.katex')).toHaveCount(6);
 		await expect(note.locator('.katex-display')).toHaveCount(1);
+		await expect(note.locator('.inline .math:not(.drawn)')).toHaveCount(0);
+		await expect(note.locator('.formula:not(.drawn)')).toHaveCount(0);
+		await expect(note.locator('[style*="cc0000"]')).toHaveCount(0);
 		await expect(note.getByText('from $5 to $10')).toBeVisible();
-		await expect(note.getByText('$\\frac{1}{$')).toBeVisible();
 	});
 });
 

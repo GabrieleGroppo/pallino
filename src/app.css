@@ -184,6 +184,12 @@ textarea::placeholder {
 	outline-offset: 2px;
 }
 
+/* a link in a formula (\href): its words, underlined, opening nothing, as on the phone (ui/notes/math.ts) */
+.katex .formula-link {
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
 .visually-hidden {
 	position: absolute;
 	width: 1px;
