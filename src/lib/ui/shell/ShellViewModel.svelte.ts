@@ -64,12 +64,13 @@ export class ShellViewModel {
 			(info) => this.set({ storage: info.storage }),
 			(e) => this.set({ error: String(e?.message ?? e) })
 		);
+		// the worker answers in order: the small queries and the tasks first, the notes (their whole text) last
 		this.stops.push(
-			app.tasks.observeTasks().subscribe((v) => this.got1('tasks', () => (this.tasks = v))),
-			app.notes.observeNotes().subscribe((v) => this.got1('notes', () => (this.notes = v))),
+			app.settings.observeSettings().subscribe((v) => this.got1('settings', () => (this.settings = v))),
 			app.spaces.observeSpaces().subscribe((v) => this.got1('spaces', () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => this.got1('projects', () => (this.projects = v))),
-			app.settings.observeSettings().subscribe((v) => this.got1('settings', () => (this.settings = v)))
+			app.tasks.observeTasks().subscribe((v) => this.got1('tasks', () => (this.tasks = v))),
+			app.notes.observeNotes().subscribe((v) => this.got1('notes', () => (this.notes = v)))
 		);
 	}
 

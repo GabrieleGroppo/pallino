@@ -12,6 +12,6 @@
 		"noUncheckedIndexedAccess": false,
 		"moduleResolution": "bundler",
 		"lib": ["ES2022", "DOM", "DOM.Iterable", "WebWorker"],
-		"types": ["vite/client", "@vite-pwa/sveltekit"]
+		"types": ["vite/client", "@vite-pwa/sveltekit", "node"]
 	}
 }

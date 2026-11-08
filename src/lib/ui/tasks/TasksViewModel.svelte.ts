@@ -99,7 +99,8 @@ export class TasksViewModel {
 		const got = (bit: number, assign: () => void) => {
 			assign();
 			seen |= 1 << bit;
-			this.got = seen === 0b111111;
+			// the notes (for a task's link) can come after: the list doesn't wait for them
+			this.got = (seen & 0b101111) === 0b101111;
 			this.recompute();
 		};
 		this.stops.push(

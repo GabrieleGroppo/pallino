@@ -36,8 +36,11 @@ export function readHabit(o: unknown): HabitProgress {
 	};
 }
 
+/** What a task that never repeated keeps: most of them, read without parsing. */
+const NO_HABIT_JSON = '{"total":0,"streak":0,"best":0,"lastCompleted":null,"lastScheduled":null}';
+
 export function decodeHabit(text: string | null | undefined): HabitProgress {
-	if (!text) return NO_HABIT;
+	if (!text || text === NO_HABIT_JSON) return NO_HABIT;
 	try {
 		return readHabit(JSON.parse(text));
 	} catch {

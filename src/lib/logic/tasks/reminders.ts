@@ -100,6 +100,19 @@ export function parseReminder(expr: string, now: LocalDateTime): Reminder | null
 
 /** "5:00 PM" (a task's time) → 17:00; null for what isn't a time. */
 export function timeOf(label: string): LocalTime | null {
+	if (label === '') return null;
+	// a list reads the same few labels thousands of times
+	const known = timeCache.get(label);
+	if (known !== undefined) return known;
+	const t = readTime(label);
+	if (timeCache.size > 2000) timeCache.clear();
+	timeCache.set(label, t);
+	return t;
+}
+
+const timeCache = new Map<string, LocalTime | null>();
+
+function readTime(label: string): LocalTime | null {
 	const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/iu.exec(label.trim());
 	if (!m) return null;
 	const h12 = Number(m[1]) % 12;

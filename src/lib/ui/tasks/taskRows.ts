@@ -41,6 +41,33 @@ export interface RowInputs {
 	now: LocalDateTime;
 }
 
+interface TaskIndex {
+	byId: Map<TaskId, Task>;
+	progress: Map<TaskId, [number, number]>;
+}
+
+/** What doesn't change with the filters, read once per list of tasks (a new list comes after every change). */
+const indexes = new WeakMap<Task[], TaskIndex>();
+
+function indexOf(all: Task[]): TaskIndex {
+	let index = indexes.get(all);
+	if (index) return index;
+	const byId = new Map<TaskId, Task>();
+	const progress = new Map<TaskId, [number, number]>();
+	for (const t of all) {
+		byId.set(t.id, t);
+		if (t.parentId == null) continue;
+		const p = progress.get(t.parentId);
+		if (p) {
+			p[0] += t.done ? 1 : 0;
+			p[1]++;
+		} else progress.set(t.parentId, [t.done ? 1 : 0, 1]);
+	}
+	index = { byId, progress };
+	indexes.set(all, index);
+	return index;
+}
+
 /**
  * The list as the phone shows it (ui/tasks/TasksScreen.kt): tasks with no date first, as the Inbox (the nearest
  * deadline at the top), then by day; subtasks indented under their parent, when it is open; a subtask whose parent
@@ -48,15 +75,9 @@ export interface RowInputs {
  */
 export function taskRows(input: RowInputs): TaskListRow[] {
 	const { visible, all, spaces, projectNames, space, projectPicked, expanded, today, now } = input;
-	const byId = new Map(all.map((t) => [t.id, t]));
+	const { byId, progress } = indexOf(all);
 	const visibleIds = new Set(visible.map((t) => t.id));
 	const children = new Map<TaskId, Task[]>();
-	const progress = new Map<TaskId, [number, number]>();
-	for (const t of all) {
-		if (t.parentId == null) continue;
-		const p = progress.get(t.parentId) ?? [0, 0];
-		progress.set(t.parentId, [p[0] + (t.done ? 1 : 0), p[1] + 1]);
-	}
 	for (const t of visible) {
 		if (t.parentId != null && visibleIds.has(t.parentId)) {
 			const list = children.get(t.parentId) ?? [];
