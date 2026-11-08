@@ -16,7 +16,8 @@ const WEB_TABLES = ['CREATE TABLE IF NOT EXISTS `web_note_edits` (`note_id` TEXT
 
 let sqlite3: Sqlite3Static;
 let db: Database;
-let opened: OpenResult | null = null;
+/** The one opening: every message waits on the same one, so the pool is installed once. */
+let opening: Promise<OpenResult> | null = null;
 const statements = new Map<string, PreparedStatement>();
 
 function post(message: WorkerMessage) {
@@ -27,7 +28,14 @@ async function openPool(): Promise<Database | null> {
 	// the previous leader's worker may still hold the files for a moment after its tab closed
 	for (let attempt = 0; attempt < 12; attempt++) {
 		try {
-			const pool = await sqlite3.installOpfsSAHPoolVfs({ name: 'pallino', directory: '.pallino-db', initialCapacity: 6 });
+			const pool = await sqlite3.installOpfsSAHPoolVfs({
+				name: 'pallino',
+				directory: '.pallino-db',
+				initialCapacity: 6,
+				// a failure must never take the stored files with it; a retry must really try again
+				preserveOnInitFailure: true,
+				forceReinitIfPreviouslyFailed: attempt > 0
+			} as Parameters<Sqlite3Static['installOpfsSAHPoolVfs']>[0]);
 			return new pool.OpfsSAHPoolDb('/pallino.sqlite3');
 		} catch (e) {
 			const message = String((e as Error)?.message ?? e);
@@ -39,8 +47,12 @@ async function openPool(): Promise<Database | null> {
 	return null;
 }
 
-async function open(): Promise<OpenResult> {
-	if (opened) return opened;
+function open(): Promise<OpenResult> {
+	opening ??= openOnce();
+	return opening;
+}
+
+async function openOnce(): Promise<OpenResult> {
 	sqlite3 = await sqlite3InitModule();
 	const persistent = await openPool();
 	db = persistent ?? new sqlite3.oo1.DB(':memory:', 'ct');
@@ -75,8 +87,7 @@ async function open(): Promise<OpenResult> {
 	} else {
 		for (const q of WEB_TABLES) db.exec(q);
 	}
-	opened = { storage: persistent ? 'opfs-sahpool' : 'memory', version: SCHEMA_VERSION, sqlite: sqlite3.version.libVersion, created };
-	return opened;
+	return { storage: persistent ? 'opfs-sahpool' : 'memory', version: SCHEMA_VERSION, sqlite: sqlite3.version.libVersion, created };
 }
 
 function query(sql: string, bind?: SqlValue[]) {

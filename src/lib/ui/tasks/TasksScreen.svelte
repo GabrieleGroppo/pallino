@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, tick } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
@@ -89,11 +89,14 @@
 	});
 	$effect(() => {
 		const rows = s.rows;
-		$virtualizer.setOptions({
+		// setOptions updates the virtualizer's store: read without tracking it, or this effect would run again forever
+		untrack(() =>
+			$virtualizer.setOptions({
 			count: rows.length,
 			getItemKey: (i) => rows[i]?.key ?? i,
 			estimateSize: (i) => (rows[i]?.kind === 'header' ? (i === 0 ? 34 : 52) : 84)
-		});
+			})
+		);
 	});
 
 	function measure(node: HTMLDivElement) {
