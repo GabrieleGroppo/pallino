@@ -258,7 +258,9 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     val initials: String get() = (firstNameState.take(1) + lastNameState.take(1)).uppercase().ifEmpty { "?" }
 
     /** A name typed before 0.9 (one field), offered on the welcome screen. */
-    val legacyName: String? get() = persistence?.getSetting("profileName")
+    val legacyName: String? get() = legacyNameState
+
+    private var legacyNameState: String? = null
 
     private var lowColourState = false
 
@@ -511,13 +513,14 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         return true
     }
 
-    /** Reads every preference from the database (defaults where none is saved). */
-    private fun loadSettings(get: (String) -> String? = { persistence?.getSetting(it) }) {
+    /** Reads every preference, in one reading of the saved ones (defaults where none is saved). */
+    private fun loadSettings(get: (String) -> String? = persistence?.allSettings().orEmpty()::get) {
         spaceOpeningState = SpaceOpeningPreferences.read(get("spaceOpening")).remap { it.takeIf { id -> spaceOf(id) != null } }
         navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"))
         recentSearchesState = readRecentSearches(get("recentSearches"))
         spaceState = get("space")?.let(::SpaceId)?.takeIf { spaceOf(it) != null } ?: spaces.first().id
         keyboardBarState = get("keyboardBar") != "false"
+        legacyNameState = get("profileName")
         firstNameState = get("user_first").orEmpty()
         lastNameState = get("user_last").orEmpty()
         showAddTilesState = get("taskTiles") != "false"
