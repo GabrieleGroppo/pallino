@@ -105,7 +105,10 @@ class RoomStore(
 
     fun observeMeta(key: String): Flow<String?> = db.data().observeMeta(key)
 
-    /** Everything as stored, read in one transaction; read only: what it would save goes nowhere. */
+    /**
+     * The data as stored, read only: what it would save goes nowhere. The spaces, projects, places and preferences are
+     * read here, in one transaction; the tasks, the notes and the trash when what is worked out from it needs them.
+     */
     private fun read(): DataEditor = db.runInTransaction<DataEditor> { DataEditor(ReadOnly(RoomPersistence(db, clock)), clock) }
 
     /** The reading after every change, shared by every observer. */

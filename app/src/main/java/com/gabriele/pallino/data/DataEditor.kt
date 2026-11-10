@@ -45,13 +45,25 @@ private val NO_SPACE = SpaceId("")
 /**
  * The app's rules over everything it keeps: tasks, notes, spaces and their people, projects, places, the trash and the
  * preferences. It is made for one change at a time: the Room repositories ([com.gabriele.pallino.data.local.RoomStore])
- * load it from the database inside a transaction, apply one operation, and every list it saves through [persistence]
- * is written as the rows that changed; then it is dropped. Nothing of it lives on between changes: the database is
+ * load it from the database inside a transaction (the tasks, the notes and the trash only if the operation needs them),
+ * apply one operation, and every list it saves through [persistence] is written as the rows that changed; then it is
+ * dropped. Nothing of it lives on between changes: the database is
  * the only copy. Made without [persistence], it works on its own lists (tests, reading a backup).
  */
 class DataEditor(private val persistence: Persistence? = null, private val clock: Clock = Clock.systemDefaultZone()) {
-    val tasks = mutableListOf<Task>()
-    val notes = mutableListOf<Note>()
+    /** Whether [tasks], [notes] were never saved (a new start): read with them. */
+    private var tasksUnsaved = false
+    private var notesUnsaved = false
+
+    /**
+     * Every task, in list order. Read the first time something needs them, as [notes] and [trash]: what reads or changes
+     * only the spaces, the projects or the preferences doesn't read the tasks and the texts of the notes.
+     */
+    val tasks: MutableList<Task> by lazy { persistence?.loadTasks()?.toMutableList() ?: mutableListOf<Task>().also { tasksUnsaved = true } }
+
+    /** Every note, whole, in list order; read the first time something needs them. */
+    val notes: MutableList<Note> by lazy { persistence?.loadNotes()?.toMutableList() ?: mutableListOf<Note>().also { notesUnsaved = true } }
+
     val projects = mutableListOf<Project>()
     /** Known locations, for "at …" in tasks. */
     val places = mutableListOf<Place>()
@@ -437,20 +449,15 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     val hasOwnData: Boolean get() = tasks.isNotEmpty() || notes.isNotEmpty()
 
     init {
-        val savedTasks = persistence?.loadTasks()
-        val savedNotes = persistence?.loadNotes()
-        val newStart = savedTasks == null && savedNotes == null
-        tasks.addAll(savedTasks.orEmpty())
-        notes.addAll(savedNotes.orEmpty())
-        if (savedTasks == null) saveTasks()
-        if (savedNotes == null) saveNotes()
         val savedSpaces = persistence?.loadSpaces()
         val savedProjects = persistence?.loadProjects()
         projects.addAll(savedProjects.orEmpty())
         if (savedSpaces.isNullOrEmpty()) {
-            // tasks with no saved spaces are from before 0.10, when the three spaces were fixed
+            // a new start, or tasks with no saved spaces: from before 0.10, when the three spaces were fixed
+            val newStart = tasks.isEmpty() && notes.isEmpty() && tasksUnsaved && notesUnsaved
             setSpaces(savedSpaces ?: if (newStart) defaultSpaces() else legacySpaces())
             saveSpaces()
+            markSaved()
         } else {
             // as they were saved: what older versions left to fix is fixed as the app starts (startUp)
             spaces.clear()
@@ -470,6 +477,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
      */
     fun startUp() {
         repair()
+        markSaved()
         val kept = trash
         if (trashExpired) persistence?.saveTrash(kept.toList())
     }
@@ -480,6 +488,18 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
      * the same name, no subtasks of subtasks. The rules keep all of it true as they change the data; what comes from
      * outside (a backup, the trash) is fixed as it comes in.
      */
+    /** Saves the lists never saved (empty ones), so that the next start knows it isn't a new one. */
+    private fun markSaved() {
+        if (tasksUnsaved) {
+            saveTasks()
+            tasksUnsaved = false
+        }
+        if (notesUnsaved) {
+            saveNotes()
+            notesUnsaved = false
+        }
+    }
+
     private fun repair() {
         val before = spaces.toList()
         setSpaces(before)

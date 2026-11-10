@@ -14,10 +14,14 @@ class LoadingTest {
         var trashReads = 0
         var trash: List<Trashed> = emptyList()
         var saves = 0
+        var taskReads = 0
+        var noteReads = 0
 
         override fun getSetting(key: String) = p.getSetting(key).also { settingReads++ }
         override fun allSettings() = p.allSettings().also { allSettingsReads++ }
         override fun loadTrash() = trash.also { trashReads++ }
+        override fun loadTasks() = p.loadTasks().also { taskReads++ }
+        override fun loadNotes() = p.loadNotes().also { noteReads++ }
         override fun saveTrash(trash: List<Trashed>) { this.trash = trash }
         override fun saveTasks(tasks: List<Task>) = p.saveTasks(tasks).also { saves++ }
         override fun saveNotes(notes: List<Note>) = p.saveNotes(notes).also { saves++ }
@@ -33,6 +37,8 @@ class LoadingTest {
         allSettingsReads = 0
         trashReads = 0
         saves = 0
+        taskReads = 0
+        noteReads = 0
     }
 
     @Test
@@ -89,5 +95,28 @@ class LoadingTest {
         p.saves = 0
         started(p)
         assertEquals(0, p.saves)
+    }
+
+    @Test
+    fun whatTouchesOnlyTheSpacesOrThePreferencesDoesNotReadTheTasksAndTheNotes() {
+        val p = saved()
+        val s = editor(p)
+        assertEquals(demoSpaces().map { it.name }, s.spaces.map { it.name })
+        assertEquals(demoProjects(), s.projects)
+        editor(p).firstName = "Ada"
+        editor(p).addPerson(sid(0), "Bruno")
+        assertEquals(0, p.taskReads)
+        assertEquals(0, p.noteReads)
+        editor(p).toggleTask(tid(1))
+        assertEquals(1, p.taskReads)
+    }
+
+    @Test
+    fun aNewStartIsToldFromDataWithNoSpacesSaved() {
+        assertEquals(listOf("Personal"), started(MemoryPersistence()).spaces.map { it.name })
+        // tasks from before 0.10, when the three spaces were fixed
+        val old = MemoryPersistence(tasks = listOf(Task(tid(1), SpaceId("x"), "Old")))
+        assertEquals(listOf("University", "Personal", "Rotaract"), started(old).spaces.take(3).map { it.name })
+        assertEquals(emptyList<Note>(), old.notes) // saved as empty, so the next start isn't a new one
     }
 }

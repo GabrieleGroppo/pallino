@@ -16,7 +16,8 @@ import java.time.Clock
 /**
  * The data in the Room database, as [com.gabriele.pallino.data.DataEditor] loads and saves it: each save is compared
  * with what was loaded or last written, and only the rows that changed are written. [RoomStore] uses it inside a
- * transaction; the legacy importer to write and read back what it moved.
+ * transaction; the legacy importer to write and read back what it moved. The tasks and the notes, which the editor
+ * reads only when something needs them (maybe after the transaction of a reading), are each read in one of their own.
  */
 class RoomPersistence(
     private val db: PallinoDatabase,
@@ -141,9 +142,9 @@ class RoomPersistence(
         lastPlaces = rows.associateBy { it.id }
     }
 
-    override fun loadNotes(): List<Note>? = if (!saved("notes")) null else noteRows().also { rows ->
-        lastNotes = rows.associateBy { it.note.id }
-    }.map { it.toModel() }
+    override fun loadNotes(): List<Note>? = db.runInTransaction<List<Note>?> {
+        if (!saved("notes")) null else noteRows().also { rows -> lastNotes = rows.associateBy { it.note.id } }.map { it.toModel() }
+    }
 
     /**
      * Writes the notes that changed, whatever wrote them (the editor, an import, a restore, the trash, the legacy
@@ -196,9 +197,9 @@ class RoomPersistence(
         ids.size == limit
     }
 
-    override fun loadTasks(): List<Task>? = if (!saved("tasks")) null else taskRows().also { rows ->
-        lastTasks = rows.associateBy { it.task.id }
-    }.map { it.toModel() }
+    override fun loadTasks(): List<Task>? = db.runInTransaction<List<Task>?> {
+        if (!saved("tasks")) null else taskRows().also { rows -> lastTasks = rows.associateBy { it.task.id } }.map { it.toModel() }
+    }
 
     override fun saveTasks(tasks: List<Task>) {
         val rows = tasks.mapIndexed { i, t -> t.toRows(i) }
