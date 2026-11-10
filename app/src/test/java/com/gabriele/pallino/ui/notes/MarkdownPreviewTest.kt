@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.gabriele.pallino.logic.notes.heavyMath
 import com.gabriele.pallino.ui.theme.CODE_AS_WRITTEN
 import com.gabriele.pallino.ui.theme.CodeFamily
 import com.gabriele.pallino.ui.theme.NeutralHeader
@@ -150,5 +151,22 @@ class MarkdownPreviewTest {
         val text = markdownText("[the docs](https://x.org/a)")
         assertEquals("the docs", text.text)
         assertTrue(text.getLinkAnnotations(0, text.length).isEmpty())
+    }
+
+    @Test
+    fun aLongNoteMakesOnlyTheBlocksInSight() {
+        val body = heavyMath(150)
+        rule.setContent { NotePreview(body, NeutralHeader) {} }
+        // read off the main thread: the blocks come a moment after
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Sia ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        val made = rule.onAllNodesWithText("Sia ", substring = true).fetchSemanticsNodes().size
+        assertTrue("$made blocks made", made < 60)
+        rule.onAllNodesWithText("Teorema 800").assertCountEquals(0)
+    }
+
+    @Test
+    fun aShortNoteIsShownAtOnce() {
+        rule.setContent { NotePreview("# Title\n- [ ] milk", NeutralHeader) {} }
+        rule.onNodeWithText("milk").assertExists()
     }
 }

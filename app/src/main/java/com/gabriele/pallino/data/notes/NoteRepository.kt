@@ -2,15 +2,60 @@ package com.gabriele.pallino.data.notes
 
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.NoteType
+import com.gabriele.pallino.data.ProjectId
+import com.gabriele.pallino.data.SpaceId
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 /** A merge: the note that stays, and the trash entry of the one that went (which puts it back). */
 data class MergeResult(val kept: Note, val trashed: Long?)
+
+/**
+ * A note without its text: what a list of notes shows of it. Its [preview] is the start of the text a card is made
+ * from, its [filterTags] every #tag it writes (its [tags] are three at most), [todoTotal] and [todoDone] its to-dos
+ * outside code, [titleLine] the line of the heading its title is taken from. [updatedAt] is when its content last
+ * changed; null for notes from before it was kept.
+ */
+data class NoteHeader(
+    val id: NoteId,
+    val space: SpaceId,
+    val title: String,
+    val pinned: Boolean = false,
+    val tags: List<String> = emptyList(),
+    val projectId: ProjectId? = null,
+    val type: NoteType = NoteType.Note,
+    val archived: Boolean = false,
+    val createdAt: Instant? = null,
+    val preview: String = "",
+    val filterTags: List<String> = emptyList(),
+    val todoTotal: Int = 0,
+    val todoDone: Int = 0,
+    val titleLine: Int? = null,
+    val updatedAt: Instant? = null,
+) {
+    val isTemplate: Boolean get() = type == NoteType.Template
+}
 
 /** The notes, lists, bookmarks and templates of every space. */
 interface NoteRepository {
     /** Every note, in list order, archived ones and templates included; emits again after every change. */
     fun observeNotes(): Flow<List<Note>>
+
+    /**
+     * Every note without its text ([NoteHeader]), in list order, archived ones and templates included: what a list of
+     * them reads. Emits again after every change; one read right after a write sees it.
+     */
+    fun observeNoteHeaders(): Flow<List<NoteHeader>>
+
+    /** The note [id], whole; null while there is none (never written, deleted, merged away). */
+    fun observeNote(id: NoteId): Flow<Note?>
+
+    /** The note [id] as it is now, or null. */
+    suspend fun getNote(id: NoteId): Note?
+
+    /** The templates of every space, whole, in list order: what "@" inserts while writing. */
+    fun observeTemplates(): Flow<List<Note>>
 
     /** Adds [note] with a new id, the #tags it has written as its tags and an &project into its project; returns it as saved. */
     suspend fun add(note: Note): Note

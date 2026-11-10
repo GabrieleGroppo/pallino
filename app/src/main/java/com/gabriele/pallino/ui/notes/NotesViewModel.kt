@@ -13,6 +13,7 @@ import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.notes.NoteHeader
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.settings.NotesPreferences
@@ -21,12 +22,14 @@ import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.NoteFilters
-import com.gabriele.pallino.logic.filterTags
 import com.gabriele.pallino.ui.common.Messages
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -52,8 +55,8 @@ data class NotesUiState(
     /** The project chosen: an id, [NO_PROJECT], or null for any. */
     val projectFilter: String? = null,
     val activeTag: String? = null,
-    val pinned: List<Note> = emptyList(),
-    val others: List<Note> = emptyList(),
+    val pinned: List<NoteCardUi> = emptyList(),
+    val others: List<NoteCardUi> = emptyList(),
     /** How many notes are in the archive (the Archive button says it). */
     val archivedCount: Int = 0,
     val navigation: NavigationPreferences = NavigationPreferences(),
@@ -79,7 +82,8 @@ sealed interface NotesAction {
 
 /**
  * Notes, the archive or the templates. Notes and the archive share the space and filters left last ([NotesPreferences]);
- * the templates have their own space, project and tag, kept for the activity ([SavedStateHandle]).
+ * the templates have their own space, project and tag, kept for the activity ([SavedStateHandle]). It reads the notes
+ * without their text ([NoteHeader]); what is shown is worked out on [compute], a card only when its note changes.
  */
 class NotesViewModel(
     private val mode: NotesMode,
@@ -91,7 +95,14 @@ class NotesViewModel(
     private val messages: Messages,
     private val appScope: CoroutineScope,
     private val saved: SavedStateHandle,
+    compute: CoroutineDispatcher,
 ) : ViewModel() {
+    /** The cards made, with the note each was made from: one is made again only when its note changes. */
+    private val cards = HashMap<NoteId, Pair<NoteHeader, NoteCardUi>>()
+
+    private fun card(n: NoteHeader): NoteCardUi =
+        cards[n.id]?.takeIf { it.first == n }?.second ?: noteCardUi(n).also { cards[n.id] = n to it }
+
     private val templateScope = saved.getStateFlow<String?>(TEMPLATE_SPACE, null)
     private val templateProject = saved.getStateFlow<String?>(TEMPLATE_PROJECT, null)
     private val templateTag = saved.getStateFlow<String?>(TEMPLATE_TAG, null)
@@ -100,14 +111,15 @@ class NotesViewModel(
 
     val uiState: StateFlow<NotesUiState> = combine(
         combine(
-            notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), settings.observeNotesPreferences(), templateChoices,
+            notes.observeNoteHeaders(), spaces.observeSpaces(), projects.observeProjects(), settings.observeNotesPreferences(), templateChoices,
         ) { all, spaceList, projectList, prefs, (tScope, tProject, tTag) -> state(all, spaceList, projectList, prefs, tScope, tProject, tTag) },
         selection,
     ) { state, ids -> state.copy(selected = (state.pinned + state.others).map { it.id }.filter { it.value in ids }.toSet()) }
+        .flowOn(compute)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotesUiState(mode = mode))
 
     private fun state(
-        all: List<Note>, spaceList: List<Space>, projectList: List<Project>, prefs: NotesPreferences,
+        all: List<NoteHeader>, spaceList: List<Space>, projectList: List<Project>, prefs: NotesPreferences,
         tScope: String?, tProject: String?, tTag: String?,
     ): NotesUiState {
         val templates = mode == NotesMode.Templates
@@ -116,24 +128,27 @@ class NotesViewModel(
         val space = spaceList.firstOrNull { it.id == chosen }
         val scope = space?.id
         val spaceProjects = if (scope != null) projectList.filter { it.space == scope } else emptyList()
+        // the cards of the notes gone go too
+        val ids = all.mapTo(HashSet()) { it.id }
+        cards.keys.retainAll(ids)
         val inScope = all.filter { (if (templates) it.isTemplate else !it.isTemplate && it.archived == archive) && (scope == null || it.space == scope) }
         // options don't disappear merely because another filter narrowed the results
-        val tags = inScope.flatMap { it.filterTags().map(String::lowercase) }
+        val tags = inScope.flatMap { it.filterTags.map(String::lowercase) }
             .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
         val filters = prefs.filters.keeping(spaceProjects.map { it.id.value }, tags)
         val projectFilter = if (templates) tProject else filters.project
         val activeTag = if (templates) tTag?.takeIf { it in tags } else filters.tag
         val visible = inScope.filter { n ->
             if (templates) (projectFilter == null || (n.projectId?.value ?: NO_PROJECT) == projectFilter) &&
-                (activeTag == null || n.filterTags().any { it.equals(activeTag, true) }) else filters.matches(n)
+                (activeTag == null || n.filterTags.any { it.equals(activeTag, true) }) else filters.matches(n)
         }
         // in the archive a pin doesn't count: it is kept for when the note comes back
-        val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }
+        val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }.map(::card)
         return NotesUiState(
             isLoading = false, mode = mode, spaces = spaceList, space = space, sharedNavigation = prefs.sharedNavigation,
             newTemplateSpace = scope ?: prefs.currentSpace, projects = spaceProjects, tags = tags, filters = filters,
             projectFilter = projectFilter, activeTag = activeTag, pinned = pinned,
-            others = if (archive || templates) visible else visible.filter { !it.pinned },
+            others = (if (archive || templates) visible else visible.filter { !it.pinned }).map(::card),
             archivedCount = all.count { !it.isTemplate && it.archived }, navigation = prefs.navigation,
         )
     }
@@ -191,7 +206,7 @@ class NotesViewModel(
             initializer {
                 NotesViewModel(
                     mode, container.notes, container.spaces, container.projects, container.settings, container.trash,
-                    container.messages, container.appScope, createSavedStateHandle(),
+                    container.messages, container.appScope, createSavedStateHandle(), Dispatchers.Default,
                 )
             }
         }

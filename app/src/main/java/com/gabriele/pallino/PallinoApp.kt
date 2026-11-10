@@ -58,6 +58,8 @@ class PallinoApp : Application(), androidx.work.Configuration.Provider {
         AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), spaceSync = spaceSync, scheduler = scheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json"))).also { c ->
             watchReminders(c)
             c.keepInSync?.start()
+            // notes saved before version 8: what their text gives, worked out once, in the background
+            c.appScope.launch { data.deriveOldNotes() }
         }
     }
     private val data: RoomStore by lazy {

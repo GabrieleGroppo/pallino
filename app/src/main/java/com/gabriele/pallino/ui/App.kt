@@ -5,6 +5,8 @@ import com.gabriele.pallino.ui.notes.NoteViewModel
 import com.gabriele.pallino.ui.notes.NotesMode
 import com.gabriele.pallino.ui.notes.NotesRoute
 import com.gabriele.pallino.ui.notes.NotesViewModel
+import com.gabriele.pallino.ui.notes.rememberNotesScroll
+import com.gabriele.pallino.ui.notes.StartFormulaFonts
 import com.gabriele.pallino.ui.capture.CaptureRoute
 import com.gabriele.pallino.ui.capture.CaptureViewModel
 import com.gabriele.pallino.ui.focus.FocusRoute
@@ -144,6 +146,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val notesModel: NotesViewModel = viewModel(key = "notes", factory = NotesViewModel.factory(container, NotesMode.Notes))
     val archiveModel: NotesViewModel = viewModel(key = "archive", factory = NotesViewModel.factory(container, NotesMode.Archive))
     val templatesModel: NotesViewModel = viewModel(key = "templates", factory = NotesViewModel.factory(container, NotesMode.Templates))
+    // where each list of notes is, kept here: the screens come and go, a note opened from a list comes back to it
+    val notesScroll = rememberNotesScroll()
+    val archiveScroll = rememberNotesScroll()
+    val templatesScroll = rememberNotesScroll()
     val tasksModel: TasksViewModel = viewModel(factory = TasksViewModel.factory(container))
     val captureModel: CaptureViewModel = viewModel(factory = CaptureViewModel.factory(container))
     val capture = captureModel.draft
@@ -317,6 +323,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
 
+    // the formulas' fonts load in the background from the start: they are there when a note with formulas opens
+    StartFormulaFonts()
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else ScreenSwitch(screen) { s ->
             when (s) {
@@ -331,7 +339,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     viewModel = search,
                     onNav = ::nav,
                     focusRequest = searchFocusRequest,
-                    onOpenNote = { openNoteFrom(Screen.Search, it.id) },
+                    onOpenNote = { openNoteFrom(Screen.Search, it) },
                     onOpenTask = { openTaskFrom(Screen.Search, it) },
                 )
                 Screen.Tasks -> TasksRoute(
@@ -378,18 +386,21 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },
                 )
                 Screen.Notes -> NotesRoute(
-                    notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) },
+                    notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it) },
                     onOpenArchive = { screen = Screen.Archive },
                     onOpenTemplates = { screen = Screen.Templates },
+                    scroll = notesScroll,
                 )
                 // the archived notes and lists: a note opened from here comes back here
                 Screen.Archive -> NotesRoute(
-                    archiveModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it.id) },
+                    archiveModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it) },
                     onBack = { screen = Screen.Notes },
+                    scroll = archiveScroll,
                 )
                 Screen.Templates -> NotesRoute(
-                    templatesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it.id) },
+                    templatesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it) },
                     onBack = { screen = Screen.Notes },
+                    scroll = templatesScroll,
                     onCreateTemplate = { space ->
                         scope.launch { openNoteFrom(Screen.Templates, appModel.newTemplate(space), edit = true) }
                     },

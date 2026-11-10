@@ -8,6 +8,8 @@ import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TrashCodec
 import com.gabriele.pallino.data.Trashed
+import com.gabriele.pallino.logic.notes.NOTE_DERIVED_VERSION
+import com.gabriele.pallino.logic.notes.noteDerived
 import java.io.Closeable
 import java.time.Clock
 
@@ -143,18 +145,55 @@ class RoomPersistence(
         lastNotes = rows.associateBy { it.note.id }
     }.map { it.toModel() }
 
+    /**
+     * Writes the notes that changed, whatever wrote them (the editor, an import, a restore, the trash, the legacy
+     * importer), with what their text gives worked out again ([noteDerived]) when what it is made from changed, or
+     * with an older rule; a note that only moved keeps them, and its [NoteEntity.updatedAt].
+     */
     override fun saveNotes(notes: List<Note>) {
         val rows = notes.mapIndexed { i, n -> n.toRows(i) }
         val before = lastNotes ?: noteRows().associateBy { it.note.id }
+        val now = clock.instant().toString()
+        val saved = rows.map { row ->
+            val old = before[row.note.id]
+            // the same but for its place in the list (and what is worked out from it)
+            val onlyMoved = old != null && old.withoutDerived().movedTo(row.note.position) == row
+            when {
+                onlyMoved && old!!.note.previewVersion == NOTE_DERIVED_VERSION ->
+                    if (old.note.position == row.note.position) old else NoteRows(old.note.copy(position = row.note.position), old.tags)
+                else -> row.withDerived(notes[row.note.position], if (onlyMoved) old!!.note.updatedAt else now)
+            }
+        }
         db.runInTransaction {
-            chunked(before.keys - rows.map { it.note.id }.toSet()) { dao.deleteNotes(it); dao.deleteNoteTags(it) }
-            val changed = rows.filter { before[it.note.id] != it }
+            chunked(before.keys - rows.map { it.note.id }.toSet()) { dao.deleteNotes(it); dao.deleteNoteTags(it); dao.deleteNoteFilterTags(it) }
+            val changed = saved.filter { before[it.note.id] != it }
             dao.upsertNotes(changed.map { it.note })
             chunked(changed.map { it.note.id }) { dao.deleteNoteTags(it) }
             dao.insertNoteTags(changed.flatMap { it.tags })
+            // the tags a note writes change only with what it is made from, and then it has them anew
+            val derived = changed.filter { it.filterTags != null }
+            chunked(derived.map { it.note.id }) { dao.deleteNoteFilterTags(it) }
+            dao.insertNoteFilterTags(derived.flatMap { it.filterTags.orEmpty() })
             markSaved("notes")
         }
-        lastNotes = rows.associateBy { it.note.id }
+        lastNotes = saved.associateBy { it.note.id }
+    }
+
+    /**
+     * Works out again, a [limit] at a time, what the text of notes saved before version 8 (or with an older rule)
+     * gives; true while some are left. Their [NoteEntity.updatedAt] stays as it is.
+     */
+    fun deriveOldNotes(limit: Int = 100): Boolean = db.runInTransaction<Boolean> {
+        val ids = dao.notesToDerive(NOTE_DERIVED_VERSION, limit)
+        if (ids.isEmpty()) return@runInTransaction false
+        val tags = dao.noteTags(ids).groupBy { it.noteId }
+        dao.notes(ids).forEach { entity ->
+            val d = noteDerived(NoteRows(entity, tags[entity.id].orEmpty()).toModel())
+            dao.updateNoteDerived(entity.id, d.preview, NOTE_DERIVED_VERSION, d.todoTotal, d.todoDone, d.titleLine)
+            dao.deleteNoteFilterTags(listOf(entity.id))
+            dao.insertNoteFilterTags(d.filterTags.mapIndexed { i, t -> NoteFilterTagEntity(entity.id, i, t) })
+        }
+        ids.size == limit
     }
 
     override fun loadTasks(): List<Task>? = if (!saved("tasks")) null else taskRows().also { rows ->

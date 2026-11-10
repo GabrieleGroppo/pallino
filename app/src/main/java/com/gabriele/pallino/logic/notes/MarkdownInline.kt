@@ -32,7 +32,7 @@ data class Seg(
  * What a note's text defines for its lines: the addresses of "[id]: https://…", for "[words][id]". [None] for a text
  * without any.
  */
-class References(val links: Map<String, String> = emptyMap()) {
+data class References(val links: Map<String, String> = emptyMap()) {
     /** The inline pattern with this text's references in it: "[words][id]" only for an [id] it defines. */
     internal val regex: Regex by lazy {
         if (links.isEmpty()) return@lazy inlineRe

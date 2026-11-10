@@ -35,7 +35,7 @@ class SearchViewModelTest {
 
     private fun TestScope.model(repository: Repository, saved: SavedStateHandle = SavedStateHandle()): SearchViewModel {
         val data = ObserveSearchData(repository.tasks, repository.notes, repository.spaces, repository.settings, repository.today)
-        val model = SearchViewModel(data, repository.settings, saved).also { models.put("search", it) }
+        val model = SearchViewModel(data, repository.settings, saved, StandardTestDispatcher(testScheduler)).also { models.put("search", it) }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
         return model
@@ -51,7 +51,7 @@ class SearchViewModelTest {
         runCurrent()
         models.clear()
         // a new ViewModel on the same saved state: what the process kept
-        val again = SearchViewModel(ObserveSearchData(repository.tasks, repository.notes, repository.spaces, repository.settings, repository.today), repository.settings, saved)
+        val again = SearchViewModel(ObserveSearchData(repository.tasks, repository.notes, repository.spaces, repository.settings, repository.today), repository.settings, saved, StandardTestDispatcher(testScheduler))
         assertTrue(again.uiState.value.isLoading)
         assertEquals("thesis", again.uiState.value.query)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { again.uiState.collect {} }

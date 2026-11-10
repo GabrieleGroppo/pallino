@@ -1,5 +1,6 @@
 package com.gabriele.pallino.data.local
 
+import androidx.room.InvalidationTracker
 import androidx.room.withTransaction
 import com.gabriele.pallino.data.DataEditor
 import com.gabriele.pallino.data.Note
@@ -8,7 +9,14 @@ import com.gabriele.pallino.data.Place
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Trashed
+import com.gabriele.pallino.data.notes.NoteHeader
+import com.gabriele.pallino.data.updatedNote
+import com.gabriele.pallino.logic.notes.NOTE_DERIVED_VERSION
+import com.gabriele.pallino.logic.notes.noteDerived
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,8 +30,12 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.withIndex
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Clock
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The Room database as the repositories use it. A change runs in one transaction: the data is loaded with the app's
@@ -39,18 +51,49 @@ class RoomStore(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + io)
 
+    /**
+     * Counts the changes: a reading made at one count is still the data while the count stays. Every write here adds
+     * one before it returns; Room's tracker adds one for what is written elsewhere.
+     */
+    private val changeCount = AtomicLong()
+    private val readingLock = Mutex()
+    private var lastReading: Pair<Long, DataEditor>? = null
+
+    init {
+        db.invalidationTracker.addObserver(object : InvalidationTracker.Observer(TABLES) {
+            override fun onInvalidated(tables: Set<String>) {
+                changeCount.incrementAndGet()
+            }
+        })
+    }
+
+    /** After a write: what was read before it isn't the data any more. */
+    private fun <R> changed(result: R): R = result.also { changeCount.incrementAndGet() }
+
+    /**
+     * The data as stored: the last reading, if nothing has changed since it began, or a new one. A screen that starts
+     * four observations reads once, not four times. The lock is taken and let go on [io]: whoever holds it never waits
+     * for the main thread, which may be the one waiting for it.
+     */
+    private suspend fun reading(): DataEditor = withContext(io) {
+        readingLock.withLock {
+            val count = changeCount.get()
+            lastReading?.takeIf { it.first == count }?.second ?: read().also { lastReading = count to it }
+        }
+    }
+
     /** Brings a new database to its first state (the Personal space, the rules' fixes), once, before anything reads it. */
     fun prepare() = db.runInTransaction { DataEditor(RoomPersistence(db, clock), clock) }
 
     /** Applies [change] in one transaction, off the main thread; returns what it returns. */
-    suspend fun <R> edit(change: DataEditor.() -> R): R = db.withTransaction { DataEditor(RoomPersistence(db, clock), clock).change() }
+    suspend fun <R> edit(change: DataEditor.() -> R): R = changed(db.withTransaction { DataEditor(RoomPersistence(db, clock), clock).change() })
 
     /**
      * [change] with the DAO too, in one transaction: the sync with Pallino Cloud applies what the account has with the
      * app's rules, then writes its own bookkeeping (space_sync, meta) over what the change marked.
      */
     suspend fun <R> editWithSync(change: (DataEditor, DataDao) -> R): R =
-        db.withTransaction { change(DataEditor(RoomPersistence(db, clock), clock), db.data()) }
+        changed(db.withTransaction { change(DataEditor(RoomPersistence(db, clock), clock), db.data()) })
 
     /** Whether a space change hasn't reached the account yet; emits again after every change to the spaces. */
     fun observeSpacesToSync(): Flow<Boolean> = db.data().observeSpacesToSync()
@@ -64,7 +107,9 @@ class RoomStore(
 
     /** The reading after every change, shared by every observer. */
     private val changes: Flow<DataEditor> = db.invalidationTracker.createFlow(*TABLES)
-        .map { read() }
+        .withIndex()
+        // after the first, each is a change: counted here too, as the tracker's own count may come after
+        .map { (i, _) -> if (i > 0) changeCount.incrementAndGet(); reading() }
         .flowOn(io)
         .shareIn(scope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
@@ -74,9 +119,90 @@ class RoomStore(
      * the shared readings, leaving out the one it finds there when it starts.
      */
     fun <R> observe(project: DataEditor.() -> R): Flow<R> = flow {
-        emit(withContext(io) { read() }.project())
+        emit(reading().project())
         emitAll(changes.drop(1).map { it.project() })
     }.distinctUntilChanged()
+
+    // ---------------------------------------------------------------- one note, the notes without their text
+
+    /**
+     * Every note without its text, again after every change to the notes: no DataEditor and no text read, but for the
+     * notes from before version 8 whose start isn't worked out yet ([deriveOldNotes]), worked out from their text here.
+     */
+    fun observeNoteHeaders(): Flow<List<NoteHeader>> = db.invalidationTracker.createFlow("notes", "note_tags", "note_filter_tags")
+        .map { readHeaders() }
+        .flowOn(io)
+        .distinctUntilChanged()
+
+    private fun readHeaders(): List<NoteHeader> = db.runInTransaction<List<NoteHeader>> {
+        val dao = db.data()
+        val rows = dao.noteHeaders()
+        val tags = dao.noteTags().groupBy { it.noteId }
+        val filterTags = dao.noteFilterTags().groupBy { it.noteId }
+        val old = rows.filter { it.previewVersion != NOTE_DERIVED_VERSION }.map { it.id }
+        val derived = old.chunked(500).flatMap { dao.notes(it) }.associate { e -> e.id to noteDerived(NoteRows(e, tags[e.id].orEmpty()).toModel()) }
+        rows.map { it.toHeader(tags[it.id].orEmpty(), filterTags[it.id].orEmpty(), derived[it.id]) }
+    }
+
+    /** The note [id], whole, again after every change to the notes; null while there is none. */
+    fun observeNote(id: NoteId): Flow<Note?> = db.invalidationTracker.createFlow("notes", "note_tags")
+        .map { readNote(id) }
+        .flowOn(io)
+        .distinctUntilChanged()
+
+    suspend fun getNote(id: NoteId): Note? = withContext(io) { readNote(id) }
+
+    private fun readNote(id: NoteId): Note? = db.runInTransaction<Note?> {
+        val dao = db.data()
+        dao.notes(listOf(id.value)).firstOrNull()?.let { NoteRows(it, dao.noteTags(listOf(id.value))).toModel() }
+    }
+
+    /** The templates, whole, again after every change to the notes. */
+    fun observeTemplates(): Flow<List<Note>> = db.invalidationTracker.createFlow("notes", "note_tags")
+        .map {
+            db.runInTransaction<List<Note>> {
+                val dao = db.data()
+                val rows = dao.templates()
+                val tags = rows.map { it.id }.chunked(500).flatMap { dao.noteTags(it) }.groupBy { it.noteId }
+                rows.map { NoteRows(it, tags[it.id].orEmpty()).toModel() }
+            }
+        }
+        .flowOn(io)
+        .distinctUntilChanged()
+
+    /**
+     * Saves a change to one note (its title, text, pin, tags, project) with the rules of [DataEditor.updateNote], reading
+     * and writing that note only: one transaction, its row, its tags and what its text gives.
+     */
+    suspend fun updateNote(note: Note) {
+        db.withTransaction {
+            val dao = db.data()
+            val entity = dao.notes(listOf(note.id.value)).firstOrNull() ?: return@withTransaction
+            val before = NoteRows(entity, dao.noteTags(listOf(entity.id)))
+            val saved = updatedNote(before.toModel(), note) { project -> dao.project(project.value)?.spaceId?.let(::SpaceId) }
+            val rows = saved.toRows(entity.position)
+            if (before.withoutDerived() == rows && entity.previewVersion == NOTE_DERIVED_VERSION) return@withTransaction
+            val unchanged = before.withoutDerived() == rows
+            val written = rows.withDerived(saved, if (unchanged) entity.updatedAt else clock.instant().toString())
+            dao.upsertNotes(listOf(written.note))
+            dao.deleteNoteTags(listOf(entity.id))
+            dao.insertNoteTags(written.tags)
+            dao.deleteNoteFilterTags(listOf(entity.id))
+            dao.insertNoteFilterTags(written.filterTags.orEmpty())
+        }
+        changed(Unit)
+    }
+
+    /**
+     * Works out what the texts of the notes saved before version 8 (or with an older rule) give, a hundred at a time,
+     * in the background; until then [observeNoteHeaders] works it out from their text.
+     */
+    suspend fun deriveOldNotes() = withContext(io) {
+        while (RoomPersistence(db, clock).deriveOldNotes()) {
+            changed(Unit)
+            yield()
+        }
+    }
 
     /** Reads with no writes: a [Persistence] whose saves are dropped. */
     private class ReadOnly(private val p: Persistence) : Persistence by p {

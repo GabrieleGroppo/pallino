@@ -22,6 +22,7 @@ import com.gabriele.pallino.data.tasks.Proposed
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.logic.notes.ExtractNoteTasks
+import com.gabriele.pallino.logic.notes.titleHeadingLine
 import com.gabriele.pallino.logic.notes.NoteExtraction
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -34,11 +35,27 @@ import com.gabriele.pallino.logic.withTagsWritten
 import com.gabriele.pallino.logic.writtenTags
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -53,9 +70,12 @@ data class NoteUiState(
     val projects: List<Project> = emptyList(),
     /** How many tasks are attached to the note. */
     val linkedTasks: Int = 0,
-    /** Notes of its space that look like it, with how much. */
+    /**
+     * Notes of its space that look like it, with how much: worked out off the main thread when the page opens and when
+     * the menu with Merge does, they come after the note.
+     */
     val similar: List<Pair<Note, Double>> = emptyList(),
-    /** The templates "@" can insert while writing. */
+    /** The templates "@" can insert while writing (every space's but this one). */
     val templates: List<Note> = emptyList(),
     /** The tasks "Extract tasks" proposes, while its sheet is open. */
     val candidates: List<Proposed>? = null,
@@ -66,13 +86,28 @@ data class NoteUiState(
     val extractionStale: Boolean = false,
     /** The known places, for the location of a proposed task. */
     val placeNames: List<String> = emptyList(),
-    /** The note as a .pallino file (with its project and the titles of its tasks). */
-    val pallino: String = "",
+    /** The title the saved text gives: shown in an emptied title field, as the title the note will take. */
+    val titleFromText: String = "",
+    /**
+     * The note as it is shown and edited: with the tags older versions kept apart written in it ([withTagsWritten]);
+     * [shownTitle] is what its title field holds (empty when the title is taken from the text), [titleLine] the line
+     * of the heading the title is taken from, not shown again under it. All read off the main thread.
+     */
+    val shown: Note? = null,
+    val shownTitle: String = "",
+    val titleLine: Int? = null,
 )
 
 sealed interface NoteAction {
-    /** The title or the text was changed in the editor; a title left empty is taken from the text. */
+    /**
+     * The title or the text was changed in the editor; a title left empty is taken from the text. Kept as a draft and
+     * saved after a pause in writing ([SAVE_PAUSE_MS]), or at once before anything else is done with the note.
+     */
     data class Edited(val title: String, val body: String) : NoteAction
+    /** The page went out of sight (the app in the background, the screen off): what is written is saved at once. */
+    data object SaveNow : NoteAction
+    /** The menu with Merge opens: the similar notes are looked for again, as the notes may have changed. */
+    data object LookForSimilar : NoteAction
     /** Editing ended: the #tags written become the note's tags (they stay in the text), an &project its project. */
     data object FinishedEditing : NoteAction
     data object TogglePin : NoteAction
@@ -89,22 +124,30 @@ sealed interface NoteAction {
     data class CreateTasks(val picked: List<Int>) : NoteAction
 }
 
+/** How long writing stops before what is written is saved. */
+const val SAVE_PAUSE_MS = 300L
+
 /**
- * One note's page. The text being edited stays in the screen (with its cursor); each change is saved through here.
- * Deleting or archiving leaves the page, so they run in the app's scope and their Undo outlives the page.
+ * One note's page. The text being edited stays in the screen (with its cursor); what is written is kept here as a
+ * draft and saved after a pause, or at once before another action on the note, when the page goes out of sight and
+ * when it closes, so no more than a pause of writing can be lost. Deleting or archiving leaves the page, so they run
+ * in the app's scope and their Undo outlives the page. What reads the whole text (the title it gives, its tags, the
+ * similar notes) runs on [compute].
  */
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class NoteViewModel(
     private val id: NoteId,
     private val notes: NoteRepository,
     private val tasks: TaskRepository,
     spaces: SpaceRepository,
-    projects: ProjectRepository,
+    private val projects: ProjectRepository,
     places: PlaceRepository,
     private val settings: SettingsRepository,
     private val trash: TrashRepository,
     private val messages: Messages,
     private val appScope: CoroutineScope,
     private val extractNoteTasks: ExtractNoteTasks,
+    private val compute: CoroutineDispatcher,
 ) : ViewModel() {
     private data class Review(
         val source: Note? = null, val proposals: List<Proposed>? = null,
@@ -114,47 +157,141 @@ class NoteViewModel(
     private var extractionJob: Job? = null
     private val placeNames = MutableStateFlow<List<String>>(emptyList())
 
+    /** What is written and not saved yet: the title field as it is (empty: taken from the text) and the text. */
+    private data class Draft(val title: String, val body: String)
+    private val draft = MutableStateFlow<Draft?>(null)
+    private val saving = Mutex()
+
     init {
         viewModelScope.launch { places.observePlaces().collect { list -> placeNames.value = list.map { it.name } } }
+        // one save after a pause in writing, however many keys
+        viewModelScope.launch { draft.filterNotNull().debounce(SAVE_PAUSE_MS).collect { saveDraft() } }
     }
 
+    /** Asks for the similar notes: 0 not yet; then once the note is shown, and each time the menu with Merge opens. */
+    private val lookForSimilar = MutableStateFlow(0)
+
+    /**
+     * The notes of its space like this one. Comparing reads their texts, so it is done only when asked
+     * ([lookForSimilar]), not at every change of a note.
+     */
+    private val similar: Flow<List<Pair<Note, Double>>> = lookForSimilar
+        .mapLatest { asked ->
+            if (asked == 0) return@mapLatest emptyList()
+            val n = notes.getNote(id) ?: return@mapLatest emptyList()
+            val others = notes.observeNotes().first().filter { it.space == n.space && it.id != id }
+            withContext(compute) { similarNotes(n, others, limit = 50) }
+        }
+
+    /** The note, read once for the page and for what its text gives. */
+    private val theNote = notes.observeNote(id).shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    /**
+     * What a long note's text gives ([FromText]), worked out apart, after the note is shown: reading the whole text
+     * takes a while. A short one's is worked out with the note.
+     */
+    private val longText: Flow<FromText?> = theNote
+        .map { it?.takeIf { n -> n.body.length > READ_APART_CHARS } }
+        .distinctUntilChanged()
+        .mapLatest { it?.let(::fromText) }
+        .flowOn(compute)
+        .onStart { emit(null) }
+
+    /** What the page shows besides the note: Extract tasks' review, the places, the similar notes, the templates. */
+    private data class Around(
+        val review: Review, val places: List<String>, val similar: List<Pair<Note, Double>>, val templates: List<Note>,
+        val longText: FromText?,
+    )
+
+    private val around = combine(review, placeNames, similar, notes.observeTemplates().map { all -> all.filter { it.id != id } }, longText, ::Around)
+
     val uiState: StateFlow<NoteUiState> = combine(
-        notes.observeNotes(), tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), combine(review, placeNames, ::Pair),
-    ) { all, taskItems, spaceList, projectList, (proposed, knownPlaces) ->
-        val note = all.firstOrNull { it.id == id }
+        theNote, tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), around,
+    ) { note, taskItems, spaceList, projectList, (proposed, knownPlaces, alike, templates, long) ->
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
             projects = projectList.filter { it.space == note.space }, linkedTasks = taskItems.count { it.noteId == id },
-            similar = similarNotes(note, all, limit = 50), templates = all.filter { it.id != id }, candidates = proposed.proposals,
+            similar = alike, templates = templates, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces,
-            pallino = notePallino(note, taskItems, projectList.firstOrNull { it.id == note.projectId }?.name),
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteUiState())
+        ).withText(note, long?.takeIf { it.note == note } ?: if (note.body.length <= READ_APART_CHARS) fromText(note) else null)
+    }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteUiState())
+
+    init {
+        // the similar notes once the note is in sight: reading every text, they would keep it waiting. After uiState:
+        // on the main thread this starts at once.
+        viewModelScope.launch {
+            uiState.first { it.note != null }
+            lookForSimilar.value++
+        }
+    }
 
     private val note get() = uiState.value.note
 
+    /**
+     * What [note]'s text gives the page: the title it takes from it, the note as shown (with the tags older versions
+     * kept apart written in it), what its title field holds, the line of the heading its title is taken from.
+     */
+    private class FromText(val note: Note, val fromText: String, val shown: Note, val shownTitle: String, val titleLine: Int?)
+
+    private fun fromText(note: Note): FromText {
+        val fromText = autoTitle(note.type, note.body)
+        val shown = withTagsWritten(note)
+        // the tags older versions kept apart go at the end: the title the text gives is the same
+        val shownFromText = if (shown.body == note.body) fromText else autoTitle(shown.type, shown.body)
+        val line = if (note.type == NoteType.Bookmark) null else titleHeadingLine(shown, shownFromText)
+        return FromText(note, fromText, shown, if (shown.title == shownFromText) "" else shown.title, line)
+    }
+
+    /** With what [note]'s text gives, once it has been worked out ([text]); until then the note as it is. */
+    private fun NoteUiState.withText(note: Note, text: FromText?): NoteUiState = if (text == null) copy(shown = note, shownTitle = note.title)
+    else copy(titleFromText = text.fromText, shown = text.shown, shownTitle = text.shownTitle, titleLine = text.titleLine)
+
+    /**
+     * Saves the draft, if there is one, on [compute]: the title a blank one takes from the text, the #tags written
+     * (one taken out of the text leaves the note). True if it saved.
+     */
+    private suspend fun saveDraft(): Boolean = saving.withLock {
+        val d = draft.value ?: return@withLock false
+        val n = note ?: return@withLock false
+        val edited = withContext(compute) {
+            n.copy(
+                title = d.title.ifBlank { autoTitle(n.type, d.body) }, body = d.body,
+                tags = writtenTags(n.tags, d.title, if (n.type == NoteType.Bookmark) BookmarkMarkdown.notes(d.body) else d.body),
+            )
+        }
+        notes.update(edited)
+        // written again meanwhile, it waits for its own pause
+        draft.compareAndSet(d, null)
+        true
+    }
+
+    /** The note as saved, with the draft in it: what an action on the note starts from. */
+    private suspend fun settled(): Note? =
+        if (saveDraft()) notes.getNote(id) else note
+
+    /** Saves the draft in the app's scope, so that it is saved even if the page closes, then does [then]. */
+    private fun afterSaving(scope: CoroutineScope = appScope, then: suspend (Note) -> Unit) {
+        scope.launch { settled()?.let { then(it) } }
+    }
+
     fun onAction(action: NoteAction) {
-        val n = note ?: return
+        if (note == null) return
         when (action) {
-            is NoteAction.Edited -> viewModelScope.launch {
-                // the tags are the #tags written: one taken out of the text leaves the note
-                notes.update(n.copy(
-                    title = action.title.ifBlank { autoTitle(n.type, action.body) }, body = action.body,
-                    tags = writtenTags(n.tags, action.title, if (n.type == NoteType.Bookmark) BookmarkMarkdown.notes(action.body) else action.body),
-                ))
-            }
-            NoteAction.FinishedEditing -> appScope.launch { notes.commit(id) }
-            NoteAction.TogglePin -> viewModelScope.launch { notes.update(n.copy(pinned = !n.pinned)) }
-            is NoteAction.Archive -> appScope.launch {
+            is NoteAction.Edited -> draft.value = Draft(action.title, action.body)
+            NoteAction.SaveNow -> appScope.launch { saveDraft() }
+            NoteAction.LookForSimilar -> lookForSimilar.value++
+            NoteAction.FinishedEditing -> afterSaving { notes.commit(id) }
+            NoteAction.TogglePin -> afterSaving { n -> notes.update(n.copy(pinned = !n.pinned)) }
+            is NoteAction.Archive -> afterSaving { n ->
                 val what = what(n)
                 notes.archive(id, action.archived)
                 if (action.archived) messages.show("$what archived", "Undo") { notes.archive(id, false) }
                 else messages.show("$what back in Notes")
             }
-            is NoteAction.ProjectPicked -> viewModelScope.launch { notes.update(n.copy(projectId = action.project)) }
-            is NoteAction.TodoToggled -> viewModelScope.launch { notes.toggleTodo(id, action.line) }
-            NoteAction.ClearDone -> viewModelScope.launch {
+            is NoteAction.ProjectPicked -> afterSaving { n -> notes.update(n.copy(projectId = action.project)) }
+            is NoteAction.TodoToggled -> afterSaving { notes.toggleTodo(id, action.line) }
+            NoteAction.ClearDone -> afterSaving { n ->
                 // the tags of the items taken away leave with them; those kept apart by older versions are written first
                 val shown = withTagsWritten(n)
                 val body = clearDone(shown.body)
@@ -164,19 +301,19 @@ class NoteViewModel(
                     messages.show("Put back")
                 }
             }
-            NoteAction.Delete -> appScope.launch {
+            NoteAction.Delete -> afterSaving { n ->
                 val entry = notes.delete(id)
                 val text = if (n.isTemplate) "Template deleted" else "Note deleted"
                 if (entry == null) messages.show(text) else messages.show(text, "Undo") { if (trash.restore(entry)) messages.show("Put back") }
             }
-            NoteAction.ExtractTasks -> extract(n, false)
-            NoteAction.ExtractWithRules -> extract(n, true)
+            NoteAction.ExtractTasks -> afterSaving(viewModelScope) { n -> extract(n, false) }
+            NoteAction.ExtractWithRules -> afterSaving(viewModelScope) { n -> extract(n, true) }
             is NoteAction.ProposalEdited -> {
                 val current = review.value
                 val proposals = current.proposals ?: return
                 val old = proposals.getOrNull(action.index) ?: return
                 val edit = action.proposal
-                if (edit.task.title.isBlank() || edit.task.id != old.task.id || edit.task.noteId != id || edit.task.space != n.space) return
+                if (edit.task.title.isBlank() || edit.task.id != old.task.id || edit.task.noteId != id || edit.task.space != current.source?.space) return
                 if (edit.parent != null && (edit.under != null || edit.parent !in 0 until action.index || proposals[edit.parent].isSubtask)) return
                 // the existing task it was found under can be kept or left, not chosen anew; a change stays a change
                 if (edit.under != null && edit.under != old.under) return
@@ -193,7 +330,7 @@ class NoteViewModel(
                 val proposed = current.proposals ?: return
                 if (current.busy) return
                 viewModelScope.launch {
-                    if (notes.observeNotes().first().firstOrNull { it.id == id } != source) {
+                    if (notes.getNote(id) != source) {
                         messages.show("Note changed. Extract tasks again before saving.")
                         return@launch
                     }
@@ -228,21 +365,33 @@ class NoteViewModel(
         }
     }
 
+    /** Closing, the page leaves no draft behind: it is saved in the app's scope, which outlives it. */
+    override fun onCleared() {
+        if (draft.value != null) appScope.launch { saveDraft() }
+    }
+
     fun dismissExtraction() {
         extractionJob?.cancel()
         extractionJob = null
         review.value = Review()
     }
 
+    /** The note as a .pallino file (with its project and the titles of its tasks), made when it is exported. */
+    suspend fun pallino(): String? {
+        val n = settled() ?: return null
+        val project = n.projectId?.let { p -> projects.observeProjects().first().firstOrNull { it.id == p }?.name }
+        return notePallino(n, tasks.observeTasks().first(), project)
+    }
+
     /** A template made from this note, to open; null for a template. */
-    suspend fun saveAsTemplate(): Note? = note?.takeUnless { it.isTemplate }?.let { notes.saveAsTemplate(id) }
+    suspend fun saveAsTemplate(): Note? = settled()?.takeUnless { it.isTemplate }?.let { notes.saveAsTemplate(id) }
 
     /**
      * Merges [other] and this note into the one that stays ([keepCurrent]: this one), with Undo (the absorbed note
      * back with its tasks, the kept one as it was). Returns the note that stays.
      */
     suspend fun merge(other: Note, keepCurrent: Boolean): Note? {
-        val n = note ?: return null
+        val n = settled() ?: return null
         val keptBefore = if (keepCurrent) n else other
         val result = (if (keepCurrent) notes.merge(n.id, other.id) else notes.merge(other.id, n.id)) ?: return null
         messages.show("Merged into “${result.kept.title}”", "Undo") {
@@ -263,12 +412,13 @@ class NoteViewModel(
     }
 
     companion object {
-        fun factory(container: AppContainer, id: NoteId) = viewModelFactory {
+        /** [compute]: where the text is read (the title it gives, its tags, the similar notes). */
+        fun factory(container: AppContainer, id: NoteId, compute: CoroutineDispatcher = Dispatchers.Default) = viewModelFactory {
             initializer {
                 NoteViewModel(
                     id, container.notes, container.tasks, container.spaces, container.projects, container.places, container.settings,
                     container.trash,
-                    container.messages, container.appScope, container.extractNoteTasks,
+                    container.messages, container.appScope, container.extractNoteTasks, compute,
                 )
             }
         }

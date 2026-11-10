@@ -50,7 +50,7 @@ class NotesViewModelTest {
         messages = Messages(backgroundScope)
         val model = NotesViewModel(
             mode, notes, FakeSpaceRepository(listOf(Space("Space", palette = 0, id = space))), FakeProjectRepository(),
-            FakeSettingsRepository(), trash, messages, backgroundScope, saved,
+            FakeSettingsRepository(), trash, messages, backgroundScope, saved, StandardTestDispatcher(testScheduler),
         )
         models.put("notes", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }

@@ -59,7 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.logic.whenLabel
 
@@ -67,7 +67,7 @@ import com.gabriele.pallino.logic.whenLabel
 @Composable
 fun SearchRoute(
     viewModel: SearchViewModel, focusRequest: Int,
-    onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (TaskId) -> Unit,
+    onNav: (NavTab) -> Unit, onOpenNote: (NoteId) -> Unit, onOpenTask: (TaskId) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) { onDispose { viewModel.onHidden() } }
@@ -78,7 +78,7 @@ fun SearchRoute(
 @Composable
 fun SearchScreen(
     state: SearchUiState, onAction: (SearchAction) -> Unit, focusRequest: Int = 0,
-    onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (TaskId) -> Unit = {},
+    onNav: (NavTab) -> Unit, onOpenNote: (NoteId) -> Unit, onOpenTask: (TaskId) -> Unit = {},
 ) {
     val query = state.query
     val r = state.results
@@ -251,7 +251,7 @@ fun SearchScreen(
                 Column {
                     SectionTitle(if (r.noQuery) "Notes" else "Notes · ${r.noteMatches.size}")
                     Spacer(Modifier.height(10.dp))
-                    NoteGrid(r.noteMatches, onOpenNote, spaces)
+                    NoteGrid(state.noteCards, onOpenNote, remember(spaces) { spaces.associateBy { it.id } })
                 }
             }
 

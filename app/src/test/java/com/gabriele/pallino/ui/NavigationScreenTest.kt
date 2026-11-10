@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import kotlinx.coroutines.Dispatchers
 import com.gabriele.pallino.ui.capture.CaptureState
 import com.gabriele.pallino.ui.search.*
 import androidx.compose.runtime.*
@@ -24,7 +25,7 @@ import org.robolectric.annotation.Config
 class NavigationScreenTest {
     @get:Rule val rule = createComposeRule()
     private val models = ViewModelStore()
-    private fun searchModel(data: TestData) = SearchViewModel(data.container.observeSearchData, data.container.settings, SavedStateHandle()).also { models.put("search", it) }
+    private fun searchModel(data: TestData) = SearchViewModel(data.container.observeSearchData, data.container.settings, SavedStateHandle(), Dispatchers.Unconfined).also { models.put("search", it) }
     @After fun clearModels() { models.clear() }
 
     @Test fun settingsReorderHideEnforceLimitsAndReset() {

@@ -38,6 +38,26 @@ interface DataDao {
     @Query("DELETE FROM notes WHERE id IN (:ids)") fun deleteNotes(ids: List<String>)
     @Query("DELETE FROM note_tags WHERE note_id IN (:noteIds)") fun deleteNoteTags(noteIds: List<String>)
     @Insert fun insertNoteTags(rows: List<NoteTagEntity>)
+    @Query("DELETE FROM note_filter_tags WHERE note_id IN (:noteIds)") fun deleteNoteFilterTags(noteIds: List<String>)
+    @Insert fun insertNoteFilterTags(rows: List<NoteFilterTagEntity>)
+
+    // what a list of notes reads: no text ([NoteHeaderRow]); one note whole
+    @Query(
+        """SELECT id, space_id, position, title, pinned, project_id, type, archived, created_at, preview, preview_version,
+           todo_total, todo_done, title_line, updated_at FROM notes ORDER BY position""",
+    )
+    fun noteHeaders(): List<NoteHeaderRow>
+    @Query("SELECT * FROM note_filter_tags ORDER BY note_id, position") fun noteFilterTags(): List<NoteFilterTagEntity>
+    @Query("SELECT * FROM notes WHERE id IN (:ids)") fun notes(ids: List<String>): List<NoteEntity>
+    @Query("SELECT * FROM note_tags WHERE note_id IN (:noteIds) ORDER BY note_id, position") fun noteTags(noteIds: List<String>): List<NoteTagEntity>
+    @Query("SELECT id FROM notes WHERE preview_version < :version LIMIT :limit") fun notesToDerive(version: Int, limit: Int): List<String>
+    @Query("SELECT * FROM notes WHERE type = 'template' ORDER BY position") fun templates(): List<NoteEntity>
+    @Query("SELECT * FROM projects WHERE id = :id") fun project(id: String): ProjectEntity?
+    @Query(
+        """UPDATE notes SET preview = :preview, preview_version = :version, todo_total = :todoTotal, todo_done = :todoDone,
+           title_line = :titleLine WHERE id = :id""",
+    )
+    fun updateNoteDerived(id: String, preview: String, version: Int, todoTotal: Int, todoDone: Int, titleLine: Int?)
 
     @Upsert fun upsertTasks(rows: List<TaskEntity>)
     @Query("DELETE FROM tasks WHERE id IN (:ids)") fun deleteTasks(ids: List<String>)

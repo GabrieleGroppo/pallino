@@ -1103,13 +1103,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         )
         if (t.projectId == null || project(t.projectId)?.space == t.space) t else t.copy(projectId = null)
     }
-    private fun fit(note: Note) = note.copy(
-        tags = capTags(note.tags),
-        archived = note.archived && !note.isTemplate,
-        pinned = note.pinned && !note.isTemplate,
-    ).let { n ->
-        if (n.projectId == null || project(n.projectId)?.space == n.space) n else n.copy(projectId = null)
-    }
+    private fun fit(note: Note) = fitNote(note) { project(it)?.space }
 
     /** What Focus ranks with: each space's prompt and the project names. */
     fun focusContext() = FocusContext(spaces.associate { it.id to spaceGuide(it.prompt) }, projects.associate { it.id to it.name }, spaces.associate { it.id to it.name })
@@ -1221,7 +1215,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     /** Saves a change to a note; a title taken from its text, left as it was, is taken from the new text ([titleFollowingText]). */
     fun updateNote(note: Note) {
         val i = notes.indexOfFirst { it.id == note.id }
-        if (i >= 0) notes[i] = fit(titleFollowingText(notes[i], note))
+        if (i >= 0) notes[i] = updatedNote(notes[i], note) { project(it)?.space }
         saveNotes()
     }
 

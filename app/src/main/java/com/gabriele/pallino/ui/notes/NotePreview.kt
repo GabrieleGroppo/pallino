@@ -22,12 +22,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,6 +81,8 @@ import com.gabriele.pallino.ui.fadeScrollEdges
 import com.gabriele.pallino.ui.theme.CODE_AS_WRITTEN
 import com.gabriele.pallino.ui.theme.CodeFamily
 import com.gabriele.pallino.ui.theme.Header
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Inline Markdown (**bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, $formulas$, #tag, links) as
@@ -132,40 +138,72 @@ fun rememberLinkOpener(): (String) -> Unit {
     }
 }
 
+/** Past this a note's text is read off the main thread: a long note opens at once, its blocks a moment after. */
+internal const val READ_APART_CHARS = 8 * 1024
+
+/**
+ * A block as the preview compares it, by what it holds: read again after a tick, the blocks that didn't change are
+ * equal to the ones before and aren't drawn again.
+ */
+@Immutable
+private data class Shown(val block: Block)
+
+/** A note's text read for the preview: its blocks and what its "[id]: https://…" lines define. */
+@Immutable
+private data class Read(val blocks: List<Shown>, val refs: References)
+
+private fun read(body: String) = Read(parseBlocks(body).map(::Shown), noteReferences(body))
+
+/**
+ * [body] read: at once for a short note, as the tests and the cards want it; off the main thread for a long one, null
+ * until the first reading, then the reading before until the new one is done.
+ */
+@Composable
+private fun rememberRead(body: String): Read? =
+    if (body.length <= READ_APART_CHARS) remember(body) { read(body) }
+    else produceState<Read?>(null, body) { value = withContext(Dispatchers.Default) { read(body) } }.value
+
 /**
  * A note rendered on a header ([h]: a space colour, or grey in low colour), with tappable to-dos and links; the line
- * [titleLine], the heading the title above it is taken from, isn't shown again.
+ * [titleLine], the heading the title above it is taken from, isn't shown again. [scrollable], it is a lazy list: only
+ * the blocks in sight are made, and their formulas measured. All its formulas share one measurer.
  */
 @Composable
 fun NotePreview(
     body: String, h: Header, modifier: Modifier = Modifier, titleLine: Int? = null, scrollable: Boolean = true,
     onToggle: (Int) -> Unit,
 ) {
-    val all = remember(body) { parseBlocks(body) }
+    val read = rememberRead(body)
     val openLink = rememberLinkOpener()
-    val refs = remember(body) { noteReferences(body) }
+    val refs = read?.refs ?: References.None
     val md = remember(openLink, refs) { { s: String -> markdownText(s, openLink, refs) } }
-    val blocks = remember(all, titleLine) { all.filterNot { it.line == titleLine } }
+    val blocks = remember(read, titleLine) { read?.blocks.orEmpty().filterNot { it.block.line == titleLine } }
+    val nothing = read != null && read.blocks.isEmpty()
     // the typeface of notes for all that is written in it
     ProvideTextStyle(NoteText.body) {
-        Column(
-            modifier
-                .fillMaxWidth()
-                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (all.isEmpty()) Text("Nothing to preview yet.", color = h.fg)
-            blocks.forEach { b ->
-                when (b.kind) {
-                    BlockKind.Code -> CodeBlock(b.text, h)
-                    BlockKind.Math -> MathBlock(b.text, h)
-                    BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
-                    BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
-                    BlockKind.Quote -> if (b.callout != null) CalloutBlock(b, b.callout, md) else QuoteBlock(b, h, md)
-                    else -> TextBlock(b, h, md, onToggle)
-                }
+        ProvideFormulaMeasurer {
+            if (scrollable) LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (nothing) item(key = "nothing") { Text("Nothing to preview yet.", color = h.fg) }
+                items(blocks, key = { it.block.line }, contentType = { it.block.kind }) { PreviewBlock(it, h, md, onToggle) }
+            } else Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (nothing) Text("Nothing to preview yet.", color = h.fg)
+                blocks.forEach { key(it.block.line) { PreviewBlock(it, h, md, onToggle) } }
             }
         }
+    }
+}
+
+/** One block of a note, drawn as its kind is. */
+@Composable
+private fun PreviewBlock(shown: Shown, h: Header, md: (String) -> AnnotatedString, onToggle: (Int) -> Unit) {
+    val b = shown.block
+    when (b.kind) {
+        BlockKind.Code -> CodeBlock(b.text, h)
+        BlockKind.Math -> MathBlock(b.text, h)
+        BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
+        BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
+        BlockKind.Quote -> if (b.callout != null) CalloutBlock(b, b.callout, md) else QuoteBlock(b, h, md)
+        else -> TextBlock(b, h, md, onToggle)
     }
 }
 
@@ -217,7 +255,7 @@ private fun TextBlock(b: Block, h: Header, md: (String) -> AnnotatedString, onTo
             else -> NoteText.h4
         }
         NoteLine(
-            md(b.text),
+            remember(b.text, md) { md(b.text) },
             // a small heading in a lighter colour, a ticked item or a quote a little lighter too
             h.fg.copy(alpha = if (b.done || heading > 3) 0.8f else 1f),
             modifier = Modifier.weight(1f).padding(top = if (b.kind == BlockKind.Todo) 2.dp else 0.dp),
@@ -238,7 +276,7 @@ private fun QuoteBlock(b: Block, h: Header, md: (String) -> AnnotatedString) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(h.fg.copy(alpha = 0.45f)))
-        NoteLine(md(quoteLines(b.text)), h.fg.copy(alpha = 0.85f), modifier = Modifier.padding(vertical = 2.dp))
+        NoteLine(remember(b.text, md) { md(quoteLines(b.text)) }, h.fg.copy(alpha = 0.85f), modifier = Modifier.padding(vertical = 2.dp))
     }
 }
 
@@ -255,6 +293,7 @@ private val quoteItemRe = Regex("^(\\s*)[-*+] (?!\\[)")
 @Composable
 private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> AnnotatedString) {
     val rows = listOf(table.header) + table.rows
+    val texts = remember(table, md) { rows.map { cells -> cells.map(md) } }
     val columns = table.header.size
     val lines = rows.size - 1
     val scroll = rememberScrollState()
@@ -275,9 +314,9 @@ private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotate
                 Box(Modifier.background(h.fg.copy(alpha = 0.10f)))
                 repeat(lines) { Box(Modifier.background(h.fg.copy(alpha = if (it == 0) 0.22f else 0.12f))) }
                 rows.forEachIndexed { r, cells ->
-                    cells.forEachIndexed { c, cell ->
+                    cells.forEachIndexed { c, _ ->
                         NoteLine(
-                            md(cell),
+                            texts[r][c],
                             h.fg, fontSize = 15.sp, lineHeight = 21.sp,
                             fontWeight = if (r == 0) FontWeight.Bold else null,
                             textAlign = when (table.aligns[c]) {

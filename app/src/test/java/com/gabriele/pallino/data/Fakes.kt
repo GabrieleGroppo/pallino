@@ -22,6 +22,8 @@ import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.time.TodayRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 /* Repositories in memory, for ViewModel tests: each keeps its data in a flow the test can set. */
@@ -79,6 +81,10 @@ class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
 class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     val notes = MutableStateFlow(notes)
     override fun observeNotes() = notes
+    override fun observeNoteHeaders() = notes.map { all -> all.map { com.gabriele.pallino.logic.notes.noteHeader(it) } }
+    override fun observeNote(id: NoteId) = notes.map { all -> all.firstOrNull { it.id == id } }.distinctUntilChanged()
+    override suspend fun getNote(id: NoteId) = notes.value.firstOrNull { it.id == id }
+    override fun observeTemplates() = notes.map { all -> all.filter { it.isTemplate } }.distinctUntilChanged()
     private fun change(id: NoteId, f: (Note) -> Note) { notes.value = notes.value.map { if (it.id == id) f(it) else it } }
     override suspend fun add(note: Note) = note.copy(id = NoteId.new()).also { notes.value = listOf(it) + notes.value }
     override suspend fun update(note: Note) = change(note.id) { com.gabriele.pallino.logic.notes.titleFollowingText(it, note) }

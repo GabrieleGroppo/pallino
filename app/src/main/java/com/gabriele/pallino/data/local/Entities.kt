@@ -75,6 +75,30 @@ data class NoteEntity(
     val archived: Boolean,
     /** When the note was made, ISO-8601; null for notes from before version 7. */
     @ColumnInfo(name = "created_at") val createdAt: String?,
+    // Since version 8, what the text gives, worked out when the row is written (RoomPersistence), so that a list of
+    // notes doesn't read their texts. Not the user's data: no backup, file or trash entry carries them.
+    /** The start of the text a card is made from ([com.gabriele.pallino.logic.notes.previewSource]). */
+    @ColumnInfo(defaultValue = "") val preview: String = "",
+    /** The rule [preview] and the rest were worked out with; 0: not yet, an older one: again ([NOTE_DERIVED_VERSION]). */
+    @ColumnInfo(name = "preview_version", defaultValue = "0") val previewVersion: Int = 0,
+    /** The to-dos of the text outside code, and how many are ticked. */
+    @ColumnInfo(name = "todo_total", defaultValue = "0") val todoTotal: Int = 0,
+    @ColumnInfo(name = "todo_done", defaultValue = "0") val todoDone: Int = 0,
+    /** The line of the heading the title is taken from, or null ([com.gabriele.pallino.logic.notes.titleHeadingLine]). */
+    @ColumnInfo(name = "title_line") val titleLine: Int? = null,
+    /** When its title, text, tags, project, kind, pin or archive last changed, ISO-8601; null for notes from before. */
+    @ColumnInfo(name = "updated_at") val updatedAt: String? = null,
+)
+
+/**
+ * Every #tag a note's title and text write (and those kept apart by older versions), for the chips and the filters:
+ * [NoteTagEntity] keeps three at most. Derived, as the columns of version 8 on notes.
+ */
+@Entity(tableName = "note_filter_tags", primaryKeys = ["note_id", "position"], indices = [Index("tag")])
+data class NoteFilterTagEntity(
+    @ColumnInfo(name = "note_id") val noteId: String,
+    val position: Int,
+    val tag: String,
 )
 
 @Entity(tableName = "note_tags", primaryKeys = ["note_id", "position"], indices = [Index("tag")])
@@ -154,4 +178,23 @@ data class SettingEntity(
 data class MetaEntity(
     @PrimaryKey val key: String,
     val value: String,
+)
+
+/** A note's row without its text ([DataDao.noteHeaders]): what a list of notes reads. */
+data class NoteHeaderRow(
+    val id: String,
+    @ColumnInfo(name = "space_id") val spaceId: String,
+    val position: Int,
+    val title: String,
+    val pinned: Boolean,
+    @ColumnInfo(name = "project_id") val projectId: String?,
+    val type: String,
+    val archived: Boolean,
+    @ColumnInfo(name = "created_at") val createdAt: String?,
+    val preview: String,
+    @ColumnInfo(name = "preview_version") val previewVersion: Int,
+    @ColumnInfo(name = "todo_total") val todoTotal: Int,
+    @ColumnInfo(name = "todo_done") val todoDone: Int,
+    @ColumnInfo(name = "title_line") val titleLine: Int?,
+    @ColumnInfo(name = "updated_at") val updatedAt: String?,
 )

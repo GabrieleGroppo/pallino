@@ -5,14 +5,22 @@ import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.notes.MergeResult
+import com.gabriele.pallino.data.notes.NoteHeader
 import com.gabriele.pallino.data.notes.NoteRepository
 import kotlinx.coroutines.flow.Flow
 
-/** [NoteRepository] on the [RoomStore] the screens not yet moved still use; writes on the main thread, as theirs. */
+/**
+ * [NoteRepository] on the [RoomStore]. A list of notes reads them without their text ([observeNoteHeaders]), a note's
+ * page one note, and saving a note's text reads and writes that note only; the rest goes through [RoomStore.edit].
+ */
 class RoomNoteRepository(private val data: RoomStore) : NoteRepository {
     override fun observeNotes(): Flow<List<Note>> = data.observe { notes.toList() }
+    override fun observeNoteHeaders(): Flow<List<NoteHeader>> = data.observeNoteHeaders()
+    override fun observeNote(id: NoteId): Flow<Note?> = data.observeNote(id)
+    override suspend fun getNote(id: NoteId): Note? = data.getNote(id)
+    override fun observeTemplates(): Flow<List<Note>> = data.observeTemplates()
     override suspend fun add(note: Note) = data.edit { addNote(note) }
-    override suspend fun update(note: Note) = data.edit { updateNote(note) }
+    override suspend fun update(note: Note) = data.updateNote(note)
     override suspend fun commit(id: NoteId) = data.edit { commitNote(id) }
     override suspend fun archive(id: NoteId, archived: Boolean) = data.edit { archiveNote(id, archived) }
     override suspend fun archive(ids: List<NoteId>, archived: Boolean) = data.edit { archiveNotes(ids, archived) }

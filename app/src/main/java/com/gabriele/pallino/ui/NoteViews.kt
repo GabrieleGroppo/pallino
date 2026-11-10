@@ -40,26 +40,19 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.logic.notes.BlockKind
-import com.gabriele.pallino.logic.ListStyle
-import com.gabriele.pallino.logic.NoteStats
-import com.gabriele.pallino.logic.listStyle
-import com.gabriele.pallino.data.NoteType
-import com.gabriele.pallino.logic.isTagLine
-import com.gabriele.pallino.logic.notes.parseBlocks
-import com.gabriele.pallino.logic.notes.noteReferences
-import com.gabriele.pallino.logic.notes.titleHeadingLine
+import com.gabriele.pallino.logic.notes.References
 import com.gabriele.pallino.ui.notes.CardFormula
+import com.gabriele.pallino.ui.notes.NoteCardUi
 import com.gabriele.pallino.ui.notes.NoteLine
+import com.gabriele.pallino.ui.notes.ProvideFormulaMeasurer
 import com.gabriele.pallino.ui.notes.calloutLook
 import com.gabriele.pallino.ui.notes.calloutTitle
 import com.gabriele.pallino.ui.notes.markdownText
 import com.gabriele.pallino.ui.notes.quoteLines
-import com.gabriele.pallino.logic.filterTags
-import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 import com.gabriele.pallino.ui.bookmarks.BookmarkWebPreview
 
 /** Marker colour for ==highlight==; text on it is always dark ([HighlightInk]) so it reads on any background. */
@@ -75,24 +68,20 @@ fun TitleRule(color: Color, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(color))
 }
 
-/** Compact card used in the Notes grid and in Search results. [selected] is null unless notes are being selected. */
+/**
+ * Compact card used in the Notes grid and in Search results, drawn from what [n] has ready: tag-only lines are chips
+ * at the bottom instead of text, the heading the title is taken from is the title. [selected] is null unless notes are
+ * being selected.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NoteCard(n: Note, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+fun NoteCard(n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = space
-    val bookmark = remember(n.type, n.body) { if (n.type == NoteType.Bookmark) BookmarkMarkdown.read(n.body) else null }
-    // tag-only lines become chips at the bottom instead of text; the heading the title is taken from is the title
-    val blocks = remember(n) {
-        titleHeadingLine(n).let { title ->
-            parseBlocks(n.body).filterNot { (it.kind != BlockKind.Code && it.kind != BlockKind.Math && isTagLine(it.text)) || it.line == title }
-        }.take(6)
-    }
-    val refs = remember(n.body) { noteReferences(n.body) }
-    val tags = remember(n.tags, n.title, n.body) { n.filterTags() }
-    // a list with ticks: how many are ticked, of how many
-    val progress = remember(n.type, n.body) {
-        if (n.type == NoteType.List && listStyle(n.body) == ListStyle.Checks) NoteStats(n.body).let { (it.todos - it.todosOpen) to it.todos } else null
-    }
+    val bookmark = n.bookmark
+    val blocks = n.blocks
+    val refs = remember(n.links) { if (n.links.isEmpty()) References.None else References(n.links) }
+    val tags = n.tags
+    val progress = n.progress
     Box(
         Modifier
             .fillMaxWidth()
@@ -219,23 +208,27 @@ private fun CardCode(code: String, color: Color) {
     )
 }
 
-/** Two-column masonry of note cards. With [onLongPress] they can be selected; [selected] has those that are. */
+/**
+ * Two-column masonry of note cards, each on its space ([spaces], by id). With [onLongPress] they can be selected;
+ * [selected] has those that are.
+ */
 @Composable
 fun NoteGrid(
-    notes: List<Note>, onOpen: (Note) -> Unit, spaces: List<Space>, selected: Set<NoteId> = emptySet(), onLongPress: ((Note) -> Unit)? = null,
+    notes: List<NoteCardUi>, onOpen: (NoteId) -> Unit, spaces: Map<SpaceId, Space>, selected: Set<NoteId> = emptySet(),
+    onLongPress: ((NoteId) -> Unit)? = null,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    ProvideFormulaMeasurer { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(0, 1).forEach { col ->
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 notes.filterIndexed { i, _ -> i % 2 == col }.forEach { n ->
-                    spaces.firstOrNull { it.id == n.space }?.let { space ->
+                    spaces[n.space]?.let { space ->
                         NoteCard(
                             n, space, selected = if (selected.isEmpty()) null else n.id in selected,
-                            onLongClick = onLongPress?.let { press -> { press(n) } },
-                        ) { onOpen(n) }
+                            onLongClick = onLongPress?.let { press -> { press(n.id) } },
+                        ) { onOpen(n.id) }
                     }
                 }
             }
         }
-    }
+    } }
 }

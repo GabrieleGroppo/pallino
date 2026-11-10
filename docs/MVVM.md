@@ -731,3 +731,37 @@ nuovo package si avvia sul Pixel_10a senza crash e riceve le push reali del prog
   salvataggio e ritorno a Chrome, bookmark visibile in Notes nello spazio scelto; link senza preview e annullamento.
   Screenshot ispezionati, nessun crash/ANR. Aggiunto il bookmark di esempio `Shared Android` in Lavoro;
   la prova con `example.invalid` è stata annullata senza salvare.
+
+## Note pesanti: anteprima salvata, intestazioni, lettura e scrittura mirate (10 novembre 2026)
+
+Punto 8 di `docs/PERFORMANCE.md`, dopo i punti 1–7 (note simili fuori dal thread principale, salvataggio con attesa,
+parser lineare, card pronte nel ViewModel, griglia e anteprima lazy).
+
+- Room 8, `AutoMigration` 7→8: su `notes` le colonne derivate `preview` (`previewSource`), `preview_version`
+  (`NOTE_DERIVED_VERSION`), `todo_total`, `todo_done`, `title_line` (la riga del titolo preso da un'intestazione) e
+  `updated_at`; la tabella `note_filter_tags` con tutti i tag scritti (`note_tags` ne tiene tre). Sono dati derivati:
+  non entrano in backup, `.pallino`, cestino né sync. `PallinoDatabaseMigrationTest` prova la 7→8.
+- `RoomPersistence.saveNotes` li calcola (`logic/notes/NoteDerived.noteDerived`) solo per le righe cambiate, quindi
+  per ogni strada che scrive note (editor, import, ripristino, cestino, importer legacy). Il confronto ignora i
+  derivati (`NoteRows.withoutDerived`); una nota che cambia solo `position` li tiene, e tiene `updated_at`. All'avvio
+  `RoomStore.deriveOldNotes` calcola, cento alla volta, le righe di prima; finché non l'ha fatto,
+  `observeNoteHeaders` le calcola dal testo.
+- `NoteRepository`: `observeNoteHeaders()` (`NoteHeader`, senza testo), `observeNote(id)`, `getNote(id)`,
+  `observeTemplates()`. Query proprie nel DAO, non `RoomStore.observe`; contratto in `NoteRepositoryContract`, che
+  girano sia Room sia il finto. `observeNotes()` resta per chi ha bisogno dei testi (Search, backup, Extract tasks, le
+  note simili).
+- Schermate: Notes fa le card da `preview` e filtra con i conteggi; la pagina di una nota legge solo quella nota e i
+  template, e cerca le note simili (che leggono i testi) quando si apre e quando si apre il menu con Merge.
+- Scrittura mirata: `RoomStore.updateNote` legge e scrive una nota sola in una transazione, con le regole di
+  `DataEditor.updateNote` messe in una funzione pura condivisa (`data/NoteRules.kt`: `fitNote`, `updatedNote`).
+- Rimane: spazi, progetti, impostazioni e task si osservano ancora con `RoomStore.observe`, che a ogni cambiamento
+  rilegge tutto, testi compresi. Aprire Notes quindi legge ancora `notes.body` attraverso quelle osservazioni: lo
+  tolgono le letture più leggere del punto 9.
+- Prima lettura condivisa (punto 9.4, anticipato): `RoomStore.observe` riusa l'ultima lettura finché nessuna scrittura
+  è avvenuta da quando è cominciata (un contatore: ogni scrittura di `RoomStore` lo aumenta prima di tornare, il tracker
+  di Room per le altre). La pagina di una nota, che osserva task, spazi, progetti e luoghi, legge una volta sola invece
+  di quattro. Il lock della lettura si prende e si lascia sul dispatcher di I/O: preso sul thread principale, un
+  `runBlocking` lì (come in `ReminderAlarmsTest`) aspettava una lettura che aspettava il thread principale.
+- Verifica: `scripts/check.sh` (vedi il commit); emulatore Pixel_10a (l'AVD `Pixel_10` non c'è), build Play debug sopra i
+  dati della build `3cd775e`: migrazione 7→8 senza errori, Notes, filtri per tag e checklist, selezione, archivio,
+  template, unione, eliminazione e ripristino dal cestino, scrittura e uscita, background, rotazione.

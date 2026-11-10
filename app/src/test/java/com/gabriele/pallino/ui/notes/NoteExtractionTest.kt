@@ -29,7 +29,7 @@ class NoteExtractionTest {
     ): NoteViewModel {
         val model = NoteViewModel(note.id, notes, tasks, FakeSpaceRepository(listOf(Space("Personal", id = PERSONAL))),
             FakeProjectRepository(), FakePlaceRepository(), settings, FakeTrashRepository(), messages, backgroundScope,
-            ExtractNoteTasks(settings, tasks, provider, Clock.systemUTC()))
+            ExtractNoteTasks(settings, tasks, provider, Clock.systemUTC()), StandardTestDispatcher(testScheduler))
         store.put("note", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()

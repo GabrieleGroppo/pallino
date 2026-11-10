@@ -140,4 +140,38 @@ class PallinoDatabaseMigrationTest {
             assertEquals(null, note.createdAt)
         } finally { db.close() }
     }
+
+    @Test fun version8KeepsTheNotesOfVersion7AndWorksOutWhatTheirTextGives() {
+        helper.createDatabase(FILE, 7).apply {
+            execSQL(
+                """INSERT INTO notes(id,space_id,position,title,body,pinned,project_id,type,archived,created_at)
+                   VALUES('n1','s1',0,'Groceries','- [x] bread' || char(10) || '- [ ] milk #shop #food #home #market',0,NULL,'list',0,NULL)""",
+            )
+            execSQL("INSERT INTO note_tags(note_id,position,tag) VALUES('n1',0,'shop')")
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 8, true).close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+            .allowMainThreadQueries().setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build()
+        try {
+            val note = db.data().notes().single()
+            assertEquals("Groceries", note.title)
+            // not worked out yet: the list works it out from the text until it is
+            assertEquals(0, note.previewVersion)
+            assertEquals(null, note.updatedAt)
+            val store = RoomStore(db, io = kotlinx.coroutines.Dispatchers.Unconfined)
+            val before = kotlinx.coroutines.runBlocking { store.observeNoteHeaders().first() }.single()
+            assertEquals(2 to 1, before.todoTotal to before.todoDone)
+            assertEquals(listOf("shop", "food", "home", "market"), before.filterTags)
+            kotlinx.coroutines.runBlocking { store.deriveOldNotes() }
+            val derived = db.data().notes().single()
+            assertEquals(com.gabriele.pallino.logic.notes.NOTE_DERIVED_VERSION, derived.previewVersion)
+            assertEquals("- [x] bread\n- [ ] milk #shop #food #home #market", derived.preview)
+            assertEquals(2, derived.todoTotal)
+            assertEquals(1, derived.todoDone)
+            // worked out, not changed: when it was last changed stays unknown
+            assertEquals(null, derived.updatedAt)
+            assertEquals(before, kotlinx.coroutines.runBlocking { store.observeNoteHeaders().first() }.single())
+        } finally { db.close() }
+    }
 }
