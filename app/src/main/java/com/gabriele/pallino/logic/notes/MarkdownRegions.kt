@@ -7,11 +7,11 @@ package com.gabriele.pallino.logic.notes
  */
 fun proseOnly(text: String): String {
     val lines = text.split('\n')
-    val fences = fencesIn(lines)
+    val inFence = fencedMask(lines, fencesIn(lines))
     // a code block's or a formula's lines (and fences) go whole, and so does what "[words][id]" opens
-    val gone = lines.indices.filter { i -> fences.any { i in it } || isLinkDefinition(lines[i]) }.toSet()
-    val outside = if (gone.isEmpty()) text
-    else lines.mapIndexed { i, l -> if (i in gone) " ".repeat(l.length) else l }.joinToString("\n")
+    val gone = BooleanArray(lines.size) { i -> inFence[i] || isLinkDefinition(lines[i]) }
+    val outside = if (gone.none { it }) text
+    else lines.mapIndexed { i, l -> if (gone[i]) " ".repeat(l.length) else l }.joinToString("\n")
     val ranges = opaqueRanges(outside, noteReferences(text))
     if (ranges.isEmpty()) return outside
     val out = StringBuilder(outside)

@@ -88,6 +88,34 @@ private fun mathFenceAt(lines: List<String>, i: Int, openEnded: Boolean): Fence?
     }
 }
 
+/** Whether [line] closes a fence of [length] or more [mark]s: only them, with spaces or tabs around. */
+private fun closesFence(line: String, mark: Char, length: Int): Boolean {
+    var i = 0
+    while (i < line.length && (line[i] == ' ' || line[i] == '\t')) i++
+    val start = i
+    while (i < line.length && line[i] == mark) i++
+    if (i - start < length) return false
+    while (i < line.length && (line[i] == ' ' || line[i] == '\t')) i++
+    return i == line.length
+}
+
+/**
+ * The code block or formula whose fence is line [i] of [lines], or null: up to the next fence of the same mark, at
+ * least as long ("$$" for a formula). A fence that isn't closed opens nothing, or with [openEnded] runs to the end.
+ * Reads [lines] only from [i] to the fence that closes it.
+ */
+internal fun fenceAt(lines: List<String>, i: Int, openEnded: Boolean = false): Fence? {
+    mathFenceAt(lines, i, openEnded)?.let { return it }
+    val open = fenceOpenRe.matchEntire(lines[i]) ?: return null
+    val mark = open.groupValues[2]
+    val close = (i + 1 until lines.size).firstOrNull { closesFence(lines[it], mark[0], mark.length) }
+    return when {
+        close != null -> Fence(i, close, open.groupValues[3], open.groupValues[1].length)
+        openEnded -> Fence(i, lines.size, open.groupValues[3], open.groupValues[1].length)
+        else -> null
+    }
+}
+
 /**
  * The code blocks and formulas of [lines]: from a fence to the next one of the same mark, at least as long. A fence
  * that isn't closed opens nothing (with [openEnded], it runs to the end: while the block is being written): the note
@@ -97,38 +125,28 @@ internal fun fencesIn(lines: List<String>, openEnded: Boolean = false): List<Fen
     val out = mutableListOf<Fence>()
     var i = 0
     while (i < lines.size) {
-        val formula = mathFenceAt(lines, i, openEnded)
-        if (formula != null) {
-            out += formula
-            i = formula.close + 1
-            continue
-        }
-        val open = fenceOpenRe.matchEntire(lines[i])
-        if (open == null) {
-            i++
-            continue
-        }
-        val mark = open.groupValues[2]
-        val closeRe = Regex("^[ \\t]*" + Regex.escape(mark.take(1)) + "{" + mark.length + ",}[ \\t]*$")
-        val close = (i + 1 until lines.size).firstOrNull { closeRe.matches(lines[it]) }
-        when {
-            close != null -> {
-                out += Fence(i, close, open.groupValues[3], open.groupValues[1].length)
-                i = close + 1
-            }
-            openEnded -> {
-                out += Fence(i, lines.size, open.groupValues[3], open.groupValues[1].length)
-                i = lines.size
-            }
-            else -> i++
+        val fence = fenceAt(lines, i, openEnded)
+        if (fence == null) i++
+        else {
+            out += fence
+            i = fence.close + 1
         }
     }
     return out
 }
 
+/** Which of [lines] are in [fences], their fences too: one look for each line, however many blocks. */
+internal fun fencedMask(lines: List<String>, fences: List<Fence>): BooleanArray {
+    val mask = BooleanArray(lines.size)
+    fences.forEach { f -> for (i in f.open..minOf(f.close, lines.lastIndex)) mask[i] = true }
+    return mask
+}
+
 /** The lines of code blocks and formulas, their fences too: what reads to-dos, headings and tasks leaves them alone. */
-internal fun fencedLines(text: String, openEnded: Boolean = false): Set<Int> =
-    fencesIn(text.split('\n'), openEnded).flatMap { it.open..minOf(it.close, text.count { c -> c == '\n' }) }.toSet()
+internal fun fencedLines(text: String, openEnded: Boolean = false): Set<Int> {
+    val lines = text.split('\n')
+    return fencesIn(lines, openEnded).flatMapTo(LinkedHashSet()) { it.open..minOf(it.close, lines.lastIndex) }
+}
 
 /** "[id]: https://… "title"": what "[words][id]" opens. Only a web address, so that "[note]: words" stays words. */
 private val linkDefRe = Regex("""^ {0,3}\[((?:\\.|[^\]\\^])[^\]\\]*+(?:\\.[^\]\\]*+)*+)]:[ \t]*(<[^<>\n]+>|\S+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$""")
@@ -181,7 +199,7 @@ fun withoutMarkdownComments(body: String): String {
     val lines = body.split('\n')
     val fenced = fencesIn(lines)
     val search = if (fenced.isEmpty()) body
-    else lines.mapIndexed { i, l -> if (fenced.any { i in it }) " ".repeat(l.length) else l }.joinToString("\n")
+    else fencedMask(lines, fenced).let { inFence -> lines.mapIndexed { i, l -> if (inFence[i]) " ".repeat(l.length) else l }.joinToString("\n") }
     // what isn't prose in a line: `code`, a formula, a link, "\<"; read once, a line can hold thousands of comments
     val opaque = mutableMapOf<Int, List<IntRange>>()
     fun isOpaqueAt(at: Int): Boolean {
