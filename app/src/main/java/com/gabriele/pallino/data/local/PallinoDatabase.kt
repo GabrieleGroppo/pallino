@@ -35,9 +35,14 @@ abstract class PallinoDatabase : RoomDatabase() {
     companion object {
         const val FILE = "pallino-room.db"
 
-        /** The app's database. Main-thread queries are allowed for the import of the old database at start-up. */
-        fun open(context: Context): PallinoDatabase =
-            Room.databaseBuilder(context.applicationContext, PallinoDatabase::class.java, FILE).allowMainThreadQueries().build()
+        /**
+         * The app's database, used off the main thread: the app opens it on I/O as it starts. [mainThreadQueries] is for
+         * tests that set data up on the test's thread.
+         */
+        fun open(context: Context, mainThreadQueries: Boolean = false): PallinoDatabase =
+            Room.databaseBuilder(context.applicationContext, PallinoDatabase::class.java, FILE)
+                .apply { if (mainThreadQueries) allowMainThreadQueries() }
+                .build()
 
         /** A database in memory, for tests: queries and transactions run at once, on the calling thread. */
         fun inMemory(context: Context): PallinoDatabase =

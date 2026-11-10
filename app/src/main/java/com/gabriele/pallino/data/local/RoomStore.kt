@@ -18,7 +18,9 @@ import com.gabriele.pallino.logic.notes.NOTE_DERIVED_VERSION
 import com.gabriele.pallino.logic.notes.noteDerived
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
@@ -48,6 +50,11 @@ class RoomStore(
     private val clock: Clock = Clock.systemDefaultZone(),
     /** Where the readings run (tests read at once, on the calling thread). */
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /**
+     * Done once the database can be used: the app opens it off the main thread as it starts (the old database
+     * imported, Room's migrations, [prepare]), and every read and write here waits for it. Open at once by default.
+     */
+    private val opened: Deferred<Unit> = CompletableDeferred(Unit),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + io)
 
@@ -59,12 +66,31 @@ class RoomStore(
     private val readingLock = Mutex()
     private var lastReading: Pair<Long, DataEditor>? = null
 
-    init {
-        db.invalidationTracker.addObserver(object : InvalidationTracker.Observer(TABLES) {
-            override fun onInvalidated(tables: Set<String>) {
-                changeCount.incrementAndGet()
+    private val openLock = Mutex()
+    @Volatile private var counting = false
+
+    /**
+     * Waits for [opened], then, the first time, has Room's tracker count what is written elsewhere. Adding a tracker
+     * observer opens the database (and runs its migrations) on the thread that adds it: here, [io], never the main one.
+     */
+    private suspend fun open() = withContext(io) {
+        opened.await()
+        if (!counting) openLock.withLock {
+            if (!counting) {
+                db.invalidationTracker.addObserver(object : InvalidationTracker.Observer(TABLES) {
+                    override fun onInvalidated(tables: Set<String>) {
+                        changeCount.incrementAndGet()
+                    }
+                })
+                counting = true
             }
-        })
+        }
+    }
+
+    /** [source], once the store is [open]. */
+    private fun <T> opening(source: () -> Flow<T>): Flow<T> = flow {
+        open()
+        emitAll(source())
     }
 
     /** After a write: what was read before it isn't the data any more. */
@@ -76,6 +102,7 @@ class RoomStore(
      * for the main thread, which may be the one waiting for it.
      */
     private suspend fun reading(): DataEditor = withContext(io) {
+        open()
         readingLock.withLock {
             val count = changeCount.get()
             lastReading?.takeIf { it.first == count }?.second ?: read().also { lastReading = count to it }
@@ -89,21 +116,26 @@ class RoomStore(
     fun prepare() = db.runInTransaction { DataEditor(RoomPersistence(db, clock), clock).startUp() }
 
     /** Applies [change] in one transaction, off the main thread; returns what it returns. */
-    suspend fun <R> edit(change: DataEditor.() -> R): R = changed(db.withTransaction { DataEditor(RoomPersistence(db, clock), clock).change() })
+    suspend fun <R> edit(change: DataEditor.() -> R): R {
+        open()
+        return changed(db.withTransaction { DataEditor(RoomPersistence(db, clock), clock).change() })
+    }
 
     /**
      * [change] with the DAO too, in one transaction: the sync with Pallino Cloud applies what the account has with the
      * app's rules, then writes its own bookkeeping (space_sync, meta) over what the change marked.
      */
-    suspend fun <R> editWithSync(change: (DataEditor, DataDao) -> R): R =
-        changed(db.withTransaction { change(DataEditor(RoomPersistence(db, clock), clock), db.data()) })
+    suspend fun <R> editWithSync(change: (DataEditor, DataDao) -> R): R {
+        open()
+        return changed(db.withTransaction { change(DataEditor(RoomPersistence(db, clock), clock), db.data()) })
+    }
 
     /** Whether a space change hasn't reached the account yet; emits again after every change to the spaces. */
-    fun observeSpacesToSync(): Flow<Boolean> = db.data().observeSpacesToSync()
+    fun observeSpacesToSync(): Flow<Boolean> = opening { db.data().observeSpacesToSync() }
 
-    fun observeProjectsToSync(): Flow<Boolean> = db.data().observeProjectsToSync()
+    fun observeProjectsToSync(): Flow<Boolean> = opening { db.data().observeProjectsToSync() }
 
-    fun observeMeta(key: String): Flow<String?> = db.data().observeMeta(key)
+    fun observeMeta(key: String): Flow<String?> = opening { db.data().observeMeta(key) }
 
     /**
      * The data as stored, read only: what it would save goes nowhere. The spaces, projects, places and preferences are
@@ -112,7 +144,7 @@ class RoomStore(
     private fun read(): DataEditor = db.runInTransaction<DataEditor> { DataEditor(ReadOnly(RoomPersistence(db, clock)), clock) }
 
     /** The reading after every change, shared by every observer. */
-    private val changes: Flow<DataEditor> = db.invalidationTracker.createFlow(*TABLES)
+    private val changes: Flow<DataEditor> = opening { db.invalidationTracker.createFlow(*TABLES) }
         .withIndex()
         // after the first, each is a change: counted here too, as the tracker's own count may come after
         .map { (i, _) -> if (i > 0) changeCount.incrementAndGet(); reading() }
@@ -141,7 +173,7 @@ class RoomStore(
      * Every note without its text, again after every change to the notes: no DataEditor and no text read, but for the
      * notes from before version 8 whose start isn't worked out yet ([deriveOldNotes]), worked out from their text here.
      */
-    fun observeNoteHeaders(): Flow<List<NoteHeader>> = db.invalidationTracker.createFlow("notes", "note_tags", "note_filter_tags")
+    fun observeNoteHeaders(): Flow<List<NoteHeader>> = opening { db.invalidationTracker.createFlow("notes", "note_tags", "note_filter_tags") }
         .map { readHeaders() }
         .flowOn(io)
         .distinctUntilChanged()
@@ -157,12 +189,15 @@ class RoomStore(
     }
 
     /** The note [id], whole, again after every change to the notes; null while there is none. */
-    fun observeNote(id: NoteId): Flow<Note?> = db.invalidationTracker.createFlow("notes", "note_tags")
+    fun observeNote(id: NoteId): Flow<Note?> = opening { db.invalidationTracker.createFlow("notes", "note_tags") }
         .map { readNote(id) }
         .flowOn(io)
         .distinctUntilChanged()
 
-    suspend fun getNote(id: NoteId): Note? = withContext(io) { readNote(id) }
+    suspend fun getNote(id: NoteId): Note? = withContext(io) {
+        open()
+        readNote(id)
+    }
 
     private fun readNote(id: NoteId): Note? = db.runInTransaction<Note?> {
         val dao = db.data()
@@ -170,7 +205,7 @@ class RoomStore(
     }
 
     /** The templates, whole, again after every change to the notes. */
-    fun observeTemplates(): Flow<List<Note>> = db.invalidationTracker.createFlow("notes", "note_tags")
+    fun observeTemplates(): Flow<List<Note>> = opening { db.invalidationTracker.createFlow("notes", "note_tags") }
         .map {
             db.runInTransaction<List<Note>> {
                 val dao = db.data()
@@ -187,6 +222,7 @@ class RoomStore(
      * and writing that note only: one transaction, its row, its tags and what its text gives.
      */
     suspend fun updateNote(note: Note) {
+        open()
         db.withTransaction {
             val dao = db.data()
             val entity = dao.notes(listOf(note.id.value)).firstOrNull() ?: return@withTransaction
@@ -210,6 +246,7 @@ class RoomStore(
      * in the background; until then [observeNoteHeaders] works it out from their text.
      */
     suspend fun deriveOldNotes() = withContext(io) {
+        open()
         while (RoomPersistence(db, clock).deriveOldNotes()) {
             changed(Unit)
             yield()

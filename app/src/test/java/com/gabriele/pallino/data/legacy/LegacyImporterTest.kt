@@ -44,7 +44,7 @@ class LegacyImporterTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val legacyFile get() = context.getDatabasePath(LegacyDatabase.FILE)
 
-    private fun import() = LegacyImporter(context, PallinoDatabase.open(context)).importIfNeeded()
+    private fun import() = LegacyImporter(context, PallinoDatabase.open(context, mainThreadQueries = true)).importIfNeeded()
 
     /** An old database with a bit of everything the old app kept. */
     private fun oldPhone(): LegacyContents {
@@ -158,7 +158,7 @@ class LegacyImporterTest {
     @Test
     fun aFailureLeavesBothDatabasesAsTheyWere() {
         LegacyDatabase(context).use { it.write(oldPhone()) }
-        val db = PallinoDatabase.open(context)
+        val db = PallinoDatabase.open(context, mainThreadQueries = true)
         val broken = LegacyMapper.map(oldPhone()).let {
             // two tasks with the same id: the second overwrites the first, and reading back finds a difference
             Backup.Contents(it.tasks + it.tasks.first().copy(title = "Twin"), it.notes, it.settings, "", it.spaces, it.projects, it.places, it.trash)

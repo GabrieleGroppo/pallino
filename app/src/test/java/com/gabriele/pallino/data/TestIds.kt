@@ -32,7 +32,7 @@ fun sid(n: Int): SpaceId = Spaces.getOrNull(n)?.id ?: SpaceId("space-$n")
 fun tid(n: Int) = TaskId("$n")
 
 /** The database on a file, as on the phone: a new instance on the same file is the app started again. */
-fun testPersistence(context: Context) = RoomPersistence(PallinoDatabase.open(context))
+fun testPersistence(context: Context) = RoomPersistence(PallinoDatabase.open(context, mainThreadQueries = true))
 
 /** The space with [id] among the current editor's spaces. */
 fun spaceOf(id: SpaceId?): Space? = Spaces.firstOrNull { it.id == id }

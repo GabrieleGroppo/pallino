@@ -34,7 +34,7 @@ class PersistenceTest {
     private fun db() = testPersistence(context)
 
     /** The first start on Room: the old database moves in. */
-    private fun importLegacy() = LegacyImporter(context, PallinoDatabase.open(context)).importIfNeeded()
+    private fun importLegacy() = LegacyImporter(context, PallinoDatabase.open(context, mainThreadQueries = true)).importIfNeeded()
 
     @Test
     fun firstLaunchIsANewStartWithPersonalAlone() {

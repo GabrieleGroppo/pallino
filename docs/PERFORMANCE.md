@@ -33,7 +33,7 @@ pesante, oppure altri punti non possono partire. I punti non bloccanti sono migl
 | 7 | Anteprima lazy e misuratore di formule condiviso | Sì: tutte le formule misurate all'apertura | 4 | Medio | [x] |
 | 8 | Schema 8: anteprima salvata, intestazioni, lettura e scrittura mirate | Sì: sblocca immagini e sync delle note | 3, 5 | Grande | [x] |
 | 9 | Letture più leggere: cestino, impostazioni, riparazioni, prima lettura condivisa | No | — | Medio | [x] |
-| 10 | Avvio fuori dal thread principale | No | — | Piccolo | [ ] |
+| 10 | Avvio fuori dal thread principale | No | — | Piccolo | [x] |
 | 11 | Chiave d'ordine sparsa al posto di `position` | No | 8 | Medio | [ ] |
 | 12 | Testo in `note_bodies` e chiavi esterne | No | 8, 11 | Medio | [ ] |
 | 13 | R8, Baseline Profile, Macrobenchmark | No | 1 | Medio | [ ] |
@@ -533,6 +533,16 @@ caricano l'intero database sul thread principale, grazie a `allowMainThreadQueri
 `Dispatchers.IO` e mostra intanto lo stato di caricamento che l'interfaccia ha già (`app.isLoading`); poi togli
 `allowMainThreadQueries()` da `PallinoDatabase.open`. I receiver e gli allarmi che usano il contenitore devono
 aspettarlo. Prova sull'emulatore: avvio a freddo, avvio da notifica, primo avvio con il database legacy da importare.
+
+**Fatto (11 novembre 2026).** Il contenitore nasce subito e non tocca il database; `PallinoApp.open` gira su
+`Dispatchers.IO` (importer legacy, migrazioni di Room, `RoomStore.prepare`) e completa `opened`. `RoomStore` aspetta
+`opened` prima di ogni lettura e scrittura, e solo allora aggiunge l'osservatore del tracker di Room (aggiungerlo apre
+il database sul thread che lo chiama): receiver, allarmi, worker e schermate aspettano da soli, e intanto l'app mostra
+lo stato di caricamento che aveva già. `PallinoDatabase.open` non permette più query sul thread principale; i test
+Robolectric girano con `TestPallinoApp` (`src/test/resources/robolectric.properties`), che le permette per preparare i
+dati. Sull'emulatore, 5 avvii a freddo prima e dopo: primo frame circa 1,25 s in entrambi (lo domina la composizione,
+non il database, già leggero dopo il punto 9); avvio da notifica su Tasks; primo avvio su un `pallino.db` legacy:
+importato, file vecchio tenuto come `pallino-legacy.db`.
 
 ## 11 · Chiave d'ordine sparsa al posto di `position`
 
