@@ -60,7 +60,7 @@ class MarkdownGeneralTest {
             listOf(
                 BlockKind.H1, BlockKind.Paragraph, BlockKind.Todo, BlockKind.Todo, BlockKind.Numbered, BlockKind.Numbered,
                 BlockKind.Quote, BlockKind.Quote, BlockKind.Rule, BlockKind.Code, BlockKind.Table, BlockKind.Paragraph,
-                BlockKind.Footnote,
+                BlockKind.Paragraph,
             ),
             blocks.map { it.kind },
         )
@@ -175,8 +175,8 @@ class MarkdownGeneralTest {
         val lines = (1..5000).joinToString("\n") { "line $it **bold** #tag" }
         val brackets = "[".repeat(50_000)
         val comments = "<!-- a --> ".repeat(5000)
-        val footnote = "[^1]: a\n" + "  words\n".repeat(20_000)
-        listOf(json, lines, brackets, "[a".repeat(25_000), "[a]".repeat(16_000), comments, "`<!-- a -->` ".repeat(5000), footnote).forEach { text ->
+        val indented = "[^1]: a\n" + "  words\n".repeat(20_000)
+        listOf(json, lines, brackets, "[a".repeat(25_000), "[a]".repeat(16_000), comments, "`<!-- a -->` ".repeat(5000), indented).forEach { text ->
             val start = System.nanoTime()
             parseBlocks(text).forEach { inlineSegments(it.text) }
             proseOnly(text)
@@ -247,29 +247,6 @@ class MarkdownGeneralTest {
         assertEquals(listOf(BlockKind.Paragraph), kinds("    # Four spaces"))
         assertEquals(true, NoteStats("  # Title").hasHeading)
         assertEquals(emptyList<String>(), noteTags("  # Title"))
-    }
-
-    @Test
-    fun aFootnoteGoesOnOnTheIndentedLinesUnderIt() {
-        assertEquals("first second third", parseBlocks("[^1]: first\n    second\n\tthird").single().text)
-        assertEquals("words", parseBlocks("[^1]:\n  words").single().text)
-        assertEquals(listOf(BlockKind.Footnote, BlockKind.Paragraph), kinds("[^1]: first\nnot indented"))
-        assertEquals(listOf(BlockKind.Footnote, BlockKind.Paragraph), kinds("[^1]: first\n\n    after a blank line"))
-    }
-
-    @Test
-    fun whatHasAMeaningOfItsOwnDoesntGoOnAFootnote() {
-        assertEquals(listOf(BlockKind.Footnote, BlockKind.Todo), kinds("[^1]: first\n  - [ ] still a to-do"))
-        assertEquals(listOf(BlockKind.Footnote, BlockKind.Footnote), kinds("[^1]: first\n  [^2]: second"))
-        assertEquals(listOf(BlockKind.Footnote, BlockKind.Code), kinds("[^1]: first\n  ```\n  x\n  ```"))
-        assertEquals(listOf(BlockKind.Footnote, BlockKind.Table), kinds("[^1]: first\n  | a | b |\n  |---|---|\n  | 1 | 2 |"))
-    }
-
-    @Test
-    fun aFootnoteWrittenTwiceKeepsTheFirst() {
-        fun notes(s: String) = parseBlocks(s).filter { it.kind == BlockKind.Footnote }.map { it.text to it.level }
-        assertEquals(listOf("one" to 1), notes("a[^1]\n[^1]: one\n[^1]: two"))
-        assertEquals(listOf("one" to 1), notes("a[^A]\n[^A]: one\n[^a]: two"))
     }
 
     @Test

@@ -16,7 +16,6 @@ import com.gabriele.pallino.logic.notes.LinkedTasks
 import com.gabriele.pallino.logic.notes.TAG
 import com.gabriele.pallino.logic.notes.bulletLineRe
 import com.gabriele.pallino.logic.notes.fencedLines
-import com.gabriele.pallino.logic.notes.footnoteDefRe
 import com.gabriele.pallino.logic.notes.structuredLines
 import com.gabriele.pallino.logic.notes.headingLineRe
 import com.gabriele.pallino.logic.notes.inlinePlainText
@@ -70,7 +69,6 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
                 val content = bulletLineRe.matchEntire(line)?.groupValues?.get(1)
                     ?: numberedLineRe.matchEntire(line)?.groupValues?.get(3)
                     ?: quoteLineRe.matchEntire(line)?.groupValues?.get(2)?.takeUnless { it.trim().startsWith("[!") }
-                    ?: footnoteDefRe.matchEntire(line)?.groupValues?.get(2)
                     ?: line
                 val p = TaskParse(content, places, now = now, dayParts = dayParts)
                 if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineSet) content else null
@@ -273,8 +271,8 @@ fun noteTitleFrom(body: String): String {
     return blocks.firstNotNullOfOrNull(::words)?.let(::shortTitle) ?: "New note"
 }
 
-/** Code, a formula, a table or a footnote isn't what a title is taken from. */
-private val notTitles = setOf(BlockKind.Code, BlockKind.Math, BlockKind.Table, BlockKind.Footnote)
+/** Code, a formula or a table isn't what a title is taken from. */
+private val notTitles = setOf(BlockKind.Code, BlockKind.Math, BlockKind.Table)
 
 /** [s] as it is if it fits in [TITLE_CHARS]; otherwise up to the last word that fits (cut mid-word if one word is longer), and "…". */
 fun shortTitle(s: String): String {

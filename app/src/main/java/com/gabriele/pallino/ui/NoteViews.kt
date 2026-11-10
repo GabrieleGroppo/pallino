@@ -84,7 +84,7 @@ fun NoteCard(n: Note, space: Space, selected: Boolean? = null, onLongClick: (() 
     // tag-only lines become chips at the bottom instead of text; the heading the title is taken from is the title
     val blocks = remember(n) {
         titleHeadingLine(n).let { title ->
-            parseBlocks(n.body).filterNot { (it.kind != BlockKind.Code && it.kind != BlockKind.Math && isTagLine(it.text)) || it.line == title || it.kind == BlockKind.Footnote }
+            parseBlocks(n.body).filterNot { (it.kind != BlockKind.Code && it.kind != BlockKind.Math && isTagLine(it.text)) || it.line == title }
         }.take(6)
     }
     val refs = remember(n.body) { noteReferences(n.body) }

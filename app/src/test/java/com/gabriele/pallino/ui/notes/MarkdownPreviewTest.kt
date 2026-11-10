@@ -94,12 +94,10 @@ class MarkdownPreviewTest {
     }
 
     @Test
-    fun footnotesGoAtTheEndWithTheirNumbersAndDefinitionsAreNotShown() {
+    fun aFootnoteStaysAsItIsWrittenAndALinkDefinitionIsNotShown() {
         rule.setContent { NotePreview("Claim[^src] and [docs][d]\n\n[^src]: The source\n[d]: https://x.org", NeutralHeader) {} }
-        rule.onNodeWithText("The source").assertExists()
-        rule.onNodeWithText("1.").assertExists()
-        rule.onNodeWithText("Claim1 and docs").assertExists()
-        rule.onAllNodesWithText("[^", substring = true).assertCountEquals(0)
+        rule.onNodeWithText("Claim[^src] and docs").assertExists()
+        rule.onNodeWithText("[^src]: The source").assertExists()
         rule.onAllNodesWithText("https://x.org", substring = true).assertCountEquals(0)
     }
 

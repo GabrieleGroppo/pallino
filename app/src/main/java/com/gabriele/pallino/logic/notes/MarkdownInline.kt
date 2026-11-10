@@ -24,36 +24,25 @@ data class Seg(
     val strike: Boolean = false,
     /** `code`: shown as it is written, in a typewriter font. */
     val code: Boolean = false,
-    /** A footnote's mark ("[^1]"): its [text] is the footnote's number, shown small and raised. */
-    val footnote: Boolean = false,
     /** A formula: its [text] is its LaTeX, without the "$" around it. */
     val math: Boolean = false,
 )
 
 /**
- * What a note's text defines for its lines: the addresses of "[id]: https://…", for "[words][id]", and the numbers of
- * its footnotes ("[^note]: …"), in the order they are first used. [None] for a text without any.
+ * What a note's text defines for its lines: the addresses of "[id]: https://…", for "[words][id]". [None] for a text
+ * without any.
  */
-class References(val links: Map<String, String> = emptyMap(), val footnotes: Map<String, Int> = emptyMap()) {
+class References(val links: Map<String, String> = emptyMap()) {
     /** The inline pattern with this text's references in it: "[words][id]" only for an [id] it defines. */
     internal val regex: Regex by lazy {
-        if (links.isEmpty() && footnotes.isEmpty()) return@lazy inlineRe
-        val extra = buildList {
-            if (footnotes.isNotEmpty()) add("""\[\^(?i:${footnotes.keys.joinToString("|") { Regex.escape(it) }})]""")
-            if (links.isNotEmpty()) {
-                val ids = links.keys.joinToString("|") { Regex.escape(it) }
-                add("""!?\[$LINK_WORDS]\[(?i:$ids)]""")
-                add("""!?\[(?i:$ids)](?:\[])?""")
-            }
-        }
-        Regex("""$ESCAPE|$CODE|$MATH|$LINK|${extra.joinToString("|")}|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERLINE|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""")
+        if (links.isEmpty()) return@lazy inlineRe
+        val ids = links.keys.joinToString("|") { Regex.escape(it) }
+        val extra = """!?\[$LINK_WORDS]\[(?i:$ids)]|!?\[(?i:$ids)](?:\[])?"""
+        Regex("""$ESCAPE|$CODE|$MATH|$LINK|$extra|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERLINE|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""")
     }
 
     /** The address [id] stands for ("[docs]" and "[Docs]" are the same). */
     fun link(id: String): String? = links[referenceKey(id)]
-
-    /** The number of the footnote [id], or null when the text doesn't write it. */
-    fun footnote(id: String): Int? = footnotes[referenceKey(id)]
 
     companion object {
         val None = References()
@@ -123,7 +112,7 @@ private val linkRe = Regex(LINK)
  * What a found piece is, for [proseOnly]: a link's words and address, code, a formula and an escaped mark aren't the
  * note's #tags or &project; a style's text is prose.
  */
-internal enum class Inline { Link, Reference, Footnote, Url, Code, Math, Escape, Style }
+internal enum class Inline { Link, Reference, Url, Code, Math, Escape, Style }
 
 /** A construct found in a line: where it is, what it is, its text, and how many marks open and close a style. */
 internal class Piece(val range: IntRange, val kind: Inline, val value: String, val marks: Int = 0)
@@ -138,7 +127,6 @@ internal fun inlinePieces(s: String, refs: References = References.None): List<P
         v.startsWith("\\") -> Piece(m.range, Inline.Escape, v)
         v.startsWith("`") -> Piece(m.range, Inline.Code, v)
         v.startsWith("$") -> Piece(m.range, Inline.Math, v)
-        v.startsWith("[^") && !linkRe.matches(v) -> Piece(m.range, Inline.Footnote, v)
         (v.startsWith("[") || v.startsWith("![")) && !linkRe.matches(v) -> Piece(m.range, Inline.Reference, v)
         v.startsWith("[") || v.startsWith("![") -> Piece(m.range, Inline.Link, v)
         v.startsWith("<") -> Piece(m.range, Inline.Link, v)
@@ -222,7 +210,7 @@ private val referenceRe = Regex("""^!?\[($LINK_WORDS)](?:\[([^\]\n]*)])?$""")
 
 /**
  * The pieces of a line as they are shown, with the [refs] of its note: "[words][id]" is a link when the note writes
- * "[id]: https://…", "[^1]" a footnote's number when it writes "[^1]: …".
+ * "[id]: https://…".
  */
 fun inlineSegments(s: String, refs: References = References.None): List<Seg> {
     // the pieces a style's text is made of, with the style on each: styles go inside one another
@@ -237,7 +225,6 @@ fun inlineSegments(s: String, refs: References = References.None): List<Seg> {
             p.kind == Inline.Code -> listOf(Seg(codeText(v), code = true))
             p.kind == Inline.Math -> listOf(Seg(formulaText(v), math = true))
             p.kind == Inline.Url -> listOf(Seg(v, link = webAddress(v)))
-            p.kind == Inline.Footnote -> listOf(Seg(refs.footnote(v.substring(2, v.length - 1))?.toString() ?: v, footnote = true))
             p.kind == Inline.Reference -> {
                 val m = referenceRe.matchEntire(v)!!
                 val words = unescape(m.groupValues[1])
@@ -267,7 +254,5 @@ fun inlineSegments(s: String, refs: References = References.None): List<Seg> {
     return out
 }
 
-/** A line's words as they read, without Markdown marks: a link's words, a style's text, code as it is, no footnotes. */
-fun inlinePlainText(s: String): String = inlineSegments(s.replace(footnoteMarkRe, "")).joinToString("") { it.text }
-
-private val footnoteMarkRe = Regex("""\[\^[^\]\s]+]""")
+/** A line's words as they read, without Markdown marks: a link's words, a style's text, code as it is. */
+fun inlinePlainText(s: String): String = inlineSegments(s).joinToString("") { it.text }

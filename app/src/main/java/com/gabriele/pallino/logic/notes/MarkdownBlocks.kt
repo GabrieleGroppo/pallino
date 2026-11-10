@@ -2,15 +2,14 @@ package com.gabriele.pallino.logic.notes
 
 /**
  * The Markdown notes understand, line by line: # headings (to ######), - or + list, 1. or 1) list, - [ ] to-do,
- * > quote and > [!NOTE] callout, --- rule, ``` code blocks, $$ formulas, | tables |, [^1]: footnotes,
+ * > quote and > [!NOTE] callout, --- rule, ``` code blocks, $$ formulas, | tables |,
  * and in a line **bold**, *italic*, ***both***, _underline_, ___bold and underlined___, ~~strike~~, ==highlight==, `code`, $formulas$, links, plus #tags anywhere in the
  * title or text. Written by hand, no library: Pallino's syntax differs from Markdown in places (_ underlines), and
  * each line keeps its number, which a tap on a to-do changes. docs/MARKDOWN.md has the plan.
  *
- * H3 is "###" and the smaller ones, down to "######" (its [Block.level] says which: 0 to 3). A Footnote is a "[^id]: …" line: its [Block.marker] is the id,
- * its [Block.level] its number.
+ * H3 is "###" and the smaller ones, down to "######" (its [Block.level] says which: 0 to 3).
  */
-enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Math, Rule, Table, Footnote }
+enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Math, Rule, Table }
 
 /**
  * [marker] is the number for a numbered item ("3." or "3)"), or a code block's language ("kotlin"). [level] is how far
@@ -131,35 +130,23 @@ internal fun fencesIn(lines: List<String>, openEnded: Boolean = false): List<Fen
 internal fun fencedLines(text: String, openEnded: Boolean = false): Set<Int> =
     fencesIn(text.split('\n'), openEnded).flatMap { it.open..minOf(it.close, text.count { c -> c == '\n' }) }.toSet()
 
-/** "[^note]: words": a footnote. */
-internal val footnoteDefRe = Regex("""^ {0,3}\[\^([^\]\s]+)]:[ \t]*(.*)$""")
-
 /** "[id]: https://… "title"": what "[words][id]" opens. Only a web address, so that "[note]: words" stays words. */
 private val linkDefRe = Regex("""^ {0,3}\[((?:\\.|[^\]\\^])[^\]\\]*+(?:\\.[^\]\\]*+)*+)]:[ \t]*(<[^<>\n]+>|\S+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$""")
 
 /** Whether [line] says what "[words][id]" opens: such a line isn't shown. */
 internal fun isLinkDefinition(line: String) = linkDefRe.matchEntire(line)?.let { webAddress(it.groupValues[2]) != null } ?: false
 
-/**
- * The links and footnotes [text] defines, outside its code blocks: a footnote's number is the order in which the text
- * first uses it ("see[^b] and[^a]" makes b 1 and a 2), then the order of the ones it never uses.
- */
+/** The links [text] defines ("[id]: https://…"), outside its code blocks; written twice, the first one counts. */
 fun noteReferences(text: String): References {
     if ("]:" !in text) return References.None
     val lines = text.split('\n')
     val code = fencedLines(text)
     val links = mutableMapOf<String, String>()
-    val notes = mutableListOf<String>()
     lines.forEachIndexed { i, l ->
         if (i in code) return@forEachIndexed
         linkDefRe.matchEntire(l)?.takeIf { webAddress(it.groupValues[2]) != null }?.let { links.putIfAbsent(referenceKey(it.groupValues[1]), it.groupValues[2].removeSurrounding("<", ">")) }
-        footnoteDefRe.matchEntire(l)?.let { notes += referenceKey(it.groupValues[1]) }
     }
-    if (links.isEmpty() && notes.isEmpty()) return References.None
-    val used = Regex("""\[\^([^\]\s]+)](?!:)""").findAll(lines.filterIndexed { i, _ -> i !in code }.joinToString("\n"))
-        .map { referenceKey(it.groupValues[1]) }.filter { it in notes }.distinct().toList()
-    val order = used + notes.distinct().filterNot { it in used }
-    return References(links, order.withIndex().associate { (n, id) -> id to n + 1 })
+    return if (links.isEmpty()) References.None else References(links)
 }
 
 /**
@@ -298,13 +285,6 @@ private fun quotes(blocks: List<Block>): List<Block> {
 /** [line] without the first [indent] spaces, the fence's: code in a list item keeps only its own indent. */
 private fun outdent(line: String, indent: Int): String = line.drop(minOf(indent, line.takeWhile { it == ' ' || it == '\t' }.length))
 
-/** Whether line [i] goes on the footnote above it: words indented like a list item; a to-do or a table there stays one. */
-private fun goesOnFootnote(lines: List<String>, i: Int, fences: Map<Int, Fence>): Boolean {
-    val l = lines[i]
-    return indentWidth(l) >= 2 && i !in fences && !footnoteDefRe.matches(l) && !isLinkDefinition(l) &&
-        tableAt(lines, i) == null && lineBlock(l, i)?.kind == BlockKind.Paragraph
-}
-
 /**
  * The blocks of a note's text, each with the number of its line. With [perLine] every line is a block of its own and
  * an item is at most one step in, as a list reads its items ("```" and each line of a quote are items there).
@@ -314,7 +294,6 @@ fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
     val lines = withoutMarkdownComments(body).split('\n')
     val fences = if (perLine) emptyMap() else fencesIn(raw).associateBy { it.open }
     val out = mutableListOf<Block>()
-    val footnotes = mutableSetOf<String>()
     var i = 0
     while (i < lines.size) {
         val fence = fences[i]
@@ -325,22 +304,10 @@ fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
             i = fence.close + 1
             continue
         }
-        if (!perLine) {
-            // what "[words][id]" opens isn't shown; a footnote is, with its number, at the end
-            if (isLinkDefinition(lines[i])) {
-                i++
-                continue
-            }
-            footnoteDefRe.matchEntire(lines[i])?.let {
-                val id = it.groupValues[1]
-                val line = i
-                val words = mutableListOf(it.groupValues[2])
-                while (i + 1 < lines.size && goesOnFootnote(lines, i + 1, fences)) words += lines[++i].trim()
-                // written twice, the first one counts, as for what "[id]" opens
-                if (footnotes.add(referenceKey(id))) out += Block(BlockKind.Footnote, words.joinToString(" ").trim(), line, marker = id)
-                i++
-                continue
-            }
+        // what "[words][id]" opens isn't shown
+        if (!perLine && isLinkDefinition(lines[i])) {
+            i++
+            continue
         }
         val table = if (perLine) null else tableAt(lines, i)
         if (table != null) {
@@ -353,6 +320,5 @@ fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
         i++
     }
     if (perLine) return out.map { if (it.kind == BlockKind.Quote) it.copy(level = 0) else it }
-    val refs = noteReferences(body)
-    return quotes(nested(out, raw)).map { if (it.kind == BlockKind.Footnote) it.copy(level = refs.footnote(it.marker) ?: 0) else it }
+    return quotes(nested(out, raw))
 }

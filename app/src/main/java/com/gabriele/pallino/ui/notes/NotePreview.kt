@@ -51,15 +51,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.logic.notes.Block
 import com.gabriele.pallino.logic.notes.BlockKind
@@ -106,9 +103,6 @@ fun markdownText(s: String, onLink: ((String) -> Unit)? = null, refs: References
                 else -> Color.Unspecified
             },
             color = if (seg.highlight) HighlightInk else Color.Unspecified,
-            // a footnote's number, small and raised
-            fontSize = if (seg.footnote) 0.7.em else TextUnit.Unspecified,
-            baselineShift = if (seg.footnote) BaselineShift.Superscript else null,
         )
         val shown: AnnotatedString.Builder.() -> Unit = {
             if (seg.math) {
@@ -151,9 +145,7 @@ fun NotePreview(
     val openLink = rememberLinkOpener()
     val refs = remember(body) { noteReferences(body) }
     val md = remember(openLink, refs) { { s: String -> markdownText(s, openLink, refs) } }
-    // the footnotes go at the end, in the order of their numbers
-    val blocks = remember(all, titleLine) { all.filterNot { it.line == titleLine || it.kind == BlockKind.Footnote } }
-    val footnotes = remember(all) { all.filter { it.kind == BlockKind.Footnote }.sortedBy { it.level } }
+    val blocks = remember(all, titleLine) { all.filterNot { it.line == titleLine } }
     // the typeface of notes for all that is written in it
     ProvideTextStyle(NoteText.body) {
         Column(
@@ -173,7 +165,6 @@ fun NotePreview(
                     else -> TextBlock(b, h, md, onToggle)
                 }
             }
-            if (footnotes.isNotEmpty()) Footnotes(footnotes, h, md)
         }
     }
 }
@@ -334,20 +325,6 @@ private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotate
                         y += line
                     }
                 }
-            }
-        }
-    }
-}
-
-/** The footnotes at the end of a note, under a short line: each with its number. */
-@Composable
-private fun Footnotes(notes: List<Block>, h: Header, md: (String) -> AnnotatedString) {
-    Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        TitleRule(h.fg.copy(alpha = 0.28f), Modifier.fillMaxWidth(0.3f).padding(bottom = 4.dp))
-        notes.forEach { n ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("${n.level}.", color = h.fg.copy(alpha = 0.8f), fontSize = 14.sp, lineHeight = 20.sp)
-                NoteLine(md(n.text), h.fg.copy(alpha = 0.8f), fontSize = 14.sp, lineHeight = 20.sp)
             }
         }
     }
