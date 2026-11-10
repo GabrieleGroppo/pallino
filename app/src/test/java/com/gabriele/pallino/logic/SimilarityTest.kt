@@ -10,6 +10,8 @@ import com.gabriele.pallino.data.NOTE_DINNER_IDEAS
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.demoNotes
 import com.gabriele.pallino.data.demoStore
+import com.gabriele.pallino.logic.notes.heavyMath
+import com.gabriele.pallino.logic.notes.ordinaryNote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -73,5 +75,22 @@ class SimilarityTest {
         assertNull(s.note(NOTE_DINNER_IDEAS))
         assertEquals(NOTE_DINNER, s.tasks.first { it.id == t.id }.noteId)
         assertFalse(s.notes.any { it.title == "Dinner menu ideas" })
+    }
+
+    @Test
+    fun aHeavyNoteIsReadOnceAndFindsTheSameNotes() {
+        val heavy = Note(NoteId("heavy"), sid(0), "Analisi", heavyMath(150))
+        // the small ones share its words, so some are similar and some aren't
+        val others = (1..30).map { n -> Note(NoteId("n$n"), sid(0), "Nota $n", if (n % 3 == 0) heavyMath(1) else ordinaryNote(n)) }
+        val all = listOf(heavy) + others
+        // as it was: each note compared with the formula of similarity()
+        val expected = others.map { it to similarity(heavy, it) }.filter { it.second >= SIMILAR_THRESHOLD }.sortedByDescending { it.second }
+        similarNotes(heavy, all, limit = 50) // warm up the JIT and the regexes
+        val start = System.nanoTime()
+        val found = similarNotes(heavy, all, limit = 50)
+        val ms = (System.nanoTime() - start) / 1_000_000
+        assertEquals(expected.map { it.first.id }, found.map { it.first.id })
+        assertTrue(found.isNotEmpty() && found.size < others.size)
+        assertTrue("similarNotes took $ms ms", ms < 300)
     }
 }
