@@ -82,8 +82,11 @@ class RoomStore(
         }
     }
 
-    /** Brings a new database to its first state (the Personal space, the rules' fixes), once, before anything reads it. */
-    fun prepare() = db.runInTransaction { DataEditor(RoomPersistence(db, clock), clock) }
+    /**
+     * Brings the database to the state the rules expect (a new one to the Personal space; what is too old in the trash
+     * forgotten), once, as the app starts, before anything reads it.
+     */
+    fun prepare() = db.runInTransaction { DataEditor(RoomPersistence(db, clock), clock).startUp() }
 
     /** Applies [change] in one transaction, off the main thread; returns what it returns. */
     suspend fun <R> edit(change: DataEditor.() -> R): R = changed(db.withTransaction { DataEditor(RoomPersistence(db, clock), clock).change() })
@@ -121,7 +124,7 @@ class RoomStore(
     fun <R> observe(project: DataEditor.() -> R): Flow<R> = flow {
         emit(reading().project())
         emitAll(changes.drop(1).map { it.project() })
-    }.distinctUntilChanged()
+    }.flowOn(io).distinctUntilChanged()
 
     // ---------------------------------------------------------------- one note, the notes without their text
 

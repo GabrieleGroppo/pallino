@@ -417,8 +417,18 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             persistence?.setSetting("theme", v.name.lowercase())
         }
 
-    /** What has been deleted in the last [TRASH_DAYS] days, newest first: Profile → Trash, or Undo on the toast. */
-    val trash = mutableListOf<Trashed>()
+    /**
+     * What has been deleted in the last [TRASH_DAYS] days, newest first: Profile → Trash, or Undo on the toast. Read the
+     * first time something needs it, since it holds whole tasks and notes to decode: a change or a screen that doesn't
+     * touch it doesn't pay for it. What is older is left out here, and forgotten in the database the next time the
+     * trash is saved, or as the app starts ([startUp]).
+     */
+    val trash: MutableList<Trashed> by lazy {
+        persistence?.loadTrash().orEmpty().toMutableList().also { if (it.removeAll(::expired)) trashExpired = true }
+    }
+
+    /** Whether reading [trash] left out something too old, still in the database. */
+    private var trashExpired = false
 
     /**
      * Tasks or notes already here before the user has a name (an install older than 0.9, or a backup restored on
@@ -453,8 +463,12 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         if (savedPlaces == null) savePlaces()
         if (flattenSubtasks()) saveTasks()
         loadSettings()
-        trash.addAll(persistence?.loadTrash().orEmpty())
-        if (purgeTrash()) saveTrash()
+    }
+
+    /** What the app does once as it starts, before anything reads the data: forgets what has been in the trash too long. */
+    fun startUp() {
+        val kept = trash
+        if (trashExpired) persistence?.saveTrash(kept.toList())
     }
 
     /**
@@ -1572,8 +1586,11 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     private fun saveTrash() = persistence?.saveTrash(trash.toList())
 
+    /** Whether [e] has been in the trash longer than [TRASH_DAYS] days. */
+    private fun expired(e: Trashed): Boolean = e.at.isBefore(LocalDateTime.now(clock).minusDays(TRASH_DAYS))
+
     /** Forgets what has been in the trash longer than [TRASH_DAYS] days; true if something went. */
-    private fun purgeTrash(now: LocalDateTime = LocalDateTime.now(clock)): Boolean = trash.removeAll { it.at.isBefore(now.minusDays(TRASH_DAYS)) }
+    private fun purgeTrash(): Boolean = trash.removeAll(::expired)
 
     /** Puts [e] in the trash, before what it holds is removed: with when, today's date and the spaces as they are. */
     private fun toTrash(e: Trashed): Long = intoTrash(e).also { saveTrash() }
