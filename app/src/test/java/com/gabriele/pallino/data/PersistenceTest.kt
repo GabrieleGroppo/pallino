@@ -165,7 +165,7 @@ class PersistenceTest {
         }
 
         assertEquals(3, importLegacy()!!.tasks)
-        val s = editor(db())
+        val s = started(db())
         val note = s.notes.single()
         assertEquals(36, note.id.value.length)
         assertEquals("- [x] Taste the starters\n- [ ] Choose the vegetarian main\nDessert", note.body)
@@ -280,7 +280,7 @@ class PersistenceTest {
     fun spacesSavedWithTheSameNameAreNumberedAtLaunch() {
         editor(db())
         db().saveSpaces(listOf(Space("University", 0), Space("Personal", 1), Space("university", 2)))
-        editor(db())
+        started(db())
         assertEquals(listOf("University", "Personal", "university 2"), Spaces.map { it.name })
         assertEquals(listOf("University", "Personal", "university 2"), db().loadSpaces()!!.map { it.name }) // and saved
     }

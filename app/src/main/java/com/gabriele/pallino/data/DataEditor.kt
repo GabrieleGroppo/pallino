@@ -445,30 +445,52 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         if (savedTasks == null) saveTasks()
         if (savedNotes == null) saveNotes()
         val savedSpaces = persistence?.loadSpaces()
-        // tasks with no saved spaces are from before 0.10, when the three spaces were fixed
-        setSpaces(savedSpaces ?: if (newStart) defaultSpaces() else legacySpaces())
-        peopleOfTasks()
-        // also when a duplicate name was numbered, a missing space added, or a person found in a task
-        if (savedSpaces != spaces.toList()) saveSpaces()
         val savedProjects = persistence?.loadProjects()
         projects.addAll(savedProjects.orEmpty())
+        if (savedSpaces.isNullOrEmpty()) {
+            // tasks with no saved spaces are from before 0.10, when the three spaces were fixed
+            setSpaces(savedSpaces ?: if (newStart) defaultSpaces() else legacySpaces())
+            saveSpaces()
+        } else {
+            // as they were saved: what older versions left to fix is fixed as the app starts (startUp)
+            spaces.clear()
+            spaces.addAll(savedSpaces)
+        }
         if (savedProjects == null) saveProjects()
+        val savedPlaces = persistence?.loadPlaces()
+        places.addAll(savedPlaces.orEmpty())
+        if (savedPlaces == null) savePlaces()
+        loadSettings()
+    }
+
+    /**
+     * What the app does once as it starts, before anything reads the data: fixes what older versions (or an old
+     * backup) left ([repair]), and forgets what has been in the trash too long. Loading the data for a change or a
+     * screen does neither.
+     */
+    fun startUp() {
+        repair()
+        val kept = trash
+        if (trashExpired) persistence?.saveTrash(kept.toList())
+    }
+
+    /**
+     * Fixes what data from older versions can have, saving what it changes: a space for every task, note and project
+     * and no two with the same name, a person for every name a task is assigned to, no two projects of a space with
+     * the same name, no subtasks of subtasks. The rules keep all of it true as they change the data; what comes from
+     * outside (a backup, the trash) is fixed as it comes in.
+     */
+    private fun repair() {
+        val before = spaces.toList()
+        setSpaces(before)
+        peopleOfTasks()
+        if (spaces != before) saveSpaces()
         if (mergeSameNameProjects()) {
             saveProjects()
             saveTasks()
             saveNotes()
         }
-        val savedPlaces = persistence?.loadPlaces()
-        places.addAll(savedPlaces.orEmpty())
-        if (savedPlaces == null) savePlaces()
         if (flattenSubtasks()) saveTasks()
-        loadSettings()
-    }
-
-    /** What the app does once as it starts, before anything reads the data: forgets what has been in the trash too long. */
-    fun startUp() {
-        val kept = trash
-        if (trashExpired) persistence?.saveTrash(kept.toList())
     }
 
     /**
@@ -1618,6 +1640,8 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         if (entries.isEmpty()) return 0
         entries.forEach(::putBack)
         peopleOfTasks()
+        // a task put back under one that has become a subtask since
+        flattenSubtasks()
         saveSpaces()
         saveProjects()
         saveNotes()

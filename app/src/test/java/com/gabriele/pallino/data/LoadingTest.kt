@@ -13,11 +13,17 @@ class LoadingTest {
         var allSettingsReads = 0
         var trashReads = 0
         var trash: List<Trashed> = emptyList()
+        var saves = 0
 
         override fun getSetting(key: String) = p.getSetting(key).also { settingReads++ }
         override fun allSettings() = p.allSettings().also { allSettingsReads++ }
         override fun loadTrash() = trash.also { trashReads++ }
         override fun saveTrash(trash: List<Trashed>) { this.trash = trash }
+        override fun saveTasks(tasks: List<Task>) = p.saveTasks(tasks).also { saves++ }
+        override fun saveNotes(notes: List<Note>) = p.saveNotes(notes).also { saves++ }
+        override fun saveSpaces(spaces: List<Space>) = p.saveSpaces(spaces).also { saves++ }
+        override fun saveProjects(projects: List<Project>) = p.saveProjects(projects).also { saves++ }
+        override fun savePlaces(places: List<Place>) = p.savePlaces(places).also { saves++ }
     }
 
     /** The sample data saved in [p], and the counts started again: what the next load reads. */
@@ -26,6 +32,7 @@ class LoadingTest {
         settingReads = 0
         allSettingsReads = 0
         trashReads = 0
+        saves = 0
     }
 
     @Test
@@ -65,5 +72,22 @@ class LoadingTest {
         assertEquals(listOf(id), p.trash.map { it.id })
         editor(p).startUp()
         assertTrue(p.trash.isEmpty())
+    }
+
+    @Test
+    fun whatOlderVersionsLeftIsFixedAsTheAppStartsNotAtEveryLoad() {
+        val old = demoTasks().map { if (it.id == tid(16)) it.copy(parentId = tid(15)) else it }
+        val p = Counting(MemoryPersistence(old, demoNotes(), demoSpaces() + Space("personal", 2), demoProjects(), demoPlaces()))
+        val loaded = editor(p)
+        assertEquals(0, p.saves)
+        assertEquals(tid(15), loaded.task(tid(16))!!.parentId)
+        started(p)
+        val s = editor(p)
+        assertEquals(tid(2), s.task(tid(16))!!.parentId)
+        assertEquals("personal 2", s.spaces.last().name)
+        // and once fixed, starting again changes nothing
+        p.saves = 0
+        started(p)
+        assertEquals(0, p.saves)
     }
 }

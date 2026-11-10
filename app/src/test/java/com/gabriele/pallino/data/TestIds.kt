@@ -15,6 +15,13 @@ private var current: DataEditor? = null
 fun editor(persistence: Persistence? = null, clock: Clock = Clock.systemDefaultZone()): DataEditor =
     DataEditor(persistence, clock).also { current = it }
 
+/**
+ * [editor] on [persistence] as the app has it once started on it ([com.gabriele.pallino.data.local.RoomStore.prepare]):
+ * what older versions left is fixed and saved.
+ */
+fun started(persistence: Persistence, clock: Clock = Clock.systemDefaultZone()): DataEditor =
+    editor(persistence, clock).apply { startUp() }
+
 /** The current editor's spaces, in order. */
 val Spaces: List<Space> get() = current?.spaces.orEmpty()
 
