@@ -83,8 +83,8 @@ class RoomStore(
     }
 
     /**
-     * Brings the database to the state the rules expect (a new one to the Personal space; what is too old in the trash
-     * forgotten), once, as the app starts, before anything reads it.
+     * Brings the database to the state the rules expect (a new one to the Personal space; what older versions left
+     * fixed; what is too old in the trash forgotten), once, as the app starts, before anything reads it.
      */
     fun prepare() = db.runInTransaction { DataEditor(RoomPersistence(db, clock), clock).startUp() }
 

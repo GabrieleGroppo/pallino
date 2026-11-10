@@ -47,8 +47,8 @@ private val NO_SPACE = SpaceId("")
  * preferences. It is made for one change at a time: the Room repositories ([com.gabriele.pallino.data.local.RoomStore])
  * load it from the database inside a transaction (the tasks, the notes and the trash only if the operation needs them),
  * apply one operation, and every list it saves through [persistence] is written as the rows that changed; then it is
- * dropped. Nothing of it lives on between changes: the database is
- * the only copy. Made without [persistence], it works on its own lists (tests, reading a backup).
+ * dropped. Nothing of it lives on between changes: the database is the only copy. Made without [persistence], it works
+ * on its own lists (tests, reading a backup).
  */
 class DataEditor(private val persistence: Persistence? = null, private val clock: Clock = Clock.systemDefaultZone()) {
     /** Whether [tasks], [notes] were never saved (a new start): read with them. */
@@ -482,12 +482,6 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         if (trashExpired) persistence?.saveTrash(kept.toList())
     }
 
-    /**
-     * Fixes what data from older versions can have, saving what it changes: a space for every task, note and project
-     * and no two with the same name, a person for every name a task is assigned to, no two projects of a space with
-     * the same name, no subtasks of subtasks. The rules keep all of it true as they change the data; what comes from
-     * outside (a backup, the trash) is fixed as it comes in.
-     */
     /** Saves the lists never saved (empty ones), so that the next start knows it isn't a new one. */
     private fun markSaved() {
         if (tasksUnsaved) {
@@ -500,6 +494,12 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         }
     }
 
+    /**
+     * Fixes what data from older versions can have, saving what it changes: a space for every task, note and project
+     * and no two with the same name, a person for every name a task is assigned to, no two projects of a space with
+     * the same name, no subtasks of subtasks. The rules keep all of it true as they change the data; what comes from
+     * outside (a backup, the trash) is fixed as it comes in.
+     */
     private fun repair() {
         val before = spaces.toList()
         setSpaces(before)

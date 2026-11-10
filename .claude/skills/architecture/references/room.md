@@ -23,10 +23,16 @@ migration that rebuilds the tables.
 ## Reading and writing
 
 - `RoomStore.edit { }`: one transaction; `DataEditor` loaded through `RoomPersistence`, which writes only the rows
-  that changed (`DataDao`).
+  that changed (`DataDao`). A load reads the spaces, projects, places and preferences; the tasks, the notes and the
+  trash the first time the operation uses them. It takes the data as saved: what older versions left is fixed once,
+  as the app starts (`RoomStore.prepare` → `DataEditor.startUp`), and by the operations that bring data in.
 - `RoomStore.observe { }`: Room's invalidation tracker, one shared reading per change, a fresh reading per new
-  observer.
-- Entities and models meet only in `data/local/Mappers.kt`. DAOs are used only by `RoomPersistence` and the importer.
+  observer; the projection runs on the I/O dispatcher. `RoomStore.get { }` is the same once, for a repository's
+  `suspend fun getX()`: not `observeX().first()`.
+- What a list or one note needs reads its own rows, without `DataEditor`: `RoomStore.observeNoteHeaders` (no text),
+  `observeNote`, `getNote`, `updateNote` (one note, with the shared rules of `data/NoteRules.kt`).
+- Entities and models meet only in `data/local/Mappers.kt`. DAOs are used only by the Room side of the data layer
+  (`RoomPersistence`, `RoomStore`, the sync stores through `editWithSync`) and by the importer.
 
 ## Importing the legacy database once
 

@@ -31,8 +31,8 @@ pesante, oppure altri punti non possono partire. I punti non bloccanti sono migl
 | 5 | Calcoli dei ViewModel fuori dal thread principale, card senza parsing | Sì: blocca l'apertura di Notes | 1, 4 | Medio | [x] |
 | 6 | Griglia lazy in Notes | Sì: tutte le card composte subito | 5 | Medio | [x] |
 | 7 | Anteprima lazy e misuratore di formule condiviso | Sì: tutte le formule misurate all'apertura | 4 | Medio | [x] |
-| 8 | Schema 8: anteprima salvata, intestazioni, lettura e scrittura mirate | Sì: sblocca immagini e sync delle note | 3, 5 | Grande | [x] (Notes legge ancora i testi tramite spazi e progetti: punto 9) |
-| 9 | Letture più leggere: cestino, impostazioni, riparazioni, prima lettura condivisa | No | — | Medio | [ ] (4 fatto) |
+| 8 | Schema 8: anteprima salvata, intestazioni, lettura e scrittura mirate | Sì: sblocca immagini e sync delle note | 3, 5 | Grande | [x] |
+| 9 | Letture più leggere: cestino, impostazioni, riparazioni, prima lettura condivisa | No | — | Medio | [x] |
 | 10 | Avvio fuori dal thread principale | No | — | Piccolo | [ ] |
 | 11 | Chiave d'ordine sparsa al posto di `position` | No | 8 | Medio | [ ] |
 | 12 | Testo in `note_bodies` e chiavi esterne | No | 8, 11 | Medio | [ ] |
@@ -460,8 +460,9 @@ prima (`BackupTest`, `LegacyImporterTest`, `DemoFileTest`).
 **Fatto quando.**
 
 - [ ] Migrazione 7→8 provata; dopo l'aggiornamento le card sono identiche a prima.
-- [ ] Aprire Notes non esegue nessuna query che legge `notes.body`. *Non ancora:* la lista legge le intestazioni, ma spazi,
-      progetti e impostazioni si osservano con `RoomStore.observe`, che legge tutto. Lo toglie il punto 9.
+- [x] Aprire Notes non esegue nessuna query che legge `notes.body`. Chiuso dopo il punto 9: spazi, progetti e
+      impostazioni si osservano ancora con `RoomStore.observe`, ma `DataEditor` legge task e note solo quando servono
+      (`NoteTextReadsTest` registra le query).
 - [ ] Scrivere in una nota esegue una lettura e una scrittura di quella nota, non `RoomStore.edit`.
 - [ ] Modificare la fine di una nota lunga non riscrive `preview`.
 - [ ] Import, ripristino, cestino e importer legacy riempiono le colonne derivate.
@@ -494,6 +495,33 @@ Ogni `DataEditor` costruito paga cose che quasi nessuna operazione usa. Ciascuna
    `observe`: una lettura fatta subito dopo una scrittura la vede già (`RoomRepositoriesTest`).
 5. **Letture puntuali.** Le 24 `observeX().first()` (in `ReminderAlarms`, `SyncProfile`, `ExtractNoteTasks`,
    `MainActivity`, vari ViewModel) diventano funzioni `suspend` dei repository.
+
+**Fatto (11 novembre 2026).** Un commit per voce, la 4 con il punto 8.
+
+- 9.1: `DataEditor.trash` si legge la prima volta che serve; ciò che ha più di 30 giorni resta fuori dalla lettura e si
+  toglie dal database all'avvio (`RoomStore.prepare` → `DataEditor.startUp`) o al salvataggio successivo del cestino. Le
+  proiezioni di `RoomStore.observe` girano sul dispatcher di I/O, perché possono leggere il cestino.
+- 9.2: `loadSettings` legge la tabella una volta (`allSettings`), compreso il nome di prima della 0.9.
+- 9.3: `DataEditor.repair` (space per ogni elemento, nomi unici, persone delle task, progetti con lo stesso nome,
+  sotto-task di sotto-task) gira in `startUp`; import, sostituzione con un backup e ripristino dal cestino continuano a
+  sistemare ciò che portano (il ripristino ora anche le sotto-task). Un caricamento prende i dati come sono salvati.
+- 9.5: `getTasks`, `getTask`, `getNotes`, `getSpaces`, `getProjects`, `getSettings` su `RoomStore.get`. Restano
+  osservazioni l'account e la data di oggi, che non leggono il database.
+- In più, per chiudere ciò che il punto 8 lasciava aperto: con lo stesso meccanismo del cestino `DataEditor` legge task e
+  note solo quando un'operazione o una proiezione li usa, ognuna in una transazione sua (`RoomPersistence`). Una lettura
+  costa spazi, progetti, luoghi e impostazioni; Notes, le preferenze, rinominare uno space o aggiungere una persona non
+  leggono più i testi, e un'operazione sulle task non legge le note.
+
+Misura sulla JVM (Robolectric, database in memoria, i dati demo più le note di `demo/pallino-heavy.json`, media di 20):
+
+| Operazione | `1a1c426` (punti 1–8, 9.4) | Dopo il punto 9 |
+|------------|---------------------------|-----------------|
+| Cambiare una preferenza e rileggere gli space | 23,3 ms | 8,6 ms |
+| Spuntare una task | 10,7 ms | 6,5 ms |
+| Una preferenza, poi space, progetti e preferenze di Notes | 9,5 ms | 7,1 ms |
+
+Sul telefono, dove leggere e decodificare 300 KB di testo costa di più, la differenza è maggiore; misure di release con
+il punto 13.
 
 ## 10 · Avvio fuori dal thread principale
 

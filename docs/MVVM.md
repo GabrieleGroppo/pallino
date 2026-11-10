@@ -754,9 +754,8 @@ parser lineare, card pronte nel ViewModel, griglia e anteprima lazy).
   template, e cerca le note simili (che leggono i testi) quando si apre e quando si apre il menu con Merge.
 - Scrittura mirata: `RoomStore.updateNote` legge e scrive una nota sola in una transazione, con le regole di
   `DataEditor.updateNote` messe in una funzione pura condivisa (`data/NoteRules.kt`: `fitNote`, `updatedNote`).
-- Rimane: spazi, progetti, impostazioni e task si osservano ancora con `RoomStore.observe`, che a ogni cambiamento
-  rilegge tutto, testi compresi. Aprire Notes quindi legge ancora `notes.body` attraverso quelle osservazioni: lo
-  tolgono le letture più leggere del punto 9.
+- Rimaneva: spazi, progetti, impostazioni e task si osservavano con `RoomStore.observe`, che a ogni cambiamento
+  rileggeva tutto, testi compresi. Tolto con il punto 9 (sotto).
 - Prima lettura condivisa (punto 9.4, anticipato): `RoomStore.observe` riusa l'ultima lettura finché nessuna scrittura
   è avvenuta da quando è cominciata (un contatore: ogni scrittura di `RoomStore` lo aumenta prima di tornare, il tracker
   di Room per le altre). La pagina di una nota, che osserva task, spazi, progetti e luoghi, legge una volta sola invece
@@ -765,3 +764,26 @@ parser lineare, card pronte nel ViewModel, griglia e anteprima lazy).
 - Verifica: `scripts/check.sh` (vedi il commit); emulatore Pixel_10a (l'AVD `Pixel_10` non c'è), build Play debug sopra i
   dati della build `3cd775e`: migrazione 7→8 senza errori, Notes, filtri per tag e checklist, selezione, archivio,
   template, unione, eliminazione e ripristino dal cestino, scrittura e uscita, background, rotazione.
+
+## Letture più leggere (11 novembre 2026)
+
+Punto 9 di `docs/PERFORMANCE.md`: ciò che `RoomStore` carica per una modifica o per una schermata è ciò che serve.
+
+- `DataEditor` legge subito space, progetti, luoghi e impostazioni (queste con una query sola, `allSettings`); task, note e
+  cestino la prima volta che un'operazione o una proiezione li usa (`by lazy`, ognuno in una transazione sua in
+  `RoomPersistence`). Le proiezioni di `RoomStore.observe` girano sul dispatcher di I/O. Una lettura condivisa (9.4) che
+  carica una lista dopo una scrittura vede dati più nuovi del suo contatore: la lettura seguente porta gli stessi, e
+  `distinctUntilChanged` la scarta.
+- Le riparazioni dei dati vecchi (`DataEditor.repair`) e la pulizia del cestino oltre i 30 giorni girano una volta
+  all'avvio, in `RoomStore.prepare` → `DataEditor.startUp`, dopo l'importer legacy; import, sostituzione con un backup e
+  ripristino dal cestino sistemano ciò che portano. I test sui dati vecchi avviano l'app su di essi (`started()`).
+- Letture una tantum nei repository: `TaskRepository.getTasks`/`getTask`, `NoteRepository.getNotes`,
+  `SpaceRepository.getSpaces`, `ProjectRepository.getProjects`, `SettingsRepository.getSettings` (`RoomStore.get`), al posto
+  di `observeX().first()`. Account e data di oggi restano osservazioni: non leggono il database.
+- Test: `LoadingTest` conta ciò che un caricamento legge (impostazioni, cestino, task, note, salvataggi);
+  `NoteTextReadsTest` registra le query di Room e prova che la lista di Notes, le preferenze e le modifiche a space e
+  impostazioni non leggono note intere (prima: una `SELECT * FROM notes` per lettura); `RoomRepositoriesTest` prova le
+  letture una tantum subito dopo una scrittura.
+- Verifica: emulatore Pixel_10a (l'AVD `Pixel_10` non c'è), build Play debug sopra i dati del punto 8: avvio da freddo,
+  Notes, cestino, eliminazione e ripristino di una nota, task completata, tema cambiato e rimesso, nota pesante aperta,
+  nessun crash.
