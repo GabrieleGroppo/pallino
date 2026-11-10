@@ -42,6 +42,9 @@ interface NoteRepository {
     /** Every note, in list order, archived ones and templates included; emits again after every change. */
     fun observeNotes(): Flow<List<Note>>
 
+    /** Every note, whole, as it is now, once: for an operation that needs their texts, not for a screen. */
+    suspend fun getNotes(): List<Note>
+
     /**
      * Every note without its text ([NoteHeader]), in list order, archived ones and templates included: what a list of
      * them reads. Emits again after every change; one read right after a write sees it.

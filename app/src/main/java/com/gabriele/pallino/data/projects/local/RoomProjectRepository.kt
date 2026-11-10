@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 /** [ProjectRepository] on the [RoomStore]. */
 class RoomProjectRepository(private val data: RoomStore) : ProjectRepository {
     override fun observeProjects(): Flow<List<Project>> = data.observe { projects.toList() }
+    override suspend fun getProjects(): List<Project> = data.get { projects.toList() }
     // counted in the same transaction as the add, so two at once can't go over the limit
     override suspend fun resolve(space: SpaceId, token: String) = data.edit { result(resolveProject(space, token)) }
     override suspend fun add(space: SpaceId, name: String) = data.edit { result(makeProject(space, name)) }

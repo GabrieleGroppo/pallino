@@ -23,7 +23,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -73,8 +72,8 @@ class WelcomeViewModel(
                     if (first.isNotEmpty()) settings.updateSettings { it.copy(firstName = first, lastName = action.lastName.trim()) }
                 }
                 is WelcomeAction.FileImported -> {
-                    val all = spaces.observeSpaces().first()
-                    val current = settings.observeSettings().first().currentSpace
+                    val all = spaces.getSpaces()
+                    val current = settings.getSettings().currentSpace
                     val space = all.firstOrNull { it.id == current } ?: all.firstOrNull() ?: return@launch
                     when (val picked = importPicked(action.name, action.bytes, space)) {
                         is PickedFile.BackupFound -> messages.show(addedMessage(transfer.importBackup(picked.contents)))

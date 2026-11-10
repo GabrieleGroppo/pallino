@@ -36,14 +36,14 @@ class ExtractNoteTasks(
 
     /** Where [invoke] would send a note now: null for the rules (asked for, or the mode), which never leave the phone. */
     suspend fun engineFor(rules: Boolean = false): AiEngine? {
-        val preferences = settings.observeSettings().first()
+        val preferences = settings.getSettings()
         return if (rules || preferences.extractionMode == ExtractionMode.Rules) null else preferences.aiEngine(AiStep.TaskExtraction)
     }
 
     suspend operator fun invoke(note: Note, places: List<String>, rules: Boolean = false): NoteExtraction {
-        val preferences = settings.observeSettings().first()
+        val preferences = settings.getSettings()
         val now = LocalDateTime.now(clock)
-        val existing = tasks.observeTasks().first()
+        val existing = tasks.getTasks()
         if (note.isTemplate) return NoteExtraction.Ready(emptyList())
         if (rules || preferences.extractionMode == ExtractionMode.Rules) {
             return NoteExtraction.Ready(extractTasks(note, existing, places, preferences.dayParts, now).withTagsOf(note))

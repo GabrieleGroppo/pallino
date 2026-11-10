@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
  */
 class RoomNoteRepository(private val data: RoomStore) : NoteRepository {
     override fun observeNotes(): Flow<List<Note>> = data.observe { notes.toList() }
+    override suspend fun getNotes(): List<Note> = data.get { notes.toList() }
     override fun observeNoteHeaders(): Flow<List<NoteHeader>> = data.observeNoteHeaders()
     override fun observeNote(id: NoteId): Flow<Note?> = data.observeNote(id)
     override suspend fun getNote(id: NoteId): Note? = data.getNote(id)

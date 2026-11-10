@@ -126,6 +126,12 @@ class RoomStore(
         emitAll(changes.drop(1).map { it.project() })
     }.flowOn(io).distinctUntilChanged()
 
+    /**
+     * [project] of the data as it is now, once, off the main thread: what an operation reads before it acts. Shares the
+     * reading the observers have, while nothing has changed since.
+     */
+    suspend fun <R> get(project: DataEditor.() -> R): R = withContext(io) { reading().project() }
+
     // ---------------------------------------------------------------- one note, the notes without their text
 
     /**

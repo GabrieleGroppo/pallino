@@ -13,7 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.lifecycleScope
 import com.gabriele.pallino.data.AutoBackup
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.gabriele.pallino.notify.Notifier
@@ -77,8 +76,8 @@ class MainActivity : ComponentActivity() {
             // spaces changed on another phone come here, and what changed here goes there
             c.keepInSync?.now()
             // the day's automatic backup, written off the main thread
-            val hasOwnData = c.tasks.observeTasks().first().isNotEmpty() || c.notes.observeNotes().first().isNotEmpty()
-            AutoBackup.due(this@MainActivity, c.settings.observeSettings().first(), hasOwnData) { c.transfer.exportBackup() }?.let { p ->
+            val hasOwnData = c.tasks.getTasks().isNotEmpty() || c.notes.getNotes().isNotEmpty()
+            AutoBackup.due(this@MainActivity, c.settings.getSettings(), hasOwnData) { c.transfer.exportBackup() }?.let { p ->
                 withContext(Dispatchers.IO) { runCatching { AutoBackup.write(applicationContext, p) } }
             }
         }

@@ -14,6 +14,12 @@ interface TaskRepository {
     /** Every task, in list order (subtasks and completed ones included); emits again after every change. */
     fun observeTasks(): Flow<List<Task>>
 
+    /** Every task as it is now, once: for an operation, not for a screen. */
+    suspend fun getTasks(): List<Task>
+
+    /** The task [id] as it is now, or null. */
+    suspend fun getTask(id: TaskId): Task?
+
     /**
      * Creates the tasks "Extract tasks" proposed that were [picked] (their indices), in [projectId]: one under another
      * becomes its subtask when that one is created too. Returns the tasks actually created (duplicates excluded).

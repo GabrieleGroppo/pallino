@@ -15,6 +15,8 @@ import java.time.LocalDateTime
 /** [TaskRepository] on the [RoomStore] the screens not yet moved still use: the same lists, the same rules. */
 class RoomTaskRepository(private val data: RoomStore) : TaskRepository {
     override fun observeTasks(): Flow<List<Task>> = data.observe { tasks.toList() }
+    override suspend fun getTasks(): List<Task> = data.get { tasks.toList() }
+    override suspend fun getTask(id: TaskId): Task? = data.get { task(id) }
     override suspend fun addProposed(proposed: List<Proposed>, picked: List<Int>, projectId: ProjectId?, source: Note?) =
         data.edit { addProposed(proposed, picked, projectId, source) }
     override suspend fun add(task: Task) = data.edit { addTask(task) }

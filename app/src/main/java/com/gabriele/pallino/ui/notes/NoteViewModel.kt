@@ -179,7 +179,7 @@ class NoteViewModel(
         .mapLatest { asked ->
             if (asked == 0) return@mapLatest emptyList()
             val n = notes.getNote(id) ?: return@mapLatest emptyList()
-            val others = notes.observeNotes().first().filter { it.space == n.space && it.id != id }
+            val others = notes.getNotes().filter { it.space == n.space && it.id != id }
             withContext(compute) { similarNotes(n, others, limit = 50) }
         }
 
@@ -379,8 +379,8 @@ class NoteViewModel(
     /** The note as a .pallino file (with its project and the titles of its tasks), made when it is exported. */
     suspend fun pallino(): String? {
         val n = settled() ?: return null
-        val project = n.projectId?.let { p -> projects.observeProjects().first().firstOrNull { it.id == p }?.name }
-        return notePallino(n, tasks.observeTasks().first(), project)
+        val project = n.projectId?.let { p -> projects.getProjects().firstOrNull { it.id == p }?.name }
+        return notePallino(n, tasks.getTasks(), project)
     }
 
     /** A template made from this note, to open; null for a template. */

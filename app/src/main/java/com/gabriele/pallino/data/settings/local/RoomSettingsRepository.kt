@@ -83,6 +83,8 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
     override fun observeSettings(): Flow<AppSettings> = data.observe { current() }
 
+    override suspend fun getSettings(): AppSettings = data.get { current() }
+
     override suspend fun applyOpeningSpace(task: TaskId?) = data.edit { applyOpeningSpace(notificationTaskId = task) }
 
     override suspend fun alignOverviewsOnAdd() = data.edit {

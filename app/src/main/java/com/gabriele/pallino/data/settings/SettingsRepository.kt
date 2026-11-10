@@ -91,6 +91,9 @@ interface SettingsRepository {
 
     fun observeSettings(): Flow<AppSettings>
 
+    /** The preferences as they are now, once: for an operation, not for a screen. */
+    suspend fun getSettings(): AppSettings
+
     /**
      * The app is opened: Add (and, with the shared navigation, every overview) goes to the space a notification's
      * [task] is in, or to the one the space schedules pick now. Returns that space, or null when none applies.

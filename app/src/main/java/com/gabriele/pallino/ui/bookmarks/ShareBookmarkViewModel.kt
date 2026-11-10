@@ -152,7 +152,7 @@ class ShareBookmarkViewModel(
         state.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
             try {
-                if (spaces.observeSpaces().first().none { it.id == space.id }) {
+                if (spaces.getSpaces().none { it.id == space.id }) {
                     state.update { it.copy(saving = false, error = "Choose an available space") }
                     return@launch
                 }

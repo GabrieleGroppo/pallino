@@ -43,8 +43,8 @@ object ReminderAlarms {
 
     /** Every alarm still to come from the tasks and the preferences as they are now. */
     private suspend fun alarmsNow(c: AppContainer): List<Alarm> {
-        val s = c.settings.observeSettings().first()
-        return alarms(c.tasks.observeTasks().first(), c.today.observeToday().first(), s.reminderLead, s.summaryAt, s.eveningAt)
+        val s = c.settings.getSettings()
+        return alarms(c.tasks.getTasks(), c.today.observeToday().first(), s.reminderLead, s.summaryAt, s.eveningAt)
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -110,8 +110,8 @@ object ReminderAlarms {
     suspend fun fireDue(context: Context, now: LocalDateTime = LocalDateTime.now()) {
         val c = container(context)
         c.today.refresh(now.toLocalDate())
-        val tasks = c.tasks.observeTasks().first()
-        val spaces = c.spaces.observeSpaces().first()
+        val tasks = c.tasks.getTasks()
+        val spaces = c.spaces.getSpaces()
         val today = c.today.observeToday().first()
         val after = checkedUntil(context, now)
         val oldest = now.minus(KEPT_WHEN_MISSED)

@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.gabriele.pallino.AppContainer
 import com.gabriele.pallino.data.local.PallinoDatabase
 import com.gabriele.pallino.data.local.RoomStore
+import com.gabriele.pallino.data.projects.AddProjectResult
 import com.gabriele.pallino.data.spaces.AddSpaceResult
 import com.gabriele.pallino.data.spaces.MAX_SPACES
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -49,6 +50,23 @@ class RoomRepositoriesTest {
         assertEquals("Edited", again.tasks.observeTasks().first().single().title)
         assertEquals(listOf(note), again.notes.observeNotes().first())
         assertEquals(listOf("shared"), again.settings.observeSearchPreferences().first().recentSearches)
+    }
+
+    @Test fun aReadOnceRightAfterAWriteSeesIt() = runBlocking {
+        val c = TestData().container
+        val space = c.spaces.getSpaces().single()
+        assertEquals(c.spaces.observeSpaces().first(), c.spaces.getSpaces())
+        val task = c.tasks.add(Task(TaskId.new(), space.id, "Once"))
+        assertEquals(listOf(task), c.tasks.getTasks())
+        c.tasks.update(task.copy(title = "Twice"))
+        assertEquals("Twice", c.tasks.getTask(task.id)!!.title)
+        assertNull(c.tasks.getTask(TaskId.new()))
+        val note = c.notes.add(Note(NoteId.new(), space.id, "Read", "whole"))
+        assertEquals(listOf(note), c.notes.getNotes())
+        val project = (c.projects.add(space.id, "Thesis") as AddProjectResult.Added).project
+        assertEquals(listOf(project), c.projects.getProjects())
+        c.settings.updateSettings { it.copy(firstName = "Ada") }
+        assertEquals("Ada", c.settings.getSettings().firstName)
     }
 
     @Test fun atMostFiveSpacesAreMadeAndTheTrashStillGivesOneBack() = runBlocking {

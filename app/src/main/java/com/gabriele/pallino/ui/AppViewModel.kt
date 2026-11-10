@@ -21,7 +21,6 @@ import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -63,7 +62,7 @@ class AppViewModel(
 
     /** A reminder was tapped: its task's space is opened; false when the task is gone. */
     suspend fun openTask(id: TaskId): Boolean {
-        if (tasks.observeTasks().first().none { it.id == id }) return false
+        if (tasks.getTask(id) == null) return false
         settings.applyOpeningSpace(id)
         return true
     }
@@ -81,7 +80,7 @@ class AppViewModel(
     suspend fun useTemplate(id: NoteId): NoteId? =
         notes.useTemplate(id)?.id?.also { messages.show("Note created from template") }
 
-    suspend fun isTemplate(id: NoteId): Boolean = notes.observeNotes().first().any { it.id == id && it.isTemplate }
+    suspend fun isTemplate(id: NoteId): Boolean = notes.getNote(id)?.isTemplate == true
 
     companion object {
         fun factory(container: AppContainer) = viewModelFactory {
