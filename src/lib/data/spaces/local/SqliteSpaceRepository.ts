@@ -53,7 +53,7 @@ export class SqliteSpaceRepository implements SpaceRepository {
 		const spaces = await this.store.spaces.current();
 		const space = spaces.find((s) => s.id === id);
 		if (!space || spaces.length <= 1) return null;
-		const [tasks, notes, projects] = await Promise.all([this.store.tasks.current(), this.store.notes.current(), this.store.projects.current()]);
+		const [tasks, notes, projects] = await Promise.all([this.store.tasks.current(), this.store.readNotes('n.space_id = ?', [id]), this.store.projects.current()]);
 		const gone = {
 			tasks: tasks.filter((t) => t.space === id),
 			notes: notes.filter((n) => n.space === id),

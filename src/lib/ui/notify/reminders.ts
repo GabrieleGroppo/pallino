@@ -17,7 +17,17 @@ export function startReminders(app: AppContainer): () => void {
 	let settings: AppSettings = DEFAULT_SETTINGS;
 	// what went off before this start isn't shown again
 	let since = Date.now();
-	const stops = [app.tasks.observeTasks().subscribe((v) => (tasks = v)), app.settings.observeSettings().subscribe((v) => (settings = v))];
+	// the tasks are read only while reminders are on here: an app that doesn't ring doesn't load every task to start
+	let stopTasks: (() => void) | null = null;
+	const stopSettings = app.settings.observeSettings().subscribe((v) => {
+		settings = v;
+		if (v.webReminders && !stopTasks) stopTasks = app.tasks.observeTasks().subscribe((t) => (tasks = t));
+		else if (!v.webReminders && stopTasks) {
+			stopTasks();
+			stopTasks = null;
+			tasks = [];
+		}
+	});
 
 	const check = () => {
 		const now = Date.now();
@@ -40,7 +50,8 @@ export function startReminders(app: AppContainer): () => void {
 	const timer = setInterval(check, CHECK_MS);
 	return () => {
 		clearInterval(timer);
-		stops.forEach((s) => s());
+		stopSettings();
+		stopTasks?.();
 	};
 }
 

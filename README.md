@@ -30,14 +30,18 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Spazi e progetti** nella barra laterale, con i conteggi; nuovo spazio; persone, progetti, luoghi noti nel Profilo.
 - **Add** (`N`): task, nota, lista o bookmark, nello spazio scelto; quello che è scritto resta finché non lo salvi
   (anche chiudendo Add o ricaricando), **Clear** lo svuota. **Search** (`Ctrl K` o `/`): task e note, anche
-  "due this week", "assigned to me", il nome di uno spazio.
+  "due this week", "assigned to me", il nome di uno spazio; sotto ogni nota trovata, la riga dove compare la parola.
+  Le note si cercano in un indice FTS5 (trigrammi: una parola si trova anche dentro un'altra, come sul telefono).
 - **Profile**: nome, tema chiaro/scuro, **Low colour** (cornice e intestazioni grigie, il colore dello spazio resta
   su nome, pallini e pulsanti principali, come sul telefono), mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
   con l'app aperta), spazi (al massimo 5, 10 progetti ciascuno; un progetto eliminato va nel cestino), backup e
   ripristino nel formato del telefono, note in `.zip` (Markdown o `.pallino`), demo, cancella tutto,
   stato dello storage. **Trash** per 30 giorni.
-- **Offline**: l'app si apre dalla cache del service worker; i dati restano nel browser (OPFS), anche con più schede
-  aperte: una tiene il database, le altre le parlano.
+- **Offline**: l'app si apre dalla cache del service worker, sulla sezione usata l'ultima volta; i dati restano nel
+  browser (OPFS), anche con più schede aperte: una tiene il database, le altre le parlano.
+- **Le liste senza il testo**: Notes, i conteggi e i selettori leggono le note senza il loro testo (solo l'inizio, per
+  le schede); il testo intero lo legge solo la pagina della nota. Filtri delle caselle e ricerca girano nel worker, dove
+  il testo è. Tornando da una nota la lista è dove era rimasta.
 
 Scorciatoie: `?` le mostra tutte.
 
@@ -84,7 +88,8 @@ npm run build && npm run check:size && npm run test:e2e && npm run test:perf
 - `check:size`: JavaScript iniziale compresso sotto i 200 KB.
 - `test:e2e`: Playwright su Chromium e Firefox (Welcome, Add, filtri, editor, note affiancate, ricarica, due schede,
   offline).
-- `test:perf`: le soglie di `docs/WEB.md` §2 sul dataset di 10.000 task e 2.000 note (`npm run gen:dataset`).
+- `test:perf`: le soglie di `docs/WEB.md` §2 sul dataset di 10.000 task e 2.000 note (`npm run gen:dataset`), e
+  Notes su un archivio realistico (le stesse task e 3.000 note da 0,5 a 30 KB, circa 14 MB di testo).
 
 ## Struttura
 

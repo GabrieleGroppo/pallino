@@ -1,10 +1,15 @@
-import type { SpaceId } from '$lib/data/ids';
-import type { Note } from '$lib/data/notes/Note';
+import type { NoteId, SpaceId } from '$lib/data/ids';
+import type { NoteType } from '$lib/data/notes/Note';
 import type { Space } from '$lib/data/spaces/Space';
 import { ME, type Task } from '$lib/data/tasks/Task';
 import type { LocalDate } from '$lib/logic/time';
+import type { Snippet } from './snippet';
 
-/* Port of logic/search/Search.kt: keywords plus a few understood phrases (due this week, assigned to me, a space). */
+/*
+ * Port of logic/search/Search.kt: keywords plus a few understood phrases (due this week, assigned to me, a space). The
+ * tasks are searched here; the notes where their text is, in the database's worker, with the same words and rule
+ * ([hits]): every word somewhere in the title, the text or the #tags, in any case.
+ */
 
 const STOP = new Set([
 	'what', 'whats', 'is', 'are', 'the', 'a', 'an', 'about', 'for', 'of', 'in', 'on', 'to', 'me', 'my', 'mine',
@@ -14,29 +19,41 @@ const STOP = new Set([
 
 export type SearchType = 'all' | 'tasks' | 'notes';
 
-export interface SearchResults {
+/** What was asked: the words to find, where, and how a question was understood. */
+export interface SearchQuery {
 	type: SearchType;
 	space: SpaceId | null;
 	spaceFromQuery: SpaceId | null;
-	taskMatches: Task[];
-	noteMatches: Note[];
+	/** In lower case: a result has each of them somewhere in its title, text or #tags. */
+	words: string[];
+	/** For a question about tasks ("due this week", "assigned to me"): which ones; notes are then not searched. */
+	taskWhere: ((t: Task) => boolean) | null;
 	noQuery: boolean;
-	showTasks: boolean;
-	showNotes: boolean;
-	nothing: boolean;
 	/** How a question was understood ("Showing tasks due this week"), or empty. */
 	interpretation: string;
 }
 
-export function search(
-	query: string,
-	typeChoice: SearchType,
-	spaceChoice: SpaceId | null,
-	tasks: Task[],
-	notes: Note[],
-	spaces: Space[],
-	today: LocalDate
-): SearchResults {
+/** A note found: what its line shows, and the excerpt where a word is (null when found in the title or a tag). */
+export interface NoteHit {
+	id: NoteId;
+	space: SpaceId;
+	title: string;
+	type: NoteType;
+	archived: boolean;
+	pinned: boolean;
+	snippet: Snippet | null;
+}
+
+export interface SearchResults {
+	query: SearchQuery;
+	taskMatches: Task[];
+	noteMatches: NoteHit[];
+	showTasks: boolean;
+	showNotes: boolean;
+	nothing: boolean;
+}
+
+export function readSearch(query: string, typeChoice: SearchType, spaceChoice: SpaceId | null, spaces: Space[], today: LocalDate): SearchQuery {
 	const q = query.trim().toLowerCase();
 	const spaceFromQuery = [...spaces].reverse().find((s) => q.includes(s.name.toLowerCase()))?.id ?? null;
 	const space = spaceFromQuery ?? spaceChoice;
@@ -61,23 +78,6 @@ export function search(
 		.replace(/[?!.,’']/gu, '')
 		.split(/\s+/u)
 		.filter((w) => w.length > 1 && !STOP.has(w) && !spaceNames.has(w));
-	const hit = (hay: string) => {
-		const h = hay.toLowerCase();
-		return words.every((w) => h.includes(w));
-	};
-	const taskMatches =
-		type === 'notes'
-			? []
-			: tasks.filter(
-					(t) => (space == null || t.space === space) && (pred?.(t) ?? true) && hit(`${t.title} ${t.desc} ${t.tags.map((x) => '#' + x).join(' ')}`)
-				);
-	const noteMatches =
-		type === 'tasks' || pred != null
-			? []
-			: notes
-					.filter((n) => n.type !== 'template' && (space == null || n.space === space) && hit(`${n.title} ${n.body} ${n.tags.map((x) => '#' + x).join(' ')}`))
-					.sort((a, b) => Number(a.archived) - Number(b.archived) || Number(b.pinned) - Number(a.pinned));
-	const noQuery = q === '';
 	const interpretation =
 		q !== '' && (pred != null || qType !== '' || spaceFromQuery != null)
 			? 'Showing ' +
@@ -85,16 +85,32 @@ export function search(
 				(spaceFromQuery ? ` in ${spaces.find((s) => s.id === spaceFromQuery)?.name}` : '') +
 				(words.length > 0 ? ` matching “${words.join(' ')}”` : '')
 			: '';
+	return { type, space, spaceFromQuery, words, taskWhere: pred, noQuery: q === '', interpretation };
+}
+
+/** Whether [q] looks among the notes: the database's worker does, with the same words (NoteRepository.search). */
+export function searchesNotes(q: SearchQuery): boolean {
+	return q.type !== 'tasks' && q.taskWhere == null;
+}
+
+export function searchTasks(q: SearchQuery, tasks: Task[]): Task[] {
+	if (q.type === 'notes') return [];
+	return tasks.filter((t) => (q.space == null || t.space === q.space) && (q.taskWhere?.(t) ?? true) && hits(q.words, `${t.title} ${t.desc} ${t.tags.map((x) => '#' + x).join(' ')}`));
+}
+
+/** Whether [hay] has each of [words] (in lower case) in it, in any case: what a search finds, task or note. */
+export function hits(words: string[], hay: string): boolean {
+	const h = hay.toLowerCase();
+	return words.every((w) => h.includes(w));
+}
+
+export function searchResults(q: SearchQuery, taskMatches: Task[], noteMatches: NoteHit[]): SearchResults {
 	return {
-		type,
-		space,
-		spaceFromQuery,
+		query: q,
 		taskMatches,
 		noteMatches,
-		noQuery,
-		showTasks: taskMatches.length > 0 && (!noQuery || type === 'tasks'),
-		showNotes: noteMatches.length > 0 && (!noQuery || type !== 'tasks'),
-		nothing: !noQuery && taskMatches.length === 0 && noteMatches.length === 0,
-		interpretation
+		showTasks: taskMatches.length > 0 && (!q.noQuery || q.type === 'tasks'),
+		showNotes: noteMatches.length > 0 && (!q.noQuery || q.type !== 'tasks'),
+		nothing: !q.noQuery && taskMatches.length === 0 && noteMatches.length === 0
 	};
 }

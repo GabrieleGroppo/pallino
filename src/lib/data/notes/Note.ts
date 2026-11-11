@@ -28,6 +28,26 @@ export interface Note {
 	createdAt: string | null;
 }
 
+/**
+ * A note without its text: what a card, a count, a filter or a picker needs. A list holds every note this way, so
+ * what it costs depends on how many notes there are, not on how much is written in them.
+ */
+export interface NoteHeader extends Omit<Note, 'body'> {
+	/** The start of the text, enough for a card ([NOTE_PREVIEW_CHARS] after a bookmark's site); a list's whole text. */
+	preview: string;
+}
+
+/** How many notes of a [type] a space has in a project (or none): out of the archive, templates aside. */
+export interface NoteCount {
+	type: NoteType;
+	space: SpaceId;
+	project: ProjectId | null;
+	count: number;
+}
+
+/** How much of a text a header carries: one more than a card shows, so the card knows there is more. */
+export const NOTE_PREVIEW_CHARS = 701;
+
 export type NewNote = Omit<Note, 'id' | 'createdAt' | 'tags'> & { tags?: string[] };
 
 export const isTemplate = (n: Note) => n.type === 'template';

@@ -17,22 +17,33 @@ export class LiveQuery<T> implements Flow<T> {
 	private pendingHints: ChangeHint[] | null = null;
 	private fullReload = false;
 
+	/**
+	 * [keep]: the query stays loaded and listening when nobody watches it, for the next screen (the shared ones). A query
+	 * made for one screen (one note, one filter) passes false: it stops when its last collector goes.
+	 */
 	constructor(
 		private readonly db: Database,
 		private readonly tables: string[],
 		private readonly load: () => Promise<T>,
-		private readonly patch?: (current: T, hints: ChangeHint[]) => Promise<T | null>
+		private readonly patch?: (current: T, hints: ChangeHint[]) => Promise<T | null>,
+		private readonly keep = true
 	) {}
 
 	subscribe(collector: (value: T) => void): () => void {
 		this.collectors.add(collector);
 		if (!this.stopListening) {
 			this.stopListening = this.db.onChange((tables, hints) => this.changed(tables, hints));
+			// a query that stopped listening may have missed a change: it reads again
+			if (!this.keep) this.loaded = false;
 			if (!this.loaded) this.refresh(true);
 		}
 		if (this.loaded) collector(this.value as T);
 		return () => {
 			this.collectors.delete(collector);
+			if (!this.keep && this.collectors.size === 0 && this.stopListening) {
+				this.stopListening();
+				this.stopListening = null;
+			}
 		};
 	}
 

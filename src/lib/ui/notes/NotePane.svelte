@@ -62,7 +62,7 @@
 		menuOpen = false;
 		// what was typed a moment ago is in the file too
 		await vm.flush();
-		const f = vm.exportFile(format);
+		const f = await vm.exportFile(format);
 		if (f) download(f.name, f.text, format === 'md' ? 'text/markdown' : 'text/plain');
 	}
 

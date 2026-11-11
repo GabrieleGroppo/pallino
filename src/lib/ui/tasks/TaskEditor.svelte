@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
-	import type { Note } from '$lib/data/notes/Note';
+	import type { NoteHeader } from '$lib/data/notes/Note';
 	import type { Place } from '$lib/data/places/Place';
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Space } from '$lib/data/spaces/Space';
@@ -28,7 +28,7 @@
 		spaces: Space[];
 		projects: Project[];
 		places: Place[];
-		notes: Note[];
+		notes: NoteHeader[];
 		allTasks: Task[];
 		today: number;
 		onsave: (t: Task) => void;

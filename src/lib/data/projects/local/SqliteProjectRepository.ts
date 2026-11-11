@@ -38,7 +38,7 @@ export class SqliteProjectRepository implements ProjectRepository {
 		const projects = await this.store.projects.current();
 		const p = projects.find((x) => x.id === id);
 		if (!p) return null;
-		const [tasks, notes] = await Promise.all([this.store.tasks.current(), this.store.notes.current()]);
+		const [tasks, notes] = await Promise.all([this.store.tasks.current(), this.store.noteHeaders.current()]);
 		// its tasks and notes stay where they are; putting it back gives it back to them
 		const relinks: Relink[] = [
 			...tasks.filter((t) => t.projectId === id).map((t) => ({ field: 'Project' as const, before: id, after: null, taskId: t.id, noteId: null })),

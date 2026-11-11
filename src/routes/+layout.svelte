@@ -5,8 +5,9 @@
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
 	import { provideShell } from '$lib/ui/context';
-	import { scopeFrom, type Section } from '$lib/ui/navigation';
+	import { rememberSection, scopeFrom, sectionOf, type Section } from '$lib/ui/navigation';
 	import { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
+	import { NotesViewModel } from '$lib/ui/notes/NotesViewModel.svelte';
 	import Sidebar from '$lib/ui/shell/Sidebar.svelte';
 	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
 	import AddDialog from '$lib/ui/add/AddDialog.svelte';
@@ -21,9 +22,11 @@
 
 	const container = app();
 	const vm = new ShellViewModel(container);
+	let notesList: NotesViewModel | null = null;
 	const stopReminders = startReminders(container);
 	onDestroy(() => {
 		vm.dispose();
+		notesList?.dispose();
 		stopReminders();
 	});
 
@@ -46,6 +49,7 @@
 	provideShell({
 		app: container,
 		vm,
+		notesList: () => (notesList ??= new NotesViewModel(container)),
 		openAdd(mode) {
 			addMode = mode ?? null;
 			addOpen = true;
@@ -60,12 +64,13 @@
 		}
 	});
 
-	const section = $derived.by<Section | null>(() => {
-		const first = page.url.pathname.split('/')[1];
-		return first === 'tasks' || first === 'notes' || first === 'lists' || first === 'bookmarks' ? first : null;
-	});
+	const section = $derived<Section | null>(sectionOf(page.url.pathname));
 	const scope = $derived(scopeFrom(page.url));
 	$effect(() => vm.setSection(section ?? 'notes'));
+	// the next start opens here
+	$effect(() => {
+		if (section) rememberSection(section);
+	});
 
 	const ui = $derived(vm.uiState);
 	const welcome = $derived(ui.loaded && ui.settings.firstName.trim() === '');

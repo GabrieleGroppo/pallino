@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { NoteId } from '$lib/data/ids';
-	import type { Note } from '$lib/data/notes/Note';
+	import type { NoteHeader } from '$lib/data/notes/Note';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
@@ -23,8 +23,8 @@
 	let ratio = $state(0.5);
 	let pickerOpen = $state(false);
 	let query = $state('');
-	let notes = $state.raw<Note[]>([]);
-	$effect(() => app.notes.observeNotes().subscribe((v) => (notes = v)));
+	let notes = $state.raw<NoteHeader[]>([]);
+	$effect(() => app.notes.observeNoteHeaders().subscribe((v) => (notes = v)));
 	const me = $derived(notes.find((n) => n.id === id));
 	const spaces = $derived(shell().vm.uiState.spaces);
 

@@ -2,7 +2,7 @@ import { capTags } from '$lib/data/tasks/Task';
 import type { Note, NoteType } from '$lib/data/notes/Note';
 import { PROJECT_RE } from '$lib/logic/tasks/TaskLanguage';
 import { bookmarkNotes, readBookmark } from './bookmarks';
-import { fencedLines, headingLineRe, parseBlocks, proseOnly, replaceInProse, todoLineRe, type Block, type BlockKind } from './markdownBlocks';
+import { parseBlocks, proseOnly, replaceInProse, todoLineRe, type Block, type BlockKind } from './markdownBlocks';
 import { inlinePlainText } from './markdownInline';
 
 /* Port of logic/NoteLanguage.kt and logic/notes/NoteTitle.kt (the parts the computer uses). */
@@ -86,27 +86,7 @@ export function stripTags(text: string): string {
 	return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-/** What the note uses: to-dos, open to-dos, headings. */
-export interface NoteStats {
-	todos: number;
-	todosOpen: number;
-	hasHeading: boolean;
-}
-
-export function noteStats(body: string): NoteStats {
-	const code = body.includes('```') || body.includes('~~~') || body.includes('$$') ? fencedLines(body) : new Set<number>();
-	let todos = 0;
-	let todosOpen = 0;
-	let hasHeading = false;
-	body.split('\n').forEach((l, i) => {
-		if (code.has(i)) return;
-		if (todoLineRe.test(l)) {
-			todos++;
-			if (l.includes('[ ]')) todosOpen++;
-		} else if (!hasHeading && headingLineRe.test(l)) hasHeading = true;
-	});
-	return { todos, todosOpen, hasHeading };
-}
+export { noteStats, type NoteStats } from './noteStats';
 
 /** Flips "- [ ]" ↔ "- [x]" on one line of the body. */
 export function toggleTodoLine(body: string, line: number): string {
@@ -295,12 +275,26 @@ export function titleHeadingLine(note: Pick<Note, 'title' | 'type' | 'body'>): n
 	return parseBlocks(note.body).find((b) => b.kind === 'H1' && noteTitleFrom('# ' + b.text) === note.title)?.line ?? null;
 }
 
-/** The tags a note is filtered by: its own, and the #tags in its title and text (a bookmark's notes only). */
-export function filterTags(note: Note): string[] {
-	const text = note.type === 'bookmark' ? bookmarkNotes(note.body) : note.body;
-	const title = note.type === 'bookmark' && hasAutoTitle(note) ? '' : note.title;
+/**
+ * Where a note's #tags and &project are written: its title and text; a bookmark's in its notes under the site's
+ * paragraph, and in its title only when the user wrote one (NoteViewModel.commitNote on Android).
+ */
+export function writtenText(note: Pick<Note, 'title' | 'type' | 'body'>): { title: string; body: string } {
+	const bookmark = note.type === 'bookmark' && readBookmark(note.body) != null;
+	return {
+		title: bookmark && hasAutoTitle(note) ? '' : note.title,
+		body: bookmark ? bookmarkNotes(note.body) : note.body
+	};
+}
+
+/**
+ * The tags a note is listed under: its own, and the #tags written in it (Note.filterTags on Android). A note settled
+ * here has them all among its own; one from a backup may not yet, and gets them when it is restored.
+ */
+export function filterTags(note: Pick<Note, 'title' | 'type' | 'body' | 'tags'>): string[] {
+	const written = writtenText(note);
 	const seen = new Set<string>();
-	return [...note.tags, ...noteTags(`${title} ${text}`)].filter((t) => {
+	return [...note.tags, ...noteTags(`${written.title} ${written.body}`)].filter((t) => {
 		const k = t.toLowerCase();
 		if (seen.has(k)) return false;
 		seen.add(k);

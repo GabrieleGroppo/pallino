@@ -11,6 +11,7 @@ import { isNoteFile, noteExport, noteFileName, parseNoteMarkdown, titleFromFileN
 import type { ImportSummary, TransferRepository } from '../TransferRepository';
 import { trashedJson } from '$lib/data/trash/Trash';
 import { isoDateTime } from '$lib/logic/time';
+import { filterTags } from '$lib/logic/notes/NoteLanguage';
 
 /** Every table that holds the user's data, emptied by a restore or Erase (the schema stays). */
 const DATA_TABLES = ['spaces', 'people', 'projects', 'places', 'notes', 'note_tags', 'tasks', 'task_tags', 'task_reminders', 'trash', 'web_note_edits', 'space_sync', 'project_sync'];
@@ -29,7 +30,7 @@ export class SqliteTransferRepository implements TransferRepository {
 			s.projects.current(),
 			s.places.current(),
 			s.tasks.current(),
-			s.notes.current(),
+			s.readNotes(),
 			s.settings.current(),
 			s.trash.current()
 		]);
@@ -49,7 +50,8 @@ export class SqliteTransferRepository implements TransferRepository {
 		c.projects.forEach((p, i) => statements.push({ sql: 'INSERT OR REPLACE INTO projects (id, space_id, position, name) VALUES (?, ?, ?, ?)', bind: [p.id, p.space, i, p.name] }));
 		c.places.forEach((p, i) => statements.push({ sql: 'INSERT OR REPLACE INTO places (id, position, name) VALUES (?, ?, ?)', bind: [p.id, i, p.name] }));
 		c.tasks.forEach((t, i) => statements.push(...insertTask(t, i)));
-		c.notes.forEach((n, i) => statements.push(...insertNote(n, i)));
+		// the #tags written in a note are among its tags, as the lists read them (filterTags)
+		c.notes.forEach((n, i) => statements.push(...insertNote({ ...n, tags: filterTags(n) }, i)));
 		for (const e of c.trash) {
 			statements.push({ sql: 'INSERT OR REPLACE INTO trash (id, at, label, data) VALUES (?, ?, ?, ?)', bind: [e.id, isoDateTime(e.at), e.label, JSON.stringify(trashedJson(e))] });
 		}
@@ -58,7 +60,7 @@ export class SqliteTransferRepository implements TransferRepository {
 	}
 
 	async exportNotes(format: NoteFormat): Promise<Uint8Array> {
-		const [notes, tasks, projects] = await Promise.all([this.store.notes.current(), this.store.tasks.current(), this.store.projects.current()]);
+		const [notes, tasks, projects] = await Promise.all([this.store.readNotes(), this.store.tasks.current(), this.store.projects.current()]);
 		const files: Record<string, Uint8Array> = {};
 		for (const n of notes) {
 			let name = noteFileName(n, format);

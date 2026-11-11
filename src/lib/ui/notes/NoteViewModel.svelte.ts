@@ -46,7 +46,10 @@ export class NoteViewModel {
 	private note: Note | null = null;
 	private spaces: Space[] = [];
 	private projects: Project[] = [];
+	/** The tasks attached to this note: the text doesn't wait for them, a file of the note does. */
 	private tasks: Task[] = [];
+	private tasksRead: Promise<void>;
+	private tasksArrived!: () => void;
 	private edits = new Map<NoteId, number>();
 	private draft: { title?: string; body?: string } = {};
 	private timer: ReturnType<typeof setTimeout> | null = null;
@@ -59,17 +62,24 @@ export class NoteViewModel {
 		private readonly app: AppContainer,
 		readonly id: NoteId
 	) {
+		this.tasksRead = new Promise((resolve) => (this.tasksArrived = resolve));
 		const got = (bit: number, assign: () => void) => {
 			assign();
 			this.seen |= 1 << bit;
 			this.compute();
 		};
 		this.stops.push(
-			app.notes.observeNotes().subscribe((v) => got(0, () => (this.note = v.find((n) => n.id === id) ?? null))),
+			// this note alone, with its text, and its own tasks: never every note's text, nor every task
+			app.notes.observeNote(id).subscribe((v) => got(0, () => (this.note = v))),
 			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
 			app.notes.observeEdits().subscribe((v) => got(3, () => (this.edits = v))),
-			app.tasks.observeTasks().subscribe((v) => got(4, () => (this.tasks = v)))
+			app.tasks.observeNoteTasks(id).subscribe((v) =>
+				got(4, () => {
+					this.tasks = v;
+					this.tasksArrived();
+				})
+			)
 		);
 		// "Edited 2 min ago" moves on by itself
 		this.clockTimer = setInterval(() => this.compute(), 30_000);
@@ -118,12 +128,13 @@ export class NoteViewModel {
 		const body = d.body ?? n.body;
 		// an empty title is the text's: it follows it
 		const title = d.title == null ? n.title : d.title.trim() === '' ? autoTitle(n.type, body) : d.title.trim();
-		await this.app.notes.update({ ...n, body, title });
+		// written at once, from the note this page has: no reading it first
+		await this.app.notes.update({ ...n, body, title }, n);
 	}
 
 	togglePin() {
 		const n = this.note;
-		if (n) void this.app.notes.update({ ...n, pinned: !n.pinned });
+		if (n) void this.app.notes.setPinned(n.id, !n.pinned);
 	}
 
 	archive(archived: boolean) {
@@ -139,16 +150,18 @@ export class NoteViewModel {
 
 	async toggleTodo(line: number) {
 		await this.flush();
-		await this.app.notes.toggleTodo(this.id, line);
+		const n = this.note;
+		if (n) await this.app.notes.toggleTodo({ ...n, body: this.draft.body ?? n.body }, line);
 	}
 
 	moveTo(space: SpaceId) {
 		const n = this.note;
-		if (n && n.space !== space) void this.app.notes.update({ ...n, space, projectId: null });
+		if (n && n.space !== space) void this.app.notes.update({ ...n, space, projectId: null }, n);
 	}
 
 	/** The note as a file: its .pallino (front matter and text) or plain Markdown. */
-	exportFile(format: 'pallino' | 'md'): { name: string; text: string } | null {
+	async exportFile(format: 'pallino' | 'md'): Promise<{ name: string; text: string } | null> {
+		await this.tasksRead;
 		const n = this.note;
 		if (!n) return null;
 		const project = this.projects.find((p) => p.id === n.projectId)?.name ?? null;
@@ -168,7 +181,8 @@ export class NoteViewModel {
 	}
 
 	private computeNow() {
-		if (this.seen !== 0b11111) return;
+		// the note, its space and project, when it was edited; its tasks (a count in the footer) can come after
+		if ((this.seen & 0b1111) !== 0b1111) return;
 		const n = this.note;
 		if (!n) {
 			this.uiState = { ...this.uiState, loaded: true, missing: true, note: null };
@@ -191,7 +205,7 @@ export class NoteViewModel {
 			space: this.spaces.find((s) => s.id === n.space) ?? null,
 			project: this.projects.find((p) => p.id === n.projectId) ?? null,
 			edited,
-			linkedTasks: this.tasks.filter((t) => t.noteId === n.id).length,
+			linkedTasks: this.tasks.length,
 			skipLine: titleHeadingLine({ ...n, body, title: shownTitle }),
 			spaces: this.spaces
 		};

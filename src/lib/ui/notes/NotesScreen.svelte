@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
 	import { measureLater } from '$lib/ui/components/measureLater';
-	import type { Note } from '$lib/data/notes/Note';
+	import type { NoteHeader } from '$lib/data/notes/Note';
 	import { NOTE_CONTENT_LABELS, NO_TAG, type NoteContent } from '$lib/logic/notes/NoteFilters';
 	import Chip from '$lib/ui/components/Chip.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
@@ -12,13 +12,15 @@
 	import { shell } from '$lib/ui/context';
 	import { scopeFrom, sectionHref, type Section } from '$lib/ui/navigation';
 	import NoteCard from './NoteCard.svelte';
-	import { NotesViewModel, type NoteQuick } from './NotesViewModel.svelte';
+	import type { NoteQuick } from './NotesViewModel.svelte';
 
 	let { section }: { section: Exclude<Section, 'tasks'> } = $props();
 
-	const { app, openAdd } = shell();
-	const vm = new NotesViewModel(app);
-	onDestroy(() => vm.dispose());
+	// the frame keeps the list's view model: coming back from a note finds the cards worked out, and the scroll
+	const { notesList, openAdd } = shell();
+	const vm = notesList();
+	/** This screen, to the model: another list screen may come before this one has gone. */
+	const me = {};
 
 	const scope = $derived(scopeFrom(page.url));
 	const quick = $derived<NoteQuick>({
@@ -28,7 +30,13 @@
 		tag: page.url.searchParams.get('tag'),
 		content: (page.url.searchParams.get('content') as NoteContent | null) ?? 'Any'
 	});
-	$effect(() => vm.show(section, scope, quick));
+	/** The list shown (section, scope, filters): where it was scrolled to is kept under it. */
+	let listKey = untrack(() => `${section}${page.url.search}`);
+	$effect(() => {
+		vm.show(me, section, scope, quick);
+		listKey = `${section}${page.url.search}`;
+	});
+	onDestroy(() => vm.hide(me));
 	const s = $derived(vm.uiState);
 
 	function setParam(key: string, value: string | null) {
@@ -44,10 +52,10 @@
 	let width = $state(1000);
 	// the scroller's width less its padding, 240 px a card at least, 16 between
 	const columns = $derived(Math.max(1, Math.floor((width - (width > 860 ? 80 : 24) + 16) / (240 + 16))));
-	type GridRow = { kind: 'header'; key: string; label: string; first: boolean } | { kind: 'cards'; key: string; notes: Note[] };
+	type GridRow = { kind: 'header'; key: string; label: string; first: boolean } | { kind: 'cards'; key: string; notes: NoteHeader[] };
 	const rows = $derived.by<GridRow[]>(() => {
 		const out: GridRow[] = [];
-		const add = (label: string | null, list: Note[]) => {
+		const add = (label: string | null, list: NoteHeader[]) => {
 			if (list.length === 0) return;
 			if (label) out.push({ kind: 'header', key: `h-${label}`, label, first: out.length === 0 });
 			for (let i = 0; i < list.length; i += columns) out.push({ kind: 'cards', key: `${label}-${list[i].id}`, notes: list.slice(i, i + columns) });
@@ -57,11 +65,15 @@
 		add(both ? 'Others' : null, s.others);
 		return out;
 	});
+	// the way back to this list (same section, scope and filters) finds it where it was, rows measured as they were
+	let restore = untrack(() => (vm.scroll?.key === listKey ? vm.scroll : null));
+	let scrollTop = 0;
 	const virtualizer = createVirtualizer<HTMLDivElement, HTMLDivElement>({
 		count: 0,
 		getScrollElement: () => scrollEl,
 		estimateSize: () => 220,
-		overscan: 4
+		overscan: 4,
+		initialMeasurementsCache: (restore?.measurements ?? []) as never
 	});
 	$effect(() => {
 		const r = rows;
@@ -73,6 +85,14 @@
 			estimateSize: (i) => (r[i]?.kind === 'header' ? 40 : 220)
 			})
 		);
+		if (restore && r.length > 0) {
+			const offset = restore.offset;
+			restore = null;
+			void tick().then(() => untrack(() => $virtualizer.scrollToOffset(offset)));
+		}
+	});
+	onDestroy(() => {
+		vm.scroll = { key: listKey, offset: scrollTop, measurements: untrack(() => $virtualizer.measurementsCache) };
 	});
 	// measured together after each batch of rows, so the page is laid out once (measureLater)
 	const measure = measureLater((node) => $virtualizer.measureElement(node as HTMLDivElement));
@@ -91,7 +111,13 @@
 </PageHeader>
 
 <div class="panel">
-	<div class="scroller" bind:this={scrollEl} bind:clientWidth={width} data-ready={s.loaded ? 'true' : undefined}>
+	<div
+		class="scroller"
+		bind:this={scrollEl}
+		bind:clientWidth={width}
+		onscroll={(e) => (scrollTop = e.currentTarget.scrollTop)}
+		data-ready={s.loaded ? 'true' : undefined}
+	>
 		{#if s.loaded && rows.length === 0}
 			<div class="empty">
 				<p>

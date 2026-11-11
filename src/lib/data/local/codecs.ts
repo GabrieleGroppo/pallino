@@ -1,5 +1,5 @@
 import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
-import { noteTypeOf, type Note } from '$lib/data/notes/Note';
+import { noteTypeOf, type Note, type NoteHeader } from '$lib/data/notes/Note';
 import { NO_HABIT, type HabitProgress, type Reminder, type Task } from '$lib/data/tasks/Task';
 import { decodeRecurrence, encodeRecurrence } from '$lib/logic/tasks/recurrence';
 import { decodeReminder } from '$lib/logic/tasks/reminders';
@@ -179,6 +179,20 @@ export function noteFromRow(r: SqlValue[]): Note {
 		createdAt: (r[8] as string | null) ?? null,
 		tags: split(r[9])
 	};
+}
+
+/**
+ * A note's header: the columns before the text, its tags, and the start of its text, kept apart in web_note_previews
+ * (webSchema.ts). The list reads them through an index that has every one of these columns (web_notes_list): the rows
+ * of the notes, and their text, aren't read at all.
+ */
+export const NOTE_HEADER_SELECT = `SELECT n.id, n.space_id, n.title, coalesce(p.preview, ''), n.pinned, n.project_id, n.type, n.archived, n.created_at,
+ (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_tags WHERE note_id = n.id) AS tags
+ FROM notes n LEFT JOIN web_note_previews p ON p.note_id = n.id`;
+
+export function noteHeaderFromRow(r: SqlValue[]): NoteHeader {
+	const { body, ...rest } = noteFromRow(r);
+	return { ...rest, preview: body };
 }
 
 function noteTagStatements(n: Note): Statement[] {
