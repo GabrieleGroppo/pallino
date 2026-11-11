@@ -169,6 +169,8 @@ fun NotePreview(
     body: String, h: Header, modifier: Modifier = Modifier, titleLine: Int? = null, scrollable: Boolean = true,
     /** The sizes of the pictures it shows, by file name: their room is kept before they are read. */
     pictures: Map<String, Picture> = emptyMap(),
+    /** What comes before the text and scrolls with it (the note's title). */
+    header: (@Composable () -> Unit)? = null,
     onToggle: (Int) -> Unit,
 ) {
     val read = rememberRead(body)
@@ -181,9 +183,11 @@ fun NotePreview(
     ProvideTextStyle(NoteText.body) {
         ProvideFormulaMeasurer {
             if (scrollable) LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (header != null) item(key = "header", contentType = "header") { header() }
                 if (nothing) item(key = "nothing") { Text("Nothing to preview yet.", color = h.fg) }
                 items(blocks, key = { it.block.line }, contentType = { it.block.kind }) { PreviewBlock(it, h, md, pictures, onToggle) }
             } else Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                header?.invoke()
                 if (nothing) Text("Nothing to preview yet.", color = h.fg)
                 blocks.forEach { key(it.block.line) { PreviewBlock(it, h, md, pictures, onToggle) } }
             }
