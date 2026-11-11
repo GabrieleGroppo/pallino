@@ -5,6 +5,8 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Pallino's database since the move to Room. A new file: the old app's `pallino.db` is read once by
@@ -20,17 +22,26 @@ import androidx.room.RoomDatabase
     // 2: the words of its note a task was extracted from (tasks.source); 3: a task started by hand (tasks.started);
     // 4: how long a task takes (tasks.duration_minutes); 5: the spaces on the Pallino Cloud account (space_sync);
     // 6: the projects on the account (project_sync); 7: when a note was made (notes.created_at); 8: what a note's text
-    // gives, for the lists (notes.preview, the to-dos, title_line, updated_at, note_filter_tags)
-    version = 8,
+    // gives, for the lists (notes.preview, the to-dos, title_line, updated_at, note_filter_tags); 9: notes.position and
+    // tasks.position are sparse order keys (the same columns, spread out: SpreadOrderKeys)
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7),
-        AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9, spec = PallinoDatabase.SpreadOrderKeys::class),
     ],
 )
 abstract class PallinoDatabase : RoomDatabase() {
     abstract fun data(): DataDao
+
+    /** 8 → 9: the indices of notes and tasks become order keys [ORDER_STEP] apart, in the same order. */
+    class SpreadOrderKeys : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL("UPDATE notes SET position = position * $ORDER_STEP")
+            db.execSQL("UPDATE tasks SET position = position * $ORDER_STEP")
+        }
+    }
 
     companion object {
         const val FILE = "pallino-room.db"

@@ -6,7 +6,8 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /*
- * The tables of the Room database. Ids are UUIDs (text); `position` is a row's place in its list, not its identity.
+ * The tables of the Room database. Ids are UUIDs (text); `position` is a row's place in its list, not its identity:
+ * for notes and tasks a sparse order key ([orderKeys], since version 9), for the others its index.
  * Days are epoch days, moments ISO-8601 text. Values handled as a whole (a recurrence, a habit's statistics) are
  * JSON in one column; tags, people and reminders have rows of their own, so that they can be searched.
  */
@@ -65,7 +66,7 @@ data class PlaceEntity(
 data class NoteEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "space_id") val spaceId: String,
-    val position: Int,
+    val position: Long,
     val title: String,
     val body: String,
     val pinned: Boolean,
@@ -112,7 +113,7 @@ data class NoteTagEntity(
 data class TaskEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "space_id") val spaceId: String,
-    val position: Int,
+    val position: Long,
     val title: String,
     val description: String,
     @ColumnInfo(name = "due_day") val dueDay: Long?,
@@ -184,7 +185,7 @@ data class MetaEntity(
 data class NoteHeaderRow(
     val id: String,
     @ColumnInfo(name = "space_id") val spaceId: String,
-    val position: Int,
+    val position: Long,
     val title: String,
     val pinned: Boolean,
     @ColumnInfo(name = "project_id") val projectId: String?,

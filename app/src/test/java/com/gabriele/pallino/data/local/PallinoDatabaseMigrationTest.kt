@@ -174,4 +174,27 @@ class PallinoDatabaseMigrationTest {
             assertEquals(before, kotlinx.coroutines.runBlocking { store.observeNoteHeaders().first() }.single())
         } finally { db.close() }
     }
+
+    @Test fun version9SpreadsTheOrderOfNotesAndTasksAndKeepsIt() {
+        helper.createDatabase(FILE, 8).apply {
+            listOf("c", "a", "b").forEachIndexed { i, id ->
+                execSQL("INSERT INTO notes(id,space_id,position,title,body,pinned,project_id,type,archived,created_at) VALUES('$id','s1',$i,'Note $id','',0,NULL,'note',0,NULL)")
+            }
+            listOf("t2", "t1").forEachIndexed { i, id ->
+                execSQL(
+                    """INSERT INTO tasks(id,space_id,position,title,description,due_day,time,deadline_day,deadline_time,priority,who,location,done,started,note_id,parent_id,project_id,recurrence,habit,source)
+                       VALUES('$id','s1',$i,'Task $id','',NULL,'',NULL,'',4,'','',0,0,NULL,NULL,NULL,NULL,'','')""",
+                )
+            }
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 9, true).close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+            .allowMainThreadQueries().setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build()
+        try {
+            assertEquals(listOf("c" to 0L, "a" to ORDER_STEP, "b" to 2 * ORDER_STEP), db.data().notes().map { it.id to it.position })
+            assertEquals(listOf("t2" to 0L, "t1" to ORDER_STEP), db.data().tasks().map { it.id to it.position })
+            assertEquals(listOf("Note c", "Note a", "Note b"), db.data().notes().map { it.title })
+        } finally { db.close() }
+    }
 }

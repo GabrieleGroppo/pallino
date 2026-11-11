@@ -32,7 +32,7 @@ class WindowsLineEndsTest {
 
     @Test
     fun aNoteSavedWithThemReadsLikeAnyOther() {
-        val rows = Note(NoteId("n"), sid(0), "Title", windows).toRows(0)
+        val rows = Note(NoteId("n"), sid(0), "Title", windows).toRows(0L)
         val note = NoteRows(rows.note, rows.tags).toModel()
         assertEquals(plain, note.body)
         assertEquals(

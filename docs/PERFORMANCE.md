@@ -34,7 +34,7 @@ pesante, oppure altri punti non possono partire. I punti non bloccanti sono migl
 | 8 | Schema 8: anteprima salvata, intestazioni, lettura e scrittura mirate | Sì: sblocca immagini e sync delle note | 3, 5 | Grande | [x] |
 | 9 | Letture più leggere: cestino, impostazioni, riparazioni, prima lettura condivisa | No | — | Medio | [x] |
 | 10 | Avvio fuori dal thread principale | No | — | Piccolo | [x] |
-| 11 | Chiave d'ordine sparsa al posto di `position` | No | 8 | Medio | [ ] |
+| 11 | Chiave d'ordine sparsa al posto di `position` | No | 8 | Medio | [x] |
 | 12 | Testo in `note_bodies` e chiavi esterne | No | 8, 11 | Medio | [ ] |
 | 13 | R8, Baseline Profile, Macrobenchmark | No | 1 | Medio | [ ] |
 | 14 | Riuso e code smells | No | — | Grande, a pezzi | [ ] |
@@ -555,6 +555,16 @@ con una chiave d'ordine che lascia spazio tra una riga e l'altra (un numero con 
 ordinabile): inserire o spostare scrive una riga. Serve anche al sync, dove oggi uno spostamento sembrerebbe una
 modifica di tutto. Test: creare una nota scrive una riga di `notes`; l'ordine mostrato non cambia; backup e import
 conservano l'ordine.
+
+**Fatto (11 novembre 2026).** `notes.position` e `tasks.position` restano le stesse colonne, ora `Long` e chiavi
+d'ordine (`data/local/OrderKeys.kt`): al salvataggio la sequenza più lunga di righe ancora in ordine tiene le sue
+chiavi (sottosequenza crescente più lunga), le altre ne prendono una tra i vicini; senza spazio tra due vicini (dopo
+circa venti inserimenti nello stesso punto) le chiavi si ridanno tutte, a passi di 2^20. Room 9: `AutoMigration(8, 9)`
+con `SpreadOrderKeys`, che moltiplica gli indici per il passo; lo schema non cambia. Space, progetti e luoghi, liste
+brevi, tengono l'indice. Test: `OrderKeysTest` (un inserimento o uno spostamento cambia una chiave; 2000 modifiche a
+caso tengono l'ordine), `RowsWrittenTest` (una nota o una task nuova scrive una riga; l'ordine sopravvive a un backup),
+la migrazione 8→9. Sull'emulatore, sopra i dati della versione 8: ordine uguale, chiavi distanziate, una nota nuova
+in cima con chiave −2^20 e nessun'altra riga riscritta.
 
 ## 12 · Testo in `note_bodies` e chiavi esterne
 

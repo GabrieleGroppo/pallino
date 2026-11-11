@@ -149,20 +149,22 @@ class RoomPersistence(
     /**
      * Writes the notes that changed, whatever wrote them (the editor, an import, a restore, the trash, the legacy
      * importer), with what their text gives worked out again ([noteDerived]) when what it is made from changed, or
-     * with an older rule; a note that only moved keeps them, and its [NoteEntity.updatedAt].
+     * with an older rule; a note that only moved keeps them, and its [NoteEntity.updatedAt]. The order is kept with
+     * [orderKeys]: a note added or moved is the only row written for it.
      */
     override fun saveNotes(notes: List<Note>) {
-        val rows = notes.mapIndexed { i, n -> n.toRows(i) }
         val before = lastNotes ?: noteRows().associateBy { it.note.id }
+        val keys = orderKeys(notes.map { it.id.value }) { before[it]?.note?.position }
+        val rows = notes.mapIndexed { i, n -> n.toRows(keys[i]) }
         val now = clock.instant().toString()
-        val saved = rows.map { row ->
+        val saved = rows.mapIndexed { i, row ->
             val old = before[row.note.id]
             // the same but for its place in the list (and what is worked out from it)
             val onlyMoved = old != null && old.withoutDerived().movedTo(row.note.position) == row
             when {
                 onlyMoved && old!!.note.previewVersion == NOTE_DERIVED_VERSION ->
                     if (old.note.position == row.note.position) old else NoteRows(old.note.copy(position = row.note.position), old.tags)
-                else -> row.withDerived(notes[row.note.position], if (onlyMoved) old!!.note.updatedAt else now)
+                else -> row.withDerived(notes[i], if (onlyMoved) old!!.note.updatedAt else now)
             }
         }
         db.runInTransaction {
@@ -201,9 +203,11 @@ class RoomPersistence(
         if (!saved("tasks")) null else taskRows().also { rows -> lastTasks = rows.associateBy { it.task.id } }.map { it.toModel() }
     }
 
+    /** Writes the tasks that changed; the order is kept with [orderKeys], so a task added or moved is one row. */
     override fun saveTasks(tasks: List<Task>) {
-        val rows = tasks.mapIndexed { i, t -> t.toRows(i) }
         val before = lastTasks ?: taskRows().associateBy { it.task.id }
+        val keys = orderKeys(tasks.map { it.id.value }) { before[it]?.task?.position }
+        val rows = tasks.mapIndexed { i, t -> t.toRows(keys[i]) }
         db.runInTransaction {
             chunked(before.keys - rows.map { it.task.id }.toSet()) {
                 dao.deleteTasks(it)

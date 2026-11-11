@@ -33,7 +33,7 @@ import java.time.LocalDateTime
 /** A task as its rows. */
 data class TaskRows(val task: TaskEntity, val tags: List<TaskTagEntity>, val reminders: List<ReminderEntity>)
 
-fun Task.toRows(position: Int) = TaskRows(
+fun Task.toRows(position: Long) = TaskRows(
     TaskEntity(
         id = id.value, spaceId = space.value, position = position, title = title, description = desc,
         dueDay = day?.toEpochDay(), time = time, deadlineDay = deadline?.toEpochDay(), deadlineTime = deadlineTime,
@@ -75,7 +75,7 @@ data class NoteRows(val note: NoteEntity, val tags: List<NoteTagEntity>, val fil
         note.copy(preview = "", previewVersion = 0, todoTotal = 0, todoDone = 0, titleLine = null, updatedAt = null), tags,
     )
 
-    fun movedTo(position: Int) = copy(note = note.copy(position = position))
+    fun movedTo(position: Long) = copy(note = note.copy(position = position))
 
     /** With what [model]'s text gives, worked out now, and [updatedAt]. */
     fun withDerived(model: Note, updatedAt: String?): NoteRows {
@@ -90,7 +90,7 @@ data class NoteRows(val note: NoteEntity, val tags: List<NoteTagEntity>, val fil
     }
 }
 
-fun Note.toRows(position: Int) = NoteRows(
+fun Note.toRows(position: Long) = NoteRows(
     NoteEntity(id.value, space.value, position, title, body, pinned, projectId?.value, type.key, archived, createdAt?.toString()),
     tags.mapIndexed { i, tag -> NoteTagEntity(id.value, i, tag) },
 )
