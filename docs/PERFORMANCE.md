@@ -39,7 +39,7 @@ pesante, oppure altri punti non possono partire. I punti non bloccanti sono migl
 | 13 | R8, Baseline Profile, Macrobenchmark | No | 1 | Medio | [ ] |
 | 14 | Riuso e code smells | No | — | Grande, a pezzi | [ ] |
 | 15 | Immagini nelle note | No | 6, 7, 8 | Grande | [ ] |
-| 16 | Contratto comune delle formule con la versione Svelte | No | — | Medio | [ ] |
+| 16 | Contratto comune delle formule con la versione Svelte | No | — | Medio | [x] (metà Android) |
 
 ## Contesto in breve
 
@@ -692,3 +692,9 @@ KaTeX), legati da un contratto.
 Alternative scartate: KaTeX in una WebView su Android (non entra in una riga di testo Compose); gli artefatti `js` e
 `wasm-js` della libreria Kotlin (disegnano con Compose su canvas, non nel DOM). Piano B se servisse una resa
 identica: MathJax in SVG su entrambe, con i file SVG in cache per hash.
+
+**Fatto, metà Android (11 novembre 2026).** La versione Svelte non è in questo repository: il contratto è scritto in
+`docs/FORMULAS.md` (riconoscimento, sottoinsieme, limiti, stile) e il corpus è
+`app/src/test/resources/formulas/corpus.tex`, 187 formule. `FormulaCorpusTest` prova che ognuna, scritta tra `$`, è una
+formula, rientra in `formulaFits` e il parser del motore Android la legge senza errori né comandi sconosciuti. Restano
+alla versione web: le stesse regole di riconoscimento (o Markino multipiattaforma) e il corpus passato a KaTeX.
