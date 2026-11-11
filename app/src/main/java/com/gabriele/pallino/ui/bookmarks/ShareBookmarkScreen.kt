@@ -30,7 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.ui.AppIcons
-import com.gabriele.pallino.ui.TitleRule
+import com.gabriele.pallino.ui.notes.TitleRule
 import com.gabriele.pallino.ui.Pill
 import com.gabriele.pallino.ui.capture.MenuEntry
 import com.gabriele.pallino.ui.capture.SpacePill
@@ -40,6 +40,7 @@ import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.notes.NoteText
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import com.gabriele.pallino.ui.theme.header
+import com.gabriele.pallino.ui.notes.TitleRule
 
 /**
  * A bookmark shared from another app, written as on Add: in the colour of the space it goes in, whose pill goes on to

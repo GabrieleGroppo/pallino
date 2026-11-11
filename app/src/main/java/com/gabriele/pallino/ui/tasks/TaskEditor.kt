@@ -1,4 +1,4 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.tasks
 
 import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
@@ -81,6 +81,11 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
+import com.gabriele.pallino.ui.RoundIconButton
+import com.gabriele.pallino.ui.Pill
+import com.gabriele.pallino.ui.LocalToday
+import com.gabriele.pallino.ui.DayPickerDialog
+import com.gabriele.pallino.ui.AppIcons
 
 // compiled once, not at every call
 private val TAG_WORD = Regex("[\\p{L}\\p{N}_-]+")

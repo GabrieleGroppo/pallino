@@ -1,4 +1,4 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.notes
 
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
@@ -55,6 +55,7 @@ import com.gabriele.pallino.ui.notes.markdownText
 import com.gabriele.pallino.ui.notes.quoteLines
 import com.gabriele.pallino.ui.bookmarks.BookmarkWebPreview
 import com.gabriele.pallino.ui.notes.CardPicture
+import com.gabriele.pallino.ui.AppIcons
 
 /** Marker colour for ==highlight==; text on it is always dark ([HighlightInk]) so it reads on any background. */
 val HighlightBg = Color(0xFFFFE27A)

@@ -70,11 +70,6 @@ import com.gabriele.pallino.logic.notes.noteReferences
 import com.gabriele.pallino.logic.notes.inlineSegments
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.ui.AppIcons
-import com.gabriele.pallino.ui.HighlightBg
-import com.gabriele.pallino.ui.HighlightInk
-import com.gabriele.pallino.ui.ListDot
-import com.gabriele.pallino.ui.TagBg
-import com.gabriele.pallino.ui.TitleRule
 import com.gabriele.pallino.ui.fadeScrollEdges
 import com.gabriele.pallino.ui.theme.CODE_AS_WRITTEN
 import com.gabriele.pallino.ui.theme.CodeFamily

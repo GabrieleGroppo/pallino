@@ -1,4 +1,4 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.notes
 
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
@@ -70,6 +70,7 @@ import com.gabriele.pallino.logic.listBody
 import com.gabriele.pallino.logic.listItems
 import com.gabriele.pallino.logic.listStyle
 import com.gabriele.pallino.ui.notes.NoteText
+import com.gabriele.pallino.ui.AppIcons
 
 /**
  * A list being written: its items, each with an id so that its field keeps the focus while others move, and its

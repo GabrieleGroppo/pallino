@@ -171,6 +171,9 @@ import com.gabriele.pallino.logic.tasks.durationSuggestions
 import com.gabriele.pallino.logic.tasks.durationToken
 import com.gabriele.pallino.logic.tasks.durationTokenAtCursor
 import com.gabriele.pallino.logic.tasks.parseDuration
+import com.gabriele.pallino.ui.notes.TitleRule
+import com.gabriele.pallino.ui.notes.ListEditor
+import com.gabriele.pallino.ui.notes.ListDraft
 
 // compiled once, not at every call
 private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")

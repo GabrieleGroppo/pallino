@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.logic.whenLabel
+import com.gabriele.pallino.ui.notes.NoteGrid
 
 /** Lifecycle boundary; the content below depends only on immutable state and callbacks. */
 @Composable

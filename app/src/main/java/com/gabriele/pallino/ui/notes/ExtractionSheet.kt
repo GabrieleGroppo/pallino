@@ -14,9 +14,10 @@ import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.tasks.Proposed
 import com.gabriele.pallino.logic.TaskParse
-import com.gabriele.pallino.ui.TaskEditor
+import com.gabriele.pallino.ui.tasks.TaskEditor
 import com.gabriele.pallino.ui.theme.main
 import com.gabriele.pallino.logic.tasks.durationLabel
+import com.gabriele.pallino.ui.tasks.TaskEditor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
