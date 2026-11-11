@@ -121,11 +121,11 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 		}, BIG_NOTE);
 		if (!clicked) await page.goto(`/note/${BIG_NOTE}`);
 		await expect(page.getByRole('heading', { name: 'The big note', level: 1 })).toBeVisible({ timeout: 20_000 });
-		await expect(page.locator('.md[aria-busy="false"]')).toBeVisible({ timeout: 20_000 });
+		await expect(page.locator('.preview[aria-busy="false"]')).toBeVisible({ timeout: 20_000 });
 		await page.waitForTimeout(2500);
 	});
 	measures.previewLongTaskMs = await worstSince(page, previewStart);
-	measures.previewBlocks = await page.locator('.md > *').count();
+	measures.previewBlocks = await page.locator('.preview .item, .preview .flow > *').count();
 
 	// 5. typing in that note (preview aside): no frame over 50 ms
 	await page.getByRole('button', { name: 'Edit', exact: true }).click();
