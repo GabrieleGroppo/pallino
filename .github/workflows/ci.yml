@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # the web database is Room's schema: the generated file must be what schema/room gives
+      - run: npm run check:schema
+
+      - run: npm run check
+
+      - name: Unit tests (logic, Markdown slow cases)
+        run: npm test
+
+      - run: npm run build
+
+      - run: npx playwright install --with-deps chromium firefox
+
+      - name: Initial JavaScript under 200 KB
+        run: npm run check:size
+
+      - name: End-to-end (Chromium and Firefox)
+        run: npm run test:e2e
+
+      - name: Performance thresholds (docs/WEB.md §2)
+        run: npm run test:perf
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+
+  # Room's latest schema, from the app's repository: it fails when the app has moved on and the web hasn't.
+  # Needs a read token for GabrieleGroppo/pallino in the secret PALLINO_APP_TOKEN; skipped without it.
+  room-schema:
+    runs-on: ubuntu-latest
+    env:
+      HAS_TOKEN: ${{ secrets.PALLINO_APP_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: GabrieleGroppo/pallino
+          token: ${{ secrets.PALLINO_APP_TOKEN }}
+          path: pallino
+          sparse-checkout: app/schemas
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: env.HAS_TOKEN == 'true'
+        run: node scripts/gen-schema.mjs --room pallino/app/schemas/com.gabriele.pallino.data.local.PallinoDatabase

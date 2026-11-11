@@ -1,0 +1,36 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { expect, type Page } from '@playwright/test';
+
+/** The design's day: Wednesday 4 November 2026. */
+export const TODAY = '2026-11-04';
+
+/** A new start in this browser context: the welcome, then the demo (or nothing). */
+export async function start(page: Page, demo = true) {
+	await page.goto(`/tasks?today=${TODAY}`);
+	await expect(page.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeVisible();
+	await page.getByLabel('First name').fill('Gabriele');
+	await page.getByLabel('Last name').fill('Groppo');
+	await page.getByRole('button', { name: demo ? 'Start with the demo' : 'Start empty' }).click();
+	await expect(page.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeHidden();
+	await expect(page.locator('.scroller[data-ready="true"]')).toBeVisible();
+}
+
+/** The dataset of docs/WEB.md §2 (10,000 tasks, 2,000 notes), made once. */
+export function datasetPath(name: 'dataset' | 'heavy-notes' = 'dataset'): string {
+	const dir = join(process.cwd(), 'tests', '.cache');
+	const path = join(dir, `${name}.json`);
+	if (!existsSync(path)) execFileSync('node', ['scripts/gen-dataset.mjs', join(dir, 'dataset.json')], { stdio: 'inherit' });
+	return path;
+}
+
+/** Restores [file] from Profile, as a user would. */
+export async function restoreBackup(page: Page, file: string) {
+	await page.goto('/profile');
+	const chooser = page.waitForEvent('filechooser');
+	await page.getByRole('button', { name: 'Restore a backup…' }).click();
+	await (await chooser).setFiles(file);
+	await page.getByRole('button', { name: 'Restore', exact: true }).click();
+	await expect(page.getByText(/Restored \d+ tasks/)).toBeVisible({ timeout: 60_000 });
+}
