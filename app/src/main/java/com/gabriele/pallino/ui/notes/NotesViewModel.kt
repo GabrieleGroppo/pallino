@@ -32,6 +32,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.gabriele.pallino.logic.transfer.PickedFile
+import com.gabriele.pallino.logic.transfer.ImportPickedFile
+import com.gabriele.pallino.data.transfer.TransferRepository
+import com.gabriele.pallino.data.attachments.AttachmentRepository
 
 /** What the notes list shows: Notes, its archive, or the templates. */
 enum class NotesMode { Notes, Archive, Templates }
@@ -96,7 +100,11 @@ class NotesViewModel(
     private val appScope: CoroutineScope,
     private val saved: SavedStateHandle,
     compute: CoroutineDispatcher,
+    /** Where Import puts the notes of a picked file, with their pictures; none in tests that don't need it. */
+    transfer: TransferRepository? = null,
+    attachments: AttachmentRepository? = null,
 ) : ViewModel() {
+    private val importPicked = transfer?.let { ImportPickedFile(it, attachments) }
     /** The cards made, with the note each was made from: one is made again only when its note changes. */
     private val cards = HashMap<NoteId, Pair<NoteHeader, NoteCardUi>>()
 
@@ -196,6 +204,26 @@ class NotesViewModel(
         if (ids.isNotEmpty()) appScope.launch { change(ids) }
     }
 
+    /**
+     * The notes of a picked file (a .md or .pallino, or a zip of them with their pictures) into the space shown, or Add's
+     * space with All. A backup is for Profile, where what it adds is confirmed first.
+     */
+    fun importFile(name: String, bytes: ByteArray) {
+        val import = importPicked ?: return
+        appScope.launch {
+            val s = uiState.value
+            val space = s.space ?: settings.getSettings().currentSpace?.let { id -> s.spaces.firstOrNull { it.id == id } } ?: s.spaces.firstOrNull()
+                ?: return@launch
+            when (val picked = import(name, bytes, space)) {
+                is PickedFile.Message -> messages.show(picked.text)
+                is PickedFile.BackupFound -> messages.show("This is a backup: add it from Profile → Import")
+            }
+        }
+    }
+
+    /** A picked file that can't be read. */
+    fun importFailed() = messages.show("Couldn’t read the file")
+
     companion object {
         private const val TEMPLATE_SPACE = "templateSpace"
         private const val TEMPLATE_PROJECT = "templateProject"
@@ -207,6 +235,7 @@ class NotesViewModel(
                 NotesViewModel(
                     mode, container.notes, container.spaces, container.projects, container.settings, container.trash,
                     container.messages, container.appScope, createSavedStateHandle(), Dispatchers.Default,
+                    container.transfer, container.attachments,
                 )
             }
         }
