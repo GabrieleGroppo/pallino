@@ -40,18 +40,29 @@ class MarkdownLinearTest {
 
     @Test
     fun manyFormulasAreReadInLinearTime() {
-        val text = heavyMath(500)
         // warm up the JIT and the regexes, as a phone has after the first notes
         fencedLines(heavyMath(20)); proseOnly(heavyMath(20)); parseBlocks(heavyMath(20))
-        fun ms(f: () -> Unit): Long {
+        fun ns(f: () -> Unit): Long {
             val start = System.nanoTime()
             f()
-            return (System.nanoTime() - start) / 1_000_000
+            return System.nanoTime() - start
         }
-        val fenced = ms { fencedLines(text) }
-        val prose = ms { proseOnly(text) }
-        val blocks = ms { parseBlocks(text) }
-        assertTrue("fencedLines $fenced ms, proseOnly $prose ms, parseBlocks $blocks ms", fenced < 300 && prose < 300 && blocks < 300)
+        // the best of three, each on a text of its own (MarkdownText keeps the ones it has read): a pause of the
+        // machine only adds time, so the shortest run is the work itself
+        fun best(kb: Int): List<Long> {
+            val runs = (1..3).map { k ->
+                val text = heavyMath(kb) + "\n".repeat(k)
+                listOf(ns { fencedLines(text) }, ns { proseOnly(text) }, ns { parseBlocks(text) })
+            }
+            return List(3) { i -> runs.minOf { it[i] } }
+        }
+        val small = best(50)
+        val large = best(500)
+        // ten times the text in about ten times the time, on any machine; with the text times its blocks it was a
+        // hundred times and more. Under a millisecond the clock says little, so that counts as one.
+        val names = listOf("fencedLines", "proseOnly", "parseBlocks")
+        val report = names.indices.joinToString { i -> "${names[i]} ${small[i] / 1000} → ${large[i] / 1000} µs" }
+        names.indices.forEach { i -> assertTrue(report, large[i] < 30 * maxOf(small[i], 1_000_000)) }
     }
 
     /** The functions as they were before they were made linear, to compare with. */
