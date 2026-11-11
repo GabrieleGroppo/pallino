@@ -131,6 +131,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
+import com.gabriele.pallino.logic.notes.noteHtml
 
 /**
  * Notes, the archive or the templates ([NotesViewModel]); the lifecycle boundary. [scroll] is where the list is: kept
@@ -486,6 +487,7 @@ fun NoteDetailScreen(
     }
     val noteId = note.id
     val exporter = rememberExporter(toaster)
+    val printer = rememberNotePrinter()
     val scope = rememberCoroutineScope()
     // saved, as the page outlasts the screen when the phone turns: writing goes on after it
     var editing by rememberSaveable(noteId) { mutableStateOf(initialEditing) }
@@ -628,6 +630,17 @@ fun NoteDetailScreen(
                                         noteZip(NoteFormat.Markdown)?.let { zip -> exporter.saveZip(name.substringBeforeLast('.') + ".zip", zip) }
                                             ?: exporter.saveMarkdown(name, noteMarkdown(it))
                                     }
+                                }
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Print or save as PDF", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                moreMenu = false
+                                current()?.let { n ->
+                                    // the page is made off the main thread: a long note takes a while to read
+                                    scope.launch { printer(n.title, withContext(Dispatchers.Default) { noteHtml(n) }) }
                                 }
                             },
                         )

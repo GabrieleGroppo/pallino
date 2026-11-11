@@ -123,7 +123,12 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   cloud non porta le immagini (25 MB di limite); il passaggio diretto a un altro telefono sì. Con Invio su un elemento
   di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
-  L'unico controllo è **Preview** (to-do spuntabili).
+  L'unico controllo è **Preview** (to-do spuntabili). Il titolo scorre con il testo, in anteprima e mentre si scrive;
+  scrivendo non c'è la barra in basso: **Preview** e l'aggiunta di un'immagine galleggiano sulla pagina (una lista tiene
+  la riga di spunte e rientri). Dal menu **⋯** di una nota, **Print or save as PDF** apre la stampa di sistema, dove
+  "Salva come PDF" fa un PDF della nota con le sue immagini (le formule vi compaiono come LaTeX). In **Notes**, il
+  pulsante **Import** accanto a Template e Archivio aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le
+  immagini) allo space mostrato.
 - **Preview** è un pulsante flottante sopra quello di invio, come Edit ↔ Preview nella pagina della nota: compare
   quando c'è qualcosa di scritto e, acceso, diventa **Edit** per tornare a scrivere. Una lista non ne ha (il suo
   editor la mostra già com'è).
