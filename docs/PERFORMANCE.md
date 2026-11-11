@@ -37,7 +37,7 @@ pesante, oppure altri punti non possono partire. I punti non bloccanti sono migl
 | 11 | Chiave d'ordine sparsa al posto di `position` | No | 8 | Medio | [x] |
 | 12 | Testo in `note_bodies` e chiavi esterne | No | 8, 11 | Medio | [x] (1 e 2; il 3 no, deciso dal proprietario) |
 | 13 | R8, Baseline Profile, Macrobenchmark | No | 1 | Medio | [x] (misure di release da raccogliere: benchmark/BENCHMARK.md) |
-| 14 | Riuso e code smells | No | — | Grande, a pezzi | [ ] |
+| 14 | Riuso e code smells | No | — | Grande, a pezzi | [ ] (metà: vedi lo stato nel punto) |
 | 15 | Immagini nelle note | No | 6, 7, 8 | Grande | [x] (fasi 1, 2 e parte della 3; il sync con la fase 4) |
 | 16 | Contratto comune delle formule con la versione Svelte | No | — | Medio | [x] (metà Android) |
 
@@ -629,6 +629,24 @@ compila con questi numeri, su build di release.
 | Stato globale | `Appearance` (34 usi), `ProfilePhoto` | `CompositionLocal` per il tema, un repository per la foto. |
 | Tempo dal `Clock` | `LocalDateTime.now()` in `extractTasks`, `NoteShortcuts`; `Instant.now()` in `Backup.write` | Passare il `Clock` del contenitore. |
 | Pulizie | Vari | 57 import con `*`; KDoc doppio prima di `mergeSameNameProjects`, troncato in `RoomSettingsRepository`, senza funzione in `ui/App.kt`; `RoomNoteRepository` dice che scrive sul thread principale; `ui/TaskEditor.kt`, `ui/NoteViews.kt`, `ui/ListEditor.kt` nei pacchetti di dominio. |
+
+**Stato (11 novembre 2026).**
+
+| Voce | Stato |
+|------|-------|
+| Un solo documento Markdown | Fatto: `MarkdownText` (−27% sul salvataggio della nota di formule) |
+| Salvataggio per differenza | Fatto: `diff()`; la marcatura del sync di space e progetti resta scritta due volte |
+| Testo di un bookmark | Fatto: `Note.writtenText`, `Note.writtenTitle` |
+| Sostituzione per id | Fatto dove l'indice serviva solo a sostituire (`changeFirst`) |
+| Regex come costanti | Fatto nei file chiamati a ogni tasto; restano quelle dinamiche di `Speech.kt` |
+| `continueLists` nella UI | Fatto: `ui/notes/NoteTextField.kt`, nessuna eccezione in `ArchitectureTest` |
+| Tipi al posto di stringhe | `SearchType` fatto; `Task.who` e `NO_PROJECT`/`NO_TAG` restano: sono nei formati di scambio e nelle preferenze salvate |
+| `!!` sulle regex | Fatto |
+| Errori ingoiati | Fatto per i fallimenti inattesi (`logProblem`, `orNullLogged`); quelli attesi restano muti |
+| Un solo canale di messaggi | In parte: niente più toast di sistema nell'app (`LocalMessages`); i composable postano ancora sul `Toaster` |
+| Tempo dal `Clock` | Fatto: `LocalClock`, `LocalToday`, `Backup.write` |
+| Pulizie | KDoc sistemati, `TaskEditor`, `NoteViews`, `ListEditor` nei pacchetti di dominio; restano gli import con `*` |
+| `DataEditor` diviso, tabella delle impostazioni, composable enormi, scheletro delle schermate, un solo JSON, `Appearance` come `CompositionLocal` | Da fare: rifacimenti di struttura senza guadagno di prestazioni, da rivedere insieme prima |
 
 ## 15 · Immagini nelle note
 
