@@ -85,6 +85,7 @@ debug dichiarato come tale.
 |---------------|---------------------|-------------------|----------------------------------|-------------------------------|
 | 0 (partenza) | Debug `3cd775e`, emulatore Pixel_10a (Android 17) | circa 7 s (*) | circa 12 s (*), la pagina ferma | ANR "Pallino isn't responding", 9.990 frame saltati |
 | 1–8, 9.4 | Debug, stesso emulatore, stessi dati migrati da Room 7 | 99° percentile dei frame 117–150 ms | nota a schermo in circa 1 s; 99° percentile 150–200 ms | 99° percentile 18–61 ms, nessun frame saltato |
+| 13 (Macrobenchmark) | Release con R8 e Baseline Profile, emulatore Pixel_10a, mediane di 5 | avvio a freddo 615 ms (643 senza profilo); Notes: frame CPU P50 41 ms, P99 65 ms | — | frame CPU P50 152 ms, P99 252 ms (nota da 150 KB) |
 
 (*) Tempi presi leggendo lo schermo con uiautomator, che da solo costa circa 2 s per lettura: grossolani. Le righe dopo il
 punto 8 sono frame misurati con `dumpsys gfxinfo` e screenshot a intervalli. Su emulatore e in debug i calcoli sul testo
