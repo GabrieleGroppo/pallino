@@ -4,6 +4,10 @@
  * slow cases of the Android docs/MARKDOWN.md (50 KB of "[", 5,000 comments on one line, 154 KB of nested styles) and a
  * note of 150 KB to type in. A backup with relative dates, so "today" is always the day it is imported.
  *
+ * Beside it, realistic.json: the same tasks with the notes of someone who writes, 3,000 of them from 0.5 to 30 KB
+ * (about 15 MB of text) and the note of 150 KB. The demo's notes, repeated, make 0.7 MB in all: they hide what a list
+ * costs when it reads every text.
+ *
  *   node scripts/gen-dataset.mjs [out]      (default tests/.cache/dataset.json)
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -118,3 +122,46 @@ writeFileSync(out, JSON.stringify(backup));
 const heavy = { ...backup, tasks: [], notes: notes.filter((n) => n.id === BIG_NOTE_ID || n.title.startsWith('Slow:')) };
 writeFileSync(join(dirname(out), 'heavy-notes.json'), JSON.stringify(heavy));
 console.log(`${tasks.length} tasks, ${notes.length} notes (big note ${Math.round(big.length / 1024)} KB) → ${out}`);
+
+// ---- realistic.json: notes as long as a note-taker's ----
+const WORDS = (
+	'meeting notes project idea research draft review plan budget thesis chapter data model result method client deadline ' +
+	'design feedback summary analysis question answer reference source code system user interface performance storage ' +
+	'network lecture exam paper experiment figure table proof theorem dinner recipe trip garden invoice contract'
+).split(' ');
+const word = () => pick(WORDS);
+const sentence = (n) => Array.from({ length: n }, word).join(' ');
+const paragraph = () => sentence(30 + Math.floor(rand() * 60)).replace(/(\w+) (\w+) (\w+)/, '**$1** $2 *$3*');
+const longBody = (target, i) => {
+	let b = `# ${sentence(4)} ${i}\n\n`;
+	for (let n = 1; b.length < target; n++) {
+		const k = n % 6;
+		if (k === 0) b += `## ${sentence(3)}\n\n`;
+		else if (k === 1) b += Array.from({ length: 4 }, () => `- ${sentence(8)}`).join('\n') + '\n\n';
+		else if (k === 2) b += Array.from({ length: 3 }, (_, j) => `- [${j % 2 ? 'x' : ' '}] ${sentence(6)}`).join('\n') + '\n\n';
+		else if (k === 3) b += `> ${sentence(14)}\n\n`;
+		else if (k === 4) b += `A formula $e^{i\\pi}+1=0$ and a [link](https://example.org/${i}) with \`code\` and #tag${i % 40}.\n\n`;
+		else b += paragraph() + '\n\n';
+	}
+	return b;
+};
+const written = [notes.find((n) => n.id === BIG_NOTE_ID)];
+for (let i = 0; i < 3000; i++) {
+	const r = rand();
+	const size = r < 0.5 ? 500 + rand() * 2500 : r < 0.9 ? 3000 + rand() * 5000 : 8000 + rand() * 22000;
+	const body = longBody(size, i);
+	written.push({
+		id: uuid('6f1c0001', i),
+		space: spaces[i % spaces.length].id,
+		title: body.split('\n')[0].replace(/^# /, ''),
+		body,
+		pinned: i < 6,
+		tags: [`tag${i % 40}`],
+		projectId: null,
+		type: 'note',
+		archived: false
+	});
+}
+writeFileSync(join(dirname(out), 'realistic.json'), JSON.stringify({ ...backup, notes: written }));
+const text = written.reduce((sum, n) => sum + n.body.length, 0);
+console.log(`realistic: ${written.length} notes, ${(text / 1024 / 1024).toFixed(1)} MB of text → ${join(dirname(out), 'realistic.json')}`);

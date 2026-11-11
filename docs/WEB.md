@@ -35,6 +35,33 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   Chrome ha "Salva come PDF". Il nome del file è il titolo della nota (`ui/notes/printNote.ts`).
 - **Fase 5** in parte: manifest con icone e scorciatoie, aggiornamento con "New version" (il nuovo service worker
   aspetta), CSP stretta, font serviti dall'app.
+- **Le note senza il testo** (11 novembre, il piano di prestazioni dell'analisi del 10 novembre): le liste, i conteggi
+  e i selettori non leggono più il testo delle note. Vedi "Note su un archivio realistico" qui sotto.
+  1. **Tag della lista da `note_tags`**, non dal testo: una nota sistemata (`commit`) ha già lì i suoi `#tag`; un
+     backup ripristinato li ottiene al ripristino (`filterTags`). I tag di un bookmark si leggono nelle sue note, come
+     su Android.
+  2. **Intestazioni**: `NoteRepository.observeNoteHeaders()` (id, spazio, titolo, pin, tipo, archivio, progetto, tag e
+     l'inizio del testo: 701 caratteri, l'intera lista per una lista, il sito e l'inizio delle note per un bookmark),
+     `observeNote(id)` per la pagina della nota, `observeNoteCounts()` e `TaskRepository.observeTaskCounts()` per la
+     barra laterale: la cornice non aspetta più né le note né le task. Le colonne di una nota dopo il testo stanno
+     dopo di esso nella riga, e un testo di qualche KB va su più pagine: leggerle dalla tabella vuol dire leggere tutto
+     il testo. Per questo le liste passano da indici che hanno tutte le loro colonne (`web_notes_list`,
+     `web_notes_found`, `web_tasks_open`) e l'inizio del testo sta in `web_note_previews`, tenuta dai trigger
+     (`data/local/webSchema.ts`). I filtri delle caselle leggono i testi nel worker (`pallino_content`), solo mentre
+     sono attivi.
+  3. **La lista resta viva**: il suo ViewModel sta nella cornice (`Shell.notesList()`), si ferma mentre è aperta una
+     nota e al ritorno ritrova le schede calcolate e lo scorrimento; le schede già lette non si rileggono
+     (`cardPreview` per intestazione).
+  4. **Ricerca nel worker** con FTS5 (tokenizer trigram, senza posizioni né copia del testo: circa un decimo del
+     testo), 100 ms dopo l'ultimo tasto, con l'estratto della riga trovata e le parole evidenziate
+     (`logic/search/snippet.ts`). La regola resta quella di `Search.kt`: ogni parola in titolo, testo o `#tag`, anche
+     dentro un'altra parola; l'indice dice quali note possono averla, il testo di quelle (nell'ordine dei risultati,
+     fino ai primi 40) lo conferma. La prima volta l'indice si fa a passi di 8 ms, 3 s dopo l'apertura; un ripristino lo
+     mette da parte e lo rifà dopo. Finché non è completo la ricerca legge i testi.
+  5. **Apertura sull'ultima sezione** (`start_url` `/`, `navigation.lastSection()`): `hooks.client.ts` fa partire le
+     query di quella sezione e i conteggi, non più tutte le task. Le task si leggono all'avvio solo con i promemoria
+     accesi.
+  6. **Misure di Notes** in `tests/notes-list-perf.spec.ts`, sull'archivio realistico di `scripts/gen-dataset.mjs`.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Misure
@@ -94,6 +121,40 @@ lenta i picchi restano vicini ai 50 ms (questo contenitore è rumoroso: ±30 ms 
 li segnala. Prima di queste modifiche l'apertura bloccava la pagina per 1,2 s, il caso dei 5.000 commenti per 0,8 s e
 quello dei 48 KB di grassetto per 0,7 s.
 
+### Note su un archivio realistico (`tests/notes-list-perf.spec.ts`)
+
+L'archivio del repository ha 0,7 MB di testo in tutto e nascondeva quanto costano le liste quando leggono ogni testo.
+Questo ha le stesse 10.000 task e 3.000 note da 0,5 a 30 KB (circa 14 MB di testo, `realistic.json` di
+`scripts/gen-dataset.mjs`). Misure dell'11 novembre, build di produzione, Chromium headless in questo contenitore,
+prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, valgono gli ordini di grandezza.
+
+| Cosa | Soglia | Prima, CPU 1× | Dopo, CPU 1× | Prima, CPU 4× | Dopo, CPU 4× |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Apertura su Notes, dalla cache alla prima scheda | < 1 s | 1,5–2,5 s | 0,52–0,62 s | 2,8–4,0 s | 0,73–0,97 s ✓ |
+| Apertura su Tasks, alla prima task | < 1 s | 1,2–1,5 s | 0,60–0,67 s | 1,6–1,8 s | 0,86–0,95 s ✓ |
+| Blocco più lungo all'apertura di Notes | ≤ 50 ms | 301 ms | 0 | 1.294 ms | 174 ms ✗ |
+| Ritorno dalla nota alla lista | < 100 ms | 416–523 ms | 31–57 ms | 2,0–2,6 s | 74–158 ms ✗ (al limite) |
+| Scorrimento della lista dopo il ritorno | dove era | perso | conservato | perso | conservato ✓ |
+| Clic su una scheda, fino al testo | < 100 ms | 28–36 ms | 30–61 ms | 57–130 ms | 90–143 ms ✗ (al limite) |
+| Ricerca, un tasto: evento più lento | < 100 ms | 32 ms | 0 | 120 ms | 24 ms ✓ |
+| Seconda scheda, apertura su Notes | < 1 s | 1,6 s | 0,28 s | 3,4 s | 0,82 s ✓ |
+| Memoria JavaScript della pagina | | 23,5 MB | 6,9 MB | 23,5 MB | 6,9 MB |
+| Ripristino del backup | | 4,1 s | 4,9 s | | |
+
+- **Dove andava il tempo**: la cornice aspettava tutte le note col testo (una query, 15 MB dal worker alla pagina), poi
+  i tag si cercavano nel testo intero a ogni calcolo della lista (324 ms per 15,6 MB), e la lista si ricostruiva a ogni
+  ritorno. Con le sole intestazioni restava un costo nascosto: anche contare le note per tipo leggeva tutto il testo
+  (735 ms a CPU 1×), perché tipo, archivio e pin stanno dopo il testo nella riga. Gli indici con tutte le colonne
+  delle liste lo tolgono: conteggi in 20 ms, intestazioni in 175 ms.
+- **Ricerca**: 1,5–7 ms per query su questo archivio in memoria; nel browser i risultati arrivano 0,3–0,6 s dopo
+  l'ultimo tasto a CPU 4× (attesa di 100 ms compresa). L'archivio di prova è il caso peggiore per i trigrammi: 40
+  parole in tutto, ognuna in quasi ogni nota. L'indice pesa circa un decimo del testo (1,7 MB per 15,6 MB); con le
+  posizioni sarebbe stato 36 MB.
+- **Ancora al limite** con CPU 4×: il ritorno alla lista (la lista si rimonta: la vista a tre colonne del piano la
+  terrebbe montata), il clic su una scheda (la nota ora arriva dal worker invece che dalla memoria: 30–61 ms a CPU 1×)
+  e il blocco all'apertura (il disegno delle prime schede). Scrivere nella nota da 150 KB resta 57–100 ms a CPU 4×:
+  è il parser di CodeMirror, come prima.
+
 **Da decidere prima della fase 3** (il piano dice: se le soglie non sono rispettate si decide prima di andare avanti):
 
 1. Ripetere le misure sul runner della CI e sul portatile Linux più lento: questo contenitore è condiviso e lento.
@@ -116,8 +177,12 @@ quello dei 48 KB di grassetto per 0,7 s.
   linea è uno scanner invece della regex con quantificatori possessivi (che JavaScript non ha), e uno stile non cerca
   la chiusura oltre 4.000 caratteri sulla stessa riga; il titolo automatico di una nota lunga cerca il `# titolo` nelle
   prime 2.000 righe.
-- **Una tabella in più**: `web_note_edits` (quando è stata modificata una nota, per "Edited 2 min ago"), solo web,
-  accanto alle tabelle di Room che restano identiche.
+- **Tabelle e indici solo web** (`data/local/webSchema.ts`), accanto alle tabelle di Room che restano identiche:
+  `web_note_edits` (quando è stata modificata una nota, per "Edited 2 min ago"), `web_note_previews` (l'inizio del
+  testo, per le schede), `web_note_search` (l'indice FTS5 della ricerca), `web_meta` (cosa il worker ha già fatto),
+  gli indici `web_notes_list`, `web_notes_found` e `web_tasks_open`, i trigger che tengono anteprime e indice. Tutto
+  si rifà da solo se manca (anche dopo una migrazione di Room). Con Room 8 l'anteprima diventa la colonna `preview`
+  proposta per Android.
 - **Backup vecchi**: si leggono i backup dalla versione 5 (spazi con id). Quelli precedenti si ripristinano sul
   telefono, che poi ne scrive uno nuovo.
 - **Anteprime dei bookmark**: servono l'endpoint del server (fase 3); per ora il titolo si scrive a mano.
