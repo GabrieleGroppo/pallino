@@ -2,6 +2,7 @@ package com.gabriele.pallino.data.local
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -10,6 +11,10 @@ import androidx.room.PrimaryKey
  * for notes and tasks a sparse order key ([orderKeys], since version 9), for the others its index.
  * Days are epoch days, moments ISO-8601 text. Values handled as a whole (a recurrence, a habit's statistics) are
  * JSON in one column; tags, people and reminders have rows of their own, so that they can be searched.
+ *
+ * Since version 10 the rows that belong to a note or a task go with it (foreign keys, ON DELETE CASCADE: its text, tags,
+ * reminders), and a task's links to a note or a parent task are emptied when that goes (SET NULL). They are checked
+ * when a transaction ends (DEFERRABLE INITIALLY DEFERRED), so the rows of one change can be written in any order.
  */
 
 @Entity(tableName = "spaces")
@@ -62,13 +67,13 @@ data class PlaceEntity(
     val name: String,
 )
 
+/** A note without its text ([NoteBodyEntity]): a list of notes reads these rows, which stay short. Since version 10. */
 @Entity(tableName = "notes", indices = [Index("space_id"), Index("project_id")])
 data class NoteEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "space_id") val spaceId: String,
     val position: Long,
     val title: String,
-    val body: String,
     val pinned: Boolean,
     @ColumnInfo(name = "project_id") val projectId: String?,
     /** "note", "list" or "template". */
@@ -95,21 +100,46 @@ data class NoteEntity(
  * Every #tag a note's title and text write (and those kept apart by older versions), for the chips and the filters:
  * [NoteTagEntity] keeps three at most. Derived, as the columns of version 8 on notes.
  */
-@Entity(tableName = "note_filter_tags", primaryKeys = ["note_id", "position"], indices = [Index("tag")])
+@Entity(
+    tableName = "note_filter_tags", primaryKeys = ["note_id", "position"], indices = [Index("tag")],
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
 data class NoteFilterTagEntity(
     @ColumnInfo(name = "note_id") val noteId: String,
     val position: Int,
     val tag: String,
 )
 
-@Entity(tableName = "note_tags", primaryKeys = ["note_id", "position"], indices = [Index("tag")])
+@Entity(
+    tableName = "note_tags", primaryKeys = ["note_id", "position"], indices = [Index("tag")],
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
 data class NoteTagEntity(
     @ColumnInfo(name = "note_id") val noteId: String,
     val position: Int,
     val tag: String,
 )
 
-@Entity(tableName = "tasks", indices = [Index("space_id"), Index("note_id"), Index("parent_id"), Index("project_id"), Index("due_day")])
+/**
+ * A note's text, apart from its row: in SQLite the columns after a long text are read through its overflow pages, so a
+ * text in the middle of [NoteEntity] made every query of the notes pay for it. Since version 10.
+ */
+@Entity(
+    tableName = "note_bodies",
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
+data class NoteBodyEntity(
+    @PrimaryKey @ColumnInfo(name = "note_id") val noteId: String,
+    val body: String,
+)
+
+@Entity(
+    tableName = "tasks", indices = [Index("space_id"), Index("note_id"), Index("parent_id"), Index("project_id"), Index("due_day")],
+    foreignKeys = [
+        ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.SET_NULL, deferred = true),
+        ForeignKey(TaskEntity::class, ["id"], ["parent_id"], onDelete = ForeignKey.SET_NULL, deferred = true),
+    ],
+)
 data class TaskEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "space_id") val spaceId: String,
@@ -142,7 +172,10 @@ data class TaskEntity(
     @ColumnInfo(defaultValue = "") val source: String = "",
 )
 
-@Entity(tableName = "task_tags", primaryKeys = ["task_id", "position"], indices = [Index("tag")])
+@Entity(
+    tableName = "task_tags", primaryKeys = ["task_id", "position"], indices = [Index("tag")],
+    foreignKeys = [ForeignKey(TaskEntity::class, ["id"], ["task_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
 data class TaskTagEntity(
     @ColumnInfo(name = "task_id") val taskId: String,
     val position: Int,
@@ -150,7 +183,10 @@ data class TaskTagEntity(
 )
 
 /** A reminder: at a moment ([at]), or some minutes before the task ([minutesBefore]). */
-@Entity(tableName = "task_reminders", primaryKeys = ["task_id", "position"])
+@Entity(
+    tableName = "task_reminders", primaryKeys = ["task_id", "position"],
+    foreignKeys = [ForeignKey(TaskEntity::class, ["id"], ["task_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
 data class ReminderEntity(
     @ColumnInfo(name = "task_id") val taskId: String,
     val position: Int,

@@ -113,12 +113,18 @@ class RoomStore(
      * Brings the database to the state the rules expect (a new one to the Personal space; what older versions left
      * fixed; what is too old in the trash forgotten), once, as the app starts, before anything reads it.
      */
-    fun prepare() = db.runInTransaction { DataEditor(RoomPersistence(db, clock), clock).startUp() }
+    fun prepare() = db.runInTransaction { inEditor { startUp() } }
+
+    /** [change] on a [DataEditor] of the database, inside the caller's transaction, with the links settled before it ends. */
+    private fun <R> inEditor(change: DataEditor.() -> R): R {
+        val persistence = RoomPersistence(db, clock)
+        return DataEditor(persistence, clock).change().also { persistence.settleLinks() }
+    }
 
     /** Applies [change] in one transaction, off the main thread; returns what it returns. */
     suspend fun <R> edit(change: DataEditor.() -> R): R {
         open()
-        return changed(db.withTransaction { DataEditor(RoomPersistence(db, clock), clock).change() })
+        return changed(db.withTransaction { inEditor(change) })
     }
 
     /**
@@ -127,7 +133,7 @@ class RoomStore(
      */
     suspend fun <R> editWithSync(change: (DataEditor, DataDao) -> R): R {
         open()
-        return changed(db.withTransaction { change(DataEditor(RoomPersistence(db, clock), clock), db.data()) })
+        return changed(db.withTransaction { inEditor { change(this, db.data()) } })
     }
 
     /** Whether a space change hasn't reached the account yet; emits again after every change to the spaces. */
@@ -184,15 +190,23 @@ class RoomStore(
         val tags = dao.noteTags().groupBy { it.noteId }
         val filterTags = dao.noteFilterTags().groupBy { it.noteId }
         val old = rows.filter { it.previewVersion != NOTE_DERIVED_VERSION }.map { it.id }
-        val derived = old.chunked(500).flatMap { dao.notes(it) }.associate { e -> e.id to noteDerived(NoteRows(e, tags[e.id].orEmpty()).toModel()) }
+        val bodies = old.chunked(500).flatMap { dao.noteBodies(it) }.associate { it.noteId to it.body }
+        val derived = old.chunked(500).flatMap { dao.notes(it) }
+            .associate { e -> e.id to noteDerived(NoteRows(e, bodies[e.id].orEmpty(), tags[e.id].orEmpty()).toModel()) }
         rows.map { it.toHeader(tags[it.id].orEmpty(), filterTags[it.id].orEmpty(), derived[it.id]) }
     }
 
     /** The note [id], whole, again after every change to the notes; null while there is none. */
-    fun observeNote(id: NoteId): Flow<Note?> = opening { db.invalidationTracker.createFlow("notes", "note_tags") }
+    fun observeNote(id: NoteId): Flow<Note?> = opening { db.invalidationTracker.createFlow("notes", "note_bodies", "note_tags") }
         .map { readNote(id) }
         .flowOn(io)
         .distinctUntilChanged()
+
+    /** The rows of the note of [entity]: its text and its tags. */
+    private fun rowsOf(dao: DataDao, entity: NoteEntity): NoteRows {
+        val id = listOf(entity.id)
+        return NoteRows(entity, dao.noteBodies(id).firstOrNull()?.body.orEmpty(), dao.noteTags(id))
+    }
 
     suspend fun getNote(id: NoteId): Note? = withContext(io) {
         open()
@@ -201,17 +215,19 @@ class RoomStore(
 
     private fun readNote(id: NoteId): Note? = db.runInTransaction<Note?> {
         val dao = db.data()
-        dao.notes(listOf(id.value)).firstOrNull()?.let { NoteRows(it, dao.noteTags(listOf(id.value))).toModel() }
+        dao.notes(listOf(id.value)).firstOrNull()?.let { rowsOf(dao, it).toModel() }
     }
 
     /** The templates, whole, again after every change to the notes. */
-    fun observeTemplates(): Flow<List<Note>> = opening { db.invalidationTracker.createFlow("notes", "note_tags") }
+    fun observeTemplates(): Flow<List<Note>> = opening { db.invalidationTracker.createFlow("notes", "note_bodies", "note_tags") }
         .map {
             db.runInTransaction<List<Note>> {
                 val dao = db.data()
                 val rows = dao.templates()
-                val tags = rows.map { it.id }.chunked(500).flatMap { dao.noteTags(it) }.groupBy { it.noteId }
-                rows.map { NoteRows(it, tags[it.id].orEmpty()).toModel() }
+                val ids = rows.map { it.id }
+                val tags = ids.chunked(500).flatMap { dao.noteTags(it) }.groupBy { it.noteId }
+                val bodies = ids.chunked(500).flatMap { dao.noteBodies(it) }.associate { it.noteId to it.body }
+                rows.map { NoteRows(it, bodies[it.id].orEmpty(), tags[it.id].orEmpty()).toModel() }
             }
         }
         .flowOn(io)
@@ -226,13 +242,14 @@ class RoomStore(
         db.withTransaction {
             val dao = db.data()
             val entity = dao.notes(listOf(note.id.value)).firstOrNull() ?: return@withTransaction
-            val before = NoteRows(entity, dao.noteTags(listOf(entity.id)))
+            val before = rowsOf(dao, entity)
             val saved = updatedNote(before.toModel(), note) { project -> dao.project(project.value)?.spaceId?.let(::SpaceId) }
             val rows = saved.toRows(entity.position)
             if (before.withoutDerived() == rows && entity.previewVersion == NOTE_DERIVED_VERSION) return@withTransaction
             val unchanged = before.withoutDerived() == rows
             val written = rows.withDerived(saved, if (unchanged) entity.updatedAt else clock.instant().toString())
             dao.upsertNotes(listOf(written.note))
+            if (written.body != before.body) dao.upsertNoteBodies(listOf(NoteBodyEntity(entity.id, written.body)))
             dao.deleteNoteTags(listOf(entity.id))
             dao.insertNoteTags(written.tags)
             dao.deleteNoteFilterTags(listOf(entity.id))
@@ -267,7 +284,8 @@ class RoomStore(
 
     private companion object {
         val TABLES = arrayOf(
-            "spaces", "people", "projects", "places", "notes", "note_tags", "tasks", "task_tags", "task_reminders", "trash", "settings",
+            "spaces", "people", "projects", "places", "notes", "note_bodies", "note_tags", "tasks", "task_tags", "task_reminders",
+            "trash", "settings",
         )
     }
 }

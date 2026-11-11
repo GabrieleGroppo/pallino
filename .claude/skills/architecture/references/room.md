@@ -7,18 +7,26 @@ The database is the only copy of the data. `docs/MVVM.md` ("Avanzamento delle fa
 - `data/local/PallinoDatabase`, file `pallino-room.db` (`pallino.db` stays the legacy database), schemas exported to
   `app/schemas` and committed. Never `fallbackToDestructiveMigration*`: from version 2, each schema change has a
   migration tested with `MigrationTestHelper` from the exported schemas.
-- Made once in `PallinoApp`, which runs the legacy importer and `RoomStore.prepare()` before anything reads data.
-- `allowMainThreadQueries()` only for that start-up step; repositories never query on the main thread.
-- Tests: `PallinoDatabase.inMemory` (queries and transactions on the calling thread) through `TestData`.
+- Made once in `PallinoApp`, which opens it on `Dispatchers.IO` (legacy importer, migrations, `RoomStore.prepare()`);
+  `RoomStore` waits for that before any read or write. No query on the main thread: `PallinoDatabase.open` refuses it.
+- Tests: `PallinoDatabase.inMemory` (queries and transactions on the calling thread) through `TestData`; Robolectric
+  runs `TestPallinoApp`, whose database allows the test's thread.
 
 ## Tables and entities
 
 `data/local/Entities.kt`; tables and columns in `snake_case`. Ids are UUID strings; the order a list is shown in is a
-`position` column. Dates are epoch days, moments ISO-8601 text. Tags, people and reminders have rows of their own;
-values handled as a whole stay encoded in one column (`RecurrenceCodec`, `HabitCodec`). The trash keeps snapshots
-(`TrashCodec`). No foreign keys yet: relations are kept by `DataEditor` inside one transaction (deleting a note
-records the relinks for the trash, deleting a space moves or trashes what is in it). Adding them is a version-2
-migration that rebuilds the tables.
+`position` column: for notes and tasks a sparse order key (`OrderKeys.kt`), so adding or moving one writes one row.
+Dates are epoch days, moments ISO-8601 text. Tags, people and reminders have rows of their own; values handled as a
+whole stay encoded in one column (`RecurrenceCodec`, `HabitCodec`). A note's text is in `note_bodies`, apart from its
+row. The trash keeps snapshots (`TrashCodec`).
+
+Foreign keys (version 10), all `DEFERRABLE INITIALLY DEFERRED`: a note's text, tags and filter tags and a task's tags
+and reminders go with it (CASCADE); a task's `note_id` and `parent_id` are emptied when that goes (SET NULL). The
+relations the app keeps are still `DataEditor`'s (deleting a note records the relinks for the trash, deleting a space
+moves or trashes what is in it); `RoomStore` runs `RoomPersistence.settleLinks` before each of its transactions ends,
+so a link to nothing (an old backup) is emptied instead of failing it. Write upserts, never `REPLACE`: a replaced row
+is a deleted one, and its children would go with it. A migration that rebuilds a table is written by hand, with the
+`CREATE` of the exported schema (`Migrations.kt`).
 
 ## Reading and writing
 

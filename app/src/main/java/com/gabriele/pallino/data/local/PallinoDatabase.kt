@@ -18,13 +18,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SpaceEntity::class, PersonEntity::class, ProjectEntity::class, PlaceEntity::class, NoteEntity::class,
         NoteTagEntity::class, TaskEntity::class, TaskTagEntity::class, ReminderEntity::class, TrashEntity::class,
         SettingEntity::class, MetaEntity::class, SpaceSyncEntity::class, ProjectSyncEntity::class, NoteFilterTagEntity::class,
+        NoteBodyEntity::class,
     ],
     // 2: the words of its note a task was extracted from (tasks.source); 3: a task started by hand (tasks.started);
     // 4: how long a task takes (tasks.duration_minutes); 5: the spaces on the Pallino Cloud account (space_sync);
     // 6: the projects on the account (project_sync); 7: when a note was made (notes.created_at); 8: what a note's text
     // gives, for the lists (notes.preview, the to-dos, title_line, updated_at, note_filter_tags); 9: notes.position and
-    // tasks.position are sparse order keys (the same columns, spread out: SpreadOrderKeys)
-    version = 9,
+    // tasks.position are sparse order keys (the same columns, spread out: SpreadOrderKeys); 10: the texts of the notes
+    // in note_bodies, and foreign keys (MIGRATION_9_10, by hand: Room's own would lose the texts)
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
@@ -52,6 +54,7 @@ abstract class PallinoDatabase : RoomDatabase() {
          */
         fun open(context: Context, mainThreadQueries: Boolean = false): PallinoDatabase =
             Room.databaseBuilder(context.applicationContext, PallinoDatabase::class.java, FILE)
+                .addMigrations(MIGRATION_9_10)
                 .apply { if (mainThreadQueries) allowMainThreadQueries() }
                 .build()
 

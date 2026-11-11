@@ -29,7 +29,7 @@ class PallinoDatabaseMigrationTest {
         }
         helper.runMigrationsAndValidate(FILE, 2, true).close()
         // read back through Room and the mappers, as the app does
-        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
             .allowMainThreadQueries().build()
         try {
             val task = db.data().tasks().single()
@@ -54,7 +54,7 @@ class PallinoDatabaseMigrationTest {
             close()
         }
         helper.runMigrationsAndValidate(FILE, 3, true).close()
-        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
             .allowMainThreadQueries().build()
         try {
             val task = db.data().tasks().single()
@@ -78,7 +78,7 @@ class PallinoDatabaseMigrationTest {
             close()
         }
         helper.runMigrationsAndValidate(FILE, 4, true).close()
-        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
             .allowMainThreadQueries().build()
         try {
             val task = db.data().tasks().single()
@@ -100,7 +100,7 @@ class PallinoDatabaseMigrationTest {
             close()
         }
         helper.runMigrationsAndValidate(FILE, 5, true).close()
-        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
             .allowMainThreadQueries().build()
         try {
             assertEquals("home", db.data().spaces().single().prompt)
@@ -117,7 +117,7 @@ class PallinoDatabaseMigrationTest {
             close()
         }
         helper.runMigrationsAndValidate(FILE, 6, true).close()
-        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
             .allowMainThreadQueries().build()
         try {
             assertEquals("Project", db.data().projects().single().name)
@@ -132,7 +132,7 @@ class PallinoDatabaseMigrationTest {
             close()
         }
         helper.runMigrationsAndValidate(FILE, 7, true).close()
-        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
             .allowMainThreadQueries().build()
         try {
             val note = db.data().notes().single()
@@ -151,7 +151,7 @@ class PallinoDatabaseMigrationTest {
             close()
         }
         helper.runMigrationsAndValidate(FILE, 8, true).close()
-        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
             .allowMainThreadQueries().setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build()
         try {
             val note = db.data().notes().single()
@@ -189,12 +189,61 @@ class PallinoDatabaseMigrationTest {
             close()
         }
         helper.runMigrationsAndValidate(FILE, 9, true).close()
-        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE)
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
             .allowMainThreadQueries().setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build()
         try {
             assertEquals(listOf("c" to 0L, "a" to ORDER_STEP, "b" to 2 * ORDER_STEP), db.data().notes().map { it.id to it.position })
             assertEquals(listOf("t2" to 0L, "t1" to ORDER_STEP), db.data().tasks().map { it.id to it.position })
             assertEquals(listOf("Note c", "Note a", "Note b"), db.data().notes().map { it.title })
+        } finally { db.close() }
+    }
+
+    @Test fun version10MovesTheTextsApartAndKeepsEverythingThatBelongsSomewhere() {
+        val long = "Una riga di appunti.\n".repeat(5000)
+        helper.createDatabase(FILE, 9).apply {
+            fun note(id: String, i: Int, body: String) = execSQL(
+                "INSERT INTO notes(id,space_id,position,title,body,pinned,project_id,type,archived,created_at,preview,preview_version,todo_total,todo_done,title_line,updated_at) " +
+                    "VALUES('$id','s1',$i,'Note $id',?,0,NULL,'note',0,NULL,'',0,0,0,NULL,NULL)",
+                arrayOf(body),
+            )
+            note("n1", 0, "- [ ] milk")
+            note("n2", 1, long)
+            execSQL("INSERT INTO note_tags(note_id,position,tag) VALUES('n1',0,'shop'),('gone',0,'lost')")
+            execSQL("INSERT INTO note_filter_tags(note_id,position,tag) VALUES('n1',0,'shop'),('gone',0,'lost')")
+            fun task(id: String, i: Int, note: String?, parent: String?) = execSQL(
+                """INSERT INTO tasks(id,space_id,position,title,description,due_day,time,deadline_day,deadline_time,priority,who,location,done,started,note_id,parent_id,project_id,recurrence,habit,source)
+                   VALUES('$id','s1',$i,'Task $id','',NULL,'',NULL,'',4,'','',0,0,${note?.let { "'$it'" } ?: "NULL"},${parent?.let { "'$it'" } ?: "NULL"},NULL,NULL,'','')""",
+            )
+            task("t1", 0, "n1", null)
+            task("t2", 1, "gone", "t1")
+            task("t3", 2, null, "gone")
+            execSQL("INSERT INTO task_tags(task_id,position,tag) VALUES('t1',0,'home'),('gone',0,'lost')")
+            execSQL("INSERT INTO task_reminders(task_id,position,at,minutes_before) VALUES('t1',0,NULL,30),('gone',0,NULL,10)")
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 10, true, MIGRATION_9_10).close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
+            .allowMainThreadQueries().setQueryExecutor { it.run() }.setTransactionExecutor { it.run() }.build()
+        try {
+            val dao = db.data()
+            assertEquals(listOf("n1" to "- [ ] milk", "n2" to long), dao.noteBodies().map { it.noteId to it.body }.sortedBy { it.first })
+            assertEquals(listOf("n1" to 0L, "n2" to 1L), dao.notes().map { it.id to it.position })
+            // what belonged to nothing is gone, and the links to nothing are empty; the rest stays
+            assertEquals(listOf("shop"), dao.noteTags().map { it.tag })
+            assertEquals(listOf("shop"), dao.noteFilterTags().map { it.tag })
+            assertEquals(listOf("home"), dao.taskTags().map { it.tag })
+            assertEquals(listOf(30), dao.reminders().map { it.minutesBefore })
+            assertEquals(listOf(Triple("t1", "n1", null), Triple("t2", null, "t1"), Triple("t3", null, null)), dao.tasks().map { Triple(it.id, it.noteId, it.parentId) })
+            // a note gone takes its text and its tags, and its tasks lose the link
+            dao.deleteNotes(listOf("n1"))
+            assertEquals(listOf("n2"), dao.noteBodies().map { it.noteId })
+            assertEquals(emptyList<String>(), dao.noteTags().map { it.tag })
+            assertEquals(null, dao.tasks().first { it.id == "t1" }.noteId)
+            // a parent gone leaves its subtasks at the top, and takes its tags and reminders
+            dao.deleteTasks(listOf("t1"))
+            assertEquals(null, dao.tasks().first { it.id == "t2" }.parentId)
+            assertEquals(emptyList<String>(), dao.taskTags().map { it.tag })
+            assertEquals(emptyList<Int?>(), dao.reminders().map { it.minutesBefore })
         } finally { db.close() }
     }
 }

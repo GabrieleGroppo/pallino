@@ -49,6 +49,10 @@ interface DataDao {
     fun noteHeaders(): List<NoteHeaderRow>
     @Query("SELECT * FROM note_filter_tags ORDER BY note_id, position") fun noteFilterTags(): List<NoteFilterTagEntity>
     @Query("SELECT * FROM notes WHERE id IN (:ids)") fun notes(ids: List<String>): List<NoteEntity>
+    @Query("SELECT * FROM note_bodies") fun noteBodies(): List<NoteBodyEntity>
+    @Query("SELECT * FROM note_bodies WHERE note_id IN (:ids)") fun noteBodies(ids: List<String>): List<NoteBodyEntity>
+    @Upsert fun upsertNoteBodies(rows: List<NoteBodyEntity>)
+    @Query("DELETE FROM note_bodies WHERE note_id IN (:noteIds)") fun deleteNoteBodies(noteIds: List<String>)
     @Query("SELECT * FROM note_tags WHERE note_id IN (:noteIds) ORDER BY note_id, position") fun noteTags(noteIds: List<String>): List<NoteTagEntity>
     @Query("SELECT id FROM notes WHERE preview_version < :version LIMIT :limit") fun notesToDerive(version: Int, limit: Int): List<String>
     @Query("SELECT * FROM notes WHERE type = 'template' ORDER BY position") fun templates(): List<NoteEntity>
@@ -60,6 +64,12 @@ interface DataDao {
     fun updateNoteDerived(id: String, preview: String, version: Int, todoTotal: Int, todoDone: Int, titleLine: Int?)
 
     @Upsert fun upsertTasks(rows: List<TaskEntity>)
+
+    // a task's links to a note or a parent task that has gone, emptied before a transaction ends, as SET NULL does
+    @Query("UPDATE tasks SET note_id = NULL WHERE note_id IS NOT NULL AND note_id NOT IN (SELECT id FROM notes)")
+    fun dropLinksToGoneNotes()
+    @Query("UPDATE tasks SET parent_id = NULL WHERE parent_id IS NOT NULL AND parent_id NOT IN (SELECT id FROM tasks)")
+    fun dropLinksToGoneParents()
     @Query("DELETE FROM tasks WHERE id IN (:ids)") fun deleteTasks(ids: List<String>)
     @Query("DELETE FROM task_tags WHERE task_id IN (:taskIds)") fun deleteTaskTags(taskIds: List<String>)
     @Insert fun insertTaskTags(rows: List<TaskTagEntity>)

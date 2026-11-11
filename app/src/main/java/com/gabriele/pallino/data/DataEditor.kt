@@ -708,8 +708,9 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         peopleOfTasks()
         flattenSubtasks()
         mergeSameNameProjects()
-        saveTasks()
+        // the notes before the tasks that point to them
         saveNotes()
+        saveTasks()
         saveSpaces()
         saveProjects()
         if (settings != null) takeSettings(settings)
@@ -783,8 +784,9 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         tasks.addAll(0, b.tasks.mapNotNull { added[it.id] })
         peopleOfTasks()
         flattenSubtasks()
-        saveTasks()
+        // the notes before the tasks that point to them
         saveNotes()
+        saveTasks()
         saveSpaces()
         saveProjects()
         savePlaces()

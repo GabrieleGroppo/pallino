@@ -31,9 +31,9 @@ class NoteTextReadsTest {
 
     private val c = AppContainer(RoomStore(db, io = Dispatchers.Unconfined).also { demoStore(RoomPersistence(db)); it.prepare() }, FakeAccountRepository())
 
-    /** The queries since the last call that read whole notes: their texts. */
+    /** The queries since the last call that read the texts of the notes (note_bodies, since version 10). */
     private fun textReads(): List<String> = synchronized(queries) {
-        queries.filter { Regex("(?i)select \\* from notes\\b|\\bbody\\b").containsMatchIn(it) }.also { queries.clear() }
+        queries.filter { Regex("(?i)\\bfrom\\s+`?note_bodies\\b|\\bbody\\b").containsMatchIn(it) }.also { queries.clear() }
     }
 
     @Test

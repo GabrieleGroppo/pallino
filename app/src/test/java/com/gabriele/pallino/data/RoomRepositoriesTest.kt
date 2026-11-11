@@ -78,6 +78,25 @@ class RoomRepositoriesTest {
         db.close()
     }
 
+    @Test fun anOldBackupWithALinkToNothingIsRestoredAndAddedWithoutIt() = runBlocking {
+        val c = TestData().container
+        val space = c.spaces.getSpaces().single()
+        val note = Note(NoteId.new(), space.id, "Kept", "text")
+        val tasks = listOf(
+            Task(TaskId.new(), space.id, "Linked", noteId = note.id),
+            Task(TaskId.new(), space.id, "To a note that isn't there", noteId = NoteId.new()),
+            Task(TaskId.new(), space.id, "Under a task that isn't there", parentId = TaskId.new()),
+        )
+        val backup = Backup.Contents(tasks, listOf(note), null, "", listOf(space))
+        c.transfer.restoreBackup(backup)
+        assertEquals(listOf(note.id, null, null), c.tasks.getTasks().map { it.noteId })
+        assertTrue(c.tasks.getTasks().all { it.parentId == null })
+        // added to what is here: the same tasks, already here without the links, aren't added again
+        c.transfer.importBackup(backup)
+        assertEquals(3, c.tasks.getTasks().size)
+        assertEquals(note.id, c.tasks.getTasks().single { it.title == "Linked" }.noteId)
+    }
+
     @Test fun aReadOnceRightAfterAWriteSeesIt() = runBlocking {
         val c = TestData().container
         val space = c.spaces.getSpaces().single()

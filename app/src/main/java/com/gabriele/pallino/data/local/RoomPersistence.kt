@@ -45,8 +45,10 @@ class RoomPersistence(
         dao.spaces().map { SpaceRows(it, people[it.id].orEmpty()) }
     }
 
-    private fun noteRows() = dao.noteTags().groupBy { it.noteId }.let { tags ->
-        dao.notes().map { NoteRows(it, tags[it.id].orEmpty()) }
+    private fun noteRows(): List<NoteRows> {
+        val tags = dao.noteTags().groupBy { it.noteId }
+        val bodies = dao.noteBodies().associate { it.noteId to it.body }
+        return dao.notes().map { NoteRows(it, bodies[it.id].orEmpty(), tags[it.id].orEmpty()) }
     }
 
     private fun taskRows(): List<TaskRows> {
@@ -163,14 +165,21 @@ class RoomPersistence(
             val onlyMoved = old != null && old.withoutDerived().movedTo(row.note.position) == row
             when {
                 onlyMoved && old!!.note.previewVersion == NOTE_DERIVED_VERSION ->
-                    if (old.note.position == row.note.position) old else NoteRows(old.note.copy(position = row.note.position), old.tags)
+                    if (old.note.position == row.note.position) old else old.copy(note = old.note.copy(position = row.note.position), filterTags = null)
                 else -> row.withDerived(notes[i], if (onlyMoved) old!!.note.updatedAt else now)
             }
         }
         db.runInTransaction {
-            chunked(before.keys - rows.map { it.note.id }.toSet()) { dao.deleteNotes(it); dao.deleteNoteTags(it); dao.deleteNoteFilterTags(it) }
+            chunked(before.keys - rows.map { it.note.id }.toSet()) {
+                dao.deleteNotes(it)
+                dao.deleteNoteBodies(it)
+                dao.deleteNoteTags(it)
+                dao.deleteNoteFilterTags(it)
+            }
             val changed = saved.filter { before[it.note.id] != it }
             dao.upsertNotes(changed.map { it.note })
+            // a text is written only when it changed: pinning or moving a long note doesn't write it
+            dao.upsertNoteBodies(changed.filter { before[it.note.id]?.body != it.body }.map { NoteBodyEntity(it.note.id, it.body) })
             chunked(changed.map { it.note.id }) { dao.deleteNoteTags(it) }
             dao.insertNoteTags(changed.flatMap { it.tags })
             // the tags a note writes change only with what it is made from, and then it has them anew
@@ -190,8 +199,9 @@ class RoomPersistence(
         val ids = dao.notesToDerive(NOTE_DERIVED_VERSION, limit)
         if (ids.isEmpty()) return@runInTransaction false
         val tags = dao.noteTags(ids).groupBy { it.noteId }
+        val bodies = dao.noteBodies(ids).associate { it.noteId to it.body }
         dao.notes(ids).forEach { entity ->
-            val d = noteDerived(NoteRows(entity, tags[entity.id].orEmpty()).toModel())
+            val d = noteDerived(NoteRows(entity, bodies[entity.id].orEmpty(), tags[entity.id].orEmpty()).toModel())
             dao.updateNoteDerived(entity.id, d.preview, NOTE_DERIVED_VERSION, d.todoTotal, d.todoDone, d.titleLine)
             dao.deleteNoteFilterTags(listOf(entity.id))
             dao.insertNoteFilterTags(d.filterTags.mapIndexed { i, t -> NoteFilterTagEntity(entity.id, i, t) })
@@ -248,6 +258,15 @@ class RoomPersistence(
     override fun allSettings(): Map<String, String> = dao.settings().associate { it.key to it.value }
 
     override fun clearSettings() = dao.clearSettings()
+
+    /**
+     * Empties a task's link to a note or a parent task that isn't there, as the foreign keys do when one goes: run
+     * before a transaction that saved notes or tasks ends, it keeps an old backup's broken link from failing it.
+     */
+    fun settleLinks() {
+        dao.dropLinksToGoneNotes()
+        dao.dropLinksToGoneParents()
+    }
 
     /** Whether anything has been saved at all: the store started on this database before. */
     fun inUse(): Boolean = saved("spaces") || saved("tasks") || saved("notes")

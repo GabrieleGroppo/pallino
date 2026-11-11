@@ -35,7 +35,7 @@ pesante, oppure altri punti non possono partire. I punti non bloccanti sono migl
 | 9 | Letture più leggere: cestino, impostazioni, riparazioni, prima lettura condivisa | No | — | Medio | [x] |
 | 10 | Avvio fuori dal thread principale | No | — | Piccolo | [x] |
 | 11 | Chiave d'ordine sparsa al posto di `position` | No | 8 | Medio | [x] |
-| 12 | Testo in `note_bodies` e chiavi esterne | No | 8, 11 | Medio | [ ] |
+| 12 | Testo in `note_bodies` e chiavi esterne | No | 8, 11 | Medio | [x] (1 e 2; il 3 no, deciso dal proprietario) |
 | 13 | R8, Baseline Profile, Macrobenchmark | No | 1 | Medio | [ ] |
 | 14 | Riuso e code smells | No | — | Grande, a pezzi | [ ] |
 | 15 | Immagini nelle note | No | 6, 7, 8 | Grande | [ ] |
@@ -579,6 +579,19 @@ in cima con chiave −2^20 e nessun'altra riga riscritta.
 3. Nella stessa ricostruzione, se si decide di farli: `people.id` con `tasks.assignee_id` al posto del nome in
    `tasks.who`; `tasks.place_id` al posto del nome in `tasks.location`; orari come minuti dalla mezzanotte al posto
    di `"5:00 PM"`. Ognuno cambia modelli e formati di scambio: chiedi prima al proprietario.
+
+**Fatto (11 novembre 2026), voci 1 e 2.** Il proprietario ha scelto di non fare la 3. Room 10, `MIGRATION_9_10` scritta a
+mano (`data/local/Migrations.kt`): Room avrebbe tolto `notes.body` con il suo contenuto. Prima toglie ciò che le chiavi
+rifiuterebbero e nessuno vede (tag e promemoria di righe che non ci sono, collegamenti di task a note o genitori
+spariti, svuotati), poi copia i testi in `note_bodies` e rifà `notes`, `note_tags`, `note_filter_tags`, `tasks`,
+`task_tags` e `task_reminders` con le chiavi, a chiavi spente (Room le accende in `onOpen`), e controlla con
+`PRAGMA foreign_key_check`. Chiavi differite: le righe di una modifica si scrivono in qualunque ordine. Prima che una
+transazione di `RoomStore` finisca, `settleLinks` svuota un collegamento a niente, come farebbe `SET NULL`: un backup
+vecchio con un collegamento rotto si ripristina invece di fallire; l'importer legacy li svuota prima di scrivere, perché
+confronta ciò che rilegge. `replaceAll` e `importBackup` salvano le note prima delle task. Un testo si scrive solo se è
+cambiato: fissare o spostare una nota lunga non lo riscrive. Misura sulla JVM (340 note, 40 da 40 KB): leggere le
+intestazioni della lista da 14,3 a 6,2 ms. Sull'emulatore, sopra i dati della versione 9: migrazione, testi al loro
+posto, scrittura in una nota, eliminazione (il testo va via con la nota) e ripristino dal cestino.
 
 ## 13 · R8, Baseline Profile, Macrobenchmark
 

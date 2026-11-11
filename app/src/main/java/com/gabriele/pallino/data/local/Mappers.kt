@@ -69,10 +69,16 @@ fun TaskRows.toModel() = Task(
  * A note as its rows. [filterTags] are there when what its text gives was just worked out ([withDerived]), to be
  * written; null when they weren't read.
  */
-data class NoteRows(val note: NoteEntity, val tags: List<NoteTagEntity>, val filterTags: List<NoteFilterTagEntity>? = null) {
+data class NoteRows(
+    val note: NoteEntity,
+    /** Its text, in [NoteBodyEntity]. */
+    val body: String,
+    val tags: List<NoteTagEntity>,
+    val filterTags: List<NoteFilterTagEntity>? = null,
+) {
     /** The rows as the note's data makes them, without what is worked out from it: what says that it changed. */
     fun withoutDerived() = NoteRows(
-        note.copy(preview = "", previewVersion = 0, todoTotal = 0, todoDone = 0, titleLine = null, updatedAt = null), tags,
+        note.copy(preview = "", previewVersion = 0, todoTotal = 0, todoDone = 0, titleLine = null, updatedAt = null), body, tags,
     )
 
     fun movedTo(position: Long) = copy(note = note.copy(position = position))
@@ -85,18 +91,19 @@ data class NoteRows(val note: NoteEntity, val tags: List<NoteTagEntity>, val fil
                 preview = d.preview, previewVersion = NOTE_DERIVED_VERSION, todoTotal = d.todoTotal, todoDone = d.todoDone,
                 titleLine = d.titleLine, updatedAt = updatedAt,
             ),
-            tags, d.filterTags.mapIndexed { i, t -> NoteFilterTagEntity(note.id, i, t) },
+            body, tags, d.filterTags.mapIndexed { i, t -> NoteFilterTagEntity(note.id, i, t) },
         )
     }
 }
 
 fun Note.toRows(position: Long) = NoteRows(
-    NoteEntity(id.value, space.value, position, title, body, pinned, projectId?.value, type.key, archived, createdAt?.toString()),
+    NoteEntity(id.value, space.value, position, title, pinned, projectId?.value, type.key, archived, createdAt?.toString()),
+    body,
     tags.mapIndexed { i, tag -> NoteTagEntity(id.value, i, tag) },
 )
 
 fun NoteRows.toModel() = Note(
-    NoteId(note.id), SpaceId(note.spaceId), note.title, note.body.withPlainLineEnds(), note.pinned, tags.map { it.tag },
+    NoteId(note.id), SpaceId(note.spaceId), note.title, body.withPlainLineEnds(), note.pinned, tags.map { it.tag },
     note.projectId?.let(::ProjectId), NoteType.of(note.type), note.archived, note.createdAt?.let(Instant::parse),
 )
 
