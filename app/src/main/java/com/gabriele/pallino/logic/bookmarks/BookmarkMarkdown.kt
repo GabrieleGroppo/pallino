@@ -3,6 +3,12 @@ package com.gabriele.pallino.logic.bookmarks
 import com.gabriele.pallino.data.bookmarks.BookmarkPreview
 import java.net.URI
 
+// compiled once, not at every call
+private val SPACES = Regex("\\s+")
+private val MARKDOWN_SIGN = Regex("""[\\\[\]*_`<>#!&=~|]""")
+private val ESCAPED = Regex("""\\([!-/:-@\[-`{-~])""")
+
+
 /**
  * A bookmark's body, ordinary Markdown: a paragraph the app writes with what the site says, then the user's notes after
  * a blank line.
@@ -99,9 +105,9 @@ object BookmarkMarkdown {
     }
 
     /** One line, its marks written as themselves: [ ] * _ ` < > # ! & = ~ | and \. */
-    private fun escape(text: String): String = text.replace(Regex("\\s+"), " ").trim()
-        .replace(Regex("""[\\\[\]*_`<>#!&=~|]""")) { "\\${it.value}" }
+    private fun escape(text: String): String = text.replace(SPACES, " ").trim()
+        .replace(MARKDOWN_SIGN) { "\\${it.value}" }
 
     /** Any mark escaped by a "\", as Markdown reads it. */
-    private fun unescape(text: String): String = text.replace(Regex("""\\([!-/:-@\[-`{-~])"""), "$1")
+    private fun unescape(text: String): String = text.replace(ESCAPED, "$1")
 }

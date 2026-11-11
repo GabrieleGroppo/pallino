@@ -50,14 +50,9 @@ class TaskParse(
     val recurrence = repeatMatch?.rule
     private val lowNoRepeat = repeatMatch?.let { low.replaceRange(it.range, " ".repeat(it.range.count())) } ?: low
 
-    private val reminderMatches = Regex(REMINDER_RE).findAll(lowNoRepeat).toList()
+    private val reminderMatches = REMINDER.findAll(lowNoRepeat).toList()
     private val lowNoReminders = reminderMatches.fold(lowNoRepeat) { acc, m -> acc.replaceRange(m.range, " ".repeat(m.value.length)) }
-    // groups: 1 the day, 2 a part of the day after it, 3-6 a time after them, 7-10 a time alone (each: English, then the
-    // Italian hour, minutes, part of the day)
-    private val deadlineMatch = Regex(
-        "$WB(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+" +
-            "(?:($DW|\\d{1,2}/\\d{1,2})(?:\\s+($PARTS))?(?:\\s+(?:$DEADLINE_TIME))?|$DEADLINE_TIME)$WE",
-    ).find(lowNoReminders)
+    private val deadlineMatch = DEADLINE.find(lowNoReminders)
     private val deadlineTime: String? = deadlineMatch?.groupValues?.let { g ->
         val part = dayPartOf(g[2]) ?: dayPartOf(g[1])
         val t = if (g[1].isNotEmpty()) g.subList(3, 7) else g.subList(7, 11)
@@ -68,34 +63,31 @@ class TaskParse(
         }
     }
     private val lowNoDeadline = deadlineMatch?.let { lowNoReminders.replaceRange(it.range, " ".repeat(it.value.length)) } ?: lowNoReminders
-    private val dateMatch = Regex("$WB($DW|\\d{1,2}/\\d{1,2})$WE").find(lowNoDeadline)
+    private val dateMatch = DATE.find(lowNoDeadline)
     /**
      * A part of the day right after the day or the repeat ("tomorrow morning", "ogni lunedì sera"), or with no day,
      * one of today ("this afternoon", "stamattina"). Group 1 is its word; 2 is "stamattina" or "stamani".
      */
     private val partMatch: MatchResult? = run {
-        val after = Regex("\\s+($PARTS)$WE")
-        dateMatch?.let { after.matchAt(lowNoDeadline, it.range.last + 1) }
-            ?: repeatMatch?.let { after.matchAt(lowNoDeadline, it.range.last + 1) }
-            ?: if (dateMatch == null) Regex("$WB(?:(?:this|questa|questo)\\s+($PARTS)|(stamattina|stamani))$WE").find(lowNoDeadline) else null
+        dateMatch?.let { PART_AFTER.matchAt(lowNoDeadline, it.range.last + 1) }
+            ?: repeatMatch?.let { PART_AFTER.matchAt(lowNoDeadline, it.range.last + 1) }
+            ?: if (dateMatch == null) PART_TODAY.find(lowNoDeadline) else null
     }
     /** The part of the day: its word ("tomorrow evening", "stamattina"), or the day's own ("tonight", "stasera"). */
     private val part: DayPart? = partMatch?.let { dayPartOf(it.groupValues[1]) ?: dayPartOf(it.groupValues.getOrNull(2)) }
         ?: dayPartOf(dateMatch?.groupValues?.get(1))
-    // not after ":", or the end of a time that doesn't exist would be one: "00 pm" of "25:00 pm"
-    private val enTime = Regex("\\b(?<!:)($EN_TIME)\\b").find(lowNoDeadline)
-    // "alle 17", "alle ore 17.30", "alle 5 di pomeriggio"
-    private val itTime = Regex("$WB(?:alle(?:\\s+ore)?|ore)\\s+(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s+(?:di|del|della)\\s+($IT_PART))?$WE").find(lowNoDeadline)
+    private val enTime = ENGLISH_TIME.find(lowNoDeadline)
+    private val itTime = ITALIAN_TIME.find(lowNoDeadline)
     private val itTimeValue = itTime?.let { m ->
         italianTime(m.groupValues[1].toInt(), m.groupValues[2].toIntOrNull(), m.groupValues[3].ifEmpty { null } ?: part?.let(::italianPart))
     }
     /** The first time in the text, English or Italian. */
     private val italianFirst = itTimeValue != null && (enTime == null || itTime!!.range.first <= enTime.range.first)
     private val timeMatch = if (italianFirst) itTime else enTime
-    private val prioMatch = Regex("(?<!\\S)(!{1,3})(?!\\S)").find(low)
-    private val projectMatch = Regex(PROJECT_RE).find(src)
-    private val tagMatches = Regex("#([\\w-]+)").findAll(src).toList()
-    private val whoMatch = Regex("@([\\p{L}\\p{N}_]+)").find(src)
+    private val prioMatch = PRIORITY.find(low)
+    private val projectMatch = PROJECT.find(src)
+    private val tagMatches = TAG.findAll(src).toList()
+    private val whoMatch = WHO.find(src)
     // a known location wins, even with spaces ("at the main library"); otherwise one word after at/in
     private val knownLoc = places.filter { it.isNotBlank() }.sortedByDescending { it.length }.takeIf { it.isNotEmpty() }?.let { names ->
         Regex(
@@ -104,10 +96,7 @@ class TaskParse(
             RegexOption.IGNORE_CASE,
         ).find(src)?.let { m -> m to names.first { it.trim().equals(m.groupValues[1], true) }.trim() }
     }
-    private val locMatch = knownLoc?.first ?: Regex(
-        "\\b(?:at|in)\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?([a-z][\\w'-]*)",
-        RegexOption.IGNORE_CASE,
-    ).find(src)
+    private val locMatch = knownLoc?.first ?: LOCATION.find(src)
 
     val dateSet = dateMatch != null || timeMatch != null || recurrence != null || partMatch != null
     val dateWord: String? = dateMatch?.groupValues?.get(1)
@@ -164,20 +153,20 @@ class TaskParse(
 
     /** A start date can have an introductory phrase when the task repeats. */
     private val dateRange: IntRange? = dateMatch?.let { m ->
-        val before = if (repeatMatch == null) null else Regex("$WB(?:starting|from|a partire da|da)\\s+$").find(low.substring(0, m.range.first))
+        val before = if (repeatMatch == null) null else STARTING.find(low.substring(0, m.range.first))
         (before?.range?.first ?: m.range.first)..m.range.last
     }
 
     /** The time token plus a preceding "at"; an Italian one has its "alle" already. */
     private val timeRange: IntRange? = if (italianFirst) itTime?.range else timeMatch?.let { m ->
-        val before = Regex("\\bat\\s+$").find(low.substring(0, m.range.first))
+        val before = AT_BEFORE.find(low.substring(0, m.range.first))
         (before?.range?.first ?: m.range.first)..m.range.last
     }
 
     private fun without(ranges: List<IntRange?>): String {
         val chars = src.toCharArray()
         ranges.filterNotNull().forEach { r -> for (i in r) if (i in chars.indices) chars[i] = ' ' }
-        return String(chars).replace(Regex("\\s+"), " ").trim()
+        return String(chars).replace(SPACES, " ").trim()
     }
 
     private fun append(base: String, token: String?) = if (token == null) base else (if (base.isEmpty()) token else "$base $token")
@@ -298,6 +287,30 @@ class TaskParse(
 
         /** "&project": not inside a word ("R&D"), and not an HTML entity ("&amp;") from pasted or imported text. */
         const val PROJECT_RE = "(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)(?![\\p{L}\\p{N}_-]*;)"
+
+        // compiled once: a TaskParse is made at every key typed on Add
+        private val REMINDER = Regex(REMINDER_RE)
+        // groups: 1 the day, 2 a part of the day after it, 3-6 a time after them, 7-10 a time alone (each: English, then
+        // the Italian hour, minutes, part of the day)
+        private val DEADLINE = Regex(
+            "$WB(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+" +
+                "(?:($DW|\\d{1,2}/\\d{1,2})(?:\\s+($PARTS))?(?:\\s+(?:$DEADLINE_TIME))?|$DEADLINE_TIME)$WE",
+        )
+        private val DATE = Regex("$WB($DW|\\d{1,2}/\\d{1,2})$WE")
+        private val PART_AFTER = Regex("\\s+($PARTS)$WE")
+        private val PART_TODAY = Regex("$WB(?:(?:this|questa|questo)\\s+($PARTS)|(stamattina|stamani))$WE")
+        // not after ":", or the end of a time that doesn't exist would be one: "00 pm" of "25:00 pm"
+        private val ENGLISH_TIME = Regex("\\b(?<!:)($EN_TIME)\\b")
+        // "alle 17", "alle ore 17.30", "alle 5 di pomeriggio"
+        private val ITALIAN_TIME = Regex("$WB(?:alle(?:\\s+ore)?|ore)\\s+(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s+(?:di|del|della)\\s+($IT_PART))?$WE")
+        private val PRIORITY = Regex("(?<!\\S)(!{1,3})(?!\\S)")
+        private val PROJECT = Regex(PROJECT_RE)
+        private val TAG = Regex("#([\\w-]+)")
+        private val WHO = Regex("@([\\p{L}\\p{N}_]+)")
+        private val LOCATION = Regex("\\b(?:at|in)\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?([a-z][\\w'-]*)", RegexOption.IGNORE_CASE)
+        private val STARTING = Regex("$WB(?:starting|from|a partire da|da)\\s+$")
+        private val AT_BEFORE = Regex("\\bat\\s+$")
+        private val SPACES = Regex("\\s+")
     }
 }
 
@@ -319,7 +332,7 @@ private fun italianPart(part: DayPart): String = when (part) {
 /** "8:30" in the afternoon or evening is 20:30; "8pm", "20:30" and a morning's times stay as written. */
 private fun inPart(raw: String, part: DayPart?): String {
     if (part == null || part == DayPart.Morning) return raw
-    val m = Regex("(\\d{1,2}):(\\d{2})").matchEntire(raw) ?: return raw
+    val m = HOUR_MINUTES.matchEntire(raw) ?: return raw
     val h = m.groupValues[1].toInt()
     return if (h in 1..11) "${h + 12}:${m.groupValues[2]}" else raw
 }
@@ -337,35 +350,35 @@ fun prioLabel(p: Int): String = if (p in 1..3) "${prioMarks(p)} ${TaskParse.PRIO
 fun projectKey(name: String): String = name.lowercase().filter { it.isLetterOrDigit() }
 
 /** "Charity dinner" → "Charity-dinner", to write after &. */
-fun projectSlug(name: String): String = name.trim().replace(Regex("\\s+"), "-")
+fun projectSlug(name: String): String = name.trim().replace(SPACES, "-")
 
 /** A project name from what was typed after &: "charity-dinner" → "Charity dinner". */
 fun projectNameFrom(token: String): String = token.replace('-', ' ').replace('_', ' ').trim().cap()
 
 /** A place being typed after "at" right before the cursor ("at the li" → "li"), or null. */
 fun placeAtCursor(text: String, cursor: Int): String? =
-    Regex("(?i)\\b(?:at|in)\\s+(?:the\\s+)?((?:[\\p{L}][\\p{L}\\p{N}' -]*)?)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
+    PLACE_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
 /**
  * Whether the cursor is in the first words after a ";" (";fri at "): an "at" there is the reminder's time, so
  * no known locations are offered for it.
  */
 fun inReminderAtCursor(text: String, cursor: Int): Boolean =
-    Regex("(?<!\\S);\\S*(?:\\s+\\S+){0,2}\\s+(?:at\\s+\\S*)?$").containsMatchIn(text.substring(0, cursor.coerceIn(0, text.length)))
+    REMINDER_AT_CURSOR.containsMatchIn(text.substring(0, cursor.coerceIn(0, text.length)))
 
 /** An & word being typed right before the cursor: what follows & so far, or null. */
 fun projectTokenAtCursor(text: String, cursor: Int): String? =
-    Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}_-]*)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
+    PROJECT_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
 /** An @ word being typed right before the cursor: what follows @ so far (who the task is for), or null. */
 fun personTokenAtCursor(text: String, cursor: Int): String? =
-    Regex("(?<![\\p{L}\\p{N}_@])@([\\p{L}\\p{N}_]*)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
+    PERSON_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
 fun String.cap(): String = replaceFirstChar { it.uppercase() }
 
 /** "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov". */
 fun dateWordLabel(word: String): String =
-    if (Regex("\\d{1,2}/\\d{1,2}").matches(word)) dateLabel(LocalDate.now().plusDays(dayOffset(word).toLong())) else word.cap()
+    if (DAY_MONTH.matches(word)) dateLabel(LocalDate.now().plusDays(dayOffset(word).toLong())) else word.cap()
 
 /** The word to write for [day]: "today", "tomorrow", or "5/12" (day and month), which [dayOffset] reads back. */
 fun dateWordFor(day: LocalDate, today: LocalDate = LocalDate.now()): String = when (day) {
@@ -375,6 +388,16 @@ fun dateWordFor(day: LocalDate, today: LocalDate = LocalDate.now()): String = wh
 }
 
 private val weekdayWord = Regex("^(?:mon|tue|wed|thu|fri|sat|sun|luned|marted|mercoled|gioved|venerd|sabato|domenica)")
+
+// compiled once: the helpers below run at every key typed
+private val SPACES = Regex("\\s+")
+private val HOUR_MINUTES = Regex("(\\d{1,2}):(\\d{2})")
+private val DAY_MONTH = Regex("(\\d{1,2})/(\\d{1,2})")
+private val TIME_WRITTEN = Regex("(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)?")
+private val PLACE_AT_CURSOR = Regex("(?i)\\b(?:at|in)\\s+(?:the\\s+)?((?:[\\p{L}][\\p{L}\\p{N}' -]*)?)$")
+private val REMINDER_AT_CURSOR = Regex("(?<!\\S);\\S*(?:\\s+\\S+){0,2}\\s+(?:at\\s+\\S*)?$")
+private val PROJECT_AT_CURSOR = Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}_-]*)$")
+private val PERSON_AT_CURSOR = Regex("(?<![\\p{L}\\p{N}_@])@([\\p{L}\\p{N}_]*)$")
 
 /**
  * Which of [words] (the days a menu offers: "tomorrow", "fri") is the one [written]: the same word, or the same
@@ -402,7 +425,7 @@ fun dayOffset(word: String, today: LocalDate = LocalDate.now()): Int {
         w == "dopodomani" -> return 2
         w == "next week" || w.endsWith("settimana") -> return 7
     }
-    Regex("(\\d{1,2})/(\\d{1,2})").matchEntire(w)?.let { m ->
+    DAY_MONTH.matchEntire(w)?.let { m ->
         val d = m.groupValues[1].toInt()
         val mo = m.groupValues[2].toInt()
         return runCatching {
@@ -426,7 +449,7 @@ fun dayOffset(word: String, today: LocalDate = LocalDate.now()): Int {
 
 /** "5pm" → "5:00 PM", "17:30" → "5:30 PM". */
 fun formatTime(raw: String): String {
-    val m = Regex("(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)?").matchEntire(raw.trim().lowercase()) ?: return raw
+    val m = TIME_WRITTEN.matchEntire(raw.trim().lowercase()) ?: return raw
     var h = m.groupValues[1].toInt()
     val min = m.groupValues[2].ifEmpty { "00" }
     val suffix = m.groupValues[3].ifEmpty { if (h >= 12) "pm" else "am" }

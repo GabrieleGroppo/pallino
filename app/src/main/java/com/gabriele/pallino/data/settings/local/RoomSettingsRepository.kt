@@ -14,10 +14,7 @@ import com.gabriele.pallino.logic.NoteFilters
 import com.gabriele.pallino.logic.TaskFilters
 import kotlinx.coroutines.flow.Flow
 
-/**
- * [SettingsRepository] on the [RoomStore]. Its writes run on the main thread, where the screens not yet moved change
- * the same 
- */
+/** [SettingsRepository] on the [RoomStore]: the preferences are read and written with the rules of DataEditor. */
 class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     override fun observeSearchPreferences(): Flow<SearchPreferences> =
         data.observe { SearchPreferences(recentSearches.toList(), navigation) }

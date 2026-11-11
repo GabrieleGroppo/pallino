@@ -38,6 +38,11 @@ import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import org.json.JSONArray
+import com.gabriele.pallino.logic.notes.writtenText
+
+// compiled once, not at every call
+private val SPACES = Regex("\\s+")
+
 
 /** A space id that matches no space, to compare spaces regardless of their ids. */
 private val NO_SPACE = SpaceId("")
@@ -50,7 +55,7 @@ private val NO_SPACE = SpaceId("")
  * dropped. Nothing of it lives on between changes: the database is the only copy. Made without [persistence], it works
  * on its own lists (tests, reading a backup).
  */
-class DataEditor(private val persistence: Persistence? = null, private val clock: Clock = Clock.systemDefaultZone()) {
+class DataEditor(private val persistence: Persistence? = null, internal val clock: Clock = Clock.systemDefaultZone()) {
     /** Whether [tasks], [notes] were never saved (a new start): read with them. */
     private var tasksUnsaved = false
     private var notesUnsaved = false
@@ -549,11 +554,9 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     /**
      * Projects of a space with the same name ([sameProjectName]; possible before names were checked, or when a
      * space's projects moved into another) become one: the first keeps its place and takes the others' tasks and
-     * notes. Returns whether anything changed.
-     */
-    /**
-     * Those in [moved] have just arrived, so the one already there stays: the account has it in that space, and would
-     * refuse another by its name there while the space they came from goes, taking them with it.
+     * notes. Returns whether anything changed. Those in [moved] have just arrived, so the one already there stays: the
+     * account has it in that space, and would refuse another by its name there while the space they came from goes,
+     * taking them with it.
      */
     private fun mergeSameNameProjects(moved: Set<ProjectId> = emptySet()): Boolean {
         val kept = mutableListOf<Project>()
@@ -1050,7 +1053,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     private fun knowWho(t: Task): Task = if (t.who.isEmpty() || t.who == ME) t else t.copy(who = resolvePerson(t.space, t.who))
 
-    private fun tidyName(s: String) = s.trim().replace(Regex("\\s+"), " ")
+    private fun tidyName(s: String) = s.trim().replace(SPACES, " ")
 
     /** Adds [name] to the space's people, with their [role] there; false when it is empty, already there, or the space is full. */
     fun addPerson(space: SpaceId, name: String, role: String = ""): Boolean {
@@ -1237,7 +1240,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         if (i < 0) return
         val n = withTagsWritten(notes[i])
         val bookmark = n.type == NoteType.Bookmark && BookmarkMarkdown.read(n.body) != null
-        val writtenBody = if (bookmark) BookmarkMarkdown.notes(n.body) else n.body
+        val writtenBody = n.writtenText
         val writtenTitle = if (bookmark && hasAutoTitle(n)) "" else n.title
         val tags = writtenTags(n.tags, writtenTitle, writtenBody)
         val token = noteProjectToken(writtenTitle + "\n" + writtenBody)
@@ -1275,8 +1278,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     /** Saves a change to a note; a title taken from its text, left as it was, is taken from the new text ([titleFollowingText]). */
     fun updateNote(note: Note) {
-        val i = notes.indexOfFirst { it.id == note.id }
-        if (i >= 0) notes[i] = updatedNote(notes[i], note) { project(it)?.space }
+        notes.changeFirst({ it.id == note.id }) { old -> updatedNote(old, note) { project(it)?.space } }
         saveNotes()
     }
 
@@ -1418,10 +1420,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     /** Restores a completion snapshot, including habit dates/statistics and subtasks, in one write. */
     fun restoreTasks(before: List<Task>) {
-        before.forEach { t ->
-            val i = tasks.indexOfFirst { it.id == t.id }
-            if (i >= 0) tasks[i] = fit(t)
-        }
+        before.forEach { t -> tasks.changeFirst({ it.id == t.id }) { fit(t) } }
         saveTasks()
     }
 
@@ -1444,10 +1443,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     /** Adds a reminder at [at] to a task ("In 1 h" on a notification). */
     fun remindAgain(id: TaskId, at: LocalDateTime) {
-        val i = tasks.indexOfFirst { it.id == id }
-        if (i < 0) return
-        tasks[i] = tasks[i].copy(reminders = tasks[i].reminders + Reminder.At(at))
-        saveTasks()
+        if (tasks.changeFirst({ it.id == id }) { it.copy(reminders = it.reminders + Reminder.At(at)) }) saveTasks()
     }
 
     /** Takes off the reminders set at a moment that has come: they have gone off. Ones before the task stay. */
@@ -1746,6 +1742,14 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         trash.clear()
         saveTrash()
     }
+}
+
+/** Puts [change] of the first element [match] finds in its place; false when there is none. */
+internal inline fun <T> MutableList<T>.changeFirst(match: (T) -> Boolean, change: (T) -> T): Boolean {
+    val i = indexOfFirst(match)
+    if (i < 0) return false
+    this[i] = change(this[i])
+    return true
 }
 
 /** In AiStep's order, so the same choice is always saved the same way. */

@@ -7,6 +7,11 @@ import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
 import kotlin.math.sqrt
 
+// compiled once, not at every call
+private val TODO_MARK = Regex("^\\s*[-*+] \\[( |x|X)]\\s?")
+private val ITEM_MARK = Regex("^\\s*([-*+]|\\d+[.)])\\s+")
+
+
 /**
  * Similar notes, for "merge". Each note becomes a vector of word counts (title words count double) and two
  * notes are compared with the cosine of their vectors, plus a share for the tags they have in common.
@@ -77,7 +82,7 @@ fun similarNotes(note: Note, all: List<Note>, limit: Int = 3): List<Pair<Note, D
  * with no title or heading among them, and the ticked ones go to the bottom.
  */
 fun mergeNotes(keep: Note, other: Note): Note {
-    fun key(line: String) = plainText(line.replace(Regex("^\\s*[-*+] \\[( |x|X)]\\s?"), "").replace(Regex("^\\s*([-*+]|\\d+[.)])\\s+"), ""))
+    fun key(line: String) = plainText(line.replace(TODO_MARK, "").replace(ITEM_MARK, ""))
         .lowercase()
     // a code block's lines and a table's rows go whole: its "}" are not lines keep already has
     val keepCode = structuredLines(keep.body)

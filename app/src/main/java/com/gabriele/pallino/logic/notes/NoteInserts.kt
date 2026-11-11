@@ -3,6 +3,11 @@ package com.gabriele.pallino.logic.notes
 import com.gabriele.pallino.logic.isTagLine
 import com.gabriele.pallino.logic.noteTags
 
+// compiled once, not at every call
+private val RUN_OF_BLANKS = Regex("[ \\t]{2,}")
+private val BLANK_LINES = Regex("\n{3,}")
+
+
 /** A text after something was put in it, and where the cursor goes. */
 data class TextEdit(val text: String, val cursor: Int)
 
@@ -69,7 +74,7 @@ fun withoutTagWritten(text: String, tag: String): String {
     return text.split('\n').zip(replaceInProse(text, re) { "" }.split('\n')).mapNotNull { (line, without) ->
         if (without == line) return@mapNotNull line
         val indent = line.takeWhile { it == ' ' || it == '\t' }
-        val rest = without.drop(indent.length).replace(Regex("[ \\t]{2,}"), " ").trim()
+        val rest = without.drop(indent.length).replace(RUN_OF_BLANKS, " ").trim()
         if (rest.isEmpty()) null else indent + rest
-    }.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trimEnd()
+    }.joinToString("\n").replace(BLANK_LINES, "\n\n").trimEnd()
 }

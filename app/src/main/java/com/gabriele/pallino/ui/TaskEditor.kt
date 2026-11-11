@@ -82,6 +82,10 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
 
+// compiled once, not at every call
+private val TAG_WORD = Regex("[\\p{L}\\p{N}_-]+")
+
+
 /**
  * Full-screen form to change every field of a task; nothing is saved until "Save". With [now], an open task's status can
  * be changed too (to do or in progress; done is its circle).
@@ -110,7 +114,7 @@ fun TaskEditor(
     var started by remember { mutableStateOf(task.started) }
     var who by remember { mutableStateOf(task.who) }
     var tags by remember { mutableStateOf(task.tags.joinToString(" ") { "#$it" }) }
-    val tagList = remember(tags) { Regex("[\\p{L}\\p{N}_-]+").findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList() }
+    val tagList = remember(tags) { TAG_WORD.findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList() }
     var location by remember { mutableStateOf(task.location) }
     var reminders by remember { mutableStateOf(task.reminders) }
     var recurrence by remember { mutableStateOf(task.recurrence) }

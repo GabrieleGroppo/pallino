@@ -6,7 +6,7 @@ import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.logic.NoteStats
-import com.gabriele.pallino.logic.continueLists
+import com.gabriele.pallino.ui.notes.continueLists
 import com.gabriele.pallino.logic.extractTasks
 import com.gabriele.pallino.logic.listItems
 import com.gabriele.pallino.logic.noteTitleFrom

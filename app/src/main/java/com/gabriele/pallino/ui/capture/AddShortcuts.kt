@@ -82,6 +82,7 @@ import com.gabriele.pallino.logic.tasks.parseDuration
 import com.gabriele.pallino.logic.timeWordFor
 import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.DayPickerDialog
+import com.gabriele.pallino.ui.LocalClock
 import com.gabriele.pallino.ui.LocalToday
 import com.gabriele.pallino.ui.Pill
 import com.gabriele.pallino.ui.theme.Ink
@@ -90,6 +91,10 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+
+// compiled once, not at every call
+private val SPACES = Regex("\\s+")
+
 
 /** What a quick toggle for what is typed opens: a sheet that writes it in the text. */
 internal enum class Shortcut { Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, InsertDate, Template }
@@ -151,13 +156,14 @@ private fun tagsTile(tags: List<String>, open: (Shortcut) -> Unit) = QuickToggle
 
 /** A tag as it can be written: "#" and spaces out, "two words" → "two-words"; null when nothing is left. */
 internal fun tagWord(typed: String): String? =
-    typed.trim().trimStart('#').trim().replace(Regex("\\s+"), "-").filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { null }
+    typed.trim().trimStart('#').trim().replace(SPACES, "-").filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { null }
 
 /** The sheet [shortcut] opens, writing in what [state] holds (a task's text, a note's text, a list's title). */
 @Composable
 internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskParse, state: CaptureState, ui: CaptureUiState, onDismiss: () -> Unit) {
     val cur = ui.space ?: return
     val today = LocalToday.current
+    val clock = LocalClock.current
     // the date and time pickers a choice opens, over the sheet
     var pickDay by remember { mutableStateOf<((LocalDate) -> Unit)?>(null) }
     var pickTime by remember { mutableStateOf<Pair<LocalTime, (LocalTime) -> Unit>?>(null) }
@@ -316,8 +322,8 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
         Shortcut.InsertDate -> ShortcutSheet(
             "Date", cur, onDismiss,
             groups = listOf(ChoiceGroup(null, listOf(
-                LocalDate.now().format(NOTE_DATE).let { d -> Choice(d, AppIcons.CalSmall) { putWord(d) } },
-                LocalDateTime.now().format(NOTE_DATE_TIME).let { d -> Choice(d, AppIcons.Clock) { putWord(d) } },
+                LocalDate.now(clock).format(NOTE_DATE).let { d -> Choice(d, AppIcons.CalSmall) { putWord(d) } },
+                LocalDateTime.now(clock).format(NOTE_DATE_TIME).let { d -> Choice(d, AppIcons.Clock) { putWord(d) } },
                 Choice("Pick a date…", AppIcons.Cal, closes = false) { pickDay = { d -> putWord(d.format(NOTE_DATE)); onDismiss() } },
             ))),
         )
@@ -331,7 +337,7 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
                     Choice(n.title + where, AppIcons.Template) {
                         state.preview = false
                         // its "@date" and "@datetime" become today's
-                        body(insertBlock(state.body.text, state.body.selection.min, state.body.selection.max, fillTemplateDates(n.body, LocalDateTime.now())))
+                        body(insertBlock(state.body.text, state.body.selection.min, state.body.selection.max, fillTemplateDates(n.body, LocalDateTime.now(clock))))
                     }
                 })),
             )

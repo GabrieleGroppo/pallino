@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.search
 
+import com.gabriele.pallino.logic.search.SearchType
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.SavedStateHandle
 import com.gabriele.pallino.data.*
@@ -83,11 +84,11 @@ class SearchViewModelTest {
         val model = model(Repository())
         model.onAction(SearchAction.QueryChanged("notes about thesis in University"))
         runCurrent()
-        assertEquals("notes", model.uiState.value.results.type)
+        assertEquals(SearchType.Notes, model.uiState.value.results.type)
         assertEquals(UNIVERSITY, model.uiState.value.results.space)
         assertEquals(listOf(NoteId("a"), NoteId("c")), model.uiState.value.results.noteMatches.map { it.id })
         model.onAction(SearchAction.SpaceSelected(PERSONAL))
-        model.onAction(SearchAction.TypeSelected("tasks"))
+        model.onAction(SearchAction.TypeSelected(SearchType.Tasks))
         runCurrent()
         assertEquals("", model.uiState.value.query)
         assertEquals(PERSONAL, model.uiState.value.spaceChoice)
@@ -97,7 +98,7 @@ class SearchViewModelTest {
     @Test fun historyFlushesOnLeavingAndStateSurvivesReturningWithNewRepositoryData() = runTest {
         val repository = Repository()
         val model = model(repository)
-        model.onAction(SearchAction.TypeSelected("tasks"))
+        model.onAction(SearchAction.TypeSelected(SearchType.Tasks))
         model.onAction(SearchAction.QueryChanged("Read"))
         model.onHidden()
         runCurrent()
@@ -105,7 +106,7 @@ class SearchViewModelTest {
         repository.tasks.tasks.value = listOf(Task(tid(3), UNIVERSITY, "Read more"))
         runCurrent()
         assertEquals("Read", model.uiState.value.query)
-        assertEquals("tasks", model.uiState.value.typeChoice)
+        assertEquals(SearchType.Tasks, model.uiState.value.typeChoice)
         assertEquals(listOf(tid(3)), model.uiState.value.results.taskMatches.map { it.id })
         model.onAction(SearchAction.Clear)
         model.onAction(SearchAction.RecentSelected("Read"))

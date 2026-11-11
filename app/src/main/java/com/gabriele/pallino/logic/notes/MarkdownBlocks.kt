@@ -316,7 +316,8 @@ fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
     while (i < lines.size) {
         val fence = fences[i]
         if (fence != null) {
-            val text = if (fence.open == fence.close) mathLineRe.matchEntire(raw[fence.open])!!.groupValues[1].trim()
+            // a one-line formula, as fenceAt found it; should the two patterns ever disagree, its line as written
+            val text = if (fence.open == fence.close) mathLineRe.matchEntire(raw[fence.open])?.groupValues?.get(1)?.trim() ?: raw[fence.open].trim()
             else (fence.open + 1 until fence.close).joinToString("\n") { outdent(raw[it], fence.indent) }
             out += Block(if (fence.math) BlockKind.Math else BlockKind.Code, text, fence.open, marker = fence.info)
             i = fence.close + 1

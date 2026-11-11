@@ -3,8 +3,8 @@ package com.gabriele.pallino.logic
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.notes.NoteHeader
-import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
-import com.gabriele.pallino.logic.notes.hasAutoTitle
+import com.gabriele.pallino.logic.notes.writtenTitle
+import com.gabriele.pallino.logic.notes.writtenText
 
 /** Empty is a deliberate 'no tags' choice; null means any. */
 const val NO_TAG = ""
@@ -40,9 +40,7 @@ enum class NoteContent(val label: String) {
 }
 
 fun Note.filterTags(): List<String> {
-    val text = if (type == NoteType.Bookmark) BookmarkMarkdown.notes(body) else body
-    val writtenTitle = if (type == NoteType.Bookmark && hasAutoTitle(this)) "" else title
-    return (tags + noteTags("$writtenTitle $text")).distinctBy { it.lowercase() }
+    return (tags + noteTags("$writtenTitle $writtenText")).distinctBy { it.lowercase() }
 }
 
 /** Composable filters for Notes and its archive; templates have their own library. */

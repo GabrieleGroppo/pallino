@@ -156,7 +156,7 @@ import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.prioLabel
 import com.gabriele.pallino.logic.buildNote
-import com.gabriele.pallino.logic.noteTextTyped
+import com.gabriele.pallino.ui.notes.noteTextTyped
 import com.gabriele.pallino.ui.notes.NotePreview
 import com.gabriele.pallino.ui.notes.NoteText
 import com.gabriele.pallino.logic.autoTitle
@@ -171,6 +171,10 @@ import com.gabriele.pallino.logic.tasks.durationSuggestions
 import com.gabriele.pallino.logic.tasks.durationToken
 import com.gabriele.pallino.logic.tasks.durationTokenAtCursor
 import com.gabriele.pallino.logic.tasks.parseDuration
+
+// compiled once, not at every call
+private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
+
 
 /**
  * What is being written on Capture; [CaptureViewModel] keeps it, so it survives a trip to Search or Tasks, and the
@@ -245,7 +249,7 @@ enum class AddMode { Task, Note, List, Bookmark }
 private fun TextFieldValue.withText(s: String) = TextFieldValue(s, TextRange(s.length))
 
 private fun firstLine(s: String) =
-    (s.split('\n').firstOrNull { it.isNotBlank() } ?: "").replace(Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?"), "")
+    (s.split('\n').firstOrNull { it.isNotBlank() } ?: "").replace(LINE_MARKS, "")
 
 @Composable
 fun CaptureRoute(

@@ -67,7 +67,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import java.time.LocalDate
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -116,8 +118,6 @@ class Toaster {
         action = null
     }
 }
-
-/** "[msg]" with Undo, which puts trash entry [trashed] back (Profile → Trash keeps it 30 days otherwise). */
 
 /** Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening). */
 sealed interface Open {
@@ -325,6 +325,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
 
     // the formulas' fonts load in the background from the start: they are there when a note with formulas opens
     StartFormulaFonts()
+    // the app's clock and day, for what the screens write or count from it
+    val today by container.today.observeToday().collectAsStateWithLifecycle(LocalDate.now(container.clock))
+    CompositionLocalProvider(LocalClock provides container.clock, LocalToday provides today) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else ScreenSwitch(screen) { s ->
             when (s) {
@@ -431,6 +434,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         ) {
             ToastBar(toaster.message.orEmpty(), toaster.action) { toaster.action?.second?.invoke() }
         }
+    }
     }
 }
 

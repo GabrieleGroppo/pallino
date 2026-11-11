@@ -33,7 +33,7 @@ object Backup {
         val root = JSONObject()
         root.put("format", FORMAT)
         root.put("version", VERSION)
-        root.put("exportedAt", Instant.now().toString())
+        root.put("exportedAt", store.clock.instant().toString())
         if (relativeDates) root.put("relativeDates", true)
         if (withSettings) root.put("settings", JSONObject(store.settingsSnapshot()))
         root.put("spaces", JSONArray(store.spaces.map(::spaceJson)))

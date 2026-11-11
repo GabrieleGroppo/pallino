@@ -10,7 +10,7 @@ import com.gabriele.pallino.data.local.toRows
 import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.withPlainLineEnds
 import com.gabriele.pallino.logic.NoteStats
-import com.gabriele.pallino.logic.noteTextTyped
+import com.gabriele.pallino.ui.notes.noteTextTyped
 import com.gabriele.pallino.logic.parseNoteMarkdown
 import com.gabriele.pallino.logic.toggleTodoLine
 import org.junit.Assert.assertEquals

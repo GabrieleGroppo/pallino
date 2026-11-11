@@ -106,7 +106,6 @@ import com.gabriele.pallino.logic.extractTasks
 import com.gabriele.pallino.logic.Proposed
 import com.gabriele.pallino.logic.mergeNotes
 import com.gabriele.pallino.logic.similarNotes
-import com.gabriele.pallino.logic.noteTextTyped
 import com.gabriele.pallino.logic.autoTitle
 import java.time.LocalDate
 import java.time.ZoneId

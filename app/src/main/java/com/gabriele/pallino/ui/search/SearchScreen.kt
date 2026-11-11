@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.search
 
+import com.gabriele.pallino.logic.search.SearchType
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
@@ -135,7 +136,7 @@ fun SearchScreen(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("All" to "all", "Tasks" to "tasks", "Notes" to "notes").forEach { (name, v) ->
+                listOf("All" to SearchType.All, "Tasks" to SearchType.Tasks, "Notes" to SearchType.Notes).forEach { (name, v) ->
                     FilterChip(name, r.type == v, if (r.type == v) Ink.Text else null, onFg = Ink.Surface) { onAction(SearchAction.TypeSelected(v)) }
                 }
             }

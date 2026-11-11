@@ -2,6 +2,10 @@ package com.gabriele.pallino.logic.notes
 
 import com.gabriele.pallino.logic.isTagLine
 
+// compiled once, not at every call
+private val SPACES = Regex("\\s+")
+
+
 /** The blocks a card shows at most. */
 const val CARD_BLOCKS = 6
 
@@ -90,7 +94,7 @@ private fun closingComment(body: String, cut: Int, source: String): String {
 private fun withDefinitions(source: String, body: String, cut: Int): String {
     if ('[' !in source || body.indexOf("]:", cut) < 0) return source
     val own = noteReferences(source).links.keys
-    val words = source.lowercase().replace(Regex("\\s+"), " ")
+    val words = source.lowercase().replace(SPACES, " ")
     val wanted = noteReferences(body).links.filter { (id, _) -> id !in own && id in words }
     if (wanted.isEmpty()) return source
     return source + "\n\n" + wanted.entries.joinToString("\n") { (id, url) -> "[$id]: " + if (' ' in url) "<$url>" else url }

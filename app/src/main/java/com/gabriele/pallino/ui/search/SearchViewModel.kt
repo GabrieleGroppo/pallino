@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.search
 
+import com.gabriele.pallino.logic.search.SearchType
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -25,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -34,7 +36,7 @@ data class SearchUiState(
     /** Until the data has come: the field works, results come after. */
     val isLoading: Boolean = true,
     val query: String = "",
-    val typeChoice: String = "all",
+    val typeChoice: SearchType = SearchType.All,
     val spaceChoice: SpaceId? = null,
     val spaces: List<Space> = emptyList(),
     val recentSearches: List<String> = emptyList(),
@@ -47,7 +49,7 @@ data class SearchUiState(
 
 sealed interface SearchAction {
     data class QueryChanged(val query: String) : SearchAction
-    data class TypeSelected(val type: String) : SearchAction
+    data class TypeSelected(val type: SearchType) : SearchAction
     data class SpaceSelected(val space: SpaceId?) : SearchAction
     data class RecentSelected(val query: String) : SearchAction
     data object Clear : SearchAction
@@ -72,7 +74,8 @@ class SearchViewModel(
         cards[n.id]?.takeIf { it.first == n }?.second ?: noteCardUi(n).also { cards[n.id] = n to it }
 
     private val query = saved.getStateFlow(QUERY, "")
-    private val type = saved.getStateFlow(TYPE, "all")
+    // kept by its name, so the choice survives the process going away
+    private val type = saved.getStateFlow(TYPE, SearchType.All.name).map { name -> SearchType.entries.firstOrNull { it.name == name } ?: SearchType.All }
     private val space = saved.getStateFlow<String?>(SPACE, null)
     private var pendingHistory: Job? = null
 
@@ -91,12 +94,12 @@ class SearchViewModel(
 
     /** The query as it is typed, at once: the field never gets back an older one while the results are worked out. */
     val uiState: StateFlow<SearchUiState> = combine(query, results) { q, r -> r.copy(query = q) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query.value, typeChoice = type.value))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState(query = query.value))
 
     fun onAction(action: SearchAction) {
         when (action) {
             is SearchAction.QueryChanged -> changeQuery(action.query)
-            is SearchAction.TypeSelected -> saved[TYPE] = action.type
+            is SearchAction.TypeSelected -> saved[TYPE] = action.type.name
             is SearchAction.SpaceSelected -> {
                 // a space named in the query gives way to the one picked, and the query is done with
                 val named = uiState.value.results.spaceFromQuery

@@ -27,7 +27,6 @@ import com.gabriele.pallino.logic.notes.NoteExtraction
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import com.gabriele.pallino.logic.autoTitle
-import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 import com.gabriele.pallino.logic.clearDone
 import com.gabriele.pallino.logic.notePallino
 import com.gabriele.pallino.logic.similarNotes
@@ -58,6 +57,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.gabriele.pallino.logic.notes.writtenText
 
 data class NoteUiState(
     val isLoading: Boolean = true,
@@ -257,7 +257,7 @@ class NoteViewModel(
         val edited = withContext(compute) {
             n.copy(
                 title = d.title.ifBlank { autoTitle(n.type, d.body) }, body = d.body,
-                tags = writtenTags(n.tags, d.title, if (n.type == NoteType.Bookmark) BookmarkMarkdown.notes(d.body) else d.body),
+                tags = writtenTags(n.tags, d.title, writtenText(n.type, d.body)),
             )
         }
         notes.update(edited)
