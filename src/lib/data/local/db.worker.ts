@@ -3,7 +3,7 @@ import sqlite3InitModule, { type Database, type PreparedStatement, type Sqlite3S
 import { MIGRATIONS } from './migrations';
 import type { ChangeHint, OpenResult, Request, SqlValue, Statement, TxResult, WorkerMessage } from './protocol';
 import { IDENTITY_HASH, SCHEMA_VERSION, SETUP, TABLES } from './schema.generated';
-import { addFunctions, dropSearchIndex, indexNotes, prepareSearchIndex, setUpWebSchema } from './webSchema';
+import { addFunctions, dropSearchIndex, indexNotes, prepareSearchIndex, searchIndexComplete, setUpWebSchema } from './webSchema';
 
 /*
  * The database worker: the only place SQLite is opened (VFS opfs-sahpool: no COOP/COEP headers needed, a file that
@@ -103,7 +103,6 @@ let indexing = 0;
  */
 function prepareSearch(delay = INDEX_AFTER_MS) {
 	const mine = ++indexing;
-	if (!prepareSearchIndex(db)) return;
 	let after = 0;
 	const step = () => {
 		if (mine !== indexing) return;
@@ -118,7 +117,18 @@ function prepareSearch(delay = INDEX_AFTER_MS) {
 			console.error('Pallino: the search index could not be made', e);
 		}
 	};
-	setTimeout(step, delay);
+	const start = () => {
+		if (mine !== indexing) return;
+		try {
+			if (prepareSearchIndex(db)) step();
+		} catch (e) {
+			console.error('Pallino: the search index could not be made', e);
+		}
+	};
+	// a complete index only needs its triggers there, at once; making one (a change to the schema, then every note)
+	// waits until the first screen's queries are answered
+	if (searchIndexComplete(db)) start();
+	else setTimeout(start, delay);
 }
 
 function query(sql: string, bind?: SqlValue[]) {

@@ -101,7 +101,7 @@ export function addFunctions(db: Database) {
  * already there.
  */
 export function prepareSearchIndex(db: Database): boolean {
-	if (db.selectValue("SELECT value FROM web_meta WHERE key = 'search'") === SEARCH_INDEX) {
+	if (searchIndexComplete(db)) {
 		db.exec(SEARCH_TABLE);
 		for (const t of SEARCH_TRIGGERS) db.exec(t);
 		return false;
@@ -112,6 +112,11 @@ export function prepareSearchIndex(db: Database): boolean {
 		for (const t of SEARCH_TRIGGERS) db.exec(t);
 	});
 	return true;
+}
+
+/** Whether the search index has every note: until then searches read the texts. */
+export function searchIndexComplete(db: Database): boolean {
+	return db.selectValue("SELECT value FROM web_meta WHERE key = 'search'") === SEARCH_INDEX;
 }
 
 /** The search index taken away, until [prepareSearchIndex] makes it again: searches read the texts meanwhile. */

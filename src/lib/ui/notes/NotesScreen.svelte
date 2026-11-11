@@ -73,7 +73,9 @@
 		getScrollElement: () => scrollEl,
 		estimateSize: () => 220,
 		overscan: 4,
-		initialMeasurementsCache: (restore?.measurements ?? []) as never
+		initialMeasurementsCache: (restore?.measurements ?? []) as never,
+		// the rows drawn first are the ones where the list was: not the top ones, then those
+		initialOffset: restore?.offset ?? 0
 	});
 	$effect(() => {
 		const r = rows;
@@ -88,7 +90,11 @@
 		if (restore && r.length > 0) {
 			const offset = restore.offset;
 			restore = null;
-			void tick().then(() => untrack(() => $virtualizer.scrollToOffset(offset)));
+			// the scroller follows, once its rows are there; at the top there is nothing to move (nor a layout to force)
+			if (offset > 0)
+				void tick().then(() => {
+					if (scrollEl) scrollEl.scrollTop = offset;
+				});
 		}
 	});
 	onDestroy(() => {
