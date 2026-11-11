@@ -36,7 +36,7 @@ pesante, oppure altri punti non possono partire. I punti non bloccanti sono migl
 | 10 | Avvio fuori dal thread principale | No | — | Piccolo | [x] |
 | 11 | Chiave d'ordine sparsa al posto di `position` | No | 8 | Medio | [x] |
 | 12 | Testo in `note_bodies` e chiavi esterne | No | 8, 11 | Medio | [x] (1 e 2; il 3 no, deciso dal proprietario) |
-| 13 | R8, Baseline Profile, Macrobenchmark | No | 1 | Medio | [ ] |
+| 13 | R8, Baseline Profile, Macrobenchmark | No | 1 | Medio | [x] (misure di release da raccogliere: benchmark/BENCHMARK.md) |
 | 14 | Riuso e code smells | No | — | Grande, a pezzi | [ ] |
 | 15 | Immagini nelle note | No | 6, 7, 8 | Grande | [ ] |
 | 16 | Contratto comune delle formule con la versione Svelte | No | — | Medio | [x] (metà Android) |
