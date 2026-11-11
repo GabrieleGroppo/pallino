@@ -2,7 +2,7 @@ package com.gabriele.pallino.data.attachments.local
 
 import android.content.Context
 import android.graphics.BitmapFactory
-import android.net.Uri
+import androidx.core.net.toUri
 import com.gabriele.pallino.data.attachments.AttachmentRepository
 import com.gabriele.pallino.data.attachments.AttachmentRepository.Companion.KEEP_DAYS
 import com.gabriele.pallino.data.attachments.AttachmentRepository.Companion.MAX_SIDE
@@ -39,7 +39,7 @@ class LocalAttachmentRepository(
     override fun thumbnail(file: String) = File(thumbs, imageHash(file) + ".webp")
 
     override suspend fun addImage(uri: String): Picture? = withContext(io) {
-        val bitmap = runCatching { ImageReduction.decode(context, Uri.parse(uri), MAX_SIDE) }
+        val bitmap = runCatching { ImageReduction.decode(context, uri.toUri(), MAX_SIDE) }
             .onFailure { logProblem("reading a picture", it) }.getOrNull() ?: return@withContext null
         val bytes = ImageReduction.webp(bitmap, QUALITY)
         val file = sha256(bytes) + ".webp"

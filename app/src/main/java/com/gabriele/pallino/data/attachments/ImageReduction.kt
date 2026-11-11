@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
+import androidx.core.graphics.scale
 
 /**
  * Reads a picture already near the size it is wanted at, never whole: what the note pictures and the profile photo
@@ -40,7 +41,7 @@ object ImageReduction {
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.let { b ->
                     val long = maxOf(b.width, b.height)
                     if (long <= maxSide) b
-                    else Bitmap.createScaledBitmap(b, (b.width.toLong() * maxSide / long).toInt(), (b.height.toLong() * maxSide / long).toInt(), true)
+                    else b.scale((b.width.toLong() * maxSide / long).toInt(), (b.height.toLong() * maxSide / long).toInt())
                 }
             }
         }
@@ -49,7 +50,7 @@ object ImageReduction {
     fun scaled(bitmap: Bitmap, side: Int): Bitmap {
         val long = maxOf(bitmap.width, bitmap.height)
         if (long <= side) return bitmap
-        return Bitmap.createScaledBitmap(bitmap, (bitmap.width.toLong() * side / long).toInt().coerceAtLeast(1), (bitmap.height.toLong() * side / long).toInt().coerceAtLeast(1), true)
+        return bitmap.scale((bitmap.width.toLong() * side / long).toInt().coerceAtLeast(1), (bitmap.height.toLong() * side / long).toInt().coerceAtLeast(1))
     }
 
     /** [bitmap] as WebP of [quality], with nothing but its pixels. */
