@@ -17,10 +17,21 @@ import {
 } from '$lib/logic/tasks/TaskFilters';
 import { childrenOf, descendantsOf } from '$lib/logic/tasks/tasks';
 import type { Scope } from '$lib/ui/navigation';
+import type { LocalDate, LocalDateTime } from '$lib/logic/time';
 import { taskRows, type TaskListRow } from './taskRows';
 
 /** The quick filters of the header: each one a filter of Tasks, as the design shows them. */
 export type QuickFilter = 'today' | 'week' | 'mine';
+
+/** The part of the state that filtering the tasks gives: worked out again only when it can have changed. */
+interface ListPart {
+	today: LocalDate;
+	filters: TaskFilters;
+	space: Space | null;
+	project: Project | null;
+	rows: TaskListRow[];
+	openCount: number;
+}
 
 export interface TaskDetailState {
 	task: Task;
@@ -90,6 +101,12 @@ export class TasksViewModel {
 	private expanded = new Set<TaskId>();
 	private draft = '';
 	private got = false;
+	/**
+	 * The list as it was last worked out, and whether something it depends on has changed since. Moving the selection
+	 * or typing in the field at the top changes neither: they don't filter 10,000 tasks and rebuild every row again.
+	 */
+	private list: ListPart | null = null;
+	private listDirty = true;
 	private readonly stops: (() => void)[] = [];
 	private scheduled = false;
 
@@ -99,6 +116,7 @@ export class TasksViewModel {
 		const got = (bit: number, assign: () => void) => {
 			assign();
 			seen |= 1 << bit;
+			this.listDirty = true;
 			// the notes (for a task's link) can come after: the list doesn't wait for them
 			this.got = (seen & 0b101111) === 0b101111;
 			this.recompute();
@@ -119,14 +137,9 @@ export class TasksViewModel {
 
 	/** Where the list is (from the address): its scope, quick filter, the task open and a note's tasks. */
 	show(scope: Scope, quick: QuickFilter | null, selected: TaskId | null, note: NoteId | null) {
-		if (
-			scope.space === this.scope.space &&
-			scope.project === this.scope.project &&
-			quick === this.quick &&
-			selected === this.selectedId &&
-			note === this.noteFilter
-		)
-			return;
+		const listChanged = scope.space !== this.scope.space || scope.project !== this.scope.project || quick !== this.quick || note !== this.noteFilter;
+		if (!listChanged && selected === this.selectedId) return;
+		if (listChanged) this.listDirty = true;
 		this.scope = scope;
 		this.quick = quick;
 		this.selectedId = selected;
@@ -147,6 +160,7 @@ export class TasksViewModel {
 	toggleExpanded(id: TaskId) {
 		if (this.expanded.has(id)) this.expanded.delete(id);
 		else this.expanded.add(id);
+		this.listDirty = true;
 		this.recompute(true);
 	}
 
@@ -241,41 +255,12 @@ export class TasksViewModel {
 		const today = this.app.clock.today();
 		const nowMoment = this.app.clock.now();
 		const settings = settingsFromRows(this.values);
-		const saved = taskFiltersFromRows(this.values);
-		const space = this.spaces.find((s) => s.id === this.scope.space) ?? null;
-		const project = this.projects.find((p) => p.id === this.scope.project) ?? null;
-		// a project or a person picked in another space counts as any
-		const projectIds = new Set(this.projects.filter((p) => !space || p.space === space.id).map((p) => p.id as string));
-		const people = new Set(space ? space.people.map((p) => p.name) : this.spaces.flatMap((s) => s.people.map((p) => p.name)));
-		const filters: TaskFilters = {
-			...saved,
-			project: saved.project == null || saved.project === '' || projectIds.has(saved.project) ? saved.project : null,
-			who: saved.who == null || saved.who === '' || saved.who === ME || people.has(saved.who) ? saved.who : null
-		};
-		const effective: TaskFilters = {
-			...filters,
-			project: project ? project.id : filters.project,
-			day: this.quick === 'today' ? 'Today' : this.quick === 'week' ? 'Week' : filters.day,
-			who: this.quick === 'mine' ? ME : filters.who
-		};
-		const visible = this.tasks.filter(
-			(t) =>
-				(!space || t.space === space.id) &&
-				(!this.noteFilter || t.noteId === this.noteFilter) &&
-				taskMatches(effective, t, today, nowMoment)
-		);
-		const rows = taskRows({
-			visible,
-			all: this.tasks,
-			spaces: new Map(this.spaces.map((s) => [s.id, s])),
-			projectNames: new Map(this.projects.map((p) => [p.id, p.name])),
-			space: space?.id ?? null,
-			projectPicked: project != null,
-			expanded: this.expanded,
-			today,
-			now: nowMoment
-		});
-		const openCount = visible.filter((t) => !t.done).length;
+		// a new day moves tasks between Today, Tomorrow and Overdue: the list is worked out again
+		if (this.listDirty || this.list == null || this.list.today !== today) {
+			this.list = this.computeList(today, nowMoment);
+			this.listDirty = false;
+		}
+		const { filters, space, project, rows, openCount } = this.list;
 		const note = this.noteFilter ? this.notes.find((n) => n.id === this.noteFilter) : null;
 		const title = note ? note.title : project ? project.name : space ? space.name : 'All tasks';
 		const subtitle =
@@ -319,6 +304,46 @@ export class TasksViewModel {
 			chips,
 			today
 		};
+	}
+
+	/** The filtered tasks as rows, and what the header says about them. */
+	private computeList(today: LocalDate, nowMoment: LocalDateTime): ListPart {
+		const saved = taskFiltersFromRows(this.values);
+		const space = this.spaces.find((s) => s.id === this.scope.space) ?? null;
+		const project = this.projects.find((p) => p.id === this.scope.project) ?? null;
+		// a project or a person picked in another space counts as any
+		const projectIds = new Set(this.projects.filter((p) => !space || p.space === space.id).map((p) => p.id as string));
+		const people = new Set(space ? space.people.map((p) => p.name) : this.spaces.flatMap((s) => s.people.map((p) => p.name)));
+		const filters: TaskFilters = {
+			...saved,
+			project: saved.project == null || saved.project === '' || projectIds.has(saved.project) ? saved.project : null,
+			who: saved.who == null || saved.who === '' || saved.who === ME || people.has(saved.who) ? saved.who : null
+		};
+		const effective: TaskFilters = {
+			...filters,
+			project: project ? project.id : filters.project,
+			day: this.quick === 'today' ? 'Today' : this.quick === 'week' ? 'Week' : filters.day,
+			who: this.quick === 'mine' ? ME : filters.who
+		};
+		const visible = this.tasks.filter(
+			(t) =>
+				(!space || t.space === space.id) &&
+				(!this.noteFilter || t.noteId === this.noteFilter) &&
+				taskMatches(effective, t, today, nowMoment)
+		);
+		const rows = taskRows({
+			visible,
+			all: this.tasks,
+			spaces: new Map(this.spaces.map((s) => [s.id, s])),
+			projectNames: new Map(this.projects.map((p) => [p.id, p.name])),
+			space: space?.id ?? null,
+			projectPicked: project != null,
+			expanded: this.expanded,
+			today,
+			now: nowMoment
+		});
+		const openCount = visible.filter((t) => !t.done).length;
+		return { today, filters, space, project, rows, openCount };
 	}
 
 	/** The project of a space by id, for the editor. */

@@ -88,8 +88,10 @@
 		estimateSize: () => 84,
 		overscan: 10
 	});
+	// the same rows (a new selection, a key in the field at the top) don't set the virtualizer up again
+	const listRows = $derived(s.rows);
 	$effect(() => {
-		const rows = s.rows;
+		const rows = listRows;
 		// asked for every row below one just measured: worked out once per list
 		const keys = rows.map((r) => r.key);
 		const sizes = Float64Array.from(rows, (r, i) => (r.kind === 'header' ? (i === 0 ? 34 : 52) : 84));
