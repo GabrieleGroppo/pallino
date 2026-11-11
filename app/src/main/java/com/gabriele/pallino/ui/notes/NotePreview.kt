@@ -1,6 +1,5 @@
 package com.gabriele.pallino.ui.notes
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -83,6 +81,7 @@ import com.gabriele.pallino.ui.theme.CodeFamily
 import com.gabriele.pallino.ui.theme.Header
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.gabriele.pallino.ui.common.LocalMessages
 
 /**
  * Inline Markdown (**bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, $formulas$, #tag, links) as
@@ -128,13 +127,9 @@ fun markdownText(s: String, onLink: ((String) -> Unit)? = null, refs: References
 @Composable
 fun rememberLinkOpener(): (String) -> Unit {
     val uriHandler = LocalUriHandler.current
-    val context = LocalContext.current
-    return remember(uriHandler, context) {
-        { url ->
-            runCatching { uriHandler.openUri(url) }.onFailure {
-                Toast.makeText(context, "No app can open this link", Toast.LENGTH_SHORT).show()
-            }
-        }
+    val messages = LocalMessages.current
+    return remember(uriHandler, messages) {
+        { url -> runCatching { uriHandler.openUri(url) }.onFailure { messages?.show("No app can open this link") } }
     }
 }
 

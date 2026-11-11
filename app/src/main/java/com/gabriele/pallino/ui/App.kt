@@ -95,6 +95,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import java.time.LocalDateTime
+import com.gabriele.pallino.ui.common.LocalMessages
 
 enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space }
 
@@ -327,7 +328,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     StartFormulaFonts()
     // the app's clock and day, for what the screens write or count from it
     val today by container.today.observeToday().collectAsStateWithLifecycle(LocalDate.now(container.clock))
-    CompositionLocalProvider(LocalClock provides container.clock, LocalToday provides today) {
+    CompositionLocalProvider(LocalClock provides container.clock, LocalToday provides today, LocalMessages provides container.messages) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else ScreenSwitch(screen) { s ->
             when (s) {

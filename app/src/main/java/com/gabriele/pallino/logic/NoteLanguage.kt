@@ -13,7 +13,7 @@ import com.gabriele.pallino.logic.notes.Block
 import com.gabriele.pallino.logic.notes.LinkedTasks
 import com.gabriele.pallino.logic.notes.TAG
 import com.gabriele.pallino.logic.notes.bulletLineRe
-import com.gabriele.pallino.logic.notes.fencedLines
+import com.gabriele.pallino.logic.notes.MarkdownText
 import com.gabriele.pallino.logic.notes.structuredLines
 import com.gabriele.pallino.logic.notes.headingLineRe
 import com.gabriele.pallino.logic.notes.inlinePlainText
@@ -177,7 +177,7 @@ private val emptyItemRe = Regex("^\\s*[-*+]( \\[[ xX]])?\\s*$")
 /** What the note uses, for the feedback chips. */
 class NoteStats(body: String) {
     // a "- [ ]" or a "# " in a code block is code
-    private val lines = fencedLines(body).let { code -> body.split('\n').filterIndexed { i, _ -> i !in code } }
+    private val lines = MarkdownText.of(body).let { t -> t.lines.filterIndexed { i, _ -> !t.fenced[i] } }
     val todos = lines.count { todoLineRe.matches(it) }
     val todosOpen = lines.count { todoLineRe.matches(it) && it.contains("[ ]") }
     val hasHeading = lines.any { headingLineRe.matches(it) }

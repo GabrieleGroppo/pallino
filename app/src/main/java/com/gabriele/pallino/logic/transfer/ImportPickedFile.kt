@@ -6,6 +6,7 @@ import com.gabriele.pallino.data.transfer.ImportFiles
 import com.gabriele.pallino.data.transfer.ImportResult
 import com.gabriele.pallino.data.transfer.ImportedFile
 import com.gabriele.pallino.data.transfer.TransferRepository
+import com.gabriele.pallino.data.orNullLogged
 
 /** What came of a picked file. */
 sealed interface PickedFile {
@@ -21,7 +22,7 @@ sealed interface PickedFile {
  */
 class ImportPickedFile(private val transfer: TransferRepository) {
     suspend operator fun invoke(name: String, bytes: ByteArray, space: Space): PickedFile =
-        when (val file = runCatching { ImportFiles.read(name, bytes) }.getOrNull()) {
+        when (val file = runCatching { ImportFiles.read(name, bytes) }.orNullLogged("reading $name")) {
             null -> PickedFile.Message("Couldn’t import this file")
             is ImportedFile.BackupFile -> PickedFile.BackupFound(file.contents)
             is ImportedFile.Notes -> {

@@ -19,6 +19,7 @@ import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
 import com.gabriele.pallino.ui.Open
 import com.gabriele.pallino.ui.Pallino
+import com.gabriele.pallino.data.logProblem
 
 class MainActivity : ComponentActivity() {
     /** Where a notification sends the app (a task, Tasks, Focus's review); the app clears it once there. */
@@ -78,7 +79,7 @@ class MainActivity : ComponentActivity() {
             // the day's automatic backup, written off the main thread
             val hasOwnData = c.tasks.getTasks().isNotEmpty() || c.notes.getNotes().isNotEmpty()
             AutoBackup.due(this@MainActivity, c.settings.getSettings(), hasOwnData) { c.transfer.exportBackup() }?.let { p ->
-                withContext(Dispatchers.IO) { runCatching { AutoBackup.write(applicationContext, p) } }
+                withContext(Dispatchers.IO) { runCatching { AutoBackup.write(applicationContext, p) }.onFailure { logProblem("writing the day's backup", it) } }
             }
         }
     }

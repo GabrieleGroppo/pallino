@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import com.gabriele.pallino.data.orNullLogged
 
 /** Where the conflicts still to decide wait, as JSON in the meta table: they outlive the process that found them. */
 internal const val SPACE_CONFLICTS = "space_name_conflicts"
@@ -21,7 +22,7 @@ private data class ConflictRow(
 )
 
 internal fun readConflicts(value: String?): List<SpaceNameConflict> =
-    value?.let { runCatching { Json.decodeFromString<List<ConflictRow>>(it) }.getOrNull() }.orEmpty()
+    value?.let { runCatching { Json.decodeFromString<List<ConflictRow>>(it) }.orNullLogged("reading the space conflicts") }.orEmpty()
         .map { SpaceNameConflict(SpaceId(it.kept), it.keptName, SpaceId(it.renamed), it.renamedName) }
 
 internal fun saveConflicts(dao: DataDao, conflicts: List<SpaceNameConflict>) {

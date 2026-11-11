@@ -1,6 +1,5 @@
 package com.gabriele.pallino.ui.bookmarks
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,12 +21,13 @@ import com.gabriele.pallino.data.bookmarks.BookmarkPreview
 import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.Pill
 import java.net.URI
+import com.gabriele.pallino.ui.common.LocalMessages
 
 /** The same web metadata on Add, the bookmark's page and its card. Images are cached by Coil. */
 @Composable
 fun BookmarkWebPreview(preview: BookmarkPreview, color: Color, modifier: Modifier = Modifier, compact: Boolean = false, openLink: Boolean = false) {
     val uriHandler = LocalUriHandler.current
-    val context = LocalContext.current
+    val messages = LocalMessages.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         var imageFailed by remember(preview.imageUrl) { mutableStateOf(false) }
         if (preview.imageUrl != null && !imageFailed) {
@@ -55,9 +54,7 @@ fun BookmarkWebPreview(preview: BookmarkPreview, color: Color, modifier: Modifie
         }
         if (openLink) {
             Pill(onClick = {
-                runCatching { uriHandler.openUri(preview.url) }.onFailure {
-                    Toast.makeText(context, "No app can open this link", Toast.LENGTH_SHORT).show()
-                }
+                runCatching { uriHandler.openUri(preview.url) }.onFailure { messages?.show("No app can open this link") }
             }, background = color.copy(alpha = 0.12f), height = 40.dp, startPad = 12.dp, endPad = 14.dp) {
                 Icon(AppIcons.Export, null, tint = color, modifier = Modifier.size(16.dp))
                 Text("Open website", color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium)

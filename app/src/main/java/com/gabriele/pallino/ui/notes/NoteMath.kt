@@ -29,6 +29,7 @@ import com.hrm.latex.renderer.measure.LatexMeasurerState
 import com.hrm.latex.renderer.measure.rememberLatexMeasurer
 import com.hrm.latex.renderer.model.LatexConfig
 import com.hrm.latex.renderer.model.LatexTheme
+import com.gabriele.pallino.data.orNullLogged
 
 /** The annotation on a formula in [markdownText]: its LaTeX, which is also the id of what draws it. */
 internal const val FORMULA_TAG = "formula"
@@ -111,7 +112,7 @@ internal fun rememberFormulas(formulas: List<String>, color: Color, size: TextUn
     val density = LocalDensity.current
     return remember(formulas, measurer, dark, density) {
         formulas.filter(::formulaFits).mapNotNull { latex ->
-            runCatching { measurer.inlineContent((if (inLine) IN_A_LINE else "") + latex, config, dark) }.getOrNull()
+            runCatching { measurer.inlineContent((if (inLine) IN_A_LINE else "") + latex, config, dark) }.orNullLogged("measuring a formula")
                 ?.takeIf { with(density) { maxOf(it.placeholder.width.toPx(), it.placeholder.height.toPx()) } <= MAX_FORMULA_SIZE }
                 ?.let { latex to it }
         }.toMap()

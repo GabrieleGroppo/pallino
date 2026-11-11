@@ -143,10 +143,7 @@ internal fun fencedMask(lines: List<String>, fences: List<Fence>): BooleanArray 
 }
 
 /** The lines of code blocks and formulas, their fences too: what reads to-dos, headings and tasks leaves them alone. */
-internal fun fencedLines(text: String, openEnded: Boolean = false): Set<Int> {
-    val lines = text.split('\n')
-    return fencesIn(lines, openEnded).flatMapTo(LinkedHashSet()) { it.open..minOf(it.close, lines.lastIndex) }
-}
+internal fun fencedLines(text: String, openEnded: Boolean = false): Set<Int> = MarkdownText.of(text).fencedLineSet(openEnded)
 
 /** "[id]: https://… "title"": what "[words][id]" opens. Only a web address, so that "[note]: words" stays words. */
 private val linkDefRe = Regex("""^ {0,3}\[((?:\\.|[^\]\\^])[^\]\\]*+(?:\\.[^\]\\]*+)*+)]:[ \t]*(<[^<>\n]+>|\S+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$""")
@@ -155,13 +152,13 @@ private val linkDefRe = Regex("""^ {0,3}\[((?:\\.|[^\]\\^])[^\]\\]*+(?:\\.[^\]\\
 internal fun isLinkDefinition(line: String) = linkDefRe.matchEntire(line)?.let { webAddress(it.groupValues[2]) != null } ?: false
 
 /** The links [text] defines ("[id]: https://…"), outside its code blocks; written twice, the first one counts. */
-fun noteReferences(text: String): References {
-    if ("]:" !in text) return References.None
-    val lines = text.split('\n')
-    val code = fencedLines(text)
+fun noteReferences(text: String): References = if ("]:" !in text) References.None else MarkdownText.of(text).references
+
+internal fun referencesOf(t: MarkdownText): References {
+    val code = t.fenced
     val links = mutableMapOf<String, String>()
-    lines.forEachIndexed { i, l ->
-        if (i in code) return@forEachIndexed
+    t.lines.forEachIndexed { i, l ->
+        if (code[i]) return@forEachIndexed
         linkDefRe.matchEntire(l)?.takeIf { webAddress(it.groupValues[2]) != null }?.let { links.putIfAbsent(referenceKey(it.groupValues[1]), it.groupValues[2].removeSurrounding("<", ">")) }
     }
     return if (links.isEmpty()) References.None else References(links)
@@ -172,8 +169,9 @@ fun noteReferences(text: String): References {
  * whole.
  */
 internal fun structuredLines(text: String): Set<Int> {
-    val lines = text.split('\n')
-    val code = fencedLines(text)
+    val t = MarkdownText.of(text)
+    val lines = t.lines
+    val code = t.fencedLineSet()
     val out = code.toMutableSet()
     lines.forEachIndexed { i, l -> if (i !in code && isLinkDefinition(l)) out += i }
     var i = 0
@@ -194,12 +192,15 @@ private const val COMMENT_CLOSE = "-->"
  * [body] without its Markdown comments, each line still where it was, for tappable to-dos. In code and formulas
  * "<!--" is what it is written; a comment between two spaces leaves one.
  */
-fun withoutMarkdownComments(body: String): String {
+fun withoutMarkdownComments(body: String): String = if (COMMENT_OPEN !in body) body else MarkdownText.of(body).withoutComments
+
+internal fun commentsRemoved(t: MarkdownText): String {
+    val body = t.text
     if (COMMENT_OPEN !in body) return body
-    val lines = body.split('\n')
-    val fenced = fencesIn(lines)
+    val lines = t.lines
+    val fenced = t.fences()
     val search = if (fenced.isEmpty()) body
-    else fencedMask(lines, fenced).let { inFence -> lines.mapIndexed { i, l -> if (inFence[i]) " ".repeat(l.length) else l }.joinToString("\n") }
+    else t.fenced.let { inFence -> lines.mapIndexed { i, l -> if (inFence[i]) " ".repeat(l.length) else l }.joinToString("\n") }
     // what isn't prose in a line: `code`, a formula, a link, "\<"; read once, a line can hold thousands of comments
     val opaque = mutableMapOf<Int, List<IntRange>>()
     fun isOpaqueAt(at: Int): Boolean {
@@ -307,10 +308,13 @@ private fun outdent(line: String, indent: Int): String = line.drop(minOf(indent,
  * The blocks of a note's text, each with the number of its line. With [perLine] every line is a block of its own and
  * an item is at most one step in, as a list reads its items ("```" and each line of a quote are items there).
  */
-fun parseBlocks(body: String, perLine: Boolean = false): List<Block> {
-    val raw = body.split('\n')
-    val lines = withoutMarkdownComments(body).split('\n')
-    val fences = if (perLine) emptyMap() else fencesIn(raw).associateBy { it.open }
+fun parseBlocks(body: String, perLine: Boolean = false): List<Block> =
+    if (perLine) blocksOf(MarkdownText.of(body), perLine = true) else MarkdownText.of(body).blocks
+
+internal fun blocksOf(t: MarkdownText, perLine: Boolean): List<Block> {
+    val raw = t.lines
+    val lines = if (t.withoutComments === t.text) raw else t.withoutComments.split('\n')
+    val fences = if (perLine) emptyMap() else t.fences().associateBy { it.open }
     val out = mutableListOf<Block>()
     var i = 0
     while (i < lines.size) {
