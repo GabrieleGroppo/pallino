@@ -235,3 +235,28 @@ data class NoteHeaderRow(
     @ColumnInfo(name = "title_line") val titleLine: Int?,
     @ColumnInfo(name = "updated_at") val updatedAt: String?,
 )
+
+/**
+ * A picture of the notes, by the SHA-256 of its bytes: its file is img/<hash>.<ext> in the app's files (and its
+ * thumbnail img/thumb/<hash>.webp). [width] and [height] keep its room in a note before it is read. Since version 11.
+ */
+@Entity(tableName = "attachments")
+data class AttachmentEntity(
+    @PrimaryKey val hash: String,
+    val mime: String,
+    val width: Int,
+    val height: Int,
+    val bytes: Long,
+    /** ISO-8601 instant: a file nothing shows is forgotten only some days after it came. */
+    @ColumnInfo(name = "created_at") val createdAt: String,
+)
+
+/** Which pictures a note's text shows: worked out when the note is written, as its filter tags. Since version 11. */
+@Entity(
+    tableName = "note_attachments", primaryKeys = ["note_id", "hash"], indices = [Index("hash")],
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
+data class NoteAttachmentEntity(
+    @ColumnInfo(name = "note_id") val noteId: String,
+    val hash: String,
+)

@@ -82,6 +82,7 @@ import com.gabriele.pallino.ui.theme.Header
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.gabriele.pallino.ui.common.LocalMessages
+import com.gabriele.pallino.data.attachments.Picture
 
 /**
  * Inline Markdown (**bold**, *italic*, _underline_, ~~strike~~, ==highlight==, `code`, $formulas$, #tag, links) as
@@ -166,6 +167,8 @@ private fun rememberRead(body: String): Read? =
 @Composable
 fun NotePreview(
     body: String, h: Header, modifier: Modifier = Modifier, titleLine: Int? = null, scrollable: Boolean = true,
+    /** The sizes of the pictures it shows, by file name: their room is kept before they are read. */
+    pictures: Map<String, Picture> = emptyMap(),
     onToggle: (Int) -> Unit,
 ) {
     val read = rememberRead(body)
@@ -179,10 +182,10 @@ fun NotePreview(
         ProvideFormulaMeasurer {
             if (scrollable) LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (nothing) item(key = "nothing") { Text("Nothing to preview yet.", color = h.fg) }
-                items(blocks, key = { it.block.line }, contentType = { it.block.kind }) { PreviewBlock(it, h, md, onToggle) }
+                items(blocks, key = { it.block.line }, contentType = { it.block.kind }) { PreviewBlock(it, h, md, pictures, onToggle) }
             } else Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (nothing) Text("Nothing to preview yet.", color = h.fg)
-                blocks.forEach { key(it.block.line) { PreviewBlock(it, h, md, onToggle) } }
+                blocks.forEach { key(it.block.line) { PreviewBlock(it, h, md, pictures, onToggle) } }
             }
         }
     }
@@ -190,9 +193,10 @@ fun NotePreview(
 
 /** One block of a note, drawn as its kind is. */
 @Composable
-private fun PreviewBlock(shown: Shown, h: Header, md: (String) -> AnnotatedString, onToggle: (Int) -> Unit) {
+private fun PreviewBlock(shown: Shown, h: Header, md: (String) -> AnnotatedString, pictures: Map<String, Picture>, onToggle: (Int) -> Unit) {
     val b = shown.block
     when (b.kind) {
+        BlockKind.Image -> NotePicture(b.marker, b.text, pictures[pictureName(b.marker)], h.fg)
         BlockKind.Code -> CodeBlock(b.text, h)
         BlockKind.Math -> MathBlock(b.text, h)
         BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))

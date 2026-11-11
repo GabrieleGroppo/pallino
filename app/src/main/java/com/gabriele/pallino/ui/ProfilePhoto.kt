@@ -3,9 +3,7 @@ package com.gabriele.pallino.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
 import android.net.Uri
-import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.core.graphics.scale
 import androidx.compose.foundation.layout.size
@@ -23,6 +21,7 @@ import androidx.compose.ui.unit.Dp
 import java.io.File
 import java.nio.file.Files
 import com.gabriele.pallino.data.orNullLogged
+import com.gabriele.pallino.data.attachments.ImageReduction
 
 /**
  * The profile photo: a square JPEG of [SIZE] px in the app's files, shown in Profile and on Add's profile button
@@ -45,7 +44,7 @@ object ProfilePhoto {
 
     /** The picture at [uri], cut to its middle square and made small, becomes the photo. False when it can't be read. Slow: off the main thread. */
     fun save(context: Context, uri: Uri): Boolean {
-        val picture = runCatching { decode(context, uri) }.getOrNull() ?: return false
+        val picture = runCatching { ImageReduction.decode(context, uri, SIZE * 2) }.orNullLogged("reading a profile photo") ?: return false
         val side = minOf(picture.width, picture.height)
         val square = Bitmap.createBitmap(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side)
         val small = if (side > SIZE) square.scale(SIZE, SIZE) else square
@@ -64,21 +63,6 @@ object ProfilePhoto {
         image = null
     }
 
-    /** A picture, turned upright (from Android 9: older ones show as stored), already near [SIZE] to spare memory. */
-    private fun decode(context: Context, uri: Uri): Bitmap? =
-        if (Build.VERSION.SDK_INT >= 28) {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
-                val side = minOf(info.size.width, info.size.height)
-                if (side > SIZE * 2) decoder.setTargetSampleSize(side / (SIZE * 2))
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            }
-        } else {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            val side = minOf(bounds.outWidth, bounds.outHeight)
-            val opts = BitmapFactory.Options().apply { inSampleSize = maxOf(1, side / (SIZE * 2)) }
-            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-        }
 }
 
 /** The profile photo in a circle of [size], or nothing when there is none (the caller shows the initials). */

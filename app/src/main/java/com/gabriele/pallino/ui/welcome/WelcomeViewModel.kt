@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.gabriele.pallino.data.attachments.AttachmentRepository
 
 data class WelcomeUiState(
     val isLoading: Boolean = true,
@@ -57,8 +58,10 @@ class WelcomeViewModel(
     private val account: AccountRepository,
     private val syncProfile: SyncProfile,
     private val defaultServer: String,
+    /** The pictures of the notes a restored backup brings; none in tests that don't need them. */
+    attachments: AttachmentRepository? = null,
 ) : ViewModel() {
-    private val importPicked = ImportPickedFile(transfer)
+    private val importPicked = ImportPickedFile(transfer, attachments)
 
     val uiState: StateFlow<WelcomeUiState> = combine(tasks.observeTasks(), notes.observeNotes(), settings.observeSettings()) { t, n, s ->
         WelcomeUiState(isLoading = false, legacyName = s.legacyName.orEmpty(), defaultServer = defaultServer, tasks = t.size, notes = n.size)
@@ -104,7 +107,7 @@ class WelcomeViewModel(
             initializer {
                 WelcomeViewModel(
                     container.tasks, container.notes, container.spaces, container.settings, container.transfer, container.messages,
-                    container.appScope, container.account, container.syncProfile, defaultServer,
+                    container.appScope, container.account, container.syncProfile, defaultServer, container.attachments,
                 )
             }
         }

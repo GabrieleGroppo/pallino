@@ -122,6 +122,9 @@ import com.gabriele.pallino.logic.noteFileName
 import com.gabriele.pallino.logic.NoteFormat
 import com.gabriele.pallino.logic.noteMarkdown
 import com.gabriele.pallino.logic.notePallino
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.compose.rememberLauncherForActivityResult
 
 /**
  * Notes, the archive or the templates ([NotesViewModel]); the lifecycle boundary. [scroll] is where the list is: kept
@@ -416,6 +419,8 @@ fun NoteRoute(
             scope.launch { viewModel.saveAsTemplate()?.let { template -> toaster.show("Template saved", "Open") { onOpenNote(template.id) } } }
         },
         pallinoFile = viewModel::pallino,
+        addPicture = viewModel::addPicture,
+        noteZip = viewModel::noteZip,
         onMerge = { other, keepCurrent ->
             scope.launch {
                 val kept = viewModel.merge(other, keepCurrent)
@@ -441,6 +446,10 @@ fun NoteDetailScreen(
     onMerge: (other: Note, keepCurrent: Boolean) -> Unit = { _, _ -> },
     /** The note as a .pallino file, with the titles of its tasks: made when it is saved. */
     pallinoFile: suspend () -> String? = { null },
+    /** Keeps a picked picture and gives the line that shows it ("![](img/…)"), or null. */
+    addPicture: suspend (String) -> String? = { null },
+    /** The note and its pictures in one zip, or null when it shows none. */
+    noteZip: suspend (NoteFormat) -> ByteArray? = { null },
 ) {
     if (state.isLoading) return
     val note = state.note
@@ -479,6 +488,23 @@ fun NoteDetailScreen(
     fun save(t: String = title.text, b: String = body.text) {
         // a title left empty is taken from the text (or a list's items), as on Add
         onAction(NoteAction.Edited(t, b))
+    }
+    // a picture from the system's picker (no permission needed), on its own line where the cursor is
+    val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val line = addPicture(uri.toString())
+            if (line == null) toaster.show("Couldn’t read that picture") else {
+                val t = body.text
+                val at = body.selection.max.coerceIn(0, t.length)
+                val before = t.substring(0, at)
+                val lead = if (before.isEmpty() || before.endsWith('\n')) "" else "\n"
+                val after = t.substring(at)
+                val trail = if (after.startsWith('\n')) "" else "\n"
+                val text = before + lead + line + trail + after
+                body = TextFieldValue(text, TextRange((before + lead + line + trail).length))
+                save(b = text)
+            }
+        }
     }
 
     /** The list's text, after a change in its editor. */
@@ -569,7 +595,14 @@ fun NoteDetailScreen(
                             leadingIcon = { Icon(AppIcons.NoteDoc, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                             onClick = {
                                 moreMenu = false
-                                current()?.let { exporter.saveMarkdown(noteFileName(it, NoteFormat.Markdown), noteMarkdown(it)) }
+                                current()?.let {
+                                    val name = noteFileName(it, NoteFormat.Markdown)
+                                    // with pictures, a zip of the note and its img/ folder
+                                    scope.launch {
+                                        noteZip(NoteFormat.Markdown)?.let { zip -> exporter.saveZip(name.substringBeforeLast('.') + ".zip", zip) }
+                                            ?: exporter.saveMarkdown(name, noteMarkdown(it))
+                                    }
+                                }
                             },
                         )
                         DropdownMenuItem(
@@ -579,7 +612,10 @@ fun NoteDetailScreen(
                                 moreMenu = false
                                 current()?.let {
                                     val name = noteFileName(it, NoteFormat.Pallino)
-                                    scope.launch { pallinoFile()?.let { file -> exporter.savePallino(name, file) } }
+                                    scope.launch {
+                                        noteZip(NoteFormat.Pallino)?.let { zip -> exporter.saveZip(name.substringBeforeLast('.') + ".zip", zip) }
+                                            ?: pallinoFile()?.let { file -> exporter.savePallino(name, file) }
+                                    }
                                 }
                             },
                         )
@@ -674,7 +710,7 @@ fun NoteDetailScreen(
                             onAction(NoteAction.TodoToggled(line + BookmarkMarkdown.notesLine(shown.body)))
                         }
                     }
-                } else NotePreview(shown.body, h, Modifier.weight(1f), titleLine = state.titleLine) { line -> onAction(NoteAction.TodoToggled(line)) }
+                } else NotePreview(shown.body, h, Modifier.weight(1f), titleLine = state.titleLine, pictures = state.pictures) { line -> onAction(NoteAction.TodoToggled(line)) }
             }
 
             // what to do with the note: take a list's ticked items away (with Undo), make tasks from it, open its tasks
@@ -683,6 +719,11 @@ fun NoteDetailScreen(
                     val stats = NoteStats(note.body)
                     if (stats.todos > stats.todosOpen) {
                         RowChip(AppIcons.Check, "Clear done", h) { onAction(NoteAction.ClearDone) }
+                    }
+                }
+                if (editing && !isList) {
+                    RowChip(AppIcons.Picture, "Picture", h) {
+                        pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     }
                 }
                 // the smart things to do with a note, in one menu: tasks from its text, a merge with a note like it.

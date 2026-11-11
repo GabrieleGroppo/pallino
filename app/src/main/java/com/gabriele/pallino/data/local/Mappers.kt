@@ -24,6 +24,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import com.gabriele.pallino.logic.notes.imageHash
+import com.gabriele.pallino.logic.notes.imageFiles
 
 /*
  * The only place where rows and models meet. A task, note or space is one row and its child rows (tags,
@@ -64,7 +66,10 @@ fun TaskRows.toModel() = Task(
     source = task.source,
 )
 
-/** A note as its rows. */
+/** The pictures note [noteId]'s [body] shows, as rows of note_attachments. */
+fun attachmentsOf(noteId: String, body: String): List<NoteAttachmentEntity> =
+    imageFiles(body).map { NoteAttachmentEntity(noteId, imageHash(it)) }.distinctBy { it.hash }
+
 /**
  * A note as its rows. [filterTags] are there when what its text gives was just worked out ([withDerived]), to be
  * written; null when they weren't read.

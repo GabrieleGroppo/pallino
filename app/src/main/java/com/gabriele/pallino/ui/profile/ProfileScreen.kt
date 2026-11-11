@@ -452,7 +452,12 @@ fun ProfileScreen(
                 exportNotes = true
             }
             ActionRow(AppIcons.Export, "Export backup", "One .json file with every task, note and preference") {
-                scope.launch { exporter.saveJson("pallino-backup-${LocalDate.now()}.json", viewModel.backup()) }
+                scope.launch {
+                    val file = viewModel.backupFile()
+                    // with pictures, a zip of the backup and its img/ folder
+                    if (file.zip) exporter.saveZip("pallino-backup-${LocalDate.now()}.zip", file.bytes)
+                    else exporter.saveJson("pallino-backup-${LocalDate.now()}.json", file.bytes.toString(Charsets.UTF_8))
+                }
             }
             ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) is added to what's here; notes (.md, .pallino or a .zip of them) to ${state.spaces.firstOrNull { it.id == settings.currentSpace }?.name.orEmpty()}") {
                 exporter.openFile { name, bytes -> viewModel.onAction(ProfileAction.FileImported(name, bytes)) }
@@ -541,7 +546,7 @@ fun ProfileScreen(
     if (exportNotes) {
         fun export(format: NoteFormat) {
             exportNotes = false
-            exporter.saveZip("pallino-notes-${format.ext}.zip", viewModel.notesZip(format))
+            scope.launch { exporter.saveZip("pallino-notes-${format.ext}.zip", viewModel.notesZip(format)) }
         }
         AlertDialog(
             onDismissRequest = { exportNotes = false },

@@ -182,6 +182,7 @@ class RoomPersistence(
                 dao.deleteNoteBodies(it)
                 dao.deleteNoteTags(it)
                 dao.deleteNoteFilterTags(it)
+                dao.deleteNoteAttachments(it)
             }
             dao.upsertNotes(changed.map { it.note })
             // a text is written only when it changed: pinning or moving a long note doesn't write it
@@ -190,8 +191,13 @@ class RoomPersistence(
             dao.insertNoteTags(changed.flatMap { it.tags })
             // the tags a note writes change only with what it is made from, and then it has them anew
             val derived = changed.filter { it.filterTags != null }
-            chunked(derived.map { it.note.id }) { dao.deleteNoteFilterTags(it) }
+            chunked(derived.map { it.note.id }) {
+                dao.deleteNoteFilterTags(it)
+                dao.deleteNoteAttachments(it)
+            }
             dao.insertNoteFilterTags(derived.flatMap { it.filterTags.orEmpty() })
+            // and so do the pictures it shows
+            dao.insertNoteAttachments(derived.flatMap { attachmentsOf(it.note.id, it.body) })
             markSaved("notes")
         }
         lastNotes = saved.associateBy { it.note.id }
@@ -211,6 +217,8 @@ class RoomPersistence(
             dao.updateNoteDerived(entity.id, d.preview, NOTE_DERIVED_VERSION, d.todoTotal, d.todoDone, d.titleLine)
             dao.deleteNoteFilterTags(listOf(entity.id))
             dao.insertNoteFilterTags(d.filterTags.mapIndexed { i, t -> NoteFilterTagEntity(entity.id, i, t) })
+            dao.deleteNoteAttachments(listOf(entity.id))
+            dao.insertNoteAttachments(attachmentsOf(entity.id, bodies[entity.id].orEmpty()))
         }
         ids.size == limit
     }

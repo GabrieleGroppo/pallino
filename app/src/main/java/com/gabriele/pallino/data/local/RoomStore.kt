@@ -12,6 +12,9 @@ import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Trashed
+import com.gabriele.pallino.logic.notes.imageHash
+import com.gabriele.pallino.logic.notes.imageFiles
+import com.gabriele.pallino.data.TrashCodec
 import com.gabriele.pallino.data.notes.NoteHeader
 import com.gabriele.pallino.data.updatedNote
 import com.gabriele.pallino.logic.notes.NOTE_DERIVED_VERSION
@@ -254,6 +257,8 @@ class RoomStore(
             dao.insertNoteTags(written.tags)
             dao.deleteNoteFilterTags(listOf(entity.id))
             dao.insertNoteFilterTags(written.filterTags.orEmpty())
+            dao.deleteNoteAttachments(listOf(entity.id))
+            dao.insertNoteAttachments(attachmentsOf(entity.id, written.body))
         }
         changed(Unit)
     }
@@ -268,6 +273,38 @@ class RoomStore(
             changed(Unit)
             yield()
         }
+    }
+
+    // ---------------------------------------------------------------- the pictures of the notes
+
+    suspend fun saveAttachment(row: AttachmentEntity) = withContext(io) {
+        open()
+        db.data().upsertAttachments(listOf(row))
+    }
+
+    suspend fun attachments(hashes: Collection<String>): List<AttachmentEntity> = withContext(io) {
+        open()
+        hashes.toList().chunked(500).flatMap { db.data().attachments(it) }
+    }
+
+    /**
+     * The pictures no note shows and no trash entry would show again, kept since before [before] (ISO-8601): what can go.
+     * The trash is read whole, its notes' texts too, so this runs in the background now and then.
+     */
+    suspend fun unusedAttachments(before: String): List<String> = withContext(io) {
+        open()
+        db.runInTransaction<List<String>> {
+            val dao = db.data()
+            val shown = dao.shownAttachments().toHashSet()
+            val trashed = dao.trash().mapNotNull { TrashCodec.decode(it.data) }
+                .flatMap { e -> e.notes.flatMap { imageFiles(it.body) } }.mapTo(HashSet(), ::imageHash)
+            dao.attachments().filter { it.createdAt < before && it.hash !in shown && it.hash !in trashed }.map { it.hash }
+        }
+    }
+
+    suspend fun forgetAttachments(hashes: List<String>) = withContext(io) {
+        open()
+        hashes.chunked(500).forEach { db.data().deleteAttachments(it) }
     }
 
     /** Reads with no writes: a [Persistence] whose saves are dropped. */

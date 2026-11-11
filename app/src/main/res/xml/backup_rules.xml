@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android's backup (Android 11 and older): everything but the Pallino Cloud session and the Google AI Studio key, which belong to this phone. -->
+<!--
+    Android's backup (Android 11 and older): everything but the Pallino Cloud session and the Google AI Studio key, which
+    belong to this phone, and the pictures of the notes (img/), too big for the 25 MB it keeps.
+-->
 <full-backup-content>
     <exclude domain="sharedpref" path="cloud_session.xml" />
     <exclude domain="sharedpref" path="ai_key.xml" />
+    <exclude domain="file" path="img/" />
 </full-backup-content>

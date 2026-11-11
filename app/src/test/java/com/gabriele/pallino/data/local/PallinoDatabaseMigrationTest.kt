@@ -246,4 +246,9 @@ class PallinoDatabaseMigrationTest {
             assertEquals(emptyList<Int?>(), dao.reminders().map { it.minutesBefore })
         } finally { db.close() }
     }
+
+    @Test fun version11AddsThePicturesOfTheNotes() {
+        helper.createDatabase(FILE, 10).close()
+        helper.runMigrationsAndValidate(FILE, 11, true, MIGRATION_9_10).close()
+    }
 }

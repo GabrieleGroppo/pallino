@@ -110,7 +110,18 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   blocco non chiuso resta testo e una formula che non si può disegnare si vede com'è scritta.
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
-  un indirizzo `#` e `&` non sono tag né progetti. Con Invio su un elemento di lista non vuoto
+  un indirizzo `#` e `&` non sono tag né progetti.
+  Immagini: in modifica **Picture** apre il selettore di foto di sistema (nessun permesso) e scrive
+  `![](img/<impronta>.webp)` sulla riga del cursore. Il file, ridotto a 2048 px e senza i dati della fotocamera, sta
+  nell'app con il nome dato dall'impronta SHA-256: la stessa foto in due note è un file solo. Da sola su una riga è un
+  blocco a tutta larghezza, con le parole tra le parentesi quadre sotto come didascalia (`![Al mare](img/…)`); un tocco
+  la apre a schermo intero, dove si ingrandisce. Nella scheda se ne vede la miniatura. Un'immagine dal web
+  (`![](https://…)`) resta un link da toccare: aprire una nota non chiede niente alla rete. Esportata, una nota con
+  immagini diventa uno zip con il `.md` (o `.pallino`) e la cartella `img/`, che le altre app leggono; così anche
+  "Export all notes" e il backup (`backup.json` e `img/`), che si importano di nuovo con le loro immagini. Un'immagine
+  che nessuna nota e nessuna voce del cestino mostra più si cancella dopo qualche giorno. Il backup di Android sul
+  cloud non porta le immagini (25 MB di limite); il passaggio diretto a un altro telefono sì. Con Invio su un elemento
+  di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
   L'unico controllo è **Preview** (to-do spuntabili).
 - **Preview** è un pulsante flottante sopra quello di invio, come Edit ↔ Preview nella pagina della nota: compare

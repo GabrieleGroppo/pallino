@@ -9,13 +9,14 @@ package com.gabriele.pallino.logic.notes
  *
  * H3 is "###" and the smaller ones, down to "######" (its [Block.level] says which: 0 to 3).
  */
-enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Math, Rule, Table }
+enum class BlockKind { H1, H2, H3, Todo, Bullet, Numbered, Quote, Paragraph, Code, Math, Rule, Table, Image }
 
 /**
  * [marker] is the number for a numbered item ("3." or "3)"), or a code block's language ("kotlin"). [level] is how far
  * a list item is under the ones above (0 to 3; in a list note 0 or 1), or how deep a quote is (">>" is 1). [line] is
  * where the block starts in the text; a code block's or a quote's [text] is its lines, a formula's its LaTeX, a
- * [table]'s its rows, their cells separated by " · ". A quote that starts with "[!TIP]" is a [callout].
+ * [table]'s its rows, their cells separated by " · ". A quote that starts with "[!TIP]" is a [callout]. A picture of
+ * the note alone on its line ([imageLineRe]) is an Image: its [text] the caption, its [marker] the path ("img/…").
  */
 data class Block(
     val kind: BlockKind,
@@ -240,6 +241,7 @@ private fun lineBlock(l: String, i: Int): Block? {
     bulletLineRe.matchEntire(l)?.let { return Block(BlockKind.Bullet, it.groupValues[1], i, level = listLevel(l)) }
     numberedLineRe.matchEntire(l)?.let { return Block(BlockKind.Numbered, it.groupValues[3], i, marker = it.groupValues[1] + it.groupValues[2], level = listLevel(l)) }
     quoteLineRe.matchEntire(l)?.let { return Block(BlockKind.Quote, it.groupValues[2], i, level = it.groupValues[1].count { c -> c == '>' } - 1) }
+    imageLineRe.matchEntire(l)?.let { return Block(BlockKind.Image, unescapeCaption(it.groupValues[1]), i, marker = it.groupValues[2]) }
     return Block(BlockKind.Paragraph, l, i)
 }
 

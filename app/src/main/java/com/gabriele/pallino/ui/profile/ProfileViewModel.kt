@@ -54,6 +54,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import com.gabriele.pallino.logic.notes.imageFiles
+import com.gabriele.pallino.data.attachments.AttachmentRepository
 
 /** A backup picked, waiting to be confirmed: added to what is here, or (an automatic one, [restoring]) replacing it. */
 data class PendingBackup(val contents: Backup.Contents, val restoring: Boolean)
@@ -124,6 +126,8 @@ class ProfileViewModel(
     private val aiKey: AiKeyRepository? = null,
     private val deleteCloudAccount: DeleteCloudAccount = DeleteCloudAccount(account, null),
     private val eraseThisPhone: EraseThisPhone = EraseThisPhone(account, transfer),
+    /** The pictures of the notes, for exports and imports; none in tests that don't need them. */
+    private val attachments: AttachmentRepository? = null,
 ) : ViewModel() {
     private val modelJobs = mutableMapOf<LocalModel, Job>()
     private val modelStates = models?.states ?: MutableStateFlow(emptyMap<LocalModel, ModelState>())
@@ -207,7 +211,7 @@ class ProfileViewModel(
         }
     }
 
-    private val importPicked = ImportPickedFile(transfer)
+    private val importPicked = ImportPickedFile(transfer, attachments)
 
     private suspend fun imported(name: String, bytes: ByteArray, s: ProfileUiState) {
         val space = s.spaces.firstOrNull { it.id == s.settings.currentSpace } ?: s.spaces.firstOrNull() ?: return
@@ -269,9 +273,21 @@ class ProfileViewModel(
     /** A full backup, to save as a file. */
     suspend fun backup(): String = transfer.exportBackup()
 
-    /** Every note as a file in one zip. */
-    fun notesZip(format: NoteFormat): ByteArray =
-        latest.let { l -> notesZip(l.notes, l.tasks, format) { id -> l.projects.firstOrNull { it.id == id }?.name } }
+    /** A full backup as the file to save: the .json, or a zip with the pictures of its notes when they show any. */
+    suspend fun backupFile(): BackupFile {
+        val json = transfer.exportBackup()
+        val pictures = pictureBytes(imageFiles(json))
+        return Backup.file(json) { pictures[it] }?.let { BackupFile(it, zip = true) } ?: BackupFile(json.toByteArray(Charsets.UTF_8), zip = false)
+    }
+
+    /** Every note as a file in one zip, with the pictures they show. */
+    suspend fun notesZip(format: NoteFormat): ByteArray = latest.let { l ->
+        val pictures = pictureBytes(l.notes.flatMap { imageFiles(it.body) }.distinct())
+        notesZip(l.notes, l.tasks, format, { id -> l.projects.firstOrNull { it.id == id }?.name }) { pictures[it] }
+    }
+
+    private suspend fun pictureBytes(files: List<String>): Map<String, ByteArray> =
+        files.mapNotNull { f -> attachments?.bytes(f)?.let { f to it } }.toMap()
 
     companion object {
         fun factory(container: AppContainer, defaultServer: String) = viewModelFactory {
@@ -280,9 +296,12 @@ class ProfileViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
                     container.syncProfile, defaultServer, container.localModels, container.aiKey, container.deleteCloudAccount,
-                    container.eraseThisPhone,
+                    container.eraseThisPhone, container.attachments,
                 )
             }
         }
     }
 }
+
+/** A backup as it is saved: a zip when it carries pictures, the .json otherwise. */
+class BackupFile(val bytes: ByteArray, val zip: Boolean)

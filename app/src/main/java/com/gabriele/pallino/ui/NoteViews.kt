@@ -54,6 +54,7 @@ import com.gabriele.pallino.ui.notes.calloutTitle
 import com.gabriele.pallino.ui.notes.markdownText
 import com.gabriele.pallino.ui.notes.quoteLines
 import com.gabriele.pallino.ui.bookmarks.BookmarkWebPreview
+import com.gabriele.pallino.ui.notes.CardPicture
 
 /** Marker colour for ==highlight==; text on it is always dark ([HighlightInk]) so it reads on any background. */
 val HighlightBg = Color(0xFFFFE27A)
@@ -120,6 +121,8 @@ fun NoteCard(n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick
                             CardCode(b.text, c.onCard)
                         } else if (b.kind == BlockKind.Math) {
                             CardFormula(b.text, c.onCard, 13.sp) { CardCode(b.text, c.onCard) }
+                        } else if (b.kind == BlockKind.Image) {
+                            CardPicture(b.marker, b.text, c.onCard)
                         } else Row(
                             Modifier.padding(start = 14.dp * b.level).then(if (b.kind == BlockKind.Quote) Modifier.height(IntrinsicSize.Min) else Modifier),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),

@@ -58,6 +58,12 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import com.gabriele.pallino.logic.notes.writtenText
+import com.gabriele.pallino.logic.notes.imageLine
+import com.gabriele.pallino.logic.notes.imageFiles
+import com.gabriele.pallino.data.attachments.Picture
+import com.gabriele.pallino.data.attachments.AttachmentRepository
+import com.gabriele.pallino.logic.NoteFormat
+import com.gabriele.pallino.logic.notesZip
 
 data class NoteUiState(
     val isLoading: Boolean = true,
@@ -96,6 +102,8 @@ data class NoteUiState(
     val shown: Note? = null,
     val shownTitle: String = "",
     val titleLine: Int? = null,
+    /** The sizes of the pictures the note shows, by file name: the preview keeps their room before reading them. */
+    val pictures: Map<String, Picture> = emptyMap(),
 )
 
 sealed interface NoteAction {
@@ -148,6 +156,8 @@ class NoteViewModel(
     private val appScope: CoroutineScope,
     private val extractNoteTasks: ExtractNoteTasks,
     private val compute: CoroutineDispatcher,
+    /** The pictures of the notes; none where a test doesn't need them. */
+    private val attachments: AttachmentRepository? = null,
 ) : ViewModel() {
     private data class Review(
         val source: Note? = null, val proposals: List<Proposed>? = null,
@@ -200,20 +210,31 @@ class NoteViewModel(
     /** What the page shows besides the note: Extract tasks' review, the places, the similar notes, the templates. */
     private data class Around(
         val review: Review, val places: List<String>, val similar: List<Pair<Note, Double>>, val templates: List<Note>,
-        val longText: FromText?,
+        val longText: FromText?, val pictures: Map<String, Picture> = emptyMap(),
     )
 
-    private val around = combine(review, placeNames, similar, notes.observeTemplates().map { all -> all.filter { it.id != id } }, longText, ::Around)
+    /** The sizes of the note's pictures, read again only when the pictures it shows change. */
+    private val pictures: Flow<Map<String, Picture>> = theNote
+        .map { imageFiles(it?.body.orEmpty()) }
+        .distinctUntilChanged()
+        .mapLatest { files -> if (files.isEmpty()) emptyMap() else attachments?.sizes(files).orEmpty() }
+        .onStart { emit(emptyMap()) }
+
+    private val around = combine(
+        combine(review, placeNames, similar, notes.observeTemplates().map { all -> all.filter { it.id != id } }, longText, ::Around),
+        pictures,
+    ) { a, p -> a.copy(pictures = p) }
 
     val uiState: StateFlow<NoteUiState> = combine(
         theNote, tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), around,
-    ) { note, taskItems, spaceList, projectList, (proposed, knownPlaces, alike, templates, long) ->
+    ) { note, taskItems, spaceList, projectList, a ->
+        val (proposed, knownPlaces, alike, templates, long) = a
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
             projects = projectList.filter { it.space == note.space }, linkedTasks = taskItems.count { it.noteId == id },
             similar = alike, templates = templates, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
-            extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces,
+            extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces, pictures = a.pictures,
         ).withText(note, long?.takeIf { it.note == note } ?: if (note.body.length <= READ_APART_CHARS) fromText(note) else null)
     }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteUiState())
 
@@ -383,6 +404,22 @@ class NoteViewModel(
         return notePallino(n, tasks.getTasks(), project)
     }
 
+    /**
+     * Keeps the picture at [uri] (one the user picked) and gives the line that shows it, to write in the text where the
+     * cursor is; null when it can't be read. The text, with the line in it, is saved as anything written.
+     */
+    suspend fun addPicture(uri: String): String? = attachments?.addImage(uri)?.let { imageLine(it.file) }
+
+    /** The note in [format] and the pictures it shows, in one zip; null when it shows none (it is saved as one file). */
+    suspend fun noteZip(format: NoteFormat): ByteArray? {
+        val n = settled() ?: return null
+        val files = imageFiles(n.body)
+        if (files.isEmpty()) return null
+        val pictures = files.mapNotNull { f -> attachments?.bytes(f)?.let { f to it } }.toMap()
+        val project = n.projectId?.let { p -> projects.getProjects().firstOrNull { it.id == p }?.name }
+        return notesZip(listOf(n), tasks.getTasks(), format, { project }) { pictures[it] }
+    }
+
     /** A template made from this note, to open; null for a template. */
     suspend fun saveAsTemplate(): Note? = settled()?.takeUnless { it.isTemplate }?.let { notes.saveAsTemplate(id) }
 
@@ -418,7 +455,7 @@ class NoteViewModel(
                 NoteViewModel(
                     id, container.notes, container.tasks, container.spaces, container.projects, container.places, container.settings,
                     container.trash,
-                    container.messages, container.appScope, container.extractNoteTasks, compute,
+                    container.messages, container.appScope, container.extractNoteTasks, compute, container.attachments,
                 )
             }
         }

@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android's backup and device transfer (Android 12+): everything but the Pallino Cloud session and the Google AI Studio key. -->
+<!--
+    Android's backup and device transfer (Android 12+): everything but the Pallino Cloud session and the Google AI Studio
+    key. The pictures of the notes (img/) go from phone to phone, not to the cloud backup, which keeps 25 MB per app:
+    Pallino's own backup (Profile → Export backup) carries them.
+-->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="cloud_session.xml" />
         <exclude domain="sharedpref" path="ai_key.xml" />
+        <exclude domain="file" path="img/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="cloud_session.xml" />

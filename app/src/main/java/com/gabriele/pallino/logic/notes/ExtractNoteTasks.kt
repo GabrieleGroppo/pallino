@@ -108,8 +108,9 @@ class ExtractNoteTasks(
  * What the user wrote in [note], for the AI: its title and text; of a bookmark, only the notes (and the title when it
  * isn't the page's), not what the site says.
  */
-internal fun textForAi(note: Note): String =
-    if (note.type == NoteType.Bookmark && note.writtenTitle.isEmpty()) note.writtenText else note.writtenTitle + "\n" + note.writtenText
+internal fun textForAi(note: Note): String = withoutImages(
+    if (note.type == NoteType.Bookmark && note.writtenTitle.isEmpty()) note.writtenText else note.writtenTitle + "\n" + note.writtenText,
+)
 
 /** A note's new tasks carry its tags, after their own (three at most, as always); a task changed keeps its own. */
 private fun List<Proposed>.withTagsOf(note: Note): List<Proposed> =

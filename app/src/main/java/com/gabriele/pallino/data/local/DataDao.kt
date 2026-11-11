@@ -65,6 +65,15 @@ interface DataDao {
 
     @Upsert fun upsertTasks(rows: List<TaskEntity>)
 
+    // the pictures of the notes
+    @Upsert fun upsertAttachments(rows: List<AttachmentEntity>)
+    @Query("SELECT * FROM attachments WHERE hash IN (:hashes)") fun attachments(hashes: List<String>): List<AttachmentEntity>
+    @Query("SELECT * FROM attachments") fun attachments(): List<AttachmentEntity>
+    @Query("DELETE FROM attachments WHERE hash IN (:hashes)") fun deleteAttachments(hashes: List<String>)
+    @Query("SELECT DISTINCT hash FROM note_attachments") fun shownAttachments(): List<String>
+    @Query("DELETE FROM note_attachments WHERE note_id IN (:noteIds)") fun deleteNoteAttachments(noteIds: List<String>)
+    @Insert fun insertNoteAttachments(rows: List<NoteAttachmentEntity>)
+
     // a task's links to a note or a parent task that has gone, emptied before a transaction ends, as SET NULL does
     @Query("UPDATE tasks SET note_id = NULL WHERE note_id IS NOT NULL AND note_id NOT IN (SELECT id FROM notes)")
     fun dropLinksToGoneNotes()

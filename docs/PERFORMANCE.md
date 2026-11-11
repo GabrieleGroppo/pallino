@@ -38,7 +38,7 @@ pesante, oppure altri punti non possono partire. I punti non bloccanti sono migl
 | 12 | Testo in `note_bodies` e chiavi esterne | No | 8, 11 | Medio | [x] (1 e 2; il 3 no, deciso dal proprietario) |
 | 13 | R8, Baseline Profile, Macrobenchmark | No | 1 | Medio | [x] (misure di release da raccogliere: benchmark/BENCHMARK.md) |
 | 14 | Riuso e code smells | No | — | Grande, a pezzi | [ ] |
-| 15 | Immagini nelle note | No | 6, 7, 8 | Grande | [ ] |
+| 15 | Immagini nelle note | No | 6, 7, 8 | Grande | [x] (fasi 1, 2 e parte della 3; il sync con la fase 4) |
 | 16 | Contratto comune delle formule con la versione Svelte | No | — | Medio | [x] (metà Android) |
 
 ## Contesto in breve
@@ -671,6 +671,27 @@ compila con questi numeri, su build di release.
 **Protezioni.** Mai decodificare un originale a piena risoluzione né sul thread principale; leggere prima le
 dimensioni e rifiutare ciò che è fuori limite. Il testo inviato a Extract tasks non contiene i riferimenti alle
 immagini. Test di andata e ritorno su export e import, sui backup vecchi, sulla pulizia con una nota nel cestino.
+
+**Fatto (11 novembre 2026).** Scelte del proprietario: file per hash (`img/<sha256>.webp`), didascalia dal testo
+alternativo di un'immagine da sola sulla riga.
+- Fase 1: `logic/notes/NoteImages.kt` (riferimenti, riga di un'immagine, testo senza immagini per l'AI); blocco
+  `BlockKind.Image` nel parser (solo file locali da soli sulla riga; nel codice, in una frase, in una lista o dal web
+  resta quello che era). Room 11, `AutoMigration(10, 11)`: `attachments(hash, mime, width, height, bytes, created_at)` e
+  `note_attachments(note_id, hash)`, scritta come i tag dei filtri quando cambia il testo. `AttachmentRepository` e
+  `LocalAttachmentRepository`: decodifica con `ImageDecoder` alla misura (lato lungo 2048, oltre 200 MP rifiuta),
+  WebP 85, miniatura 320 px, scrittura atomica, `ImageReduction` condiviso con la foto del profilo. Pulsante
+  **Picture** nell'editor (Photo Picker). Anteprima: `NotePicture` con Coil, spazio tenuto dalle misure in
+  `NoteUiState.pictures`, didascalia, visore a schermo intero con zoom. Pulizia giornaliera
+  (`AttachmentCleanupWorker`): via ciò che nessuna nota e nessuna voce del cestino mostra, dopo 3 giorni.
+- Fase 2: zip della nota (`.md` o `.pallino` con `img/`), "Export all notes" con `img/`, backup come zip
+  (`backup.json` e `img/`) solo quando ci sono immagini, altrimenti il JSON di sempre; l'import legge tutti e tre,
+  controllando che ogni file sia il suo hash. Backup di Android: `img/` fuori dal cloud, dentro il trasferimento.
+- Fase 3, in parte: la miniatura nelle card quando l'immagine è tra i primi blocchi, il visore. Restano la colonna
+  `cover_hash` (una copertina anche quando l'immagine è più in basso), la fotocamera, la miniatura dei bookmark.
+- Fase 4 (sync dei file su Pallino Cloud): con il server, che non è in questo repository.
+- Test: `NoteImagesTest`, `AttachmentsTest` (hash, misure, pulizia con la nota nel cestino e dopo), migrazione 10→11.
+  Sull'emulatore: foto scelta (912×2048, 29 KB, miniatura 3,5 KB), anteprima, visore, `note_attachments`, zip della
+  nota con `img/`, import dello zip con la foto ritrovata.
 
 ## 16 · Contratto comune delle formule con la versione Svelte
 
