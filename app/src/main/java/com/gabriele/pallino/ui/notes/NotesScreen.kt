@@ -254,13 +254,31 @@ fun NotesScreen(
                 } else if (archive && !selecting) {
                     RoundIconButton(AppIcons.Close, "Close the archive", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
                 } else if (!selecting) {
-                    RoundIconButton(AppIcons.Import, "Import notes", onImport, iconSize = 22.dp, background = fill, tint = h.fg)
-                    RoundIconButton(AppIcons.Template, "Templates", onOpenTemplates, iconSize = 22.dp, background = fill, tint = h.fg)
-                    val archived = state.archivedCount
-                    RoundIconButton(
-                        AppIcons.Archive, if (archived == 0) "Archive" else "Archive, $archived " + if (archived == 1) "note" else "notes",
-                        onOpenArchive, iconSize = 22.dp, background = fill, tint = h.fg,
-                    )
+                    // import, the templates and the archive: one menu, so the header keeps only Filters beside the title
+                    Box {
+                        var menu by remember { mutableStateOf(false) }
+                        RoundIconButton(AppIcons.More, "More: import, templates, archive", { menu = true }, iconSize = 22.dp, background = fill, tint = h.fg)
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
+                            DropdownMenuItem(
+                                text = { Text("Import notes", color = Ink.Text) },
+                                leadingIcon = { Icon(AppIcons.Import, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                onClick = { menu = false; onImport() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Templates", color = Ink.Text) },
+                                leadingIcon = { Icon(AppIcons.Template, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                onClick = { menu = false; onOpenTemplates() },
+                            )
+                            val archived = state.archivedCount
+                            DropdownMenuItem(
+                                text = { Text("Archive", color = Ink.Text) },
+                                leadingIcon = { Icon(AppIcons.Archive, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                // how many notes wait there, as the button showed before
+                                trailingIcon = if (archived == 0) null else { { Text("$archived", color = Ink.Muted, fontSize = 14.sp) } },
+                                onClick = { menu = false; onOpenArchive() },
+                            )
+                        }
+                    }
                 }
             }
             Row(
