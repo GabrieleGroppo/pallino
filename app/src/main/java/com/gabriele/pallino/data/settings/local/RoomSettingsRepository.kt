@@ -70,7 +70,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
     private fun DataEditor.current() = AppSettings(
         extractionMode = extractionMode, localModel = localModel, cloudAiSteps = cloudAiSteps,
-        firstName = firstName, lastName = lastName, theme = theme, lowColour = lowColour, noteFont = noteFont,
+        firstName = firstName, lastName = lastName, theme = theme, lowColour = lowColour, materialYou = materialYou, noteFont = noteFont,
         swipeRight = swipeRight, swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
         addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, sharedNavigation = sharedSpaceNavigation,
@@ -99,6 +99,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.lastName != before.lastName) lastName = after.lastName
         if (after.theme != before.theme) theme = after.theme
         if (after.lowColour != before.lowColour) lowColour = after.lowColour
+        if (after.materialYou != before.materialYou) materialYou = after.materialYou
         if (after.noteFont != before.noteFont) noteFont = after.noteFont
         if (after.swipeRight != before.swipeRight) swipeRight = after.swipeRight
         if (after.swipeLeft != before.swipeLeft) swipeLeft = after.swipeLeft

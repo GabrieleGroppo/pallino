@@ -17,6 +17,8 @@ data class AppSettings(
     val lastName: String = "",
     val theme: ThemeMode = ThemeMode.System,
     val lowColour: Boolean = false,
+    /** Material You: the lists, sheets and menus take their colours from the phone's wallpaper (Android 12 and later). */
+    val materialYou: Boolean = false,
     /** The typeface of notes. */
     val noteFont: NoteFont = NoteFont.Default,
     val swipeRight: SwipeAction = SwipeAction.Complete,

@@ -139,10 +139,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val appModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
     val app by appModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    // the theme and low colour chosen in Profile: set before the screens below read them, so none draws with the old
+    // the theme, low colour and Material You chosen in Profile: set before the screens below read them, so none draws with the old
     if (!app.isLoading) {
         if (Appearance.theme != app.theme) Appearance.theme = app.theme
         if (Appearance.lowColour != app.lowColour) Appearance.lowColour = app.lowColour
+        if (Appearance.materialYou != app.materialYou) Appearance.materialYou = app.materialYou
         if (Appearance.noteFont != app.noteFont) Appearance.noteFont = app.noteFont
     }
     val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))

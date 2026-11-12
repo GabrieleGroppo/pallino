@@ -3,6 +3,8 @@ package com.gabriele.pallino.ui.theme
 import com.gabriele.pallino.data.*
 
 import com.gabriele.pallino.ui.theme.*
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import org.junit.After
@@ -17,6 +19,8 @@ class AppearanceTest {
         Appearance.theme = ThemeMode.System
         Appearance.systemDark = false
         Appearance.lowColour = false
+        Appearance.materialYou = false
+        Appearance.wallpaper = null
     }
 
     private fun contrast(a: Color, b: Color): Float {
@@ -97,4 +101,48 @@ class AppearanceTest {
             assertTrue("neutral button, dark=$dark", contrast(n.onStrong, n.strong) >= 7f)
         }
     }
+
+    /** Material's own schemes stand for a wallpaper's: Android builds those with the same tones. */
+    private val wallpaper = WallpaperColours(lightColorScheme(), darkColorScheme())
+
+    @Test
+    fun materialYouTakesTheWallpapersColoursOnlyWhenOnAndAvailable() {
+        val before = Ink.Surface
+        Appearance.materialYou = true // a phone before Android 12: no wallpaper colours, nothing changes
+        assertEquals(before, Ink.Surface)
+        Appearance.wallpaper = wallpaper
+        assertEquals(wallpaper.light.surface, Ink.Surface)
+        assertEquals(wallpaper.light.primary, Ink.Accent)
+        Appearance.theme = ThemeMode.Dark
+        assertEquals(wallpaper.dark.surface, Ink.Surface)
+        assertEquals(wallpaper.light.primary, Ink.Neutral) // the header with white on it is the same in both themes
+        Appearance.materialYou = false
+        assertEquals(DarkSurfaceForTest, Ink.Surface)
+    }
+
+    @Test
+    fun textReadsOnTheWallpapersColoursInBothThemes() {
+        Appearance.wallpaper = wallpaper
+        Appearance.materialYou = true
+        for (dark in listOf(false, true)) {
+            Appearance.theme = if (dark) ThemeMode.Dark else ThemeMode.Light
+            for (bg in listOf(Ink.Surface, Ink.Elevated, Ink.Chip, Ink.Backdrop, Ink.NeutralContainer)) {
+                assertTrue("Text, dark=$dark", contrast(Ink.Text, bg) >= 7f)
+                assertTrue("Muted, dark=$dark", contrast(Ink.Muted, bg) >= 4.5f)
+                assertTrue("Danger, dark=$dark", contrast(Ink.Danger, bg) >= 4.5f)
+            }
+            assertTrue("Faint, dark=$dark", contrast(Ink.Faint, Ink.Surface) >= 4.5f)
+            assertTrue("OnAccent, dark=$dark", contrast(Ink.OnAccent, Ink.Accent) >= 4.5f)
+            assertTrue("Accent on the page, dark=$dark", contrast(Ink.Accent, Ink.Surface) >= 3f)
+            assertTrue("Outline, dark=$dark", contrast(Ink.Outline, Ink.Surface) >= 3f)
+            assertTrue("white on the neutral header, dark=$dark", contrast(Color.White, Ink.Neutral) >= 4.5f)
+            assertTrue("white on a message, dark=$dark", contrast(Color.White, Ink.Toast) >= 7f)
+            Palettes.indices.forEach { i ->
+                val s = Space("S", i)
+                assertTrue("space ink on the page, palette $i, dark=$dark", contrast(s.ink, Ink.Surface) >= 4.5f)
+            }
+        }
+    }
 }
+
+private val DarkSurfaceForTest = Color(0xFF131317)

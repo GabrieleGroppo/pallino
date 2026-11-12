@@ -525,6 +525,13 @@ principali (invio su Add, Done, Edit, scelte attive). Le schede delle note diven
 schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`), così le due modalità
 stanno in un posto solo.
 
+**Material You**: Profilo → *Appearance* → *Material You* (solo da Android 12, prima l'interruttore non c'è).
+Pagine, fogli, menu, schede, testo e controlli neutri prendono i colori dello sfondo del telefono, nel tema chiaro o
+scuro; l'intestazione di Focus e Profilo diventa il colore principale dello sfondo, con il bianco sopra. Gli spazi
+tengono i loro colori. Nel codice `WallpaperColours` legge i colori all'apertura (cambiare sfondo ricrea l'attività)
+e `Ink` li usa al posto dei propri finché l'interruttore è acceso; spento, tutto torna come prima. La scelta è salvata
+nel database e nel backup.
+
 **Font delle note**: Profilo → *Appearance* → *Note font*: **Inter** (il default), **Atkinson Hyperlegible**,
 **Literata** (serif da lettura), **iA Writer Quattro** o **System** (quello del telefono, com'era prima). Vale per il
 titolo e il testo delle note, nell'editor, nell'anteprima e nelle schede; il resto dell'app resta col font del
@@ -576,7 +583,7 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema e Low colour), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+(tema, Low colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 schedule e navigazione condivisa tra le schede), e in fondo la versione installata
 ("0.14-beta (build N)").
 
@@ -629,7 +636,7 @@ Sezione **Data**:
 - *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
   riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, spazio e filtri di Tasks) sono salvate nel database.
+Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, Material You, spazio e filtri di Tasks) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la

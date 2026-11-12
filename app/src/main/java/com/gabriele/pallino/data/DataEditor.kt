@@ -289,6 +289,16 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("lowColour", v.toString())
         }
 
+    private var materialYouState = false
+
+    /** Neutral colours from the phone's wallpaper (Android 12 and later); the UI applies it. */
+    var materialYou: Boolean
+        get() = materialYouState
+        set(v) {
+            materialYouState = v
+            persistence?.setSetting("materialYou", v.toString())
+        }
+
     /**
      * The reminder every task with a day and a time gets without asking: this many minutes before it (0, the default,
      * at its time), or null for none.
@@ -587,6 +597,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         lowColourState = get("lowColour") == "true"
+        materialYouState = get("materialYou") == "true"
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
@@ -664,6 +675,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("quickToggleOrder", quickToggleOrderState.encode())
         put("theme", themeState.name.lowercase())
         put("lowColour", lowColourState.toString())
+        put("materialYou", materialYouState.toString())
         put("noteFont", noteFontState.key)
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")

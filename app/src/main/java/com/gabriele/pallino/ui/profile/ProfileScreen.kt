@@ -388,6 +388,14 @@ fun ProfileScreen(
                 "Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.",
                 settings.lowColour,
             ) { change { s -> s.copy(lowColour = it) } }
+            // the wallpaper's colours exist from Android 12: before it the switch would do nothing, so it isn't shown
+            if (WallpaperColours.supported) {
+                SettingSwitch(
+                    "Material You",
+                    "Lists, sheets, menus and the Focus and Profile header take their colours from your wallpaper. Spaces keep their own.",
+                    settings.materialYou,
+                ) { change { s -> s.copy(materialYou = it) } }
+            }
 
             Spacer(Modifier.height(8.dp))
             Section("Navigation")
