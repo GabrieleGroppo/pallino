@@ -38,6 +38,8 @@ data class AppSettings(
     /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task with no time written. */
     val dayParts: DayParts = DayParts(),
     val sharedNavigation: Boolean = false,
+    /** One space on every tab: the one picked on Notes, Tasks or Add is the space of the others. */
+    val syncSpaces: Boolean = false,
     val autoBackup: Boolean = true,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),
     val navigation: NavigationPreferences = NavigationPreferences(),

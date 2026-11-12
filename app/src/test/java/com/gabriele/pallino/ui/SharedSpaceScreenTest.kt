@@ -165,6 +165,47 @@ class SharedSpaceScreenTest {
         assertTrue("handle $handle under the dots $dots", handle.right <= dots.left)
     }
 
+    @Test fun withTheSameSpaceOnEveryTabAChipOfNotesMovesTasksAndAdd() {
+        val data = TestData()
+        val work = data.store.addSpace("Work", 0)
+        data.store.addTask(Task(tid(0), sid(0), "Personal task", day = inDays(0)))
+        data.store.addTask(Task(tid(0), work, "Work task", day = inDays(0)))
+        data.store.syncSpaces = true
+        var tab by mutableStateOf(NavTab.Notes)
+        rule.setContent {
+            when (tab) {
+                NavTab.Notes -> NotesScreen(data, onNav = { tab = it }, onOpenNote = {})
+                else -> TasksScreen(data, Toaster(), onNav = { tab = it })
+            }
+        }
+        // the chips stay: no dots of the Labs
+        rule.onAllNodes(hasContentDescription("Space:", substring = true)).assertCountEquals(0)
+        rule.onNodeWithContentDescription("Work").performClick()
+        rule.onNodeWithContentDescription("Work, selected").assertExists()
+        rule.waitUntil { data.store.space == work }
+        rule.onNodeWithText("Tasks").performClick()
+        rule.onNodeWithContentDescription("Work, selected").assertExists()
+        rule.onNodeWithText("Work task").assertExists()
+        rule.onAllNodesWithText("Personal task").assertCountEquals(0)
+        // All on Tasks is All on Notes too
+        rule.onNodeWithContentDescription("All").performClick()
+        rule.onNodeWithText("Notes").performClick()
+        rule.onNodeWithContentDescription("All, selected").assertExists()
+        assertEquals(work, data.store.space) // Add keeps the last space
+    }
+
+    @Test fun theSwitchInProfileAlignsTheTabsOnAddsSpace() {
+        val data = TestData()
+        val work = data.store.addSpace("Work", 0)
+        data.store.space = work
+        data.store.selectSpaceScope(null) // Notes and Tasks on All, Add on Work
+        data.store.notesSpace = sid(0)
+        kotlinx.coroutines.runBlocking { data.container.settings.updateSettings { it.copy(syncSpaces = true) } }
+        assertTrue(data.store.syncSpaces)
+        assertEquals(work, data.store.notesSpace)
+        assertEquals(work, data.store.tasksSpace)
+    }
+
     @Test fun theTrialIsAbsentUntilEnabled() {
         val data = TestData()
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }

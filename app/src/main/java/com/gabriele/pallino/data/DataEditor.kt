@@ -142,6 +142,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     private var navigationState = NavigationPreferences()
     private var sharedSpaceNavigationState = false
+    private var syncSpacesState = false
     private var notesSpaceState: SpaceId? = null
     private var noteFiltersState = NoteFilters()
     private var tasksSpaceState: SpaceId? = null
@@ -151,7 +152,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     var space: SpaceId
         get() = spaceState
         set(v) {
-            if (sharedSpaceNavigationState) selectSpaceScope(v) else {
+            if (spacesShared) selectSpaceScope(v) else {
                 val changed = spaceState != v
                 spaceState = v
                 persistence?.setSetting("space", v.value)
@@ -203,6 +204,21 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("sharedSpaceNavigation", v.toString())
             if (v) selectSpaceScope(spaceState)
         }
+
+    /**
+     * One space on every tab, with the screens as they are (chips on Notes and Tasks, dots on Add): the space picked
+     * on one is the space of the others. The Labs' [sharedSpaceNavigation] does it too, with its dots on every tab.
+     */
+    var syncSpaces: Boolean
+        get() = syncSpacesState
+        set(v) {
+            syncSpacesState = v
+            persistence?.setSetting("syncSpaces", v.toString())
+            if (v) selectSpaceScope(spaceState)
+        }
+
+    /** Add, Tasks, Notes (and, with the Labs' dots, Focus) share one space: [syncSpaces] or [sharedSpaceNavigation]. */
+    val spacesShared: Boolean get() = syncSpacesState || sharedSpaceNavigationState
 
     /** Overview screens allow All (null); Add keeps its last concrete destination until it is opened. */
     val sharedSpaceScope: SpaceId? get() = tasksSpaceState?.takeIf { spaceOf(it) != null }
@@ -630,7 +646,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             hideDone = get("tasksHideDone")?.toBooleanStrictOrNull() ?: none.hideDone,
         )
         sharedSpaceNavigationState = get("sharedSpaceNavigation") == "true"
-        if (sharedSpaceNavigationState) {
+        syncSpacesState = get("syncSpaces") == "true"
+        if (spacesShared) {
             if (notesSpaceState != tasksSpaceState) noteFiltersState = noteFiltersState.forOtherSpace()
             notesSpaceState = tasksSpaceState
         }
@@ -689,6 +706,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("autoBackup", autoBackupState.toString())
         put("speechLanguage", speechLanguageState)
         put("sharedSpaceNavigation", sharedSpaceNavigationState.toString())
+        put("syncSpaces", syncSpacesState.toString())
         put("tasksSpace", tasksSpaceState?.value.orEmpty())
         put("notesSpace", notesSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())

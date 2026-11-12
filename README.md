@@ -497,6 +497,14 @@ preferenza per uno spazio; altrimenti si astiene. Le scelte automatiche non alim
 habits** cancella i conteggi. Tutto è locale e facoltativo, senza rete. Regole, interruttori e conteggi sono inclusi
 nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spazio viene eliminato.
 
+**Stesso spazio in ogni scheda (spento di default)**: Profilo → *Navigation* → **Same space on every tab**. Lo
+spazio scelto in Notes, in Tasks o su Add diventa quello delle altre schede: scegliendo Rotaract in Notes, anche Tasks
+e Add sono su Rotaract. Le schermate restano come sono, con i chip in Notes e Tasks e i pallini su Add. **All** in
+Notes o Tasks mostra tutti gli spazi in entrambe; Add, che ha bisogno di uno spazio in cui salvare, resta sull'ultimo
+scelto, e aprendolo da All le altre schede tornano su quello. Cambiando spazio si tolgono i filtri per progetto,
+persona e tag, come con la navigazione dei Labs. Template e Focus restano indipendenti. Con la navigazione dei Labs
+accesa l'interruttore è acceso e non si spegne da lì. La scelta è salvata nel database e nel backup.
+
 **Navigazione per spazio (sperimentale, spenta di default)**: Profilo → *Labs* → **Shared space navigation
 (experimental)**. Porta la barra verticale di pallini di Add anche in **Tasks, Notes e Focus**, a metà schermo
 sul lato destro, in una pillola; su **Add** restano i pallini di sempre, senza pillola e senza All spaces (serve uno

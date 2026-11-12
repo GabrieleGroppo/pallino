@@ -23,14 +23,14 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
     override fun observeNotesPreferences(): Flow<NotesPreferences> = data.observe {
         NotesPreferences(
-            space = if (sharedSpaceNavigation) sharedSpaceScope else notesSpace,
+            space = if (spacesShared) sharedSpaceScope else notesSpace,
             filters = noteFilters, sharedNavigation = sharedSpaceNavigation, currentSpace = space,
             navigation = navigation,
         )
     }
 
     override suspend fun showNotesOf(space: SpaceId?) = data.edit {
-        if (sharedSpaceNavigation) selectSpaceScope(space) else {
+        if (spacesShared) selectSpaceScope(space) else {
             if (notesSpace != space) noteFilters = noteFilters.forOtherSpace(toAll = space == null)
             notesSpace = space
         }
@@ -47,7 +47,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     }
 
     override suspend fun showTasksOf(space: SpaceId?) = data.edit {
-        if (sharedSpaceNavigation) selectSpaceScope(space) else {
+        if (spacesShared) selectSpaceScope(space) else {
             if (tasksSpace != space) taskFilters = taskFilters.forOtherSpace(toAll = space == null)
             tasksSpace = space
         }
@@ -74,7 +74,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         swipeRight = swipeRight, swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
         addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, sharedNavigation = sharedSpaceNavigation,
-        autoBackup = autoBackup, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
+        syncSpaces = syncSpaces, autoBackup = autoBackup, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
         legacyName = legacyName,
     )
 
@@ -85,7 +85,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     override suspend fun applyOpeningSpace(task: TaskId?) = data.edit { applyOpeningSpace(notificationTaskId = task) }
 
     override suspend fun alignOverviewsOnAdd() = data.edit {
-        if (sharedSpaceNavigation && sharedSpaceScope == null) selectSpaceScope(space)
+        if (spacesShared && sharedSpaceScope == null) selectSpaceScope(space)
     }
 
     override suspend fun updateSettings(change: (AppSettings) -> AppSettings): Unit = data.edit {
@@ -113,6 +113,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.quickToggles != before.quickToggles) quickToggleOrder = after.quickToggles
         if (after.dayParts != before.dayParts) dayParts = after.dayParts
         if (after.sharedNavigation != before.sharedNavigation) sharedSpaceNavigation = after.sharedNavigation
+        if (after.syncSpaces != before.syncSpaces) syncSpaces = after.syncSpaces
         if (after.autoBackup != before.autoBackup) autoBackup = after.autoBackup
         if (after.spaceOpening != before.spaceOpening) spaceOpening = after.spaceOpening
         if (after.navigation != before.navigation) navigation = after.navigation

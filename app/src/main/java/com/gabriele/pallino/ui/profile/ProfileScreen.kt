@@ -400,6 +400,14 @@ fun ProfileScreen(
             Spacer(Modifier.height(8.dp))
             Section("Navigation")
             ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder tabs or choose which ones to show") { showNavigation = true }
+            // the Labs' shared navigation shares the space too: then this one is on and can't be turned off here
+            SettingSwitch(
+                "Same space on every tab",
+                if (settings.sharedNavigation) "On with Shared space navigation, in Labs."
+                else "Pick a space in Notes, Tasks or Add and the other tabs are on it too. All, in Notes and Tasks, shows every space; Add keeps the last one.",
+                settings.syncSpaces || settings.sharedNavigation,
+                enabled = !settings.sharedNavigation,
+            ) { change { s -> s.copy(syncSpaces = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Add")
@@ -496,7 +504,7 @@ fun ProfileScreen(
             ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
             SettingSwitch(
                 "Shared space navigation (experimental)",
-                "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All, at the top of the overviews, shows every space. Turn off to return to separate selections.",
+                "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All, at the top of the overviews, shows every space. Turn off for the chips again: the tabs keep one space only with Same space on every tab.",
                 settings.sharedNavigation,
             ) { change { s -> s.copy(sharedNavigation = it) } }
 
@@ -895,14 +903,15 @@ private fun timeLabel(t: LocalTime) = "%d:%02d".format(t.hour, t.minute)
 
 @Composable
 private fun SettingSwitch(
-    title: String, sub: String, on: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onChange: (Boolean) -> Unit,
+    title: String, sub: String, on: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    enabled: Boolean = true, onChange: (Boolean) -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Ink.Chip)
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -915,6 +924,7 @@ private fun SettingSwitch(
         Switch(
             checked = on,
             onCheckedChange = null,
+            enabled = enabled,
             colors = SwitchDefaults.colors(checkedTrackColor = Ink.Accent, checkedThumbColor = Ink.OnAccent),
         )
     }
