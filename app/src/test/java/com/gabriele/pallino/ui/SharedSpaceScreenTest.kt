@@ -1,9 +1,16 @@
 package com.gabriele.pallino.ui
 
 import com.gabriele.pallino.ui.capture.CaptureState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -126,6 +133,49 @@ class SharedSpaceScreenTest {
         rail().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(sid(0), data.store.space)
         rule.onAllNodes(hasContentDescription("All spaces", substring = true)).assertCountEquals(0)
+    }
+
+    @Test fun theDotsStayInThePlaceTheyHaveOnAddWhenTheTabChanges() {
+        val data = TestData()
+        data.store.addSpace("Work", 0)
+        data.store.addSpace("Third", 1)
+        data.store.sharedSpaceNavigation = true
+        var tab by mutableStateOf(NavTab.Add)
+        rule.setContent {
+            when (tab) {
+                NavTab.Add -> CaptureScreen(data, CaptureState(), Toaster(), onNav = { tab = it }, onOpenProfile = {})
+                NavTab.Tasks -> TasksScreen(data, Toaster(), onNav = { tab = it })
+                NavTab.Notes -> NotesScreen(data, onNav = { tab = it }, onOpenNote = {})
+                else -> FocusScreen(data, Toaster(), onNav = { tab = it })
+            }
+        }
+        val onAdd = rail().fetchSemanticsNode().boundsInRoot
+        // at the middle of the screen, as in the overviews, and not pushed down by Add's own room
+        assertEquals(rule.onRoot().fetchSemanticsNode().boundsInRoot.center.y, onAdd.center.y, 0.5f)
+        for (overview in listOf(NavTab.Tasks, NavTab.Notes, NavTab.Focus)) {
+            tab = overview
+            rule.waitForIdle()
+            val there = rail().fetchSemanticsNode().boundsInRoot
+            assertEquals("$overview left", onAdd.left, there.left, 0.5f)
+            assertEquals("$overview right", onAdd.right, there.right, 0.5f)
+            assertEquals("$overview top", onAdd.top, there.top, 0.5f)
+            assertEquals("$overview bottom", onAdd.bottom, there.bottom, 0.5f)
+        }
+    }
+
+    @Test fun withLessRoomTheDotsStayInItAboveWhatIsUnderThem() {
+        // as on Add with the keyboard up: the room ends above the middle of the screen (450dp)
+        rule.setContent {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().height(300.dp)) {
+                    SpaceDots(3, 0, Color.Black, listOf("A", "B", "C"), {},
+                        Modifier.align(Alignment.CenterEnd).spaceDotsPlace(bare = true, bottom = 100.dp))
+                }
+            }
+        }
+        val dots = rail().fetchSemanticsNode().boundsInRoot
+        assertEquals(200f, dots.bottom, 0.5f)
+        assertEquals(84f, dots.height, 0.5f)
     }
 
     @Test fun swipesOutsideTheAddDotsDoNotChangeSpaceOrOpenSearch() {

@@ -371,7 +371,7 @@ fun NotesScreen(
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+    if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, ::pickScope, Modifier.align(Alignment.CenterEnd))
     if (sheet && !templates) NoteFiltersSheet(
         filters = filters, projects = spaceProjects, tags = tagsHere, space = sp,
         count = count, onChange = { onAction(NotesAction.FiltersChanged(it)) }, onDismiss = { sheet = false },

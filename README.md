@@ -60,7 +60,9 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   giù come i pallini.
 - Tap o trascinamento sui pallini a destra per cambiare spazio, con una vibrazione a ogni cambio.
   Anche con la navigazione sperimentale di Labs Add tiene i pallini senza pillola, e il testo lascia loro la sua
-  striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini.
+  striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini. Stanno a metà dello
+  schermo, nello stesso punto dei pallini nella pillola di Tasks, Notes e Focus: cambiando tab non si spostano. Con la
+  tastiera aperta salgono quanto serve, restando sopra Preview e il tasto d'invio.
   Gli swipe fuori dal selettore non cambiano spazio né aprono Search.
 - **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
 - **Bookmark** (sperimentale): incolla un URL e vengono caricati titolo, descrizione e immagine pubblica della pagina
@@ -426,7 +428,7 @@ i giorni vuoti non spingono fuori quelli buoni. Restano sul telefono: per una co
 
 **Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space* (una bozza: nome, colore e
 prompt, e lo spazio nasce solo con *Create*; tornando indietro non si crea niente). Con *Reorder* si
-spostano su e giù: è l'ordine dei pallini su Add (che stanno poco sotto la metà dello schermo, a portata di pollice). Per ogni spazio:
+spostano su e giù: è l'ordine dei pallini su Add (che stanno a metà dello schermo, a portata di pollice). Per ogni spazio:
 nome (unico: due spazi non possono chiamarsi uguale), colore (8 palette), **prompt**, progetti e **persone**. Eliminando uno spazio si sceglie se spostarne task, note e
 progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
 Gli spazi sono **al massimo 5**, così la fila di pallini resta corta: con 5 spazi *New space* è sbiadito e, toccato,
@@ -500,7 +502,7 @@ nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spa
 **Navigazione per spazio (sperimentale, spenta di default)**: Profilo → *Labs* → **Shared space navigation
 (experimental)**. Porta la barra verticale di pallini di Add anche in **Tasks, Notes e Focus**, a metà schermo
 sul lato destro, in una pillola; su **Add** restano i pallini di sempre, senza pillola e senza All spaces (serve uno
-spazio in cui salvare).
+spazio in cui salvare), ma nello stesso punto: passando da un tab all'altro la barra non si sposta.
 Tocco o trascinamento sui pallini cambiano spazio con una vibrazione; la scelta segue i tab,
 aggiorna il colore dell'intestazione e filtra i contenuti, inclusa la review di Focus. Il primo pallino è **All spaces**
 nelle viste d'insieme; aprendo Add da All si torna all'ultimo spazio concreto, dove si salverà ciò che si scrive.

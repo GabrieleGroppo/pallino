@@ -65,7 +65,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -1045,12 +1044,13 @@ fun CaptureScreen(
             }
 
             // the bare dots, with the shared navigation too: no pill, and no All spaces (what is written needs a space);
-            // the writing area keeps their width free, so the handles of a list's items aren't under them
+            // the writing area keeps their width free, so the handles of a list's items aren't under them. They are
+            // where the overviews' rail has its dots, at the middle of the screen; with the keyboard up, above Preview
+            // and the send button
             SpaceDots(
                 count = ui.spaces.size, current = ui.spaces.indexOfFirst { it.id == idx }, color = h.accent, names = ui.spaces.map { it.name },
                 onPick = { i -> onAction(CaptureAction.SpacePicked(ui.spaces[i].id)); haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
-                // a little below the middle, nearer the thumb
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp).offset(y = 24.dp),
+                modifier = Modifier.align(Alignment.CenterEnd).spaceDotsPlace(bare = true, bottom = BottomActionsHeight),
             )
         }
 
@@ -1262,6 +1262,12 @@ fun CaptureScreen(
 
 /** The height of the space's pill and of the modes next to it, so the two line up. */
 private val TopRowHeight = 44.dp
+
+/**
+ * What stands at the bottom right of the writing area, under the space dots' strip: the margin, the send button and
+ * Preview above it. The dots keep above it.
+ */
+private val BottomActionsHeight = 20.dp + 56.dp + 12.dp + 44.dp
 
 /**
  * The space what is written goes in, as on the pages of a task or a note (its dot, then its name); the arrows say a

@@ -11,18 +11,51 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** The rail's gap from the screen's edge, and the room its pill leaves around the dots. */
+private val RailMargin = 8.dp
+private val RailInset = 4.dp
+
+/**
+ * Where the space dots go on every page, so that changing tab doesn't move them: at the right edge, their middle at the
+ * middle of the screen. The overviews' rail draws its pill around them; Add has them [bare], in the same place.
+ * This takes all the height it is given and keeps the dots in it, [bottom] above its end: with less room (the keyboard
+ * up) they stay as near the middle of the screen as they can.
+ */
+internal fun Modifier.spaceDotsPlace(bare: Boolean, bottom: Dp = 0.dp): Modifier = this
+    .fillMaxHeight()
+    .padding(end = if (bare) RailMargin + RailInset else RailMargin, bottom = bottom)
+    .layout { measurable, constraints ->
+        val dots = measurable.measure(constraints.copy(minHeight = 0))
+        val room = constraints.maxHeight
+        layout(dots.width, room) {
+            // null only while alignment lines are worked out: then the middle of the room will do
+            val here = coordinates
+            val middle = if (here == null) room / 2f else {
+                val screen = here.findRootCoordinates()
+                screen.size.height / 2f - screen.localPositionOf(here, Offset.Zero).y
+            }
+            dots.place(0, (middle - dots.height / 2f).roundToInt().coerceIn(0, max(0, room - dots.height)))
+        }
+    }
 
 @Composable
 internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<String>, onPick: (Int) -> Unit, modifier: Modifier) {
@@ -104,7 +137,7 @@ internal fun SpaceNavigationRail(spaces: List<Space>, scope: SpaceId?, onPick: (
             onPick(spaces[index].id)
             haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
         },
-        modifier = modifier.background(Ink.Elevated, RoundedCornerShape(24.dp))
-            .border(1.dp, Ink.Line, RoundedCornerShape(24.dp)).padding(horizontal = 4.dp, vertical = 8.dp),
+        modifier = modifier.spaceDotsPlace(bare = false).background(Ink.Elevated, RoundedCornerShape(24.dp))
+            .border(1.dp, Ink.Line, RoundedCornerShape(24.dp)).padding(horizontal = RailInset, vertical = 8.dp),
     )
 }
