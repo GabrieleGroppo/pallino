@@ -43,6 +43,12 @@ func (a *API) limited(l *ipLimiter, perRoute bool, next http.HandlerFunc) http.H
 }
 func cloudError(w http.ResponseWriter, err error) {
 	status, code := 500, "internal_error"
+	var reset cloud.ResetRequired
+	if errors.As(err, &reset) {
+		// The client keeps its data, forgets cursor and bases, and syncs from zero with this epoch.
+		writeJSON(w, 409, map[string]any{"error": map[string]string{"code": "reset_required", "message": "reset_required"}, "epoch": reset.Epoch})
+		return
+	}
 	switch {
 	case errors.Is(err, cloud.ErrUnauthorized):
 		unauthorized(w)
@@ -150,7 +156,8 @@ func validSync(spaces []cloud.SpaceState, deleted []cloud.Tombstone) bool {
 	return true
 }
 func isDomainError(err error) bool {
-	return errors.Is(err, cloud.ErrUnauthorized) || errors.Is(err, cloud.ErrForbidden) || errors.Is(err, cloud.ErrNotFound) || errors.Is(err, cloud.ErrConflict) || errors.Is(err, cloud.ErrInvalid)
+	var reset cloud.ResetRequired
+	return errors.As(err, &reset) || errors.Is(err, cloud.ErrUnauthorized) || errors.Is(err, cloud.ErrForbidden) || errors.Is(err, cloud.ErrNotFound) || errors.Is(err, cloud.ErrConflict) || errors.Is(err, cloud.ErrInvalid)
 }
 func (a *API) refresh(w http.ResponseWriter, r *http.Request) {
 	var in refreshRequest

@@ -61,6 +61,17 @@ I file SQL sono ordinati, applicati una sola volta, in transazione e con lock;
 un checksum impedisce di modificare silenziosamente una migrazione già applicata.
 Per evolvere lo schema aggiungere un nuovo file SQL numerato.
 
+Dopo il **ripristino del database da un backup**, prima di riavviare l'API, ruotare le epoche di
+sincronizzazione: i telefoni che hanno sincronizzato dopo quel backup hanno cursori che il server
+ripristinato non ha mai emesso.
+
+```sh
+go run ./cmd/migrate rotate-epochs      # con Compose: docker compose run --rm migrate rotate-epochs
+```
+
+Al giro successivo ogni client riceve `409 reset_required` e ricomincia da zero senza toccare i propri dati:
+ciò che ha solo lui torna sul server.
+
 ## API v1
 
 Le richieste con body richiedono `Content-Type: application/json`, massimo 16 KiB.

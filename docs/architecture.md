@@ -93,8 +93,8 @@ isolati, compresa la verifica di aggiornamento dallo schema precedente.
 ## Limiti del rilascio
 
 Vedere [contratto API](API.md) per campi, scadenze, codici errore e limiti.
-Nessuna condivisione degli space, sincronizzazione di note e task, federazione
-o notifica push in questo rilascio. La verifica email e il reset
+Nessuna condivisione degli space, sincronizzazione di note e task o federazione
+in questo rilascio; le push FCM sono opzionali (sezione seguente). La verifica email e il reset
 password restano futuri. Prima di più repliche esposte configurare limiti
 condivisi all'edge: quelli applicativi sono per processo e IP remoto.
 
@@ -107,12 +107,17 @@ lock esistente ordina le revisioni; `next_since` distingue il cursore della pagi
 Gli esiti delle scritture sono indipendenti dal pull. Eliminare uno space registra prima le cancellazioni dei
 progetti; un trasferimento incluso nello stesso giro è applicato prima della cancellazione del parent.
 
-Le tombstone degli space e dei contenuti sono conservate fino all'introduzione di un protocollo di reset.
+Le tombstone degli space e dei contenuti sono conservate: il reset esiste (sotto), la loro potatura no.
+
+La migrazione 008 dà a ogni account una `sync_epoch`. `POST /v1/sync` la restituisce e, se il client la manda,
+la confronta: epoca diversa, cursore o base oltre la revisione dell'account producono `409 reset_required`
+invece di un errore senza uscita. Il server non può sapere di essere stato ripristinato da un backup: lo dice
+l'operatore con `migrate rotate-epochs`. Un record non valido riceve un esito `invalid` e non ferma la richiesta.
 Le notifiche PostgreSQL portano schema, account e revisione; SSE legge soltanto la revisione, con fallback a
 25 secondi. Le revoche svegliano anche gli stream locali, oltre a notificare le altre istanze.
 
 `internal/push` è opzionale: con FCM_CREDENTIALS_FILE usa OAuth con service account e FCM HTTP v1. Il mittente
 ascolta gli avvisi dopo il commit, accorpa i cambiamenti per circa due secondi e riprova gli invii falliti al
-controllo successivo. Non usa il lock SQL durante le chiamate esterne. Dopo un riavvio può rinviare avvisi:
+controllo successivo; un cambiamento arrivato durante un giro di invii avvia subito il successivo. Non usa il lock SQL durante le chiamate esterne. Dopo un riavvio può rinviare avvisi:
 il client li tratta come suggerimenti idempotenti. Non è una coda durevole delle singole notifiche.
 I contenuti non passano da FCM. Senza credenziali il backend resta funzionante e annuncia push disabilitate.

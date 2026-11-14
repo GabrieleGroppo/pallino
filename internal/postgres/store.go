@@ -37,7 +37,7 @@ func Open(ctx context.Context, url string) (*Store, error) {
 }
 
 func (s *Store) Ready(ctx context.Context) error {
-	rows, err := s.DB.QueryContext(ctx, `SELECT u.username,u.revision,s.version,m.role,a.refresh_expires_at,r.created_at,p.revision FROM users u CROSS JOIN spaces s CROSS JOIN space_memberships m CROSS JOIN auth_sessions a CROSS JOIN refresh_tokens r CROSS JOIN projects p LIMIT 0`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT u.username,u.revision,u.sync_epoch,s.version,m.role,a.refresh_expires_at,r.created_at,p.revision FROM users u CROSS JOIN spaces s CROSS JOIN space_memberships m CROSS JOIN auth_sessions a CROSS JOIN refresh_tokens r CROSS JOIN projects p LIMIT 0`)
 	if err != nil {
 		return err
 	}
@@ -178,6 +178,25 @@ func (s *Store) DeleteUser(ctx context.Context, id, expectedHash string) error {
 		return err
 	}
 	return s.commitAndSignal(ctx, tx)
+}
+
+// RotateEpochs gives every account a new sync epoch: its clients start again from zero at their next round, keeping
+// their data. For the operator, after restoring the database from a backup.
+func (s *Store) RotateEpochs(ctx context.Context) (int64, error) {
+	tx, err := s.locked(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `UPDATE users SET sync_epoch=gen_random_uuid()`)
+	if err != nil {
+		return 0, err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return n, s.commitAndSignal(ctx, tx)
 }
 
 func (s *Store) PruneSessions(ctx context.Context) error {

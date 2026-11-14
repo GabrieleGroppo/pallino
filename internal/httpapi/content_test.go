@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -27,10 +28,12 @@ type deletionWire struct {
 }
 type outcomeWire struct {
 	ID, Code string
+	Reason   string
 	Project  *projectWire
 	Deleted  *deletionWire
 }
 type deltaWire struct {
+	Epoch    string         `json:"epoch"`
 	Revision int64          `json:"revision"`
 	Next     int64          `json:"next_since"`
 	More     bool           `json:"more"`
@@ -311,5 +314,142 @@ func TestDeviceRegistrationsAreSessionBound(t *testing.T) {
 	devices, err = f.store.PushDevices(context.Background())
 	if err != nil || len(devices) != 0 {
 		t.Fatalf("revoked session kept its push destination: %+v %v", devices, err)
+	}
+}
+
+// A phone whose spaces were synchronized with one account, signing in to another one on the same server.
+func TestSyncReportsTheSpacesOfAnotherAccount(t *testing.T) {
+	f := newFixture(t)
+	_, a := f.account("owner")
+	_, b := f.account("stranger")
+	theirs := f.space(a.AccessToken, "Work")
+	gone := f.space(a.AccessToken, "Gone")
+	f.call("DELETE", "/v1/spaces/"+gone.ID, nil, a.AccessToken, 204)
+	p := projectWire{ID: newUUID(), Space: theirs.ID, Name: "Plan", At: past(time.Minute)}
+	sent := parse[deltaWire](t, f.call("POST", "/v1/sync", map[string]any{"since": 0, "projects": []projectWire{p},
+		"spaces":         []syncSpaceJSON{{ID: theirs.ID, Name: "Mine now", UpdatedAt: time.Now().UTC()}, {ID: gone.ID, Name: "Back", UpdatedAt: time.Now().UTC()}},
+		"deleted_spaces": []tombstoneJSON{}}, b.AccessToken, 200))
+	if got := strings.Join(sent.Spaces.Rejected, ","); got != theirs.ID+","+gone.ID {
+		t.Fatalf("rejected %q, want the two spaces of the other account", got)
+	}
+	if len(sent.Spaces.Spaces) != 0 || len(sent.Outcomes) != 1 || sent.Outcomes[0].Code != "invalid_space" {
+		t.Fatalf("the other account's spaces were taken: %+v", sent)
+	}
+	removed := parse[deltaWire](t, f.call("POST", "/v1/sync", map[string]any{"since": 0, "spaces": []syncSpaceJSON{},
+		"deleted_spaces": []tombstoneJSON{{ID: theirs.ID, DeletedAt: time.Now().UTC()}}}, b.AccessToken, 200))
+	if len(removed.Spaces.Rejected) != 1 || removed.Spaces.Rejected[0] != theirs.ID {
+		t.Fatalf("a deletion of another account's space isn't reported: %+v", removed.Spaces)
+	}
+	if kept := parse[spaceJSON](t, f.call("GET", "/v1/spaces/"+theirs.ID, nil, a.AccessToken, 200)); kept.Name != "Work" {
+		t.Fatalf("the owner's space changed: %+v", kept)
+	}
+	// its own spaces are never rejected
+	mine := newUUID()
+	own := parse[deltaWire](t, f.call("POST", "/v1/sync", map[string]any{"since": 0,
+		"spaces": []syncSpaceJSON{{ID: mine, Name: "Mine", UpdatedAt: time.Now().UTC()}}, "deleted_spaces": []tombstoneJSON{}}, b.AccessToken, 200))
+	if len(own.Spaces.Rejected) != 0 || len(own.Spaces.Spaces) != 1 {
+		t.Fatalf("own space refused: %+v", own.Spaces)
+	}
+}
+
+type resetWire struct {
+	Error struct{ Code string } `json:"error"`
+	Epoch string                `json:"epoch"`
+}
+
+func (f *fixture) reset(token string, body map[string]any) string {
+	f.t.Helper()
+	r := parse[resetWire](f.t, f.call("POST", "/v1/sync", body, token, 409))
+	if r.Error.Code != "reset_required" || !isUUID(r.Epoch) {
+		f.t.Fatalf("not a reset: %+v", r)
+	}
+	return r.Epoch
+}
+func isUUID(s string) bool { return len(s) == 36 && strings.Count(s, "-") == 4 }
+
+// After the database is restored from a backup, a phone holds a cursor and bases the server never issued.
+func TestSyncAheadOfTheServerStartsAgain(t *testing.T) {
+	f := newFixture(t)
+	_, a := f.account("owner")
+	_, b := f.account("other")
+	space := f.space(a.AccessToken, "Work")
+	p := projectWire{ID: newUUID(), Space: space.ID, Name: "Plan", At: past(time.Minute)}
+	first := f.content(a.AccessToken, 0, []projectWire{p}, nil)
+	if !isUUID(first.Epoch) {
+		t.Fatalf("no epoch in the answer: %+v", first)
+	}
+	if other := f.content(b.AccessToken, 0, nil, nil); other.Epoch == first.Epoch {
+		t.Fatal("two accounts share an epoch")
+	}
+	if got := f.reset(a.AccessToken, map[string]any{"since": first.Revision + 1}); got != first.Epoch {
+		t.Fatalf("a cursor past the head answered epoch %s, want %s", got, first.Epoch)
+	}
+	ahead := p
+	ahead.Name, ahead.Base = "Renamed", first.Revision+5
+	f.reset(a.AccessToken, map[string]any{"since": first.Next, "projects": []projectWire{ahead}})
+	f.reset(a.AccessToken, map[string]any{"since": first.Next, "deleted": []deletionWire{{ID: p.ID, At: past(time.Second), Base: first.Revision + 5}}})
+	if kept := f.projectNamed(a.AccessToken, "Plan"); len(kept) != 1 {
+		t.Fatalf("a refused request wrote something: %+v", kept)
+	}
+	// the epoch it was given goes on, in any case; one that isn't a UUID is a mistake of the client
+	f.call("POST", "/v1/sync", map[string]any{"since": first.Next, "epoch": strings.ToUpper(first.Epoch)}, a.AccessToken, 200)
+	f.call("POST", "/v1/sync", map[string]any{"since": first.Next, "epoch": "yesterday"}, a.AccessToken, 400)
+	// the operator restored a backup: every account gets a new epoch, and a cursor that still fits is refused too
+	if n, err := f.store.RotateEpochs(context.Background()); err != nil || n != 2 {
+		t.Fatalf("rotation: %d accounts, %v", n, err)
+	}
+	next := f.reset(a.AccessToken, map[string]any{"since": first.Next, "epoch": first.Epoch})
+	if next == first.Epoch {
+		t.Fatal("the epoch didn't change")
+	}
+	// starting again: no cursor, no bases, the new epoch. What the server has comes down, what the phone has goes
+	// up, and the same data makes no new revision.
+	fresh := projectWire{ID: newUUID(), Space: space.ID, Name: "Only on the phone", At: past(time.Minute)}
+	p.Base = 0
+	again := parse[deltaWire](t, f.call("POST", "/v1/sync", map[string]any{"since": 0, "epoch": next, "projects": []projectWire{p, fresh}}, a.AccessToken, 200))
+	if again.Epoch != next || len(again.Projects) != 2 || again.Revision != first.Revision+1 {
+		t.Fatalf("bad restart: %+v", again)
+	}
+	if o := again.Outcomes[0]; o.Code != "settled" || o.Project == nil || o.Project.Revision != first.Projects[0].Revision {
+		t.Fatalf("the project the server had changed: %+v", o)
+	}
+}
+
+func TestAnInvalidRecordDoesNotStopTheOthers(t *testing.T) {
+	f := newFixture(t)
+	_, a := f.account("owner")
+	space := f.space(a.AccessToken, "Work")
+	good := projectWire{ID: newUUID(), Space: space.ID, Name: "Good", At: past(time.Minute)}
+	long := projectWire{ID: newUUID(), Space: space.ID, Name: strings.Repeat("x", 101), At: past(time.Minute)}
+	lines := projectWire{ID: newUUID(), Space: space.ID, Name: "two\nlines", At: past(time.Minute)}
+	undated := projectWire{ID: newUUID(), Space: space.ID, Name: "Undated"}
+	negative := projectWire{ID: newUUID(), Space: space.ID, Name: "Negative", At: past(time.Minute), Base: -1}
+	gone := deletionWire{ID: newUUID()}
+	result := f.content(a.AccessToken, 0, []projectWire{long, good, lines, undated, negative}, []deletionWire{gone})
+	want := map[string]string{gone.ID: "invalid deleted_at", long.ID: "invalid name", lines.ID: "invalid name", undated.ID: "invalid updated_at",
+		negative.ID: "invalid base_revision", good.ID: "settled "}
+	if len(result.Outcomes) != len(want) {
+		t.Fatalf("%d outcomes for %d writes: %+v", len(result.Outcomes), len(want), result.Outcomes)
+	}
+	for _, o := range result.Outcomes {
+		if got := o.Code + " " + o.Reason; got != want[o.ID] {
+			t.Fatalf("outcome %q, want %q: %+v", got, want[o.ID], o)
+		}
+		if o.Code == "invalid" && (o.Project != nil || o.Deleted != nil) {
+			t.Fatalf("an invalid write answers no record: %+v", o)
+		}
+	}
+	if len(result.Projects) != 1 || result.Projects[0].ID != good.ID {
+		t.Fatalf("only the valid project is saved: %+v", result.Projects)
+	}
+	// sent again unchanged it gets the same answer, and nothing moves
+	retry := f.content(a.AccessToken, result.Next, []projectWire{long}, nil)
+	if retry.Revision != result.Revision || retry.Outcomes[0].Code != "invalid" {
+		t.Fatalf("the retry changed something: %+v", retry)
+	}
+	// fixed, it goes through
+	long.Name = "Short"
+	if fixed := f.content(a.AccessToken, result.Next, []projectWire{long}, nil); fixed.Outcomes[0].Code != "settled" || fixed.Outcomes[0].Project == nil {
+		t.Fatalf("the corrected project didn't pass: %+v", fixed.Outcomes)
 	}
 }

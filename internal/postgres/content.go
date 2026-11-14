@@ -97,24 +97,64 @@ func joinProject(ctx context.Context, tx *sql.Tx, user, id, target string, at ti
 	return joined, err
 }
 
+// What makes a record unusable on its own. It gets an outcome and the others go on.
+func projectFault(p cloud.ProjectState) string {
+	switch {
+	case !validName(p.Name):
+		return "name"
+	case p.UpdatedAt.IsZero():
+		return "updated_at"
+	case p.BaseRevision < 0:
+		return "base_revision"
+	}
+	return ""
+}
+func deletionFault(d cloud.ProjectDeletion) string {
+	switch {
+	case d.DeletedAt.IsZero():
+		return "deleted_at"
+	case d.BaseRevision < 0:
+		return "base_revision"
+	}
+	return ""
+}
+
+// rejectedBy adds the space IDs a merge refused, each once.
+func rejectedBy(all []string, result any) []string {
+	r, _ := result.(cloud.SyncResult)
+	for _, id := range r.Rejected {
+		found := false
+		for _, known := range all {
+			found = found || known == id
+		}
+		if !found {
+			all = append(all, id)
+		}
+	}
+	return all
+}
+
 func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) (any, bool, error) {
 	var head int64
+	var epoch string
 	var now time.Time
-	if err := tx.QueryRowContext(ctx, `SELECT revision,clock_timestamp() FROM users WHERE id=$1`, user).Scan(&head, &now); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT revision,sync_epoch::text,clock_timestamp() FROM users WHERE id=$1`, user).Scan(&head, &epoch, &now); err != nil {
 		return nil, false, err
 	}
-	if c.Since < 0 || c.Since > head {
+	if c.Since < 0 {
 		return nil, false, cloud.ErrInvalid
 	}
+	// A cursor or a base past the head was issued by another history of this account, as is another epoch: the
+	// client starts again instead of failing at every round, or skipping revisions issued twice.
+	ahead := (c.Epoch != "" && c.Epoch != epoch) || c.Since > head
 	for _, p := range c.Projects {
-		if !validName(p.Name) || p.UpdatedAt.IsZero() || p.BaseRevision < 0 || p.BaseRevision > head {
-			return nil, false, cloud.ErrInvalid
-		}
+		ahead = ahead || p.BaseRevision > head
 	}
 	for _, d := range c.ProjectDeleted {
-		if d.DeletedAt.IsZero() || d.BaseRevision < 0 || d.BaseRevision > head {
-			return nil, false, cloud.ErrInvalid
-		}
+		ahead = ahead || d.BaseRevision > head
+	}
+	if ahead {
+		return nil, false, cloud.ResetRequired{Epoch: epoch}
 	}
 	clamp := func(t time.Time) time.Time {
 		if t.After(now) {
@@ -123,20 +163,26 @@ func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) 
 		return t.UTC().Truncate(time.Microsecond)
 	}
 	start := head
+	rejected := []string{}
 	if c.SyncSpaces {
-		_, wrote, err := syncSpaces(ctx, tx, user, cloud.Command{Spaces: c.Spaces})
+		merged, wrote, err := syncSpaces(ctx, tx, user, cloud.Command{Spaces: c.Spaces})
 		if err != nil {
 			return nil, false, err
 		}
+		rejected = rejectedBy(rejected, merged)
 		if wrote {
 			if _, err = nextRevision(ctx, tx, user); err != nil {
 				return nil, false, err
 			}
 		}
 	}
-	out := cloud.SyncDelta{Projects: []cloud.Project{}, Deleted: []cloud.ContentDeletion{}, Outcomes: []cloud.SyncOutcome{}}
+	out := cloud.SyncDelta{Epoch: epoch, Projects: []cloud.Project{}, Deleted: []cloud.ContentDeletion{}, Outcomes: []cloud.SyncOutcome{}}
 	// Deletions first: one that frees a name lets a project in this same request take it.
 	for _, v := range c.ProjectDeleted {
+		if fault := deletionFault(v); fault != "" {
+			out.Outcomes = append(out.Outcomes, cloud.SyncOutcome{ID: v.ID, Code: "invalid", Reason: fault})
+			continue
+		}
 		id, foreign, err := resolveProject(ctx, tx, user, v.ID)
 		if err != nil {
 			return nil, false, err
@@ -168,6 +214,10 @@ func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) 
 		}
 	}
 	for _, v := range c.Projects {
+		if fault := projectFault(v); fault != "" {
+			out.Outcomes = append(out.Outcomes, cloud.SyncOutcome{ID: v.ID, Code: "invalid", Reason: fault})
+			continue
+		}
 		id, foreign, err := resolveProject(ctx, tx, user, v.ID)
 		if err != nil {
 			return nil, false, err
@@ -254,10 +304,11 @@ func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) 
 		out.Outcomes = append(out.Outcomes, outcome)
 	}
 	if c.SyncSpaces {
-		_, wrote, err := syncSpaces(ctx, tx, user, cloud.Command{Deleted: c.Deleted})
+		merged, wrote, err := syncSpaces(ctx, tx, user, cloud.Command{Deleted: c.Deleted})
 		if err != nil {
 			return nil, false, err
 		}
+		rejected = rejectedBy(rejected, merged)
 		if wrote {
 			if _, err = nextRevision(ctx, tx, user); err != nil {
 				return nil, false, err
@@ -313,7 +364,7 @@ func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) 
 	if err != nil {
 		return nil, false, err
 	}
-	out.Spaces.Rejected = []string{}
+	out.Spaces.Rejected = rejected
 	out.Spaces.Revision = out.Revision
 	// Later operations in this same batch may have deleted an acknowledged project.
 	for i := range out.Outcomes {

@@ -22,6 +22,7 @@ type projectDeleteInput struct {
 }
 type contentRequest struct {
 	Since         int64                `json:"since"`
+	Epoch         string               `json:"epoch"`
 	Projects      []projectInput       `json:"projects"`
 	Deleted       []projectDeleteInput `json:"deleted"`
 	Spaces        []syncSpaceDTO       `json:"spaces"`
@@ -42,10 +43,12 @@ type contentDeletionDTO struct {
 type outcomeDTO struct {
 	ID      string              `json:"id"`
 	Code    string              `json:"code"`
+	Reason  string              `json:"reason,omitempty"`
 	Project *projectDTO         `json:"project,omitempty"`
 	Deleted *contentDeletionDTO `json:"deleted,omitempty"`
 }
 type deltaDTO struct {
+	Epoch     string               `json:"epoch"`
 	Revision  int64                `json:"revision"`
 	NextSince int64                `json:"next_since"`
 	More      bool                 `json:"more"`
@@ -59,7 +62,7 @@ func projectFrom(p cloud.Project) projectDTO {
 	return projectDTO{p.ID, p.SpaceID, p.Name, p.UpdatedAt.UTC(), p.Revision}
 }
 func deltaFrom(d cloud.SyncDelta) deltaDTO {
-	out := deltaDTO{Revision: d.Revision, NextSince: d.NextSince, More: d.More, Projects: []projectDTO{}, Deleted: []contentDeletionDTO{}, Outcomes: []outcomeDTO{}, Spaces: syncResponseFrom(d.Spaces)}
+	out := deltaDTO{Epoch: d.Epoch, Revision: d.Revision, NextSince: d.NextSince, More: d.More, Projects: []projectDTO{}, Deleted: []contentDeletionDTO{}, Outcomes: []outcomeDTO{}, Spaces: syncResponseFrom(d.Spaces)}
 	for _, p := range d.Projects {
 		out.Projects = append(out.Projects, projectFrom(p))
 	}
@@ -67,7 +70,7 @@ func deltaFrom(d cloud.SyncDelta) deltaDTO {
 		out.Deleted = append(out.Deleted, contentDeletionDTO{v.ID, v.DeletedAt.UTC(), v.Revision})
 	}
 	for _, v := range d.Outcomes {
-		o := outcomeDTO{ID: v.ID, Code: v.Code}
+		o := outcomeDTO{ID: v.ID, Code: v.Code, Reason: v.Reason}
 		if v.Project != nil {
 			p := projectFrom(*v.Project)
 			o.Project = &p
@@ -122,9 +125,9 @@ func (a *API) contentSync(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONUpTo(w, r, &in, syncBodyKiB) {
 		return
 	}
-	c := cloud.Command{Op: "sync", Since: in.Since, SyncSpaces: in.Spaces != nil || in.DeletedSpaces != nil}
+	c := cloud.Command{Op: "sync", Since: in.Since, Epoch: strings.ToLower(in.Epoch), SyncSpaces: in.Spaces != nil || in.DeletedSpaces != nil}
 	c.Spaces, c.Deleted = (syncRequestDTO{in.Spaces, in.DeletedSpaces}).states()
-	if !validSync(c.Spaces, c.Deleted) || len(in.Projects)+len(in.Deleted) > 200 {
+	if !validSync(c.Spaces, c.Deleted) || len(in.Projects)+len(in.Deleted) > 200 || (in.Epoch != "" && !uuidPattern.MatchString(in.Epoch)) {
 		cloudError(w, cloud.ErrInvalid)
 		return
 	}

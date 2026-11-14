@@ -15,6 +15,12 @@ var (
 	ErrInvalid      = errors.New("invalid_input")
 )
 
+// ResetRequired says the client's cursor or bases belong to another history of the account: a database restored
+// from a backup, or revisions the server never issued. Epoch is the one to start again with.
+type ResetRequired struct{ Epoch string }
+
+func (ResetRequired) Error() string { return "reset_required" }
+
 type Principal struct {
 	UserID    string
 	SessionID string
@@ -75,7 +81,9 @@ type Command struct {
 	Palette      int
 	Version      int64
 	// Spaces and Deleted are the client's state for spaces.sync.
-	Since          int64
+	Since int64
+	// Epoch is the history the client's cursor belongs to; empty when it has none yet.
+	Epoch          string
 	Projects       []ProjectState
 	ProjectDeleted []ProjectDeletion
 	SyncSpaces     bool
@@ -106,13 +114,16 @@ type ContentDeletion struct {
 	Revision  int64
 }
 
-// Each attempted write has an outcome, even when it falls outside the pull page.
+// Each attempted write has an outcome, even when it falls outside the pull page. Reason says which field made a
+// record invalid.
 type SyncOutcome struct {
 	ID, Code string
+	Reason   string
 	Project  *Project
 	Deleted  *ContentDeletion
 }
 type SyncDelta struct {
+	Epoch               string
 	Revision, NextSince int64
 	More                bool
 	Projects            []Project

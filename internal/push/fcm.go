@@ -148,8 +148,8 @@ func (s *Sender) Run(ctx context.Context, store *postgres.Store, logger *slog.Lo
 	sent := map[string]int64{}
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
+	changed := store.Changes()
 	for ctx.Err() == nil {
-		changed := store.Changes()
 		select {
 		case <-ctx.Done():
 			return
@@ -163,6 +163,9 @@ func (s *Sender) Run(ctx context.Context, store *postgres.Store, logger *slog.Lo
 			case <-timer.C:
 			}
 		}
+		// Taken before reading the devices: a change during this round's sends starts the next one, instead of
+		// waiting for the tick.
+		changed = store.Changes()
 		devices, err := store.PushDevices(ctx)
 		if err != nil {
 			logger.Warn("push device lookup failed")

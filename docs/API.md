@@ -165,22 +165,43 @@ Le cancellazioni a cascata producono tombstone dei progetti. Le tombstone non ve
 Richiesta:
 
 ```json
-{"since":0,"projects":[{"id":"uuid","space_id":"uuid","name":"Progetto","updated_at":"2026-11-03T12:00:00Z","base_revision":0}],"deleted":[],"spaces":[],"deleted_spaces":[]}
+{"since":0,"epoch":"uuid","projects":[{"id":"uuid","space_id":"uuid","name":"Progetto","updated_at":"2026-11-03T12:00:00Z","base_revision":0}],"deleted":[],"spaces":[],"deleted_spaces":[]}
 ```
+
+`epoch` è facoltativo: il client manda quello dell'ultima risposta, e lo omette finché non ne ha uno.
 
 La risposta contiene:
 
+- `epoch`: la storia a cui appartengono le revisioni dell'account, da conservare insieme al cursore;
 - `revision`: revisione attuale dell'account;
 - `next_since`: cursore raggiunto dalla pagina, da salvare solo insieme ai dati applicati;
 - `more`: altri cambiamenti remoti da scaricare;
 - `projects`: record cambiati, ciascuno con `revision`;
 - `deleted`: ID, `deleted_at`, `revision` delle eliminazioni;
 - `outcomes`: un esito per ogni invio, indipendente dalla pagina;
-- `spaces`: snapshot degli space e relative eliminazioni, letto dalla stessa transazione.
+- `spaces`: snapshot degli space e relative eliminazioni, letto dalla stessa transazione. `rejected` elenca gli
+  ID di space, inviati in `spaces` o `deleted_spaces`, che appartengono a un altro account: il client dà loro un
+  nuovo ID, come con `POST /v1/spaces/sync`.
 
 Le pagine hanno al massimo 500 cambiamenti, ordinati per revisione. Gli esiti non fanno avanzare il cursore.
-`since=0` legge lo stato iniziale; cursori negativi o oltre la revisione attuale sono rifiutati.
+`since=0` legge lo stato iniziale; un cursore negativo è rifiutato con `400`.
 Il client continua finché ha pagine remote o modifiche locali inviabili, non soltanto finché `more=true`.
+
+### Reset
+
+Un `since` o una `base_revision` oltre la revisione dell'account, oppure un `epoch` diverso da quello
+dell'account, producono `409` e nessuna scrittura:
+
+```json
+{"error":{"code":"reset_required","message":"reset_required"},"epoch":"uuid"}
+```
+
+Succede dopo il ripristino del database da un backup (l'operatore ruota le epoche con `migrate rotate-epochs`).
+Il client non tocca i propri dati: azzera il cursore e la `base_revision` di ogni riga, conserva il nuovo
+`epoch` e ripete il primo collegamento. Ciò che il server non ha più torna su; ciò che è uguale non produce
+nuove revisioni. Un `epoch` che non è un UUID è un errore del client (`400`).
+
+### Esiti
 
 `base_revision` uguale alla revisione corrente accetta una modifica causale anche con l'orologio indietro.
 Altrimenti vince il tempo strettamente successivo; a parità resta il server. Un tempo futuro viene limitato
@@ -188,7 +209,14 @@ all'orologio server per una modifica causale; se anche la base è superata resta
 con clock avanti sovrascriva una modifica intervenuta dopo il primo invio.
 Un retry con gli stessi dati non avanza la revisione e riceve comunque lo stato corrente nell'esito.
 Il ripristino conosce la revisione della tombstone. Gli esiti sono `settled`, `joined`, `name_taken`,
-`foreign_id`, `invalid_space`; gli ultimi due non espongono dati appartenenti ad altri account.
+`foreign_id`, `invalid_space`, `invalid`; `foreign_id` e `invalid_space` non espongono dati appartenenti ad altri
+account.
+
+Un record che da solo non è accettabile riceve l'esito `invalid` e non ferma gli altri: `reason` dice il campo
+(`name`: vuoto, oltre 100 caratteri o con a capo; `updated_at` o `deleted_at` mancante; `base_revision`
+negativa). L'esito non contiene il record. Il client non lo rimanda finché non cambia. Restano errori dell'intera
+richiesta (`400`) quelli di protocollo: ID che non sono UUID o ripetuti, più di 200 scritture, campi degli space
+non validi.
 
 Creazioni concorrenti con lo stesso nome normalizzato nello stesso space convergono sul primo progetto
 salvato sotto il lock. Un alias stabile conserva la corrispondenza nei retry; l'esito `joined` contiene l'ID

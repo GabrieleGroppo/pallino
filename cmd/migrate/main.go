@@ -26,9 +26,22 @@ func main() {
 		logger.Error("database connection failed")
 		os.Exit(1)
 	}
-	err = postgres.Migrate(ctx, store.DB)
-	_ = store.DB.Close()
-	if err != nil {
+	defer store.DB.Close()
+	// migrate rotate-epochs: after restoring a backup, every client starts its sync again from zero.
+	if len(os.Args) > 1 {
+		if os.Args[1] != "rotate-epochs" || len(os.Args) > 2 {
+			logger.Error("unknown command; usage: migrate [rotate-epochs]")
+			os.Exit(2)
+		}
+		accounts, err := store.RotateEpochs(ctx)
+		if err != nil {
+			logger.Error("epoch rotation failed", "error", err)
+			os.Exit(1)
+		}
+		logger.Info("sync epochs rotated", "accounts", accounts)
+		return
+	}
+	if err = postgres.Migrate(ctx, store.DB); err != nil {
 		logger.Error("migration failed", "error", err)
 		os.Exit(1)
 	}
