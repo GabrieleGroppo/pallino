@@ -1,5 +1,9 @@
 # Proposta: space condivisi (rinviata)
 
+Aggiornamento del 14 novembre 2026: la condivisione rientra nel progetto con un piano più semplice, in
+[shared-content.md](shared-content.md). Questo documento resta come riferimento per il flusso di abbinamento e gli
+ospiti senza account, lì rimandati.
+
 Rinviata il 2026-11-03. In questa iterazione ogni space appartiene soltanto
 all'account che lo crea. La condivisione descritta qui era già implementata e
 testata: il codice completo è nel commit `a3bc9b7` sul branch `dev`, preceduto
