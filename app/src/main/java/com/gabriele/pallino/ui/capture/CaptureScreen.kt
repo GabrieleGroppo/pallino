@@ -51,6 +51,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -450,6 +451,15 @@ fun CaptureScreen(
         state.holding = false
         state.transcribing = false
     }
+
+    // Search at the top (Profile → Navigation): its bar on the top row, and a swipe down on the page
+    val searchOnTop = prefs.navigation.searchOnTop
+    fun openSearch() {
+        clearFocus()
+        cancelListening()
+        onNav(NavTab.Search)
+    }
+
     // no dictation for notes yet: switching to a note while listening stops it
     LaunchedEffect(isNote) { if (isNote) cancelListening() }
 
@@ -709,10 +719,15 @@ fun CaptureScreen(
             .imePadding(),
     ) {
         // ---------- writing area: space gestures belong exclusively to the side selector ----------
+        // with Search at the top, a swipe down here opens it (not while listening: that has its own gestures)
         Box(
             Modifier
                 .weight(1f)
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .pullDown(enabled = searchOnTop && !listening && !state.transcribing) {
+                    haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                    openSearch()
+                },
         ) {
             Column(
                 Modifier
@@ -721,33 +736,37 @@ fun CaptureScreen(
                     .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // top bar
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(role = Role.Button, onClickLabel = "Pallino information") { showPallinoInfo = true }
-                            .heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        PallinoLogo()
-                        PallinoWordmark(
-                            color = if (Appearance.lowColour && !Appearance.dark) Brand.Brown else Color.White,
-                            dotColor = if (Appearance.lowColour) Brand.Beige else Color.White,
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Box(
-                        Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(h.fill)
-                            .clickable(role = Role.Button) { clearFocus(); onOpenProfile() }
-                            .semantics { contentDescription = "Profile and settings" },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (!ProfilePhotoImage(44.dp)) Text(prefs.initials, color = h.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                // top bar: with Search at the top, its bar between the logo and the profile; the word pallino gives way when
+                // the bar would be too short for it
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val wordmark = !searchOnTop || maxWidth >= TopBarWithWordmark
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(role = Role.Button, onClickLabel = "Pallino information") { showPallinoInfo = true }
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            PallinoLogo()
+                            if (wordmark) PallinoWordmark(
+                                color = if (Appearance.lowColour && !Appearance.dark) Brand.Brown else Color.White,
+                                dotColor = if (Appearance.lowColour) Brand.Beige else Color.White,
+                            )
+                        }
+                        if (searchOnTop) SearchBar(h, Modifier.weight(1f), ::openSearch) else Spacer(Modifier.weight(1f))
+                        Box(
+                            Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(h.fill)
+                                .clickable(role = Role.Button) { clearFocus(); onOpenProfile() }
+                                .semantics { contentDescription = "Profile and settings" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (!ProfilePhotoImage(44.dp)) Text(prefs.initials, color = h.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        }
                     }
                 }
 
@@ -1273,6 +1292,28 @@ private val BottomActionsHeight = 20.dp + 56.dp + 12.dp + 44.dp
  * The space what is written goes in, as on the pages of a task or a note (its dot, then its name); the arrows say a
  * tap goes on to the next. The name slides the way the side dots moved ([index] is its place among them).
  */
+/** The width of the top row that holds the logo, the word pallino, a search bar of at least 140dp and the profile. */
+private val TopBarWithWordmark = 40.dp + 10.dp + 32.dp * (2883f / 1021f) + 8.dp + 140.dp + 8.dp + 44.dp
+
+/** Search at the top: a bar on Add's top row that opens Search, which takes the typing. */
+@Composable
+private fun SearchBar(h: Header, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .height(44.dp)
+            .clip(CircleShape)
+            .background(h.fill)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "Open search" }
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(AppIcons.Search, null, tint = h.fg, modifier = Modifier.size(20.dp))
+        Text("Search", color = h.fg.copy(alpha = 0.8f), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 @Composable
 internal fun SpacePill(name: String, index: Int, h: Header, onNext: () -> Unit) {
     Pill(onClick = onNext, background = h.fill, height = TopRowHeight, startPad = 14.dp, endPad = 12.dp,

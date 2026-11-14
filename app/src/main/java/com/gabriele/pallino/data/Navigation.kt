@@ -11,10 +11,14 @@ enum class NavDestination(val key: String, val label: String) {
 
 const val MIN_NAV_DESTINATIONS = 3
 
-/** One immutable configuration, shared by every bottom bar. Hidden entries retain their order. */
+/**
+ * One immutable configuration, shared by every bottom bar. Hidden entries retain their order. With [searchOnTop] Search
+ * is a bar at the top of Add instead of a tab (unless the bar would keep fewer than [MIN_NAV_DESTINATIONS] tabs).
+ */
 data class NavigationPreferences(
     val order: List<NavDestination> = NavDestination.entries.toList(),
     val hidden: Set<NavDestination> = emptySet(),
+    val searchOnTop: Boolean = false,
 ) {
     /** Repairs old/incomplete settings and prevents hiding the route to creation and settings. */
     fun normalized(): NavigationPreferences {
@@ -24,7 +28,13 @@ data class NavigationPreferences(
         return copy(order = complete, hidden = hide.toSet())
     }
 
-    val visible: List<NavDestination> get() = normalized().let { p -> p.order.filterNot { it in p.hidden } }
+    val visible: List<NavDestination> get() = normalized().let { p ->
+        val shown = p.order.filterNot { it in p.hidden }
+        if (p.searchOnTop && NavDestination.Search in shown && shown.size > MIN_NAV_DESTINATIONS) shown - NavDestination.Search else shown
+    }
+
+    /** Search has left the bottom bar for the top of Add. */
+    val searchMovedUp: Boolean get() = searchOnTop && NavDestination.Search !in visible
 
     fun canHide(destination: NavDestination): Boolean = destination != NavDestination.Add &&
         destination in visible && visible.size > MIN_NAV_DESTINATIONS
@@ -46,12 +56,14 @@ data class NavigationPreferences(
     fun settings(): Map<String, String> = normalized().let { p -> mapOf(
         "navigationOrder" to p.order.joinToString(",") { it.key },
         "navigationHidden" to NavDestination.entries.filter { it in p.hidden }.joinToString(",") { it.key },
+        "searchOnTop" to p.searchOnTop.toString(),
     ) }
 
     companion object {
-        fun read(order: String?, hidden: String?) = NavigationPreferences(
+        fun read(order: String?, hidden: String?, searchOnTop: String? = null) = NavigationPreferences(
             order.orEmpty().split(',').mapNotNull(NavDestination::of),
             hidden.orEmpty().split(',').mapNotNull(NavDestination::of).toSet(),
+            searchOnTop == "true",
         ).normalized()
     }
 }

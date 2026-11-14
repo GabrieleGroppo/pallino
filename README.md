@@ -63,8 +63,9 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini. Stanno a metà dello
   schermo, nello stesso punto dei pallini nella pillola di Tasks, Notes e Focus: cambiando tab non si spostano. Con la
   tastiera aperta salgono quanto serve, restando sopra Preview e il tasto d'invio.
-  Gli swipe fuori dal selettore non cambiano spazio né aprono Search.
-- **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
+  Gli swipe fuori dal selettore non cambiano spazio; aprono Search solo con **Search at the top** (sotto).
+- **Search** nella barra inferiore apre la ricerca globale. Con **Search at the top** (Profilo → *Navigation*) la
+  ricerca è invece una barra in alto su Add, accanto al logo, e uno swipe verso il basso la apre.
 - **Bookmark** (sperimentale): incolla un URL e vengono caricati titolo, descrizione e immagine pubblica della pagina
   (Open Graph, Twitter Card o titolo HTML). Un indirizzo scritto a mano si carica quando lasci il campo (o con Fine),
   se ha un punto nel nome: mentre lo scrivi l'app non chiede niente al sito. *Load preview* la chiede comunque,
@@ -517,7 +518,8 @@ nelle viste d'insieme; aprendo Add da All si torna all'ultimo spazio concreto, d
 Anche archivio e raccolta Templates usano il selettore. Le pagine di dettaglio mantengono lo spazio della nota o della
 task aperta: cambiare vista non sposta i dati. La pillola resta sovrapposta alle task e alle note sul lato destro,
 senza restringere le righe o le schede. Lo scorrimento delle liste resta verticale: si cambia spazio solo toccando
-la pillola. Su Add sono rimossi anche gli swipe di pagina: la ricerca si apre dalla voce Search in basso.
+la pillola. Su Add sono rimossi anche gli swipe di pagina: la ricerca si apre dalla voce Search in basso (o, con
+Search at the top, dalla barra in alto e dallo swipe verso il basso).
 Con TalkBack sono disponibili Next space e Previous space.
 Cambiando spazio si tolgono i filtri specifici per progetto, persona e tag; quelli generici restano. La scelta e
 l'interruttore restano dopo il riavvio e nei backup. Spegnendo l'interruttore tornano le righe di spazi e le selezioni
@@ -680,6 +682,14 @@ visibilità sono salvati nel database e nei backup; impostazioni vecchie o incom
 La configurazione è un modello immutabile (`NavigationPreferences`), con un unico renderer `BottomNav` per tutte
 le schermate, e non una serie di condizioni replicate per ogni tab.
 
+**Ricerca in alto (spenta di default)**: Profilo → *Navigation* → **Search at the top**. Su Add la ricerca diventa
+una barra nella riga in alto, tra il logo e il profilo, e la voce Search lascia la barra inferiore (resta se ne
+rimarrebbero meno di tre; nel foglio Navigation bar la sua riga dice "At the top of Add"). Se la riga è stretta (la
+barra avrebbe meno di 140dp, su schermi sotto i 383dp circa) la scritta pallino lascia il posto alla barra e resta il logo. Uno **swipe verso il basso** su Add apre la
+ricerca: sull'intestazione, o sul testo quando è già in cima; uno swipe che fa scorrere un testo lungo non la apre, e
+mentre si detta non c'è. *Reset* della Navigation bar non tocca l'interruttore. La scelta fa parte di
+`NavigationPreferences` (`searchOnTop`): è salvata nel database e nei backup.
+
 Le ultime tre ricerche non vuote sono memorizzate localmente nella sezione **Recent**, dalla più recente; una ricerca
 ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla conferma, cancellazione o uscita.
 
@@ -687,7 +697,8 @@ ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla c
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
 È una destinazione della barra inferiore, accessibile da tutte le pagine principali con un solo tap: campo e
 tastiera si aprono subito. Un secondo tap sulla lente Search riapre la tastiera e rimette a fuoco il campo
-senza cancellare il testo già scritto. Non c'è più l'accesso duplicato in alto su Add né lo swipe di ricerca. Si torna usando
+senza cancellare il testo già scritto. Con **Search at the top** si apre invece dalla barra in alto su Add o con uno
+swipe verso il basso, e la voce in basso non c'è. Si torna usando
 la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 

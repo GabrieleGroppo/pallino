@@ -36,4 +36,27 @@ class NavigationPreferencesTest {
         val settings = repaired.settings()
         assertEquals(repaired, NavigationPreferences.read(settings["navigationOrder"], settings["navigationHidden"]))
     }
+
+    @Test fun searchAtTheTopLeavesTheBarUnlessFewerThanThreeTabsWouldStay() {
+        val top = NavigationPreferences(searchOnTop = true)
+        assertEquals(listOf(NavDestination.Add, NavDestination.Focus, NavDestination.Tasks, NavDestination.Notes), top.visible)
+        assertTrue(top.searchMovedUp)
+        // the tab can't be hidden or shown while it is up there, and the others keep the limit of three
+        assertEquals(top, top.showing(NavDestination.Search, false))
+        val three = top.showing(NavDestination.Focus, false)
+        assertEquals(3, three.visible.size)
+        assertEquals(three, three.showing(NavDestination.Tasks, false))
+        // only three tabs with Search: it stays in the bar
+        val few = NavigationPreferences().showing(NavDestination.Focus, false).showing(NavDestination.Tasks, false).copy(searchOnTop = true)
+        assertTrue(NavDestination.Search in few.visible)
+        assertFalse(few.searchMovedUp)
+    }
+
+    @Test fun searchAtTheTopRoundTripsAndOldSettingsHaveItOff() {
+        val top = NavigationPreferences(searchOnTop = true).move(NavDestination.Notes, -2)
+        val settings = top.settings()
+        assertEquals("true", settings["searchOnTop"])
+        assertEquals(top, NavigationPreferences.read(settings["navigationOrder"], settings["navigationHidden"], settings["searchOnTop"]))
+        assertFalse(NavigationPreferences.read("add,focus,tasks,notes,search", "", null).searchOnTop)
+    }
 }

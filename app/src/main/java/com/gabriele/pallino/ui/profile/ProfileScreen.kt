@@ -400,6 +400,11 @@ fun ProfileScreen(
             Spacer(Modifier.height(8.dp))
             Section("Navigation")
             ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder tabs or choose which ones to show") { showNavigation = true }
+            SettingSwitch(
+                "Search at the top",
+                "A search bar next to the logo on Add, in place of the Search tab. Swipe down on Add to search.",
+                settings.navigation.searchOnTop,
+            ) { change { s -> s.copy(navigation = s.navigation.copy(searchOnTop = it)) } }
             // the Labs' shared navigation shares the space too: then this one is on and can't be turned off here
             SettingSwitch(
                 "Same space on every tab",

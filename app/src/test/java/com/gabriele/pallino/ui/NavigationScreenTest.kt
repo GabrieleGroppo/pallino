@@ -6,6 +6,8 @@ import com.gabriele.pallino.ui.search.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import com.gabriele.pallino.data.*
 import org.junit.Assert.*
 import org.junit.Rule
@@ -89,5 +91,64 @@ class NavigationScreenTest {
         rule.onNode(isSelectable() and hasText("Search")).performClick()
         assertEquals(NavTab.Search, destination)
         assertEquals("A draft task", draft.text.text)
+    }
+
+    @Test fun searchAtTheTopIsABarOnAddNextToTheWordAndTheTabLeavesTheBar() {
+        val data = TestData()
+        data.store.navigation = NavigationPreferences(searchOnTop = true)
+        var destination: NavTab? = null
+        rule.setContent { CaptureScreen(data, CaptureState(), Toaster(), onNav = { destination = it }, onOpenProfile = {}) }
+        rule.onAllNodes(isSelectable() and hasText("Search")).assertCountEquals(0)
+        // 400dp: room for the logo, the word pallino and the bar
+        val logo = rule.onNodeWithContentDescription("Pallino").getUnclippedBoundsInRoot()
+        assertTrue("logo and word ${logo.width}", logo.width > 100.dp)
+        rule.onNodeWithContentDescription("Open search").assertIsDisplayed().performClick()
+        assertEquals(NavTab.Search, destination)
+    }
+
+    @Config(qualifiers = "w340dp-h800dp")
+    @Test fun onANarrowPhoneTheWordGivesWayToTheSearchBar() {
+        val data = TestData()
+        data.store.navigation = NavigationPreferences(searchOnTop = true)
+        rule.setContent { CaptureScreen(data, CaptureState(), Toaster(), onNav = {}, onOpenProfile = {}) }
+        val logo = rule.onNodeWithContentDescription("Pallino").getUnclippedBoundsInRoot()
+        assertTrue("only the logo ${logo.width}", logo.width < 60.dp)
+        val bar = rule.onNodeWithContentDescription("Open search").getUnclippedBoundsInRoot()
+        assertTrue("bar ${bar.width}", bar.width > 120.dp)
+    }
+
+    @Test fun withSearchAtTheTopASwipeDownOnAddOpensSearchKeepingTheDraft() {
+        val data = TestData()
+        data.store.navigation = NavigationPreferences(searchOnTop = true)
+        val draft = CaptureState().apply { text = androidx.compose.ui.text.input.TextFieldValue("A draft task") }
+        var destination: NavTab? = null
+        rule.setContent { CaptureScreen(data, draft, Toaster(), onNav = { destination = it }, onOpenProfile = {}) }
+        // a short swipe isn't enough
+        rule.onRoot().performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.3f + 40f) }
+        assertNull(destination)
+        rule.onRoot().performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.6f) }
+        assertEquals(NavTab.Search, destination)
+        assertEquals("A draft task", draft.text.text)
+    }
+
+    @Test fun withoutSearchAtTheTopASwipeDownOnAddDoesNothing() {
+        val data = TestData()
+        var destination: NavTab? = null
+        rule.setContent { CaptureScreen(data, CaptureState(), Toaster(), onNav = { destination = it }, onOpenProfile = {}) }
+        rule.onAllNodesWithContentDescription("Open search").assertCountEquals(0)
+        rule.onRoot().performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.6f) }
+        assertNull(destination)
+    }
+
+    @Test fun theSheetSaysSearchIsAtTheTopAndResetKeepsIt() {
+        val data = TestData()
+        data.store.navigation = NavigationPreferences(searchOnTop = true)
+        var navigation by mutableStateOf(data.store.navigation)
+        rule.setContent { NavigationSettingsSheet(navigation, { data.store.navigation = it; navigation = data.store.navigation }, {}) }
+        rule.onNodeWithText("At the top of Add").assertExists()
+        rule.onNodeWithContentDescription("Show Search").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Move Search up").performScrollTo().performClick()
+        rule.onNodeWithText("Reset").performClick()
+        assertEquals(NavigationPreferences(searchOnTop = true), data.store.navigation)
     }
 }
