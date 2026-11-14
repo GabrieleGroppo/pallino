@@ -129,7 +129,7 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   scrivendo non c'è la barra in basso: **Preview** e l'aggiunta di un'immagine galleggiano sulla pagina (una lista tiene
   la riga di spunte e rientri). Dal menu **⋯** di una nota, **Print or save as PDF** apre la stampa di sistema, dove
   "Salva come PDF" fa un PDF della nota con le sue immagini (le formule vi compaiono come LaTeX). In **Notes**, il
-  pulsante **Import** accanto a Template e Archivio aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le
+  menu **⋯** in alto (con Templates e Archive) ha **Import notes**, che aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le
   immagini) allo space mostrato.
 - **Preview** è un pulsante flottante sopra quello di invio, come Edit ↔ Preview nella pagina della nota: compare
   quando c'è qualcosa di scritto e, acceso, diventa **Edit** per tornare a scrivere. Una lista non ne ha (il suo
@@ -386,7 +386,7 @@ modifica usa i commenti Markdown `<!-- istruzioni -->`; i segnaposto come `%luog
 `@datetime` scritto nel template diventa la data (o data e ora) del momento in cui lo si usa: inserito con `@nome` o
 con la tile *Template* su Add, o con **Use template** (anche nel titolo); il template li tiene per la volta dopo.
 
-**Template per le note**: in alto in Notes, accanto all'archivio, **Templates** apre la raccolta di
+**Template per le note**: in Notes, il menu **⋯** in alto → **Templates** apre la raccolta di
 note Markdown riutilizzabili, filtrabile per spazio, progetto e tag. **New template** (il +) crea un modello
 nello spazio selezionato, oppure nello spazio corrente di Add se si stanno guardando tutti gli spazi, e apre
 subito l'editor Markdown. Titolo e testo si modificano come nelle note, con **Edit / Preview** e salvataggio
@@ -403,8 +403,8 @@ Il tipo `template` usa la colonna `type` già esistente: resta nel database, nei
 nel cestino e nell'export/import `.pallino` (anche nello zip); un `.md` è una normale nota Markdown.
 
 **Archivio**: una nota o una lista che non serve più ma non si vuole perdere si **archivia** dalla sua pagina
-(*Archive*, la scatola in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal pulsante
-con la scatola in alto a destra in Notes: le note archiviate, per spazio, progetto e tag come in Notes, con il segno
+(*Archive*, la scatola in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal menu **⋯** in
+alto a destra in Notes → **Archive** (accanto, quante note ci sono): le note archiviate, per spazio, progetto e tag come in Notes, con il segno
 della scatola sulla scheda; la ✕ (o Indietro) torna a Notes, e una nota aperta da lì torna all'archivio. Nella sua pagina
 una nota archiviata dice "Archived" accanto allo spazio e si modifica come le altre; *Unarchive* la riporta in Notes. Una
 nota archiviata resta com'era: task collegate, progetto, tag; se era fissata lo è di nuovo quando torna (in archivio il
@@ -499,6 +499,14 @@ preferenza per uno spazio; altrimenti si astiene. Le scelte automatiche non alim
 habits** cancella i conteggi. Tutto è locale e facoltativo, senza rete. Regole, interruttori e conteggi sono inclusi
 nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spazio viene eliminato.
 
+**Stesso spazio in ogni scheda (spento di default)**: Profilo → *Navigation* → **Same space on every tab**. Lo
+spazio scelto in Notes, in Tasks o su Add diventa quello delle altre schede: scegliendo Rotaract in Notes, anche Tasks
+e Add sono su Rotaract. Le schermate restano come sono, con i chip in Notes e Tasks e i pallini su Add. **All** in
+Notes o Tasks mostra tutti gli spazi in entrambe; Add, che ha bisogno di uno spazio in cui salvare, resta sull'ultimo
+scelto, e aprendolo da All le altre schede tornano su quello. Cambiando spazio si tolgono i filtri per progetto,
+persona e tag, come con la navigazione dei Labs. Template e Focus restano indipendenti. Con la navigazione dei Labs
+accesa l'interruttore è acceso e non si spegne da lì. La scelta è salvata nel database e nel backup.
+
 **Navigazione per spazio (sperimentale, spenta di default)**: Profilo → *Labs* → **Shared space navigation
 (experimental)**. Porta la barra verticale di pallini di Add anche in **Tasks, Notes e Focus**, a metà schermo
 sul lato destro, in una pillola; su **Add** restano i pallini di sempre, senza pillola e senza All spaces (serve uno
@@ -526,6 +534,13 @@ tema) con il testo della pagina; il colore dello spazio resta solo sul nome, sui
 principali (invio su Add, Done, Edit, scelte attive). Le schede delle note diventano neutre. Nel codice ogni
 schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`), così le due modalità
 stanno in un posto solo.
+
+**Material You**: Profilo → *Appearance* → *Material You* (solo da Android 12, prima l'interruttore non c'è).
+Pagine, fogli, menu, schede, testo e controlli neutri prendono i colori dello sfondo del telefono, nel tema chiaro o
+scuro; l'intestazione di Focus e Profilo diventa il colore principale dello sfondo, con il bianco sopra. Gli spazi
+tengono i loro colori. Nel codice `WallpaperColours` legge i colori all'apertura (cambiare sfondo ricrea l'attività)
+e `Ink` li usa al posto dei propri finché l'interruttore è acceso; spento, tutto torna come prima. La scelta è salvata
+nel database e nel backup.
 
 **Font delle note**: Profilo → *Appearance* → *Note font*: **Inter** (il default), **Atkinson Hyperlegible**,
 **Literata** (serif da lettura), **iA Writer Quattro** o **System** (quello del telefono, com'era prima). Vale per il
@@ -578,7 +593,7 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema e Low colour), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+(tema, Low colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 schedule e navigazione condivisa tra le schede), e in fondo la versione installata
 ("0.14-beta (build N)").
 
@@ -631,7 +646,7 @@ Sezione **Data**:
 - *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
   riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, spazio e filtri di Tasks) sono salvate nel database.
+Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, Material You, spazio e filtri di Tasks) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la

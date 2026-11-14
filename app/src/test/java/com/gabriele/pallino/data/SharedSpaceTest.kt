@@ -80,4 +80,49 @@ class SharedSpaceTest {
         assertEquals("true", settings["sharedSpaceNavigation"])
         assertEquals("", settings["tasksSpace"])
     }
+
+    @Test fun theSameSpaceOnEveryTabSharesTheSelectionWithoutTheLabsDots() {
+        val store = editor()
+        val work = store.addSpace("Work", 0)
+        assertFalse(store.syncSpaces)
+        assertFalse(store.spacesShared)
+        store.syncSpaces = true
+        assertTrue(store.spacesShared)
+        assertFalse(store.sharedSpaceNavigation) // the dots on every tab stay off
+        // Add's dots move Notes and Tasks…
+        store.space = work
+        assertEquals(work, store.tasksSpace)
+        assertEquals(work, store.notesSpace)
+        // …a chip of Notes or Tasks moves the others and Add; All leaves Add on its last space
+        store.selectSpaceScope(sid(0))
+        assertEquals(sid(0), store.space)
+        store.selectSpaceScope(null)
+        assertNull(store.tasksSpace)
+        assertNull(store.notesSpace)
+        assertEquals(sid(0), store.space)
+        // off: each tab keeps its own again
+        store.syncSpaces = false
+        store.space = work
+        assertNull(store.notesSpace)
+        assertNull(store.tasksSpace)
+    }
+
+    @Test fun theSameSpaceOnEveryTabSurvivesRestartAndBackup() {
+        testPersistence(context).use { db -> editor(db).syncSpaces = true }
+        testPersistence(context).use { db ->
+            val store = editor(db)
+            assertTrue(store.syncSpaces)
+            val backup = Backup.read(Backup.write(store))
+            store.eraseAll()
+            assertFalse(store.syncSpaces)
+            store.replaceAll(backup.tasks, backup.notes, backup.settings, backup.spaces, backup.projects, backup.places)
+            assertTrue(store.syncSpaces)
+        }
+        // a backup from before the switch has no such setting: each tab keeps its own space
+        val old = editor().apply { syncSpaces = true }
+        val settings = Backup.read(Backup.write(old)).settings!!.toMutableMap().apply { remove("syncSpaces") }
+        old.replaceAll(emptyList(), emptyList(), settings, old.spaces.toList(), emptyList(), emptyList())
+        assertFalse(old.syncSpaces)
+    }
 }
+

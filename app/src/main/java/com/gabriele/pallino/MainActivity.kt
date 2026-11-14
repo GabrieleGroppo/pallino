@@ -34,6 +34,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // the activity is recreated when the phone switches between light and dark, so reading it here is enough
         Appearance.systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        // a new wallpaper recreates the activity too (Android 12 and later), so its colours are read here as well
+        Appearance.wallpaper = WallpaperColours.of(this)
         if (savedInstanceState == null) pendingOpening = openIn(intent) ?: Open.App
         setContent {
             PallinoTheme {

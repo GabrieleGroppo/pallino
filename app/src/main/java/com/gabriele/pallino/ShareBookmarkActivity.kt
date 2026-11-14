@@ -19,6 +19,7 @@ import com.gabriele.pallino.ui.bookmarks.ShareBookmarkScreen
 import com.gabriele.pallino.ui.bookmarks.ShareBookmarkViewModel
 import com.gabriele.pallino.ui.theme.Appearance
 import com.gabriele.pallino.ui.theme.PallinoTheme
+import com.gabriele.pallino.ui.theme.WallpaperColours
 
 /** A short, independent share flow. Finishing returns to the sending app, preserving MainActivity's draft. */
 class ShareBookmarkActivity : ComponentActivity() {
@@ -32,12 +33,14 @@ class ShareBookmarkActivity : ComponentActivity() {
         }
         val container = (application as PallinoApp).container
         Appearance.systemDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        Appearance.wallpaper = WallpaperColours.of(this)
         setContent {
             val model: ShareBookmarkViewModel = viewModel(factory = ShareBookmarkViewModel.factory(container, initial))
             val state by model.uiState.collectAsStateWithLifecycle()
             if (!state.isLoading) {
                 Appearance.theme = state.theme
                 Appearance.lowColour = state.lowColour
+                Appearance.materialYou = state.materialYou
             }
             // the page is in the space's colour, as Add's header: dark icons only on the light grey of low colour
             SideEffect {

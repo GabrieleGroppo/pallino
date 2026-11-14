@@ -32,6 +32,7 @@ data class AppUiState(
     val hasUser: Boolean = false,
     val theme: ThemeMode = ThemeMode.System,
     val lowColour: Boolean = false,
+    val materialYou: Boolean = false,
     val noteFont: NoteFont = NoteFont.Default,
     /** A reminder or a summary is still to come: the app needs notifications. */
     val needsNotifications: Boolean = false,
@@ -52,7 +53,7 @@ class AppViewModel(
         combine(tasks.observeTasks(), settings.observeSettings(), today.observeToday()) { t, s, day ->
             val now = LocalDateTime.now(clock)
             AppUiState(
-                isLoading = false, hasUser = s.hasUser, theme = s.theme, lowColour = s.lowColour, noteFont = s.noteFont,
+                isLoading = false, hasUser = s.hasUser, theme = s.theme, lowColour = s.lowColour, materialYou = s.materialYou, noteFont = s.noteFont,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())

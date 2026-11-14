@@ -27,7 +27,7 @@ class NoteTemplateScreenTest {
     @get:Rule val rule = createComposeRule()
     private val markdown = "## Agenda\n- [ ] Discuss the proposal"
 
-    @Test fun theButtonNextToArchiveOpensOnlyTemplatesAndCanCreateOneInTheSelectedSpace() {
+    @Test fun theMenuOfNotesOpensOnlyTemplatesAndCanCreateOneInTheSelectedSpace() {
         val data = TestData()
         val work = data.store.addSpace("Work", 0)
         data.store.addNote(Note(NoteId(""), sid(0), "An ordinary note", "Body"))
@@ -41,11 +41,11 @@ class NoteTemplateScreenTest {
         }
         rule.onNodeWithText("An ordinary note").assertExists()
         rule.onAllNodesWithText("Meeting template").assertCountEquals(0)
-        val templateButton = rule.onNodeWithContentDescription("Templates").getUnclippedBoundsInRoot()
-        val archiveButton = rule.onNodeWithContentDescription("Archive").getUnclippedBoundsInRoot()
-        assertEquals(templateButton.top, archiveButton.top)
-        assertTrue(templateButton.right <= archiveButton.left)
-        rule.onNodeWithContentDescription("Templates").performClick()
+        // in the header's menu, with import and the archive
+        rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
+        rule.onNodeWithText("Import notes").assertExists()
+        rule.onNodeWithText("Archive").assertExists()
+        rule.onNodeWithText("Templates").performClick()
         rule.onNodeWithText("1 template").assertExists()
         rule.onNodeWithText("Meeting template").assertExists()
         rule.onAllNodesWithText("An ordinary note").assertCountEquals(0)

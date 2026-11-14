@@ -142,6 +142,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     private var navigationState = NavigationPreferences()
     private var sharedSpaceNavigationState = false
+    private var syncSpacesState = false
     private var notesSpaceState: SpaceId? = null
     private var noteFiltersState = NoteFilters()
     private var tasksSpaceState: SpaceId? = null
@@ -151,7 +152,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     var space: SpaceId
         get() = spaceState
         set(v) {
-            if (sharedSpaceNavigationState) selectSpaceScope(v) else {
+            if (spacesShared) selectSpaceScope(v) else {
                 val changed = spaceState != v
                 spaceState = v
                 persistence?.setSetting("space", v.value)
@@ -203,6 +204,21 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("sharedSpaceNavigation", v.toString())
             if (v) selectSpaceScope(spaceState)
         }
+
+    /**
+     * One space on every tab, with the screens as they are (chips on Notes and Tasks, dots on Add): the space picked
+     * on one is the space of the others. The Labs' [sharedSpaceNavigation] does it too, with its dots on every tab.
+     */
+    var syncSpaces: Boolean
+        get() = syncSpacesState
+        set(v) {
+            syncSpacesState = v
+            persistence?.setSetting("syncSpaces", v.toString())
+            if (v) selectSpaceScope(spaceState)
+        }
+
+    /** Add, Tasks, Notes (and, with the Labs' dots, Focus) share one space: [syncSpaces] or [sharedSpaceNavigation]. */
+    val spacesShared: Boolean get() = syncSpacesState || sharedSpaceNavigationState
 
     /** Overview screens allow All (null); Add keeps its last concrete destination until it is opened. */
     val sharedSpaceScope: SpaceId? get() = tasksSpaceState?.takeIf { spaceOf(it) != null }
@@ -287,6 +303,16 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         set(v) {
             lowColourState = v
             persistence?.setSetting("lowColour", v.toString())
+        }
+
+    private var materialYouState = false
+
+    /** Neutral colours from the phone's wallpaper (Android 12 and later); the UI applies it. */
+    var materialYou: Boolean
+        get() = materialYouState
+        set(v) {
+            materialYouState = v
+            persistence?.setSetting("materialYou", v.toString())
         }
 
     /**
@@ -587,6 +613,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         lowColourState = get("lowColour") == "true"
+        materialYouState = get("materialYou") == "true"
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
@@ -619,7 +646,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             hideDone = get("tasksHideDone")?.toBooleanStrictOrNull() ?: none.hideDone,
         )
         sharedSpaceNavigationState = get("sharedSpaceNavigation") == "true"
-        if (sharedSpaceNavigationState) {
+        syncSpacesState = get("syncSpaces") == "true"
+        if (spacesShared) {
             if (notesSpaceState != tasksSpaceState) noteFiltersState = noteFiltersState.forOtherSpace()
             notesSpaceState = tasksSpaceState
         }
@@ -664,6 +692,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("quickToggleOrder", quickToggleOrderState.encode())
         put("theme", themeState.name.lowercase())
         put("lowColour", lowColourState.toString())
+        put("materialYou", materialYouState.toString())
         put("noteFont", noteFontState.key)
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")
@@ -677,6 +706,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("autoBackup", autoBackupState.toString())
         put("speechLanguage", speechLanguageState)
         put("sharedSpaceNavigation", sharedSpaceNavigationState.toString())
+        put("syncSpaces", syncSpacesState.toString())
         put("tasksSpace", tasksSpaceState?.value.orEmpty())
         put("notesSpace", notesSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())

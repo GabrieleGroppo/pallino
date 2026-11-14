@@ -293,6 +293,7 @@ class PersistenceTest {
             assertEquals(NoteFont.Inter, a.noteFont)
             a.theme = ThemeMode.Dark
             a.lowColour = true
+            a.materialYou = true
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
             Appearance.lowColour = false
@@ -301,11 +302,14 @@ class PersistenceTest {
             assertTrue(b.lowColour)
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
             assertEquals("true", b.settingsSnapshot()["lowColour"])
+            assertTrue(b.materialYou)
+            assertEquals("true", b.settingsSnapshot()["materialYou"])
             assertEquals(NoteFont.Literata, b.noteFont)
             assertEquals("literata", b.settingsSnapshot()["noteFont"])
             b.eraseAll()
             assertEquals(ThemeMode.System, b.theme)
             assertFalse(b.lowColour)
+            assertFalse(b.materialYou)
             assertEquals(NoteFont.Inter, b.noteFont)
         } finally {
             Appearance.theme = ThemeMode.System
