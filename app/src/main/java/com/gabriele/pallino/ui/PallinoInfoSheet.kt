@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -36,10 +35,8 @@ internal fun PallinoInfoSheet(counts: com.gabriele.pallino.ui.capture.Counts, on
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 PallinoLogo()
-                PallinoWordmark(
-                    color = if (Appearance.lowColour && !Appearance.dark) Brand.Brown else Color.White,
-                    dotColor = if (Appearance.lowColour) Brand.Beige else Color.White,
-                )
+                // on the sheet, not on the space's colour as on Add: white letters would vanish in the light theme
+                PallinoWordmark(color = Ink.Wordmark, dotColor = Brand.Beige)
             }
             //Text("Pallino", color = Ink.Text, fontSize = 24.sp, fontWeight = FontWeight.Medium)
             Text("Version $version", color = Ink.Muted)

@@ -49,6 +49,8 @@ class AppearanceTest {
                 assertTrue("Danger, dark=$dark", contrast(Ink.Danger, bg) >= 4.5f)
             }
             assertTrue("Faint, dark=$dark", contrast(Ink.Faint, Ink.Surface) >= 4.5f)
+            // the word pallino on the information sheet: it was white on white in the light theme
+            assertTrue("Wordmark, dark=$dark", contrast(Ink.Wordmark, Ink.Elevated) >= 4.5f)
             assertTrue("OnAccent, dark=$dark", contrast(Ink.OnAccent, Ink.Accent) >= 7f)
             assertTrue("Accent on the page, dark=$dark", contrast(Ink.Accent, Ink.Surface) >= 3f)
             assertTrue("Outline, dark=$dark", contrast(Ink.Outline, Ink.Surface) >= 3f)
@@ -132,6 +134,7 @@ class AppearanceTest {
                 assertTrue("Danger, dark=$dark", contrast(Ink.Danger, bg) >= 4.5f)
             }
             assertTrue("Faint, dark=$dark", contrast(Ink.Faint, Ink.Surface) >= 4.5f)
+            assertTrue("Wordmark, dark=$dark", contrast(Ink.Wordmark, Ink.Elevated) >= 4.5f)
             assertTrue("OnAccent, dark=$dark", contrast(Ink.OnAccent, Ink.Accent) >= 4.5f)
             assertTrue("Accent on the page, dark=$dark", contrast(Ink.Accent, Ink.Surface) >= 3f)
             assertTrue("Outline, dark=$dark", contrast(Ink.Outline, Ink.Surface) >= 3f)

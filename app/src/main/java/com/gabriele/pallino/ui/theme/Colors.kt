@@ -126,6 +126,8 @@ object Ink {
     /** Messages at the top and the locked microphone, with white on them in both themes. */
     val Toast get() = Appearance.youLight?.inverseSurface ?: if (dark) Color(0xFF3A3A44) else Color(0xFF141418)
     val Danger get() = you?.error ?: if (dark) Color(0xFFFF8A80) else Color(0xFFB3261E)
+    /** The word pallino on sheets and pages (not on a space's header): the brand's brown, white in the dark. */
+    val Wordmark get() = if (dark) Color.White else Brand.Brown
 }
 
 /**
