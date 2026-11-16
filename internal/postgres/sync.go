@@ -4,119 +4,43 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"sort"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
 )
 
-func projectKey(name string) string {
-	lower := strings.ToLower(strings.TrimSpace(name))
-	var b strings.Builder
-	for _, r := range lower {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			b.WriteRune(r)
-		}
-	}
-	if b.Len() == 0 {
-		return "symbols:" + lower
-	}
-	return b.String()
-}
-func nextRevision(ctx context.Context, tx *sql.Tx, user string) (int64, error) {
-	var n int64
-	err := tx.QueryRowContext(ctx, `UPDATE users SET revision=revision+1 WHERE id=$1 RETURNING revision`, user).Scan(&n)
-	return n, err
-}
-func projectAt(ctx context.Context, tx *sql.Tx, user, id string) (*cloud.Project, *cloud.ContentDeletion, bool, error) {
-	var owner string
-	var p cloud.Project
-	err := tx.QueryRowContext(ctx, `SELECT id::text,owner_id::text,space_id::text,name,updated_at,revision FROM projects WHERE id=$1`, id).Scan(&p.ID, &owner, &p.SpaceID, &p.Name, &p.UpdatedAt, &p.Revision)
-	if err == nil {
-		return &p, nil, owner != user, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return nil, nil, false, err
-	}
-	var d cloud.ContentDeletion
-	err = tx.QueryRowContext(ctx, `SELECT id::text,owner_id::text,deleted_at,revision FROM content_tombstones WHERE kind='project' AND id=$1`, id).Scan(&d.ID, &owner, &d.DeletedAt, &d.Revision)
-	if err == nil {
-		return nil, &d, owner != user, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return nil, nil, false, err
-	}
-	return nil, nil, false, nil
-}
-func resolveProject(ctx context.Context, tx *sql.Tx, user, id string) (string, bool, error) {
-	var target, owner string
-	err := tx.QueryRowContext(ctx, `SELECT target_id::text,owner_id::text FROM project_aliases WHERE id=$1`, id).Scan(&target, &owner)
-	if errors.Is(err, sql.ErrNoRows) {
-		return id, false, nil
-	}
-	return target, owner != user, err
-}
-
-// endProject removes a project and leaves its tombstone.
-func endProject(ctx context.Context, tx *sql.Tx, user, id string, at time.Time) (*cloud.ContentDeletion, error) {
-	n, err := nextRevision(ctx, tx, user)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM projects WHERE id=$1`, id); err != nil {
-		return nil, err
-	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO content_tombstones(kind,id,owner_id,deleted_at,revision) VALUES('project',$1,$2,$3,$4)`, id, user, at, n); err != nil {
-		return nil, err
-	}
-	return &cloud.ContentDeletion{ID: id, DeletedAt: at, Revision: n}, nil
-}
-
-// joinProject ends project id in favour of target, and what named id now names target. Target takes a new revision:
-// the sender's base may be ahead of target's, and it ignores what is older than its base.
-func joinProject(ctx context.Context, tx *sql.Tx, user, id, target string, at time.Time) (*cloud.Project, error) {
-	if _, err := endProject(ctx, tx, user, id, at); err != nil {
-		return nil, err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE project_aliases SET target_id=$2 WHERE target_id=$1`, id, target); err != nil {
-		return nil, err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO project_aliases(id,owner_id,target_id) VALUES($1,$2,$3)`, id, user, target); err != nil {
-		return nil, err
-	}
-	n, err := nextRevision(ctx, tx, user)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = tx.ExecContext(ctx, `UPDATE projects SET revision=$2 WHERE id=$1`, target, n); err != nil {
-		return nil, err
-	}
-	joined, _, _, err := projectAt(ctx, tx, user, target)
-	return joined, err
-}
-
-// What makes a record unusable on its own. It gets an outcome and the others go on.
-func projectFault(p cloud.ProjectState) string {
-	switch {
-	case !validName(p.Name):
-		return "name"
-	case p.UpdatedAt.IsZero():
-		return "updated_at"
-	case p.BaseRevision < 0:
-		return "base_revision"
-	}
-	return ""
-}
-func deletionFault(d cloud.ProjectDeletion) string {
-	switch {
-	case d.DeletedAt.IsZero():
-		return "deleted_at"
-	case d.BaseRevision < 0:
-		return "base_revision"
-	}
-	return ""
+// Sync is one POST /v1/sync (httpapi.ContentStore): a write through s.write that applies what the client changed
+// and reads one page of what changed for it, in one transaction, so that the client sees one coherent state
+// across kinds that refer to one another. Phase 1 writes it from syncContent below, which it replaces; each
+// later phase adds its kind.
+//
+// Before anything is written:
+//   - a negative since, or a page that cloud.ParsePage refuses → ErrInvalid;
+//   - an epoch that is not the account's, a since past the account's head, or any base_revision past it →
+//     cloud.ResetRequired with the account's epoch, and nothing is written.
+//
+// Then, in this order (docs/API.md, "Ordine nella transazione"). Deletions come after writes so that what the
+// request moves leaves its parent before the parent goes; project deletions come before projects so that a
+// deleted project frees its name for another in the same request.
+//
+//  1. spaces created and changed (syncSpaces with the spaces only): owner only for a space that exists;
+//  2. project deletions, then projects (sync_projects.go);
+//  3. notes (writeNote), in the order sent;
+//  4. tasks (writeTask): those without parent_id first, then the others, each group in the order sent;
+//  5. deletions of notes and tasks (deleteNote, deleteTask);
+//  6. space deletions (syncSpaces with the deletions only), each writing first the tombstones of what is still
+//     in it (endSpaceContent);
+//  7. settleLinks, then copyBlobRefs for the notes that changed space;
+//  8. every outcome that carries a record is read again: a later step of the same request may have changed it
+//     or deleted it;
+//  9. the caller's head, the page of the pull (pullPage) and the snapshot of its spaces (spacesSnapshot), read
+//     from this same transaction.
+//
+// An outcome is written for every project, note, task and deletion of the request, in the order of the request's
+// lists (projects, notes, tasks, deleted), whatever the order they were applied in.
+func (s *Store) Sync(ctx context.Context, token []byte, r cloud.SyncRequest) (cloud.SyncDelta, error) {
+	return cloud.SyncDelta{}, cloud.ErrNotImplemented
 }
 
 // rejectedBy adds the space IDs a merge refused, each once.
@@ -134,6 +58,8 @@ func rejectedBy(all []string, result any) []string {
 	return all
 }
 
+// syncContent is the synchronization of spaces and projects alone, with one revision counter per account and pages
+// ordered by revision: the protocol before phase 1. Sync above replaces it.
 func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) (any, bool, error) {
 	var head int64
 	var epoch string
@@ -377,33 +303,4 @@ func syncContent(ctx context.Context, tx *sql.Tx, user string, c cloud.Command) 
 		}
 	}
 	return out, out.Revision != start, nil
-}
-
-// PendingPushes returns one current revision per active registered device.
-func (s *Store) PushDevices(ctx context.Context) ([]PushDevice, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT d.token,u.id::text,u.revision FROM push_devices d JOIN auth_sessions a ON a.id=d.session_id JOIN users u ON u.id=a.user_id WHERE a.refresh_expires_at>now()`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []PushDevice
-	for rows.Next() {
-		var d PushDevice
-		if err = rows.Scan(&d.Token, &d.UserID, &d.Revision); err != nil {
-			return nil, err
-		}
-		out = append(out, d)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Token < out[j].Token })
-	return out, rows.Err()
-}
-
-type PushDevice struct {
-	Token, UserID string
-	Revision      int64
-}
-
-func (s *Store) RemovePushDevice(ctx context.Context, token string) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM push_devices WHERE token=$1`, token)
-	return err
 }

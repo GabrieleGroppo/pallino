@@ -10,20 +10,6 @@ import (
 	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
 )
 
-// All authorization-sensitive writes take this transaction lock. It deliberately
-// serializes the small self-hosted installation, including revocation and rotation.
-func (s *Store) locked(ctx context.Context) (*sql.Tx, error) {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(726155902)`); err != nil {
-		tx.Rollback()
-		return nil, err
-	}
-	return tx, nil
-}
-
 type queryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
@@ -110,4 +96,67 @@ func (s *Store) Refresh(ctx context.Context, digest []byte) (cloud.Tokens, error
 		return t, err
 	}
 	return t, tx.Commit()
+}
+
+func (s *Store) CreateSession(ctx context.Context, id, expectedHash string, digest []byte, expires time.Time) error {
+	// Locking the user serializes login against password changes, preventing a
+	// login using an old password from issuing a session after revocation.
+	tx, err := s.locked(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var currentHash string
+	if err := tx.QueryRowContext(ctx, `SELECT password_hash FROM users WHERE id=$1 FOR UPDATE`, id).Scan(&currentHash); err != nil {
+		return err
+	}
+	if currentHash != expectedHash {
+		return auth.ErrInvalidCredentials
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO user_sessions(token_hash,user_id,expires_at) VALUES ($1,$2,$3)`, digest, id, expires); err != nil {
+		return err
+	}
+	return s.commitAndSignal(ctx, tx)
+}
+
+func (s *Store) Authenticate(ctx context.Context, digest []byte) (auth.Account, error) {
+	p, err := s.Principal(ctx, digest)
+	if err != nil {
+		if errors.Is(err, cloud.ErrUnauthorized) {
+			err = auth.ErrNotFound
+		}
+		return auth.Account{}, err
+	}
+	return scanAccount(s.DB.QueryRowContext(ctx, `SELECT `+accountColumns+` FROM users WHERE id=$1`, p.UserID))
+}
+func (s *Store) DeleteSession(ctx context.Context, digest []byte) error {
+	tx, err := s.locked(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `DELETE FROM auth_sessions WHERE access_hash=$1`, digest); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM user_sessions WHERE token_hash=$1`, digest); err != nil {
+		return err
+	}
+	return s.commitAndSignal(ctx, tx)
+}
+
+func (s *Store) PruneSessions(ctx context.Context) error {
+	tx, err := s.locked(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// Consumed refresh tokens older than the renewal window no longer prove
+	// replay; reusing one then fails as unknown without revoking the session.
+	// Sync tombstones are retained until a reset protocol is introduced.
+	for _, query := range []string{`DELETE FROM user_sessions WHERE expires_at<=now()`, `DELETE FROM auth_sessions WHERE refresh_expires_at<=now()`, `DELETE FROM refresh_tokens WHERE consumed AND created_at<now()-interval '90 days'`} {
+		if _, err = tx.ExecContext(ctx, query); err != nil {
+			return err
+		}
+	}
+	return s.commitAndSignal(ctx, tx)
 }

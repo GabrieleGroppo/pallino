@@ -12,6 +12,15 @@ type Config struct {
 	DirectDatabaseURL    string
 	RegistrationDisabled bool
 	FCMCredentialsFile   string
+
+	// The two below are declared for the phases that read them (docs/IMPLEMENTING.md); Load does not fill them yet.
+
+	// PublicURL (PUBLIC_URL, phase 2) is the origin invitation links start with: http or https, a host, no path,
+	// query or trailing slash. Default http://localhost:8080.
+	PublicURL string
+	// BlobDir (BLOB_DIR, phase 5) is the directory of the images. Empty: the server keeps no images, and says so
+	// in its capabilities.
+	BlobDir string
 }
 
 func Load() (Config, error) {

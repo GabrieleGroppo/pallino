@@ -75,3 +75,23 @@ func rateLimited(w http.ResponseWriter) {
 	w.Header().Set("Retry-After", "60")
 	writeError(w, 429, "rate_limited", "too many authentication requests; retry later")
 }
+
+// Refresh works without a bearer token and keeps a tight per-route budget;
+// bearer routes share a wider per-IP budget so that clients behind a shared
+// NAT can still reload snapshots after every event.
+func (a *API) limited(l *ipLimiter, perRoute bool, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		key, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			key = r.RemoteAddr
+		}
+		if perRoute {
+			key += ":" + r.Pattern
+		}
+		if !l.allow(key, time.Now()) {
+			rateLimited(w)
+			return
+		}
+		next(w, r)
+	}
+}
