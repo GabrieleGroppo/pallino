@@ -1,7 +1,17 @@
 # Space condivisi e contenuti sincronizzati: piano
 
-Stato: piano in attesa di conferma, 14 novembre 2026. Nulla di quanto descritto qui è implementato. Le cinque
-decisioni della sezione 9 sono aperte: finché non sono confermate, schema e contratto sono una bozza.
+Stato: piano del 14 novembre 2026, **confermato il 16 novembre 2026** con le decisioni elencate in
+[IMPLEMENTING.md](../IMPLEMENTING.md). Da allora il contratto è [API.md](../API.md), le responsabilità dei file sono
+in [architecture.md](../architecture.md) e lo scheletro è nel codice: questo documento resta come motivazione delle
+scelte. Dove dice altro valgono quei documenti; in particolare:
+
+- le cinque decisioni della sezione 9 sono prese secondo la raccomandazione, tranne la 5 (membro rimosso o uscito),
+  lasciata al client;
+- i conflitti sul testo delle note sono decisi dall'ultima modifica, come dice la sezione 1, **e il server conserva
+  le versioni** del testo che perde o viene sostituito (API.md, «Versioni»);
+- le tombstone dei contenuti scritte prima della migrazione `009` non conoscono il loro space e restano visibili al
+  solo account che le ha scritte; le migrazioni sono una per fase, in bozza in `migrations/draft/`;
+- gli inviti restano utilizzabili dopo `already_member`, e una nota che cambia space rimanda il suo testo.
 
 Questo documento porta la condivisione degli space dentro il progetto della sincronizzazione di note, task e
 immagini. Completa [content-sync.md](content-sync.md), che la lasciava fuori, e ne sostituisce tre punti:

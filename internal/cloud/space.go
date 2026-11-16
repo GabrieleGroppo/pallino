@@ -15,7 +15,7 @@ type Space struct {
 	// keeps the latest change.
 	UpdatedAt time.Time
 	// Owner is the username of the owner's account. Members is everyone in the space, the caller included, owner
-	// first and then by joining time. Both are filled only in the snapshot of POST /v1/sync (phase 2).
+	// first and then by joining time. Both are filled wherever a space is returned, from phase 2.
 	Owner   string
 	Members []Member
 }

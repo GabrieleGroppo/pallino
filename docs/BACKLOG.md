@@ -12,10 +12,14 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
    tombstone conservate, SSE per account e mittente FCM opzionale. Test PostgreSQL con race detector e consegna
    FCM reale sul progetto dev verificati (`docs/SYNC-VERIFICATION.md`).
 
-2. **Note** (dipendono da space e progetto). Da decidere: una copia in conflitto quando lo stesso corpo è cambiato
-   su due dispositivi, invece di perderne uno.
-3. **Task** (dipendono da space, progetto, nota, task padre). Ricorrenza e abitudine come valori opachi; i contatori
-   dell'abitudine sono il punto debole dell'ultima modifica vincente.
+2. **Space condivisi, note, task, versioni e immagini: scheletro presente, da implementare.** Contratto in
+   [API.md](API.md), responsabilità dei file in [architecture.md](architecture.md), cinque fasi in
+   [IMPLEMENTING.md](IMPLEMENTING.md): protocollo, condivisione, note e versioni, task, immagini. Ogni comportamento
+   ha già il suo test, saltato, con la descrizione ([TESTS.md](TESTS.md)).
+   - Sul testo delle note vince l'ultima modifica e il server conserva le versioni.
+   - I contatori dell'abitudine restano il punto debole dell'ultima modifica vincente sulle task.
+3. **Fixture di contratto** (`testdata/sync/`), registrate dal server vero e lette dai test dell'app e del web, e
+   prova di convergenza fra due client simulati: dopo le fasi 3 e 4.
 4. **Deploy dev.**
    - Host, dominio, TLS, credenziali e segreti, distribuzione nella pipeline.
    - Può procedere in parallelo ai punti 2-3; serve per provare il sync fra telefoni veri (oggi solo l'emulatore
@@ -29,13 +33,10 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
    limite attuale è per processo e IP remoto. Prima del deploy pubblico.
 7. **Persone e ordine degli space** nel record dello space (`/v1/spaces/sync`); **luoghi** come lista per account.
    Poco critici: l'app ricrea le persone dalle task.
-8. **Space condivisi (rinviati).**
-   - Inviti tramite link/QR con confronto del codice e approvazione dell'owner, membri con account o autonomi,
-     recupero, gestione e uscita dei membri.
-   - Già implementati e poi rimossi: proposta, questioni aperte e passi per reintrodurli sono in
-     [proposals/shared-spaces.md](proposals/shared-spaces.md); il codice è nel commit `a3bc9b7`.
-   - Richiedono contenuti sincronizzati e autorizzazione per space su ogni collezione.
-   - Con la condivisione arriva anche il trasferimento della proprietà degli space.
+8. **Oltre la prima condivisione.** Gli space condivisi con membri con account sono al punto 2. Restano: il
+   flusso con codice di confronto e approvazione dell'owner, i membri senza account e il loro recupero
+   ([proposals/shared-spaces.md](proposals/shared-spaces.md), codice nel commit `a3bc9b7`), un ruolo di sola
+   lettura e il trasferimento della proprietà degli space.
 
 ## Account
 

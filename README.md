@@ -1,9 +1,20 @@
 # Pallino Cloud
 
-Backend Go di Pallino: account con username/email e password, sessioni rinnovabili
-e space personali, sincronizzati fra i dispositivi dell'account (vince l'ultima
-modifica) con aggiornamenti in tempo reale.
-La condivisione degli space è rinviata ([proposta](docs/proposals/shared-spaces.md)).
+Backend Go di Pallino: account con username/email e password, sessioni rinnovabili,
+space e progetti sincronizzati fra i dispositivi dell'account (vince l'ultima
+modifica) con avvisi in tempo reale.
+
+Space condivisi fra più account, note, task, versioni del testo e immagini sono uno
+**scheletro**: contratto, tipi, firme e test ci sono, i corpi no. Da dove partire:
+
+| Documento | Che cosa dice |
+| --- | --- |
+| [architettura](docs/architecture.md) | Quale file Go ha quale responsabilità |
+| [API](docs/API.md) | Il contratto di ogni route, con lo stato di ciascuna |
+| [contenuto di note e task](docs/DATA.md) | Che cosa c'è in `data`, che il server non legge |
+| [test](docs/TESTS.md) | Che cosa prova ogni test, e quelli ancora da scrivere |
+| [scrivere ciò che manca](docs/IMPLEMENTING.md) | Le fasi, nell'ordine, e quando una fase è finita |
+
 PostgreSQL, HTTP con `net/http`, SQL esplicito e due sole dipendenze dirette:
 `pgx/v5` e `golang.org/x/crypto/argon2`. Le passkey sono nel
 [backlog](docs/BACKLOG.md).

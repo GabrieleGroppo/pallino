@@ -9,6 +9,11 @@ insieme ai due punti minori del server. L'app non li usa ancora: deve mandare `e
 documento lasciava fuori, entra nel progetto: il piano è in [shared-content.md](shared-content.md), che sostituisce
 le sezioni 4.2, 6 e 7 e le fasi dalla 1 in poi.
 
+Aggiornamento del 16 novembre 2026: le decisioni della sezione 11 sono prese (elenco in
+[IMPLEMENTING.md](../IMPLEMENTING.md)). La 3 è cambiata: sul testo vince l'ultima modifica e il server conserva le
+versioni, senza copia in conflitto né `text_conflict`. Il contratto è [API.md](../API.md); questo documento resta come
+verifica di ciò che esisteva e motivazione delle scelte.
+
 Questo documento prepara l'estensione della sincronizzazione da space e progetti (fatti) a note, task, immagini
 delle note, luoghi e persone, fra **un account e il suo server**: l'app Android oggi, la PWA (`pallino-web`) subito
 dopo. Parte da una verifica di quello che esiste, perché il progetto delle note poggia sul motore dei progetti.

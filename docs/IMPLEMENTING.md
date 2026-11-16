@@ -1,0 +1,156 @@
+# Scrivere ciò che manca
+
+Per chi implementa space condivisi, note, task, versioni e immagini a partire dallo scheletro. Questo documento dice
+**in che ordine** e **quando una fase è finita**; che cosa deve fare ogni cosa è scritto altrove:
+
+| Vuoi sapere | Leggi |
+| --- | --- |
+| Quale file fa che cosa, e dove va una regola nuova | [architecture.md](architecture.md) |
+| Che cosa risponde ogni route, campo per campo | [API.md](API.md) |
+| Che cosa c'è in `data` di note e task | [DATA.md](DATA.md) |
+| Che cosa prova ogni test e come si scrive | [TESTS.md](TESTS.md) |
+| Che cosa deve fare una funzione | Il commento sopra la sua firma, nel codice |
+| Che cosa deve essere vero | La descrizione sopra il suo test |
+
+## Com'è fatto lo scheletro
+
+- **Tutto compila e i test di oggi passano.** Ciò che esisteva (account, sessioni, space, sincronizzazione dei
+  progetti, SSE, FCM) funziona come prima: è stato solo spostato in file che portano il nome di ciò che fanno.
+- **Le route nuove esistono** e rispondono `501 not_implemented`. `POST /v1/sync` parla ancora il contratto dei
+  progetti (`dto_sync.go`); quello nuovo è in `dto_round.go`, non ancora usato.
+- **I metodi nuovi dello store** restituiscono `cloud.ErrNotImplemented`; le funzioni pure non scritte di
+  `internal/cloud` fanno `panic`: nessuno le chiama finché chi le chiama è uno stub.
+- **Ogni firma ha sopra la sua specifica**: i passi, nell'ordine, e che cosa restituisce in ogni caso.
+- **Ogni comportamento ha il suo test**, saltato con `phase(t, N)`, con la descrizione da cui scriverne il corpo.
+- **Le migrazioni delle fasi** sono bozze in `migrations/draft/`, non incorporate nel binario. Sono state applicate
+  su PostgreSQL 16 dopo le `001`–`008`, con righe di prova.
+
+Sono già scritti, perché sono tabelle e non algoritmi: `cloud.Can` (i permessi), `cloud.DefaultLimits`, i codici
+d'esito, e `refusals` in `httpapi/respond.go` (come ogni rifiuto diventa stato e codice HTTP).
+
+## Regole di lavoro
+
+1. **Una fase alla volta, nell'ordine.** Ogni fase è consegnabile da sola e lascia il server funzionante.
+2. **Test prima.** Per ogni funzione: togli `phase(t, N)` dai suoi test, scrivi i corpi dalle descrizioni, guardali
+   fallire, poi scrivi il codice. Prima le regole pure di `internal/cloud`, che non hanno bisogno del database.
+3. **Un test non si toglie e non si allenta.** Se una descrizione o API.md sono sbagliati o si contraddicono,
+   fermati: correggi documento, commento e test insieme, e dillo nel commit. Non scegliere in silenzio.
+4. **Il contratto è API.md.** Un campo, un codice o uno stato che non c'è lì non esiste; se serve, entra prima lì.
+5. **Rispetta i tre livelli** (architecture.md, sezione 2): niente SQL in `httpapi`, niente JSON in `cloud`,
+   niente `postgres` importato da `httpapi`. Una regola che si decide senza database è una funzione di `cloud`.
+6. **Un ruolo non si confronta mai con una stringa**: si chiede a `cloud.Can`.
+7. **Ogni scrittura passa da `Store.write`**, ogni lettura da `Store.read` (`postgres/tx.go`): autorizzazione
+   dentro la transazione, avviso dopo il commit. Niente file, rete o hashing sotto il lock.
+8. **Migrazioni.** Sposta la bozza della fase in `migrations/` quando il codice che la richiede è pronto; una volta
+   applicata da qualche parte è congelata (checksum), e una correzione è una migrazione nuova. Estendi
+   `Store.Ready` con una colonna di ogni tabella nuova, e `TestDeleteAccount` con le tabelle nuove.
+9. **Nessuna dipendenza nuova** oltre `pgx/v5` e `golang.org/x/crypto`.
+10. **Ogni fase finisce con**: `gofmt -l .` vuoto, `go vet ./...` pulito,
+    `go test -race -count=1 ./...` con `TEST_DATABASE_URL` su PostgreSQL vero, nessun test della fase ancora saltato,
+    nessuna route della fase che risponde `501`, API.md e architecture.md con la colonna «Stato» aggiornata.
+11. I commenti del codice sono in inglese, i documenti in italiano, come il resto del repository.
+
+## Decisioni prese
+
+Confermate il 16 novembre 2026. Chiudono le cinque decisioni aperte di
+[proposals/shared-content.md](proposals/shared-content.md) e quelle di
+[proposals/content-sync.md](proposals/content-sync.md); dove una proposta dice altro, vale questo elenco.
+
+| Tema | Decisione |
+| --- | --- |
+| Contenuto sul server | Busta tipizzata, `data` opaco. I progetti restano tipizzati |
+| Conflitti sul testo | Vince l'ultima modifica; il server conserva le versioni. Nessuna copia in conflitto, nessun `text_conflict` |
+| Inviti | Link monouso che un account registrato accetta direttamente. Niente codice di confronto, niente ospiti |
+| Ruoli | `owner` e `member`: il membro modifica il contenuto, non lo space |
+| ID di note e task | Unici su tutto il server, con `id_taken` e nuovo UUID sul client |
+| `who` nelle task | La membership dell'assegnatario; `"me"` non viaggia. Il server non lo legge |
+| Membro rimosso o uscito | Il server manda lo space sparito con il motivo; che cosa fare dei dati locali lo decide il client |
+| In questa consegna | Space condivisi, progetti, note (con liste, bookmark, template), task, versioni, immagini, SSE ai membri |
+| Rimandati | Luoghi, persone senza account, ordine manuale, potatura delle tombstone, gzip, lock per space, FCM per i membri oltre a ciò che già funziona |
+
+## Le fasi
+
+### Fase 1 — protocollo
+
+Nessun contenuto nuovo: space e progetti girano sul protocollo 2.
+
+- **Migrazione**: `009_shared_revisions.sql`. Tocca tabelle esistenti: `spaces.go`, `sync_projects.go` e `sync.go`
+  cambiano nomi di colonna (`owner_id` → `user_id`, `created_by`, `space_id` sulle tombstone) nella stessa consegna.
+- **`internal/cloud`**: `Decide`; `Page.String`, `ParsePage`.
+- **`internal/postgres`**: `write`, `read` in `tx.go`, e `Execute` che passa da lì; `writing.next`, `touchSpace`,
+  `touchUser` in `revisions.go`, con `nextRevision` per account che sparisce; `Store.Sync` in `sync.go` al posto di
+  `syncContent`, con le scritture dei progetti staccate in `sync_projects.go` e passate per `Decide`; `pullPage` e
+  `spacesSnapshot` in `pull.go` per la tappa dei progetti e le eliminazioni; le tombstone con `space_id`.
+- **`internal/httpapi`**: `sync.go` decodifica `roundRequest`, risponde `roundResponse`, chiama `Store.Sync`; il
+  limite del body diventa `Limits.BodyBytes`; i tipi vecchi di `dto_sync.go` spariscono e `dto_round.go` vi
+  confluisce; `capabilities.go` risponde `capabilitiesDTO`; `api.go` dà a `/v1/sync` una scadenza di 60 secondi;
+  `Options.Limits` a zero vale `cloud.DefaultLimits`.
+- **`cmd/api`**: `ReadTimeout` e `WriteTimeout` compatibili con i 60 secondi di `/v1/sync`.
+- **Test**: i 12 della fase 1; quelli esistenti che cambiano sono in TESTS.md.
+- **Capacità**: `sync.protocol = 2`, `kinds = ["project"]`, `sharing`, `versions`, `blobs` falsi.
+- **Finita quando** tutti i test di oggi passano sul protocollo nuovo, con le sole modifiche elencate in TESTS.md.
+
+### Fase 2 — condivisione
+
+Con i soli progetti è già provabile da due account.
+
+- **Migrazione**: `010_sharing.sql`.
+- **`internal/config`, `cmd/api`**: `PUBLIC_URL` (origine http o https, senza percorso; default
+  `http://localhost:8080`), passato in `Options.PublicURL`. Un test in `config_test.go` per i valori rifiutati.
+- **`internal/postgres`**: tutto `members.go`; in `spaces.go` i ruoli attraverso `cloud.Can` (modifica dei metadati
+  ed eliminazione solo owner, anche in `syncSpaces`, dove la scrittura di un membro è ignorata e non `rejected`),
+  una tombstone per membro con il motivo in `deleteSpace`, `spaceKindOf` per membership; `spacesSnapshot` con owner
+  e membri; `leaveAll` chiamata da `DeleteUser` in `accounts.go`; ogni scrittura in uno space passa da `touchSpace`.
+- **`internal/httpapi`**: tutto `members.go`; `spaceDTO` con `owner` e `members`, `tombstoneDTO` con `reason`.
+- **SSE**: `events.go` non cambia; i membri vengono raggiunti perché `touchSpace` muove la loro testa e `write`
+  avvisa ogni account toccato. Lo prova `TestEventsReachEveryMember`.
+- **Test**: i 19 della fase 2.
+- **Capacità**: `sharing = true`.
+
+### Fase 3 — note e versioni
+
+- **Migrazione**: `011_notes.sql`.
+- **`internal/cloud`**: `NoteFault`, `TextHash`.
+- **`internal/postgres`**: tutto `sync_notes.go` e `notes.go`; in `integrity.go` `moveProject`, `endNote`,
+  `leaveTrace`, `endSpaceContent` e `settleLinks` per le note; `endProject` svuota `project_id` delle note; la tappa
+  delle note in `pull.go`, con il taglio per byte e il testo che viaggia solo quando è nuovo; i passi 3, 5, 7 e 8
+  di `Store.Sync`.
+- **`internal/httpapi`**: `notes` e le eliminazioni con `kind: "note"` in `sync.go`; tutto `notes.go`.
+- **Test**: i 29 della fase 3.
+- **Capacità**: `kinds` guadagna `"note"`; `versions = true`.
+
+### Fase 4 — task
+
+- **Migrazione**: `012_tasks.sql`.
+- **`internal/cloud`**: `TaskFault`.
+- **`internal/postgres`**: tutto `sync_tasks.go`; in `integrity.go` `endTask` e le righe delle task in
+  `moveProject`, `endNote`, `endSpaceContent`, `settleLinks`; le tappe delle task e delle sottotask in `pull.go`; il
+  passo 4 di `Store.Sync`.
+- **`internal/httpapi`**: `tasks` e le eliminazioni con `kind: "task"` in `sync.go`.
+- **Test**: gli 11 della fase 4.
+- **Capacità**: `kinds` guadagna `"task"`.
+
+### Fase 5 — immagini
+
+- **Migrazione**: `013_blobs.sql`.
+- **`internal/cloud`**: `ValidBlobFile`, `SniffBlobType`.
+- **`internal/blob`**: tutto `dir.go`.
+- **`internal/config`, `cmd/api`**: `BLOB_DIR`; `blob.NewDir` passato in `Options.Blobs`; nella pulizia oraria,
+  `Store.UnusedBlobs(45 giorni)`, poi per ogni impronta restituita `Store.BlobHeld` e, se nessuno la tiene,
+  `Blobs.Delete`. Un volume per la directory in `compose.yaml` e `Dockerfile`: il resto del container resta in sola
+  lettura.
+- **`internal/postgres`**: tutto `blobs.go`; `missingBlobs` e `copyBlobRefs`.
+- **`internal/httpapi`**: tutto `blobs.go`, con scadenza e limite del body propri.
+- **Test**: i 13 della fase 5.
+- **Capacità**: `blobs = true` quando `BLOB_DIR` è impostato.
+
+## Dopo
+
+Restano nel [backlog](BACKLOG.md): luoghi e persone senza account, ordine manuale con chiavi frazionarie, potatura
+delle tombstone con soglia e reset, gzip, lock per space, trasferimento della proprietà, sola lettura, ospiti senza
+account, fixture di contratto registrate dal server vero, deploy dev.
+
+L'app segue fase per fase. Che cosa chiede ai client è in API.md, e in breve: `epoch` e ripartenza su
+`reset_required`; il giro con `page`; applicare in modo idempotente; nuovo ID su `id_taken`; `text_required`;
+prendere il testo del server quando un esito lo porta; `who` come membership; ruoli e «esci» al posto di
+«elimina»; inviti con link e QR; uno space sparito con il motivo non è un'eliminazione da rimandare.
