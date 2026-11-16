@@ -22,7 +22,8 @@ import (
 // tasks of the project it ends, which stay in their space.
 
 // moveProject takes the notes and tasks of a project along when the project changes space: their space_id
-// becomes the project's. The notes that moved are added to st.moved. What they in turn point at is left to
+// becomes the project's. The notes that moved take a new text_revision with their new revision (writeNote, step
+// 7), leave their trace in the space they left, and are added to st.moved. What they in turn point at is left to
 // settleLinks.
 func moveProject(ctx context.Context, tx *sql.Tx, st *syncState, projectID, toSpace string) error {
 	return cloud.ErrNotImplemented

@@ -45,10 +45,12 @@ type syncState struct {
 //     text_updated_at become the client's, text_by the caller, text_accepted_at the database's now;
 //     - not accepted → keepVersion(lost) for the client's text; its ID is the outcome's SavedVersion.
 //     A note being created takes its text whatever Decide says.
-//  7. If steps 5 and 6 changed nothing, no revision is taken: a retry with the same data is free. Otherwise one
-//     revision: `revision` takes it, `text_revision` too when the text changed, the tombstone of the ID in the
-//     space the note now is in is removed, a note that changed space leaves a tombstone in the one it left
-//     (leaveTrace, integrity.go) and is added to st.moved, and both spaces are touched.
+//  7. If steps 5 and 6 changed nothing, no revision is taken: a retry with the same data is free, and so is a
+//     text that lost (its version is saved; the note is as it was). Otherwise one revision: `revision` takes it,
+//     and `text_revision` too when the text changed OR the note changed space: who is only in the space it
+//     arrives in may have dropped it when it left, and needs the text again. The tombstone of the ID in the space
+//     the note now is in is removed, a note that changed space leaves a tombstone in the one it left (leaveTrace,
+//     integrity.go) and is added to st.moved, and both spaces are touched.
 //  8. The outcome is "settled" with the note as it now is. Its Text is set only when the client sent a text and
 //     the server's is another one (it lost, at step 6): the client then takes the server's. MissingBlobs lists
 //     the images its blobs declare and the space does not hold.
@@ -64,7 +66,8 @@ func writeNote(ctx context.Context, tx *sql.Tx, st *syncState, n cloud.NoteState
 // instant is the later of updated_at and text_updated_at: a deletion older than the last thing written loses.
 // Accepted: the note goes (its versions with it, by cascade), its tombstone stays in its space with one revision,
 // and endNote clears what pointed at it. The outcome is "settled" with the tombstone, or with the note when the
-// deletion lost; a note already deleted answers with its tombstone and takes no revision.
+// deletion lost; a note already deleted answers with its tombstone and takes no revision; a note the server never
+// saw answers "settled" with nothing, and no tombstone is written.
 func deleteNote(ctx context.Context, tx *sql.Tx, st *syncState, d cloud.Deletion) (cloud.SyncOutcome, error) {
 	return cloud.SyncOutcome{}, cloud.ErrNotImplemented
 }
