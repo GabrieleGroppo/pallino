@@ -131,6 +131,34 @@ interface DataDao {
     @Query("UPDATE task_sync SET base_revision = 0, pending = 1") fun sendAllTasksAgain()
     @Query("SELECT EXISTS(SELECT 1 FROM task_sync WHERE pending) OR EXISTS(SELECT 1 FROM tasks WHERE id NOT IN (SELECT task_id FROM task_sync))")
     fun observeTasksToSync(): Flow<Boolean>
+    // the pictures of the notes on the account (blob_sync)
+    @Query("SELECT * FROM blob_sync WHERE space_id = :spaceId AND hash IN (:hashes)") fun blobSync(spaceId: String, hashes: List<String>): List<BlobSyncEntity>
+    @Query("SELECT * FROM blob_sync WHERE hash IN (:hashes)") fun blobSync(hashes: List<String>): List<BlobSyncEntity>
+    @Upsert fun upsertBlobSync(rows: List<BlobSyncEntity>)
+    @Query("DELETE FROM blob_sync WHERE space_id = :spaceId AND hash IN (:hashes) AND state = 'held'") fun forgetHeldBlobs(spaceId: String, hashes: List<String>)
+    @Query("DELETE FROM blob_sync") fun clearBlobSync()
+    @Query("SELECT * FROM blob_sync WHERE state = 'remote' AND (wanted OR :all)") fun blobsToDownload(all: Boolean): List<BlobSyncEntity>
+    /** The pictures to upload: shown by a note in a space on the account, their file here, not known in that space. */
+    @Query(
+        """SELECT DISTINCT n.space_id AS space_id, s.remote_id AS remote_space, a.hash AS hash FROM note_attachments a
+           JOIN notes n ON n.id = a.note_id JOIN space_sync s ON s.space_id = n.space_id JOIN attachments f ON f.hash = a.hash
+           WHERE s.remote_id IS NOT NULL AND s.deleted_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM blob_sync b WHERE b.hash = a.hash AND b.space_id = n.space_id)""",
+    )
+    fun blobsToUpload(): List<BlobUploadRow>
+    @Query(
+        """SELECT EXISTS(SELECT 1 FROM note_attachments a JOIN notes n ON n.id = a.note_id JOIN space_sync s ON s.space_id = n.space_id
+           JOIN attachments f ON f.hash = a.hash WHERE s.remote_id IS NOT NULL AND s.deleted_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM blob_sync b WHERE b.hash = a.hash AND b.space_id = n.space_id))
+           OR EXISTS(SELECT 1 FROM blob_sync WHERE state = 'remote' AND wanted AND error IS NULL)""",
+    )
+    fun observeBlobsToTransfer(): Flow<Boolean>
+    @Query("SELECT EXISTS(SELECT 1 FROM blob_sync WHERE state = 'remote')") fun observeBlobsAway(): Flow<Boolean>
+    @Query("SELECT * FROM blob_sync WHERE hash IN (:hashes)") fun observeBlobSync(hashes: List<String>): Flow<List<BlobSyncEntity>>
+    @Query("SELECT * FROM attachments WHERE hash IN (:hashes)") fun observeAttachments(hashes: List<String>): Flow<List<AttachmentEntity>>
+    @Query("UPDATE note_sync SET text_pending = 1 WHERE base_revision > 0 AND deleted_at IS NULL AND note_id IN (SELECT note_id FROM note_attachments)")
+    fun sendTextsWithPicturesAgain()
+
     @Query("SELECT * FROM project_sync") fun projectSync(): List<ProjectSyncEntity>
     @Query("SELECT p.name AS name, s.error AS reason FROM project_sync s JOIN projects p ON p.id = s.project_id WHERE s.error IS NOT NULL ORDER BY p.name")
     fun observeRefusedProjects(): Flow<List<RefusedProjectRow>>

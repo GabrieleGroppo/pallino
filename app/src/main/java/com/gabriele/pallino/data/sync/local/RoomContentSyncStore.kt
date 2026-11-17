@@ -50,6 +50,17 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         dao.sendAllSpacesAgain()
         dao.sendAllNotesAgain()
         dao.sendAllTasksAgain()
+        // what the account's spaces held of the pictures may be gone too: asked again, uploaded again
+        dao.clearBlobSync()
+        dao.deleteMeta(PICTURES)
+    }
+    override suspend fun declarePictures() {
+        if (data.meta(PICTURES)[PICTURES] == "1") return
+        data.editWithSync { _, dao ->
+            // texts sent before they declared their pictures: again, once, so that the account keeps what they show
+            dao.sendTextsWithPicturesAgain()
+            dao.upsertMeta(MetaEntity(PICTURES, "1"))
+        }
     }
     override fun notesPending() = data.observeNotesToSync()
     override fun tasksPending() = data.observeTasksToSync()
@@ -86,6 +97,8 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         val tags = ids.chunked(500).flatMap { dao.noteTags(it) }.groupBy({ it.noteId }, { it.tag })
         val spaceRemote = dao.spaceSync().filter { it.deletedAt == null && it.remoteId != null }.associate { it.spaceId to it.remoteId!! }
         val projectRemote = dao.projectSync().filter { it.remoteId != null && it.deletedAt == null }.associate { it.projectId to it.remoteId!! }
+        // the pictures each text shows, declared with it: the account doesn't read Markdown
+        val pictures = NotePictureRows.declared(dao, bodies.filterKeys { id -> rows.any { it.noteId == id && (it.textPending || it.textBaseRevision == 0L) } })
         val quiet = quietSince.toString()
         rows.mapNotNull { row ->
             if (row.deletedAt != null) {
@@ -102,7 +115,7 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
                 row.noteId, space, note.projectId?.let { projectRemote[it] },
                 NoteHeaderData(NoteType.of(note.type), note.pinned, note.archived, tags[note.id].orEmpty(), note.createdAt?.let(Instant::parse)),
                 note.title, bodies[note.id].orEmpty(), row.updatedAt, row.textUpdatedAt, row.baseRevision, row.textBaseRevision, null, row.raw,
-                withText = row.textPending || row.textBaseRevision == 0L,
+                withText = row.textPending || row.textBaseRevision == 0L, blobs = pictures[note.id].orEmpty(),
             )
         }
     }
@@ -224,6 +237,8 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         val written = linkedMapOf<String, NoteSyncEntity>()
         val toTrash = mutableListOf<NoteId>()
         val renew = mutableListOf<String>()
+        // the texts the account's are taken of, for the pictures they show
+        val came = mutableListOf<Pair<SpaceId, Pair<String, List<com.gabriele.pallino.data.sync.NoteBlob>>>>()
         var blocked: Long? = null
         fun unchanged(row: NoteSyncEntity?) = row != null && sentById[row.noteId]?.let {
             it.updatedAt == row.updatedAt && it.textUpdatedAt == row.textUpdatedAt && it.deletedAt == row.deletedAt
@@ -264,6 +279,7 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
                 old?.createdAt ?: header.createdAt,
             )
             taken[r.id] = note
+            if (!keepText && text != null) came += space to (text.body to text.blobs)
             val sentText = sentById[r.id]?.withText == true
             written[r.id] = (row ?: NoteSyncEntity(r.id, updatedAt = r.updatedAt, textUpdatedAt = text?.updatedAt ?: r.updatedAt)).copy(
                 baseRevision = maxOf(row?.baseRevision ?: 0, r.revision),
@@ -290,6 +306,8 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
 
         outcomes.forEach { o ->
             val row = rows[o.id]
+            // pictures its text shows that its space on the account hasn't: to upload again
+            if (o.missingBlobs.isNotEmpty()) (spaceIds[o.note?.spaceId] ?: here[o.id]?.space)?.let { NotePictureRows.missing(dao, it, o.missingBlobs) }
             when {
                 o.note != null -> take(o.note, outcome = true)
                 o.noteDeleted != null -> remove(o.noteDeleted, outcome = true)
@@ -310,6 +328,7 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         if (toTrash.isNotEmpty()) editor.deleteNotes(toTrash)
         renew.forEach { id -> if (editor.changeNoteId(NoteId(id), NoteId.new())) { written.remove(id); dao.deleteNoteSync(listOf(id)) } }
         if (written.isNotEmpty()) dao.upsertNoteSync(written.values.toList())
+        NotePictureRows.came(dao, came.filter { (_, t) -> t.second.isNotEmpty() || "img/" in t.first }, java.time.Instant.now().toString())
         return blocked
     }
 
@@ -318,6 +337,8 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         const val CURSOR = "sync_revision"
         const val INITIALIZED = "sync_initialized"
         const val EPOCH = "sync_epoch"
+        /** "1" once the texts with pictures sent before they declared them have gone again (see [declarePictures]). */
+        const val PICTURES = "sync_pictures"
         /** The contents kept in step ("note,project,task"), so that a kind new to this phone starts from the beginning. */
         const val KINDS = "sync_kinds"
         private val CANONICAL_UUID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")

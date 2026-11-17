@@ -475,6 +475,11 @@ fun ProfileScreen(
             if (cloud is CloudAccount.SignedIn && state.sharingAvailable) {
                 ActionRow(AppIcons.Users, "Join a shared space", "With the link or the QR code of an invitation") { onJoinSpace() }
             }
+            if (cloud is CloudAccount.SignedIn && state.picturesAvailable) {
+                SettingSwitch("Pictures in advance", "On Wi-Fi, the pictures of notes come before a note shows them", state.picturesInAdvance, icon = AppIcons.Picture) { on ->
+                    viewModel.onAction(ProfileAction.PicturesInAdvance(on))
+                }
+            }
             if (cloud is CloudAccount.SignedIn) {
                 ActionRow(AppIcons.Trash, "Delete Pallino Cloud account", "The account and what it keeps; this phone keeps everything", danger = true) {
                     deletingCloudAccount = true

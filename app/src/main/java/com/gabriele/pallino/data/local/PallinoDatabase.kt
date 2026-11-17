@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SpaceEntity::class, PersonEntity::class, ProjectEntity::class, PlaceEntity::class, NoteEntity::class,
         NoteTagEntity::class, TaskEntity::class, TaskTagEntity::class, ReminderEntity::class, TrashEntity::class,
         SettingEntity::class, MetaEntity::class, SpaceSyncEntity::class, ProjectSyncEntity::class, NoteFilterTagEntity::class, NoteSyncEntity::class,
-        NoteBodyEntity::class, AttachmentEntity::class, NoteAttachmentEntity::class, TaskSyncEntity::class,
+        NoteBodyEntity::class, AttachmentEntity::class, NoteAttachmentEntity::class, TaskSyncEntity::class, BlobSyncEntity::class,
     ],
     // 2: the words of its note a task was extracted from (tasks.source); 3: a task started by hand (tasks.started);
     // 4: how long a task takes (tasks.duration_minutes); 5: the spaces on the Pallino Cloud account (space_sync);
@@ -28,15 +28,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     // in note_bodies, and foreign keys (MIGRATION_9_10, by hand: Room's own would lose the texts); 11: the pictures of
     // the notes (attachments, note_attachments); 12: spaces shared between accounts (space_sync.role, membership_id,
     // owner, members) and the projects the account refused (project_sync.error); 13: the notes on the account (note_sync);
-    // 14: the tasks on the account (task_sync) and when a task last changed (tasks.updated_at)
-    version = 14,
+    // 14: the tasks on the account (task_sync) and when a task last changed (tasks.updated_at); 15: the pictures of the
+    // notes in the spaces on the account (blob_sync)
+    version = 15,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9, spec = PallinoDatabase.SpreadOrderKeys::class),
         AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13),
-        AutoMigration(from = 13, to = 14),
+        AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15),
     ],
 )
 abstract class PallinoDatabase : RoomDatabase() {

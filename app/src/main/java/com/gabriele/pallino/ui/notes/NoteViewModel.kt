@@ -52,6 +52,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
+import com.gabriele.pallino.data.blobs.BlobRepository
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.shareIn
@@ -158,6 +163,8 @@ class NoteViewModel(
     private val compute: CoroutineDispatcher,
     /** The pictures of the notes; none where a test doesn't need them. */
     private val attachments: AttachmentRepository? = null,
+    /** The pictures of the notes on Pallino Cloud, for those of a note that came and aren't here yet; none in tests. */
+    private val blobs: BlobRepository? = null,
 ) : ViewModel() {
     private data class Review(
         val source: Note? = null, val proposals: List<Proposed>? = null,
@@ -213,11 +220,24 @@ class NoteViewModel(
         val longText: FromText?, val pictures: Map<String, Picture> = emptyMap(),
     )
 
-    /** The sizes of the note's pictures, read again only when the pictures it shows change. */
+    /**
+     * The sizes of the note's pictures, read again only when the pictures it shows change; with Pallino Cloud, whether
+     * each is here, again when one arrives, and those that aren't asked from the account.
+     */
     private val pictures: Flow<Map<String, Picture>> = theNote
-        .map { imageFiles(it?.body.orEmpty()) }
+        .map { n -> n?.let { it.space to imageFiles(it.body) } }
         .distinctUntilChanged()
-        .mapLatest { files -> if (files.isEmpty()) emptyMap() else attachments?.sizes(files).orEmpty() }
+        .flatMapLatest { shown ->
+            val (space, files) = shown ?: return@flatMapLatest flowOf(emptyMap())
+            when {
+                files.isEmpty() -> flowOf(emptyMap())
+                blobs != null -> blobs.observePictures(files).onEach { all ->
+                    val away = all.values.filter { !it.here }.map { it.file }
+                    if (away.isNotEmpty()) blobs.request(space, away)
+                }
+                else -> flow { emit(attachments?.sizes(files).orEmpty()) }
+            }
+        }
         .onStart { emit(emptyMap()) }
 
     private val around = combine(
@@ -455,7 +475,7 @@ class NoteViewModel(
                 NoteViewModel(
                     id, container.notes, container.tasks, container.spaces, container.projects, container.places, container.settings,
                     container.trash,
-                    container.messages, container.appScope, container.extractNoteTasks, compute, container.attachments,
+                    container.messages, container.appScope, container.extractNoteTasks, compute, container.attachments, container.blobs,
                 )
             }
         }

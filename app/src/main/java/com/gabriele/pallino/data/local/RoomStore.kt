@@ -139,6 +139,18 @@ class RoomStore(
         return changed(db.withTransaction { inEditor { change(this, db.data()) } })
     }
 
+    /**
+     * [block] on the DAO in one transaction, off the main thread, without the app's rules: for bookkeeping of the sync
+     * that no rule of [DataEditor] reads or writes (the pictures on the account, blob_sync). Not for the user's data.
+     */
+    suspend fun <R> syncRows(block: (DataDao) -> R): R {
+        open()
+        return withContext(io) { db.runInTransaction<R> { block(db.data()) } }
+    }
+
+    /** [query] of the DAO, once the store is open: a Room flow of bookkeeping of the sync, as [syncRows] writes it. */
+    fun <R> observeSyncRows(query: (DataDao) -> Flow<R>): Flow<R> = opening { query(db.data()) }
+
     /** Whether a space change hasn't reached the account yet; emits again after every change to the spaces. */
     fun observeSpacesToSync(): Flow<Boolean> = opening { db.data().observeSpacesToSync() }
 

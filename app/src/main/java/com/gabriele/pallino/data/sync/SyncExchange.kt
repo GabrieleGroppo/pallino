@@ -17,9 +17,16 @@ internal data class ProjectWrite(val id: String, val spaceId: String, val name: 
 internal data class ProjectRemoval(val id: String, val deletedAt: String, val baseRevision: Long)
 
 /**
- * A note's text as it goes: title and body, when they last changed here, and the text revision they were changed from.
+ * A picture a note's text shows, as the text declares it to the account (which doesn't read Markdown): its file's name
+ * ("<sha256>.webp") and its size in pixels and bytes, 0 where it isn't known here.
  */
-internal data class NoteText(val title: String, val body: String, val updatedAt: String, val baseRevision: Long)
+internal data class NoteBlob(val file: String, val width: Int = 0, val height: Int = 0, val bytes: Long = 0)
+
+/**
+ * A note's text as it goes: title and body, when they last changed here, the text revision they were changed from, and
+ * the pictures it shows.
+ */
+internal data class NoteText(val title: String, val body: String, val updatedAt: String, val baseRevision: Long, val blobs: List<NoteBlob> = emptyList())
 
 /**
  * A note here, created or changed since the account last had it: its envelope (ids on the account), its header
@@ -40,7 +47,7 @@ internal data class RemoteNote(
     val data: kotlinx.serialization.json.JsonObject, val textRevision: Long, val text: RemoteNoteText?,
 )
 
-internal data class RemoteNoteText(val title: String, val body: String, val updatedAt: String)
+internal data class RemoteNoteText(val title: String, val body: String, val updatedAt: String, val blobs: List<NoteBlob> = emptyList())
 
 /** A note the account has as deleted; [spaceId] the space it was in (null for deletions from before protocol 2). */
 internal data class NoteDeletion(val id: String, val spaceId: String?, val deletedAt: String, val revision: Long)
@@ -99,7 +106,9 @@ internal data class ProjectDeletion(val id: String, val deletedAt: String, val r
  */
 internal data class SyncOutcome(val id: String, val code: String, val project: RemoteProject? = null, val deleted: ProjectDeletion? = null,
     val reason: String? = null, val kind: String = "project", val note: RemoteNote? = null, val noteDeleted: NoteDeletion? = null,
-    val task: RemoteTask? = null, val taskDeleted: TaskDeletion? = null)
+    val task: RemoteTask? = null, val taskDeleted: TaskDeletion? = null,
+    /** Of a note: the pictures its text declares that its space on the account hasn't (their hashes); the note is saved. */
+    val missingBlobs: List<String> = emptyList())
 
 /**
  * What a sync brings back: the account's head ([revision]), the changes after [SyncRequest.since] up to [nextSince]

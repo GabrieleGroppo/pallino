@@ -65,6 +65,7 @@ class CloudServerSyncTest {
     private val email = "sync-${UUID.randomUUID()}@example.test"
     private val password = "a passphrase long enough"
     private val opened = mutableListOf<PallinoDatabase>()
+    private val folders = mutableListOf<java.io.File>()
 
     /** Another client of the account, or another account, as the web would be: the API by hand. */
     private fun call(method: String, path: String, token: String? = null, body: String? = null): JsonObject {
@@ -139,6 +140,19 @@ class CloudServerSyncTest {
             addNote(com.gabriele.pallino.data.Note(com.gabriele.pallino.data.NoteId.new(), space?.let { n -> spaces.first { it.name == n }.id } ?: spaces.first().id, title, body))
         }
         suspend fun spaceNames() = data.edit { spaces.map { it.name } }
+        /** Its pictures, in a folder of its own, and those on the account. */
+        val attachments by lazy {
+            val folder = java.nio.file.Files.createTempDirectory("pictures").toFile().also { folders += it }
+            val context = object : android.content.ContextWrapper(ApplicationProvider.getApplicationContext<android.content.Context>()) {
+                override fun getFilesDir() = folder
+            }
+            com.gabriele.pallino.data.attachments.local.LocalAttachmentRepository(context, data, Clock.systemUTC(), Dispatchers.Unconfined)
+        }
+        val blobs by lazy {
+            com.gabriele.pallino.data.blobs.remote.CloudBlobRepository(session,
+                com.gabriele.pallino.data.blobs.remote.HttpBlobApi(com.gabriele.pallino.data.remote.UrlConnectionByteTransport(), Dispatchers.Unconfined),
+                com.gabriele.pallino.data.blobs.local.RoomBlobStore(data), attachments, capabilities, null, Dispatchers.Unconfined)
+        }
         /** The first space here, called [name], and its id on the account once it has one. */
         suspend fun rename(name: String) = data.edit { val s = spaces.first(); updateSpace(s.id, s.copy(name = name)) }
         suspend fun remoteSpace() = data.editWithSync { editor, dao -> dao.spaceSync().first { it.spaceId == editor.spaces.first().id.value }.remoteId!! }
@@ -161,7 +175,10 @@ class CloudServerSyncTest {
         a.register(email, "Ada")
     }
 
-    @After fun close() = opened.forEach { it.close() }
+    @After fun close() {
+        opened.forEach { it.close() }
+        folders.forEach { it.deleteRecursively() }
+    }
 
     @Test fun aChangeOnOnePhoneReachesTheOtherAndThenTheCheckIsOneRequest() = runBlocking {
         a.add("Thesis")
@@ -635,6 +652,28 @@ class CloudServerSyncTest {
         assertEquals(null, a.task("Boxes").parentId)
         assertTrue(a.data.edit { tasks.none { it.title == "Move house" } })
         assertEquals(SyncCheck.UpToDate, a.sync.check())
+    }
+
+    @Test fun aPictureOfANoteGoesToTheSpaceAndComesToTheOtherPhone() = runBlocking {
+        assumeTrue("the server doesn't keep pictures", (call("GET", "/v1/capabilities")["sync"] as? JsonObject)?.get("blobs")?.jsonPrimitive?.content == "true")
+        val png = java.io.ByteArrayOutputStream().also {
+            android.graphics.Bitmap.createBitmap(6, 4, android.graphics.Bitmap.Config.ARGB_8888).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        val file = java.security.MessageDigest.getInstance("SHA-256").digest(png).joinToString("") { "%02x".format(it) } + ".png"
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertTrue(a.attachments.addFile(file, png))
+        a.write("At the sea", com.gabriele.pallino.logic.notes.imageLine(file, "Micio"))
+        assertEquals(com.gabriele.pallino.data.blobs.BlobTransfer.Done, a.blobs.transfer())
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        // the account had it before the note: nothing missing
+        assertTrue(a.syncs.last().contains("\"blobs\":[{\"file\":\"$file\""))
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        val there = b.blobs.observePictures(listOf(file)).first().getValue(file)
+        assertTrue(!there.here && there.width == 6 && there.height == 4)
+        b.blobs.request(b.note("At the sea").space, listOf(file))
+        assertEquals(com.gabriele.pallino.data.blobs.BlobTransfer.Done, b.blobs.transfer())
+        assertTrue(b.attachments.location(file).readBytes().contentEquals(png))
+        assertTrue(b.blobs.observePictures(listOf(file)).first().getValue(file).here)
     }
 
     @Test fun aFirstConnectionWithManyTasksArrivesWhole() = runBlocking {

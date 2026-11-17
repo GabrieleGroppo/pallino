@@ -72,6 +72,9 @@ class AppContainer(
     val drafts: CaptureDraftRepository? = null,
     /** The pictures of the notes, in the app's files; none in tests that don't need them. */
     val attachments: com.gabriele.pallino.data.attachments.AttachmentRepository? = null,
+    /** The pictures of the notes on Pallino Cloud; none in tests that don't need them. */
+    val blobs: com.gabriele.pallino.data.blobs.BlobRepository? = null,
+    blobScheduler: com.gabriele.pallino.data.blobs.BlobScheduler? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -115,4 +118,8 @@ class AppContainer(
 
     /** When this phone and the Pallino Cloud account are brought in step. */
     val keepInSync: KeepInSync? = contentSync?.let { KeepInSync(account, it, appScope, scheduler, push, network) }
+
+    /** When the pictures of the notes go to the account and come from it. */
+    val keepPictures: com.gabriele.pallino.logic.sync.KeepPicturesInStep? =
+        if (blobs != null && blobScheduler != null) com.gabriele.pallino.logic.sync.KeepPicturesInStep(account, blobs, blobScheduler, appScope) else null
 }

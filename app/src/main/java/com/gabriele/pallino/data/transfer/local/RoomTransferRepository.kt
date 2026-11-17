@@ -36,6 +36,8 @@ class RoomTransferRepository(private val data: RoomStore) : TransferRepository {
         dao.clearProjectSync()
         dao.clearNoteSync()
         dao.clearTaskSync()
+        dao.clearBlobSync()
+        dao.deleteMeta("sync_pictures")
         dao.deleteMeta("sync_kinds")
         dao.deleteMeta("sync_revision")
         dao.deleteMeta("sync_initialized")

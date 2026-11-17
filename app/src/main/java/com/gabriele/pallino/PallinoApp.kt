@@ -3,6 +3,11 @@ package com.gabriele.pallino
 import com.gabriele.pallino.data.capture.local.FileCaptureDraftRepository
 import com.gabriele.pallino.background.AttachmentCleanupWorker
 import com.gabriele.pallino.data.attachments.local.LocalAttachmentRepository
+import com.gabriele.pallino.background.WorkBlobScheduler
+import com.gabriele.pallino.data.blobs.local.RoomBlobStore
+import com.gabriele.pallino.data.blobs.remote.CloudBlobRepository
+import com.gabriele.pallino.data.blobs.remote.HttpBlobApi
+import com.gabriele.pallino.data.remote.UrlConnectionByteTransport
 import java.io.File
 import com.gabriele.pallino.data.ai.local.LiteRtAiProvider
 import com.gabriele.pallino.data.ai.local.FileLocalModelRepository
@@ -76,21 +81,27 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         val account = CloudAccountRepository(cloudApi, session)
         val spaceStore = RoomSpaceSyncStore(data)
         val capabilities = CloudCapabilitiesRepository(session, HttpCapabilitiesApi(cloudHttp))
-        val contentSync = CloudContentSyncRepository(session, HttpSyncApi(cloudHttp), HttpSpacesApi(cloudHttp), spaceStore,
+        // POST /v1/sync may take the server up to 60 s (a long page, the lock of other writers): its own wait
+        val syncHttp = CloudHttp(UrlConnectionTransport(timeoutMs = 60_000))
+        val contentSync = CloudContentSyncRepository(session, HttpSyncApi(syncHttp), HttpSpacesApi(cloudHttp), spaceStore,
             RoomContentSyncStore(data, spaceStore), SseSpaceEvents(session, UrlConnectionEventStream()), capabilities)
         val sharing = CloudSharingRepository(session, HttpSharingApi(cloudHttp), RoomSharingStore(data), capabilities, contentSync)
         val versions = CloudNoteVersionRepository(session, HttpVersionsApi(cloudHttp), capabilities, contentSync)
         val push = FcmPushRegistrar(this, session, capabilities, HttpDevicesApi(cloudHttp))
+        val attachments = LocalAttachmentRepository(this, data)
+        val blobScheduler = WorkBlobScheduler(this)
+        val blobs = CloudBlobRepository(session, HttpBlobApi(UrlConnectionByteTransport()), RoomBlobStore(data), attachments, capabilities, blobScheduler)
         val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
         val aiKeys = KeystoreAiKeyVault(this)
         // a model answering a long note takes longer than Pallino Cloud
         val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
         val ai = RoutingAiProvider(onDevice = LiteRtAiProvider(models), cloud = GeminiAiProvider(aiKeys, aiTransport))
         AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
-            attachments = LocalAttachmentRepository(this, data)).also { c ->
+            attachments = attachments, blobs = blobs, blobScheduler = blobScheduler).also { c ->
             c.appScope.launch(Dispatchers.IO) { open() }
             watchReminders(c)
             c.keepInSync?.start()
+            c.keepPictures?.start()
             // notes saved before version 8: what their text gives, worked out once, in the background
             c.appScope.launch { data.deriveOldNotes() }
             // pictures nothing shows any more, once a day

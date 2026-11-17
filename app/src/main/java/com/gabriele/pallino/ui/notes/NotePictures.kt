@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,26 +55,30 @@ internal fun pictureName(path: String) = path.removePrefix("$IMAGE_DIR/")
 /**
  * A picture of a note, as wide as the page, in the room its size keeps (known from [picture], or 4:3 until it is) so
  * nothing moves when it comes; its [caption] under it. Coil reads it off the main thread at the size it is shown. A tap
- * opens it whole.
+ * opens it whole. One not on this phone yet (on its way from Pallino Cloud) is its room until it arrives, then read.
  */
 @Composable
 internal fun NotePicture(path: String, caption: String, picture: Picture?, color: Color) {
     val files = LocalPictureFiles.current
     val file = remember(files, path) { files?.full?.invoke(pictureName(path)) }
     var open by remember { mutableStateOf(false) }
-    val ratio = picture?.let { it.width.toFloat() / it.height.coerceAtLeast(1) }?.coerceIn(0.3f, 4f) ?: (4f / 3f)
+    val here = picture?.here != false
+    val ratio = picture?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width.toFloat() / it.height }?.coerceIn(0.3f, 4f) ?: (4f / 3f)
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        AsyncImage(
-            model = file,
-            contentDescription = caption.ifBlank { "Picture" },
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(ratio)
-                .clip(RoundedCornerShape(12.dp))
-                .background(color.copy(alpha = 0.06f))
-                .clickable(role = Role.Image, onClickLabel = "Open the picture") { open = true },
-        )
+        // read again once it has arrived: what Coil found missing isn't asked again on its own
+        key(here) {
+            AsyncImage(
+                model = file.takeIf { here },
+                contentDescription = caption.ifBlank { "Picture" } + if (here) "" else ", on its way",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(ratio)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(color.copy(alpha = 0.06f))
+                    .clickable(enabled = here, role = Role.Image, onClickLabel = "Open the picture") { open = true },
+            )
+        }
         if (caption.isNotBlank()) {
             Text(caption, color = color.copy(alpha = 0.8f), fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }

@@ -2,8 +2,12 @@ package com.gabriele.pallino.data.attachments
 
 import java.io.File
 
-/** A picture of the notes: its file's name in img/ ("<hash>.webp") and its size, which keeps its room before it is read. */
-data class Picture(val file: String, val width: Int, val height: Int)
+/**
+ * A picture of the notes: its file's name in img/ ("<hash>.webp") and its size, which keeps its room before it is read
+ * (0 when it isn't known yet). [here]: its file is on this phone; one that isn't is on its way from Pallino Cloud, or
+ * nowhere to be had.
+ */
+data class Picture(val file: String, val width: Int, val height: Int, val here: Boolean = true)
 
 /**
  * The pictures the notes show ("![words](img/<hash>.webp)", docs/PERFORMANCE.md point 15): files named by the SHA-256

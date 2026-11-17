@@ -19,6 +19,8 @@ internal data class PendingNote(
     val deletedAt: String?,
     val raw: String?,
     val withText: Boolean,
+    /** The pictures its text shows, declared with it. */
+    val blobs: List<NoteBlob> = emptyList(),
 ) {
     /** About what it weighs in a request: its text, when it goes. */
     val bytes: Int get() = 300 + if (withText) title.length * 3 + body.toByteArray(Charsets.UTF_8).size else 0

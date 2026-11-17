@@ -48,6 +48,12 @@ internal interface ContentSyncStore {
      */
     suspend fun prepareTasks(): List<PendingTask>
 
+    /**
+     * Once per account, when its server keeps the pictures of notes: the texts on the account that show pictures go
+     * again, to declare them (texts sent before this app declared them), so that the account keeps their pictures.
+     */
+    suspend fun declarePictures()
+
     /** The account ("server|id") this phone was last in step with, or null. Reads nothing else. */
     suspend fun account(): String?
 

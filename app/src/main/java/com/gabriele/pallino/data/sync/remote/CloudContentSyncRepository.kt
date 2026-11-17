@@ -116,9 +116,10 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
         return out
     }
 
-    private fun writeOf(n: PendingNote) = NoteWrite(n.id, n.spaceId!!, n.projectId, n.updatedAt, n.baseRevision,
+    /** [n] as it goes, declaring at most [noteBlobs] of its pictures (the account's limit). */
+    private fun writeOf(n: PendingNote, noteBlobs: Int) = NoteWrite(n.id, n.spaceId!!, n.projectId, n.updatedAt, n.baseRevision,
         NoteDataCodec.write(n.header!!, n.raw?.let { runCatching { Json.parseToJsonElement(it) as JsonObject }.getOrNull() }),
-        if (n.withText) NoteText(n.title, n.body, n.textUpdatedAt, n.textBaseRevision) else null)
+        if (n.withText) NoteText(n.title, n.body, n.textUpdatedAt, n.textBaseRevision, n.blobs.take(noteBlobs)) else null)
 
     override suspend fun sync(): SyncSpacesResult = lock.withLock {
         val who = session.account.value as? CloudAccount.SignedIn ?: return@withLock SyncSpacesResult.NotSignedIn
@@ -158,6 +159,7 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
         }
         spaces.forAccount(key)
         store.startKinds(kinds)
+        if (notesToo && abilities.blobs) store.declarePictures()
         var local = spaces.read()
         if (local.spaces.any { it.remoteId == null }) {
             when (val result = session.authorized { server, token -> spacesApi.list(server, token) }) {
@@ -190,7 +192,7 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             val request = SyncRequest(since, page, store.epoch(),
                 projects = pending.mapNotNull { p -> p.local?.let { ProjectWrite(p.remoteId, ids[it.space]!!, it.name, p.updatedAt, p.baseRevision) } },
                 deleted = pending.filter { it.deletedAt != null }.map { ProjectRemoval(it.remoteId, it.deletedAt!!, it.baseRevision) },
-                notes = notes.filter { it.deletedAt == null }.map(::writeOf),
+                notes = notes.filter { it.deletedAt == null }.map { writeOf(it, abilities.limits.noteBlobs) },
                 deletedNotes = notes.filter { it.deletedAt != null }.map { NoteRemoval(it.id, it.deletedAt!!, it.baseRevision) },
                 tasks = tasks.filter { it.deletedAt == null }.map { TaskWrite(it.id, it.spaceId!!, it.projectId, it.noteId, it.parentId, it.updatedAt, it.baseRevision, it.data!!) },
                 deletedTasks = tasks.filter { it.deletedAt != null }.map { TaskRemoval(it.id, it.deletedAt!!, it.baseRevision) },
