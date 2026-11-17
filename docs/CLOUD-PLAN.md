@@ -254,10 +254,10 @@ da uno arriva all'altro, il membro esce e lo space finisce nel suo cestino.
 
 - Room 13, non 12: `note_sync` come descritta, senza `text_updated_at` di quiete a parte; il testo resta fermo 15 s
   dopo l'ultima scrittura (`TEXT_QUIET`) e il worker riprova finché qualcosa aspetta.
-- **Applicare non è ancora a righe**: le note di una pagina vanno nell'editor in un solo salvataggio
-  (`DataEditor.takeNotes`), che carica tutte le note. Costa solo quando arrivano note (mai nel giro senza novità, che
-  non tocca gli store); con 10.000 note al primo collegamento si sente. Il percorso a righe, come `RoomStore.updateNote`
-  per una nota, è il prossimo passo di questa fase.
+- **Applicare è a righe** (`NoteRowsWriter`): legge e scrive solo le note della pagina, con le regole condivise
+  (`fitNote`, colonne derivate). Quando nella stessa transazione l'editor ha già letto le note (un progetto spostato di
+  space), passa da lui in un solo salvataggio (`DataEditor.takeNotes`), perché non salverebbe sopra ciò che ha letto
+  prima. Le eliminazioni passano dall'editor per avere la voce di cestino: sono rare.
 - La prima volta che l'app sincronizza le note il cursore riparte da zero (`ContentSyncStore.startKinds`), per
   portare quelle che gli altri telefoni avevano già mandato mentre questo le saltava.
 - `saved_version` negli esiti non è ancora mostrato: il testo perso è nella cronologia, che si apre da *History* nel

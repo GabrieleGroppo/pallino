@@ -108,6 +108,7 @@ interface DataDao {
     @Query("DELETE FROM space_sync") fun clearSpaceSync()
 
     @Query("SELECT * FROM note_sync WHERE note_id IN (:ids)") fun noteSync(ids: List<String>): List<NoteSyncEntity>
+    @Query("SELECT MIN(position) FROM notes") fun firstNotePosition(): Long?
     @Query("SELECT * FROM note_sync WHERE pending OR text_pending") fun pendingNoteSync(): List<NoteSyncEntity>
     @Query("SELECT id FROM notes WHERE id NOT IN (SELECT note_id FROM note_sync)") fun notesNeverSynced(): List<String>
     @Upsert fun upsertNoteSync(rows: List<NoteSyncEntity>)

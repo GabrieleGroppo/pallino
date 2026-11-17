@@ -16,9 +16,8 @@ points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of po
    atomic space/project sync, SSE, WorkManager and play/foss variants. Complete the real FCM delivery check with
    Firebase dev configuration; see docs/SYNC.md. Keep tombstones until a reset protocol exists.
 
-2. **Notes: done** (17 November, with the versions of the text on the server). Left: applying a page by rows
-   instead of through the editor (it loads every note when notes arrive), and telling `saved_version` when a text
-   here lost (it is in History already).
+2. **Notes: done** (17 November, with the versions of the text on the server). Left: telling `saved_version` when a
+   text here lost (it is in History already).
 3. **Tasks.** The most important and the most coupled (space, project, note, parent).
    - Recurrence and habit travel as opaque values; habit counters are the weak spot with "latest wins".
    - Reminders follow on their own (`watchReminders`).

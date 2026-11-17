@@ -9,6 +9,7 @@ import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.local.DataDao
 import com.gabriele.pallino.data.local.MetaEntity
 import com.gabriele.pallino.data.local.NoteSyncEntity
+import com.gabriele.pallino.data.local.NoteRowsWriter
 import com.gabriele.pallino.data.local.ProjectSyncEntity
 import com.gabriele.pallino.data.sync.NoteDataCodec
 import com.gabriele.pallino.data.sync.NoteDeletion
@@ -208,7 +209,10 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         val rows = ids.chunked(500).flatMap { dao.noteSync(it) }.associateBy { it.noteId }.toMutableMap()
         val sentById = sent.associateBy { it.id }
         val projectIds = dao.projectSync().filter { it.remoteId != null && it.deletedAt == null }.associate { it.remoteId to ProjectId(it.projectId) }
-        val here = editor.notes.associateBy { it.id.value }
+        // a row at a time, at the cost of the page; through the editor when it has read the notes already
+        val byRows = !editor.notesLoaded
+        val before = if (byRows) NoteRowsWriter.read(dao, ids) else emptyMap()
+        val here: Map<String, Note> = if (byRows) before.mapValues { NoteRowsWriter.model(it.value) } else editor.notes.associateBy { it.id.value }
         val taken = linkedMapOf<String, Note>()
         val written = linkedMapOf<String, NoteSyncEntity>()
         val toTrash = mutableListOf<NoteId>()
@@ -295,7 +299,7 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         delta.deletedNotes.forEach { remove(it, outcome = false) }
 
         // the app's rules, then the bookkeeping over what their save marked
-        editor.takeNotes(taken.values.toList())
+        if (byRows) NoteRowsWriter.write(dao, taken.values, before, java.time.Instant.now().toString()) else editor.takeNotes(taken.values.toList())
         if (toTrash.isNotEmpty()) editor.deleteNotes(toTrash)
         renew.forEach { id -> if (editor.changeNoteId(NoteId(id), NoteId.new())) { written.remove(id); dao.deleteNoteSync(listOf(id)) } }
         if (written.isNotEmpty()) dao.upsertNoteSync(written.values.toList())

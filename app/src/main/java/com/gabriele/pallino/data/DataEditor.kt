@@ -67,7 +67,14 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     val tasks: MutableList<Task> by lazy { persistence?.loadTasks()?.toMutableList() ?: mutableListOf<Task>().also { tasksUnsaved = true } }
 
     /** Every note, whole, in list order; read the first time something needs them. */
-    val notes: MutableList<Note> by lazy { persistence?.loadNotes()?.toMutableList() ?: mutableListOf<Note>().also { notesUnsaved = true } }
+    private val notesLoad = lazy { persistence?.loadNotes()?.toMutableList() ?: mutableListOf<Note>().also { notesUnsaved = true } }
+    val notes: MutableList<Note> by notesLoad
+
+    /**
+     * Whether [notes] has been read in this editor's life: a write of notes that doesn't go through it (the sync's, a
+     * row at a time) can be made only while it hasn't, or the editor would save over it what it read before.
+     */
+    val notesLoaded: Boolean get() = notesLoad.isInitialized()
 
     val projects = mutableListOf<Project>()
     /** Known locations, for "at …" in tasks. */
