@@ -672,6 +672,26 @@ provato sull'emulatore: nessun emulatore né computer collegato
 nella sessione in cui è stato scritto; da provare sul Pixel_10 con pallino-cloud in locale. Piano del seguito:
 `docs/CLOUD-PLAN.md`.
 
+## Pallino Cloud: fasi 0–2 sul server del 17 novembre (17 novembre 2026)
+
+Dopo l'unione di `dev` (Room 11), sul server di pallino-cloud `dev` che parla il protocollo 2:
+
+- Fase 0: `epoch` con il cursore, ripartenza su `reset_required` senza toccare i dati (`ContentSyncStore.reset`),
+  esito `invalid` con `project_sync.error` (Room 12) e la riga in Profilo, `CapabilitiesRepository` (una volta per
+  server) e `DevicesApi`; `RoomStore.meta` legge `meta` senza caricare l'editor.
+- Fase 1: il sync con niente da inviare comincia con `{"since","epoch"}`: senza novità è tutto (zero chiamate agli
+  store), con novità la risposta è la prima pagina; con il protocollo 2 partono solo gli space cambiati.
+  `KeepInSync.once` è un sync, senza domanda prima.
+- Fase 2: `data/sharing` (modelli, `SharingRepository`, `SharingStore`), `CloudSharingRepository` su `SharingApi`,
+  `RoomSharingStore` su `space_sync` (ruolo, membership, owner, membri: Room 12). Pagina dello space con i membri,
+  invito con QR (`logic/sharing/QrCode`, nessuna dipendenza), «Leave space» per i membri e campi in sola lettura;
+  `JoinSpaceRoute` da Profilo e dal link (filtro nel manifest con l'host del server della build). Un membro rimosso
+  perde lo space e ciò che di esso è sull'account; ciò che è solo sul telefono va nel suo cestino.
+
+Verifica: 904 test, lint senza errori, build FOSS. `CloudServerSyncTest` (13 test, saltati senza `TEST_CLOUD_URL`)
+contro pallino-cloud `dev` su PostgreSQL 16, con `TEST_CLOUD_ROTATE_EPOCHS` per il ripristino. Non provato
+sull'emulatore: nessun emulatore in questa sessione. Piano e limiti: `docs/CLOUD-PLAN.md`.
+
 ## Identità Android Pallino (3 novembre 2026)
 
 L'applicationId è it.gabrielegroppo.pallino. Il codice Kotlin e il namespace restano com.gabriele.pallino.

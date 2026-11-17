@@ -631,6 +631,11 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
   se non c'è, non scarica e non scrive nulla.
   Con l'app aperta, una modifica fatta su un altro dispositivo arriva subito: l'app ascolta gli eventi del server e
   smette di farlo quando esce dallo schermo.
+- Uno space si può **condividere** con un altro account dello stesso server: nella pagina dello space, *Invite
+  someone* mostra un QR code e un link, validi per una persona e sette giorni. Chi lo riceve entra da Profilo →
+  *Join a shared space* (o aprendo il link). Tutti vedono e cambiano i progetti; nome, colore e prompt sono
+  dell'owner, che può togliere chi vuole; un membro può uscire. Chi esce o viene tolto perde lo space dal telefono;
+  task e note che aveva solo lì vanno nel suo cestino.
 - Ordine degli space, persone, note e task restano sul telefono.
 - *Erase all data* e il ripristino di un backup riguardano solo il telefono: non eliminano space sull'account. Al
   sync successivo gli space dell'account tornano e si uniscono per nome a quelli del telefono.

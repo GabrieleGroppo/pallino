@@ -1,7 +1,7 @@
 # Pallino Cloud nell'app: piano
 
-Stato: piano del 17 novembre 2026, da approvare. Le sezioni 3, 4 e 4bis descrivono ciò che è già nel codice; dalla 5
-in poi nulla è implementato.
+Stato: piano del 17 novembre 2026, approvato lo stesso giorno con le decisioni della sezione 8. Fatte le fasi 0, 1 e
+2 (sezione 5, «Fatta» sotto ciascuna); la 3 è in corso, la 4 e la 5 aspettano il server.
 
 Fonti: pallino-cloud `dev` (`46778d3`, 17 novembre 2026), che contiene `content-sync` e lo scheletro di
 `ccr-d03d9617-hbge8x`: `docs/API.md` (il contratto), `docs/DATA.md` (il contenuto di note e task),
@@ -163,6 +163,9 @@ Ogni fase è consegnabile da sola, lascia l'app compatibile con il server della 
 
 ### Fase 0 — ciò che il server fa già
 
+**Fatta** (`7df1af3`): epoch e reset, esito `invalid` con la riga in Profilo, `CapabilitiesRepository` e
+`DevicesApi`, letture di `meta` senza caricare l'editor. Provata con una rotazione vera delle epoche.
+
 Il server è già così dal 14 novembre; l'app di oggi no. Nessuna migrazione Room: bastano due chiavi in `meta`.
 
 - **`epoch`**: `SyncDelta.epoch`, salvato con il cursore (`sync_epoch`) nella stessa transazione, rimandato a ogni
@@ -182,6 +185,11 @@ Finita quando: un test porta il motore attraverso un reset senza perdere dati; u
 non blocca gli altri e non viene rimandato.
 
 ### Fase 1 — protocollo 2
+
+**Fatta** (`8091b24`): un sync senza niente da inviare è una richiesta `{"since","epoch"}`; senza novità non tocca
+gli store (lo prova `CloudServerSyncTest` contando le chiamate attraverso le interfacce), con novità la risposta è la
+prima pagina del giro. Solo gli space cambiati partono. Restano: `kind` nell'invio delle eliminazioni (oggi solo
+progetti, il default), `sync_page` per riprendere un giro interrotto, la scadenza di 60 s del client.
 
 Nessun contenuto nuovo: space e progetti sul protocollo nuovo, che il server parla dal 17 novembre. Già fatto: `page`
 rimandato durante un giro e le eliminazioni filtrate per `kind` (4bis).
@@ -203,6 +211,20 @@ Finita quando: i test di oggi passano sul protocollo 2 e sul protocollo 1; un gi
 riprende senza duplicare né saltare.
 
 ### Fase 2 — condivisione
+
+**Fatta** (`a485184`), con queste differenze da quanto scritto sotto: i membri sono una colonna JSON di `space_sync`
+(`SpaceMembersCodec`), non una tabella, perché si leggono e scrivono interi; il nome dell'owner nello space diventa
+quello del profilo al primo invito (altrimenti gli altri vedono lo username generato); eliminare uno space altrui è
+rifiutato anche nel livello dati. Restano fuori:
+
+- **App Link verificato**: da Android 12 il link dell'invito apre l'app solo se il server serve
+  `/.well-known/assetlinks.json` con l'impronta della firma dell'app (lavoro del backend, voce «Passkey / Digital
+  Asset Links» del suo backlog). Finché manca: Profilo → Join a shared space, incollando il link, oppure «Apri link
+  supportati» nelle impostazioni Android di Pallino.
+- **Pagina `/invite` sul server**: scansionato con la fotocamera, il QR apre il browser su `PUBLIC_URL/invite`, che
+  oggi il server non serve. Una pagina minima che dica «apri con Pallino» (o la PWA) va fatta nel backend o in
+  pallino-web.
+- Elenco e revoca degli inviti in attesa, rinomina di sé nello space dopo l'ingresso: le route ci sono, l'interfaccia no.
 
 Con i soli progetti è già provabile da due account.
 
@@ -311,19 +333,20 @@ ogni 30 minuti · app in primo piano · push ─▶ controllo ─ dovuto? ──
 | Nota da 500 KB fissata o spostata | il testo non viaggia | test del motore |
 | Sync in background | nessun lavoro sul thread principale, nessun wake lock oltre WorkManager | StrictMode in debug |
 
-## 8. Da decidere
+## 8. Decisioni
 
-1. **Una route di sola lettura per la revisione** (ancora attuale: il controllo passa da `Store.Sync`, cioè da
-   `write` e dal lock) (richiesta al backend, da far entrare prima in API.md):
-   `GET /v1/sync/head` → `{"epoch","revision"}`, senza lock (il server ha già l'operazione `account.revision`, la usa
-   SSE). In alternativa nulla sul server e la soluzione della fase 1, in cui il controllo è la prima richiesta del
-   giro. Raccomandazione: la seconda, che non allarga il contratto; la prima solo se le misure del lock lo chiedono.
-2. **Membro rimosso o uscito**: cestino locale (proposta della fase 2) o copia privata? Oggi l'app fa la copia
-   privata, sull'account del membro (4bis).
-3. **QR degli inviti**: generarlo senza dipendenze o partire con il solo link.
-4. **Intervallo del controllo** come impostazione, e se fermarlo con il risparmio batteria attivo.
-5. **Da quale ramo partire**: questa consegna è su un ramo nato da `main` (Room 7); `dev` è a Room 11 con immagini
-   e `notes.updated_at`. Le fasi 2–5 vanno fatte su `dev`.
+Prese il 17 novembre 2026.
+
+1. **Nessuna route nuova per la revisione**: il controllo è la prima richiesta del giro (fase 1, fatto). Se le misure
+   del lock comune lo chiederanno, `GET /v1/sync/head` senza lock resta la via, da far entrare prima in API.md.
+2. **Un membro rimosso, o che esce, perde l'accesso** a task e note dello space. Sul telefono: lo space e ciò che di
+   esso è sull'account spariscono senza cestino e nulla torna su. Ciò che esiste solo sul telefono (oggi task e note,
+   che l'account non tiene ancora) va nel suo cestino, perché nessun altro ce l'ha: `AGENTS.md` non permette di
+   cancellare dati senza una copia recuperabile. Con le fasi 3 e 4 anche note e task saranno sull'account, e
+   spariranno senza cestino come i progetti.
+3. **QR degli inviti fatto in casa**, senza dipendenze (`logic/sharing/QrCode`, fatto).
+4. Intervallo del controllo come impostazione: non ora (sezione 6).
+5. **Ramo**: `dev` dell'app è unito in questo ramo (Room 11 → 12).
 
 ## 9. Verifica
 
