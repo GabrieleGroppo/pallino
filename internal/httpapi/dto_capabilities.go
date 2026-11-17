@@ -1,7 +1,7 @@
 package httpapi
 
-// The contract of GET /v1/capabilities once phase 1 is done (docs/API.md, "Capacità"). Today the route answers
-// only push_project_id (capabilities.go); a client reads a missing `sync` as protocol 1: spaces and projects.
+// The contract of GET /v1/capabilities (docs/API.md, "Capacità"). A client reads a missing `sync` as protocol 1,
+// a server from before protocol 2: spaces and projects only.
 
 // capabilitiesDTO says what this server can do, for a client to ask only for that.
 type capabilitiesDTO struct {
@@ -10,7 +10,7 @@ type capabilitiesDTO struct {
 }
 
 // syncCapabilitiesDTO: the protocol of POST /v1/sync and what is around it. Each phase turns on what it brings:
-// kinds gains "note" in phase 3 and "task" in phase 4, sharing is true from phase 2, versions from phase 3, blobs
+// kinds gains "task" in phase 4, sharing and versions are true, blobs
 // from phase 5 when BLOB_DIR is set.
 type syncCapabilitiesDTO struct {
 	// Protocol is 2: the ordered round, with until and page.

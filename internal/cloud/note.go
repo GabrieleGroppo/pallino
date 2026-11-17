@@ -1,6 +1,13 @@
 package cloud
 
-import "time"
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"strings"
+	"time"
+	"unicode/utf8"
+)
 
 // A note on the server is an envelope the server reads and a content it only keeps.
 //
@@ -103,11 +110,52 @@ type NoteVersion struct {
 // IDs are not checked here: an ID that is not a UUID fails the whole request (httpapi/sync.go). An empty title or
 // body is fine.
 func NoteFault(n NoteState, l Limits) string {
-	panic(todo)
+	switch {
+	case n.UpdatedAt.IsZero():
+		return "updated_at"
+	case n.BaseRevision < 0:
+		return "base_revision"
+	case !jsonObject(n.Data, l.NoteDataBytes):
+		return "data"
+	case n.Text == nil:
+		return ""
+	case n.Text.UpdatedAt.IsZero():
+		return "text.updated_at"
+	case n.Text.BaseRevision < 0:
+		return "text.base_revision"
+	case !utf8.ValidString(n.Text.Title) || utf8.RuneCountInString(n.Text.Title) > l.NoteTitleChars || strings.ContainsAny(n.Text.Title, "\x00\r\n"):
+		return "title"
+	case !utf8.ValidString(n.Text.Body) || strings.ContainsRune(n.Text.Body, 0) || int64(len(n.Text.Title)+len(n.Text.Body)) > l.NoteTextBytes:
+		return "body"
+	case !validBlobs(n.Text.Blobs, l.NoteBlobs):
+		return "blobs"
+	}
+	return ""
+}
+
+// jsonObject reports whether data is one JSON object of at most limit bytes.
+func jsonObject(data []byte, limit int) bool {
+	trimmed := bytes.TrimSpace(data)
+	return len(data) <= limit && len(trimmed) > 0 && trimmed[0] == '{' && json.Valid(data)
+}
+
+func validBlobs(refs []BlobRef, limit int) bool {
+	if len(refs) > limit {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, b := range refs {
+		hash, ok := ValidBlobFile(b.File)
+		if !ok || seen[hash] || b.W < 0 || b.H < 0 || b.Bytes < 0 {
+			return false
+		}
+		seen[hash] = true
+	}
+	return true
 }
 
 // TextHash is the SHA-256 of a text: of the title, one 0x00 byte, and the body, as UTF-8. The server compares
 // hashes to tell a repeated send from a change, and to keep one text from becoming two versions. It never travels.
 func TextHash(title, body string) [32]byte {
-	panic(todo)
+	return sha256.Sum256([]byte(title + "\x00" + body))
 }

@@ -1,5 +1,3 @@
--- DRAFT, phase 2 (docs/IMPLEMENTING.md). See the note at the top of 009.
---
 -- A single-use link to join a space. Only the SHA-256 of its secret is kept: the link can't be read again, and a
 -- copy of this table opens no space.
 CREATE TABLE space_invitations (
@@ -16,3 +14,7 @@ CREATE TABLE space_invitations (
  CHECK (accepted_at IS NOT NULL OR accepted_by IS NULL)
 );
 CREATE INDEX invitations_space ON space_invitations(space_id, created_at DESC);
+
+-- A space deleted by its owner leaves a tombstone for every member. Only the owner's own devices may bring it back
+-- with a later copy; for the others its ID stays taken. The tombstones of today are all of owners.
+ALTER TABLE space_tombstones ADD COLUMN owned boolean NOT NULL DEFAULT true;

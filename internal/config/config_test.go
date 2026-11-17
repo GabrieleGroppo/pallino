@@ -44,3 +44,27 @@ func TestDirectDatabaseAndRegistrationConfig(t *testing.T) {
 		t.Fatal("accepted invalid registration mode")
 	}
 }
+
+// PUBLIC_URL is the origin of invitation links: http or https, a host, nothing after it.
+func TestPublicURL(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/pallino")
+	t.Setenv("HTTP_ADDR", ":8080")
+	t.Setenv("PUBLIC_URL", "")
+	if c, err := Load(); err != nil || c.PublicURL != "http://localhost:8080" {
+		t.Fatalf("default origin: %q %v", c.PublicURL, err)
+	}
+	for _, ok := range []string{"https://cloud.example.org", "http://192.168.1.10:8080", "https://[::1]:8443"} {
+		t.Setenv("PUBLIC_URL", ok)
+		if c, err := Load(); err != nil || c.PublicURL != ok {
+			t.Errorf("%q refused: %q %v", ok, c.PublicURL, err)
+		}
+	}
+	for _, bad := range []string{"cloud.example.org", "ftp://cloud.example.org", "https://", "https://cloud.example.org/",
+		"https://cloud.example.org/pallino", "https://cloud.example.org?x=1", "https://cloud.example.org#x", "https://user@cloud.example.org",
+		"https://cloud.example.org?", " https://cloud.example.org", "https:cloud.example.org"} {
+		t.Setenv("PUBLIC_URL", bad)
+		if _, err := Load(); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}

@@ -16,14 +16,14 @@ Per chi implementa space condivisi, note, task, versioni e immagini a partire da
 
 - **Tutto compila e i test di oggi passano.** Ciò che esisteva (account, sessioni, space, sincronizzazione dei
   progetti, SSE, FCM) funziona come prima: è stato solo spostato in file che portano il nome di ciò che fanno.
-- **Le route nuove esistono** e rispondono `501 not_implemented`. `POST /v1/sync` parla ancora il contratto dei
-  progetti (`dto_sync.go`); quello nuovo è in `dto_round.go`, non ancora usato.
+- **Le route nuove esistono** e rispondono `501 not_implemented`. `POST /v1/sync` parla il protocollo 2 per space e
+  progetti (fase 1); i DTO di note e task sono in `dto_sync.go`, non ancora usati.
 - **I metodi nuovi dello store** restituiscono `cloud.ErrNotImplemented`; le funzioni pure non scritte di
   `internal/cloud` fanno `panic`: nessuno le chiama finché chi le chiama è uno stub.
 - **Ogni firma ha sopra la sua specifica**: i passi, nell'ordine, e che cosa restituisce in ogni caso.
 - **Ogni comportamento ha il suo test**, saltato con `phase(t, N)`, con la descrizione da cui scriverne il corpo.
 - **Le migrazioni delle fasi** sono bozze in `migrations/draft/`, non incorporate nel binario. Sono state applicate
-  su PostgreSQL 16 dopo le `001`–`008`, con righe di prova.
+  su PostgreSQL 16 dopo le `001`–`008`, con righe di prova. La `009` è già in `migrations/`.
 
 Sono già scritti, perché sono tabelle e non algoritmi: `cloud.Can` (i permessi), `cloud.DefaultLimits`, i codici
 d'esito, e `refusals` in `httpapi/respond.go` (come ogni rifiuto diventa stato e codice HTTP).
@@ -72,7 +72,14 @@ Confermate il 16 novembre 2026. Chiudono le cinque decisioni aperte di
 
 ### Fase 1 — protocollo
 
-Nessun contenuto nuovo: space e progetti girano sul protocollo 2.
+**Fatta.** Nessun contenuto nuovo: space e progetti girano sul protocollo 2. Rispetto a quanto scritto qui sotto:
+
+- i limiti arrivano allo store in `cloud.SyncRequest.Limits` (la dimensione della pagina dipende da `Options.Limits`);
+- le scadenze di `cmd/api` restano 10 e 15 secondi: `httpapi/api.go` sposta quelle della sola richiesta a
+  `/v1/sync` oltre i suoi 60 secondi, così le altre route non diventano più lente da chiudere;
+- un'eliminazione si vede anche da chi era membro dello space quando è stato eliminato: senza, le tombstone del
+  contenuto di uno space eliminato non arriverebbero a nessuno (API.md, «Che cosa vede un account»);
+- `space_id` di un'eliminazione è `null` per le tombstone di prima della `009`, che non conoscono lo space.
 
 - **Migrazione**: `009_shared_revisions.sql`. Tocca tabelle esistenti: `spaces.go`, `sync_projects.go` e `sync.go`
   cambiano nomi di colonna (`owner_id` → `user_id`, `created_by`, `space_id` sulle tombstone) nella stessa consegna.
@@ -92,7 +99,17 @@ Nessun contenuto nuovo: space e progetti girano sul protocollo 2.
 
 ### Fase 2 — condivisione
 
-Con i soli progetti è già provabile da due account.
+**Fatta.** Con i soli progetti è già provabile da due account. Rispetto a quanto scritto qui sotto:
+
+- `CreateInvitation` e `AcceptInvitation` ricevono i limiti (`Options.Limits`) come argomento, come `Sync` li riceve
+  in `SyncRequest.Limits`;
+- `cloud.Can` ha un'azione in più, `ActRenameOthers`: rinominare un altro membro, che la tabella di API.md dà al
+  solo owner e che senza di essa avrebbe chiesto di confrontare un ruolo con una stringa;
+- la `010` aggiunge `space_tombstones.owned`: uno space eliminato lo riporta in vita con una copia più recente solo
+  chi ne era l'owner; per gli ex membri il suo ID torna in `rejected`;
+- l'eliminazione di uno space da cui si è usciti o si è stati rimossi è ignorata, non `rejected`;
+- un progetto unito a un omonimo risponde `joined` a ogni nuovo invio, non solo al primo (API.md: «stabile nei nuovi
+  invii»).
 
 - **Migrazione**: `010_sharing.sql`.
 - **`internal/config`, `cmd/api`**: `PUBLIC_URL` (origine http o https, senza percorso; default
@@ -108,6 +125,19 @@ Con i soli progetti è già provabile da due account.
 - **Capacità**: `sharing = true`.
 
 ### Fase 3 — note e versioni
+
+**Fatta.** Rispetto a quanto scritto qui sotto:
+
+- un ID è di chi scrive solo se lo conosce da tombstone di space di cui è membro **ora** (`tombstoneHeld`), anche per
+  i progetti: un ID noto solo dalla tombstone di uno space eliminato è `id_taken` / `foreign_id` (API.md, «ID e
+  space»). Il pull continua a consegnare quelle tombstone (`tombstoneSeen`);
+- `ValidBlobFile` è scritta ora, perché `NoteFault` ne ha bisogno; `SniffBlobType`, `missingBlobs` e `copyBlobRefs`
+  restano alla fase 5, con la tabella `blobs`: fino ad allora gli esiti non portano `missing_blobs`;
+- `endProject` non svuota da sé `project_id`: tocca lo space, e `settleLinks`, che guarda gli space toccati dalla
+  richiesta, lo svuota con una revisione;
+- `endSpaceContent` prende l'istante e la revisione della cancellazione invece di `syncState`, perché la chiama anche
+  `DELETE /v1/spaces/{space}`; `keepVersion` riceve la nota e lascia a chi chiama la finestra dei 10 minuti;
+- `RestoreNoteVersion` riceve i limiti come argomento, come gli altri metodi dello store che ne hanno bisogno.
 
 - **Migrazione**: `011_notes.sql`.
 - **`internal/cloud`**: `NoteFault`, `TextHash`.

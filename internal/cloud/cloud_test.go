@@ -1,6 +1,15 @@
 package cloud
 
-import "testing"
+import (
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"math"
+	"strings"
+	"testing"
+	"time"
+)
 
 // The rules of the domain that need no database. They run without PostgreSQL, in milliseconds: every case of a
 // rule belongs here, and the tests of internal/httpapi only prove that the rule is the one applied.
@@ -13,9 +22,9 @@ func phase(t *testing.T, n int) {
 
 // The permission table, row by row.
 func TestCan(t *testing.T) {
-	all := []Action{ActContent, ActSeeMembers, ActSpaceMeta, ActInvite, ActRemoveMember, ActDeleteSpace, ActLeave, ActRenameSelf}
+	all := []Action{ActContent, ActSeeMembers, ActSpaceMeta, ActInvite, ActRemoveMember, ActDeleteSpace, ActLeave, ActRenameSelf, ActRenameOthers}
 	allowed := map[string]map[Action]bool{
-		RoleOwner:  {ActContent: true, ActSeeMembers: true, ActSpaceMeta: true, ActInvite: true, ActRemoveMember: true, ActDeleteSpace: true, ActRenameSelf: true},
+		RoleOwner:  {ActContent: true, ActSeeMembers: true, ActSpaceMeta: true, ActInvite: true, ActRemoveMember: true, ActDeleteSpace: true, ActRenameSelf: true, ActRenameOthers: true},
 		RoleMember: {ActContent: true, ActSeeMembers: true, ActLeave: true, ActRenameSelf: true},
 		"viewer":   {},
 		"":         {},
@@ -55,19 +64,141 @@ func TestDefaultLimits(t *testing.T) {
 //	                                                     reset_required before reaching Decide; here it only loses)
 //
 // And: an accepted stamp with nanoseconds is truncated to the microsecond; a stamp is in UTC.
-func TestDecide(t *testing.T) { phase(t, 1) }
+func TestDecide(t *testing.T) {
+	day := time.Date(2026, 11, 16, 0, 0, 0, 0, time.UTC)
+	at := func(h, m int) time.Time { return day.Add(time.Duration(h)*time.Hour + time.Duration(m)*time.Minute) }
+	now := at(12, 0)
+	stored := Stored{Revision: 7, At: at(10, 0)}
+	for _, c := range []struct {
+		name    string
+		base    int64
+		at      time.Time
+		current Stored
+		accept  bool
+		stamp   time.Time
+	}{
+		{"a creation", 0, at(9, 0), Stored{}, true, at(9, 0)},
+		{"causal, clock behind", 7, at(9, 0), stored, true, at(9, 0)},
+		{"causal, clock ahead: clamped", 7, now.Add(time.Hour), stored, true, now},
+		{"stale base, later", 3, at(10, 1), stored, true, at(10, 1)},
+		{"stale base, a tie keeps the server's", 3, at(10, 0), stored, false, time.Time{}},
+		{"stale base, earlier", 3, at(9, 59), stored, false, time.Time{}},
+		{"stale base, future: never wins", 3, now.Add(time.Hour), stored, false, time.Time{}},
+		{"a second creation of a known ID is a stale base", 0, at(10, 1), stored, true, at(10, 1)},
+		{"a base ahead is not causal", 8, at(9, 0), stored, false, time.Time{}},
+		{"stale base, a tie within the microsecond keeps the server's", 3, at(10, 0).Add(500 * time.Nanosecond), stored, false, time.Time{}},
+	} {
+		accept, stamp := Decide(c.base, c.at, c.current, now)
+		if accept != c.accept || (accept && !stamp.Equal(c.stamp)) {
+			t.Errorf("%s: Decide = %v %v, want %v %v", c.name, accept, stamp, c.accept, c.stamp)
+		}
+	}
+	// An accepted stamp is in UTC and keeps at most microseconds, what PostgreSQL keeps.
+	rome := time.FixedZone("Rome", 3600)
+	accept, stamp := Decide(7, at(9, 0).Add(1234567*time.Nanosecond).In(rome), stored, now)
+	if !accept || stamp.Location() != time.UTC || !stamp.Equal(at(9, 0).Add(1234*time.Microsecond)) {
+		t.Fatalf("stamp %v (%v), want %v in UTC", stamp, stamp.Location(), at(9, 0).Add(1234*time.Microsecond))
+	}
+	if _, stamp = Decide(7, now.Add(time.Hour), stored, now.In(rome)); stamp.Location() != time.UTC {
+		t.Fatalf("a clamped stamp is not in UTC: %v", stamp)
+	}
+}
 
 // NoteFault: one note per reason, in the order of the comment of NoteFault, and a note with two faults answers
 // the first. Fine: an empty title, an empty body, a title of exactly the limit, no text, data `{}`, a body with
 // "\r\n" (the server does not rewrite line ends). Faults: data `[]`, `"x"`, `null`, empty, two JSON values, an
 // object one byte past the limit; a title with "\n", "\r" or NUL, or invalid UTF-8; title+body one byte past the
 // limit; a blob file in uppercase hex, with an extension not in BlobTypes, listed twice; negative w, h or bytes.
-func TestNoteFault(t *testing.T) { phase(t, 3) }
+func TestNoteFault(t *testing.T) {
+	l := DefaultLimits
+	hash := strings.Repeat("ab", 32)
+	at := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
+	good := func() NoteState {
+		return NoteState{ID: "n", SpaceID: "s", UpdatedAt: at, Data: []byte(`{"type":"note"}`),
+			Text: &NoteText{Title: "Title", Body: "Body", UpdatedAt: at, Blobs: []BlobRef{{File: hash + ".webp", W: 10, H: 10, Bytes: 100}}}}
+	}
+	fine := map[string]func(*NoteState){
+		"as it is":                  func(n *NoteState) {},
+		"an empty title":            func(n *NoteState) { n.Text.Title = "" },
+		"an empty body":             func(n *NoteState) { n.Text.Body = "" },
+		"a title of exactly limit":  func(n *NoteState) { n.Text.Title = strings.Repeat("è", l.NoteTitleChars) },
+		"no text":                   func(n *NoteState) { n.Text = nil },
+		"data {}":                   func(n *NoteState) { n.Data = []byte(" {} ") },
+		"a body with CRLF":          func(n *NoteState) { n.Text.Body = "a\r\nb" },
+		"data of exactly the limit": func(n *NoteState) { n.Data = []byte(`{"x":"` + strings.Repeat("a", l.NoteDataBytes-8) + `"}`) },
+	}
+	for name, change := range fine {
+		n := good()
+		change(&n)
+		if got := NoteFault(n, l); got != "" {
+			t.Errorf("%s: fault %q", name, got)
+		}
+	}
+	faults := []struct {
+		name, want string
+		change     func(*NoteState)
+	}{
+		{"zero updated_at", "updated_at", func(n *NoteState) { n.UpdatedAt = time.Time{} }},
+		{"negative base", "base_revision", func(n *NoteState) { n.BaseRevision = -1 }},
+		{"data []", "data", func(n *NoteState) { n.Data = []byte(`[]`) }},
+		{"data string", "data", func(n *NoteState) { n.Data = []byte(`"x"`) }},
+		{"data null", "data", func(n *NoteState) { n.Data = []byte(`null`) }},
+		{"data empty", "data", func(n *NoteState) { n.Data = nil }},
+		{"data two values", "data", func(n *NoteState) { n.Data = []byte(`{} {}`) }},
+		{"data past the limit", "data", func(n *NoteState) { n.Data = []byte(`{"x":"` + strings.Repeat("a", l.NoteDataBytes-7) + `"}`) }},
+		{"zero text updated_at", "text.updated_at", func(n *NoteState) { n.Text.UpdatedAt = time.Time{} }},
+		{"negative text base", "text.base_revision", func(n *NoteState) { n.Text.BaseRevision = -1 }},
+		{"title with LF", "title", func(n *NoteState) { n.Text.Title = "a\nb" }},
+		{"title with CR", "title", func(n *NoteState) { n.Text.Title = "a\rb" }},
+		{"title with NUL", "title", func(n *NoteState) { n.Text.Title = "a\x00b" }},
+		{"title not UTF-8", "title", func(n *NoteState) { n.Text.Title = "a\xffb" }},
+		{"title past the limit", "title", func(n *NoteState) { n.Text.Title = strings.Repeat("a", l.NoteTitleChars+1) }},
+		{"body with NUL", "body", func(n *NoteState) { n.Text.Body = "a\x00b" }},
+		{"body not UTF-8", "body", func(n *NoteState) { n.Text.Body = "a\xffb" }},
+		{"text past the limit", "body", func(n *NoteState) {
+			n.Text.Body = strings.Repeat("a", int(l.NoteTextBytes)-len(n.Text.Title)+1)
+		}},
+		{"too many blobs", "blobs", func(n *NoteState) {
+			n.Text.Blobs = nil
+			for i := 0; i <= l.NoteBlobs; i++ {
+				n.Text.Blobs = append(n.Text.Blobs, BlobRef{File: fmt.Sprintf("%064x.png", i)})
+			}
+		}},
+		{"blob in uppercase hex", "blobs", func(n *NoteState) { n.Text.Blobs[0].File = strings.ToUpper(hash) + ".webp" }},
+		{"blob of another type", "blobs", func(n *NoteState) { n.Text.Blobs[0].File = hash + ".svg" }},
+		{"blob twice", "blobs", func(n *NoteState) { n.Text.Blobs = append(n.Text.Blobs, n.Text.Blobs[0]) }},
+		{"blob negative w", "blobs", func(n *NoteState) { n.Text.Blobs[0].W = -1 }},
+		{"blob negative h", "blobs", func(n *NoteState) { n.Text.Blobs[0].H = -1 }},
+		{"blob negative bytes", "blobs", func(n *NoteState) { n.Text.Blobs[0].Bytes = -1 }},
+		{"two faults answer the first", "base_revision", func(n *NoteState) { n.BaseRevision = -1; n.Text.Title = "a\nb" }},
+	}
+	for _, c := range faults {
+		n := good()
+		c.change(&n)
+		if got := NoteFault(n, l); got != c.want {
+			t.Errorf("%s: fault %q, want %q", c.name, got, c.want)
+		}
+	}
+}
 
 // TextHash: equal for equal title and body; different when a character moves from the end of the title to the
 // start of the body ("ab","c" against "a","bc"); different for an empty title against an empty body with the same
 // text; it does not change with BlobRefs (they are not part of it).
-func TestTextHash(t *testing.T) { phase(t, 3) }
+func TestTextHash(t *testing.T) {
+	if TextHash("Title", "Body") != TextHash("Title", "Body") {
+		t.Fatal("the same text hashes differently")
+	}
+	if TextHash("ab", "c") == TextHash("a", "bc") {
+		t.Fatal("a character moved from title to body keeps the hash")
+	}
+	if TextHash("", "text") == TextHash("text", "") {
+		t.Fatal("an empty title and an empty body hash the same")
+	}
+	want := sha256.Sum256([]byte("Title\x00Body"))
+	if TextHash("Title", "Body") != want {
+		t.Fatal("not the SHA-256 of title, NUL and body")
+	}
+}
 
 // TaskFault: one task per reason, in the order of its comment. Fine: no links, data `{}`, a parent that is
 // another task.
@@ -76,7 +207,47 @@ func TestTaskFault(t *testing.T) { phase(t, 4) }
 // Page: ParsePage(p.String()) gives p back for every stage, with revision 0 and a large one, with an empty key and
 // a key of kind+ID+space; the string is base64url without padding and at most 512 characters. ParsePage refuses
 // with ErrInvalid: "", "!!", valid base64 of "{}", an unknown stage, a negative until or revision, 513 characters.
-func TestPage(t *testing.T) { phase(t, 1) }
+func TestPage(t *testing.T) {
+	key := "note:" + "6f0c9a8e-1b2c-4d3e-8f4a-5b6c7d8e9f00" + ":" + "0a1b2c3d-4e5f-4a6b-8c7d-8e9fa0b1c2d3"
+	for _, stage := range Stages {
+		for _, p := range []Page{
+			{Until: 0, Stage: stage, Revision: 0, Key: ""},
+			{Until: math.MaxInt64, Stage: stage, Revision: math.MaxInt64, Key: key},
+			{Until: 128, Stage: stage, Revision: 121, Key: "6f0c9a8e-1b2c-4d3e-8f4a-5b6c7d8e9f00"},
+		} {
+			s := p.String()
+			if len(s) > 512 || strings.ContainsAny(s, "+/=") {
+				t.Fatalf("%+v travels as %q: not base64url without padding within 512 characters", p, s)
+			}
+			if _, err := base64.RawURLEncoding.DecodeString(s); err != nil {
+				t.Fatalf("%q is not base64url: %v", s, err)
+			}
+			back, err := ParsePage(s)
+			if err != nil || back != p {
+				t.Fatalf("ParsePage(%q) = %+v, %v; want %+v", s, back, err, p)
+			}
+		}
+	}
+	encode := func(s string) string { return base64.RawURLEncoding.EncodeToString([]byte(s)) }
+	valid := Page{Until: 5, Stage: StageProjects, Revision: 3, Key: "k"}.String()
+	for _, s := range []string{
+		"",
+		"!!",
+		encode("{}"),
+		encode(`{"u":5,"s":"folders","r":3,"k":"k"}`),
+		encode(`{"u":-1,"s":"projects","r":3,"k":"k"}`),
+		encode(`{"u":5,"s":"projects","r":-3,"k":"k"}`),
+		encode(`{"u":5,"s":"projects","r":3,"k":"k","x":1}`),
+		encode(`{"u":5,"s":"projects","r":3,"k":"k"} {}`),
+		encode("nonsense"),
+		valid + "=",
+		strings.Repeat("A", 513),
+	} {
+		if p, err := ParsePage(s); !errors.Is(err, ErrInvalid) {
+			t.Errorf("ParsePage(%q) = %+v, %v; want ErrInvalid", s, p, err)
+		}
+	}
+}
 
 // ValidBlobFile: "<64 lowercase hex>.webp|png|jpg|jpeg|gif" gives the hash; refused: uppercase hex, 63 or 65
 // characters, no extension, another extension, a path ("a/b.png"), an empty string.

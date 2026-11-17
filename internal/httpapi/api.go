@@ -64,6 +64,9 @@ func New(store Store, logger *slog.Logger) http.Handler {
 	return NewWithOptions(store, logger, Options{})
 }
 func NewWithOptions(store Store, logger *slog.Logger, options Options) http.Handler {
+	if options.Limits == (cloud.Limits{}) {
+		options.Limits = cloud.DefaultLimits
+	}
 	secret, _ := auth.NewToken()
 	a := &API{options: options, publicLimiter: newIPLimiter(20), apiLimiter: newIPLimiter(300), streamSlots: make(chan struct{}, 128), store: store, logger: logger, dummyHash: auth.HashPassword(secret), hashSlots: make(chan struct{}, 4), limiter: newIPLimiter(20)}
 	mux := http.NewServeMux()
@@ -87,11 +90,26 @@ func NewWithOptions(store Store, logger *slog.Logger, options Options) http.Hand
 			mux.ServeHTTP(w, r)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+		timeout := requestTimeout
+		if r.URL.Path == "/v1/sync" {
+			// A round reads and writes up to Limits.BodyBytes and a page: it gets a deadline of its own, and the
+			// connection's read and write deadlines are moved past it.
+			timeout = syncTimeout
+			rc := http.NewResponseController(w)
+			_ = rc.SetReadDeadline(time.Now().Add(timeout))
+			_ = rc.SetWriteDeadline(time.Now().Add(timeout + 5*time.Second))
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
+
+// The deadline of a request, and of POST /v1/sync (docs/API.md, "Limiti e operatività").
+const (
+	requestTimeout = 10 * time.Second
+	syncTimeout    = 60 * time.Second
+)
 
 func (a *API) ready(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)

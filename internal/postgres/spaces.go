@@ -21,8 +21,8 @@ func validFields(name string, palette int, prompt string) bool {
 	return validName(name) && palette >= 0 && palette <= 7 && utf8.ValidString(prompt) && utf8.RuneCountInString(prompt) <= 10000 && !strings.ContainsRune(prompt, 0)
 }
 
-// Access to a space always goes through a membership. Today the creator's
-// owner membership is the only one; future sharing only adds member rows.
+// Access to a space always goes through a membership: the owner's, made with
+// the space, or a member's, made by accepting an invitation (members.go).
 func membership(ctx context.Context, tx *sql.Tx, userID, spaceID string) (string, error) {
 	var role string
 	err := tx.QueryRowContext(ctx, `SELECT role FROM space_memberships WHERE space_id=$1 AND user_id=$2`, spaceID, userID).Scan(&role)
@@ -36,64 +36,72 @@ func spaceList(ctx context.Context, tx *sql.Tx, userID, id string) ([]cloud.Spac
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	result := []cloud.Space{}
 	for rows.Next() {
 		var v cloud.Space
 		if err = rows.Scan(&v.ID, &v.Name, &v.Palette, &v.Prompt, &v.Version, &v.Role, &v.MembershipID, &v.UpdatedAt); err != nil {
+			rows.Close()
 			return nil, err
 		}
 		v.UpdatedAt = v.UpdatedAt.UTC()
 		result = append(result, v)
 	}
-	return result, rows.Err()
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+	// Who owns each space and who is in it; membersOf puts the owner first.
+	for i := range result {
+		if result[i].Members, err = membersOf(ctx, tx, result[i].ID); err != nil {
+			return nil, err
+		}
+		if len(result[i].Members) > 0 {
+			result[i].Owner = result[i].Members[0].Username
+		}
+	}
+	return result, nil
 }
 
 // insertSpace creates a space with its owner membership. A nil updatedAt is
 // the database's now().
-func insertSpace(ctx context.Context, tx *sql.Tx, userID, id, name string, palette int, prompt string, updatedAt *time.Time) error {
+func insertSpace(ctx context.Context, tx *sql.Tx, w *writing, userID, id, name string, palette int, prompt string, updatedAt *time.Time) error {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO spaces(id,owner_id,name,palette,prompt,updated_at) VALUES($1,$2,$3,$4,$5,coalesce($6::timestamptz,now()))`, id, userID, strings.TrimSpace(name), palette, prompt, updatedAt); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO space_memberships(space_id,user_id,name,role) SELECT $1,id,username,'owner' FROM users WHERE id=$2`, id, userID)
-	return err
+	if _, err := tx.ExecContext(ctx, `INSERT INTO space_memberships(space_id,user_id,name,role) SELECT $1,id,username,'owner' FROM users WHERE id=$2`, id, userID); err != nil {
+		return err
+	}
+	return changedSpace(ctx, tx, w, id)
 }
 
-// deleteSpace removes a space and leaves its tombstone, keeping the latest
-// deletion time. A nil deletedAt is the database's now().
-func deleteSpace(ctx context.Context, tx *sql.Tx, id string, deletedAt *time.Time) error {
-	// Record every cascaded content deletion before its live row disappears.
-	rows, err := tx.QueryContext(ctx, `SELECT id::text,owner_id::text FROM projects WHERE space_id=$1 ORDER BY id`, id)
+// changedSpace takes a revision for a change of a space's metadata, and moves the head of its members to it: the
+// space travels in every snapshot, and the head is what wakes their devices.
+func changedSpace(ctx context.Context, tx *sql.Tx, w *writing, id string) error {
+	rev, err := w.next(ctx, tx)
 	if err != nil {
 		return err
 	}
-	type child struct{ id, owner string }
-	var children []child
-	for rows.Next() {
-		var c child
-		if err = rows.Scan(&c.id, &c.owner); err != nil {
-			rows.Close()
-			return err
-		}
-		children = append(children, c)
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return err
-	}
-	for _, c := range children {
-		var rev int64
-		if err = tx.QueryRowContext(ctx, `UPDATE users SET revision=revision+1 WHERE id=$1 RETURNING revision`, c.owner).Scan(&rev); err != nil {
-			return err
-		}
-		if _, err = tx.ExecContext(ctx, `INSERT INTO content_tombstones(kind,id,owner_id,deleted_at,revision) VALUES('project',$1,$2,coalesce($3::timestamptz,now()),$4) ON CONFLICT(kind,id) DO UPDATE SET deleted_at=EXCLUDED.deleted_at,revision=EXCLUDED.revision`, c.id, c.owner, deletedAt, rev); err != nil {
-			return err
-		}
-	}
+	return w.touchSpace(ctx, tx, id, rev)
+}
 
-	if _, err := tx.ExecContext(ctx, `INSERT INTO space_tombstones(id,owner_id,deleted_at) SELECT id,owner_id,coalesce($2::timestamptz,now()) FROM spaces WHERE id=$1
-ON CONFLICT (id) DO UPDATE SET deleted_at=GREATEST(space_tombstones.deleted_at,EXCLUDED.deleted_at)`, id, deletedAt); err != nil {
+// deleteSpace removes a space and leaves a tombstone for every member, with reason "deleted", keeping the latest
+// deletion time. A nil deletedAt is the database's now(). The members are touched before their memberships go
+// with the cascade.
+func deleteSpace(ctx context.Context, tx *sql.Tx, w *writing, id string, deletedAt *time.Time) error {
+	rev, err := w.next(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if err = w.touchSpace(ctx, tx, id, rev); err != nil {
+		return err
+	}
+	// Record every cascaded content deletion before its live row disappears, in the space it was in.
+	if err = endSpaceContent(ctx, tx, id, deletedAt, rev); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `INSERT INTO space_tombstones(id,user_id,deleted_at,reason,owned) SELECT space_id,user_id,coalesce($2::timestamptz,now()),'deleted',role='owner' FROM space_memberships WHERE space_id=$1
+ON CONFLICT (id,user_id) DO UPDATE SET deleted_at=GREATEST(space_tombstones.deleted_at,EXCLUDED.deleted_at),reason='deleted',owned=EXCLUDED.owned`, id, deletedAt); err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `DELETE FROM spaces WHERE id=$1`, id)
@@ -122,14 +130,15 @@ func spaceKindOf(ctx context.Context, tx *sql.Tx, userID, id string) (kind space
 	if !errors.Is(err, sql.ErrNoRows) {
 		return unknownSpace, "", at, err
 	}
-	var owner string
-	err = tx.QueryRowContext(ctx, `SELECT owner_id::text,deleted_at FROM space_tombstones WHERE id=$1`, id).Scan(&owner, &at)
+	// The caller's own tombstone first: the others' only say that the ID is taken.
+	var mine bool
+	err = tx.QueryRowContext(ctx, `SELECT user_id=$2,deleted_at FROM space_tombstones WHERE id=$1 ORDER BY user_id=$2 DESC LIMIT 1`, id, userID).Scan(&mine, &at)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return unknownSpace, "", at, nil
 	case err != nil:
 		return unknownSpace, "", at, err
-	case owner != userID:
+	case !mine:
 		return foreignSpace, "", at, nil
 	}
 	return deletedSpace, "", at, nil
@@ -139,22 +148,28 @@ func spaceKindOf(ctx context.Context, tx *sql.Tx, userID, id string) (kind space
 // latest change wins, deletions included. A space the server never saw is
 // created with the client's ID; one deleted after the client's change stays
 // deleted. Times after the database's clock count as now, so a device whose
-// clock runs ahead cannot win every later change. IDs of other accounts are
-// returned as rejected and left untouched.
-func syncSpaces(ctx context.Context, tx *sql.Tx, userID string, c cloud.Command) (any, bool, error) {
+// clock runs ahead cannot win every later change. IDs of spaces the caller
+// is not in are returned as rejected and left untouched.
+//
+// Roles: only the owner changes or deletes a space (cloud.Can). What a member
+// sends about the space is ignored, not rejected: rejected would tell its
+// device to give its copy a new ID. So is the deletion of a space the caller
+// left or was removed from. A deleted space comes back with a later copy only
+// from its owner; for the others its ID is taken.
+func syncSpaces(ctx context.Context, tx *sql.Tx, w *writing, userID string, c cloud.Command) (cloud.SyncResult, error) {
 	for _, s := range c.Spaces {
 		if !validFields(s.Name, s.Palette, s.Prompt) || s.UpdatedAt.IsZero() {
-			return nil, false, cloud.ErrInvalid
+			return cloud.SyncResult{}, cloud.ErrInvalid
 		}
 	}
 	for _, d := range c.Deleted {
 		if d.DeletedAt.IsZero() {
-			return nil, false, cloud.ErrInvalid
+			return cloud.SyncResult{}, cloud.ErrInvalid
 		}
 	}
 	var now time.Time
 	if err := tx.QueryRowContext(ctx, `SELECT now()`).Scan(&now); err != nil {
-		return nil, false, err
+		return cloud.SyncResult{}, err
 	}
 	clamp := func(t time.Time) time.Time {
 		if t.After(now) {
@@ -162,79 +177,89 @@ func syncSpaces(ctx context.Context, tx *sql.Tx, userID string, c cloud.Command)
 		}
 		return t
 	}
-	wrote := false
 	rejected := []string{}
 	for _, d := range c.Deleted {
 		at := clamp(d.DeletedAt)
 		kind, role, current, err := spaceKindOf(ctx, tx, userID, d.ID)
 		if err != nil {
-			return nil, false, err
+			return cloud.SyncResult{}, err
 		}
 		switch {
-		case kind == foreignSpace:
-			rejected = append(rejected, d.ID)
-		case kind == liveSpace && role == "owner" && !at.Before(current):
-			if err = deleteSpace(ctx, tx, d.ID, &at); err != nil {
-				return nil, false, err
+		case kind == liveSpace && cloud.Can(role, cloud.ActDeleteSpace) && !at.Before(current):
+			if err = deleteSpace(ctx, tx, w, d.ID, &at); err != nil {
+				return cloud.SyncResult{}, err
 			}
-			wrote = true
+		case kind == foreignSpace:
+			var mine bool
+			if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM space_tombstones WHERE id=$1 AND user_id=$2)`, d.ID, userID).Scan(&mine); err != nil {
+				return cloud.SyncResult{}, err
+			}
+			if !mine {
+				rejected = append(rejected, d.ID)
+			}
 		case kind == deletedSpace && at.After(current):
-			if _, err = tx.ExecContext(ctx, `UPDATE space_tombstones SET deleted_at=$2 WHERE id=$1`, d.ID, at); err != nil {
-				return nil, false, err
+			if _, err = tx.ExecContext(ctx, `UPDATE space_tombstones SET deleted_at=$3 WHERE id=$1 AND user_id=$2 AND reason='deleted'`, d.ID, userID, at); err != nil {
+				return cloud.SyncResult{}, err
 			}
 		}
 	}
 	for _, s := range c.Spaces {
 		at := clamp(s.UpdatedAt)
-		kind, _, current, err := spaceKindOf(ctx, tx, userID, s.ID)
+		kind, role, current, err := spaceKindOf(ctx, tx, userID, s.ID)
 		if err != nil {
-			return nil, false, err
+			return cloud.SyncResult{}, err
 		}
 		switch kind {
 		case foreignSpace:
 			rejected = append(rejected, s.ID)
 		case liveSpace:
-			if !at.After(current) {
+			if !at.After(current) || !cloud.Can(role, cloud.ActSpaceMeta) {
 				continue
 			}
 			// The same fields with a later time only move the time.
 			res, err := tx.ExecContext(ctx, `UPDATE spaces SET name=$2,palette=$3,prompt=$4,version=version+1,updated_at=$5 WHERE id=$1 AND (name,palette,prompt) IS DISTINCT FROM ($2::text,$3::integer,$4::text)`, s.ID, strings.TrimSpace(s.Name), s.Palette, s.Prompt, at)
 			if err != nil {
-				return nil, false, err
+				return cloud.SyncResult{}, err
 			}
 			if n, _ := res.RowsAffected(); n > 0 {
-				wrote = true
+				if err = changedSpace(ctx, tx, w, s.ID); err != nil {
+					return cloud.SyncResult{}, err
+				}
 			} else if _, err = tx.ExecContext(ctx, `UPDATE spaces SET updated_at=$2 WHERE id=$1`, s.ID, at); err != nil {
-				return nil, false, err
+				return cloud.SyncResult{}, err
 			}
 		case deletedSpace:
 			if !at.After(current) {
 				continue
 			}
-			if _, err = tx.ExecContext(ctx, `DELETE FROM space_tombstones WHERE id=$1`, s.ID); err != nil {
-				return nil, false, err
+			res, err := tx.ExecContext(ctx, `DELETE FROM space_tombstones WHERE id=$1 AND user_id=$2 AND owned AND reason='deleted'`, s.ID, userID)
+			if err != nil {
+				return cloud.SyncResult{}, err
+			}
+			if n, _ := res.RowsAffected(); n == 0 {
+				rejected = append(rejected, s.ID)
+				continue
 			}
 			fallthrough
 		case unknownSpace:
-			if err = insertSpace(ctx, tx, userID, s.ID, s.Name, s.Palette, s.Prompt, &at); err != nil {
-				return nil, false, err
+			if err = insertSpace(ctx, tx, w, userID, s.ID, s.Name, s.Palette, s.Prompt, &at); err != nil {
+				return cloud.SyncResult{}, err
 			}
-			wrote = true
 		}
 	}
 	spaces, err := spaceList(ctx, tx, userID, "")
 	if err != nil {
-		return nil, false, err
+		return cloud.SyncResult{}, err
 	}
 	deleted, err := tombstones(ctx, tx, userID)
 	if err != nil {
-		return nil, false, err
+		return cloud.SyncResult{}, err
 	}
-	return cloud.SyncResult{Spaces: spaces, Deleted: deleted, Rejected: rejected}, wrote, nil
+	return cloud.SyncResult{Spaces: spaces, Deleted: deleted, Rejected: rejected}, nil
 }
 
 func tombstones(ctx context.Context, tx *sql.Tx, userID string) ([]cloud.Tombstone, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT id::text,deleted_at FROM space_tombstones WHERE owner_id=$1 ORDER BY id`, userID)
+	rows, err := tx.QueryContext(ctx, `SELECT id::text,deleted_at,reason FROM space_tombstones WHERE user_id=$1 ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +267,7 @@ func tombstones(ctx context.Context, tx *sql.Tx, userID string) ([]cloud.Tombsto
 	result := []cloud.Tombstone{}
 	for rows.Next() {
 		var t cloud.Tombstone
-		if err = rows.Scan(&t.ID, &t.DeletedAt); err != nil {
+		if err = rows.Scan(&t.ID, &t.DeletedAt, &t.Reason); err != nil {
 			return nil, err
 		}
 		t.DeletedAt = t.DeletedAt.UTC()

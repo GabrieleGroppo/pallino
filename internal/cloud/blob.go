@@ -1,5 +1,7 @@
 package cloud
 
+import "strings"
+
 // BlobRef is an image as a note's text declares it: the server does not read Markdown, so the client says which
 // images the text uses, and how big they are, for who receives the note to keep their room before downloading.
 type BlobRef struct {
@@ -27,7 +29,18 @@ var BlobTypes = map[string][]string{
 
 // ValidBlobFile reports whether file is "<64 lowercase hex>.<extension of BlobTypes>", and returns the hash.
 func ValidBlobFile(file string) (sha256 string, ok bool) {
-	panic(todo)
+	hash, ext, found := strings.Cut(file, ".")
+	if !found || len(hash) != 64 || strings.Trim(hash, "0123456789abcdef") != "" {
+		return "", false
+	}
+	for _, exts := range BlobTypes {
+		for _, e := range exts {
+			if e == ext {
+				return hash, true
+			}
+		}
+	}
+	return "", false
 }
 
 // SniffBlobType returns the type of BlobTypes the first bytes of a file belong to (its magic number), or "" when

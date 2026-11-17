@@ -53,7 +53,9 @@ func run(logger *slog.Logger) error {
 		go func() { defer close(done); sender.Run(ctx, store, logger) }()
 		defer func() { stop(); <-done }()
 	}
-	server := &http.Server{Addr: cfg.Address, Handler: httpapi.NewWithOptions(store, logger, httpapi.Options{RegistrationDisabled: cfg.RegistrationDisabled, PushProjectID: pushProject}), ReadHeaderTimeout: 5 * time.Second,
+	// ReadTimeout and WriteTimeout hold for every route but two: POST /v1/sync moves both deadlines of its own
+	// request past its 60 seconds (httpapi/api.go), and the event stream moves the write deadline at every event.
+	server := &http.Server{Addr: cfg.Address, Handler: httpapi.NewWithOptions(store, logger, httpapi.Options{RegistrationDisabled: cfg.RegistrationDisabled, PushProjectID: pushProject, PublicURL: cfg.PublicURL}), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024, BaseContext: func(net.Listener) context.Context { return ctx }}
 	result := make(chan error, 1)
 	go func() { result <- server.ListenAndServe() }()

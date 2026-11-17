@@ -24,6 +24,9 @@ type spaceDTO struct {
 	Role         string    `json:"role"`
 	MembershipID string    `json:"membership_id"`
 	UpdatedAt    time.Time `json:"updated_at"`
+	// Owner is the owner's username; Members everyone in the space, owner first, then by joining time.
+	Owner   string           `json:"owner"`
+	Members []spaceMemberDTO `json:"members"`
 }
 
 // syncSpaceDTO is a client's copy of a space in POST /v1/spaces/sync.
@@ -35,9 +38,12 @@ type syncSpaceDTO struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// tombstoneDTO is a space gone for the caller. In answers reason is "deleted", "removed" or "left"; in a request
+// it is not read: a client only ever deletes.
 type tombstoneDTO struct {
 	ID        string    `json:"id"`
 	DeletedAt time.Time `json:"deleted_at"`
+	Reason    string    `json:"reason,omitempty"`
 }
 
 type syncRequestDTO struct {
@@ -53,7 +59,11 @@ type syncResponseDTO struct {
 }
 
 func spaceFrom(s cloud.Space) spaceDTO {
-	return spaceDTO{s.ID, s.Name, s.Palette, s.Prompt, s.Version, s.Role, s.MembershipID, s.UpdatedAt.UTC()}
+	members := make([]spaceMemberDTO, 0, len(s.Members))
+	for _, m := range s.Members {
+		members = append(members, spaceMemberDTO{m.ID, m.Name, m.Role})
+	}
+	return spaceDTO{s.ID, s.Name, s.Palette, s.Prompt, s.Version, s.Role, s.MembershipID, s.UpdatedAt.UTC(), s.Owner, members}
 }
 
 func spacesFrom(list []cloud.Space) []spaceDTO {
@@ -79,7 +89,11 @@ func (r syncRequestDTO) states() ([]cloud.SpaceState, []cloud.Tombstone) {
 func syncResponseFrom(r cloud.SyncResult) syncResponseDTO {
 	deleted := make([]tombstoneDTO, 0, len(r.Deleted))
 	for _, d := range r.Deleted {
-		deleted = append(deleted, tombstoneDTO{d.ID, d.DeletedAt.UTC()})
+		reason := d.Reason
+		if reason == "" {
+			reason = cloud.GoneDeleted
+		}
+		deleted = append(deleted, tombstoneDTO{d.ID, d.DeletedAt.UTC(), reason})
 	}
 	rejected := append([]string{}, r.Rejected...)
 	return syncResponseDTO{r.Revision, spacesFrom(r.Spaces), deleted, rejected}

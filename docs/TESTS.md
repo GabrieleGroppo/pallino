@@ -12,8 +12,9 @@ TEST_DATABASE_URL='postgres://utente:password@localhost:5432/database?sslmode=di
 
 - Senza `TEST_DATABASE_URL` i test di `internal/httpapi` si saltano: **non** è un esito valido per consegnare una
   fase. Serve un PostgreSQL vero (16 o successivo); ogni test crea uno schema temporaneo e lo elimina.
-- Stato a oggi: 49 test passano (37 in `internal/httpapi`, 2 in `internal/cloud`, 10 fra `auth`, `config` e
-  `push`) e **84 sono saltati**: sono quelli dello scheletro, elencati qui sotto per fase.
+- Stato a oggi: 110 test passano (93 in `internal/httpapi`, 6 in `internal/cloud`, 11 fra `auth`, `config` e
+  `push`) e **24 sono saltati**: sono quelli dello scheletro delle fasi 4 e 5, elencati qui sotto per fase. Le fasi
+  1, 2 e 3 sono scritte.
 
 ## Tre livelli
 
@@ -75,7 +76,7 @@ un'immagine) si prepara spostando la colonna nel database.
 
 ## I test dello scheletro, per fase
 
-### Fase 1 — protocollo (12)
+### Fase 1 — protocollo (12, scritti)
 
 | Test | Che cosa prova |
 | --- | --- |
@@ -86,13 +87,13 @@ un'immagine) si prepara spostando la colonna nel database.
 | `TestRoundSkipsNothingChangedMeanwhile` | Una riga cambiata durante il giro arriva nel giro o nel successivo, mai saltata |
 | `TestRoundTakesWritesOnAnyPage` | Le scritture accompagnano qualsiasi pagina; gli esiti non dipendono dalla pagina |
 | `TestRoundRefusesAPageItDidNotIssue` | Un `page` non emesso dal server è `400` |
-| `TestDeletionsCarryTheirKind` | `kind` nelle eliminazioni, assente vale `project`; la risposta dice lo space |
+| `TestDeletionsCarryTheirKind` | `kind` nelle eliminazioni, assente vale `project`; la risposta dice lo space. Lo stesso ID con due tipi si prova quando `kinds` ne ha due (fase 3) |
 | `TestFirstRoundSendsNoDeletions` | Con `since = 0` non arrivano eliminazioni |
 | `TestCapabilitiesAnnounceSyncAndLimits` | `/v1/capabilities` annuncia protocollo, tipi e limiti |
 | `TestRoundLimits` | 4 MiB di body, 200 scritture, scadenza di 60 secondi |
 | `TestMigrationToSharedRevisionsKeepsCursors` | La `009` non fa ripartire nessun dispositivo e non perde tombstone |
 
-### Fase 2 — condivisione (19)
+### Fase 2 — condivisione (19, scritti)
 
 | Test | Che cosa prova |
 | --- | --- |
@@ -116,7 +117,12 @@ un'immagine) si prepara spostando la colonna nel database.
 | `TestEventsReachEveryMember` | SSE raggiunge ogni membro, e nessun altro |
 | `TestSpaceRoutesKnowSharedSpaces` | Le route di prima della condivisione vedono gli space condivisi |
 
-### Fase 3 — note e versioni (29)
+### Fase 3 — note e versioni (29, scritti)
+
+Due descrizioni sono state lette così: in `TestTextThatLosesBecomesAVersion` (e negli altri che ne partono) T1 lo
+scrive il membro, perché la finestra di `TestWritingOnKeepsNoVersions` nasconderebbe T1 se l'owner scrivesse sia T1
+sia T2; in `TestVersionsAreListedAndRead` l'elenco senza corpi si prova con tre versioni da 300 KB invece di 50 da
+1 MiB. In `TestACreationNeverMovesANote` la copia con base 0 e un istante più vecchio va nello space in cui la nota è.
 
 | Test | Che cosa prova |
 | --- | --- |
@@ -194,9 +200,15 @@ dicendolo nel commit; il resto deve continuare a passare senza modifiche.
 | 1 | `TestContentPaginationAndAcknowledgementOutsidePage` | Legge due pagine con `next_since` che avanza: deve seguire `page`, con `next_since` fermo finché `more` è vero |
 | 1 | `TestConcurrentNamesAndSpaceTransfer`, e ogni asserzione che legge `deleted` con `since = 0` | Con `since = 0` non arrivano più eliminazioni: leggere da un cursore precedente all'eliminazione |
 | 1 | I test che confrontano le revisioni di due account | Le revisioni non ripartono da 1 per ogni account: confrontare l'ordine, non i valori |
-| 2 | `TestDeleteAccount` | L'elenco delle tabelle che non devono conservare nulla dell'account si allunga a ogni fase |
+| 1 | `TestProjectMovedOntoAnUnknownTwinJoinsIt` | Legge la tombstone del progetto unito: dal cursore del dispositivo che lo aveva, non da 0 |
+| 1 | `TestDeleteAccount`, `TestAccountLifecycle` | La `009` rinomina `space_tombstones.owner_id` in `user_id` e aggiunge `sync_counter` |
+| 2 | `TestDeleteAccount` | L'elenco delle tabelle che non devono conservare nulla dell'account si allunga a ogni fase: dalla 2, `space_invitations` (un invito fatto e uno accettato) |
 | 2 | `TestSpaceLifecycle` | Dove dà per scontato che ogni membership modifichi i metadati: ora solo l'owner |
 | 2 | I test che inviano di nuovo un progetto di uno space eliminato | L'ID è noto solo da una tombstone di uno space sparito: `foreign_id`, e un nuovo ID |
+| 2 | `TestMigrationRemovesSharing` | La `010` ricrea `space_invitations`, nuova e vuota: si controlla che `pairings` non ci sia e che degli inviti di prima non resti nulla |
+| 2 | `TestAccountLifecycle` | L'elenco delle tabelle guadagna `space_invitations` |
+| 3 | `TestDeleteAccount`, `TestAccountLifecycle` | Le tabelle guadagnano `notes` e `note_versions`; una nota scritta in uno space altrui resta, senza autore |
+| 2 | `newFixture` | Il server dei test ha `PublicURL`, come quello di `newFixtureWith`: i link d'invito iniziano da lì |
 
 ## Verifiche oltre i test automatici
 

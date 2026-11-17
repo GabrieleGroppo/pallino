@@ -9,8 +9,9 @@ Questo documento dice **quale file Go ha quale responsabilità**. Il contratto H
 dei contenuti in [DATA.md](DATA.md), i test in [TESTS.md](TESTS.md), l'ordine in cui scrivere ciò che manca in
 [IMPLEMENTING.md](IMPLEMENTING.md).
 
-**Stato.** Account, sessioni, space e sincronizzazione dei progetti sono implementati e provati. Space condivisi,
-note, task, versioni e immagini sono uno **scheletro**: tipi, DTO, interfacce, route e firme compilano e dicono che
+**Stato.** Account, sessioni, space e sincronizzazione dei progetti sul protocollo 2 (fase 1: un contatore per il
+server, giro ordinato con `until` e `page`) space condivisi (fase 2: inviti, membri, ruoli), note e versioni (fase 3)
+sono implementati e provati. Task e immagini sono uno **scheletro**: tipi, DTO, interfacce, route e firme compilano e dicono che
 cosa deve fare ciascuno; i corpi rispondono `not_implemented`. Nelle tabelle qui sotto la colonna «Stato» dice
 `fatto` oppure la fase di IMPLEMENTING.md che lo scrive.
 
@@ -68,7 +69,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
-| `cmd/api/main.go` | Legge la configurazione, apre lo store, avvia listener degli avvisi, mittente FCM e server HTTP; pulizia oraria (sessioni; immagini inutilizzate dalla fase 5); spegnimento ordinato | fatto; fasi 2 e 5 aggiungono `PublicURL`, `BlobDir`, la pulizia delle immagini e le scadenze di 60 s |
+| `cmd/api/main.go` | Legge la configurazione, apre lo store, avvia listener degli avvisi, mittente FCM e server HTTP; pulizia oraria (sessioni; immagini inutilizzate dalla fase 5); spegnimento ordinato | fatto, con `PublicURL`; la fase 5 aggiunge `BlobDir` e la pulizia delle immagini. Le scadenze di 60 s non sono qui: le sposta `httpapi/api.go` per le sole route che le hanno |
 | `cmd/migrate/main.go` | Applica le migrazioni; `rotate-epochs` dopo il ripristino di un backup | fatto |
 | `cmd/create-user/main.go` | Crea un account da riga di comando, con la password da stdin | fatto |
 
@@ -76,7 +77,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
-| `config.go` | Variabili d'ambiente → `Config`, con i loro controlli | fatto; `PUBLIC_URL` (fase 2) e `BLOB_DIR` (fase 5) sono dichiarate e non ancora lette |
+| `config.go` | Variabili d'ambiente → `Config`, con i loro controlli | fatto; `BLOB_DIR` (fase 5) è dichiarata e non ancora letta |
 
 ### `internal/auth`
 
@@ -92,36 +93,35 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `errors.go` | I rifiuti del dominio (`ErrForbidden`, `ErrGone`, `ErrQuota`…) e `ResetRequired` | fatto |
 | `session.go` | `Principal`, `Tokens` | fatto |
 | `command.go` | `Command`: il comando generico delle prime route (vedi 4) | fatto |
-| `space.go` | `Space` (con owner e membri), `SpaceState`, `Tombstone` con il motivo, `SyncResult` | fatto; owner, membri e motivo si riempiono nella fase 2 |
-| `member.go` | Ruoli, `Can` (la tabella dei permessi), `Member`, `Invitation`, `InvitationPreview` | tipi e `Can` fatti |
+| `space.go` | `Space` (con owner e membri), `SpaceState`, `Tombstone` con il motivo, `SyncResult` | fatto |
+| `member.go` | Ruoli, `Can` (la tabella dei permessi), `Member`, `Invitation`, `InvitationPreview` | fatto |
 | `project.go` | `ProjectState`, `Project` | fatto |
-| `note.go` | `NoteState`, `NoteText`, `Note`, `StoredText`, `NoteVersion`; `NoteFault`, `TextHash` | tipi fatti; funzioni fase 3 |
+| `note.go` | `NoteState`, `NoteText`, `Note`, `StoredText`, `NoteVersion`; `NoteFault`, `TextHash` | fatto |
 | `task.go` | `TaskState`, `Task`, `MaxTaskLevels`; `TaskFault` | tipi fatti; funzione fase 4 |
-| `blob.go` | `BlobRef`, `BlobInfo`, tipi di immagine accettati; `ValidBlobFile`, `SniffBlobType` | tipi fatti; funzioni fase 5 |
-| `sync.go` | `SyncRequest`, `SyncDelta`, `SyncOutcome` e i codici d'esito, `Deletion`, `Kind`; le tappe di un giro (`Stages`) e il cursore `Page` | tipi fatti; `Page.String`, `ParsePage` fase 1 |
-| `conflict.go` | `Decide`: l'unica regola di conflitto | fase 1 |
+| `blob.go` | `BlobRef`, `BlobInfo`, tipi di immagine accettati; `ValidBlobFile`, `SniffBlobType` | tipi e `ValidBlobFile` fatti (servono a `NoteFault`); `SniffBlobType` fase 5 |
+| `sync.go` | `SyncRequest`, `SyncDelta`, `SyncOutcome` e i codici d'esito, `Deletion`, `Kind`; le tappe di un giro (`Stages`) e il cursore `Page` | fatto |
+| `conflict.go` | `Decide`: l'unica regola di conflitto | fatto |
 | `limits.go` | `Limits` e `DefaultLimits`: i numeri annunciati ai client | fatto |
 
 ### `internal/httpapi` — il contratto
 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
-| `api.go` | `Store`, `Options`, `API`; `NewWithOptions` monta le route di ogni area e le intestazioni comuni; `/health` | fatto; fase 1 dà a `/v1/sync` e alle immagini una scadenza propria |
+| `api.go` | `Store`, `Options`, `API`; `NewWithOptions` monta le route di ogni area e le intestazioni comuni; `/health` | fatto; `/v1/sync` ha una scadenza propria di 60 s, le immagini l'avranno dalla fase 5 |
 | `store.go` | Che cosa ogni area nuova chiede allo store: `SharingStore`, `ContentStore`, `VersionStore`, `BlobIndex` | fatto (interfacce) |
 | `respond.go` | Leggere un body JSON entro un limite; scrivere JSON ed errori; `refusals`: come ogni rifiuto del dominio diventa stato e codice | fatto |
 | `auth.go` | Bearer token, `authenticated`, forma di UUID e segreti | fatto |
 | `limit.go` | Limiti per IP e per route, posti per l'hashing delle password | fatto |
 | `account.go` | Registrazione, login, logout, refresh, profilo, password, eliminazione dell'account | fatto |
-| `spaces.go` | REST degli space e `POST /v1/spaces/sync` | fatto; fase 2 aggiunge owner, membri, motivo |
-| `members.go` | Inviti e membri | fase 2 |
-| `sync.go` | `POST /v1/sync`: decodifica, errori di protocollo, una chiamata allo store, risposta | fatto per i progetti; fase 1 lo porta su `roundRequest` e `Store.Sync` |
-| `notes.go` | Versioni del testo di una nota | fase 3 |
+| `spaces.go` | REST degli space e `POST /v1/spaces/sync` | fatto |
+| `members.go` | Inviti e membri | fatto |
+| `sync.go` | `POST /v1/sync`: decodifica, errori di protocollo, una chiamata allo store, risposta | fatto per space e progetti; fasi 3 e 4 aggiungono note e task |
+| `notes.go` | Versioni del testo di una nota | fatto |
 | `blobs.go` | Caricare e scaricare le immagini di uno space | fase 5 |
-| `events.go` | `GET /v1/events` (SSE) | fatto; dalla fase 2 raggiunge ogni membro senza cambiare |
-| `capabilities.go` | `GET /v1/capabilities`; registrazione del dispositivo per le push | fatto; fase 1 annuncia `sync` |
+| `events.go` | `GET /v1/events` (SSE) | fatto; raggiunge ogni membro perché `touchSpace` ne muove la testa |
+| `capabilities.go` | `GET /v1/capabilities`; `syncKinds`, i tipi accettati da `/v1/sync`; registrazione del dispositivo per le push | fatto; ogni fase accende ciò che porta |
 | `dto_account.go`, `dto_space.go` | DTO di account e space | fatto |
-| `dto_sync.go` | DTO di `/v1/sync` di oggi (progetti) | fatto; la fase 1 lo sostituisce con `dto_round.go` |
-| `dto_round.go` | DTO di `/v1/sync` con note, task, `until` e `page` | fatto (tipi), non ancora usati |
+| `dto_sync.go` | DTO di `/v1/sync`: progetti, note, task, eliminazioni, esiti, `until` e `page` | fatto; le conversioni di note e task con le loro fasi |
 | `dto_member.go`, `dto_note.go`, `dto_capabilities.go` | DTO di inviti e membri, versioni, capacità | fatto (tipi) |
 
 ### `internal/postgres` — lo stato
@@ -129,20 +129,20 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
 | `store.go` | `Store`, `Open`, `Ready` (lo schema è quello che il codice si aspetta) | fatto; ogni fase estende `Ready` |
-| `tx.go` | Il confine di ogni operazione: `locked` (lock comune), `Execute` per i comandi, `write` e `read` per i metodi tipizzati, avviso dopo il commit | `Execute` fatto; `write`, `read` fase 1 |
+| `tx.go` | Il confine di ogni operazione: `locked` (lock comune), `Execute` per i comandi, `write` e `read` per i metodi tipizzati, avviso dopo il commit | fatto |
 | `commands.go` | Smista un `Command` alla funzione della sua area | fatto |
-| `revisions.go` | Il contatore delle revisioni e chi viene avvisato: `writing.next`, `touchSpace`, `touchUser` | per account oggi; fase 1 |
-| `accounts.go` | Utenti, password, eliminazione dell'account, rotazione delle epoche | fatto; fase 2: `leaveAll` prima della cascata |
+| `revisions.go` | Il contatore delle revisioni e chi viene avvisato: `writing.next`, `touchSpace`, `touchUser` | fatto |
+| `accounts.go` | Utenti, password, eliminazione dell'account, rotazione delle epoche | fatto; `leaveAll` prima della cascata |
 | `sessions.go` | Principal, emissione e rinnovo dei token, pulizia | fatto |
-| `spaces.go` | Space: membership del chiamante, elenco, creazione, eliminazione con le tombstone, unione di `spaces.sync` | fatto; fase 2: ruoli, tombstone per membro |
-| `members.go` | Inviti e membri; `membersOf`; `leaveAll` | fase 2 |
-| `sync.go` | Una sincronizzazione: controlli di reset, ordine nella transazione, esiti riletti, pagina e istantanea | `syncContent` fatto per i progetti; `Sync` fase 1 |
-| `sync_projects.go` | Scritture, eliminazioni, unione per nome e alias dei progetti | fatto; fase 1 li stacca da `syncContent` |
-| `sync_notes.go` | Scritture ed eliminazioni delle note; intestazione e testo decisi a parte; `keepVersion` | fase 3 |
+| `spaces.go` | Space: membership del chiamante, elenco, creazione, eliminazione con le tombstone, unione di `spaces.sync` | fatto: ruoli attraverso `cloud.Can`, una tombstone per membro |
+| `members.go` | Inviti e membri; `membersOf`; `leaveAll` | fatto |
+| `sync.go` | Una sincronizzazione: controlli di reset, ordine nella transazione, esiti riletti, pagina e istantanea | fatto per space e progetti; ogni fase aggiunge il suo tipo |
+| `sync_projects.go` | Scritture, eliminazioni, unione per nome e alias dei progetti | fatto |
+| `sync_notes.go` | Scritture ed eliminazioni delle note; intestazione e testo decisi a parte; `keepVersion` | fatto; `missingBlobs` fase 5 |
 | `sync_tasks.go` | Scritture ed eliminazioni delle task | fase 4 |
-| `integrity.go` | I collegamenti: ciò che segue un progetto, ciò che resta quando un bersaglio sparisce, `settleLinks`, tracce di chi cambia space | fasi 3 e 4 |
-| `pull.go` | Che cosa vede un account e che cosa è nuovo per lui; il giro ordinato per tappa; l'istantanea degli space | fase 1, poi una tappa per tipo |
-| `notes.go` | Leggere e ripristinare le versioni | fase 3 |
+| `integrity.go` | I collegamenti: ciò che segue un progetto, ciò che resta quando un bersaglio sparisce, `settleLinks`, tracce di chi cambia space | fatto per le note; le task con la fase 4; `copyBlobRefs` fase 5 |
+| `pull.go` | Che cosa vede un account e che cosa è nuovo per lui; il giro ordinato per tappa; l'istantanea degli space | fatto per progetti, note ed eliminazioni; la fase 4 aggiunge task e sottotask |
+| `notes.go` | Leggere e ripristinare le versioni | fatto |
 | `blobs.go` | Quale space ha quale immagine; quota; immagini inutilizzate | fase 5 |
 | `devices.go` | Dispositivi registrati per le push | fatto |
 | `events.go` | `LISTEN/NOTIFY` e canali che svegliano SSE e FCM | fatto |
@@ -155,12 +155,12 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `internal/blob/blob.go` | `Store`: salvare, aprire ed eliminare un file per hash | fatto (interfaccia) |
 | `internal/blob/dir.go` | `Dir`: l'implementazione su una directory, con scrittura atomica | fase 5 |
 | `internal/push/fcm.go` | Mittente FCM: ascolta gli avvisi dopo il commit e li accorpa | fatto |
-| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `008` |
-| `migrations/draft/*.sql` | Le migrazioni delle fasi (`009`–`013`), non incorporate: ogni fase sposta la sua in `migrations/` | bozze, provate su PostgreSQL |
+| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `011` |
+| `migrations/draft/*.sql` | Le migrazioni delle fasi (`012`–`013`), non incorporate: ogni fase sposta la sua in `migrations/` | bozze, provate su PostgreSQL |
 
 ## 4. Due modi di chiamare lo store
 
-Le prime route (REST degli space, `/v1/spaces/sync`, dispositivi e, fino alla fase 1, `/v1/sync`) passano da un solo
+Le prime route (REST degli space, `/v1/spaces/sync`, dispositivi) passano da un solo
 metodo, `Store.Execute(ctx, token, cloud.Command)`: un nome di operazione in `Op` e i campi che quell'operazione
 legge, con il risultato come `any`. Resta com'è: funziona ed è provato.
 
@@ -173,7 +173,7 @@ passano da due funzioni di `postgres/tx.go`:
 - `write(ctx, token, fn)`: transazione con il lock comune, principal, lavoro, avviso a ogni account toccato, commit;
 - `read(ctx, token, fn)`: transazione di sola lettura `REPEATABLE READ`, senza lock.
 
-La fase 1 scrive `write` e `read`, fa passare da lì anche `Execute`, e sposta `/v1/sync` su `Store.Sync`.
+Anche `Execute` passa da lì: un comando di sola lettura (`readOnlyOps`) da `read`, ogni altro da `write`.
 
 ## 5. Una richiesta, da capo a fondo
 
@@ -206,7 +206,7 @@ Le password usano Argon2id con salt distinto (64 MiB, tre iterazioni, parallelis
 entropia; si conservano solo digest SHA-256. Gli username sono etichette, non prove d'identità.
 
 `spaces` contiene metadati, versione e `updated_at`. Ogni space ha una membership `owner`, creata con lo space, e
-dalla fase 2 quante membership `member` si vuole fino al limite. Elenco, lettura e autorizzazione passano sempre
+quante membership `member` si vuole fino al limite. Elenco, lettura e autorizzazione passano sempre
 dalla membership di chi chiama (`postgres/spaces.go`, `membership`).
 
 ## 7. Condivisione
@@ -225,7 +225,7 @@ Il modello è in [API.md](API.md#condivisione); qui le responsabilità.
 
 ## 8. Revisioni e sincronizzazione
 
-- **Un solo contatore per tutto il server** (`sync_counter`, fase 1). Una riga ha una sola revisione, e in uno space
+- **Un solo contatore per tutto il server** (`sync_counter`, migrazione `009`). Una riga ha una sola revisione, e in uno space
   condiviso la leggono più account: con un contatore per account il cursore di un membro e la revisione della riga
   sarebbero in numerazioni diverse. `users.revision` è la testa dell'account: l'ultima revisione che lo riguarda.
 - **Il lock comune ordina le scritture**, e con esse le revisioni. È il limite di throughput dichiarato di questa
@@ -239,7 +239,9 @@ Il modello è in [API.md](API.md#condivisione); qui le responsabilità.
 - **I collegamenti li custodisce il codice**, non le chiavi esterne: una chiave `SET NULL` cambierebbe una riga senza
   darle una revisione, e gli altri dispositivi non lo saprebbero (`integrity.go`).
 - **Tombstone.** Restano conservate: nessuna potatura in questa versione. La tombstone di un contenuto sta nello
-  space da cui è uscito; `space_id` non è una chiave esterna e la traccia sopravvive allo space.
+  space da cui è uscito; `space_id` non è una chiave esterna e la traccia sopravvive allo space. La vede chi è membro
+  di quello space, o chi lo era quando è stato eliminato (`tombstoneSeen` in `sync_projects.go`); quelle di prima della
+  `009`, senza space, solo l'account che le aveva fatte (`legacy_user_id`).
 
 ## 9. Testo delle note e versioni
 

@@ -33,7 +33,7 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	store := testStore(t)
-	server := httptest.NewServer(httpapi.New(store, slog.New(slog.NewTextHandler(io.Discard, nil))))
+	server := httptest.NewServer(httpapi.NewWithOptions(store, slog.New(slog.NewTextHandler(io.Discard, nil)), httpapi.Options{PublicURL: publicURL}))
 	t.Cleanup(server.Close)
 	return &fixture{t, store, server}
 }
@@ -540,9 +540,10 @@ func TestMigrationRemovesSharing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var dropped, sessions, refresh int
-	if err := s.DB.QueryRow(`SELECT count(*) FROM pg_tables WHERE schemaname=current_schema() AND tablename IN ('pairings','space_invitations')`).Scan(&dropped); err != nil || dropped != 0 {
-		t.Fatalf("sharing tables survived: %d %v", dropped, err)
+	// 010 brings invitations back as single-use links: a new table, with none of the old rows.
+	var dropped, invitations, sessions, refresh int
+	if err := s.DB.QueryRow(`SELECT (SELECT count(*) FROM pg_tables WHERE schemaname=current_schema() AND tablename='pairings'),(SELECT count(*) FROM space_invitations)`).Scan(&dropped, &invitations); err != nil || dropped != 0 || invitations != 0 {
+		t.Fatalf("sharing of before survived: pairings=%d invitations=%d %v", dropped, invitations, err)
 	}
 	if err := s.DB.QueryRow(`SELECT (SELECT count(*) FROM auth_sessions),(SELECT count(*) FROM refresh_tokens)`).Scan(&sessions, &refresh); err != nil || sessions != 1 || refresh != 0 {
 		t.Fatalf("guest credentials survived: sessions=%d refresh=%d %v", sessions, refresh, err)

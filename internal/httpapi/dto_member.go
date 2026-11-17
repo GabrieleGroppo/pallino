@@ -1,6 +1,10 @@
 package httpapi
 
-import "time"
+import (
+	"time"
+
+	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+)
 
 // DTOs of sharing: invitations and members.
 
@@ -73,10 +77,27 @@ type spaceMemberDTO struct {
 	Role string `json:"role"`
 }
 
-// Phase 2 adds to two DTOs that exist (dto_space.go), wherever they are returned:
-//
-//	spaceDTO      Owner   string           `json:"owner"`    the owner's username
-//	              Members []spaceMemberDTO `json:"members"`  owner first, then by joining time; never null
-//	tombstoneDTO  Reason  string           `json:"reason"`   in answers: "deleted", "removed" or "left"
-//
-// In a request a tombstone's reason is not read: a client only ever deletes.
+func invitationFrom(i cloud.Invitation) invitationDTO {
+	out := invitationDTO{ID: i.ID, CreatedAt: i.CreatedAt.UTC(), ExpiresAt: i.ExpiresAt.UTC()}
+	switch {
+	case !i.AcceptedAt.IsZero():
+		out.Status = "accepted"
+		at := i.AcceptedAt.UTC()
+		out.AcceptedAt = &at
+		if i.AcceptedBy != "" {
+			by := i.AcceptedBy
+			out.AcceptedBy = &by
+		}
+	case i.Revoked:
+		out.Status = "revoked"
+	case i.Expired:
+		out.Status = "expired"
+	default:
+		out.Status = "pending"
+	}
+	return out
+}
+
+func memberFrom(m cloud.Member) memberDTO {
+	return memberDTO{m.ID, m.UserID, m.Username, m.Name, m.Role, m.JoinedAt.UTC()}
+}

@@ -13,10 +13,10 @@ import (
 
 // SharingStore: invitations and members of a space (members.go).
 type SharingStore interface {
-	// CreateInvitation makes a pending invitation to the space, valid for Limits.InvitationLife, keeping only
+	// CreateInvitation makes a pending invitation to the space, valid for l.InvitationLife, keeping only
 	// secretDigest. Owner only (ErrForbidden); ErrNotFound when the caller is not a member; ErrSpaceFull at
-	// Limits.SpaceInvitations pending ones.
-	CreateInvitation(ctx context.Context, token []byte, spaceID string, secretDigest []byte) (cloud.Invitation, error)
+	// l.SpaceInvitations pending ones. l are the limits the server enforces (Options.Limits).
+	CreateInvitation(ctx context.Context, token []byte, spaceID string, secretDigest []byte, l cloud.Limits) (cloud.Invitation, error)
 	// Invitations lists the invitations of the space, newest first: pending, used, revoked and expired. Owner only.
 	Invitations(ctx context.Context, token []byte, spaceID string) ([]cloud.Invitation, error)
 	// RevokeInvitation ends a pending invitation. Owner only. One already used, revoked or unknown is ErrNotFound.
@@ -26,8 +26,8 @@ type SharingStore interface {
 	PreviewInvitation(ctx context.Context, token []byte, secretDigest []byte) (cloud.InvitationPreview, error)
 	// AcceptInvitation makes the caller a member, uses the invitation up, and returns the space as the caller now
 	// sees it. name is the caller's name in the space; empty means the username. ErrNotFound, ErrGone as for the
-	// preview; ErrAlreadyMember (the invitation stays pending); ErrSpaceFull at Limits.SpaceMembers.
-	AcceptInvitation(ctx context.Context, token []byte, secretDigest []byte, name string) (cloud.Space, error)
+	// preview; ErrAlreadyMember (the invitation stays pending); ErrSpaceFull at l.SpaceMembers.
+	AcceptInvitation(ctx context.Context, token []byte, secretDigest []byte, name string, l cloud.Limits) (cloud.Space, error)
 	// Members lists the members of a space the caller is in, owner first, then by joining time.
 	Members(ctx context.Context, token []byte, spaceID string) ([]cloud.Member, error)
 	// RenameMember changes a member's name in the space: one's own, or anyone's for the owner.
@@ -37,7 +37,7 @@ type SharingStore interface {
 	RemoveMember(ctx context.Context, token []byte, spaceID, memberID string) error
 }
 
-// ContentStore: the synchronization (sync.go). Phase 1 moves POST /v1/sync from Execute to it.
+// ContentStore: the synchronization (sync.go).
 type ContentStore interface {
 	// Sync applies the client's writes and reads one page of what changed for it, in one transaction. Besides the
 	// usual errors it refuses with cloud.ResetRequired.
@@ -52,8 +52,8 @@ type VersionStore interface {
 	// NoteVersion returns one version with its body.
 	NoteVersion(ctx context.Context, token []byte, noteID, versionID string) (cloud.NoteVersion, error)
 	// RestoreNoteVersion makes a version the note's text again, as a change made now by the caller, and returns
-	// the note with its text. The text it replaces becomes a version.
-	RestoreNoteVersion(ctx context.Context, token []byte, noteID, versionID string) (cloud.Note, error)
+	// the note with its text. The text it replaces becomes a version. l are the limits the server enforces.
+	RestoreNoteVersion(ctx context.Context, token []byte, noteID, versionID string, l cloud.Limits) (cloud.Note, error)
 }
 
 // BlobIndex: which space holds which image, and how much room it has (blobs.go). The files themselves are in a

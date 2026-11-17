@@ -30,5 +30,13 @@ type Stored struct {
 // The text of a note adds one thing on top of this rule, in the store: a text that is not accepted is kept as a
 // version instead of being dropped (docs/API.md, "Versioni").
 func Decide(base int64, at time.Time, current Stored, now time.Time) (accept bool, stamp time.Time) {
-	panic(todo)
+	now = now.UTC().Truncate(time.Microsecond)
+	stamp = at.UTC().Truncate(time.Microsecond)
+	if base != current.Revision && (!stamp.After(current.At) || at.After(now)) {
+		return false, time.Time{}
+	}
+	if stamp.After(now) {
+		stamp = now
+	}
+	return true, stamp
 }

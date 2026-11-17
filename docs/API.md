@@ -16,16 +16,16 @@ di uno dei due: va corretto, non interpretato.
 | `GET /health/live`, `GET /health/ready` | Vita del processo; database raggiungibile e migrato | fatto |
 | `POST /v1/auth/register`, `/login`, `/logout`, `/refresh` | Account e sessioni | fatto |
 | `GET`, `PATCH /v1/users/me`; `POST /v1/users/me/password`, `/delete` | Il proprio account | fatto |
-| `GET`, `POST /v1/spaces`; `GET`, `PATCH`, `DELETE /v1/spaces/{space}` | Space | fatto; ruoli e membri: fase 2 |
-| `POST /v1/spaces/sync` | Sincronizzazione dei soli space | fatto; fase 2 |
-| `POST /v1/spaces/{space}/invitations`; `GET`; `DELETE …/{id}` | Inviti di uno space | fase 2 |
-| `POST /v1/invitations/preview`, `/accept` | Guardare e accettare un invito | fase 2 |
-| `GET /v1/spaces/{space}/members`; `PATCH`, `DELETE …/{member}` | Membri di uno space | fase 2 |
-| `POST /v1/sync` | Sincronizzazione dei contenuti | fatto per space e progetti; fase 1 protocollo 2; fase 3 note; fase 4 task |
-| `GET /v1/notes/{note}/versions`; `GET …/{version}`; `POST …/{version}/restore` | Versioni del testo di una nota | fase 3 |
+| `GET`, `POST /v1/spaces`; `GET`, `PATCH`, `DELETE /v1/spaces/{space}` | Space | fatto |
+| `POST /v1/spaces/sync` | Sincronizzazione dei soli space | fatto |
+| `POST /v1/spaces/{space}/invitations`; `GET`; `DELETE …/{id}` | Inviti di uno space | fatto |
+| `POST /v1/invitations/preview`, `/accept` | Guardare e accettare un invito | fatto |
+| `GET /v1/spaces/{space}/members`; `PATCH`, `DELETE …/{member}` | Membri di uno space | fatto |
+| `POST /v1/sync` | Sincronizzazione dei contenuti | fatto per space, progetti e note (protocollo 2); fase 4 task |
+| `GET /v1/notes/{note}/versions`; `GET …/{version}`; `POST …/{version}/restore` | Versioni del testo di una nota | fatto |
 | `PUT`, `GET`, `HEAD /v1/spaces/{space}/blobs/{sha256}` | Immagini delle note | fase 5 |
-| `GET /v1/events` | Avviso che qualcosa è cambiato (SSE) | fatto; per ogni membro dalla fase 2 |
-| `GET /v1/capabilities` | Che cosa sa fare questo server | fatto per le push; `sync` fase 1 |
+| `GET /v1/events` | Avviso che qualcosa è cambiato (SSE) | fatto |
+| `GET /v1/capabilities` | Che cosa sa fare questo server | fatto |
 | `PUT`, `DELETE /v1/devices/me` | Registrazione per le push | fatto |
 
 ## Convenzioni
@@ -75,7 +75,7 @@ di uno dei due: va corretto, non interpretato.
 - `POST /v1/users/me/password`: `current_password`, `new_password`; `204`, revoca tutte le sessioni dell'account.
 - `POST /v1/users/me/delete`: `{"password":"…"}`; `204`. Elimina l'account e ciò che il server conserva per lui.
   Password sbagliata: `401 invalid_credentials`; nulla viene toccato. Il client conserva i propri dati locali.
-  Dalla fase 2: gli space di cui era owner spariscono per ogni membro come se li avesse eliminati; dagli altri esce
+  Gli space di cui era owner spariscono per ogni membro come se li avesse eliminati; dagli altri esce
   come un membro che se ne va; ciò che ha scritto negli space altrui resta.
 - `POST /v1/auth/logout`: `204`, revoca la sessione corrente, incluso il refresh.
 - `POST /v1/auth/refresh`: `{"refresh_token":"…"}`, senza access token.
@@ -119,7 +119,7 @@ Uno space come lo vede chi chiama:
 ```
 
 - `role` e `membership_id` sono quelli di chi chiama. `owner` è lo username dell'owner. `members` elenca tutti, chi
-  chiama compreso: l'owner per primo, poi per istante d'ingresso. `owner` e `members` arrivano con la fase 2.
+  chiama compreso: l'owner per primo, poi per istante d'ingresso.
 - `PATCH` sostituisce tutti i metadati; omettere `prompt` lo svuota. La versione parte da 1 e aumenta a ogni
   modifica; una versione superata produce `409 conflict`.
 - Nome: 1–100 caratteri, senza a capo, spazi esterni rimossi. Prompt: massimo 10.000 caratteri.
@@ -228,10 +228,9 @@ avanza, chi è appena uscito compreso, e i loro dispositivi vengono avvisati.
 viaggiano nella stessa richiesta e nella stessa transazione, per tutti i tipi, così il client vede uno stato
 coerente fra record che si riferiscono a vicenda.
 
-> **Oggi** il server parla il protocollo 1: solo `spaces`, `deleted_spaces`, `projects` e `deleted` (senza `kind`);
-> la risposta non ha `until`, `page`, `notes`, `tasks`; le pagine sono ordinate per revisione e `next_since` avanza
-> a ogni pagina; le revisioni sono per account. Tutto il resto di questa sezione è il protocollo 2, che le fasi 1,
-> 3 e 4 scrivono. Un client lo riconosce da `sync.protocol` in [`/v1/capabilities`](#capacità).
+> **Oggi** il server parla il protocollo 2 per space, progetti e note. Le task arrivano con la fase 4: finché
+> `sync.kinds` in [`/v1/capabilities`](#capacità) non le nomina, `tasks` e un `kind` che non c'è in `kinds` sono
+> `400 invalid_input`, e la lista `tasks` della risposta è vuota. `missing_blobs` arriva con le immagini (fase 5).
 
 ### Richiesta
 
@@ -274,9 +273,9 @@ Body fino a 4 MiB. Ogni lista può mancare.
   padre, sottotask.
 
 Sono errori dell'intera richiesta (`400 invalid_input`, nulla viene scritto): un ID o un collegamento che non è un
-UUID; lo stesso ID due volte per lo stesso tipo, fra scritture ed eliminazioni; un `kind` sconosciuto; più di 200
-scritture; `since` negativo; un `page` che il server non ha emesso; campi degli space non validi. Un `epoch` che non
-è un UUID è `400`.
+UUID; lo stesso ID due volte per lo stesso tipo, fra scritture ed eliminazioni; un `kind` sconosciuto o che non è
+in `sync.kinds`; più di 200 scritture; `since` negativo; un `page` che il server non ha emesso, o rimandato con un
+`since` oltre il suo `until`; campi degli space non validi. Un `epoch` che non è un UUID è `400`.
 
 ### Risposta
 
@@ -307,6 +306,8 @@ Ogni lista è presente, vuota se non c'è nulla.
   membro.
 - `outcomes`: un esito per ogni scrittura, nell'ordine delle liste della richiesta (`projects`, `notes`, `tasks`,
   `deleted`), che il record cada o no nella pagina.
+- `space_id` di un'eliminazione è lo space in cui il record stava. È `null` solo per le eliminazioni registrate prima
+  del protocollo 2, che non conoscono lo space: arrivano soltanto all'account che le aveva fatte.
 
 ### Che cosa vede un account
 
@@ -315,7 +316,8 @@ Ogni lista è presente, vuota se non c'è nulla.
 - Una riga è **nuova** per lui quando la revisione della riga **oppure** quella della sua membership supera
   `since`. Chi entra in uno space ne riceve quindi tutto il contenuto al giro successivo, senza che nessuna riga
   venga riscritta; chi c'era già riceve solo ciò che è cambiato.
-- Le eliminazioni degli space di cui è membro con revisione oltre `since`, tranne due casi: con `since = 0` non ne
+- Le eliminazioni con revisione oltre `since` degli space di cui è membro, o che sono stati eliminati mentre ne era
+  membro (è così che riceve le tombstone del contenuto di uno space eliminato), tranne due casi: con `since = 0` non ne
   arriva nessuna (chi non ha nulla non ha nulla da eliminare), e non arriva quella di un record che può ancora
   vedere vivo in un altro suo space (il record si è spostato, non è stato eliminato).
 
@@ -441,6 +443,10 @@ rifà perché un altro dispositivo, non in linea, può aver collegato qualcosa a
 
 Gli ID di note e task sono **unici su tutto il server**, per tipo: un membro di due space non deve mai ricevere due
 record diversi con lo stesso ID. (Una nota e una task possono avere lo stesso ID.)
+
+Per decidere di chi è un ID contano le tombstone degli space di cui chi scrive è membro **ora**: un ID noto solo dalla
+tombstone di uno space eliminato, o di uno space da cui si è usciti, è di un altro (`id_taken`, e per i progetti
+`foreign_id`), anche se quella tombstone arriva nel pull a chi era membro quando lo space è stato eliminato.
 
 - Un ID che vive in uno space di cui chi chiama non è membro, o noto solo da tombstone di space simili: `id_taken`.
 - **Una creazione non sposta mai un record esistente**: una scrittura con `base_revision` 0 per un ID che vive in
@@ -627,7 +633,7 @@ data: {"revision": 42}
 ```
 
 - Un evento iniziale, poi uno ogni volta che la **testa** dell'account avanza: per una modifica sua da un altro
-  dispositivo e, dalla fase 2, per qualsiasi cambiamento in uno dei suoi space fatto da un altro membro, per un
+  dispositivo e per qualsiasi cambiamento in uno dei suoi space fatto da un altro membro, per un
   ingresso, un'uscita o una rimozione. I commenti di heartbeat non sono eventi.
 - Gli eventi sono avvisi senza contenuti e senza storico: alla ricezione, all'avvio e alla riconnessione il client
   esegue una sincronizzazione. Non usare `Last-Event-ID`.
@@ -655,11 +661,14 @@ contenuti; chi usa `/v1/sync` manda gli space lì. Body fino a 1 MiB:
   space esistente viene sostituito solo se chi lo manda è l'**owner** e lo ha modificato **dopo** il server; a
   parità resta il server.
 - Un'eliminazione cancella lo space se chi la manda è l'owner e non è più vecchia dell'ultima modifica sul server.
-  Una copia modificata dopo la traccia ricrea lo space con lo stesso ID.
+  Una copia modificata dopo la traccia ricrea lo space con lo stesso ID, solo se la manda chi ne era l'owner: per un
+  ex membro l'ID è di un altro, e torna in `rejected`.
+- Ciò che un membro manda dello space (una modifica o un'eliminazione) è ignorato e non torna in `rejected`; così
+  l'eliminazione di uno space da cui si è usciti o si è stati rimossi.
 - Gli istanti successivi all'orologio del database contano come adesso.
 - Gli ID di space di cui chi chiama non è membro tornano in `rejected`: il client usa un nuovo ID.
 
-La risposta `200` è lo stato unito: `spaces`, `deleted` (con `reason` dalla fase 2) e `rejected`.
+La risposta `200` è lo stato unito: `spaces`, `deleted` (con `reason`) e `rejected`.
 
 ## Push opzionali
 
@@ -672,7 +681,7 @@ non è una garanzia temporale.
 
 - Refresh: 20 richieste/minuto per IP. Route con Bearer: 300 richieste/minuto per IP, condivise. Registrazione,
   login e cambio password hanno il proprio limite. Tutti i limiti sono per processo; `429` include `Retry-After: 60`.
-- Scadenze: 10 secondi per richiesta; 60 secondi per `/v1/sync` e per le immagini (fasi 1 e 5).
+- Scadenze: 10 secondi per richiesta; 60 secondi per `/v1/sync` e, dalla fase 5, per le immagini.
 - Le scritture e le revoche sono serializzate da un advisory lock transazionale; le letture non lo acquisiscono.
 - Le tombstone vengono conservate: nessuna potatura in questa versione.
 - Non registrare token, segreti degli inviti o body privati nei log.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"sort"
 
 	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -28,60 +29,33 @@ func (s *Store) locked(ctx context.Context) (*sql.Tx, error) {
 // equivalent to a read served just before it, and SSE checks stay concurrent.
 var readOnlyOps = map[string]bool{"account.revision": true, "spaces.list": true, "spaces.get": true}
 
-// Execute checks authorization within the same transaction as the command.
-// Writes take the shared lock, so in-flight writes cannot bypass revocation.
+// Execute runs a command through read or write, which check authorization within the same transaction as the
+// command. Writes take the shared lock, so in-flight writes cannot bypass revocation.
 func (s *Store) Execute(ctx context.Context, digest []byte, c cloud.Command) (any, error) {
-	if len(digest) == 0 {
-		return nil, cloud.ErrUnauthorized
-	}
-	var tx *sql.Tx
-	var err error
+	var result any
 	if readOnlyOps[c.Op] {
-		tx, err = s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
-	} else {
-		tx, err = s.locked(ctx)
+		err := s.read(ctx, digest, func(tx *sql.Tx, p cloud.Principal) error {
+			var err error
+			result, err = execute(ctx, tx, p, nil, c)
+			return err
+		})
+		return result, err
 	}
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	p, err := principal(ctx, tx, digest)
-	if err != nil {
-		return nil, err
-	}
-	result, wrote, err := execute(ctx, tx, p, c)
-	if err != nil {
-		var pe *pgconn.PgError
-		if errors.As(err, &pe) && pe.Code == "23505" {
-			return nil, cloud.ErrConflict
+	err := s.write(ctx, digest, func(tx *sql.Tx, p cloud.Principal, w *writing) error {
+		var err error
+		if result, err = execute(ctx, tx, p, w, c); err != nil {
+			return err
 		}
-		return nil, err
-	}
-	var revision int64
-	if wrote && c.Op != "sync" {
-		if err = tx.QueryRowContext(ctx, `UPDATE users SET revision=revision+1 WHERE id=$1 RETURNING revision`, p.UserID).Scan(&revision); err != nil {
-			return nil, err
+		// The snapshot of spaces.sync carries the caller's head after the merge.
+		if v, ok := result.(cloud.SyncResult); ok {
+			if err = tx.QueryRowContext(ctx, `SELECT revision FROM users WHERE id=$1`, p.UserID).Scan(&v.Revision); err != nil {
+				return err
+			}
+			result = v
 		}
-	} else if err = tx.QueryRowContext(ctx, `SELECT revision FROM users WHERE id=$1`, p.UserID).Scan(&revision); err != nil {
-		return nil, err
-	}
-	if v, ok := result.(cloud.SyncResult); ok {
-		v.Revision = revision
-		result = v
-	}
-	// A synchronization that changed nothing wakes no other device.
-	if wrote {
-		if _, err = tx.ExecContext(ctx, `SELECT pg_notify('pallino_changes',json_build_object('schema',current_schema(),'user', $1::text,'revision',$2::bigint)::text)`, p.UserID, revision); err != nil {
-			return nil, err
-		}
-	}
-	if err = tx.Commit(); err != nil {
-		return nil, err
-	}
-	if wrote {
-		s.signalUser(p.UserID)
-	}
-	return result, nil
+		return nil
+	})
+	return result, err
 }
 
 // Session changes wake local and remote streams so revocation need not wait for a heartbeat.
@@ -98,7 +72,7 @@ func (s *Store) commitAndSignal(ctx context.Context, tx *sql.Tx) error {
 
 // write and read are the boundary of every operation that is not a Command (members.go, sync.go, notes.go,
 // blobs.go). They do for typed methods what Execute does for commands, once, so that no method can forget a step.
-// Phase 1 writes them and makes Execute use them too.
+// Execute goes through them too.
 //
 // write runs fn as one write of the caller:
 //  1. s.locked: a transaction holding the shared lock, so that writes are ordered and revisions with them;
@@ -112,11 +86,72 @@ func (s *Store) commitAndSignal(ctx context.Context, tx *sql.Tx) error {
 // A write that touched nobody notifies nobody: a retry that changes nothing wakes no device. Nothing slow happens
 // under the lock: no hashing of passwords, no file, no network.
 func (s *Store) write(ctx context.Context, token []byte, fn func(tx *sql.Tx, p cloud.Principal, w *writing) error) error {
-	return cloud.ErrNotImplemented
+	if len(token) == 0 {
+		return cloud.ErrUnauthorized
+	}
+	tx, err := s.locked(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	p, err := principal(ctx, tx, token)
+	if err != nil {
+		return err
+	}
+	w := &writing{}
+	if err = fn(tx, p, w); err != nil {
+		var pe *pgconn.PgError
+		if errors.As(err, &pe) && pe.Code == "23505" {
+			return cloud.ErrConflict
+		}
+		return err
+	}
+	users, err := w.notify(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	for _, user := range users {
+		s.signalUser(user)
+	}
+	return nil
+}
+
+// notify sends one pg_notify for each account the write touched, in the transaction, and returns them for
+// signalUser after the commit.
+func (w *writing) notify(ctx context.Context, tx *sql.Tx) ([]string, error) {
+	users := make([]string, 0, len(w.touched))
+	for user := range w.touched {
+		users = append(users, user)
+	}
+	sort.Strings(users)
+	for _, user := range users {
+		if _, err := tx.ExecContext(ctx, `SELECT pg_notify('pallino_changes',json_build_object('schema',current_schema(),'user',$1::text,'revision',$2::bigint)::text)`, user, w.touched[user]); err != nil {
+			return nil, err
+		}
+	}
+	return users, nil
 }
 
 // read runs fn as one read of the caller: a read-only REPEATABLE READ transaction without the lock, in which
 // authorization and data are one snapshot. A read racing a revocation is a read served just before it.
 func (s *Store) read(ctx context.Context, token []byte, fn func(tx *sql.Tx, p cloud.Principal) error) error {
-	return cloud.ErrNotImplemented
+	if len(token) == 0 {
+		return cloud.ErrUnauthorized
+	}
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	p, err := principal(ctx, tx, token)
+	if err != nil {
+		return err
+	}
+	if err = fn(tx, p); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

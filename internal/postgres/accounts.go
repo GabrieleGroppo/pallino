@@ -73,28 +73,42 @@ func (s *Store) ChangePassword(ctx context.Context, id, oldHash, newHash string)
 
 // DeleteUser deletes an account and, by cascade, everything that belongs to
 // it. expectedHash guards against a password changed meanwhile, like
-// ChangePassword. Open SSE streams close at their next check.
+// ChangePassword. The spaces it owns end for every member, and it leaves the
+// others (leaveAll). Open SSE streams close at their next check.
 func (s *Store) DeleteUser(ctx context.Context, id, expectedHash string) error {
 	tx, err := s.locked(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	result, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id=$1 AND password_hash=$2`, id, expectedHash)
-	if err != nil {
-		return err
-	}
-	n, err := result.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n != 1 {
+	var hash string
+	err = tx.QueryRowContext(ctx, `SELECT password_hash FROM users WHERE id=$1 FOR UPDATE`, id).Scan(&hash)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && hash != expectedHash) {
 		return auth.ErrInvalidCredentials
 	}
-	if _, err = tx.ExecContext(ctx, `SELECT pg_notify('pallino_changes',current_schema())`); err != nil {
+	if err != nil {
 		return err
 	}
-	return s.commitAndSignal(ctx, tx)
+	// The cascade writes no tombstone and wakes nobody: who shares a space with the account is told first.
+	w := &writing{}
+	if err = leaveAll(ctx, tx, w, id); err != nil {
+		return err
+	}
+	delete(w.touched, id)
+	if _, err = tx.ExecContext(ctx, `DELETE FROM users WHERE id=$1`, id); err != nil {
+		return err
+	}
+	users, err := w.notify(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if err = s.commitAndSignal(ctx, tx); err != nil {
+		return err
+	}
+	for _, user := range users {
+		s.signalUser(user)
+	}
+	return nil
 }
 
 // RotateEpochs gives every account a new sync epoch: its clients start again from zero at their next round, keeping

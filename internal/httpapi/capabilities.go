@@ -10,7 +10,7 @@ import (
 // capabilityRoutes: what this server can do, and the push registration of a session's device.
 func (a *API) capabilityRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/capabilities", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]string{"push_project_id": a.options.PushProjectID})
+		writeJSON(w, 200, a.capabilities())
 	})
 	mux.HandleFunc("PUT /v1/devices/me", a.limited(a.apiLimiter, false, func(w http.ResponseWriter, r *http.Request) {
 		if a.options.PushProjectID == "" {
@@ -39,4 +39,37 @@ func (a *API) capabilityRoutes(mux *http.ServeMux) {
 		}
 		w.WriteHeader(204)
 	}))
+}
+
+// syncKinds are the kinds of content POST /v1/sync accepts: each phase adds its own.
+var syncKinds = []cloud.Kind{cloud.KindProject, cloud.KindNote}
+
+func accepts(kind cloud.Kind) bool {
+	for _, k := range syncKinds {
+		if k == kind {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *API) capabilities() capabilitiesDTO {
+	kinds := make([]string, 0, len(syncKinds))
+	for _, k := range syncKinds {
+		kinds = append(kinds, string(k))
+	}
+	l := a.options.Limits
+	return capabilitiesDTO{
+		PushProjectID: a.options.PushProjectID,
+		Sync: syncCapabilitiesDTO{
+			Protocol: 2, Kinds: kinds, Sharing: true, Versions: true, Blobs: false,
+			Limits: limitsDTO{
+				BodyBytes: l.BodyBytes, Writes: l.Writes, PageRecords: l.PageRecords, PageBytes: l.PageBytes,
+				NoteTitleChars: l.NoteTitleChars, NoteTextBytes: l.NoteTextBytes, NoteDataBytes: l.NoteDataBytes,
+				TaskDataBytes: l.TaskDataBytes, NoteBlobs: l.NoteBlobs, BlobBytes: l.BlobBytes,
+				SpaceBlobBytes: l.SpaceBlobBytes, SpaceMembers: l.SpaceMembers, SpaceInvitations: l.SpaceInvitations,
+				NoteVersions: l.NoteVersions,
+			},
+		},
+	}
 }

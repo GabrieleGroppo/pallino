@@ -28,6 +28,8 @@ const (
 	ActLeave
 	// ActRenameSelf: change one's own name in the space.
 	ActRenameSelf
+	// ActRenameOthers: change another member's name in the space.
+	ActRenameOthers
 )
 
 // Can is the whole permission table (docs/API.md, "Chi può fare che cosa"). Any other role can do nothing.
@@ -60,10 +62,13 @@ type Invitation struct {
 	SpaceID   string
 	CreatedAt time.Time
 	ExpiresAt time.Time
-	// AcceptedBy is the username that used it, with AcceptedAt; both empty while it is pending.
+	// AcceptedBy is the username that used it, with AcceptedAt; both empty while it is pending. AcceptedBy is
+	// empty too when that account was deleted since.
 	AcceptedBy string
 	AcceptedAt time.Time
 	Revoked    bool
+	// Expired: ExpiresAt is past by the database's clock.
+	Expired bool
 }
 
 // InvitationPreview is what an account sees before accepting: where it is about to enter. It always names the

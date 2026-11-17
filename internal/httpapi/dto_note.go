@@ -1,6 +1,10 @@
 package httpapi
 
-import "time"
+import (
+	"time"
+
+	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+)
 
 // DTOs of the versions of a note's text. The note itself travels in POST /v1/sync: noteDTO is in dto_sync.go.
 
@@ -23,6 +27,16 @@ type noteVersionDTO struct {
 type versionAuthorDTO struct {
 	MemberID *string `json:"member_id"`
 	Name     string  `json:"name"`
+}
+
+func versionFrom(v cloud.NoteVersion, withBody bool) noteVersionDTO {
+	out := noteVersionDTO{ID: v.ID, Title: v.Title, Bytes: v.Bytes, TextUpdatedAt: v.TextUpdatedAt.UTC(), SavedAt: v.SavedAt.UTC(),
+		Reason: v.Reason, Author: versionAuthorDTO{MemberID: linkFrom(v.AuthorID), Name: v.AuthorName}}
+	if withBody {
+		body := v.Body
+		out.Body = &body
+	}
+	return out
 }
 
 // restoredNoteDTO answers a restore.

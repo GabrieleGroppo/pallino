@@ -35,9 +35,9 @@ func Open(ctx context.Context, url string) (*Store, error) {
 
 // Ready reports whether the schema this build needs is there: it names a column of every table and of every
 // migration the code relies on, so a database that is behind fails here and not at the first request. Each phase
-// adds the columns of its migration (sync_counter, space_invitations, notes, note_versions, tasks, blobs).
+// adds the columns of its migration (tasks, blobs).
 func (s *Store) Ready(ctx context.Context) error {
-	rows, err := s.DB.QueryContext(ctx, `SELECT u.username,u.revision,u.sync_epoch,s.version,m.role,a.refresh_expires_at,r.created_at,p.revision FROM users u CROSS JOIN spaces s CROSS JOIN space_memberships m CROSS JOIN auth_sessions a CROSS JOIN refresh_tokens r CROSS JOIN projects p LIMIT 0`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT u.username,u.revision,u.sync_epoch,s.version,m.role,m.revision,a.refresh_expires_at,r.created_at,p.revision,p.created_by,c.revision,t.space_id,st.reason,st.owned,i.accepted_at,n.text_accepted_at,v.reason FROM users u CROSS JOIN spaces s CROSS JOIN space_memberships m CROSS JOIN auth_sessions a CROSS JOIN refresh_tokens r CROSS JOIN projects p CROSS JOIN sync_counter c CROSS JOIN content_tombstones t CROSS JOIN space_tombstones st CROSS JOIN space_invitations i CROSS JOIN notes n CROSS JOIN note_versions v LIMIT 0`)
 	if err != nil {
 		return err
 	}

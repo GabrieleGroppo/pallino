@@ -1,6 +1,3 @@
--- DRAFT, phase 1 and 2 (docs/IMPLEMENTING.md). Not applied: only the files directly in migrations/ are embedded.
--- Move it there, unchanged or corrected, together with the code that needs it; once applied anywhere it is frozen.
---
 -- Content belongs to the space, not to an account: whoever is a member sees it and changes it. Three things follow.
 
 -- 1. One revision counter for the whole server. A row has one revision and, in a shared space, several accounts

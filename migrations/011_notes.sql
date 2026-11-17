@@ -1,5 +1,3 @@
--- DRAFT, phase 3 (docs/IMPLEMENTING.md). See the note at the top of 009.
---
 -- A note: an envelope the server reads (ID, space, project, instants, revisions), a content it only keeps (data),
 -- and its text, a part of its own with its own revision. The ID is unique on the whole server: a member of two
 -- spaces must never receive two records with one ID.

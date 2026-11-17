@@ -51,6 +51,8 @@ go run ./cmd/api
 
 `HTTP_ADDR` è opzionale, default `:8080`. `DATABASE_URL` è obbligatoria.
 `REGISTRATION_MODE=open|disabled` controlla la registrazione pubblica degli account.
+`PUBLIC_URL` è l'origine con cui i client raggiungono il server (http o https, senza
+percorso), da cui iniziano i link d'invito; default `http://localhost:8080`.
 Per Neon impostare `DIRECT_DATABASE_URL` con la stringa non pooled: viene usata
 da migrazioni e listener `LISTEN/NOTIFY`.
 Senza questa variabile viene usata `DATABASE_URL` anche per queste operazioni.

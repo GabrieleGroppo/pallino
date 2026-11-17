@@ -17,29 +17,34 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 
 // decodeJSONUpTo reads one JSON object of at most limitKiB KiB.
 func decodeJSONUpTo(w http.ResponseWriter, r *http.Request, dst any, limitKiB int64) bool {
+	return decodeJSONBytes(w, r, dst, limitKiB*1024)
+}
+
+// decodeJSONBytes reads one JSON object of at most limit bytes.
+func decodeJSONBytes(w http.ResponseWriter, r *http.Request, dst any, limit int64) bool {
 	contentType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || contentType != "application/json" {
 		writeError(w, 415, "unsupported_media_type", "Content-Type must be application/json")
 		return false
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, limitKiB*1024)
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(dst); err != nil {
-		decodeError(w, err, limitKiB)
+		decodeError(w, err, limit)
 		return false
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
-		decodeError(w, err, limitKiB)
+		decodeError(w, err, limit)
 		return false
 	}
 	return true
 }
 
-func decodeError(w http.ResponseWriter, err error, limitKiB int64) {
+func decodeError(w http.ResponseWriter, err error, limit int64) {
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
-		writeError(w, 413, "body_too_large", fmt.Sprintf("request body exceeds %d KiB", limitKiB))
+		writeError(w, 413, "body_too_large", fmt.Sprintf("request body exceeds %d bytes", limit))
 		return
 	}
 	writeError(w, 400, "invalid_json", "expected one JSON object with supported fields")

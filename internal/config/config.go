@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"net"
+	"net/url"
 	"os"
 )
 
@@ -13,12 +14,10 @@ type Config struct {
 	RegistrationDisabled bool
 	FCMCredentialsFile   string
 
-	// The two below are declared for the phases that read them (docs/IMPLEMENTING.md); Load does not fill them yet.
-
-	// PublicURL (PUBLIC_URL, phase 2) is the origin invitation links start with: http or https, a host, no path,
+	// PublicURL (PUBLIC_URL) is the origin invitation links start with: http or https, a host, no path,
 	// query or trailing slash. Default http://localhost:8080.
 	PublicURL string
-	// BlobDir (BLOB_DIR, phase 5) is the directory of the images. Empty: the server keeps no images, and says so
+	// BlobDir (BLOB_DIR, phase 5: Load does not fill it yet) is the directory of the images. Empty: the server keeps no images, and says so
 	// in its capabilities.
 	BlobDir string
 }
@@ -36,6 +35,14 @@ func Load() (Config, error) {
 	}
 	if c.DirectDatabaseURL == "" {
 		c.DirectDatabaseURL = c.DatabaseURL
+	}
+	c.PublicURL = os.Getenv("PUBLIC_URL")
+	if c.PublicURL == "" {
+		c.PublicURL = "http://localhost:8080"
+	}
+	if u, err := url.Parse(c.PublicURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Hostname() == "" ||
+		u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" || u.ForceQuery || u.String() != c.PublicURL {
+		return c, errors.New("PUBLIC_URL must be an http or https origin, with no path")
 	}
 	switch os.Getenv("REGISTRATION_MODE") {
 	case "", "open":

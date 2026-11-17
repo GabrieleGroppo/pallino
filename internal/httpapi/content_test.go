@@ -35,8 +35,10 @@ type outcomeWire struct {
 type deltaWire struct {
 	Epoch    string         `json:"epoch"`
 	Revision int64          `json:"revision"`
+	Until    int64          `json:"until"`
 	Next     int64          `json:"next_since"`
 	More     bool           `json:"more"`
+	Page     string         `json:"page"`
 	Projects []projectWire  `json:"projects"`
 	Deleted  []deletionWire `json:"deleted"`
 	Outcomes []outcomeWire  `json:"outcomes"`
@@ -118,12 +120,13 @@ func TestContentPaginationAndAcknowledgementOutsidePage(t *testing.T) {
 		}
 		f.content(a.AccessToken, 0, input, nil)
 	}
+	// While there is more the cursor stays where it was, and the page says where the round goes on.
 	first := f.content(a.AccessToken, 0, []projectWire{last}, nil)
-	if len(first.Projects) != 500 || !first.More || first.Next >= first.Revision || first.Outcomes[0].Project == nil {
+	if len(first.Projects) != 500 || !first.More || first.Next != 0 || first.Page == "" || first.Until != first.Revision || first.Outcomes[0].Project == nil {
 		t.Fatalf("bad first page: %+v", first)
 	}
-	second := f.content(a.AccessToken, first.Next, nil, nil)
-	if len(second.Projects) != 40 || second.More || second.Next != second.Revision {
+	second := parse[deltaWire](t, f.call("POST", "/v1/sync", map[string]any{"since": first.Next, "page": first.Page}, a.AccessToken, 200))
+	if len(second.Projects) != 40 || second.More || second.Page != "" || second.Next != first.Until || second.Next != second.Revision {
 		t.Fatalf("bad final page: %+v", second)
 	}
 	seen := map[string]bool{}
@@ -171,7 +174,8 @@ func TestConcurrentNamesAndSpaceTransfer(t *testing.T) {
 	if err := f.store.PruneSessions(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(f.content(a.AccessToken, 0, nil, nil).Deleted) != 1 {
+	// A device with no cursor has nothing to delete: one from before the deletion still learns of it.
+	if len(f.content(a.AccessToken, result.Next, nil, nil).Deleted) != 1 {
 		t.Fatal("old content tombstone pruned")
 	}
 }
@@ -229,9 +233,11 @@ func TestProjectMovedOntoAnUnknownTwinJoinsIt(t *testing.T) {
 	twin := projectWire{ID: newUUID(), Space: destination.ID, Name: "Common", At: past(time.Minute)}
 	f.content(a.AccessToken, 0, []projectWire{twin}, nil)
 	moved := projectWire{ID: newUUID(), Space: source.ID, Name: "COMMON", At: past(time.Minute)}
-	moved.Base = f.content(a.AccessToken, 0, []projectWire{moved}, nil).Outcomes[0].Project.Revision
+	created := f.content(a.AccessToken, 0, []projectWire{moved}, nil)
+	moved.Base = created.Outcomes[0].Project.Revision
 	moved.Space, moved.At = destination.ID, time.Now().UTC()
-	result := f.moveOut(a.AccessToken, 0, source.ID, []projectWire{moved}, nil)
+	// from the cursor of a device that has the moved project: one with none would be sent no deletions
+	result := f.moveOut(a.AccessToken, created.Next, source.ID, []projectWire{moved}, nil)
 	o := result.Outcomes[0]
 	if o.Code != "joined" || o.Project == nil || o.Project.ID != twin.ID || o.Project.Space != destination.ID {
 		t.Fatalf("the move didn't join the project there: %+v", o)

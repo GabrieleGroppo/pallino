@@ -1,6 +1,11 @@
 package cloud
 
-import "time"
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"time"
+)
 
 // Kind is a kind of synchronized content. Spaces are not one: they travel as a snapshot.
 type Kind string
@@ -11,8 +16,7 @@ const (
 	KindTask    Kind = "task"
 )
 
-// SyncRequest is one POST /v1/sync: what the client changed, and where its pull is. It replaces the sync fields
-// of Command in phase 1.
+// SyncRequest is one POST /v1/sync: what the client changed, and where its pull is.
 type SyncRequest struct {
 	// Since is the last revision the client applied in full; Epoch the history that revision belongs to, empty
 	// while the client has none; Page the cursor of the round in progress, empty at its first request.
@@ -29,6 +33,10 @@ type SyncRequest struct {
 	Notes    []NoteState
 	Tasks    []TaskState
 	Deleted  []Deletion
+
+	// Limits are those the server enforces and announces (httpapi.Options.Limits): the size of a page of the
+	// pull comes from here. The zero value means DefaultLimits.
+	Limits Limits
 }
 
 // Deletion is a deletion made on a client.
@@ -40,7 +48,7 @@ type Deletion struct {
 }
 
 // ContentDeletion is a deletion as the server holds it: the tombstone of a record in the space it was last in, or
-// left. Kind is empty for a project in the answers that predate phase 1.
+// left. SpaceID is empty only for a tombstone written before migration 009, which knows no space.
 type ContentDeletion struct {
 	Kind      Kind
 	ID        string
@@ -134,11 +142,38 @@ type Page struct {
 // String is the cursor as it travels: opaque to the client, base64url without padding of a compact JSON. It is
 // not a secret and not signed: it only selects rows of who calls.
 func (p Page) String() string {
-	panic(todo)
+	b, _ := json.Marshal(pageWire{p.Until, string(p.Stage), p.Revision, p.Key})
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// pageWire is a Page as its cursor holds it.
+type pageWire struct {
+	Until    int64  `json:"u"`
+	Stage    string `json:"s"`
+	Revision int64  `json:"r"`
+	Key      string `json:"k"`
 }
 
 // ParsePage reads a cursor back. Anything String could not have written is ErrInvalid: an unknown stage, a
 // negative number, more than 512 characters.
 func ParsePage(s string) (Page, error) {
-	panic(todo)
+	if s == "" || len(s) > 512 {
+		return Page{}, ErrInvalid
+	}
+	b, err := base64.RawURLEncoding.Strict().DecodeString(s)
+	if err != nil {
+		return Page{}, ErrInvalid
+	}
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.DisallowUnknownFields()
+	var w pageWire
+	if d.Decode(&w) != nil || d.More() || w.Until < 0 || w.Revision < 0 {
+		return Page{}, ErrInvalid
+	}
+	for _, stage := range Stages {
+		if string(stage) == w.Stage {
+			return Page{w.Until, stage, w.Revision, w.Key}, nil
+		}
+	}
+	return Page{}, ErrInvalid
 }
