@@ -1,0 +1,295 @@
+# Pallino Cloud nell'app: piano
+
+Stato: piano del 17 novembre 2026, da approvare. Le sezioni 3 e 4 descrivono ciò che è già nel codice con questa
+consegna; dalla 5 in poi nulla è implementato.
+
+Fonti: pallino-cloud, ramo `ccr-d03d9617-hbge8x` (`c0c7471`, 16 novembre), che contiene `content-sync`: `docs/API.md`
+(il contratto), `docs/DATA.md` (il contenuto di note e task), `docs/IMPLEMENTING.md` (fasi e decisioni prese),
+`docs/proposals/content-sync.md` e `shared-content.md` (motivazioni). `dev` di pallino-cloud è fermo al 4 novembre ed
+è ciò che l'app parla oggi. Questo documento dice che cosa l'app deve fare, in che ordine, e come farlo senza
+appesantirla; non ripete il contratto.
+
+## 1. Che cosa c'è di nuovo sul server
+
+| Novità | Sul server | Che cosa chiede all'app | Fase |
+| --- | --- | --- | --- |
+| `epoch` e `409 reset_required` | **scritto** (`2d1f3dc`) | mandare `epoch`, ripartire da zero senza toccare i dati | 0 |
+| Esito `invalid` per record (con `reason`) | **scritto**, per i progetti | non rimandare il record finché non cambia, e mostrarlo | 0 |
+| `spaces.rejected` anche in `/v1/sync` | **scritto** | nulla: l'app lo gestisce già (`SpaceSyncStep.Forget`) | — |
+| Protocollo 2: giro a tappe con `until` e `page`, `kind` nelle eliminazioni, revisioni condivise | scheletro (fase 1) | motore a giri, cursore salvato solo a giro concluso, applicazione idempotente | 1 |
+| `capabilities.sync`: protocollo, tipi, limiti, `sharing`, `versions`, `blobs` | scheletro (fase 1) | leggere e rispettare prima di inviare; nascondere ciò che il server non ha | 1 |
+| Space condivisi: inviti a link, membri, ruoli `owner`/`member`, space spariti con `reason` | scheletro (fase 2) | inviti con link e QR, membri, «esci» al posto di «elimina», niente eliminazioni rimandate | 2 |
+| Note (liste, bookmark e template compresi): busta, `data` opaco, testo con revisione propria | scheletro (fase 3) | bookkeeping, UUID, testo inviato solo se cambiato, `id_taken`, `text_required` | 3 |
+| Versioni del testo: vince l'ultima modifica, il server conserva ciò che perde | scheletro (fase 3) | elenco e ripristino a richiesta; nessuna copia in conflitto | 3 |
+| Task: un record intero, `who` come membership | scheletro (fase 4) | bookkeeping, `tasks.updated_at`, traduzione di `me` | 4 |
+| Immagini nello space, nominate dal loro SHA-256 | scheletro (fase 5) | caricare prima della nota, scaricare a richiesta, segnaposto | 5 |
+
+«Scheletro»: la route esiste e risponde `501 not_implemented`; `POST /v1/sync` parla ancora il protocollo 1. L'app
+segue il server fase per fase e non può andare oltre: fino a quando la fase N del server non è scritta, la fase N
+dell'app si prepara e si prova contro il server finto dei test.
+
+Rimandati dal server, quindi anche qui: luoghi, persone senza account, ordine manuale, potatura delle tombstone, gzip.
+
+## 2. Come non appesantire l'app
+
+Sono vincoli, non auspici: ogni fase si chiude solo se li rispetta (sezione 7).
+
+1. **Il telefono è la copia con cui si lavora.** Ogni schermata legge e scrive Room; nessuna aspetta la rete, e una
+   scrittura riuscita non significa sincronizzata. Il sync è sempre fuori dal thread principale, uno alla volta.
+2. **Prima si chiede, poi si scarica.** Un controllo costa una richiesta piccola e nessuna scrittura
+   (`ContentSyncRepository.check`); solo un sync dovuto scarica, e solo ciò che è dopo il cursore. Il testo di una
+   nota viaggia solo quando è cambiato; le versioni si chiedono quando qualcuno le apre; le immagini quando una nota
+   le mostra.
+3. **Il costo dipende dalla pagina, non dal database.** Oggi applicare una risposta carica l'editor intero
+   (`RoomStore.editWithSync`), e alla prima domanda sulle note legge tutti i testi: va bene per decine di progetti,
+   non per migliaia di note. Note e task si applicano con un percorso a righe sui DAO.
+4. **Chi non ha novità non scrive.** Una risposta che non porta nulla non apre transazioni di scrittura: Room non
+   invalida nulla, nessun `Flow` riemette, nessuna schermata ricompone, i promemoria non vengono ricalcolati.
+5. **Il server dice che cosa sa fare.** L'app manda solo i tipi in `capabilities.sync.kinds` e rispetta i limiti
+   prima di inviare; contro un server più vecchio continua a sincronizzare space e progetti.
+6. **Un'interfaccia davanti a ogni parte di Pallino Cloud** (sezione 4): i DTO restano in `remote`, Room in `local`,
+   il motore e i ViewModel vedono solo contratti e modelli.
+7. **Niente dipendenze nuove**: `HttpURLConnection`, kotlinx.serialization, WorkManager, come oggi.
+
+## 3. Fatto con questa consegna: il controllo periodico
+
+`KeepInSync` (`logic/sync`) decide quando; `SyncScheduler` è il contratto, `WorkSyncScheduler` (`background`) lo
+realizza con WorkManager.
+
+- **Ogni 30 minuti** (`KeepInSync.PERIOD`) da quando si accede fino a quando si esce, con l'app chiusa e dopo il
+  riavvio del telefono. Aspetta una rete e una batteria non scarica; Android sceglie il momento nell'ultimo terzo
+  di ogni periodo e in Doze può rimandarlo. Nessuna garanzia al minuto.
+- **Resta attivo anche con le push.** Prima una push registrata lo spegneva: una push che non arriva (telefono in
+  Doze, token scaduto, FCM non configurato sul server) lasciava il telefono fermo fino alla riapertura. Ora il
+  controllo periodico è la base, e SSE e push sono solo più veloci: è ciò che dice API.md («nulla in questo contratto
+  dipende dagli avvisi»).
+- **Che cosa fa** (`KeepInSync.once`, lo stesso per il controllo periodico, per una push e per l'app che torna in
+  primo piano):
+  1. se qui c'è qualcosa da inviare, o il telefono non è mai stato allineato a questo account, il sync è dovuto:
+     nessuna domanda al server;
+  2. altrimenti chiede all'account la sua revisione con `POST /v1/sync` e il solo `since` (`SyncApi.head`): il
+     server non unisce nulla e, se la revisione è quella del cursore, non restituisce nulla;
+  3. revisione uguale al cursore: fine. Una richiesta, due letture di `meta`, nessuna scrittura;
+  4. revisione diversa: il sync normale, che scarica ciò che è dopo il cursore.
+- Un controllo che non riesce a chiedere (niente rete) accoda il lavoro una tantum, che WorkManager riprova con
+  attesa crescente al ritorno della rete.
+- **Aprire l'app costa meno**: prima ogni ritorno in primo piano faceva un sync intero, cioè diverse transazioni e
+  la lettura degli space con il loro contenuto; ora fa il controllo.
+- Gli altri momenti restano: circa 2 secondi dopo una modifica locale (e subito in coda a WorkManager), all'accesso,
+  a ogni evento SSE con una revisione più avanti mentre l'app è sullo schermo.
+
+Limite noto: `POST /v1/sync` è una scrittura per il server (prende il lock comune) anche quando chiede soltanto; e
+quando la revisione è diversa la risposta alla domanda porta già la prima pagina, che oggi si scarta (poche centinaia
+di byte con i soli progetti). Due rimedi nella sezione 8, punto 1.
+
+## 4. Interfacce davanti a Pallino Cloud
+
+### Fatto con questa consegna
+
+Prima il motore riceveva sei classi concrete e il coordinatore faceva un cast. Ora ogni parte è conosciuta per la sua
+interfaccia, e le implementazioni si creano una volta sola in `PallinoApp`.
+
+| Contratto | Implementazione | Chi lo usa |
+| --- | --- | --- |
+| `CloudSession` (`data/account/remote`): chi è connesso, chiamate con un token valido | `VaultCloudSession` | motore, eventi, registrazione push |
+| `MutableCloudSession`: inizio e fine della sessione | `VaultCloudSession` | `CloudAccountRepository` |
+| `CloudApi`: route dell'account | `HttpCloudApi` | sessione, `CloudAccountRepository` |
+| `SpacesApi`, `SpaceEvents` (`data/spaces/remote`) | `HttpSpacesApi`, `SseSpaceEvents` | motori |
+| `SyncApi` (`data/sync/remote`): `sync` e `head` | `HttpSyncApi` | motore |
+| `SpaceSyncStore` (`data/spaces`), `ContentSyncStore` (`data/sync`) | `RoomSpaceSyncStore`, `RoomContentSyncStore` | motori |
+| `ContentSyncRepository` (`data/sync`), ora con `check()` | `CloudContentSyncRepository` | `KeepInSync`, senza più cast |
+| `SyncScheduler`, ora con `periodic(every)` | `WorkSyncScheduler` | `KeepInSync`, servizio FCM |
+
+Già interfacce: `AccountRepository`, `SpaceSyncRepository`, `PushRegistrar`, `SessionVault`, `HttpTransport`,
+`EventStream`.
+
+I modelli di uno scambio (`SyncRequest`, `SyncDelta`, `RemoteProject`…) stanno in `data/sync/SyncExchange.kt` e non
+sono più i DTO: lo store Room non importa più tipi di `remote`. I DTO (`SyncDtos.kt`) li conosce solo `HttpSyncApi`.
+
+### Da aggiungere, ciascuno nella sua fase
+
+| Contratto | Implementazione | Fase |
+| --- | --- | --- |
+| `CapabilitiesRepository` (`data/capabilities`): che cosa sa fare il server, letto una volta per server e sessione e tenuto in memoria | `CloudCapabilitiesRepository` su `CapabilitiesApi` | 0 |
+| `DevicesApi` (`data/push/remote`): `PUT`/`DELETE /v1/devices/me`; `FcmPushRegistrar` smette di usare `CloudHttp` e di rileggere le capacità a ogni sync | `HttpDevicesApi` | 0 |
+| `SyncApi` del protocollo 2, dietro la stessa interfaccia: il motore riceve giri, non JSON | `HttpSyncApi` che sceglie da `capabilities.sync.protocol` | 1 |
+| `SharingRepository` (`data/sharing`): membri, inviti, uscire; `observeMembers(space)` dall'istantanea salvata | `CloudSharingRepository` su `SharingApi`, `RoomMemberStore` | 2 |
+| `NoteSyncStore`, `TaskSyncStore` (`data/sync`): bookkeeping e percorso a righe | `RoomNoteSyncStore`, `RoomTaskSyncStore` | 3, 4 |
+| `NoteVersionRepository` (`data/notes`): elenco, una versione, ripristino | `CloudNoteVersionRepository` su `VersionsApi` | 3 |
+| `BlobRepository` (`data/blobs`): stato di un'immagine, richiesta di scaricarla | `CloudBlobRepository` su `BlobApi` e sui file locali | 5 |
+| `BlobScheduler` (`data/blobs`): caricamenti e scaricamenti fuori dal giro | `WorkBlobScheduler` con un worker proprio | 5 |
+
+Regole: un contratto pubblico solo se lo usa `ui` o `logic`; altrimenti `internal` al modulo dati. Ogni contratto
+nuovo ha il suo finto nei test e, per i repository, il test di contratto astratto (`docs/MVVM.md`). `ArchitectureTest`
+guadagna un controllo: nessun file fuori da `data/**/remote` importa un `*Dto`.
+
+## 5. Le fasi dell'app
+
+Ogni fase è consegnabile da sola, lascia l'app compatibile con il server della fase precedente e si chiude con
+`scripts/check.sh`, la prova sul Pixel_10 e il suo record in `docs/MVVM.md`.
+
+### Fase 0 — ciò che il server fa già
+
+Il server di `content-sync` è già così; l'app di oggi no. Nessuna migrazione Room: bastano due chiavi in `meta`.
+
+- **`epoch`**: `SyncDelta.epoch`, salvato con il cursore (`sync_epoch`) nella stessa transazione, rimandato a ogni
+  richiesta e nel controllo.
+- **`reset_required`**: `CloudHttp` oggi legge un 409 come `Rejected`; serve un errore proprio
+  (`CloudError.ResetRequired(epoch)`). Il motore azzera cursore, `sync_initialized` e la `base_revision` di ogni
+  riga di bookkeeping, conserva il nuovo `epoch` e ripete il primo collegamento. I dati non si toccano. Senza questo,
+  dopo un ripristino del database del server ogni sync fallisce per sempre.
+- **`invalid`**: oggi l'esito non è riconosciuto, il progetto resta da inviare e ogni sync lo rimanda fino al tetto
+  di 100 richieste. Va segnato (`project_sync.error`, una colonna: Room 12 se serve la riga, altrimenti `meta`) e
+  tolto dai pendenti finché non cambia; in Profilo → Pallino Cloud una riga dice che cosa non è sincronizzabile.
+- **`CapabilitiesRepository`** e `DevicesApi` (sezione 4): oggi ogni sync riuscito rifà `GET /v1/capabilities`.
+- **Server finto dei test**: `ContentSyncRepositoryTest` e `SpaceServer` rispondono con `epoch`, `rejected`,
+  `invalid` come il server vero (il difetto V1 è nato da un finto rimasto indietro).
+
+Finita quando: un test porta il motore attraverso un reset senza perdere dati; un progetto con un nome non valido
+non blocca gli altri e non viene rimandato.
+
+### Fase 1 — protocollo 2
+
+Nessun contenuto nuovo: space e progetti sul protocollo nuovo.
+
+- **Giro a tappe**: `since` fisso per tutto il giro, `page` opaco rimandato finché `more`, cursore = `until` salvato
+  solo a giro concluso e solo insieme ai dati. `sync_page` in `meta` permette di riprendere un giro interrotto.
+- **Applicare è idempotente**: si ignora ciò che non supera la revisione già nota; un record con un riferimento
+  sconosciuto e revisione oltre `until` si salta.
+- `kind` nelle eliminazioni; limiti letti dalle capacità (200 scritture, 4 MiB: il lotto si chiude prima di
+  superarli, un record grande viaggia da solo); scadenza di 60 secondi per `/v1/sync` (oggi 15).
+- **Il controllo diventa la prima richiesta del giro**: quando nulla è da inviare la richiesta porta solo `since` ed
+  `epoch`, e se c'è qualcosa la sua pagina si applica invece di essere scartata. Con il protocollo 2 l'istantanea
+  degli space non dipende da ciò che si manda, quindi non serve più mandare tutti gli space a ogni giro.
+- `HttpSyncApi` sceglie il protocollo da `capabilities.sync.protocol`; senza `sync` resta il protocollo 1.
+
+Finita quando: i test di oggi passano sul protocollo 2 e sul protocollo 1; un giro interrotto a metà (modalità aereo)
+riprende senza duplicare né saltare.
+
+### Fase 2 — condivisione
+
+Con i soli progetti è già provabile da due account.
+
+- **Dati** (Room 12): `space_sync` guadagna `role`, `membership_id`, `owner`; tabella `space_members` (`space_id`,
+  `member_id`, `name`, `role`), riscritta dall'istantanea solo quando cambia.
+- **Space che spariscono**: `reason` `deleted`, `removed` o `left` non è un'eliminazione da rimandare. Proposta per
+  la decisione lasciata al client: space e contenuto nel cestino locale (un'unica voce), da cui si può ripristinare
+  come space privato con ID nuovi. Oggi uno space che il server non ha più verrebbe ricreato.
+- **Ruoli**: un membro vede «Leave space» al posto di «Delete», e non modifica nome, colore e prompt (il server
+  ignorerebbe la scrittura senza errore: l'app non deve nemmeno segnarla come pendente).
+- **Inviti**: `SharingRepository.invite(space)` → link e QR (il QR è il link; va generato in locale, senza
+  dipendenze: da decidere se disegnarlo a mano o rimandarlo); elenco e revoca per l'owner; anteprima e conferma per
+  chi accetta. Il link `PUBLIC_URL/invite#<segreto>` si apre con un intent filter sul dominio del server della
+  build; per i server propri, incollando il link in Profilo.
+- **Membri**: elenco, cambio del proprio nome, rimozione (owner). Tutto a richiesta, quando si apre la pagina.
+- **Persone**: per assegnare una task, le persone di uno space sono i suoi membri più i nomi liberi.
+- UI: `ui/sharing` (`SpaceMembersViewModel`, `InviteViewModel`), mostrata solo con `capabilities.sync.sharing`.
+
+Finita quando: due account sull'emulatore e su `scripts/second_device.py` condividono uno space, un progetto creato
+da uno arriva all'altro, il membro esce e lo space finisce nel suo cestino.
+
+### Fase 3 — note e versioni
+
+- **Room** (12 o 13; su `dev` l'app è a Room 11 e le note hanno già `updated_at`): `note_sync` (`note_id`,
+  `base_revision`, `updated_at`, `text_base_revision`, `text_updated_at`, `deleted_at`, `pending`, `text_pending`,
+  `raw`, `error`), senza `remote_id`: l'ID remoto è l'ID locale. La riga sopravvive alla nota: è la tombstone locale.
+- **UUID**: prima del primo invio, una volta, ogni nota il cui ID non è un UUID ne riceve uno, con i collegamenti
+  aggiornati (le task della demo hanno ID `"1"`, `"2"`…). Stessa operazione su `id_taken`.
+- **Segnare**: nella stessa transazione dei dati, in `RoomPersistence.saveNotes` e in `RoomStore.updateNote` (il
+  percorso mirato). Spostare una nota nell'elenco e ricalcolare le colonne derivate non segnano nulla. `text_pending`
+  solo se titolo o corpo sono cambiati: fissare una nota da 500 KB non la rimanda.
+- **Inviare il testo al momento giusto**: non 2 secondi dopo ogni tasto. Il testo parte quando si lascia l'editor,
+  quando l'app va in secondo piano, o dopo una pausa lunga; WorkManager copre il resto.
+- **Applicare a righe**: `NoteSyncStore.apply(page)` scrive le sole righe della pagina con le regole condivise
+  (`data/NoteRules.kt`, colonne derivate), in una transazione per pagina, senza caricare l'editor. Le eliminazioni
+  passano ancora da `DataEditor` per avere la voce di cestino: sono rare.
+- **`data`**: `raw` conserva ciò che è arrivato; all'invio si sovrascrivono solo i campi noti (DATA.md). Un
+  `NoteDataCodec` in `data/sync` con fixture condivise con il server e il web.
+- **Esiti**: `settled` (prendere il record se la riga non è cambiata dopo l'invio; se porta `text`, il testo del
+  server ha vinto), `text_required` (rimandare con il testo), `id_taken`, `invalid` (come nella fase 0).
+- **Versioni**: `NoteVersionRepository`, una pagina «History» nella nota che chiede l'elenco quando si apre, mostra
+  una versione e la ripristina. Nulla in Room, nulla nel giro. Quando un esito porta `saved_version`, un avviso dice
+  che il testo scritto qui è nella cronologia.
+- **Immagini**: fino alla fase 5 un secondo dispositivo vede il segnaposto.
+
+Finita quando: 10.000 note al primo collegamento non bloccano l'interfaccia; una nota da 500 KB fissata non rimanda
+il testo; due telefoni che scrivono lo stesso testo ne conservano uno e trovano l'altro nelle versioni.
+
+### Fase 4 — task
+
+- **Room**: `tasks.updated_at` (nullo per le task di prima: età ignota, vince il server), `task_sync` come
+  `note_sync` senza la parte del testo.
+- **Ordine di invio**: progetti, note, task senza padre, sottotask, anche fra richieste successive.
+- **`who`**: in locale resta `me`; all'invio diventa la propria `membership_id` di quello space, alla ricezione
+  torna `me`. Una membership sconosciuta si mostra con l'ultimo nome noto.
+- **Promemoria**: seguono da soli (`watchReminders` osserva le task), ma una pagina di 500 task deve far
+  ricalcolare il prossimo allarme una volta, non 500: una transazione per pagina.
+- Ricorrenza e abitudine viaggiano opache, nel vocabolario dei backup; l'ordine manuale resta sul telefono.
+
+Finita quando: 10.000 task al primo collegamento; una task completata offline arriva; un sottotask il cui padre è
+stato eliminato altrove resta senza padre.
+
+### Fase 5 — immagini
+
+- **Caricare**: `WorkBlobScheduler`, un worker proprio fuori dal giro, con rete; prima della nota che le cita quando
+  può. `missing_blobs` in un esito rimette in coda le immagini mancanti.
+- **Scaricare a richiesta**: una nota ricevuta mostra subito il segnaposto con le dimensioni di `text.blobs` (nessun
+  salto di impaginazione); l'immagine si scarica quando la nota la mostra, con `If-None-Match` e la cache dei file
+  locali. Opzione in Profilo: scaricare in anticipo solo su rete non a consumo.
+- Rispetto dei limiti (10 MiB per file, quota dello space) prima di inviare; `413` e `415` segnano l'immagine come
+  non caricabile, senza riprovare.
+- Solo con `capabilities.sync.blobs`.
+
+Finita quando: una nota con immagini creata su un telefono si vede sull'altro; in modalità aereo il segnaposto
+resta e l'immagine arriva al ritorno della rete.
+
+## 6. Il sync, da qui in poi
+
+```text
+modifica locale ─▶ Room (riga + segno nella stessa transazione) ─▶ interfaccia aggiornata, subito
+                         │
+                         ├─ 2 s dopo, con l'app aperta ───────────────┐
+                         └─ in coda a WorkManager, se l'app si chiude ┤
+accesso ─────────────────────────────────────────────────────────────┤
+evento SSE con revisione più avanti (app sullo schermo) ──────────────┼─▶ sync: invia, riceve dal cursore, applica
+ogni 30 minuti · app in primo piano · push ─▶ controllo ─ dovuto? ────┘
+                                                  └─ no: fine (una richiesta, nessuna scrittura)
+```
+
+- Un solo motore (`CloudContentSyncRepository`) e un solo `Mutex`: un controllo che aspetta un sync in corso trova
+  poi il cursore aggiornato e non fa nulla.
+- Con note e task la finestra di 2 secondi vale per i record piccoli; il testo segue la regola della fase 3.
+- L'intervallo è una costante (`KeepInSync.PERIOD`). Un'impostazione in Profilo (30 minuti, 1 ora, mai in
+  background) è facile da aggiungere perché passa già da `SyncScheduler.periodic(every)`: da fare solo se richiesta.
+
+## 7. Misure che ogni fase deve rispettare
+
+| Che cosa | Soglia | Come si prova |
+| --- | --- | --- |
+| Controllo senza novità | 1 richiesta, 0 scritture in Room | test del motore (c'è già per i progetti) |
+| Apertura dell'app senza novità | nessuna transazione di scrittura, nessuna ricomposizione dovuta al sync | test del coordinatore; sul dispositivo, `Flow` di Room che non riemettono |
+| Applicare una pagina | tempo proporzionale alla pagina con 10.000 note in Room | test di prestazione come quelli del parser |
+| Primo collegamento con 10.000 task | interfaccia utilizzabile durante, una ricomposizione per pagina | Pixel_10 |
+| Nota da 500 KB fissata o spostata | il testo non viaggia | test del motore |
+| Sync in background | nessun lavoro sul thread principale, nessun wake lock oltre WorkManager | StrictMode in debug |
+
+## 8. Da decidere
+
+1. **Una route di sola lettura per la revisione** (richiesta al backend, da far entrare prima in API.md):
+   `GET /v1/sync/head` → `{"epoch","revision"}`, senza lock (il server ha già l'operazione `account.revision`, la usa
+   SSE). In alternativa nulla sul server e la soluzione della fase 1, in cui il controllo è la prima richiesta del
+   giro. Raccomandazione: la seconda, che non allarga il contratto; la prima solo se le misure del lock lo chiedono.
+2. **Membro rimosso o uscito**: cestino locale (proposta della fase 2) o copia privata?
+3. **QR degli inviti**: generarlo senza dipendenze o partire con il solo link.
+4. **Intervallo del controllo** come impostazione, e se fermarlo con il risparmio batteria attivo.
+5. **Da quale ramo partire**: questa consegna è su un ramo nato da `main` (Room 7); `dev` è a Room 11 con immagini
+   e `notes.updated_at`. Le fasi 2–5 vanno fatte su `dev`.
+
+## 9. Verifica
+
+- Test: `ContentSyncRepositoryTest` (motore con adattatore HTTP vero e Room in memoria), `ProjectSyncTest` (store),
+  `KeepInSyncTest` e `KeepSpacesInSyncTest` (tempo virtuale), `ArchitectureTest`.
+- Fixture di contratto di pallino-cloud (`testdata/sync/`) lette dal server finto dell'app, quando esisteranno
+  (dopo le fasi 3 e 4 del server).
+- Pochi test del motore contro un pallino-cloud vero, saltati senza `TEST_CLOUD_URL`.
+- Dispositivo: Pixel_10 con `scripts/device.py` e `scripts/second_device.py`, come in `docs/SYNC.md`.

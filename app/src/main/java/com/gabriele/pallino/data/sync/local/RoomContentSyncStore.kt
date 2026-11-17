@@ -9,17 +9,23 @@ import com.gabriele.pallino.data.projects.PendingProject
 import com.gabriele.pallino.data.sameProjectName
 import com.gabriele.pallino.data.spaces.LocalSpaces
 import com.gabriele.pallino.data.spaces.local.RoomSpaceSyncStore
-import com.gabriele.pallino.data.sync.remote.SyncDelta
-import com.gabriele.pallino.data.sync.remote.RemoteProject
-import com.gabriele.pallino.data.sync.remote.ProjectDeletion
+import com.gabriele.pallino.data.sync.ContentSyncStore
+import com.gabriele.pallino.data.sync.ProjectDeletion
+import com.gabriele.pallino.data.sync.RemoteProject
+import com.gabriele.pallino.data.sync.SyncDelta
 import java.time.Instant
 import java.util.UUID
 
-internal class RoomContentSyncStore(private val data: RoomStore, private val spaces: RoomSpaceSyncStore) {
-    fun pending() = data.observeProjectsToSync()
-    suspend fun cursor() = data.editWithSync { _, dao -> dao.meta("sync_revision")?.toLong() ?: 0L }
-    suspend fun initialized() = data.editWithSync { _, dao -> dao.meta("sync_initialized") == "1" }
-    suspend fun prepare(): List<PendingProject> = data.editWithSync { editor, dao ->
+/**
+ * [ContentSyncStore] in the Room database: project_sync and the cursor in meta, written in the same transaction as
+ * the projects and the spaces (through [spaces], the Room store of the same database) the app's rules change.
+ */
+internal class RoomContentSyncStore(private val data: RoomStore, private val spaces: RoomSpaceSyncStore) : ContentSyncStore {
+    override fun pending() = data.observeProjectsToSync()
+    override suspend fun account() = data.editWithSync { _, dao -> dao.meta("cloud_account") }
+    override suspend fun cursor() = data.editWithSync { _, dao -> dao.meta("sync_revision")?.toLong() ?: 0L }
+    override suspend fun initialized() = data.editWithSync { _, dao -> dao.meta("sync_initialized") == "1" }
+    override suspend fun prepare(): List<PendingProject> = data.editWithSync { editor, dao ->
         val rows = dao.projectSync().associateBy { it.projectId }
         val fresh = editor.projects.filter { rows[it.id.value]?.remoteId == null }.map { p ->
             val old = rows[p.id.value]
@@ -30,9 +36,9 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         dao.projectSync().filter { it.pending }.map { PendingProject(live[it.projectId], it.projectId, it.remoteId!!, it.updatedAt, it.deletedAt, it.baseRevision) }
     }
 
-    suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean): Boolean = data.editWithSync { editor, dao ->
+    override suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean): Boolean = data.editWithSync { editor, dao ->
         if (dao.meta("cloud_account") != account) return@editWithSync false
-        val remoteSpaces = delta.spaces.toRemote()
+        val remoteSpaces = delta.spaces
         // Create/update parents first, but keep deleted spaces until their moved projects have been applied.
         spaces.applyTo(editor, dao, sentSpaces, remoteSpaces.copy(deleted = emptyList()), remove = false)
         val spaceIds = dao.spaceSync().filter { it.deletedAt == null }.associate { it.remoteId to SpaceId(it.spaceId) }

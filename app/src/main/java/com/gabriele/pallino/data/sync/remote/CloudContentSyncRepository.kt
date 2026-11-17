@@ -4,33 +4,56 @@ import com.gabriele.pallino.data.account.CloudAccount
 import com.gabriele.pallino.data.account.CloudError
 import com.gabriele.pallino.data.account.CloudResult
 import com.gabriele.pallino.data.account.remote.CloudSession
-import com.gabriele.pallino.data.spaces.SpaceEvent
+import com.gabriele.pallino.data.spaces.SpaceSyncStore
 import com.gabriele.pallino.data.spaces.SyncSpacesResult
-import com.gabriele.pallino.data.spaces.local.RoomSpaceSyncStore
 import com.gabriele.pallino.data.spaces.remote.SpaceEvents
 import com.gabriele.pallino.data.spaces.remote.SpacesApi
-import com.gabriele.pallino.data.spaces.remote.SyncSpaceDto
-import com.gabriele.pallino.data.spaces.remote.TombstoneDto
 import com.gabriele.pallino.data.spaces.remoteIdsFor
 import com.gabriele.pallino.data.sync.ContentSyncRepository
-import com.gabriele.pallino.data.sync.local.RoomContentSyncStore
+import com.gabriele.pallino.data.sync.ContentSyncStore
+import com.gabriele.pallino.data.sync.ProjectRemoval
+import com.gabriele.pallino.data.sync.ProjectWrite
+import com.gabriele.pallino.data.sync.SyncCheck
+import com.gabriele.pallino.data.sync.SyncRequest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
+/**
+ * [ContentSyncRepository] between this phone and its Pallino Cloud account: what is here ([spaces], [store]) and what
+ * the account has ([api], [spacesApi], [events]), each behind its interface, as whoever [session] says is signed in.
+ * One sync or check at a time.
+ */
 internal class CloudContentSyncRepository(private val session: CloudSession, private val api: SyncApi,
-    private val spacesApi: SpacesApi, private val spaces: RoomSpaceSyncStore, private val store: RoomContentSyncStore,
+    private val spacesApi: SpacesApi, private val spaces: SpaceSyncStore, private val store: ContentSyncStore,
     private val events: SpaceEvents) : ContentSyncRepository {
     private val lock = Mutex()
     override suspend fun revision() = store.cursor()
     override fun observePending() = combine(spaces.observePending(), store.pending()) { a, b -> a || b }
     override fun observeEvents() = if (session.account.value is CloudAccount.SignedIn) events.events() else emptyFlow()
     override suspend fun forgetAccount() = lock.withLock { spaces.forget() }
+
+    /** The account as the store names it: the server and the account's immutable id (its email for old sessions). */
+    private fun keyOf(who: CloudAccount.SignedIn) = "${who.server}|${who.profile.id.ifEmpty { who.profile.email }}"
+
+    override suspend fun check(): SyncCheck = lock.withLock {
+        val who = session.account.value as? CloudAccount.SignedIn ?: return@withLock SyncCheck.NotSignedIn
+        // never in step with this account, or something here waits to be sent: a sync is due without asking
+        if (store.account() != keyOf(who) || !store.initialized() || observePending().first()) return@withLock SyncCheck.Due
+        val reached = store.cursor()
+        when (val head = session.authorized { server, token -> api.head(server, token, reached) }) {
+            is CloudResult.Ok -> if (head.value == reached) SyncCheck.UpToDate else SyncCheck.Due
+            // what the server refuses of the question, the sync itself has to hear
+            is CloudResult.Failed -> if (head.error is CloudError.Rejected) SyncCheck.Due else SyncCheck.Failed(head.error)
+        }
+    }
+
     override suspend fun sync(): SyncSpacesResult = lock.withLock {
         val who = session.account.value as? CloudAccount.SignedIn ?: return@withLock SyncSpacesResult.NotSignedIn
-        val key = "${who.server}|${who.profile.id.ifEmpty { who.profile.email }}"
+        val key = keyOf(who)
         spaces.forAccount(key)
         var local = spaces.read()
         if (local.spaces.any { it.remoteId == null }) {
@@ -49,10 +72,9 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             // Space removals wait until every local project movement has been sent.
             val deleted = if (initial || pending.size == 200) emptyList() else local.deleted.filter { it.pending }
             val request = SyncRequest(store.cursor(),
-                projects = pending.mapNotNull { p -> p.local?.let { ProjectInput(p.remoteId, ids[it.space]!!, it.name, p.updatedAt, p.baseRevision) } },
-                deleted = pending.filter { it.deletedAt != null }.map { ProjectDeleteInput(it.remoteId, it.deletedAt!!, it.baseRevision) },
-                spaces = local.spaces.map { SyncSpaceDto(it.remoteId!!, it.name, it.palette, it.prompt, it.updatedAt.toString()) },
-                deletedSpaces = deleted.map { TombstoneDto(it.remoteId, it.deletedAt.toString()) })
+                projects = pending.mapNotNull { p -> p.local?.let { ProjectWrite(p.remoteId, ids[it.space]!!, it.name, p.updatedAt, p.baseRevision) } },
+                deleted = pending.filter { it.deletedAt != null }.map { ProjectRemoval(it.remoteId, it.deletedAt!!, it.baseRevision) },
+                spaces = local.spaces, deletedSpaces = deleted)
             when (val result = session.authorized { server, token -> api.sync(server, token, request) }) {
                 is CloudResult.Failed -> return@withLock SyncSpacesResult.Failed(result.error)
                 is CloudResult.Ok -> {

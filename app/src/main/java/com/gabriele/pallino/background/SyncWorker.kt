@@ -6,7 +6,10 @@ import androidx.work.WorkerParameters
 import com.gabriele.pallino.PallinoApp
 import com.gabriele.pallino.data.spaces.SyncSpacesResult
 
-/** Runs the same account sync as the foreground. Room remains the durable queue. */
+/**
+ * What the scheduler runs, queued or periodic: asks the account whether a sync is due and runs the same one as the
+ * foreground when it is. Nothing new and nothing to send is one small request. Room remains the durable queue.
+ */
 class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val container = (applicationContext as PallinoApp).container

@@ -5,7 +5,8 @@ import com.gabriele.pallino.data.account.CloudAccount
 import com.gabriele.pallino.data.account.CloudError
 import com.gabriele.pallino.data.account.CloudProfile
 import com.gabriele.pallino.data.spaces.SpaceEvent
-import com.gabriele.pallino.data.spaces.SpaceSyncRepository
+import com.gabriele.pallino.data.sync.ContentSyncRepository
+import com.gabriele.pallino.data.sync.SyncCheck
 import com.gabriele.pallino.data.spaces.SyncSpacesResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -24,9 +25,11 @@ import org.junit.Test
 /** When the spaces are synced, on virtual time. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class KeepSpacesInSyncTest {
-    private class FakeSync : SpaceSyncRepository {
+    private class FakeSync : ContentSyncRepository {
         val pending = MutableStateFlow(false)
         var syncs = 0
+        override suspend fun revision() = 0L
+        override suspend fun check() = SyncCheck.Due
         /** What each listening gets; by default the account says "changed" and then nothing until it is stopped. */
         var listening: () -> Flow<SpaceEvent> = { flow { emit(SpaceEvent.Changed); awaitCancellation() } }
         var opened = 0

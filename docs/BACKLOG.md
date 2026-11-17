@@ -7,7 +7,10 @@ first, wait for their order to be chosen.
 
 Ordered by coupling (what points to what goes after it), how much it matters and how hard it is. Done: account,
 profile, a session that renews itself, spaces synced (the latest change wins, deletions as tombstones, live updates),
-deleting the cloud account apart from this phone's. Backend side: `docs/BACKLOG.md` of pallino-cloud.
+deleting the cloud account apart from this phone's, a periodic check every 30 minutes that asks before downloading.
+Backend side: `docs/BACKLOG.md` of pallino-cloud. The plan for what the backend added on 14–16 November (protocol 2,
+shared spaces, notes with versions, tasks, images), phase by phase: `docs/CLOUD-PLAN.md`. It replaces the order of
+points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of point 2 (the server keeps versions).
 
 1. **Incremental sync and projects: implementation present.** Room 6, cursor, write outcomes, same-name identity,
    atomic space/project sync, SSE, WorkManager and play/foss variants. Complete the real FCM delivery check with

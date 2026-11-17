@@ -13,18 +13,19 @@ import com.gabriele.pallino.data.legacy.LegacyImporter
 import com.gabriele.pallino.data.local.PallinoDatabase
 import com.gabriele.pallino.data.account.local.KeystoreSessionVault
 import com.gabriele.pallino.data.account.remote.CloudAccountRepository
-import com.gabriele.pallino.data.account.remote.CloudApi
-import com.gabriele.pallino.data.account.remote.CloudSession
+import com.gabriele.pallino.data.account.remote.HttpCloudApi
+import com.gabriele.pallino.data.account.remote.VaultCloudSession
 import com.gabriele.pallino.data.remote.CloudHttp
 import com.gabriele.pallino.data.spaces.local.RoomSpaceSyncStore
 import com.gabriele.pallino.data.sync.remote.CloudContentSyncRepository
-import com.gabriele.pallino.data.sync.remote.SyncApi
+import com.gabriele.pallino.data.sync.remote.HttpSyncApi
+import com.gabriele.pallino.data.sync.SyncScheduler
 import com.gabriele.pallino.data.sync.local.RoomContentSyncStore
 import com.gabriele.pallino.data.push.remote.FcmPushRegistrar
 import com.gabriele.pallino.data.remote.NetworkMonitor
 import com.gabriele.pallino.background.WorkSyncScheduler
-import com.gabriele.pallino.data.spaces.remote.SpaceEvents
-import com.gabriele.pallino.data.spaces.remote.SpacesApi
+import com.gabriele.pallino.data.spaces.remote.SseSpaceEvents
+import com.gabriele.pallino.data.spaces.remote.HttpSpacesApi
 import com.gabriele.pallino.data.remote.UrlConnectionEventStream
 import com.gabriele.pallino.data.remote.UrlConnectionTransport
 import com.gabriele.pallino.data.local.RoomStore
@@ -40,22 +41,25 @@ class PallinoApp : Application(), androidx.work.Configuration.Provider {
     override val workManagerConfiguration: androidx.work.Configuration
         get() = androidx.work.Configuration.Builder().build()
     val database: PallinoDatabase by lazy { PallinoDatabase.open(this) }
+
+    /** Queues a sync and keeps the periodic check; a push asks it without opening the database. */
+    val syncScheduler: SyncScheduler by lazy { WorkSyncScheduler(this) }
     val container: AppContainer by lazy {
         val cloudHttp = CloudHttp(UrlConnectionTransport())
-        val cloudApi = CloudApi(cloudHttp)
-        val session = CloudSession(cloudApi, KeystoreSessionVault(this))
+        // Pallino Cloud: each part is made here, once, and the others know it by its interface
+        val cloudApi = HttpCloudApi(cloudHttp)
+        val session = VaultCloudSession(cloudApi, KeystoreSessionVault(this))
         val account = CloudAccountRepository(cloudApi, session)
         val spaceStore = RoomSpaceSyncStore(data)
-        val spaceSync = CloudContentSyncRepository(session, SyncApi(cloudHttp), SpacesApi(cloudHttp), spaceStore,
-            RoomContentSyncStore(data, spaceStore), SpaceEvents(session, UrlConnectionEventStream()))
-        val scheduler = WorkSyncScheduler(this)
+        val contentSync = CloudContentSyncRepository(session, HttpSyncApi(cloudHttp), HttpSpacesApi(cloudHttp), spaceStore,
+            RoomContentSyncStore(data, spaceStore), SseSpaceEvents(session, UrlConnectionEventStream()))
         val push = FcmPushRegistrar(this, session, cloudHttp)
         val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
         val aiKeys = KeystoreAiKeyVault(this)
         // a model answering a long note takes longer than Pallino Cloud
         val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
         val ai = RoutingAiProvider(onDevice = LiteRtAiProvider(models), cloud = GeminiAiProvider(aiKeys, aiTransport))
-        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), spaceSync = spaceSync, scheduler = scheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json"))).also { c ->
+        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json"))).also { c ->
             watchReminders(c)
             c.keepInSync?.start()
         }

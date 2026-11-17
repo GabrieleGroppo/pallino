@@ -39,8 +39,15 @@ chiamanti esistenti. `KeepInSync` coordina apertura, login, cambiamenti locali, 
 SSE porta la revisione; heartbeat server 25 secondi e timeout client 60 secondi.
 
 WorkManager accoda lavoro quando ci sono pendenti. `SyncWorker` usa lo stesso motore con rete connessa e backoff.
-Senza push compatibili, il controllo periodico è richiesto ogni 15 minuti: Android può rimandarlo. Le push possono
-disattivare il controllo periodico dopo registrazione riuscita. Nessuna garanzia di aggiornamento al secondo.
+Dal 17 novembre 2026 il controllo periodico è ogni 30 minuti (`KeepInSync.PERIOD`) e resta attivo anche con le push
+registrate: una push che non arriva non lascia più il telefono fermo. Aspetta rete e batteria non scarica; Android
+può rimandarlo. Nessuna garanzia di aggiornamento al secondo.
+
+Il controllo (`KeepInSync.once`, usato anche da una push e dall'app che torna in primo piano) chiede prima
+all'account la sua revisione (`ContentSyncRepository.check`, `POST /v1/sync` con il solo `since`): se è quella del
+cursore e qui nulla aspetta di essere inviato, finisce lì, con una richiesta e nessuna scrittura. Solo altrimenti
+parte il sync. Il motore conosce sessione, API, eventi e store per interfaccia; i DTO restano in `remote`.
+Ciò che viene dopo (protocollo 2, condivisione, note, task, immagini) è in `docs/CLOUD-PLAN.md`.
 
 ## Firebase
 

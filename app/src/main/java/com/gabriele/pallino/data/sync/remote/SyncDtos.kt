@@ -1,22 +1,58 @@
 package com.gabriele.pallino.data.sync.remote
 
-import com.gabriele.pallino.data.spaces.remote.SyncRequestDto
 import com.gabriele.pallino.data.spaces.remote.SyncResponseDto
 import com.gabriele.pallino.data.spaces.remote.SyncSpaceDto
 import com.gabriele.pallino.data.spaces.remote.TombstoneDto
+import com.gabriele.pallino.data.sync.ProjectDeletion
+import com.gabriele.pallino.data.sync.ProjectRemoval
+import com.gabriele.pallino.data.sync.ProjectWrite
+import com.gabriele.pallino.data.sync.RemoteProject
+import com.gabriele.pallino.data.sync.SyncDelta
+import com.gabriele.pallino.data.sync.SyncOutcome
+import com.gabriele.pallino.data.sync.SyncRequest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-@Serializable internal data class ProjectInput(val id: String, @SerialName("space_id") val spaceId: String, val name: String,
+/*
+ * POST /v1/sync of Pallino Cloud's API v1 as it travels. Only HttpSyncApi uses these; the rest of the data layer sees
+ * the models of data/sync (SyncExchange).
+ */
+
+@Serializable internal data class ProjectInputDto(val id: String, @SerialName("space_id") val spaceId: String, val name: String,
     @SerialName("updated_at") val updatedAt: String, @SerialName("base_revision") val baseRevision: Long)
-@Serializable internal data class ProjectDeleteInput(val id: String, @SerialName("deleted_at") val deletedAt: String,
+@Serializable internal data class ProjectDeleteInputDto(val id: String, @SerialName("deleted_at") val deletedAt: String,
     @SerialName("base_revision") val baseRevision: Long)
-@Serializable internal data class SyncRequest(val since: Long, val projects: List<ProjectInput> = emptyList(),
-    val deleted: List<ProjectDeleteInput> = emptyList(), val spaces: List<SyncSpaceDto> = emptyList(),
-    @SerialName("deleted_spaces") val deletedSpaces: List<TombstoneDto> = emptyList())
-@Serializable internal data class RemoteProject(val id: String, @SerialName("space_id") val spaceId: String, val name: String,
-    @SerialName("updated_at") val updatedAt: String, val revision: Long)
-@Serializable internal data class ProjectDeletion(val id: String, @SerialName("deleted_at") val deletedAt: String, val revision: Long)
-@Serializable internal data class SyncOutcome(val id: String, val code: String, val project: RemoteProject? = null, val deleted: ProjectDeletion? = null)
-@Serializable internal data class SyncDelta(val revision: Long, @SerialName("next_since") val nextSince: Long, val more: Boolean,
-    val projects: List<RemoteProject>, val deleted: List<ProjectDeletion>, val outcomes: List<SyncOutcome>, val spaces: SyncResponseDto)
+@Serializable internal data class ContentSyncRequestDto(val since: Long, val projects: List<ProjectInputDto> = emptyList(),
+    val deleted: List<ProjectDeleteInputDto> = emptyList(), val spaces: List<SyncSpaceDto> = emptyList(),
+    @SerialName("deleted_spaces") val deletedSpaces: List<TombstoneDto> = emptyList()) {
+    companion object {
+        /** Spaces without an id on the account aren't sent: they get one, and go, at the next sync. */
+        fun of(r: SyncRequest) = ContentSyncRequestDto(r.since,
+            r.projects.map { ProjectInputDto(it.id, it.spaceId, it.name, it.updatedAt, it.baseRevision) },
+            r.deleted.map { ProjectDeleteInputDto(it.id, it.deletedAt, it.baseRevision) },
+            r.spaces.mapNotNull { s -> s.remoteId?.let { SyncSpaceDto(it, s.name, s.palette, s.prompt, s.updatedAt.toString()) } },
+            r.deletedSpaces.map { TombstoneDto(it.remoteId, it.deletedAt.toString()) })
+    }
+}
+
+/** Only where this phone has reached: the account merges nothing and answers with its head (see [SyncHeadDto]). */
+@Serializable internal data class SyncProbeDto(val since: Long)
+
+/** The one field read of the answer to a [SyncProbeDto]: the account's head. */
+@Serializable internal data class SyncHeadDto(val revision: Long)
+
+@Serializable internal data class RemoteProjectDto(val id: String, @SerialName("space_id") val spaceId: String, val name: String,
+    @SerialName("updated_at") val updatedAt: String, val revision: Long) {
+    fun toModel() = RemoteProject(id, spaceId, name, updatedAt, revision)
+}
+@Serializable internal data class ProjectDeletionDto(val id: String, @SerialName("deleted_at") val deletedAt: String, val revision: Long) {
+    fun toModel() = ProjectDeletion(id, deletedAt, revision)
+}
+@Serializable internal data class SyncOutcomeDto(val id: String, val code: String, val project: RemoteProjectDto? = null, val deleted: ProjectDeletionDto? = null) {
+    fun toModel() = SyncOutcome(id, code, project?.toModel(), deleted?.toModel())
+}
+@Serializable internal data class SyncDeltaDto(val revision: Long, @SerialName("next_since") val nextSince: Long, val more: Boolean,
+    val projects: List<RemoteProjectDto>, val deleted: List<ProjectDeletionDto>, val outcomes: List<SyncOutcomeDto>, val spaces: SyncResponseDto) {
+    fun toModel() = SyncDelta(revision, nextSince, more, projects.map { it.toModel() }, deleted.map { it.toModel() },
+        outcomes.map { it.toModel() }, spaces.toRemote())
+}

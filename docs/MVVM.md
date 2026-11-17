@@ -646,6 +646,25 @@ KeepInSync usa i contratti di sync, push e scheduler. background contiene solo g
 WorkManager e ricezione FCM; i dettagli HTTP/Firebase restano nelle implementazioni data. Le varianti play/foss
 condividono il motore. Fare riferimento a docs/SYNC.md per configurazione e verifiche richieste.
 
+## Interfacce davanti a Pallino Cloud e controllo periodico (17 novembre 2026)
+
+- Ogni parte di Pallino Cloud è conosciuta per la sua interfaccia; le implementazioni si creano solo in `PallinoApp`:
+  `CloudSession` e `MutableCloudSession` (`VaultCloudSession`), `CloudApi` (`HttpCloudApi`), `SpacesApi`
+  (`HttpSpacesApi`), `SpaceEvents` (`SseSpaceEvents`), `SyncApi` (`HttpSyncApi`), `SpaceSyncStore` e
+  `ContentSyncStore` (gli store Room). `KeepInSync` riceve un `ContentSyncRepository`, senza più cast.
+- I modelli di uno scambio stanno in `data/sync/SyncExchange.kt`; i DTO (`SyncDtos.kt`) li usa solo `HttpSyncApi`,
+  e lo store Room non importa più tipi di `remote`. `ArchitectureTest.pallinoCloudIsKnownByItsInterfaces` lo tiene.
+- `ContentSyncRepository.check()`: chiede all'account la sua revisione senza inviare né scrivere nulla; `Due` senza
+  chiedere quando qui c'è qualcosa da inviare o il telefono non è mai stato allineato all'account.
+- `SyncScheduler.periodic(every)`: ogni 30 minuti da connessi, anche con le push; `KeepInSync.once` e `now` fanno il
+  controllo prima del sync, quindi aprire l'app senza novità non apre più transazioni di scrittura.
+- Uno space creato mentre un sync è in corso non ha ancora un ID sull'account: non viene inviato così com'è (prima
+  era un `!!` nel motore) e parte al sync successivo.
+
+Verifica: 791 test Play passati, lint senza errori (27 avvisi, nessuno nei file toccati), build FOSS riuscita. Non
+provato sull'emulatore: nessun emulatore né computer collegato
+nella sessione in cui è stato scritto; da provare sul Pixel_10 con pallino-cloud in locale. Piano del seguito:
+`docs/CLOUD-PLAN.md`.
 
 ## Identità Android Pallino (3 novembre 2026)
 

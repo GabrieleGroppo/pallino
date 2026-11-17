@@ -11,8 +11,8 @@ import com.gabriele.pallino.data.account.CloudProfile
 import com.gabriele.pallino.data.account.MemoryVault
 import com.gabriele.pallino.data.account.MovingClock
 import com.gabriele.pallino.data.account.local.SavedSession
-import com.gabriele.pallino.data.account.remote.CloudApi
-import com.gabriele.pallino.data.account.remote.CloudSession
+import com.gabriele.pallino.data.account.remote.HttpCloudApi
+import com.gabriele.pallino.data.account.remote.VaultCloudSession
 import com.gabriele.pallino.data.local.PallinoDatabase
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.data.remote.CloudHttp
@@ -20,7 +20,7 @@ import com.gabriele.pallino.data.spaces.local.RoomSpaceConflictRepository
 import com.gabriele.pallino.data.spaces.local.RoomSpaceRepository
 import com.gabriele.pallino.data.spaces.local.RoomSpaceSyncStore
 import com.gabriele.pallino.data.spaces.remote.CloudSpaceSyncRepository
-import com.gabriele.pallino.data.spaces.remote.SpacesApi
+import com.gabriele.pallino.data.spaces.remote.HttpSpacesApi
 import com.gabriele.pallino.data.transfer.local.RoomTransferRepository
 import com.gabriele.pallino.data.trash.local.RoomTrashRepository
 import kotlinx.coroutines.Dispatchers
@@ -52,8 +52,8 @@ class SpaceSyncTest {
     private fun syncFor(server: SpaceServer, email: String = "ada@example.com", store: RoomStore = data): CloudSpaceSyncRepository {
         val http = CloudHttp(server, Dispatchers.Unconfined)
         val vault = MemoryVault(SavedSession(ADDRESS, CloudProfile(email, "Ada", "Lovelace"), "a", far, "r", far))
-        val session = CloudSession(CloudApi(http), vault, clock)
-        return CloudSpaceSyncRepository(session, SpacesApi(http), RoomSpaceSyncStore(store, clock)) {
+        val session = VaultCloudSession(HttpCloudApi(http), vault, clock)
+        return CloudSpaceSyncRepository(session, HttpSpacesApi(http), RoomSpaceSyncStore(store, clock)) {
             ids.removeFirstOrNull() ?: java.util.UUID.randomUUID().toString()
         }
     }
@@ -248,7 +248,7 @@ class SpaceSyncTest {
 
     @Test fun signedOutThereIsNothingToDo() = runBlocking {
         val http = CloudHttp(server, Dispatchers.Unconfined)
-        val signedOut = CloudSpaceSyncRepository(CloudSession(CloudApi(http), MemoryVault(), clock), SpacesApi(http), RoomSpaceSyncStore(data, clock))
+        val signedOut = CloudSpaceSyncRepository(VaultCloudSession(HttpCloudApi(http), MemoryVault(), clock), HttpSpacesApi(http), RoomSpaceSyncStore(data, clock))
         assertEquals(SyncSpacesResult.NotSignedIn, signedOut.sync())
         assertTrue(server.requests.isEmpty())
     }

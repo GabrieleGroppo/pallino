@@ -3,8 +3,8 @@ package com.gabriele.pallino.data.account
 import com.gabriele.pallino.data.account.local.SavedSession
 import com.gabriele.pallino.data.account.local.SessionVault
 import com.gabriele.pallino.data.account.remote.CloudAccountRepository
-import com.gabriele.pallino.data.account.remote.CloudApi
-import com.gabriele.pallino.data.account.remote.CloudSession
+import com.gabriele.pallino.data.account.remote.HttpCloudApi
+import com.gabriele.pallino.data.account.remote.VaultCloudSession
 import com.gabriele.pallino.data.remote.CloudHttp
 import com.gabriele.pallino.data.remote.HttpRequest
 import com.gabriele.pallino.data.remote.HttpResponse
@@ -115,8 +115,8 @@ class CloudAccountRepositoryTest {
     private val ada = CloudProfile("ada@example.com", "Ada", "Lovelace", "u1")
 
     private fun repository(server: Server, vault: SessionVault = MemoryVault(), io: CoroutineDispatcher = Dispatchers.Unconfined): CloudAccountRepository {
-        val api = CloudApi(CloudHttp(server, io))
-        return CloudAccountRepository(api, CloudSession(api, vault, clock))
+        val api = HttpCloudApi(CloudHttp(server, io))
+        return CloudAccountRepository(api, VaultCloudSession(api, vault, clock))
     }
 
     private fun Server.refreshes() = requests.count { it.url.endsWith("/v1/auth/refresh") }

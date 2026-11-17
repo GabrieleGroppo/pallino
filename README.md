@@ -594,7 +594,9 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
 - Poi, per ogni space, vince l'ultima modifica, fatta qui o su un altro dispositivo.
 - Uno space eliminato altrove va nel **cestino** del telefono con il suo contenuto, a meno che qui non sia stato
   modificato dopo; ripristinato, torna anche sull'account.
-- La sincronizzazione avviene all'accesso, quando l'app torna in primo piano e un paio di secondi dopo una modifica.
+- La sincronizzazione avviene all'accesso, quando l'app torna in primo piano, un paio di secondi dopo una modifica e
+  ogni 30 minuti circa anche con l'app chiusa. Prima di scaricare l'app chiede all'account se c'è qualcosa di nuovo:
+  se non c'è, non scarica e non scrive nulla.
   Con l'app aperta, una modifica fatta su un altro dispositivo arriva subito: l'app ascolta gli eventi del server e
   smette di farlo quando esce dallo schermo.
 - Ordine degli space, persone, note e task restano sul telefono.
@@ -750,5 +752,6 @@ La schermata Capture mostra una frase dimostrativa in italiano, non salvata come
 Pallino Cloud sincronizza anche i progetti con un cursore incrementale. Note e task restano per ora sul telefono.
 La variante `play` include push FCM opzionali: per una build con il progetto Firebase configurato passare
 `-PfirebaseConfig=/percorso/google-services.json` oppure la variabile PALLINO_FIREBASE_CONFIG. La configurazione
-client deve riferire it.gabrielegroppo.pallino. La variante `foss` non include Firebase e usa il controllo periodico.
+client deve riferire it.gabrielegroppo.pallino. La variante `foss` non include Firebase. Il controllo periodico (ogni
+30 minuti) vale per entrambe, anche con le push.
 Il backend rimane utilizzabile su un proprio server. Dettagli e limiti: docs/SYNC.md.

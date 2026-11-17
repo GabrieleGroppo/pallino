@@ -75,4 +75,18 @@ class ArchitectureTest {
         assertTrue("AI engines, HTTP or the Keystore reached outside the data layer: ${offenders.map { it.path() }}", offenders.isEmpty())
     }
 
+    @Test fun pallinoCloudIsKnownByItsInterfaces() {
+        val cloud = "account|spaces|sync|push"
+        val inRemote = Regex("^data/($cloud)/remote/")
+        val remote = Regex("^import com\\.gabriele\\.pallino\\.data\\.($cloud)\\.remote\\.")
+        val store = Regex("^import com\\.gabriele\\.pallino\\.data\\.(spaces|sync)\\.local\\.")
+        // the root (PallinoApp) makes each part once; everything else sees contracts and models, never an API, a DTO
+        // or the session's keeper
+        val reaching = sources("").filter { it.path().contains(File.separatorChar) && !inRemote.containsMatchIn(it.path()) }
+            .filter { f -> f.imports().any(remote::containsMatchIn) }
+        assertTrue("Pallino Cloud's remote sources reached outside them: ${reaching.map { it.path() }}", reaching.isEmpty())
+        // and what talks to the account works on the stores' interfaces, not on Room
+        val onRoom = sources("data").filter { inRemote.containsMatchIn(it.path()) }.filter { f -> f.imports().any(store::containsMatchIn) }
+        assertTrue("Pallino Cloud's sync reaching the Room stores: ${onRoom.map { it.path() }}", onRoom.isEmpty())
+    }
 }
