@@ -85,12 +85,22 @@ class SimilarityTest {
         val all = listOf(heavy) + others
         // as it was: each note compared with the formula of similarity()
         val expected = others.map { it to similarity(heavy, it) }.filter { it.second >= SIMILAR_THRESHOLD }.sortedByDescending { it.second }
-        similarNotes(heavy, all, limit = 50) // warm up the JIT and the regexes
-        val start = System.nanoTime()
-        val found = similarNotes(heavy, all, limit = 50)
-        val ms = (System.nanoTime() - start) / 1_000_000
+        val found = similarNotes(heavy, all, limit = 50) // it also warms up the JIT and the regexes
         assertEquals(expected.map { it.first.id }, found.map { it.first.id })
         assertTrue(found.isNotEmpty() && found.size < others.size)
-        assertTrue("similarNotes took $ms ms", ms < 300)
+        fun ns(f: () -> Unit): Long {
+            val start = System.nanoTime()
+            f()
+            return System.nanoTime() - start
+        }
+        // the best of five, one note and thirty in turn: a pause of the machine only adds time, so the shortest run is
+        // the work itself, and a slow moment of the machine slows both
+        val runs = (1..5).map { ns { similarNotes(heavy, all.take(2), limit = 50) } to ns { similarNotes(heavy, all, limit = 50) } }
+        val one = runs.minOf { it.first }
+        val thirty = runs.minOf { it.second }
+        // read once, the heavy text costs the same against one note as against thirty, and the small ones add little
+        // (1.3 times here, on any machine); read again for each note, as it was, it is sixteen times. Under a
+        // millisecond the clock says little, so that counts as one.
+        assertTrue("against 1 note ${one / 1000} µs, against 30 ${thirty / 1000} µs", thirty < 5 * maxOf(one, 1_000_000))
     }
 }
