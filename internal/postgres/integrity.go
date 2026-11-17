@@ -69,7 +69,7 @@ UPDATE tasks k SET space_id=$2,revision=$3 FROM moving WHERE k.id=moving.id RETU
 			return err
 		}
 		if m.kind == cloud.KindNote {
-			st.moved = append(st.moved, m.id)
+			st.moved = append(st.moved, movedNote{m.id, m.from})
 		}
 	}
 	if len(moves) > 0 {
@@ -187,11 +187,4 @@ parent_id=CASE WHEN $5 THEN NULL ELSE parent_id END,revision=$2 WHERE id=$1`, b.
 		}
 	}
 	return changed, nil
-}
-
-// copyBlobRefs makes the space a note arrived in hold the images the note's text declares and the space it left
-// holds: the file is the same one, and no client uploads anything again. It skips what would not fit the
-// destination's quota: those images then read as missing, like any other. Phase 5, migration 013.
-func copyBlobRefs(ctx context.Context, tx *sql.Tx, noteIDs []string) error {
-	return cloud.ErrNotImplemented
 }

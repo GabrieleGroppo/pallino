@@ -14,12 +14,6 @@ import (
 // The rules of the domain that need no database. They run without PostgreSQL, in milliseconds: every case of a
 // rule belongs here, and the tests of internal/httpapi only prove that the rule is the one applied.
 
-// phase skips a test of the skeleton until its phase of docs/IMPLEMENTING.md is written.
-func phase(t *testing.T, n int) {
-	t.Helper()
-	t.Skipf("phase %d of docs/IMPLEMENTING.md is not implemented", n)
-}
-
 // The permission table, row by row.
 func TestCan(t *testing.T) {
 	all := []Action{ActContent, ActSeeMembers, ActSpaceMeta, ActInvite, ActRemoveMember, ActDeleteSpace, ActLeave, ActRenameSelf, ActRenameOthers}
@@ -298,4 +292,51 @@ func TestPage(t *testing.T) {
 // characters, no extension, another extension, a path ("a/b.png"), an empty string.
 // SniffBlobType: the first bytes of a WebP ("RIFF....WEBP"), a PNG, a JPEG and a GIF (87a and 89a) give their
 // type; an empty slice, text, an SVG, a RIFF that is a WAV give "".
-func TestBlobNamesAndTypes(t *testing.T) { phase(t, 5) }
+func TestBlobNamesAndTypes(t *testing.T) {
+	hash := strings.Repeat("0123456789abcdef", 4)
+	for _, ext := range []string{"webp", "png", "jpg", "jpeg", "gif"} {
+		if got, ok := ValidBlobFile(hash + "." + ext); !ok || got != hash {
+			t.Errorf("%s.%s refused: %q %v", hash, ext, got, ok)
+		}
+	}
+	for _, file := range []string{
+		strings.ToUpper(hash) + ".png", hash[:63] + ".png", hash + "0.png", hash, hash + ".", hash + ".svg", hash + ".PNG",
+		"a/b.png", "../" + hash + ".png", hash + ".png/x", "",
+	} {
+		if got, ok := ValidBlobFile(file); ok || got != "" {
+			t.Errorf("%q accepted: %q", file, got)
+		}
+	}
+	for want, head := range map[string][]byte{
+		"image/webp": []byte("RIFF\x1a\x00\x00\x00WEBPVP8L\x0d\x00\x00\x00"),
+		"image/png":  []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"),
+		"image/jpeg": {0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 'J', 'F', 'I', 'F'},
+		"image/gif":  []byte("GIF89a\x01\x00\x01\x00"),
+	} {
+		if got := SniffBlobType(head); got != want {
+			t.Errorf("%q sniffed as %q, want %q", head, got, want)
+		}
+		if _, ok := BlobTypes[want]; !ok {
+			t.Errorf("%s is not among BlobTypes", want)
+		}
+	}
+	if got := SniffBlobType([]byte("GIF87a\x01\x00")); got != "image/gif" {
+		t.Errorf("GIF87a sniffed as %q", got)
+	}
+	for name, head := range map[string][]byte{
+		"empty":        {},
+		"nil":          nil,
+		"text":         []byte("hello, world"),
+		"svg":          []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`),
+		"wav":          []byte("RIFF\x24\x08\x00\x00WAVEfmt "),
+		"short riff":   []byte("RIFF\x00\x00"),
+		"html":         []byte("<!doctype html><html>"),
+		"half a png":   []byte("\x89PN"),
+		"half a jpeg":  {0xff, 0xd8},
+		"another gif?": []byte("GIF88a"),
+	} {
+		if got := SniffBlobType(head); got != "" {
+			t.Errorf("%s sniffed as %q", name, got)
+		}
+	}
+}

@@ -1,6 +1,9 @@
 package cloud
 
-import "strings"
+import (
+	"bytes"
+	"strings"
+)
 
 // BlobRef is an image as a note's text declares it: the server does not read Markdown, so the client says which
 // images the text uses, and how big they are, for who receives the note to keep their room before downloading.
@@ -46,5 +49,15 @@ func ValidBlobFile(file string) (sha256 string, ok bool) {
 // SniffBlobType returns the type of BlobTypes the first bytes of a file belong to (its magic number), or "" when
 // it is none of them. A PUT whose Content-Type is not this is refused: the declared type alone is never trusted.
 func SniffBlobType(head []byte) string {
-	panic(todo)
+	switch {
+	case len(head) >= 12 && bytes.HasPrefix(head, []byte("RIFF")) && bytes.Equal(head[8:12], []byte("WEBP")):
+		return "image/webp"
+	case bytes.HasPrefix(head, []byte("\x89PNG\r\n\x1a\n")):
+		return "image/png"
+	case bytes.HasPrefix(head, []byte{0xff, 0xd8, 0xff}):
+		return "image/jpeg"
+	case bytes.HasPrefix(head, []byte("GIF87a")), bytes.HasPrefix(head, []byte("GIF89a")):
+		return "image/gif"
+	}
+	return ""
 }

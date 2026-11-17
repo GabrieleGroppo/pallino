@@ -41,7 +41,7 @@ func (a *API) capabilityRoutes(mux *http.ServeMux) {
 	}))
 }
 
-// syncKinds are the kinds of content POST /v1/sync accepts: each phase adds its own.
+// syncKinds are the kinds of content POST /v1/sync accepts.
 var syncKinds = []cloud.Kind{cloud.KindProject, cloud.KindNote, cloud.KindTask}
 
 func accepts(kind cloud.Kind) bool {
@@ -62,7 +62,7 @@ func (a *API) capabilities() capabilitiesDTO {
 	return capabilitiesDTO{
 		PushProjectID: a.options.PushProjectID,
 		Sync: syncCapabilitiesDTO{
-			Protocol: 2, Kinds: kinds, Sharing: true, Versions: true, Blobs: false,
+			Protocol: 2, Kinds: kinds, Sharing: true, Versions: true, Blobs: a.options.Blobs != nil,
 			Limits: limitsDTO{
 				BodyBytes: l.BodyBytes, Writes: l.Writes, PageRecords: l.PageRecords, PageBytes: l.PageBytes,
 				NoteTitleChars: l.NoteTitleChars, NoteTextBytes: l.NoteTextBytes, NoteDataBytes: l.NoteDataBytes,

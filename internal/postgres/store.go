@@ -36,7 +36,7 @@ func Open(ctx context.Context, url string) (*Store, error) {
 // Ready reports whether the schema this build needs is there: it names a column of every table and of every
 // migration the code relies on, so a database that is behind fails here and not at the first request.
 func (s *Store) Ready(ctx context.Context) error {
-	rows, err := s.DB.QueryContext(ctx, `SELECT u.username,u.revision,u.sync_epoch,s.version,m.role,m.revision,a.refresh_expires_at,r.created_at,p.revision,p.created_by,c.revision,t.space_id,st.reason,st.owned,i.accepted_at,n.text_accepted_at,v.reason,k.parent_id FROM users u CROSS JOIN spaces s CROSS JOIN space_memberships m CROSS JOIN auth_sessions a CROSS JOIN refresh_tokens r CROSS JOIN projects p CROSS JOIN sync_counter c CROSS JOIN content_tombstones t CROSS JOIN space_tombstones st CROSS JOIN space_invitations i CROSS JOIN notes n CROSS JOIN note_versions v CROSS JOIN tasks k LIMIT 0`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT u.username,u.revision,u.sync_epoch,s.version,m.role,m.revision,a.refresh_expires_at,r.created_at,p.revision,p.created_by,c.revision,t.space_id,st.reason,st.owned,i.accepted_at,n.text_accepted_at,v.reason,k.parent_id,b.mime,rb.sha256 FROM users u CROSS JOIN spaces s CROSS JOIN space_memberships m CROSS JOIN auth_sessions a CROSS JOIN refresh_tokens r CROSS JOIN projects p CROSS JOIN sync_counter c CROSS JOIN content_tombstones t CROSS JOIN space_tombstones st CROSS JOIN space_invitations i CROSS JOIN notes n CROSS JOIN note_versions v CROSS JOIN tasks k CROSS JOIN blobs b CROSS JOIN released_blobs rb LIMIT 0`)
 	if err != nil {
 		return err
 	}

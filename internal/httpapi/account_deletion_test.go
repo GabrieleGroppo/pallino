@@ -13,9 +13,10 @@ import (
 const testPassword = "a long test passphrase"
 
 // Deleting an account takes everything it keeps on the server, and nothing of
-// other accounts; its email and username can be registered again.
+// other accounts; its email and username can be registered again. The images of
+// the spaces it owned are left to the hourly cleanup, which removes their files.
 func TestDeleteAccount(t *testing.T) {
-	f := newFixture(t)
+	f, _, dir := imageFixture(t, nil)
 	owner, tokens := f.account("owner")
 	_, other := f.account("other")
 	work := f.space(tokens.AccessToken, "Work")
@@ -32,6 +33,16 @@ func TestDeleteAccount(t *testing.T) {
 	f.round(other.AccessToken, roundWire{Notes: []noteWire{note}})
 	// A task it wrote there.
 	f.round(tokens.AccessToken, roundWire{Tasks: []taskWire{aTask(theirs.ID, "Written by the owner")}})
+	// An image it uploaded there, and one it uploaded to its own space.
+	shared, own := anImage(t, "image/png", 0), anImage(t, "image/png", 1)
+	for _, up := range []struct {
+		space string
+		img   []byte
+	}{{theirs.ID, shared}, {work.ID, own}} {
+		if r := f.putImage(tokens.AccessToken, up.space, hashOf(up.img), "image/png", up.img); r.status != 204 {
+			t.Fatalf("an image of the account: %d %s", r.status, r.body)
+		}
+	}
 
 	// The password is asked again; a wrong one changes nothing.
 	refused := parse[map[string]map[string]string](t, f.call("POST", "/v1/users/me/delete", map[string]string{"password": "not the password at all"}, tokens.AccessToken, 401))
@@ -47,16 +58,29 @@ func TestDeleteAccount(t *testing.T) {
 	f.call("GET", "/v1/spaces", nil, tokens.AccessToken, 401)
 	f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": tokens.RefreshToken}, "", 401)
 	f.call("POST", "/v1/auth/login", map[string]string{"username": "owner", "password": testPassword}, "", 401)
-	var users, spaces, memberships, tombstones, sessions, invitations, notes, tasks int
+	var users, spaces, memberships, tombstones, sessions, invitations, notes, tasks, blobs int
 	if err := f.store.DB.QueryRow(`SELECT (SELECT count(*) FROM users WHERE id=$1),(SELECT count(*) FROM spaces WHERE owner_id=$1),
 		(SELECT count(*) FROM space_memberships WHERE user_id=$1),(SELECT count(*) FROM space_tombstones WHERE user_id=$1),
 		(SELECT count(*) FROM auth_sessions WHERE user_id=$1),(SELECT count(*) FROM space_invitations WHERE created_by=$1 OR accepted_by=$1),
 		(SELECT count(*) FROM notes WHERE updated_by=$1 OR text_by=$1)+(SELECT count(*) FROM note_versions WHERE author_id=$1),
-		(SELECT count(*) FROM tasks WHERE updated_by=$1)`, owner.ID).Scan(&users, &spaces, &memberships, &tombstones, &sessions, &invitations, &notes, &tasks); err != nil {
+		(SELECT count(*) FROM tasks WHERE updated_by=$1),(SELECT count(*) FROM blobs WHERE created_by=$1)`, owner.ID).Scan(&users, &spaces, &memberships, &tombstones, &sessions, &invitations, &notes, &tasks, &blobs); err != nil {
 		t.Fatal(err)
 	}
-	if users+spaces+memberships+tombstones+sessions+invitations+notes+tasks != 0 {
-		t.Fatalf("account data left: users=%d spaces=%d memberships=%d tombstones=%d sessions=%d invitations=%d notes=%d tasks=%d", users, spaces, memberships, tombstones, sessions, invitations, notes, tasks)
+	if users+spaces+memberships+tombstones+sessions+invitations+notes+tasks+blobs != 0 {
+		t.Fatalf("account data left: users=%d spaces=%d memberships=%d tombstones=%d sessions=%d invitations=%d notes=%d tasks=%d blobs=%d", users, spaces, memberships, tombstones, sessions, invitations, notes, tasks, blobs)
+	}
+	if r := f.image("GET", other.AccessToken, theirs.ID, hashOf(shared), nil); r.status != 200 {
+		t.Fatalf("the image it uploaded to another's space: %d", r.status)
+	}
+	ctx := context.Background()
+	if unused, err := f.store.UnusedBlobs(ctx, 45*24*time.Hour); err != nil || len(unused) != 1 || unused[0] != hashOf(own) {
+		t.Fatalf("the image of its own space is not left to the cleanup: %v %v", unused, err)
+	}
+	if held, err := f.store.BlobHeld(ctx, hashOf(own)); err != nil || held {
+		t.Fatalf("the image of its own space is still held: %v %v", held, err)
+	}
+	if err := dir.Delete(ctx, hashOf(own)); err != nil {
+		t.Fatal(err)
 	}
 	left := f.pull(other.AccessToken, 0)
 	if len(left.Notes) != 1 || left.Notes[0].UpdatedBy != nil {

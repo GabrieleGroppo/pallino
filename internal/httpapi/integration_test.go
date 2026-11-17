@@ -192,7 +192,7 @@ func TestAccountLifecycle(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(tables, ",") != "auth_sessions,content_tombstones,note_versions,notes,project_aliases,projects,push_devices,refresh_tokens,schema_migrations,space_invitations,space_memberships,space_tombstones,spaces,sync_counter,tasks,user_sessions,users" {
+	if strings.Join(tables, ",") != "auth_sessions,blobs,content_tombstones,note_versions,notes,project_aliases,projects,push_devices,refresh_tokens,released_blobs,schema_migrations,space_invitations,space_memberships,space_tombstones,spaces,sync_counter,tasks,user_sessions,users" {
 		t.Fatalf("unexpected tables: %v", tables)
 	}
 	if _, err := store.DB.Exec(`UPDATE schema_migrations SET checksum='changed'`); err != nil {

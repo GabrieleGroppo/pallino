@@ -12,9 +12,11 @@ TEST_DATABASE_URL='postgres://utente:password@localhost:5432/database?sslmode=di
 
 - Senza `TEST_DATABASE_URL` i test di `internal/httpapi` si saltano: **non** è un esito valido per consegnare una
   fase. Serve un PostgreSQL vero (16 o successivo); ogni test crea uno schema temporaneo e lo elimina.
-- Stato a oggi: 121 test passano (103 in `internal/httpapi`, 7 in `internal/cloud`, 11 fra `auth`, `config` e
-  `push`) e **13 sono saltati**: sono quelli dello scheletro della fase 5, elencati qui sotto per fase. Le fasi 1, 2,
-  3 e 4 sono scritte.
+- Stato a oggi: 134 test passano (111 in `internal/httpapi`, 8 in `internal/cloud`, 4 in `internal/blob`, 11 fra
+  `auth`, `config` e `push`) e nessuno è saltato: le cinque fasi sono scritte. Senza `TEST_DATABASE_URL` si saltano i
+  111 di `internal/httpapi`.
+- `TestNewDir` prova una directory che non si può scrivere solo se i test non girano come root: i permessi non
+  fermano root.
 
 ## Tre livelli
 
@@ -46,6 +48,8 @@ func TestTextThatLosesBecomesAVersion(t *testing.T) { phase(t, 3) }
   vera**: ogni trattino diventa almeno un'asserzione.
 - Chi scrive una fase toglie `phase(t, N)` e scrive il corpo. Un test non si toglie e non si allenta per farlo
   passare: se la descrizione è sbagliata si corregge insieme ad API.md, e lo si dice nel commit.
+- Con la fase 5 nessun test è più saltato, e l'aiuto `phase` è stato tolto. Un comportamento nuovo nasce allo stesso
+  modo: prima la descrizione e il corpo del test, poi il codice.
 - Un test non controlla mai un dettaglio che il contratto non promette (il valore di una revisione, l'ordine dei
   membri oltre quello dichiarato, il testo di un `message`).
 
@@ -176,7 +180,11 @@ anche per un `\u0000`, che PostgreSQL non conserva.
 | `TestDeletedSpaceTakesItsTasks` | Lo space eliminato porta via le task |
 | `TestTasksBelongToTheSpace` | Le task sono dello space; `who` non viene mai letto |
 
-### Fase 5 — immagini (13)
+### Fase 5 — immagini (13, scritti)
+
+`TestUnusedImagesAreRemoved` prova anche che le impronte di uno space eliminato tornano da `UnusedBlobs` subito, così
+che i loro file se ne vadano (`released_blobs`, IMPLEMENTING.md). Le immagini dei test hanno i primi byte del loro
+tipo: PNG, JPEG e GIF le codifica la libreria standard, la WebP è un 1x1 scritto a mano.
 
 | Test | Che cosa prova |
 | --- | --- |
@@ -214,6 +222,8 @@ dicendolo nel commit; il resto deve continuare a passare senza modifiche.
 | 3 | `TestDeleteAccount`, `TestAccountLifecycle` | Le tabelle guadagnano `notes` e `note_versions`; una nota scritta in uno space altrui resta, senza autore |
 | 4 | `TestDeleteAccount`, `TestAccountLifecycle` | Le tabelle guadagnano `tasks`; una task scritta in uno space altrui resta, senza autore |
 | 4 | `TestAnInvalidNoteDoesNotStopTheOthers` | Un `data` con `\u0000` o un surrogato spaiato è `invalid` `data`, non un `500` dell'intera richiesta |
+| 5 | `TestDeleteAccount` | Il server dei test ha un posto per le immagini; nessuna riga di `blobs` resta con l'account come autore; l'immagine caricata in uno space altrui resta, quella del suo space torna da `UnusedBlobs` |
+| 5 | `TestAccountLifecycle` | Le tabelle guadagnano `blobs` e `released_blobs` |
 | 2 | `newFixture` | Il server dei test ha `PublicURL`, come quello di `newFixtureWith`: i link d'invito iniziano da lì |
 
 ## Verifiche oltre i test automatici

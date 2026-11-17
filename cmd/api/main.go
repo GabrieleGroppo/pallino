@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/GabrieleGroppo/pallino-cloud/internal/blob"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/config"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
@@ -53,9 +54,18 @@ func run(logger *slog.Logger) error {
 		go func() { defer close(done); sender.Run(ctx, store, logger) }()
 		defer func() { stop(); <-done }()
 	}
-	// ReadTimeout and WriteTimeout hold for every route but two: POST /v1/sync moves both deadlines of its own
-	// request past its 60 seconds (httpapi/api.go), and the event stream moves the write deadline at every event.
-	server := &http.Server{Addr: cfg.Address, Handler: httpapi.NewWithOptions(store, logger, httpapi.Options{RegistrationDisabled: cfg.RegistrationDisabled, PushProjectID: pushProject, PublicURL: cfg.PublicURL}), ReadHeaderTimeout: 5 * time.Second,
+	options := httpapi.Options{RegistrationDisabled: cfg.RegistrationDisabled, PushProjectID: pushProject, PublicURL: cfg.PublicURL}
+	var files *blob.Dir
+	if cfg.BlobDir != "" {
+		if files, err = blob.NewDir(cfg.BlobDir); err != nil {
+			return err
+		}
+		options.Blobs = files
+	}
+	// ReadTimeout and WriteTimeout hold for every route but the longer ones: POST /v1/sync and the images move both
+	// deadlines of their own request past their 60 seconds (httpapi/api.go), and the event stream moves the write
+	// deadline at every event.
+	server := &http.Server{Addr: cfg.Address, Handler: httpapi.NewWithOptions(store, logger, options), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024, BaseContext: func(net.Listener) context.Context { return ctx }}
 	result := make(chan error, 1)
 	go func() { result <- server.ListenAndServe() }()
@@ -83,6 +93,43 @@ func run(logger *slog.Logger) error {
 				logger.Error("session cleanup failed")
 			}
 			cancel()
+			if files != nil {
+				cleanup, cancel = context.WithTimeout(ctx, time.Minute)
+				removeUnusedBlobs(cleanup, store, files, logger)
+				cancel()
+			}
 		}
+	}
+}
+
+// unusedBlobAge is how long an image no note uses is kept: longer than a note stays in a device's trash, from
+// which it can come back with its images.
+const unusedBlobAge = 45 * 24 * time.Hour
+
+// removeUnusedBlobs is the hourly cleanup of the images (docs/architecture.md, "Immagini"): the rows no note uses
+// go, and so does the file of each hash that no space holds any more, asked again just before deleting it.
+func removeUnusedBlobs(ctx context.Context, store *postgres.Store, files blob.Store, logger *slog.Logger) {
+	hashes, err := store.UnusedBlobs(ctx, unusedBlobAge)
+	if err != nil {
+		logger.Error("image cleanup failed")
+		return
+	}
+	removed := 0
+	for _, hash := range hashes {
+		// A file is deleted only when the index says, now, that nobody holds it.
+		if held, err := store.BlobHeld(ctx, hash); err != nil || held {
+			if err != nil {
+				logger.Error("image cleanup failed")
+			}
+			continue
+		}
+		if err := files.Delete(ctx, hash); err != nil {
+			logger.Error("image cleanup failed")
+			continue
+		}
+		removed++
+	}
+	if removed > 0 {
+		logger.Info("unused images removed", "count", removed)
 	}
 }

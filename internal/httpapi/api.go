@@ -91,9 +91,9 @@ func NewWithOptions(store Store, logger *slog.Logger, options Options) http.Hand
 			return
 		}
 		timeout := requestTimeout
-		if r.URL.Path == "/v1/sync" {
-			// A round reads and writes up to Limits.BodyBytes and a page: it gets a deadline of its own, and the
-			// connection's read and write deadlines are moved past it.
+		if r.URL.Path == "/v1/sync" || isBlobPath(r.URL.Path) {
+			// A round reads and writes up to Limits.BodyBytes and a page, an image up to Limits.BlobBytes: they get
+			// a deadline of their own, and the connection's read and write deadlines are moved past it.
 			timeout = syncTimeout
 			rc := http.NewResponseController(w)
 			_ = rc.SetReadDeadline(time.Now().Add(timeout))
@@ -105,7 +105,7 @@ func NewWithOptions(store Store, logger *slog.Logger, options Options) http.Hand
 	})
 }
 
-// The deadline of a request, and of POST /v1/sync (docs/API.md, "Limiti e operatività").
+// The deadline of a request, and of POST /v1/sync and the images (docs/API.md, "Limiti e operatività").
 const (
 	requestTimeout = 10 * time.Second
 	syncTimeout    = 60 * time.Second

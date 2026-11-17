@@ -1,5 +1,3 @@
--- DRAFT, phase 5 (docs/IMPLEMENTING.md). See the note at the top of 009.
---
 -- Which space holds which image. The file is named by the SHA-256 of its content and kept once, outside the
 -- database (BLOB_DIR); a row here is one space's right to it. Members download the images of the notes they
 -- share, so an image belongs to the space and not to who uploaded it.
@@ -14,3 +12,10 @@ CREATE TABLE blobs (
 );
 -- The cleanup asks which hashes no space holds any more.
 CREATE INDEX blobs_hash ON blobs(sha256);
+
+-- Hashes whose last row may have gone without the cleanup seeing it: the rows of a space that is deleted go with
+-- it, and an upload can save its file and then be refused its row. The cleanup asks about each whether a space
+-- still holds it, and removes its file when none does.
+CREATE TABLE released_blobs (
+ sha256 bytea PRIMARY KEY CHECK (octet_length(sha256) = 32)
+);

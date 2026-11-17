@@ -23,11 +23,14 @@ type syncState struct {
 	w      *writing
 	// deletingSpaces: the spaces in the request's deleted_spaces.
 	deletingSpaces map[string]bool
-	// moved: the notes this request moved to another space, for copyBlobRefs.
-	moved []string
+	// moved: the notes this request moved to another space, with the space each left, for copyBlobRefs.
+	moved []movedNote
 	// spaces: the spaces this request changed something in, where settleLinks looks for broken links.
 	spaces map[string]bool
 }
+
+// movedNote is a note a request moved, and the space it left.
+type movedNote struct{ id, from string }
 
 // touch moves the heads of a space's members to revision, and remembers the space for settleLinks.
 func (st *syncState) touch(ctx context.Context, tx *sql.Tx, space string, revision int64) error {
@@ -71,7 +74,8 @@ func (st *syncState) touch(ctx context.Context, tx *sql.Tx, space string, revisi
 //     integrity.go) and is added to st.moved, and both spaces are touched.
 //  8. The outcome is "settled" with the note as it now is. Its Text is set only when the client sent a text and
 //     the server's is another one (it lost, at step 6): the client then takes the server's. MissingBlobs (the
-//     images its blobs declare and the space does not hold) comes with phase 5.
+//     images its text declares and its space does not hold) is set by sync.go, when the outcome is read again
+//     after the images of the notes that moved were copied.
 //
 // A note moved out of a space the same request deletes leaves it even when its header lost, as it is now.
 //
@@ -190,7 +194,7 @@ func writeNote(ctx context.Context, tx *sql.Tx, st *syncState, n cloud.NoteState
 			if err = leaveTrace(ctx, tx, cloud.KindNote, n.ID, cur.SpaceID, space, st.now, rev); err != nil {
 				return out, err
 			}
-			st.moved = append(st.moved, n.ID)
+			st.moved = append(st.moved, movedNote{n.ID, cur.SpaceID})
 			if err = st.touch(ctx, tx, cur.SpaceID, rev); err != nil {
 				return out, err
 			}
@@ -425,11 +429,6 @@ VALUES($1,$2,$3,$4,$5,$6::jsonb,nullif($7,'')::uuid,coalesce((SELECT name FROM s
 	}
 	_, err = tx.ExecContext(ctx, `DELETE FROM note_versions WHERE note_id=$1 AND id NOT IN (SELECT id FROM note_versions WHERE note_id=$1 ORDER BY saved_at DESC,id DESC LIMIT $2)`, note.ID, st.limits.NoteVersions)
 	return id, err
-}
-
-// missingBlobs returns, of the images refs declare, the hashes the space does not hold. Phase 5, migration 013.
-func missingBlobs(ctx context.Context, tx *sql.Tx, spaceID string, refs []cloud.BlobRef) ([]string, error) {
-	return nil, cloud.ErrNotImplemented
 }
 
 // blobJSON is how a note keeps the images its text declares, in its blobs column.

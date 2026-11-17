@@ -5,9 +5,15 @@ import "testing"
 func TestLoad(t *testing.T) {
 	t.Setenv("DATABASE_URL", "postgres://localhost/pallino")
 	t.Setenv("HTTP_ADDR", "")
+	t.Setenv("BLOB_DIR", "")
 	c, err := Load()
-	if err != nil || c.Address != ":8080" {
+	if err != nil || c.Address != ":8080" || c.BlobDir != "" {
 		t.Fatalf("unexpected config: %+v %v", c, err)
+	}
+	// Images are kept only with a directory for them.
+	t.Setenv("BLOB_DIR", "/var/lib/pallino/blobs")
+	if c, err = Load(); err != nil || c.BlobDir != "/var/lib/pallino/blobs" {
+		t.Fatalf("BLOB_DIR not read: %+v %v", c, err)
 	}
 	t.Setenv("HTTP_ADDR", "invalid")
 	if _, err := Load(); err == nil {

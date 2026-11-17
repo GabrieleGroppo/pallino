@@ -25,12 +25,13 @@ import (
 //  2. project deletions, then projects (sync_projects.go);
 //  3. notes (writeNote), in the order sent;
 //  4. tasks (writeTask): those without parent_id first, then the others, each group in the order sent;
-//  5. deletions of notes and tasks (deleteNote, deleteTask);
+//  5. deletions of notes and tasks (deleteNote, deleteTask), then copyBlobRefs for the notes that changed space:
+//     before step 6, so that a note moved out of a space the request deletes takes its images along;
 //  6. space deletions (syncSpaces with the deletions only), each writing first the tombstones of what is still
 //     in it (endSpaceContent);
-//  7. settleLinks, then copyBlobRefs for the notes that changed space;
+//  7. settleLinks;
 //  8. every outcome that carries a record is read again: a later step of the same request may have changed it
-//     or deleted it;
+//     or deleted it. A note's outcome says then which images its text declares and its space does not hold;
 //  9. the caller's head, the page of the pull (pullPage) and the snapshot of its spaces (spacesSnapshot), read
 //     from this same transaction.
 //
@@ -164,6 +165,10 @@ func syncRound(ctx context.Context, tx *sql.Tx, w *writing, user string, r cloud
 		}
 	}
 	outcomes = append(outcomes, deletions...)
+	// The images of the notes that changed space, while the spaces they left still hold them.
+	if err := copyBlobRefs(ctx, tx, st); err != nil {
+		return cloud.SyncDelta{}, err
+	}
 	// 6. Space deletions, after what the request moves out of them.
 	if r.SyncSpaces {
 		merged, err := syncSpaces(ctx, tx, w, user, cloud.Command{Deleted: r.DeletedSpaces})
@@ -190,6 +195,7 @@ func syncRound(ctx context.Context, tx *sql.Tx, w *writing, user string, r cloud
 				o.Note, o.Deleted = nil, look.gone
 				if look.note != nil {
 					o.Note = look.note.public(withText)
+					o.MissingBlobs, err = missingBlobs(ctx, tx, look.note.SpaceID, look.note.Text.Blobs)
 				}
 			}
 		case o.Task != nil:

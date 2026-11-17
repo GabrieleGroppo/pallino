@@ -38,6 +38,3 @@ var (
 type ResetRequired struct{ Epoch string }
 
 func (ResetRequired) Error() string { return "reset_required" }
-
-// todo is what an unwritten pure function panics with: it is never reached while its callers are stubs too.
-const todo = "not implemented: see docs/IMPLEMENTING.md"

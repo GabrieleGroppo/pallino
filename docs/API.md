@@ -23,7 +23,7 @@ di uno dei due: va corretto, non interpretato.
 | `GET /v1/spaces/{space}/members`; `PATCH`, `DELETE …/{member}` | Membri di uno space | fatto |
 | `POST /v1/sync` | Sincronizzazione dei contenuti | fatto (protocollo 2) |
 | `GET /v1/notes/{note}/versions`; `GET …/{version}`; `POST …/{version}/restore` | Versioni del testo di una nota | fatto |
-| `PUT`, `GET`, `HEAD /v1/spaces/{space}/blobs/{sha256}` | Immagini delle note | fase 5 |
+| `PUT`, `GET`, `HEAD /v1/spaces/{space}/blobs/{sha256}` | Immagini delle note | fatto |
 | `GET /v1/events` | Avviso che qualcosa è cambiato (SSE) | fatto |
 | `GET /v1/capabilities` | Che cosa sa fare questo server | fatto |
 | `PUT`, `DELETE /v1/devices/me` | Registrazione per le push | fatto |
@@ -231,7 +231,6 @@ coerente fra record che si riferiscono a vicenda.
 > **Oggi** il server parla il protocollo 2 per space, progetti, note e task. Un client manda solo i tipi che
 > `sync.kinds` in [`/v1/capabilities`](#capacità) nomina: un server che non li nomina tutti risponde
 > `400 invalid_input` a `tasks` e a un `kind` che non c'è in `kinds`, e la sua lista `tasks` è vuota.
-> `missing_blobs` arriva con le immagini (fase 5).
 
 ### Richiesta
 
@@ -402,7 +401,9 @@ Ogni scrittura ha un esito, con il record com'è sul server dopo la richiesta.
   chi chiama non può vedere.
 - `saved_version` (note): la versione in cui è stato conservato il testo di questa scrittura quando non è diventato
   quello della nota.
-- `missing_blobs` (note): le immagini dichiarate dal testo che lo space non ha. La nota è salvata lo stesso.
+- `missing_blobs` (note): le impronte delle immagini dichiarate dal testo della nota com'è sul server che il suo space
+  non ha, nell'ordine di `text.blobs`. C'è in ogni esito che porta la nota, anche senza `text` nella scrittura (uno
+  spostamento); assente quando non manca nulla. La nota è salvata lo stesso.
 - Un esito `settled` può riportare collegamenti svuotati dal server: vedi [Integrità](#integrità).
 
 ### Ordine nella transazione
@@ -599,9 +600,13 @@ deve poter scaricare le immagini delle note condivise.
 
 - `{sha256}`: 64 caratteri esadecimali minuscoli. Tipi accettati: `image/webp`, `image/png`, `image/jpeg`,
   `image/gif`.
-- `PUT` richiede `Content-Type` del tipo giusto e `Content-Length`. Il server verifica dimensione (al massimo
-  10 MiB: `413 blob_too_large`), tipo dai primi byte (`415`) e impronta (`400 hash_mismatch`); se qualcosa non
-  torna non resta nulla. Uno space ha posto per 1 GiB di immagini (`413 quota_exceeded`).
+- `PUT` richiede `Content-Type` del tipo giusto e `Content-Length`. Il server verifica, in quest'ordine: token
+  (`401`); `{space}` UUID e `{sha256}` (`400 invalid_input`); `Content-Type` (`415`); `Content-Length` presente
+  (`411 length_required`, per esempio un caricamento a pezzi) e al massimo 10 MiB (`413 blob_too_large`, senza
+  leggere il body); membership (`404`) e posto (`413 quota_exceeded`); tipo dai primi byte (`415`); impronta
+  (`400 hash_mismatch`). Un body più corto del suo `Content-Length` è `400 invalid_input`. Se qualcosa non torna non
+  resta nulla. Uno space ha posto per 1 GiB di immagini.
+- Un'immagine che lo space ha già risponde `204` subito, senza leggere il body e senza contare di nuovo nel posto.
 - `GET` risponde con `Content-Type`, `Content-Length`, `ETag: "<sha256>"` e
   `Cache-Control: private, max-age=31536000, immutable`; accetta `If-None-Match` e `Range`.
 - Per i membri dello space. Uno space che non ha l'immagine risponde `404` anche se lo stesso file esiste per un
@@ -611,8 +616,14 @@ deve poter scaricare le immagini delle note condivise.
 - Ordine: il client carica le immagini prima della nota che le cita, quando può. Se manca qualcosa la nota è
   accettata lo stesso e l'esito porta `missing_blobs`; chi riceve una nota con un'immagine che risponde `404` mostra
   il segnaposto e riprova. Caricamenti e scaricamenti stanno fuori dal giro di sync.
-- Un'immagine che nessuna nota viva dello space (né una sua versione) cita da più di 45 giorni viene rimossa.
-- Un server senza posto per le immagini (`BLOB_DIR` non impostato) risponde `503 disabled` e lo annuncia.
+- Un'immagine che nessuna nota viva dello space (né una sua versione) cita da più di 45 giorni viene rimossa. Le
+  immagini di uno space eliminato, anche con l'account del suo owner, spariscono con lui; il file, se nessun altro
+  space lo ha, alla pulizia oraria successiva.
+- Una nota che cambia space porta le sue immagini nello space di arrivo, se c'è posto: quelle che non ci stanno
+  tornano in `missing_blobs`.
+- Un server senza posto per le immagini (`BLOB_DIR` non impostato) risponde `503 disabled` alle tre route, prima di
+  guardare il token, e lo annuncia con `sync.blobs = false`; le note con immagini si sincronizzano lo stesso, con
+  tutte le immagini in `missing_blobs`.
 
 ## Capacità
 
@@ -634,6 +645,7 @@ deve poter scaricare le immagini delle note condivise.
 ```
 
 - Senza `sync` il server parla il protocollo 1: solo space e progetti.
+- `blobs` è vero quando il server ha un posto per le immagini (`BLOB_DIR`).
 - Il client manda solo i tipi in `kinds`, mostra inviti e membri solo con `sharing`, versioni solo con `versions`,
   e rispetta i limiti prima di inviare.
 - `push_project_id` è vuoto se FCM non è configurato.
@@ -697,7 +709,7 @@ non è una garanzia temporale.
 
 - Refresh: 20 richieste/minuto per IP. Route con Bearer: 300 richieste/minuto per IP, condivise. Registrazione,
   login e cambio password hanno il proprio limite. Tutti i limiti sono per processo; `429` include `Retry-After: 60`.
-- Scadenze: 10 secondi per richiesta; 60 secondi per `/v1/sync` e, dalla fase 5, per le immagini.
+- Scadenze: 10 secondi per richiesta; 60 secondi per `/v1/sync` e per le immagini.
 - Le scritture e le revoche sono serializzate da un advisory lock transazionale; le letture non lo acquisiscono.
 - Le tombstone vengono conservate: nessuna potatura in questa versione.
 - Non registrare token, segreti degli inviti o body privati nei log.

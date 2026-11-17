@@ -64,9 +64,10 @@ type BlobIndex interface {
 	Blob(ctx context.Context, token []byte, spaceID, sha256 string) (cloud.BlobInfo, error)
 	// BlobRoom is asked before reading an upload: held is true when the space already has the image, and nothing
 	// has to be read. ErrNotFound when the caller is not a member; ErrQuota when bytes more would not fit in
-	// Limits.SpaceBlobBytes.
-	BlobRoom(ctx context.Context, token []byte, spaceID, sha256 string, bytes int64) (held bool, err error)
+	// l.SpaceBlobBytes. l are the limits the server enforces (Options.Limits).
+	BlobRoom(ctx context.Context, token []byte, spaceID, sha256 string, bytes int64, l cloud.Limits) (held bool, err error)
 	// AddBlob records that the space holds an image whose file is saved. It checks membership and room again:
-	// between BlobRoom and here the member may have been removed, or the room taken.
-	AddBlob(ctx context.Context, token []byte, spaceID string, b cloud.BlobInfo) error
+	// between BlobRoom and here the member may have been removed, or the room taken. When it refuses, the file is
+	// left to the hourly cleanup.
+	AddBlob(ctx context.Context, token []byte, spaceID string, b cloud.BlobInfo, l cloud.Limits) error
 }

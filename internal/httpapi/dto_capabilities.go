@@ -9,9 +9,8 @@ type capabilitiesDTO struct {
 	Sync          syncCapabilitiesDTO `json:"sync"`
 }
 
-// syncCapabilitiesDTO: the protocol of POST /v1/sync and what is around it. Each phase turns on what it brings:
-// kinds gains "task" in phase 4, sharing and versions are true, blobs
-// from phase 5 when BLOB_DIR is set.
+// syncCapabilitiesDTO: the protocol of POST /v1/sync and what is around it. Sharing and versions are true; blobs
+// is true when the server has a place for images (BLOB_DIR).
 type syncCapabilitiesDTO struct {
 	// Protocol is 2: the ordered round, with until and page.
 	Protocol int `json:"protocol"`

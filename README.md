@@ -1,19 +1,18 @@
 # Pallino Cloud
 
 Backend Go di Pallino: account con username/email e password, sessioni rinnovabili,
-space e progetti sincronizzati fra i dispositivi dell'account (vince l'ultima
-modifica) con avvisi in tempo reale.
-
-Space condivisi fra più account, note, task, versioni del testo e immagini sono uno
-**scheletro**: contratto, tipi, firme e test ci sono, i corpi no. Da dove partire:
+space condivisi fra più account dello stesso server, e il loro contenuto (progetti,
+note con le versioni del testo, task, immagini) sincronizzato fra dispositivi e membri:
+vince l'ultima modifica, il testo che perde resta come versione, e gli avvisi arrivano
+in tempo reale. Da dove partire:
 
 | Documento | Che cosa dice |
 | --- | --- |
 | [architettura](docs/architecture.md) | Quale file Go ha quale responsabilità |
 | [API](docs/API.md) | Il contratto di ogni route, con lo stato di ciascuna |
 | [contenuto di note e task](docs/DATA.md) | Che cosa c'è in `data`, che il server non legge |
-| [test](docs/TESTS.md) | Che cosa prova ogni test, e quelli ancora da scrivere |
-| [scrivere ciò che manca](docs/IMPLEMENTING.md) | Le fasi, nell'ordine, e quando una fase è finita |
+| [test](docs/TESTS.md) | Che cosa prova ogni test, e come si scrive |
+| [come è stato scritto](docs/IMPLEMENTING.md) | Le fasi, le regole di lavoro e le decisioni prese |
 
 PostgreSQL, HTTP con `net/http`, SQL esplicito e due sole dipendenze dirette:
 `pgx/v5` e `golang.org/x/crypto/argon2`. Le passkey sono nel
@@ -28,9 +27,9 @@ curl http://localhost:8080/health/ready
 ```
 
 Il Compose avvia PostgreSQL 18, esegue le migrazioni e poi avvia l'API su
-`http://localhost:8080`. Database e API sono esposti solo su loopback. Il volume
-`postgres_data` conserva i dati tra i riavvii. `docker compose down` li mantiene;
-`docker compose down --volumes` li elimina.
+`http://localhost:8080`. Database e API sono esposti solo su loopback. I volumi
+`postgres_data` e `blob_data` (le immagini) conservano i dati tra i riavvii.
+`docker compose down` li mantiene; `docker compose down --volumes` li elimina.
 
 Le credenziali di esempio sono per sviluppo locale. Sostituire la password nel
 file `.env`; per il DSN costruito da Compose usare una password URL-safe (per
@@ -53,6 +52,11 @@ go run ./cmd/api
 `REGISTRATION_MODE=open|disabled` controlla la registrazione pubblica degli account.
 `PUBLIC_URL` è l'origine con cui i client raggiungono il server (http o https, senza
 percorso), da cui iniziano i link d'invito; default `http://localhost:8080`.
+`BLOB_DIR` è la directory delle immagini delle note, creata se manca; senza, il server
+non tiene immagini e lo annuncia in `/v1/capabilities`. Nel Compose è il volume
+`blob_data`, unico punto scrivibile del container dell'API; impostarla vuota nel `.env`
+spegne le immagini. Ogni ora il processo toglie le immagini che nessuna nota usa più da
+45 giorni e quelle degli space eliminati.
 Per Neon impostare `DIRECT_DATABASE_URL` con la stringa non pooled: viene usata
 da migrazioni e listener `LISTEN/NOTIFY`.
 Senza questa variabile viene usata `DATABASE_URL` anche per queste operazioni.
@@ -208,9 +212,10 @@ Ogni space appartiene a un server e all'account che lo crea, che ne è l'owner:
 `GET/POST /v1/spaces` e `GET/PATCH/DELETE /v1/spaces/{id}`, con versione attesa
 sulle modifiche. `POST /v1/spaces/sync` unisce lo stato di un dispositivo a quello
 dell'account: per ogni space vince l'ultima modifica, anche per le eliminazioni,
-e ciò che esiste solo sul dispositivo viene caricato. Il modello passa già dalle
-membership per accogliere la futura condivisione. L'integrazione Android può sincronizzare space e progetti nella stessa transazione tramite
-`POST /v1/sync`; note e task restano successivi.
+e ciò che esiste solo sul dispositivo viene caricato. L'owner invita altri account
+con un link monouso; i membri modificano il contenuto, non lo space. Space, progetti,
+note e task si sincronizzano insieme, nella stessa transazione, con `POST /v1/sync`;
+le immagini hanno route proprie. Vedere [API](docs/API.md).
 
 Per struttura e scelte tecniche vedere [architettura](docs/architecture.md).
 

@@ -17,13 +17,14 @@ type Config struct {
 	// PublicURL (PUBLIC_URL) is the origin invitation links start with: http or https, a host, no path,
 	// query or trailing slash. Default http://localhost:8080.
 	PublicURL string
-	// BlobDir (BLOB_DIR, phase 5: Load does not fill it yet) is the directory of the images. Empty: the server keeps no images, and says so
-	// in its capabilities.
+	// BlobDir (BLOB_DIR) is the directory of the images, created when missing. Empty: the server keeps no images,
+	// and says so in its capabilities.
 	BlobDir string
 }
 
 func Load() (Config, error) {
-	c := Config{FCMCredentialsFile: os.Getenv("FCM_CREDENTIALS_FILE"), Address: os.Getenv("HTTP_ADDR"), DatabaseURL: os.Getenv("DATABASE_URL"), DirectDatabaseURL: os.Getenv("DIRECT_DATABASE_URL")}
+	c := Config{FCMCredentialsFile: os.Getenv("FCM_CREDENTIALS_FILE"), Address: os.Getenv("HTTP_ADDR"), DatabaseURL: os.Getenv("DATABASE_URL"), DirectDatabaseURL: os.Getenv("DIRECT_DATABASE_URL"),
+		BlobDir: os.Getenv("BLOB_DIR")}
 	if c.Address == "" {
 		c.Address = ":8080"
 	}

@@ -10,10 +10,9 @@ dei contenuti in [DATA.md](DATA.md), i test in [TESTS.md](TESTS.md), l'ordine in
 [IMPLEMENTING.md](IMPLEMENTING.md).
 
 **Stato.** Account, sessioni, space e sincronizzazione dei progetti sul protocollo 2 (fase 1: un contatore per il
-server, giro ordinato con `until` e `page`), space condivisi (fase 2: inviti, membri, ruoli), note e versioni (fase 3)
-e task (fase 4) sono implementati e provati. Le immagini sono uno **scheletro**: tipi, DTO, interfacce, route e firme
-compilano e dicono che cosa deve fare ciascuno; i corpi rispondono `not_implemented`. Nelle tabelle qui sotto la
-colonna «Stato» dice `fatto` oppure la fase di IMPLEMENTING.md che lo scrive.
+server, giro ordinato con `until` e `page`), space condivisi (fase 2: inviti, membri, ruoli), note e versioni (fase 3),
+task (fase 4) e immagini (fase 5) sono implementati e provati: le cinque fasi di IMPLEMENTING.md sono scritte. Nelle
+tabelle qui sotto la colonna «Stato» dice `fatto`, con ciò che una fase ha deciso dove lo scheletro taceva.
 
 ## 1. Scelte di fondo
 
@@ -69,7 +68,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
-| `cmd/api/main.go` | Legge la configurazione, apre lo store, avvia listener degli avvisi, mittente FCM e server HTTP; pulizia oraria (sessioni; immagini inutilizzate dalla fase 5); spegnimento ordinato | fatto, con `PublicURL`; la fase 5 aggiunge `BlobDir` e la pulizia delle immagini. Le scadenze di 60 s non sono qui: le sposta `httpapi/api.go` per le sole route che le hanno |
+| `cmd/api/main.go` | Legge la configurazione, apre lo store e la directory delle immagini, avvia listener degli avvisi, mittente FCM e server HTTP; pulizia oraria (sessioni; immagini inutilizzate); spegnimento ordinato | fatto, con `PublicURL` e `BlobDir`. Le scadenze di 60 s non sono qui: le sposta `httpapi/api.go` per le sole route che le hanno |
 | `cmd/migrate/main.go` | Applica le migrazioni; `rotate-epochs` dopo il ripristino di un backup | fatto |
 | `cmd/create-user/main.go` | Crea un account da riga di comando, con la password da stdin | fatto |
 
@@ -77,7 +76,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
-| `config.go` | Variabili d'ambiente → `Config`, con i loro controlli | fatto; `BLOB_DIR` (fase 5) è dichiarata e non ancora letta |
+| `config.go` | Variabili d'ambiente → `Config`, con i loro controlli | fatto |
 
 ### `internal/auth`
 
@@ -98,7 +97,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `project.go` | `ProjectState`, `Project` | fatto |
 | `note.go` | `NoteState`, `NoteText`, `Note`, `StoredText`, `NoteVersion`; `NoteFault`, `TextHash` | fatto |
 | `task.go` | `TaskState`, `Task`, `MaxTaskLevels`; `TaskFault` | fatto |
-| `blob.go` | `BlobRef`, `BlobInfo`, tipi di immagine accettati; `ValidBlobFile`, `SniffBlobType` | tipi e `ValidBlobFile` fatti (servono a `NoteFault`); `SniffBlobType` fase 5 |
+| `blob.go` | `BlobRef`, `BlobInfo`, tipi di immagine accettati; `ValidBlobFile`, `SniffBlobType` | fatto |
 | `sync.go` | `SyncRequest`, `SyncDelta`, `SyncOutcome` e i codici d'esito, `Deletion`, `Kind`; le tappe di un giro (`Stages`) e il cursore `Page` | fatto |
 | `conflict.go` | `Decide`: l'unica regola di conflitto | fatto |
 | `limits.go` | `Limits` e `DefaultLimits`: i numeri annunciati ai client | fatto |
@@ -107,7 +106,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
-| `api.go` | `Store`, `Options`, `API`; `NewWithOptions` monta le route di ogni area e le intestazioni comuni; `/health` | fatto; `/v1/sync` ha una scadenza propria di 60 s, le immagini l'avranno dalla fase 5 |
+| `api.go` | `Store`, `Options`, `API`; `NewWithOptions` monta le route di ogni area e le intestazioni comuni; `/health` | fatto; `/v1/sync` e le immagini hanno una scadenza propria di 60 s |
 | `store.go` | Che cosa ogni area nuova chiede allo store: `SharingStore`, `ContentStore`, `VersionStore`, `BlobIndex` | fatto (interfacce) |
 | `respond.go` | Leggere un body JSON entro un limite; scrivere JSON ed errori; `refusals`: come ogni rifiuto del dominio diventa stato e codice | fatto |
 | `auth.go` | Bearer token, `authenticated`, forma di UUID e segreti | fatto |
@@ -117,7 +116,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `members.go` | Inviti e membri | fatto |
 | `sync.go` | `POST /v1/sync`: decodifica, errori di protocollo, una chiamata allo store, risposta | fatto |
 | `notes.go` | Versioni del testo di una nota | fatto |
-| `blobs.go` | Caricare e scaricare le immagini di uno space | fase 5 |
+| `blobs.go` | Caricare e scaricare le immagini di uno space, con il proprio limite del body | fatto |
 | `events.go` | `GET /v1/events` (SSE) | fatto; raggiunge ogni membro perché `touchSpace` ne muove la testa |
 | `capabilities.go` | `GET /v1/capabilities`; `syncKinds`, i tipi accettati da `/v1/sync`; registrazione del dispositivo per le push | fatto; ogni fase accende ciò che porta |
 | `dto_account.go`, `dto_space.go` | DTO di account e space | fatto |
@@ -138,12 +137,12 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `members.go` | Inviti e membri; `membersOf`; `leaveAll` | fatto |
 | `sync.go` | Una sincronizzazione: controlli di reset, ordine nella transazione, esiti riletti, pagina e istantanea | fatto per space e progetti; ogni fase aggiunge il suo tipo |
 | `sync_projects.go` | Scritture, eliminazioni, unione per nome e alias dei progetti | fatto |
-| `sync_notes.go` | Scritture ed eliminazioni delle note; intestazione e testo decisi a parte; `keepVersion` | fatto; `missingBlobs` fase 5 |
+| `sync_notes.go` | Scritture ed eliminazioni delle note; intestazione e testo decisi a parte; `keepVersion` | fatto |
 | `sync_tasks.go` | Scritture ed eliminazioni delle task; `dataFault`: il `data` che `jsonb` non conserva | fatto |
-| `integrity.go` | I collegamenti: ciò che segue un progetto, ciò che resta quando un bersaglio sparisce, `settleLinks`, tracce di chi cambia space | fatto; `copyBlobRefs` fase 5 |
+| `integrity.go` | I collegamenti: ciò che segue un progetto, ciò che resta quando un bersaglio sparisce, `settleLinks`, tracce di chi cambia space | fatto |
 | `pull.go` | Che cosa vede un account e che cosa è nuovo per lui; il giro ordinato per tappa; l'istantanea degli space | fatto |
 | `notes.go` | Leggere e ripristinare le versioni | fatto |
-| `blobs.go` | Quale space ha quale immagine; quota; immagini inutilizzate | fase 5 |
+| `blobs.go` | Quale space ha quale immagine; quota; immagini inutilizzate e impronte rilasciate; `missingBlobs`, `copyBlobRefs` | fatto |
 | `devices.go` | Dispositivi registrati per le push | fatto |
 | `events.go` | `LISTEN/NOTIFY` e canali che svegliano SSE e FCM | fatto |
 | `migrate.go` | Applica le migrazioni in ordine, in transazione, con checksum | fatto |
@@ -153,10 +152,9 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
 | `internal/blob/blob.go` | `Store`: salvare, aprire ed eliminare un file per hash | fatto (interfaccia) |
-| `internal/blob/dir.go` | `Dir`: l'implementazione su una directory, con scrittura atomica | fase 5 |
+| `internal/blob/dir.go` | `Dir`: l'implementazione su una directory, con scrittura atomica | fatto |
 | `internal/push/fcm.go` | Mittente FCM: ascolta gli avvisi dopo il commit e li accorpa | fatto |
-| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `012` |
-| `migrations/draft/*.sql` | Le migrazioni delle fasi (`013`), non incorporate: ogni fase sposta la sua in `migrations/` | bozza, provata su PostgreSQL |
+| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `013` |
 
 ## 4. Due modi di chiamare lo store
 
@@ -255,7 +253,14 @@ viene sostituito o perde resta in `note_versions` (`sync_notes.go`, `keepVersion
 Un'immagine è un file nominato dal suo SHA-256: non cambia mai, e caricarlo due volte è innocuo. Il file sta in un
 `blob.Store` (una directory, `BLOB_DIR`), una volta sola per tutto il server; la tabella `blobs` dice quale space lo
 ha, e nessun client può accorgersi che un file è condiviso fra space. Caricamenti e scaricamenti hanno route proprie,
-fuori dal giro di sync. Una pulizia oraria toglie ciò che nessuna nota cita più da 45 giorni.
+fuori dal giro di sync. Una nota che cambia space porta le sue immagini con sé copiando le righe dallo space che ha
+lasciato, mai da altri (`copyBlobRefs`).
+
+Una pulizia oraria (`cmd/api`) toglie le righe che nessuna nota viva, né una sua versione, cita più da 45 giorni
+(`UnusedBlobs`, con il lock comune); poi, per ogni impronta che nessuno space tiene più, chiede di nuovo
+(`BlobHeld`) e cancella il file. Le impronte di uno space eliminato e di un caricamento a cui è stata rifiutata la riga
+aspettano la pulizia in `released_blobs`: senza, le righe sparite per cascata lascerebbero i loro file sul disco per
+sempre, anche quelli di un account eliminato.
 
 ## 11. Transazioni, eventi e avvisi
 

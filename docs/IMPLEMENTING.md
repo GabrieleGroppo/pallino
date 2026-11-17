@@ -12,6 +12,10 @@ Per chi implementa space condivisi, note, task, versioni e immagini a partire da
 | Che cosa deve fare una funzione | Il commento sopra la sua firma, nel codice |
 | Che cosa deve essere vero | La descrizione sopra il suo test |
 
+**Stato.** Le cinque fasi sono fatte, e nessuna route risponde più `501`. Ciò che segue resta come racconto di
+com'era lo scheletro, delle regole con cui è stato scritto e di ciò che ogni fase ha deciso dove lo scheletro taceva:
+le regole di lavoro valgono per ogni modifica futura.
+
 ## Com'è fatto lo scheletro
 
 - **Tutto compila e i test di oggi passano.** Ciò che esisteva (account, sessioni, space, sincronizzazione dei
@@ -178,6 +182,32 @@ Confermate il 16 novembre 2026. Chiudono le cinque decisioni aperte di
 - **Capacità**: `kinds` guadagna `"task"`.
 
 ### Fase 5 — immagini
+
+**Fatta.** Rispetto a quanto scritto qui sotto:
+
+- `BlobRoom` e `AddBlob` ricevono i limiti come argomento, come gli altri metodi dello store che ne hanno bisogno;
+- la `013` ha una tabella in più, `released_blobs`: le impronte la cui ultima riga può essere sparita senza che la
+  pulizia la veda. Senza, i file di uno space eliminato (le sue righe vanno con lui, per cascata), e quindi degli space
+  di un account eliminato, e quelli di un caricamento a cui `AddBlob` rifiuta la riga, non li troverebbe nessuno:
+  `UnusedBlobs` vede solo le righe che elimina lei. `deleteSpace` e un `AddBlob` rifiutato vi mettono le impronte;
+  `UnusedBlobs` restituisce quelle che nessuno space tiene, e le toglie. Un account eliminato perde così anche le sue
+  immagini, alla pulizia successiva;
+- `UnusedBlobs` prende il lock comune: una nota che dichiara un'immagine è scritta prima (e l'immagine è usata) o dopo
+  (e la trova mancante, e lo dice nell'esito);
+- `copyBlobRefs` riceve lo stato della richiesta e copia solo dallo space che ogni nota ha lasciato (`st.moved` lo
+  ricorda), mai da un altro che ha lo stesso file. Gira dopo il passo 5 e prima delle eliminazioni degli space: una
+  nota spostata fuori da uno space che la stessa richiesta elimina porta con sé le sue immagini. Copia le immagini del
+  testo della nota, non quelle delle sue versioni;
+- `missing_blobs` è in ogni esito che porta una nota, anche quando il client non ha mandato il testo (uno
+  spostamento), calcolato sul testo del server dopo le copie;
+- un body più corto del suo `Content-Length` è `400 invalid_input`; `Dir.Put` con un'impronta che non è tale è
+  `cloud.ErrInvalid`, prima di toccare il disco;
+- in `TestNewDir` la directory che non si può scrivere si prova solo se i test non girano come root, che i permessi
+  non fermano;
+- un caricamento della stessa impronta che arriva fra `BlobHeld` e la cancellazione del file lo perde (il `GET`
+  risponde `404` e lo registra): la finestra è quella di un `unlink`, per un file che nessuno space teneva;
+- nel Compose `BLOB_DIR` è il volume `blob_data`, attivo per default; impostato vuoto nel `.env`, il server non tiene
+  immagini.
 
 - **Migrazione**: `013_blobs.sql`.
 - **`internal/cloud`**: `ValidBlobFile`, `SniffBlobType`.

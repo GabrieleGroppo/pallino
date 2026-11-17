@@ -87,7 +87,7 @@ func changedSpace(ctx context.Context, tx *sql.Tx, w *writing, id string) error 
 
 // deleteSpace removes a space and leaves a tombstone for every member, with reason "deleted", keeping the latest
 // deletion time. A nil deletedAt is the database's now(). The members are touched before their memberships go
-// with the cascade.
+// with the cascade, and the hashes of its images are released for the cleanup before their rows go with it.
 func deleteSpace(ctx context.Context, tx *sql.Tx, w *writing, id string, deletedAt *time.Time) error {
 	rev, err := w.next(ctx, tx)
 	if err != nil {
@@ -98,6 +98,10 @@ func deleteSpace(ctx context.Context, tx *sql.Tx, w *writing, id string, deleted
 	}
 	// Record every cascaded content deletion before its live row disappears, in the space it was in.
 	if err = endSpaceContent(ctx, tx, id, deletedAt, rev); err != nil {
+		return err
+	}
+	// Its images go with it; whether another space holds each file is for the cleanup to ask (blobs.go).
+	if _, err = tx.ExecContext(ctx, `INSERT INTO released_blobs(sha256) SELECT sha256 FROM blobs WHERE space_id=$1 ON CONFLICT DO NOTHING`, id); err != nil {
 		return err
 	}
 	if _, err = tx.ExecContext(ctx, `INSERT INTO space_tombstones(id,user_id,deleted_at,reason,owned) SELECT space_id,user_id,coalesce($2::timestamptz,now()),'deleted',role='owner' FROM space_memberships WHERE space_id=$1

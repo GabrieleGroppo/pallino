@@ -17,13 +17,6 @@ import (
 // (round_test.go, sharing_test.go, notes_test.go, versions_test.go, tasks_test.go, blobs_test.go) are written
 // with. Like wire_test.go, these are the tests' own types: never the server's DTOs.
 
-// phase skips a test of the skeleton until its phase of docs/IMPLEMENTING.md is written. Who writes a phase
-// deletes this line from its tests, one by one, and writes each body from the comment above it.
-func phase(t *testing.T, n int) {
-	t.Helper()
-	t.Skipf("phase %d of docs/IMPLEMENTING.md is not implemented", n)
-}
-
 // publicURL is the origin the test servers make invitation links with.
 const publicURL = "https://pallino.test"
 
