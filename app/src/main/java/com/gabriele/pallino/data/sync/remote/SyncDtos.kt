@@ -18,6 +18,8 @@ import kotlinx.serialization.json.JsonObject
 import com.gabriele.pallino.data.sync.NoteDeletion
 import com.gabriele.pallino.data.sync.RemoteNote
 import com.gabriele.pallino.data.sync.RemoteNoteText
+import com.gabriele.pallino.data.sync.RemoteTask
+import com.gabriele.pallino.data.sync.TaskDeletion
 
 /*
  * POST /v1/sync of Pallino Cloud's API v1 as it travels. Only HttpSyncApi uses these; the rest of the data layer sees
@@ -38,6 +40,10 @@ import com.gabriele.pallino.data.sync.RemoteNoteText
     @SerialName("project_id") val projectId: String?, @SerialName("updated_at") val updatedAt: String,
     @SerialName("base_revision") val baseRevision: Long, val data: JsonObject,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val text: NoteTextInputDto? = null)
+/** A link that isn't there is null, never left out. */
+@Serializable internal data class TaskInputDto(val id: String, @SerialName("space_id") val spaceId: String,
+    @SerialName("project_id") val projectId: String?, @SerialName("note_id") val noteId: String?, @SerialName("parent_id") val parentId: String?,
+    @SerialName("updated_at") val updatedAt: String, @SerialName("base_revision") val baseRevision: Long, val data: JsonObject)
 /**
  * [page] is left out when there is none: a server of protocol 1 refuses fields it doesn't know, and never gives one.
  */
@@ -48,20 +54,24 @@ import com.gabriele.pallino.data.sync.RemoteNoteText
     @EncodeDefault(EncodeDefault.Mode.NEVER) val page: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val epoch: String? = null,
     // only to a server that keeps notes: one of protocol 1 refuses fields it doesn't know
-    @EncodeDefault(EncodeDefault.Mode.NEVER) val notes: List<NoteInputDto> = emptyList()) {
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val notes: List<NoteInputDto> = emptyList(),
+    // only to a server that keeps tasks: one without them refuses the list (400 invalid_input)
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val tasks: List<TaskInputDto> = emptyList()) {
     companion object {
         /** Spaces without an id on the account aren't sent: they get one, and go, at the next sync. */
         fun of(r: SyncRequest) = ContentSyncRequestDto(r.since,
             r.projects.map { ProjectInputDto(it.id, it.spaceId, it.name, it.updatedAt, it.baseRevision) },
             r.deleted.map { ProjectDeleteInputDto(it.id, it.deletedAt, it.baseRevision) } +
-                r.deletedNotes.map { ProjectDeleteInputDto(it.id, it.deletedAt, it.baseRevision, kind = "note") },
+                r.deletedNotes.map { ProjectDeleteInputDto(it.id, it.deletedAt, it.baseRevision, kind = "note") } +
+                r.deletedTasks.map { ProjectDeleteInputDto(it.id, it.deletedAt, it.baseRevision, kind = "task") },
             r.spaces.mapNotNull { s -> s.remoteId?.let { SyncSpaceDto(it, s.name, s.palette, s.prompt, s.updatedAt.toString()) } },
             r.deletedSpaces.map { TombstoneDto(it.remoteId, it.deletedAt.toString()) },
             r.page?.takeIf { it.isNotEmpty() }, r.epoch?.takeIf { it.isNotEmpty() },
             r.notes.map { n ->
                 NoteInputDto(n.id, n.spaceId, n.projectId, n.updatedAt, n.baseRevision, n.data,
                     n.text?.let { NoteTextInputDto(it.title, it.body, it.updatedAt, it.baseRevision) })
-            })
+            },
+            r.tasks.map { TaskInputDto(it.id, it.spaceId, it.projectId, it.noteId, it.parentId, it.updatedAt, it.baseRevision, it.data) })
     }
 }
 
@@ -81,6 +91,7 @@ import com.gabriele.pallino.data.sync.RemoteNoteText
     val kind: String = "project", @SerialName("space_id") val spaceId: String? = null) {
     fun toModel() = ProjectDeletion(id, deletedAt, revision)
     fun toNote() = NoteDeletion(id, spaceId, deletedAt, revision)
+    fun toTask() = TaskDeletion(id, spaceId, deletedAt, revision)
 }
 @Serializable internal data class NoteTextDto(val title: String, val body: String, @SerialName("updated_at") val updatedAt: String)
 @Serializable internal data class NoteDto(val id: String, @SerialName("space_id") val spaceId: String, @SerialName("project_id") val projectId: String? = null,
@@ -88,19 +99,23 @@ import com.gabriele.pallino.data.sync.RemoteNoteText
     @SerialName("text_revision") val textRevision: Long = 0, val text: NoteTextDto? = null) {
     fun toModel() = RemoteNote(id, spaceId, projectId, updatedAt, revision, data, textRevision, text?.let { RemoteNoteText(it.title, it.body, it.updatedAt) })
 }
-@Serializable internal data class SyncOutcomeDto(val id: String, val code: String, val project: RemoteProjectDto? = null, val deleted: ProjectDeletionDto? = null,
-    val reason: String? = null, val kind: String = "project", val note: NoteDto? = null) {
-    fun toModel() = SyncOutcome(id, code, project?.toModel(), deleted?.takeIf { kind == "project" }?.toModel(), reason, kind, note?.toModel(),
-        deleted?.takeIf { kind == "note" }?.toNote())
+@Serializable internal data class TaskDto(val id: String, @SerialName("space_id") val spaceId: String, @SerialName("project_id") val projectId: String? = null,
+    @SerialName("note_id") val noteId: String? = null, @SerialName("parent_id") val parentId: String? = null,
+    @SerialName("updated_at") val updatedAt: String, val revision: Long, val data: JsonObject = JsonObject(emptyMap())) {
+    fun toModel() = RemoteTask(id, spaceId, projectId, noteId, parentId, updatedAt, revision, data)
 }
-/**
- * The answer, protocol 1 or 2. Of protocol 2 only [page] is read: notes and tasks aren't kept in step yet, and their
- * deletions aren't the projects'.
- */
+@Serializable internal data class SyncOutcomeDto(val id: String, val code: String, val project: RemoteProjectDto? = null, val deleted: ProjectDeletionDto? = null,
+    val reason: String? = null, val kind: String = "project", val note: NoteDto? = null, val task: TaskDto? = null) {
+    fun toModel() = SyncOutcome(id, code, project?.toModel(), deleted?.takeIf { kind == "project" }?.toModel(), reason, kind, note?.toModel(),
+        deleted?.takeIf { kind == "note" }?.toNote(), task?.toModel(), deleted?.takeIf { kind == "task" }?.toTask())
+}
+/** The answer, protocol 1 or 2: deletions are told apart by their kind (absent: a project's). */
 @Serializable internal data class SyncDeltaDto(val revision: Long, @SerialName("next_since") val nextSince: Long, val more: Boolean,
     val projects: List<RemoteProjectDto>, val deleted: List<ProjectDeletionDto>, val outcomes: List<SyncOutcomeDto>, val spaces: SyncResponseDto,
-    val page: String = "", val epoch: String = "", val notes: List<NoteDto> = emptyList(), val until: Long? = null) {
+    val page: String = "", val epoch: String = "", val notes: List<NoteDto> = emptyList(), val until: Long? = null,
+    val tasks: List<TaskDto> = emptyList()) {
     fun toModel() = SyncDelta(revision, nextSince, more, projects.map { it.toModel() }, deleted.filter { it.kind == "project" }.map { it.toModel() },
         outcomes.map { it.toModel() }, spaces.toRemote(), page.takeIf { more && it.isNotEmpty() }, epoch.ifEmpty { null },
-        notes.map { it.toModel() }, deleted.filter { it.kind == "note" }.map { it.toNote() }, until ?: revision)
+        notes.map { it.toModel() }, deleted.filter { it.kind == "note" }.map { it.toNote() }, until ?: revision,
+        tasks.map { it.toModel() }, deleted.filter { it.kind == "task" }.map { it.toTask() })
 }

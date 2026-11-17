@@ -16,6 +16,9 @@ import com.gabriele.pallino.data.sync.NoteRemoval
 import com.gabriele.pallino.data.sync.NoteText
 import com.gabriele.pallino.data.sync.NoteWrite
 import com.gabriele.pallino.data.sync.PendingNote
+import com.gabriele.pallino.data.sync.PendingTask
+import com.gabriele.pallino.data.sync.TaskRemoval
+import com.gabriele.pallino.data.sync.TaskWrite
 import com.gabriele.pallino.data.sync.ServerCapabilities
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.json.Json
@@ -46,11 +49,12 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
     private val clock: Clock = Clock.systemUTC()) : ContentSyncRepository {
     private val lock = Mutex()
     override suspend fun revision() = store.cursor()
-    /** Notes count only for a server that keeps them: against another one they would be waiting for ever. */
-    override fun observePending() = combine(spaces.observePending(), store.pending(), store.notesPending(),
-        capabilities?.observeCapabilities() ?: flowOf(null)) { s, p, n, c -> s || p || (n && keepsNotes(c)) }
+    /** Notes and tasks count only for a server that keeps them: against another one they would be waiting for ever. */
+    override fun observePending() = combine(spaces.observePending(), store.pending(), store.notesPending(), store.tasksPending(),
+        capabilities?.observeCapabilities() ?: flowOf(null)) { s, p, n, t, c -> s || p || (n && keepsNotes(c)) || (t && keepsTasks(c)) }
 
     private fun keepsNotes(c: ServerCapabilities?) = c != null && c.protocol >= 2 && "note" in c.kinds
+    private fun keepsTasks(c: ServerCapabilities?) = keepsNotes(c) && "task" in c!!.kinds
     override fun observeRefused() = store.refused()
     override fun observeEvents() = if (session.account.value is CloudAccount.SignedIn) events.events() else emptyFlow()
     override suspend fun forgetAccount() = lock.withLock { spaces.forget() }
@@ -94,6 +98,24 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
         return out
     }
 
+    /**
+     * The tasks of [all] that go in one request with the notes [notes]: in order (parents first), up to [room] writes and
+     * about [budget] bytes, each with what it points to on the account, in the request, or before it in the batch.
+     */
+    private fun batchTasks(all: List<PendingTask>, notes: Set<String>, room: Int, budget: Long): List<PendingTask> {
+        var bytes = 0L
+        val out = mutableListOf<PendingTask>()
+        val going = HashSet<String>()
+        for (t in PendingTask.sendable(all, notes)) {
+            if (out.size >= room || (out.isNotEmpty() && bytes + t.bytes > budget)) break
+            if (t.waitsForParent != null && t.waitsForParent !in going) continue
+            out += t
+            going += t.id
+            bytes += t.bytes
+        }
+        return out
+    }
+
     private fun writeOf(n: PendingNote) = NoteWrite(n.id, n.spaceId!!, n.projectId, n.updatedAt, n.baseRevision,
         NoteDataCodec.write(n.header!!, n.raw?.let { runCatching { Json.parseToJsonElement(it) as JsonObject }.getOrNull() }),
         if (n.withText) NoteText(n.title, n.body, n.textUpdatedAt, n.textBaseRevision) else null)
@@ -104,8 +126,9 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
         val abilities = abilities()
         val protocol = abilities.protocol
         val notesToo = keepsNotes(abilities)
+        val tasksToo = keepsTasks(abilities)
         // a kind new to this phone: the cursor goes back to bring it whole (for another account, after forgetting the last)
-        val kinds = if (notesToo) setOf("project", "note") else setOf("project")
+        val kinds = setOfNotNull("project", "note".takeIf { notesToo }, "task".takeIf { tasksToo })
         if (store.account() == key) store.startKinds(kinds)
         // a round in pages (protocol 2) goes on from where the last answer left it, with the same since
         var page: String? = null
@@ -154,15 +177,23 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             val writes = abilities.limits.writes
             val pending = if (initial) emptyList() else store.prepare().filter { it.local == null || ids[it.local.space] != null }.take(writes)
             // notes after the projects they may be in, within what is left of the request
-            val notes = if (initial || !notesToo || pending.size >= writes) emptyList()
-                else batch(store.prepareNotes(clock.instant().minus(TEXT_QUIET)), writes - pending.size, abilities.limits.bodyBytes * 3 / 4)
-            // Space removals wait until every local project and note movement has been sent.
-            val deleted = if (initial || pending.size + notes.size >= writes) emptyList() else local.deleted.filter { it.pending }
+            val budget = abilities.limits.bodyBytes * 3 / 4
+            val allNotes = if (initial || !notesToo || pending.size >= writes) emptyList() else store.prepareNotes(clock.instant().minus(TEXT_QUIET))
+            val notes = batch(allNotes, writes - pending.size, budget)
+            // tasks after the notes they may point to (all of them gone, or going), parents before subtasks
+            val allTasks = if (initial || !tasksToo || notes.size < allNotes.size || pending.size + notes.size >= writes) emptyList() else store.prepareTasks()
+            val noteIds = notes.mapTo(HashSet()) { it.id }
+            val tasks = batchTasks(allTasks, noteIds, writes - pending.size - notes.size, budget - notes.sumOf { it.bytes.toLong() })
+            // Space removals wait until every local project, note and task movement has been sent.
+            val drained = notes.size == allNotes.size && tasks.size == PendingTask.sendable(allTasks, noteIds).size
+            val deleted = if (initial || !drained || pending.size + notes.size + tasks.size >= writes) emptyList() else local.deleted.filter { it.pending }
             val request = SyncRequest(since, page, store.epoch(),
                 projects = pending.mapNotNull { p -> p.local?.let { ProjectWrite(p.remoteId, ids[it.space]!!, it.name, p.updatedAt, p.baseRevision) } },
                 deleted = pending.filter { it.deletedAt != null }.map { ProjectRemoval(it.remoteId, it.deletedAt!!, it.baseRevision) },
                 notes = notes.filter { it.deletedAt == null }.map(::writeOf),
                 deletedNotes = notes.filter { it.deletedAt != null }.map { NoteRemoval(it.id, it.deletedAt!!, it.baseRevision) },
+                tasks = tasks.filter { it.deletedAt == null }.map { TaskWrite(it.id, it.spaceId!!, it.projectId, it.noteId, it.parentId, it.updatedAt, it.baseRevision, it.data!!) },
+                deletedTasks = tasks.filter { it.deletedAt != null }.map { TaskRemoval(it.id, it.deletedAt!!, it.baseRevision) },
                 // protocol 2 answers with every space whatever is sent: only what changed here goes
                 spaces = if (protocol >= 2) local.spaces.filter { it.pending } else local.spaces, deletedSpaces = deleted)
             when (val result = session.authorized { server, token -> api.sync(server, token, request) }) {
@@ -175,13 +206,15 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
                 } else return@withLock SyncSpacesResult.Failed(result.error)
                 is CloudResult.Ok -> {
                     if (session.account.value != who) return@withLock SyncSpacesResult.NotSignedIn
-                    if (!store.apply(key, local.copy(deleted = deleted), pending, result.value, initial, notes)) return@withLock SyncSpacesResult.Failed(CloudError.Unreachable)
+                    if (!store.apply(key, local.copy(deleted = deleted), pending, result.value, initial, notes, tasks)) return@withLock SyncSpacesResult.Failed(CloudError.Unreachable)
                     page = result.value.page
                     roundSince = since
                     if (!result.value.more) {
                         initial = false
                         val notesLeft = notesToo && store.prepareNotes(clock.instant().minus(TEXT_QUIET)).isNotEmpty()
-                        if (store.prepare().isEmpty() && spaces.read().deleted.none { it.pending } && !notesLeft) return@withLock SyncSpacesResult.Synced
+                        // a task that waits for a note still resting isn't left to send now
+                        val tasksLeft = tasksToo && !notesLeft && PendingTask.sendable(store.prepareTasks(), emptySet()).isNotEmpty()
+                        if (store.prepare().isEmpty() && spaces.read().deleted.none { it.pending } && !notesLeft && !tasksLeft) return@withLock SyncSpacesResult.Synced
                     }
                 }
             }

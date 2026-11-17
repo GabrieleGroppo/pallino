@@ -147,6 +147,9 @@ class RoomStore(
     /** Whether a note change hasn't reached the account yet; notes from before the sync have no row and count too. */
     fun observeNotesToSync(): Flow<Boolean> = opening { db.data().observeNotesToSync() }
 
+    /** Whether a task change hasn't reached the account yet; tasks from before the sync have no row and count too. */
+    fun observeTasksToSync(): Flow<Boolean> = opening { db.data().observeTasksToSync() }
+
     fun observeRefusedProjects(): Flow<List<RefusedProjectRow>> = opening { db.data().observeRefusedProjects() }
 
     fun observeMeta(key: String): Flow<String?> = opening { db.data().observeMeta(key) }

@@ -33,7 +33,18 @@ import com.gabriele.pallino.logic.notes.imageFiles
  */
 
 /** A task as its rows. */
-data class TaskRows(val task: TaskEntity, val tags: List<TaskTagEntity>, val reminders: List<ReminderEntity>)
+data class TaskRows(val task: TaskEntity, val tags: List<TaskTagEntity>, val reminders: List<ReminderEntity>) {
+    /** The rows as the task's data makes them, without when it last changed: what says that it changed. */
+    fun withoutStamp() = if (task.updatedAt == null) this else copy(task = task.copy(updatedAt = null))
+
+    fun movedTo(position: Long) = copy(task = task.copy(position = position))
+
+    /** With [updatedAt] as when it last changed. */
+    fun stamped(updatedAt: String?) = copy(task = task.copy(updatedAt = updatedAt))
+
+    /** What of it goes to Pallino Cloud: everything but its place in the list and when it changed. */
+    fun content() = TaskRows(task.copy(position = 0, updatedAt = null), tags, reminders)
+}
 
 fun Task.toRows(position: Long) = TaskRows(
     TaskEntity(

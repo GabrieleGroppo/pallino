@@ -15,6 +15,7 @@ import com.gabriele.pallino.data.sync.NoteDataCodec
 import com.gabriele.pallino.data.sync.NoteDeletion
 import com.gabriele.pallino.data.sync.NoteHeaderData
 import com.gabriele.pallino.data.sync.PendingNote
+import com.gabriele.pallino.data.sync.PendingTask
 import com.gabriele.pallino.data.sync.RemoteNote
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.data.projects.PendingProject
@@ -48,8 +49,11 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         dao.sendAllProjectsAgain()
         dao.sendAllSpacesAgain()
         dao.sendAllNotesAgain()
+        dao.sendAllTasksAgain()
     }
     override fun notesPending() = data.observeNotesToSync()
+    override fun tasksPending() = data.observeTasksToSync()
+    override suspend fun prepareTasks(): List<PendingTask> = data.editWithSync { editor, dao -> TaskSyncRows.prepare(editor, dao) }
     override suspend fun startKinds(kinds: Set<String>) {
         val known = data.meta(KINDS)[KINDS]?.split(',')?.filter { it.isNotEmpty() }?.toSet() ?: setOf("project")
         if (known.containsAll(kinds) && kinds.containsAll(known)) return
@@ -118,7 +122,7 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
     }
 
     override suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean,
-        sentNotes: List<PendingNote>): Boolean = data.editWithSync { editor, dao ->
+        sentNotes: List<PendingNote>, sentTasks: List<PendingTask>): Boolean = data.editWithSync { editor, dao ->
         if (dao.meta("cloud_account") != account) return@editWithSync false
         val remoteSpaces = delta.spaces
         // Create/update parents first, but keep deleted spaces until their moved projects have been applied.
@@ -153,8 +157,9 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
             editor.deleteProject(ProjectId(row.projectId))
             dao.upsertProjectSync(listOf(row.copy(remoteId = d.id, deletedAt = d.deletedAt, baseRevision = d.revision, pending = false)))
         }
-        // Acks settle only sent versions. Pull pages may contain an older version of the same row.
-        delta.outcomes.forEach { o ->
+        // Acks settle only sent versions. Pull pages may contain an older version of the same row. Those of notes and
+        // tasks are theirs (an `invalid_space` of a note isn't a project waiting for its space)
+        delta.outcomes.filter { it.kind == "project" }.forEach { o ->
             when {
                 o.project != null -> take(o.project, o.id)
                 o.deleted != null -> remove(o.deleted, o.id)
@@ -188,6 +193,8 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         delta.projects.forEach { take(it) }
         delta.deleted.forEach { remove(it) }
         applyNotes(editor, dao, delta, sentNotes, spaceIds)?.let { blocked = minOf(blocked ?: it, it) }
+        // after the notes they may point to
+        TaskSyncRows.apply(editor, dao, delta, sentTasks, spaceIds)?.let { blocked = minOf(blocked ?: it, it) }
         if (!delta.more && blocked == null) spaces.applyTo(editor, dao, sentSpaces, remoteSpaces)
         val next = blocked?.let { minOf(delta.nextSince, (it - 1).coerceAtLeast(0)) } ?: delta.nextSince
         dao.upsertMeta(MetaEntity(CURSOR, next.toString()))
@@ -311,7 +318,7 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         const val CURSOR = "sync_revision"
         const val INITIALIZED = "sync_initialized"
         const val EPOCH = "sync_epoch"
-        /** The contents kept in step ("project,note"), so that a kind new to this phone starts from the beginning. */
+        /** The contents kept in step ("note,project,task"), so that a kind new to this phone starts from the beginning. */
         const val KINDS = "sync_kinds"
         private val CANONICAL_UUID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
         /** The account ("server|id") the ids in space_sync and project_sync are of (RoomSpaceSyncStore sets it). */

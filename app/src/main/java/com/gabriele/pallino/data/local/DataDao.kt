@@ -64,6 +64,11 @@ interface DataDao {
     fun updateNoteDerived(id: String, preview: String, version: Int, todoTotal: Int, todoDone: Int, titleLine: Int?)
 
     @Upsert fun upsertTasks(rows: List<TaskEntity>)
+    // some tasks whole, a row at a time: what the sync applies of a page
+    @Query("SELECT * FROM tasks WHERE id IN (:ids)") fun tasks(ids: List<String>): List<TaskEntity>
+    @Query("SELECT * FROM task_tags WHERE task_id IN (:taskIds) ORDER BY task_id, position") fun taskTags(taskIds: List<String>): List<TaskTagEntity>
+    @Query("SELECT * FROM task_reminders WHERE task_id IN (:taskIds) ORDER BY task_id, position") fun reminders(taskIds: List<String>): List<ReminderEntity>
+    @Query("SELECT MIN(position) FROM tasks") fun firstTaskPosition(): Long?
 
     // the pictures of the notes
     @Upsert fun upsertAttachments(rows: List<AttachmentEntity>)
@@ -117,6 +122,15 @@ interface DataDao {
     @Query("UPDATE note_sync SET base_revision = 0, text_base_revision = 0, pending = 1, text_pending = deleted_at IS NULL") fun sendAllNotesAgain()
     @Query("SELECT EXISTS(SELECT 1 FROM note_sync WHERE pending OR text_pending) OR EXISTS(SELECT 1 FROM notes WHERE id NOT IN (SELECT note_id FROM note_sync))")
     fun observeNotesToSync(): Flow<Boolean>
+    @Query("SELECT * FROM task_sync WHERE task_id IN (:ids)") fun taskSync(ids: List<String>): List<TaskSyncEntity>
+    @Query("SELECT * FROM task_sync WHERE pending") fun pendingTaskSync(): List<TaskSyncEntity>
+    @Query("SELECT id FROM tasks WHERE id NOT IN (SELECT task_id FROM task_sync)") fun tasksNeverSynced(): List<String>
+    @Upsert fun upsertTaskSync(rows: List<TaskSyncEntity>)
+    @Query("DELETE FROM task_sync WHERE task_id IN (:ids)") fun deleteTaskSync(ids: List<String>)
+    @Query("DELETE FROM task_sync") fun clearTaskSync()
+    @Query("UPDATE task_sync SET base_revision = 0, pending = 1") fun sendAllTasksAgain()
+    @Query("SELECT EXISTS(SELECT 1 FROM task_sync WHERE pending) OR EXISTS(SELECT 1 FROM tasks WHERE id NOT IN (SELECT task_id FROM task_sync))")
+    fun observeTasksToSync(): Flow<Boolean>
     @Query("SELECT * FROM project_sync") fun projectSync(): List<ProjectSyncEntity>
     @Query("SELECT p.name AS name, s.error AS reason FROM project_sync s JOIN projects p ON p.id = s.project_id WHERE s.error IS NOT NULL ORDER BY p.name")
     fun observeRefusedProjects(): Flow<List<RefusedProjectRow>>

@@ -177,6 +177,11 @@ data class TaskEntity(
     val habit: String,
     /** The note's words it was extracted from, or empty. Since version 2. */
     @ColumnInfo(defaultValue = "") val source: String = "",
+    /**
+     * When something of it but its place in the list last changed, here or on Pallino Cloud, ISO-8601; null for tasks
+     * from before version 14, whose age isn't known. Since version 14.
+     */
+    @ColumnInfo(name = "updated_at") val updatedAt: String? = null,
 )
 
 @Entity(

@@ -257,6 +257,26 @@ class PallinoDatabaseMigrationTest {
         helper.runMigrationsAndValidate(FILE, 13, true, MIGRATION_9_10).close()
     }
 
+    @Test fun version14KeepsTheTasksOfAgeUnknownAndKnowsNoneOnTheAccount() {
+        helper.createDatabase(FILE, 13).apply {
+            execSQL(
+                """INSERT INTO tasks (id, space_id, position, title, description, due_day, time, deadline_day, deadline_time,
+                   priority, duration_minutes, who, location, done, started, note_id, parent_id, project_id, recurrence, habit, source)
+                   VALUES ('t1', 's1', 0, 'Call Luca', '', 20760, '5:00 PM', NULL, '', 2, NULL, 'me', '', 0, 0, NULL, NULL, NULL, NULL, '{}', '')""",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 14, true, MIGRATION_9_10).close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
+            .allowMainThreadQueries().build()
+        try {
+            val task = db.data().tasks().single()
+            assertEquals("Call Luca", task.title)
+            assertEquals(null, task.updatedAt)
+            assertEquals(listOf("t1"), db.data().tasksNeverSynced())
+        } finally { db.close() }
+    }
+
     @Test fun version12KeepsTheSyncBookkeepingAsTheOwnersWithNothingRefused() {
         helper.createDatabase(FILE, 11).apply {
             execSQL("INSERT INTO space_sync(space_id,remote_id,updated_at,deleted_at,pending) VALUES('s1','r1','2026-11-01T00:00:00Z',NULL,0)")

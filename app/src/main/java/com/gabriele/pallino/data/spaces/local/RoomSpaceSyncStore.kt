@@ -36,6 +36,7 @@ internal class RoomSpaceSyncStore(
         if (dao.meta(ACCOUNT) != account) {
             dao.clearProjectSync()
             dao.clearNoteSync()
+            dao.clearTaskSync()
             dao.deleteMeta("sync_kinds")
             dao.deleteMeta("sync_revision")
             dao.deleteMeta("sync_initialized")
@@ -51,6 +52,7 @@ internal class RoomSpaceSyncStore(
         dao.clearSpaceSync()
         dao.clearProjectSync()
         dao.clearNoteSync()
+        dao.clearTaskSync()
         dao.deleteMeta("sync_kinds")
         dao.deleteMeta("sync_revision")
         dao.deleteMeta("sync_initialized")
@@ -123,27 +125,34 @@ internal class RoomSpaceSyncStore(
         dao.upsertSpaceSync(written.filter { it.remoteId == null })
         dao.upsertSpaceSync(written.filter { it.remoteId != null })
         rememberSharing(dao, remote)
+        // the others in a shared space are people of it, to give its tasks to (pallino-cloud's DATA.md, «who»)
+        editor.knowPeople(dao.spaceSync().filter { it.deletedAt == null && it.remoteId != null }.associate { row ->
+            SpaceId(row.spaceId) to SpaceMembersCodec.read(row.members).filter { it.role != SpaceMembersCodec.LEFT && it.id != row.membershipId }.map { it.name }
+        })
         rememberConflicts(editor, dao, takes)
     }
 
     /**
      * This account is out of shared space [id] (removed by its owner, or it left): the space and what in it is on the
      * account go from here without the trash, and nothing about them is sent. What is only on this phone (tasks and
-     * notes, which the account doesn't keep yet) goes to the trash with the space instead, as no one else has it. When
-     * it is the last space here, an empty Personal is made first.
+     * notes that never reached the account) goes to the trash with the space instead, as no one else has it. When it is
+     * the last space here, an empty Personal is made first.
      */
     private fun lose(editor: DataEditor, dao: DataDao, id: SpaceId) {
         if (editor.spaceOf(id) == null) return
         val projects = editor.projects.filter { it.space == id }.map { it.id.value }
         val notes = editor.notes.filter { it.space == id }.map { it.id.value }
+        val tasks = editor.tasks.filter { it.space == id }.map { it.id.value }
         val onAccount = notes.chunked(500).flatMap { dao.noteSync(it) }.filter { it.onAccount && it.deletedAt == null }.map { it.noteId }.toSet()
-        // tasks aren't on the account yet, nor are notes that never went
-        val onlyHere = editor.tasks.any { it.space == id } || notes.any { it !in onAccount }
+        val tasksOnAccount = tasks.chunked(500).flatMap { dao.taskSync(it) }.filter { it.onAccount && it.deletedAt == null }.map { it.taskId }.toSet()
+        // notes and tasks that never went (or a server that doesn't keep them)
+        val onlyHere = tasks.any { it !in tasksOnAccount } || notes.any { it !in onAccount }
         if (editor.spaces.size <= 1) editor.addSpace("Personal", 0)
         editor.deleteSpace(id, null, toTrash = onlyHere)
-        // the account's projects and notes: nothing to tell it of them
+        // the account's projects, notes and tasks: nothing to tell it of them
         dao.deleteProjectSync(projects)
         notes.chunked(500).forEach { dao.deleteNoteSync(it) }
+        tasks.chunked(500).forEach { dao.deleteTaskSync(it) }
     }
 
     /**
@@ -154,7 +163,10 @@ internal class RoomSpaceSyncStore(
         val byRemote = remote.spaces.associateBy { it.id }
         val changed = dao.spaceSync().filter { it.remoteId != null && it.deletedAt == null }.mapNotNull { row ->
             val r = byRemote[row.remoteId] ?: return@mapNotNull null
-            val members = r.sharing?.members?.let { m -> SpaceMembersCodec.write(m.map { SpaceMembersCodec.Row(it.id, it.name, it.role) }) } ?: row.members
+            // those who left stay, with their last name, for the tasks still assigned to them
+            val members = r.sharing?.members?.let { m ->
+                SpaceMembersCodec.write(SpaceMembersCodec.merge(SpaceMembersCodec.read(row.members), m.map { SpaceMembersCodec.Row(it.id, it.name, it.role) }))
+            } ?: row.members
             val updated = row.copy(role = if (r.owned) "owner" else "member", membershipId = r.sharing?.membershipId ?: row.membershipId,
                 owner = r.sharing?.owner ?: row.owner, members = members)
             updated.takeIf { it != row }

@@ -64,7 +64,11 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
      * Every task, in list order. Read the first time something needs them, as [notes] and [trash]: what reads or changes
      * only the spaces, the projects or the preferences doesn't read the tasks and the texts of the notes.
      */
-    val tasks: MutableList<Task> by lazy { persistence?.loadTasks()?.toMutableList() ?: mutableListOf<Task>().also { tasksUnsaved = true } }
+    private val tasksLoad = lazy { persistence?.loadTasks()?.toMutableList() ?: mutableListOf<Task>().also { tasksUnsaved = true } }
+    val tasks: MutableList<Task> by tasksLoad
+
+    /** Whether [tasks] has been read in this editor's life, as [notesLoaded] says of the notes. */
+    val tasksLoaded: Boolean get() = tasksLoad.isInitialized()
 
     /** Every note, whole, in list order; read the first time something needs them. */
     private val notesLoad = lazy { persistence?.loadNotes()?.toMutableList() ?: mutableListOf<Note>().also { notesUnsaved = true } }
@@ -1196,15 +1200,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     }
 
     /** A project belongs to one space: a task or note moved elsewhere leaves it. Tags are [MAX_TAGS] at most. */
-    private fun fit(task: Task) = task.copy(tags = capTags(task.tags)).let { original ->
-        val r = original.recurrence
-        val date = r?.let { original.day ?: it.first(currentDay()) }
-        val t = if (r == null || date == null) original else original.copy(
-            day = date,
-            recurrence = r.copy(anchorDay = r.anchorDay ?: date.dayOfMonth),
-        )
-        if (t.projectId == null || project(t.projectId)?.space == t.space) t else t.copy(projectId = null)
-    }
+    private fun fit(task: Task) = fitTask(task, ::currentDay) { project(it)?.space }
     private fun fit(note: Note) = fitNote(note) { project(it)?.space }
 
     /** What Focus ranks with: each space's prompt and the project names. */
@@ -1435,6 +1431,79 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         if (i < 0 || tasks[i].done || tasks[i].started == started) return
         tasks[i] = tasks[i].copy(started = started)
         saveTasks()
+    }
+
+    /**
+     * Tasks as Pallino Cloud has them, in one save: each one here takes the account's, in its place; a new one goes at
+     * the top, as one just made does. The app's rules hold (a project only of the task's space, three tags at most), and
+     * a name it is assigned to is one of its space's people.
+     */
+    fun takeTasks(taken: List<Task>) {
+        if (taken.isEmpty()) return
+        val index = tasks.withIndex().associate { (i, t) -> t.id to i }
+        val fresh = mutableListOf<Task>()
+        taken.forEach { t ->
+            val fitted = fit(t)
+            val i = index[t.id]
+            if (i != null) tasks[i] = fitted else fresh += fitted
+        }
+        tasks.addAll(0, fresh)
+        knowPeopleOf(taken)
+        saveTasks()
+    }
+
+    /**
+     * The names [taken] are assigned to, as people of their spaces when they aren't yet (tasks the sync wrote a row at a
+     * time, or took): saved only when one was added.
+     */
+    fun knowPeopleOf(taken: Collection<Task>) =
+        knowPeople(taken.filter { it.who.isNotEmpty() && it.who != ME }.groupBy({ it.space }, { it.who }))
+
+    /**
+     * [names] as people of their spaces, those that aren't yet (the members of a shared space, the names of tasks that
+     * came from Pallino Cloud): saved only when one was added.
+     */
+    fun knowPeople(names: Map<SpaceId, Collection<String>>) {
+        val before = spaces.toList()
+        names.forEach { (space, those) ->
+            val i = spaceIndex(space).takeIf { it >= 0 } ?: return@forEach
+            those.map(::tidyName).filter { it.isNotEmpty() && !it.equals(ME, true) }.forEach { name ->
+                val s = spaces[i]
+                if (s.people.none { personKey(it.name) == personKey(name) }) spaces[i] = s.copy(people = s.people + Person(name))
+            }
+        }
+        if (spaces != before) saveSpaces()
+    }
+
+    /**
+     * Gives task [old] the id [new], with its subtasks: for a task whose id the account can't take (not a UUID, or
+     * another account's). False when there is no [old] or [new] is taken.
+     */
+    fun changeTaskId(old: TaskId, new: TaskId): Boolean {
+        val i = tasks.indexOfFirst { it.id == old }
+        if (i < 0 || tasks.any { it.id == new }) return false
+        tasks[i] = tasks[i].copy(id = new)
+        tasks.forEachIndexed { j, t -> if (t.parentId == old) tasks[j] = t.copy(parentId = new) }
+        saveTasks()
+        return true
+    }
+
+    /**
+     * Tasks deleted elsewhere (on the Pallino Cloud account), saved together: each into the trash with an entry of its
+     * own. Its subtasks stay, as [deleteTask] leaves them: the link to it is emptied as the transaction ends, as the
+     * account did on its side, so they aren't changes of this phone to send. Returns the entries.
+     */
+    fun trashTasks(ids: Collection<TaskId>): List<Long> {
+        val entries = ids.mapNotNull { id ->
+            val i = tasks.indexOfFirst { it.id == id }
+            if (i < 0) return@mapNotNull null
+            val t = tasks[i]
+            intoTrash(Trashed("Task “${t.title}”", tasks = listOf(t), taskIndex = i)).also { tasks.removeAt(i) }
+        }
+        if (entries.isEmpty()) return entries
+        saveTrash()
+        saveTasks()
+        return entries
     }
 
     /** Deletes one task into the trash (subtasks it has stay as they are); [restore] with what it returns puts it back. */

@@ -230,13 +230,27 @@ class RoomPersistence(
         if (!saved("tasks")) null else taskRows().also { rows -> lastTasks = rows.associateBy { it.task.id } }.map { it.toModel() }
     }
 
-    /** Writes the tasks that changed; the order is kept with [orderKeys], so a task added or moved is one row. */
+    /**
+     * Writes the tasks that changed; the order is kept with [orderKeys], so a task added or moved is one row. A task that
+     * changed (not only moved) gets [TaskEntity.updatedAt] now, and its mark for Pallino Cloud ([TaskSyncMarks]).
+     */
     override fun saveTasks(tasks: List<Task>) {
         val before = lastTasks ?: taskRows().associateBy { it.task.id }
         val keys = orderKeys(tasks.map { it.id.value }) { before[it]?.task?.position }
-        val rows = tasks.mapIndexed { i, t -> t.toRows(keys[i]) }
+        val now = clock.instant().toString()
+        val rows = tasks.mapIndexed { i, t ->
+            val row = t.toRows(keys[i])
+            val old = before[row.task.id]
+            when {
+                old == null -> row.stamped(now)
+                // the same but for its place in the list: it keeps when it last changed
+                old.withoutStamp().movedTo(row.task.position) == row -> if (old.task.position == row.task.position) old else old.movedTo(row.task.position)
+                else -> row.stamped(now)
+            }
+        }
         val (gone, changed) = diff(before, rows) { it.task.id }
         db.runInTransaction {
+            TaskSyncMarks.mark(dao, gone.map { before[it] to null } + changed.map { before[it.task.id] to it }, now)
             chunked(gone) {
                 dao.deleteTasks(it)
                 dao.deleteTaskTags(it)

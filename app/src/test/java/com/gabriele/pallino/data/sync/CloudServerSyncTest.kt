@@ -109,8 +109,9 @@ class CloudServerSyncTest {
         }
         private val countedStore = object : ContentSyncStore by store {
             override suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean,
-                sentNotes: List<PendingNote>) = store.apply(account, sentSpaces, sent, delta, initial, sentNotes).also { touched++ }
+                sentNotes: List<PendingNote>, sentTasks: List<PendingTask>) = store.apply(account, sentSpaces, sent, delta, initial, sentNotes, sentTasks).also { touched++ }
             override suspend fun prepareNotes(quietSince: java.time.Instant) = store.prepareNotes(quietSince).also { touched++ }
+            override suspend fun prepareTasks() = store.prepareTasks().also { touched++ }
         }
         private val capabilities = CloudCapabilitiesRepository(session, HttpCapabilitiesApi(http))
         val sync = CloudContentSyncRepository(session, HttpSyncApi(http), HttpSpacesApi(http), countedSpaces, countedStore,
@@ -356,7 +357,7 @@ class CloudServerSyncTest {
         val link = call("POST", "/v1/spaces/$space/invitations", a.token()).getValue("link").jsonPrimitive.content
         call("POST", "/v1/invitations/accept", c.token(), """{"token":"${link.substringAfter('#')}","name":"Anna"}""")
         assertTrue(c.settle() >= 1)
-        // tasks don't go to the account yet: this one is only on her phone
+        // only on her phone: it hasn't gone yet when she is removed, and then the account refuses it (invalid_space)
         c.data.edit { addTask(com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId.new(), spaces.first { it.name == "Casa" }.id, "Buy milk")) }
         val members = call("GET", "/v1/spaces/$space/members", a.token()).getValue("list").jsonArray
         val her = members.map { it.jsonObject }.first { it.getValue("role").jsonPrimitive.content == "member" }.getValue("id").jsonPrimitive.content
@@ -578,6 +579,71 @@ class CloudServerSyncTest {
         // a note only on this phone has no history yet
         a.data.edit { addNote(com.gabriele.pallino.data.Note(com.gabriele.pallino.data.NoteId("00000000-0000-4000-8000-${UUID.randomUUID().toString().takeLast(12)}"), spaces.first().id, "Local", "x")) }
         assertEquals(com.gabriele.pallino.data.notes.VersionsResult.NotOnAccount, a.versions.versions(a.note("Local").id))
+    }
+
+    /** Whether the server keeps tasks (phase 4 of pallino-cloud): without it these tests have nothing to try. */
+    private fun assumeTasks() = assumeTrue("the server doesn't keep tasks", "task" in (call("GET", "/v1/capabilities")["sync"] as? JsonObject)
+        ?.get("kinds")?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty())
+
+    private suspend fun Phone.task(title: String) = data.edit { tasks.first { it.title == title } }
+
+    @Test fun aTaskWithItsSubtaskAndItsNoteReachesTheOtherPhone() = runBlocking {
+        assumeTasks()
+        val (note, parent) = a.data.edit {
+            val n = addNote(com.gabriele.pallino.data.Note(com.gabriele.pallino.data.NoteId.new(), spaces.first().id, "Trip", "to Turin"))
+            n to addTask(com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId.new(), spaces.first().id, "Book the train",
+                day = java.time.LocalDate.of(2026, 12, 1), prio = 2, who = com.gabriele.pallino.data.ME, noteId = n.id))
+        }
+        a.data.edit { addSubtask(parent.id, com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId.new(), spaces.first().id, "Pick the seats")) }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        val there = b.task("Book the train")
+        assertEquals(note.id, there.noteId)
+        assertEquals(com.gabriele.pallino.data.ME, there.who)
+        assertEquals(java.time.LocalDate.of(2026, 12, 1), there.day)
+        assertEquals(parent.id, b.task("Pick the seats").parentId)
+        // "me" went as this account's membership in the space
+        assertTrue(a.syncs.none { it.contains("\"who\":\"me\"") })
+        assertEquals(SyncCheck.UpToDate, a.sync.check())
+        assertEquals(SyncCheck.UpToDate, b.sync.check())
+    }
+
+    @Test fun aTaskCompletedOfflineArrivesAndADeletionGoesToTheOthersTrash() = runBlocking {
+        assumeTasks()
+        val t = a.data.edit { addTask(com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId.new(), spaces.first().id, "Water the plants")) }
+        val old = a.data.edit { addTask(com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId.new(), spaces.first().id, "Old")) }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        b.data.edit { setDone(t.id) }
+        a.data.edit { deleteTask(old.id) }
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertTrue(a.task("Water the plants").done)
+        assertTrue(b.data.edit { tasks.none { it.title == "Old" } && trash.any { e -> e.tasks.any { it.title == "Old" } } })
+    }
+
+    @Test fun aSubtaskWhoseParentWasDeletedElsewhereStaysWithoutAParent() = runBlocking {
+        assumeTasks()
+        val parent = a.data.edit { addTask(com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId.new(), spaces.first().id, "Move house")) }
+        a.data.edit { addSubtask(parent.id, com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId.new(), spaces.first().id, "Boxes")) }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        b.data.edit { deleteTask(parent.id) }
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertTrue(a.settle() >= 1)
+        assertEquals(null, a.task("Boxes").parentId)
+        assertTrue(a.data.edit { tasks.none { it.title == "Move house" } })
+        assertEquals(SyncCheck.UpToDate, a.sync.check())
+    }
+
+    @Test fun aFirstConnectionWithManyTasksArrivesWhole() = runBlocking {
+        assumeTasks()
+        a.data.edit { val space = spaces.first().id; repeat(1200) { addTask(com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId.new(), space, "Task $it")) } }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(1200, b.data.edit { tasks.size })
+        assertEquals(SyncCheck.UpToDate, b.sync.check())
     }
 
     /**

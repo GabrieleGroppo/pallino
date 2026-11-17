@@ -19,8 +19,11 @@ internal interface ContentSyncStore {
     /** Whether a note change here hasn't reached the account yet; emits again after every change. */
     fun notesPending(): Flow<Boolean>
 
+    /** Whether a task change here hasn't reached the account yet; emits again after every change. */
+    fun tasksPending(): Flow<Boolean>
+
     /**
-     * The contents this phone keeps in step from now on ([kinds]: `project`, `note`). One it didn't keep before was
+     * The contents this phone keeps in step from now on ([kinds]: `project`, `note`, `task`). One it didn't keep before was
      * skipped by the pages already applied: the cursor goes back to the start, so that the next sync brings it whole,
      * as a first sync does (nothing here is touched, nothing is sent until it has come).
      */
@@ -35,6 +38,15 @@ internal interface ContentSyncStore {
 
     /** Gives note [id] a new one (the account says another has it), with its links; it goes again as new. */
     suspend fun renewNoteId(id: String)
+
+    /**
+     * The task changes to send, tasks without a parent first, each with its ids on the account and its `who` as it
+     * travels; tasks never sent get their bookkeeping, and an id the account can't take a UUID, first. A task whose space
+     * isn't on the account yet waits, as does one for you in a space whose membership this phone doesn't know yet. What
+     * a task points to that the account will have but hasn't yet is in [PendingTask.waitsForNote] and
+     * [PendingTask.waitsForParent].
+     */
+    suspend fun prepareTasks(): List<PendingTask>
 
     /** The account ("server|id") this phone was last in step with, or null. Reads nothing else. */
     suspend fun account(): String?
@@ -64,5 +76,5 @@ internal interface ContentSyncStore {
      * [account], or when something has to wait for a later answer.
      */
     suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean,
-        sentNotes: List<PendingNote> = emptyList()): Boolean
+        sentNotes: List<PendingNote> = emptyList(), sentTasks: List<PendingTask> = emptyList()): Boolean
 }

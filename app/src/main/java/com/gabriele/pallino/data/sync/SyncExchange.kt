@@ -46,6 +46,28 @@ internal data class RemoteNoteText(val title: String, val body: String, val upda
 internal data class NoteDeletion(val id: String, val spaceId: String?, val deletedAt: String, val revision: Long)
 
 /**
+ * A task here, created or changed since the account last had it: its envelope (ids on the account: space, project,
+ * note, parent task) and its [data] (DATA.md, `who` as it travels), with when it changed and the revision it was
+ * changed from. A task is one unit on the account: the latest change of it wins whole.
+ */
+internal data class TaskWrite(
+    val id: String, val spaceId: String, val projectId: String?, val noteId: String?, val parentId: String?,
+    val updatedAt: String, val baseRevision: Long, val data: kotlinx.serialization.json.JsonObject,
+)
+
+/** A task deleted here that the account has. */
+internal data class TaskRemoval(val id: String, val deletedAt: String, val baseRevision: Long)
+
+/** A task as the account has it. */
+internal data class RemoteTask(
+    val id: String, val spaceId: String, val projectId: String?, val noteId: String?, val parentId: String?,
+    val updatedAt: String, val revision: Long, val data: kotlinx.serialization.json.JsonObject,
+)
+
+/** A task the account has as deleted; [spaceId] the space it was in (null for deletions from before protocol 2). */
+internal data class TaskDeletion(val id: String, val spaceId: String?, val deletedAt: String, val revision: Long)
+
+/**
  * What a sync sends: where this phone has reached ([since]), its changes to the projects, its spaces (those with an
  * id on the account) and the space deletions the account hasn't heard of. [page] goes on a round the account gave in
  * pages (protocol 2): the [SyncDelta.page] of the answer before, with the same [since].
@@ -59,6 +81,8 @@ internal data class SyncRequest(
     val deleted: List<ProjectRemoval> = emptyList(),
     val notes: List<NoteWrite> = emptyList(),
     val deletedNotes: List<NoteRemoval> = emptyList(),
+    val tasks: List<TaskWrite> = emptyList(),
+    val deletedTasks: List<TaskRemoval> = emptyList(),
     val spaces: List<LocalSpace> = emptyList(),
     val deletedSpaces: List<LocalDeletion> = emptyList(),
 )
@@ -74,7 +98,8 @@ internal data class ProjectDeletion(val id: String, val deletedAt: String, val r
  * `invalid`: the field the account refused (`name`, `updated_at`, `base_revision`).
  */
 internal data class SyncOutcome(val id: String, val code: String, val project: RemoteProject? = null, val deleted: ProjectDeletion? = null,
-    val reason: String? = null, val kind: String = "project", val note: RemoteNote? = null, val noteDeleted: NoteDeletion? = null)
+    val reason: String? = null, val kind: String = "project", val note: RemoteNote? = null, val noteDeleted: NoteDeletion? = null,
+    val task: RemoteTask? = null, val taskDeleted: TaskDeletion? = null)
 
 /**
  * What a sync brings back: the account's head ([revision]), the changes after [SyncRequest.since] up to [nextSince]
@@ -96,4 +121,6 @@ internal data class SyncDelta(
     val deletedNotes: List<NoteDeletion> = emptyList(),
     /** The head the round was fixed at (protocol 2): a record past it may come before what it refers to. */
     val until: Long = revision,
+    val tasks: List<RemoteTask> = emptyList(),
+    val deletedTasks: List<TaskDeletion> = emptyList(),
 )

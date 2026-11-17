@@ -21,7 +21,7 @@ internal class RoomSharingStore(private val data: RoomStore) : SharingStore {
 
     private fun SpaceSyncEntity.sharing(): SpaceSharing? {
         if (remoteId == null || deletedAt != null) return null
-        val members = SpaceMembersCodec.read(members).map { SpaceMember(it.id, it.name, roleOf(it.role)) }
+        val members = SpaceMembersCodec.read(members).filter { it.role != SpaceMembersCodec.LEFT }.map { SpaceMember(it.id, it.name, roleOf(it.role)) }
         return SpaceSharing(roleOf(role), membershipId, owner, members)
     }
 
