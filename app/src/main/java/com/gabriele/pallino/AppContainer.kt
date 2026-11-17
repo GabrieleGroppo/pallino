@@ -23,6 +23,7 @@ import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.settings.local.RoomSettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.sync.ContentSyncRepository
+import com.gabriele.pallino.data.sharing.SharingRepository
 import com.gabriele.pallino.data.sync.SyncScheduler
 import com.gabriele.pallino.data.push.PushRegistrar
 import com.gabriele.pallino.logic.sync.KeepInSync
@@ -59,6 +60,8 @@ class AppContainer(
     val clock: Clock = Clock.systemDefaultZone(),
     /** The spaces and contents kept in step with the Pallino Cloud account; none in tests that don't need it. */
     contentSync: ContentSyncRepository? = null,
+    /** Spaces shared between accounts of the same server; none in tests that don't need it. */
+    val sharing: SharingRepository? = null,
     scheduler: SyncScheduler? = null,
     push: PushRegistrar? = null,
     network: kotlinx.coroutines.flow.Flow<Unit>? = null,
@@ -100,6 +103,12 @@ class AppContainer(
 
     /** The spaces and contents kept in step with the account, for what the screens show of it; none without it. */
     val sync: ContentSyncRepository? = contentSync
+
+    /**
+     * An invitation link the app was opened with (`…/invite#…`), until the user joins or lets it go: the root of the
+     * UI shows it. Set by MainActivity.
+     */
+    val openedInvite = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     /** When this phone and the Pallino Cloud account are brought in step. */
     val keepInSync: KeepInSync? = contentSync?.let { KeepInSync(account, it, appScope, scheduler, push, network) }

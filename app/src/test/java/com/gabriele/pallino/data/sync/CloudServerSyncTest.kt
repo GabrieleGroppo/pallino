@@ -12,7 +12,6 @@ import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.data.remote.CloudHttp
 import com.gabriele.pallino.data.remote.EventStream
 import com.gabriele.pallino.data.remote.HttpTransport
-import com.gabriele.pallino.data.remote.UrlConnectionTransport
 import com.gabriele.pallino.data.spaces.SyncSpacesResult
 import com.gabriele.pallino.data.spaces.local.RoomSpaceSyncStore
 import com.gabriele.pallino.data.spaces.remote.HttpSpacesApi
@@ -20,6 +19,13 @@ import com.gabriele.pallino.data.spaces.remote.SseSpaceEvents
 import com.gabriele.pallino.data.sync.local.RoomContentSyncStore
 import com.gabriele.pallino.data.sync.remote.CloudContentSyncRepository
 import com.gabriele.pallino.data.sync.remote.HttpSyncApi
+import com.gabriele.pallino.data.sharing.SharingRefusal
+import com.gabriele.pallino.data.sharing.SharingResult
+import com.gabriele.pallino.data.sharing.SpaceRole
+import com.gabriele.pallino.data.sharing.local.RoomSharingStore
+import com.gabriele.pallino.data.sharing.remote.CloudSharingRepository
+import com.gabriele.pallino.data.sharing.remote.HttpSharingApi
+import com.gabriele.pallino.data.spaces.local.RoomSpaceRepository
 import com.gabriele.pallino.data.sync.remote.CloudCapabilitiesRepository
 import com.gabriele.pallino.data.sync.remote.HttpCapabilitiesApi
 import com.gabriele.pallino.data.projects.PendingProject
@@ -62,7 +68,7 @@ class CloudServerSyncTest {
     /** Another client of the account, or another account, as the web would be: the API by hand. */
     private fun call(method: String, path: String, token: String? = null, body: String? = null): JsonObject {
         val headers = buildMap { put("Content-Type", "application/json"); token?.let { put("Authorization", "Bearer $it") } }
-        val answer = UrlConnectionTransport().send(HttpRequest(method, server + path, headers, body))
+        val answer = JdkTransport().send(HttpRequest(method, server + path, headers, body))
         assertTrue("$method $path: ${answer.status} ${answer.body}", answer.status in 200..299)
         return if (answer.body.isBlank()) JsonObject(emptyMap()) else Json.parseToJsonElement(answer.body).let { it as? JsonObject ?: JsonObject(mapOf("list" to it)) }
     }
@@ -87,7 +93,7 @@ class CloudServerSyncTest {
         val db = PallinoDatabase.inMemory(ApplicationProvider.getApplicationContext()).also { opened += it }
         val data = RoomStore(db, Clock.systemUTC(), Dispatchers.Unconfined).also { it.prepare() }
         val syncs = mutableListOf<String>()
-        private val real = UrlConnectionTransport()
+        private val real = JdkTransport()
         private val http = CloudHttp(HttpTransport { r -> if (r.url.endsWith("/v1/sync")) syncs += r.body!!; real.send(r) }, Dispatchers.Unconfined)
         private val api = HttpCloudApi(http)
         private val session = VaultCloudSession(api, MemoryVault(), Clock.systemUTC())
@@ -104,9 +110,12 @@ class CloudServerSyncTest {
             override suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean) =
                 store.apply(account, sentSpaces, sent, delta, initial).also { touched++ }
         }
+        private val capabilities = CloudCapabilitiesRepository(session, HttpCapabilitiesApi(http))
         val sync = CloudContentSyncRepository(session, HttpSyncApi(http), HttpSpacesApi(http), countedSpaces, countedStore,
-            SseSpaceEvents(session, EventStream { error("not used") }, Dispatchers.Unconfined),
-            CloudCapabilitiesRepository(session, HttpCapabilitiesApi(http)))
+            SseSpaceEvents(session, EventStream { error("not used") }, Dispatchers.Unconfined), capabilities)
+        val sharing = CloudSharingRepository(session, HttpSharingApi(http), RoomSharingStore(data), capabilities, sync)
+        val spacesHere = RoomSpaceRepository(data)
+        suspend fun spaceId(name: String) = data.edit { spaces.first { it.name == name }.id }
 
         /** The access token of this phone's session, for the API by hand: no new sign-in (the server limits them). */
         suspend fun token() = (session.authorized { _, token -> CloudResult.Ok(token) } as CloudResult.Ok).value
@@ -349,5 +358,88 @@ class CloudServerSyncTest {
         // and nothing of it went back to the account
         assertEquals(listOf("Casa"), a.spaceNames())
         assertTrue(c.spaceNames().none { it.startsWith("Casa") })
+    }
+
+    @Test fun anInvitationMadeByTheOwnerLetsAnotherAccountInAndBothSeeWhoIsThere() = runBlocking {
+        val anna = "anna-${UUID.randomUUID()}@example.test"
+        val c = Phone()
+        c.register(anna, "Anna")
+        a.rename("Casa")
+        a.add("Shopping")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertTrue(c.settle() >= 0)
+        val casa = a.spaceId("Casa")
+        assertTrue(a.sharing.observeAvailable().first())
+        assertEquals(SpaceRole.Owner, a.sharing.observeSharing(casa).first()?.role)
+
+        val invitation = (a.sharing.invite(casa) as SharingResult.Done).value
+        assertTrue(invitation.link.contains("/invite#"))
+        val preview = (c.sharing.preview(invitation.link) as SharingResult.Done).value
+        assertEquals("Casa", preview.spaceName)
+        assertEquals(1, preview.members)
+        assertEquals(SharingResult.Done(Unit), c.sharing.accept(invitation.link, "Anna B."))
+        // accepting synced: the space and its projects are there at once
+        assertTrue("Shopping" in c.projects())
+        val hers = c.sharing.observeSharing(c.spaceId("Casa")).first()!!
+        assertEquals(SpaceRole.Member, hers.role)
+        assertEquals(listOf("Ada Test" to SpaceRole.Owner, "Anna B." to SpaceRole.Member), hers.members.map { it.name to it.role })
+        // the owner's phone hears of her at its next sync
+        assertTrue(a.settle() >= 1)
+        assertEquals(2, a.sharing.observeSharing(casa).first()!!.members.size)
+        // a link works once
+        assertEquals(SharingResult.Refused(SharingRefusal.Gone), c.sharing.preview(invitation.link))
+        // and a member neither invites nor deletes it here: deleting would take its projects for everyone
+        assertEquals(SharingResult.Refused(SharingRefusal.NotOwner), c.sharing.invite(c.spaceId("Casa")))
+        assertEquals(null, c.spacesHere.delete(c.spaceId("Casa"), null))
+        assertTrue("Casa" in c.spaceNames())
+    }
+
+    @Test fun aMemberWhoLeavesLosesTheSpaceAndTheOwnerCanRemoveAnother() = runBlocking {
+        val anna = "anna-${UUID.randomUUID()}@example.test"
+        val brunoMail = "bruno-${UUID.randomUUID()}@example.test"
+        val c = Phone()
+        c.register(anna, "Anna")
+        val d = Phone()
+        d.register(brunoMail, "Bruno")
+        a.rename("Casa")
+        a.add("Shopping")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        val casa = a.spaceId("Casa")
+        for (phone in listOf(c, d)) {
+            assertTrue(phone.settle() >= 0)
+            val link = (a.sharing.invite(casa) as SharingResult.Done).value.link
+            assertEquals(SharingResult.Done(Unit), phone.sharing.accept(link, ""))
+        }
+        assertEquals(SharingResult.Done(Unit), c.sharing.leave(c.spaceId("Casa")))
+        assertTrue("Casa" !in c.spaceNames())
+        assertTrue("Shopping" !in c.projects())
+        assertTrue(a.settle() >= 1)
+        val other = a.sharing.observeSharing(casa).first()!!.members.single { it.role == SpaceRole.Member }
+        assertEquals(SharingResult.Done(Unit), a.sharing.remove(casa, other.id))
+        assertEquals(1, a.sharing.observeSharing(casa).first()!!.members.size)
+        assertTrue(d.settle() >= 1)
+        assertTrue("Casa" !in d.spaceNames())
+        // the owner keeps everything
+        assertEquals(listOf("Casa"), a.spaceNames())
+        assertTrue("Shopping" in a.projects())
+    }
+
+    /**
+     * HTTP for these tests: on the JVM HttpURLConnection doesn't send PATCH (Android's does, and the app uses it), so
+     * the JDK's own client stands in for it.
+     */
+    private class JdkTransport : HttpTransport {
+        private val client = java.net.http.HttpClient.newHttpClient()
+        override fun send(request: HttpRequest): com.gabriele.pallino.data.remote.HttpResponse {
+            val body = request.body?.let { java.net.http.HttpRequest.BodyPublishers.ofString(it) } ?: java.net.http.HttpRequest.BodyPublishers.noBody()
+            val builder = java.net.http.HttpRequest.newBuilder(java.net.URI(request.url)).method(request.method, body)
+            request.headers.forEach { (k, v) -> builder.header(k, v) }
+            val answer = try {
+                client.send(builder.build(), java.net.http.HttpResponse.BodyHandlers.ofString())
+            } catch (e: java.net.ConnectException) {
+                throw java.io.IOException(e)
+            }
+            return com.gabriele.pallino.data.remote.HttpResponse(answer.statusCode(), answer.body())
+        }
     }
 }

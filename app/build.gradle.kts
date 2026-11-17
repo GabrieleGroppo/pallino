@@ -88,6 +88,8 @@ android {
             enableUnitTestCoverage = project.hasProperty("coverage")
             // Pallino Cloud on this computer, as the emulator reaches it (pallino-cloud: docker compose up)
             buildConfigField("String", "CLOUD_URL", "\"http://10.0.2.2:8080\"")
+            // its invitation links, as its PUBLIC_URL gives them by default (http://localhost:8080/invite#…)
+            manifestPlaceholders["cloudHost"] = "localhost"
         }
         release {
             // R8: smaller code, and faster to start and to scroll; proguard-rules.pro keeps what is reached by name
@@ -98,6 +100,7 @@ android {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // the public Pallino Cloud; the sign-in sheet can still point elsewhere (a server of one's own)
             buildConfigField("String", "CLOUD_URL", "\"https://pallino-cloud.onrender.com\"")
+            manifestPlaceholders["cloudHost"] = "pallino-cloud.onrender.com"
         }
     }
     compileOptions {

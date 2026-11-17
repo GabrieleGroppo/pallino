@@ -37,6 +37,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import com.gabriele.pallino.data.sharing.Invitation
+import com.gabriele.pallino.data.sharing.SharingRepository
+import com.gabriele.pallino.data.sharing.SharingResult
+import com.gabriele.pallino.data.sharing.SpaceMember
+import com.gabriele.pallino.data.sharing.SpaceSharing
+import com.gabriele.pallino.ui.sharing.problem
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -72,7 +79,14 @@ data class SpaceUiState(
     val openByPerson: Map<String, Int> = emptyMap(),
     /** The first three of Focus in this space. */
     val top: List<Ranked> = emptyList(),
+    /** Signed in to a server that shares spaces: the space can have members. */
+    val sharingAvailable: Boolean = false,
+    /** How the account shares it, as the last sync said; null while it is only on this phone. */
+    val sharing: SpaceSharing? = null,
 ) {
+    /** Another account's space, shared with this one: its name, colour and prompt are the owner's, and it is left, not deleted. */
+    val isMember: Boolean get() = sharing?.isOwner == false
+
     /** What becomes of this space's projects if what is in it goes to [to]. */
     fun movesTo(to: SpaceId): List<ProjectMove> = projectMoves(allProjects, space?.id ?: NEW_SPACE, to)
 
@@ -113,6 +127,8 @@ class SpaceViewModel(
     private val trash: TrashRepository,
     private val messages: Messages,
     private val appScope: CoroutineScope,
+    /** Sharing spaces between accounts; none in tests that don't need it. */
+    private val sharing: SharingRepository? = null,
 ) : ViewModel() {
     private val isNew = spaceId == NEW_SPACE
     /** The new space's colour and prompt, until Create; its palette is picked once the spaces are known. */
@@ -122,8 +138,14 @@ class SpaceViewModel(
 
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), ::Lists)
 
-    val uiState: StateFlow<SpaceUiState> = combine(lists, draft) { l, d -> state(l, d) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceUiState())
+    private data class Shared(val available: Boolean, val sharing: SpaceSharing?)
+
+    private val shared = if (sharing == null || isNew) flowOf(Shared(false, null))
+        else combine(sharing.observeAvailable(), sharing.observeSharing(spaceId), ::Shared)
+
+    val uiState: StateFlow<SpaceUiState> = combine(lists, draft, shared) { l, d, sh ->
+        state(l, d).copy(sharingAvailable = sh.available, sharing = sh.sharing)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SpaceUiState())
 
     private fun state(l: Lists, d: Space?): SpaceUiState {
         val space = if (isNew) d ?: Space("", firstFreePalette(l.spaces), id = NEW_SPACE) else l.spaces.firstOrNull { it.id == spaceId }
@@ -238,6 +260,29 @@ class SpaceViewModel(
         }.await()
     }
 
+    /** A new invitation to the space, or null (a message says why). */
+    suspend fun invite(): Invitation? {
+        val r = sharing?.invite(spaceId) ?: return null
+        r.problem()?.let { messages.show(it) }
+        return (r as? SharingResult.Done)?.value
+    }
+
+    /** Leaves the space (a member): true once out; it then goes from this phone. */
+    suspend fun leave(): Boolean = appScope.async {
+        val name = uiState.value.space?.name ?: ""
+        val r = sharing?.leave(spaceId) ?: return@async false
+        r.problem()?.let { messages.show(it) } ?: messages.show("You left $name")
+        r is SharingResult.Done
+    }.await()
+
+    /** Takes [member] out of the space (the owner). */
+    fun removeMember(member: SpaceMember) {
+        appScope.launch {
+            val r = sharing?.remove(spaceId, member.id) ?: return@launch
+            messages.show(r.problem() ?: "${member.name} is no longer in ${uiState.value.space?.name ?: "the space"}")
+        }
+    }
+
     private fun deleted(text: String, entry: Long?) {
         if (entry == null) messages.show(text) else messages.show(text, "Undo") { if (trash.restore(entry)) messages.show("Put back") }
     }
@@ -247,7 +292,7 @@ class SpaceViewModel(
             initializer {
                 SpaceViewModel(
                     space, container.tasks, container.notes, container.spaces, container.projects, container.trash,
-                    container.messages, container.appScope,
+                    container.messages, container.appScope, container.sharing,
                 )
             }
         }

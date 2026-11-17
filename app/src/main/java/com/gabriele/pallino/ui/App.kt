@@ -19,6 +19,8 @@ import com.gabriele.pallino.ui.profile.ProfileViewModel
 import com.gabriele.pallino.ui.welcome.WelcomeRoute
 import com.gabriele.pallino.ui.welcome.WelcomeViewModel
 import com.gabriele.pallino.ui.spaces.SpaceConflictDialog
+import com.gabriele.pallino.ui.sharing.JoinSpaceRoute
+import com.gabriele.pallino.ui.sharing.JoinSpaceViewModel
 import com.gabriele.pallino.ui.spaces.SpaceConflictViewModel
 import com.gabriele.pallino.ui.spaces.SpaceRoute
 import com.gabriele.pallino.ui.spaces.SpaceViewModel
@@ -287,6 +289,12 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val spaceConflict by spaceConflicts.uiState.collectAsStateWithLifecycle()
     if (app.hasUser) spaceConflict.conflict?.let { SpaceConflictDialog(it, spaceConflict.moves, spaceConflicts::onAction) }
 
+    // the app opened with an invitation's link: wherever the user is, it asks whether to join
+    val invite by container.openedInvite.collectAsStateWithLifecycle()
+    if (app.hasUser && container.sharing != null) invite?.let { link ->
+        JoinSpaceRoute(JoinSpaceViewModel.factory(container, link), "join-$link") { container.openedInvite.value = null }
+    }
+
     // No name saved (first launch, or after Erase data): start over from the welcome screen.
     LaunchedEffect(app.isLoading, app.hasUser) {
         if (!app.isLoading && !app.hasUser) {
@@ -373,6 +381,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 Screen.Profile -> ProfileRoute(
                     factory = ProfileViewModel.factory(container, BuildConfig.CLOUD_URL),
                     toaster = toaster,
+                    // no link yet: the dialog asks for one
+                    onJoinSpace = { container.openedInvite.value = "" },
                     onBack = { screen = Screen.Capture },
                     onOpenSpace = {
                         openSpace = it

@@ -99,6 +99,8 @@ interface DataDao {
     @Query("DELETE FROM meta WHERE `key` = :key") fun deleteMeta(key: String)
 
     @Query("SELECT * FROM space_sync") fun spaceSync(): List<SpaceSyncEntity>
+    @Query("SELECT * FROM space_sync WHERE space_id = :spaceId") fun spaceSync(spaceId: String): SpaceSyncEntity?
+    @Query("SELECT * FROM space_sync WHERE space_id = :spaceId") fun observeSpaceSync(spaceId: String): Flow<SpaceSyncEntity?>
     @Upsert fun upsertSpaceSync(rows: List<SpaceSyncEntity>)
     @Query("DELETE FROM space_sync WHERE space_id IN (:spaceIds)") fun deleteSpaceSync(spaceIds: List<String>)
     @Query("DELETE FROM space_sync WHERE deleted_at IS NOT NULL") fun deleteSpaceTombstones()

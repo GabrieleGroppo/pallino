@@ -3,6 +3,8 @@ package com.gabriele.pallino.data.spaces.remote
 import com.gabriele.pallino.data.spaces.RemoteDeletion
 import com.gabriele.pallino.data.spaces.RemoteSpace
 import com.gabriele.pallino.data.spaces.RemoteSpaces
+import com.gabriele.pallino.data.spaces.RemoteMember
+import com.gabriele.pallino.data.spaces.RemoteSharing
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -22,9 +24,17 @@ internal data class SpaceDto(
     val version: Long = 0,
     val role: String = "owner",
     @SerialName("updated_at") val updatedAt: String,
+    @SerialName("membership_id") val membershipId: String? = null,
+    val owner: String? = null,
+    val members: List<MemberDto>? = null,
 ) {
-    fun toRemote() = RemoteSpace(id, name, palette, prompt, Instant.parse(updatedAt), owned = role != "member")
+    fun toRemote() = RemoteSpace(id, name, palette, prompt, Instant.parse(updatedAt), owned = role != "member",
+        sharing = members?.let { m -> RemoteSharing(membershipId?.ifEmpty { null }, owner?.ifEmpty { null }, m.map { RemoteMember(it.id, it.name, it.role) }) })
 }
+
+/** Someone in a shared space, as the account lists them in the space. */
+@Serializable
+internal data class MemberDto(val id: String, val name: String = "", val role: String = "member")
 
 /** A space here, sent with the time of its last change. */
 @Serializable

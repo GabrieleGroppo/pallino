@@ -124,14 +124,15 @@ import java.time.LocalDate
 
 /** The profile: name, a few numbers, the spaces, the settings and the data on this phone. */
 @Composable
-fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}, onOpenAccount: () -> Unit = {}) =
+fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}, onOpenAccount: () -> Unit = {},
+    onJoinSpace: () -> Unit = {}) =
     // its dialogs (a backup waiting to be confirmed) go when Profile is left
     EntryScope("profile") {
         val viewModel: ProfileViewModel = viewModel(factory = factory)
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         // the page fades in once its data is there, rather than appearing all at once after a blank screen
         AnimatedVisibility(!state.isLoading, enter = fadeIn()) {
-            ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace, onOpenAccount)
+            ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace, onOpenAccount, onJoinSpace)
         }
     }
 
@@ -139,6 +140,8 @@ fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: (
 fun ProfileScreen(
     state: ProfileUiState, viewModel: ProfileViewModel, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {},
     onOpenAccount: () -> Unit = {},
+    /** Joining a shared space with an invitation's link (the root of the UI asks for it). */
+    onJoinSpace: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val settings = state.settings
@@ -468,6 +471,9 @@ fun ProfileScreen(
                         "renamed, it goes.",
                     color = Ink.Muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp),
                 )
+            }
+            if (cloud is CloudAccount.SignedIn && state.sharingAvailable) {
+                ActionRow(AppIcons.Users, "Join a shared space", "With the link or the QR code of an invitation") { onJoinSpace() }
             }
             if (cloud is CloudAccount.SignedIn) {
                 ActionRow(AppIcons.Trash, "Delete Pallino Cloud account", "The account and what it keeps; this phone keeps everything", danger = true) {

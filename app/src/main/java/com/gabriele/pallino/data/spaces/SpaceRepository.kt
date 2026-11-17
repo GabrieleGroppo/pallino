@@ -33,7 +33,8 @@ interface SpaceRepository {
 
     /**
      * Removes space [id] into the trash: what is in it moves to [moveTo], or goes with it when null. The last space
-     * can't go. Returns the trash entry, or null when it didn't go.
+     * can't go, nor one another account shares here (it is left: SharingRepository.leave). Returns the trash entry, or
+     * null when it didn't go.
      */
     suspend fun delete(id: SpaceId, moveTo: SpaceId?): Long?
 

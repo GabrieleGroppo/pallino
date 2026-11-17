@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
         // a new wallpaper recreates the activity too (Android 12 and later), so its colours are read here as well
         Appearance.wallpaper = WallpaperColours.of(this)
         if (savedInstanceState == null) pendingOpening = openIn(intent) ?: Open.App
+        if (savedInstanceState == null) takeInvite(intent)
         setContent {
             PallinoTheme {
                 Pallino(open = toOpen.value, onOpened = { toOpen.value = null })
@@ -44,10 +45,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** An invitation's link (`…/invite#…`) the app was opened with: the root of the UI asks whether to join. */
+    private fun takeInvite(intent: Intent) {
+        val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.path == "/invite" && !it.fragment.isNullOrEmpty() } ?: return
+        (application as PallinoApp).container.openedInvite.value = link.toString()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingOpening = openIn(intent) ?: Open.App
+        takeInvite(intent)
     }
 
     override fun onRestart() {

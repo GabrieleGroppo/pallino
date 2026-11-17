@@ -35,7 +35,15 @@ internal data class LocalSpaces(val account: String?, val spaces: List<LocalSpac
  * the owner's to rename: what this phone sends of it the account ignores.
  */
 internal data class RemoteSpace(val id: String, val name: String, val palette: Int, val prompt: String, val updatedAt: Instant,
-    val owned: Boolean = true)
+    val owned: Boolean = true, val sharing: RemoteSharing? = null)
+
+/**
+ * How the account shares a space (protocol 2): this account's [membershipId], the [owner]'s username, everyone in it
+ * (membership, name, role). Null from a server that doesn't share.
+ */
+internal data class RemoteSharing(val membershipId: String?, val owner: String?, val members: List<RemoteMember>)
+
+internal data class RemoteMember(val id: String, val name: String, val role: String)
 
 /**
  * A space gone for this account. [reason] (shared spaces): `deleted` by its owner (or before reasons), or this

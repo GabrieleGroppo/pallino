@@ -148,6 +148,14 @@ class RoomStore(
 
     fun observeMeta(key: String): Flow<String?> = opening { db.data().observeMeta(key) }
 
+    /** What the sync knows of space [spaceId] on the account (its id there, its role and members); again after changes. */
+    fun observeSpaceSync(spaceId: String): Flow<SpaceSyncEntity?> = opening { db.data().observeSpaceSync(spaceId) }
+
+    suspend fun spaceSync(spaceId: String): SpaceSyncEntity? {
+        open()
+        return withContext(io) { db.data().spaceSync(spaceId) }
+    }
+
     /**
      * What is kept in meta under [keys], read together and without the rules: nothing else is loaded, nothing written,
      * and the screens' shared reading stays as it is. What the sync asks before deciding whether there is anything to do.

@@ -5,6 +5,7 @@ import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.local.DataDao
 import com.gabriele.pallino.data.local.MetaEntity
 import com.gabriele.pallino.data.local.RoomStore
+import com.gabriele.pallino.data.local.SpaceMembersCodec
 import com.gabriele.pallino.data.local.SpaceSyncEntity
 import com.gabriele.pallino.data.spaces.LocalDeletion
 import com.gabriele.pallino.data.spaces.LocalSpace
@@ -117,6 +118,7 @@ internal class RoomSpaceSyncStore(
         dao.deleteSpaceSync(forgotten)
         dao.upsertSpaceSync(written.filter { it.remoteId == null })
         dao.upsertSpaceSync(written.filter { it.remoteId != null })
+        rememberSharing(dao, remote)
         rememberConflicts(editor, dao, takes)
     }
 
@@ -134,6 +136,22 @@ internal class RoomSpaceSyncStore(
         editor.deleteSpace(id, null, toTrash = onlyHere)
         // the account's projects: nothing to tell it of them
         dao.deleteProjectSync(projects)
+    }
+
+    /**
+     * How the account shares each space here, as it said in [remote]: role, membership, owner and members, kept for
+     * the screens (SharingRepository) and for the sync's own rules. Written only where it changed.
+     */
+    private fun rememberSharing(dao: DataDao, remote: RemoteSpaces) {
+        val byRemote = remote.spaces.associateBy { it.id }
+        val changed = dao.spaceSync().filter { it.remoteId != null && it.deletedAt == null }.mapNotNull { row ->
+            val r = byRemote[row.remoteId] ?: return@mapNotNull null
+            val members = r.sharing?.members?.let { m -> SpaceMembersCodec.write(m.map { SpaceMembersCodec.Row(it.id, it.name, it.role) }) } ?: row.members
+            val updated = row.copy(role = if (r.owned) "owner" else "member", membershipId = r.sharing?.membershipId ?: row.membershipId,
+                owner = r.sharing?.owner ?: row.owner, members = members)
+            updated.takeIf { it != row }
+        }
+        if (changed.isNotEmpty()) dao.upsertSpaceSync(changed)
     }
 
     /** The spaces that had to take a number: the user decides what becomes of them (see SpaceConflictRepository). */
