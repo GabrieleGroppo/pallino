@@ -90,6 +90,8 @@ android {
             buildConfigField("String", "CLOUD_URL", "\"http://10.0.2.2:8080\"")
             // its invitation links, as its PUBLIC_URL gives them by default (http://localhost:8080/invite#…)
             manifestPlaceholders["cloudHost"] = "localhost"
+            // not a domain the system can verify: the links ask which app opens them
+            manifestPlaceholders["cloudLinksVerified"] = "false"
         }
         release {
             // R8: smaller code, and faster to start and to scroll; proguard-rules.pro keeps what is reached by name
@@ -101,6 +103,7 @@ android {
             // the public Pallino Cloud; the sign-in sheet can still point elsewhere (a server of one's own)
             buildConfigField("String", "CLOUD_URL", "\"https://pallino-cloud.onrender.com\"")
             manifestPlaceholders["cloudHost"] = "pallino-cloud.onrender.com"
+            manifestPlaceholders["cloudLinksVerified"] = "true"
         }
     }
     compileOptions {

@@ -14,6 +14,10 @@ import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import com.gabriele.pallino.data.sync.NoteDeletion
+import com.gabriele.pallino.data.sync.RemoteNote
+import com.gabriele.pallino.data.sync.RemoteNoteText
 
 /*
  * POST /v1/sync of Pallino Cloud's API v1 as it travels. Only HttpSyncApi uses these; the rest of the data layer sees
@@ -22,8 +26,18 @@ import kotlinx.serialization.Serializable
 
 @Serializable internal data class ProjectInputDto(val id: String, @SerialName("space_id") val spaceId: String, val name: String,
     @SerialName("updated_at") val updatedAt: String, @SerialName("base_revision") val baseRevision: Long)
+/** [kind] is left out for a project, as a server of protocol 1 wants. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable internal data class ProjectDeleteInputDto(val id: String, @SerialName("deleted_at") val deletedAt: String,
-    @SerialName("base_revision") val baseRevision: Long)
+    @SerialName("base_revision") val baseRevision: Long, @EncodeDefault(EncodeDefault.Mode.NEVER) val kind: String = "project")
+@Serializable internal data class NoteTextInputDto(val title: String, val body: String, @SerialName("updated_at") val updatedAt: String,
+    @SerialName("base_revision") val baseRevision: Long, val blobs: List<JsonObject> = emptyList())
+/** A link that isn't there is null, never left out; [text] is left out when it didn't change. */
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable internal data class NoteInputDto(val id: String, @SerialName("space_id") val spaceId: String,
+    @SerialName("project_id") val projectId: String?, @SerialName("updated_at") val updatedAt: String,
+    @SerialName("base_revision") val baseRevision: Long, val data: JsonObject,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val text: NoteTextInputDto? = null)
 /**
  * [page] is left out when there is none: a server of protocol 1 refuses fields it doesn't know, and never gives one.
  */
@@ -32,15 +46,22 @@ import kotlinx.serialization.Serializable
     val deleted: List<ProjectDeleteInputDto> = emptyList(), val spaces: List<SyncSpaceDto> = emptyList(),
     @SerialName("deleted_spaces") val deletedSpaces: List<TombstoneDto> = emptyList(),
     @EncodeDefault(EncodeDefault.Mode.NEVER) val page: String? = null,
-    @EncodeDefault(EncodeDefault.Mode.NEVER) val epoch: String? = null) {
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val epoch: String? = null,
+    // only to a server that keeps notes: one of protocol 1 refuses fields it doesn't know
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val notes: List<NoteInputDto> = emptyList()) {
     companion object {
         /** Spaces without an id on the account aren't sent: they get one, and go, at the next sync. */
         fun of(r: SyncRequest) = ContentSyncRequestDto(r.since,
             r.projects.map { ProjectInputDto(it.id, it.spaceId, it.name, it.updatedAt, it.baseRevision) },
-            r.deleted.map { ProjectDeleteInputDto(it.id, it.deletedAt, it.baseRevision) },
+            r.deleted.map { ProjectDeleteInputDto(it.id, it.deletedAt, it.baseRevision) } +
+                r.deletedNotes.map { ProjectDeleteInputDto(it.id, it.deletedAt, it.baseRevision, kind = "note") },
             r.spaces.mapNotNull { s -> s.remoteId?.let { SyncSpaceDto(it, s.name, s.palette, s.prompt, s.updatedAt.toString()) } },
             r.deletedSpaces.map { TombstoneDto(it.remoteId, it.deletedAt.toString()) },
-            r.page?.takeIf { it.isNotEmpty() }, r.epoch?.takeIf { it.isNotEmpty() })
+            r.page?.takeIf { it.isNotEmpty() }, r.epoch?.takeIf { it.isNotEmpty() },
+            r.notes.map { n ->
+                NoteInputDto(n.id, n.spaceId, n.projectId, n.updatedAt, n.baseRevision, n.data,
+                    n.text?.let { NoteTextInputDto(it.title, it.body, it.updatedAt, it.baseRevision) })
+            })
     }
 }
 
@@ -55,14 +76,22 @@ import kotlinx.serialization.Serializable
     @SerialName("updated_at") val updatedAt: String, val revision: Long) {
     fun toModel() = RemoteProject(id, spaceId, name, updatedAt, revision)
 }
-/** [kind] (protocol 2): what was deleted; absent, a project. */
+/** [kind] (protocol 2): what was deleted; absent, a project. [spaceId]: where it was (protocol 2). */
 @Serializable internal data class ProjectDeletionDto(val id: String, @SerialName("deleted_at") val deletedAt: String, val revision: Long,
-    val kind: String = "project") {
+    val kind: String = "project", @SerialName("space_id") val spaceId: String? = null) {
     fun toModel() = ProjectDeletion(id, deletedAt, revision)
+    fun toNote() = NoteDeletion(id, spaceId, deletedAt, revision)
+}
+@Serializable internal data class NoteTextDto(val title: String, val body: String, @SerialName("updated_at") val updatedAt: String)
+@Serializable internal data class NoteDto(val id: String, @SerialName("space_id") val spaceId: String, @SerialName("project_id") val projectId: String? = null,
+    @SerialName("updated_at") val updatedAt: String, val revision: Long, val data: JsonObject = JsonObject(emptyMap()),
+    @SerialName("text_revision") val textRevision: Long = 0, val text: NoteTextDto? = null) {
+    fun toModel() = RemoteNote(id, spaceId, projectId, updatedAt, revision, data, textRevision, text?.let { RemoteNoteText(it.title, it.body, it.updatedAt) })
 }
 @Serializable internal data class SyncOutcomeDto(val id: String, val code: String, val project: RemoteProjectDto? = null, val deleted: ProjectDeletionDto? = null,
-    val reason: String? = null) {
-    fun toModel() = SyncOutcome(id, code, project?.toModel(), deleted?.toModel(), reason)
+    val reason: String? = null, val kind: String = "project", val note: NoteDto? = null) {
+    fun toModel() = SyncOutcome(id, code, project?.toModel(), deleted?.takeIf { kind == "project" }?.toModel(), reason, kind, note?.toModel(),
+        deleted?.takeIf { kind == "note" }?.toNote())
 }
 /**
  * The answer, protocol 1 or 2. Of protocol 2 only [page] is read: notes and tasks aren't kept in step yet, and their
@@ -70,7 +99,8 @@ import kotlinx.serialization.Serializable
  */
 @Serializable internal data class SyncDeltaDto(val revision: Long, @SerialName("next_since") val nextSince: Long, val more: Boolean,
     val projects: List<RemoteProjectDto>, val deleted: List<ProjectDeletionDto>, val outcomes: List<SyncOutcomeDto>, val spaces: SyncResponseDto,
-    val page: String = "", val epoch: String = "") {
+    val page: String = "", val epoch: String = "", val notes: List<NoteDto> = emptyList(), val until: Long? = null) {
     fun toModel() = SyncDelta(revision, nextSince, more, projects.map { it.toModel() }, deleted.filter { it.kind == "project" }.map { it.toModel() },
-        outcomes.map { it.toModel() }, spaces.toRemote(), page.takeIf { more && it.isNotEmpty() }, epoch.ifEmpty { null })
+        outcomes.map { it.toModel() }, spaces.toRemote(), page.takeIf { more && it.isNotEmpty() }, epoch.ifEmpty { null },
+        notes.map { it.toModel() }, deleted.filter { it.kind == "note" }.map { it.toNote() }, until ?: revision)
 }

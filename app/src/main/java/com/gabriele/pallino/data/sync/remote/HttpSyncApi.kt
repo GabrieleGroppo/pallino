@@ -11,7 +11,8 @@ import com.gabriele.pallino.data.sync.SyncRequest
 internal class HttpSyncApi(private val http: CloudHttp) : SyncApi {
     override suspend fun sync(server: String, token: String, request: SyncRequest): CloudResult<SyncDelta> {
         // nothing to send: only where this phone has reached, which the account reads without merging anything
-        val asks = request.projects.isEmpty() && request.deleted.isEmpty() && request.spaces.isEmpty() && request.deletedSpaces.isEmpty()
+        val asks = request.projects.isEmpty() && request.deleted.isEmpty() && request.spaces.isEmpty() && request.deletedSpaces.isEmpty() &&
+            request.notes.isEmpty() && request.deletedNotes.isEmpty()
         val body = if (asks && request.page.isNullOrEmpty()) CloudJson.encodeToString(SyncProbeDto(request.since, request.epoch?.ifEmpty { null }))
             else CloudJson.encodeToString(ContentSyncRequestDto.of(request))
         return http.call(server, "POST", PATH, token, body, errorFor = ::errorFor) { CloudJson.decodeFromString<SyncDeltaDto>(it).toModel() }

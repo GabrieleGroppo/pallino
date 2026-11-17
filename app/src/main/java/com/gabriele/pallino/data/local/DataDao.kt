@@ -107,6 +107,15 @@ interface DataDao {
     @Query("UPDATE space_sync SET remote_id = NULL, pending = 1") fun forgetRemoteSpaces()
     @Query("DELETE FROM space_sync") fun clearSpaceSync()
 
+    @Query("SELECT * FROM note_sync WHERE note_id IN (:ids)") fun noteSync(ids: List<String>): List<NoteSyncEntity>
+    @Query("SELECT * FROM note_sync WHERE pending OR text_pending") fun pendingNoteSync(): List<NoteSyncEntity>
+    @Query("SELECT id FROM notes WHERE id NOT IN (SELECT note_id FROM note_sync)") fun notesNeverSynced(): List<String>
+    @Upsert fun upsertNoteSync(rows: List<NoteSyncEntity>)
+    @Query("DELETE FROM note_sync WHERE note_id IN (:ids)") fun deleteNoteSync(ids: List<String>)
+    @Query("DELETE FROM note_sync") fun clearNoteSync()
+    @Query("UPDATE note_sync SET base_revision = 0, text_base_revision = 0, pending = 1, text_pending = deleted_at IS NULL") fun sendAllNotesAgain()
+    @Query("SELECT EXISTS(SELECT 1 FROM note_sync WHERE pending OR text_pending) OR EXISTS(SELECT 1 FROM notes WHERE id NOT IN (SELECT note_id FROM note_sync))")
+    fun observeNotesToSync(): Flow<Boolean>
     @Query("SELECT * FROM project_sync") fun projectSync(): List<ProjectSyncEntity>
     @Query("SELECT p.name AS name, s.error AS reason FROM project_sync s JOIN projects p ON p.id = s.project_id WHERE s.error IS NOT NULL ORDER BY p.name")
     fun observeRefusedProjects(): Flow<List<RefusedProjectRow>>

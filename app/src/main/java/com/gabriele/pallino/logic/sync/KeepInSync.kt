@@ -125,6 +125,12 @@ class KeepInSync(
      */
     suspend fun once(): SyncSpacesResult = runSync()
 
+    /**
+     * Whether something here still waits to go after a sync: a note's text written moments ago rests a little before
+     * it goes, so that the account doesn't get every pause; the scheduler tries again later.
+     */
+    suspend fun waiting(): Boolean = sync.observePending().first()
+
     private suspend fun runSync(): SyncSpacesResult {
         val result = sync.sync()
         if (result is SyncSpacesResult.Failed) scheduler?.enqueue()

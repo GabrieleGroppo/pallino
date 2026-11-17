@@ -34,6 +34,8 @@ class RoomTransferRepository(private val data: RoomStore) : TransferRepository {
     private fun forgetTheAccount(dao: DataDao) {
         dao.clearSpaceSync()
         dao.clearProjectSync()
+        dao.clearNoteSync()
+        dao.deleteMeta("sync_kinds")
         dao.deleteMeta("sync_revision")
         dao.deleteMeta("sync_initialized")
         dao.deleteMeta("sync_epoch")

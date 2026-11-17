@@ -35,6 +35,8 @@ internal class RoomSpaceSyncStore(
     override suspend fun forAccount(account: String) = data.editWithSync { _, dao ->
         if (dao.meta(ACCOUNT) != account) {
             dao.clearProjectSync()
+            dao.clearNoteSync()
+            dao.deleteMeta("sync_kinds")
             dao.deleteMeta("sync_revision")
             dao.deleteMeta("sync_initialized")
             dao.deleteMeta("sync_epoch")
@@ -48,6 +50,8 @@ internal class RoomSpaceSyncStore(
     override suspend fun forget() = data.editWithSync { _, dao ->
         dao.clearSpaceSync()
         dao.clearProjectSync()
+        dao.clearNoteSync()
+        dao.deleteMeta("sync_kinds")
         dao.deleteMeta("sync_revision")
         dao.deleteMeta("sync_initialized")
         dao.deleteMeta("sync_epoch")
@@ -131,11 +135,15 @@ internal class RoomSpaceSyncStore(
     private fun lose(editor: DataEditor, dao: DataDao, id: SpaceId) {
         if (editor.spaceOf(id) == null) return
         val projects = editor.projects.filter { it.space == id }.map { it.id.value }
-        val onlyHere = editor.tasks.any { it.space == id } || editor.notes.any { it.space == id }
+        val notes = editor.notes.filter { it.space == id }.map { it.id.value }
+        val onAccount = notes.chunked(500).flatMap { dao.noteSync(it) }.filter { it.onAccount && it.deletedAt == null }.map { it.noteId }.toSet()
+        // tasks aren't on the account yet, nor are notes that never went
+        val onlyHere = editor.tasks.any { it.space == id } || notes.any { it !in onAccount }
         if (editor.spaces.size <= 1) editor.addSpace("Personal", 0)
         editor.deleteSpace(id, null, toTrash = onlyHere)
-        // the account's projects: nothing to tell it of them
+        // the account's projects and notes: nothing to tell it of them
         dao.deleteProjectSync(projects)
+        notes.chunked(500).forEach { dao.deleteNoteSync(it) }
     }
 
     /**

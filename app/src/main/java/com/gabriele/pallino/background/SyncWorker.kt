@@ -13,9 +13,12 @@ import com.gabriele.pallino.data.spaces.SyncSpacesResult
 class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result {
         val container = (applicationContext as PallinoApp).container
-        return when (container.keepInSync?.once()) {
+        val keep = container.keepInSync ?: return Result.success()
+        return when (keep.once()) {
             is SyncSpacesResult.Failed -> Result.retry()
-            else -> Result.success()
+            // a text that was resting: again in a while, with the scheduler's growing wait
+            SyncSpacesResult.Synced -> if (keep.waiting()) Result.retry() else Result.success()
+            SyncSpacesResult.NotSignedIn -> Result.success()
         }
     }
 }

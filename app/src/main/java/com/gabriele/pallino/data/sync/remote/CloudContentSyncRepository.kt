@@ -11,6 +11,17 @@ import com.gabriele.pallino.data.spaces.remote.SpacesApi
 import com.gabriele.pallino.data.spaces.remoteIdsFor
 import com.gabriele.pallino.data.spaces.LocalSpaces
 import com.gabriele.pallino.data.sync.CapabilitiesRepository
+import com.gabriele.pallino.data.sync.NoteDataCodec
+import com.gabriele.pallino.data.sync.NoteRemoval
+import com.gabriele.pallino.data.sync.NoteText
+import com.gabriele.pallino.data.sync.NoteWrite
+import com.gabriele.pallino.data.sync.PendingNote
+import com.gabriele.pallino.data.sync.ServerCapabilities
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import java.time.Clock
+import java.time.Duration
 import com.gabriele.pallino.data.sync.ContentSyncRepository
 import com.gabriele.pallino.data.sync.ContentSyncStore
 import com.gabriele.pallino.data.sync.ProjectRemoval
@@ -31,10 +42,15 @@ import java.util.UUID
  */
 internal class CloudContentSyncRepository(private val session: CloudSession, private val api: SyncApi,
     private val spacesApi: SpacesApi, private val spaces: SpaceSyncStore, private val store: ContentSyncStore,
-    private val events: SpaceEvents, private val capabilities: CapabilitiesRepository? = null) : ContentSyncRepository {
+    private val events: SpaceEvents, private val capabilities: CapabilitiesRepository? = null,
+    private val clock: Clock = Clock.systemUTC()) : ContentSyncRepository {
     private val lock = Mutex()
     override suspend fun revision() = store.cursor()
-    override fun observePending() = combine(spaces.observePending(), store.pending()) { a, b -> a || b }
+    /** Notes count only for a server that keeps them: against another one they would be waiting for ever. */
+    override fun observePending() = combine(spaces.observePending(), store.pending(), store.notesPending(),
+        capabilities?.observeCapabilities() ?: flowOf(null)) { s, p, n, c -> s || p || (n && keepsNotes(c)) }
+
+    private fun keepsNotes(c: ServerCapabilities?) = c != null && c.protocol >= 2 && "note" in c.kinds
     override fun observeRefused() = store.refused()
     override fun observeEvents() = if (session.account.value is CloudAccount.SignedIn) events.events() else emptyFlow()
     override suspend fun forgetAccount() = lock.withLock { spaces.forget() }
@@ -60,13 +76,37 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
         }
     }
 
-    /** The protocol the account speaks: 1 when it says nothing of it, or can't be asked (the sync then says why). */
-    private suspend fun protocol(): Int = (capabilities?.capabilities() as? CloudResult.Ok)?.value?.protocol ?: 1
+    /** What the account can do: protocol 1 when it says nothing of it, or can't be asked (the sync then says why). */
+    private suspend fun abilities(): ServerCapabilities = (capabilities?.capabilities() as? CloudResult.Ok)?.value ?: ServerCapabilities()
+
+    /**
+     * The notes of [all] that go in one request: in order, up to [room] writes and about [budget] bytes; one bigger
+     * than the budget goes alone, first.
+     */
+    private fun batch(all: List<PendingNote>, room: Int, budget: Long): List<PendingNote> {
+        var bytes = 0L
+        val out = mutableListOf<PendingNote>()
+        for (n in all) {
+            if (out.size >= room || (out.isNotEmpty() && bytes + n.bytes > budget)) break
+            out += n
+            bytes += n.bytes
+        }
+        return out
+    }
+
+    private fun writeOf(n: PendingNote) = NoteWrite(n.id, n.spaceId!!, n.projectId, n.updatedAt, n.baseRevision,
+        NoteDataCodec.write(n.header!!, n.raw?.let { runCatching { Json.parseToJsonElement(it) as JsonObject }.getOrNull() }),
+        if (n.withText) NoteText(n.title, n.body, n.textUpdatedAt, n.textBaseRevision) else null)
 
     override suspend fun sync(): SyncSpacesResult = lock.withLock {
         val who = session.account.value as? CloudAccount.SignedIn ?: return@withLock SyncSpacesResult.NotSignedIn
         val key = keyOf(who)
-        val protocol = protocol()
+        val abilities = abilities()
+        val protocol = abilities.protocol
+        val notesToo = keepsNotes(abilities)
+        // a kind new to this phone: the cursor goes back to bring it whole (for another account, after forgetting the last)
+        val kinds = if (notesToo) setOf("project", "note") else setOf("project")
+        if (store.account() == key) store.startKinds(kinds)
         // a round in pages (protocol 2) goes on from where the last answer left it, with the same since
         var page: String? = null
         var roundSince = -1L
@@ -94,6 +134,7 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             }
         }
         spaces.forAccount(key)
+        store.startKinds(kinds)
         var local = spaces.read()
         if (local.spaces.any { it.remoteId == null }) {
             when (val result = session.authorized { server, token -> spacesApi.list(server, token) }) {
@@ -110,12 +151,18 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             if (since != roundSince) page = null
             local = spaces.read()
             val ids = local.spaces.associate { it.id to it.remoteId }
-            val pending = if (initial) emptyList() else store.prepare().filter { it.local == null || ids[it.local.space] != null }.take(200)
-            // Space removals wait until every local project movement has been sent.
-            val deleted = if (initial || pending.size == 200) emptyList() else local.deleted.filter { it.pending }
+            val writes = abilities.limits.writes
+            val pending = if (initial) emptyList() else store.prepare().filter { it.local == null || ids[it.local.space] != null }.take(writes)
+            // notes after the projects they may be in, within what is left of the request
+            val notes = if (initial || !notesToo || pending.size >= writes) emptyList()
+                else batch(store.prepareNotes(clock.instant().minus(TEXT_QUIET)), writes - pending.size, abilities.limits.bodyBytes * 3 / 4)
+            // Space removals wait until every local project and note movement has been sent.
+            val deleted = if (initial || pending.size + notes.size >= writes) emptyList() else local.deleted.filter { it.pending }
             val request = SyncRequest(since, page, store.epoch(),
                 projects = pending.mapNotNull { p -> p.local?.let { ProjectWrite(p.remoteId, ids[it.space]!!, it.name, p.updatedAt, p.baseRevision) } },
                 deleted = pending.filter { it.deletedAt != null }.map { ProjectRemoval(it.remoteId, it.deletedAt!!, it.baseRevision) },
+                notes = notes.filter { it.deletedAt == null }.map(::writeOf),
+                deletedNotes = notes.filter { it.deletedAt != null }.map { NoteRemoval(it.id, it.deletedAt!!, it.baseRevision) },
                 // protocol 2 answers with every space whatever is sent: only what changed here goes
                 spaces = if (protocol >= 2) local.spaces.filter { it.pending } else local.spaces, deletedSpaces = deleted)
             when (val result = session.authorized { server, token -> api.sync(server, token, request) }) {
@@ -128,16 +175,22 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
                 } else return@withLock SyncSpacesResult.Failed(result.error)
                 is CloudResult.Ok -> {
                     if (session.account.value != who) return@withLock SyncSpacesResult.NotSignedIn
-                    if (!store.apply(key, local.copy(deleted = deleted), pending, result.value, initial)) return@withLock SyncSpacesResult.Failed(CloudError.Unreachable)
+                    if (!store.apply(key, local.copy(deleted = deleted), pending, result.value, initial, notes)) return@withLock SyncSpacesResult.Failed(CloudError.Unreachable)
                     page = result.value.page
                     roundSince = since
                     if (!result.value.more) {
                         initial = false
-                        if (store.prepare().isEmpty() && spaces.read().deleted.none { it.pending }) return@withLock SyncSpacesResult.Synced
+                        val notesLeft = notesToo && store.prepareNotes(clock.instant().minus(TEXT_QUIET)).isNotEmpty()
+                        if (store.prepare().isEmpty() && spaces.read().deleted.none { it.pending } && !notesLeft) return@withLock SyncSpacesResult.Synced
                     }
                 }
             }
         }
         SyncSpacesResult.Failed(CloudError.Unreachable)
+    }
+
+    private companion object {
+        /** How long a note's text rests before it goes: while it is being written, the account would get every pause. */
+        val TEXT_QUIET: Duration = Duration.ofSeconds(15)
     }
 }

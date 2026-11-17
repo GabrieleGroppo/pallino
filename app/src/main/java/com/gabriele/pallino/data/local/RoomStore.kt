@@ -144,6 +144,9 @@ class RoomStore(
 
     fun observeProjectsToSync(): Flow<Boolean> = opening { db.data().observeProjectsToSync() }
 
+    /** Whether a note change hasn't reached the account yet; notes from before the sync have no row and count too. */
+    fun observeNotesToSync(): Flow<Boolean> = opening { db.data().observeNotesToSync() }
+
     fun observeRefusedProjects(): Flow<List<RefusedProjectRow>> = opening { db.data().observeRefusedProjects() }
 
     fun observeMeta(key: String): Flow<String?> = opening { db.data().observeMeta(key) }
@@ -269,7 +272,9 @@ class RoomStore(
             val rows = saved.toRows(entity.position)
             if (before.withoutDerived() == rows && entity.previewVersion == NOTE_DERIVED_VERSION) return@withTransaction
             val unchanged = before.withoutDerived() == rows
-            val written = rows.withDerived(saved, if (unchanged) entity.updatedAt else clock.instant().toString())
+            val now = clock.instant().toString()
+            val written = rows.withDerived(saved, if (unchanged) entity.updatedAt else now)
+            NoteSyncMarks.mark(dao, listOf(before to written), now)
             dao.upsertNotes(listOf(written.note))
             if (written.body != before.body) dao.upsertNoteBodies(listOf(NoteBodyEntity(entity.id, written.body)))
             dao.deleteNoteTags(listOf(entity.id))

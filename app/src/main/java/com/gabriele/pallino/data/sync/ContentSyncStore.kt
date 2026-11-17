@@ -16,6 +16,26 @@ internal interface ContentSyncStore {
     /** The projects the account refused as they are, by name; again after every change. */
     fun refused(): Flow<List<RefusedProject>>
 
+    /** Whether a note change here hasn't reached the account yet; emits again after every change. */
+    fun notesPending(): Flow<Boolean>
+
+    /**
+     * The contents this phone keeps in step from now on ([kinds]: `project`, `note`). One it didn't keep before was
+     * skipped by the pages already applied: the cursor goes back to the start, so that the next sync brings it whole,
+     * as a first sync does (nothing here is touched, nothing is sent until it has come).
+     */
+    suspend fun startKinds(kinds: Set<String>)
+
+    /**
+     * The note changes to send, each with its ids on the account; notes never sent get their bookkeeping, and an id the
+     * account can't take a UUID, first. A text changed after [quietSince] waits (someone may be writing it); a note whose
+     * space isn't on the account yet waits too.
+     */
+    suspend fun prepareNotes(quietSince: java.time.Instant): List<PendingNote>
+
+    /** Gives note [id] a new one (the account says another has it), with its links; it goes again as new. */
+    suspend fun renewNoteId(id: String)
+
     /** The account ("server|id") this phone was last in step with, or null. Reads nothing else. */
     suspend fun account(): String?
 
@@ -43,5 +63,6 @@ internal interface ContentSyncStore {
      * here since it was sent stays to be sent. False (and nothing applied) when the phone is no longer in step with
      * [account], or when something has to wait for a later answer.
      */
-    suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean): Boolean
+    suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean,
+        sentNotes: List<PendingNote> = emptyList()): Boolean
 }

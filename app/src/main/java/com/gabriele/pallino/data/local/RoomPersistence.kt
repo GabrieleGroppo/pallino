@@ -178,6 +178,8 @@ class RoomPersistence(
         }
         val (gone, changed) = diff(before, saved) { it.note.id }
         db.runInTransaction {
+            // what goes to Pallino Cloud: the notes made, changed (not only moved) and deleted
+            NoteSyncMarks.mark(dao, gone.map { before[it] to null } + changed.map { before[it.note.id] to it }, now)
             chunked(gone) {
                 dao.deleteNotes(it)
                 dao.deleteNoteBodies(it)

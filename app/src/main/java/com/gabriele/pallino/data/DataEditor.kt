@@ -1333,6 +1333,38 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     fun deleteNote(id: NoteId): Long? = deleteNotes(listOf(id)).firstOrNull()
 
     /**
+     * Notes as Pallino Cloud has them, in one save: each one here takes the account's, in its place; a new one goes at
+     * the top, as one just made does. The app's rules hold (a project only of the note's space, three tags at most).
+     */
+    fun takeNotes(taken: List<Note>) {
+        if (taken.isEmpty()) return
+        val index = notes.withIndex().associate { (i, n) -> n.id to i }
+        val fresh = mutableListOf<Note>()
+        taken.forEach { n ->
+            val fitted = fit(n)
+            val i = index[n.id]
+            if (i != null) notes[i] = fitted else fresh += fitted
+        }
+        notes.addAll(0, fresh)
+        saveNotes()
+    }
+
+    /**
+     * Gives note [old] the id [new], with the tasks that point to it: for a note whose id the account can't take (not a
+     * UUID, or another account's). False when there is no [old] or [new] is taken.
+     */
+    fun changeNoteId(old: NoteId, new: NoteId): Boolean {
+        val i = notes.indexOfFirst { it.id == old }
+        if (i < 0 || notes.any { it.id == new }) return false
+        notes[i] = notes[i].copy(id = new)
+        val linked = tasks.any { it.noteId == old }
+        tasks.forEachIndexed { j, t -> if (t.noteId == old) tasks[j] = t.copy(noteId = new) }
+        saveNotes()
+        if (linked) saveTasks()
+        return true
+    }
+
+    /**
      * [deleteNote] for several at once, saved together (saving the trash encodes all of it): each note has an entry
      * of its own, to come back alone. Returns the entries, in the order they were made.
      */

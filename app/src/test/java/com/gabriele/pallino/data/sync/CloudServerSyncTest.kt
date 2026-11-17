@@ -29,6 +29,7 @@ import com.gabriele.pallino.data.spaces.local.RoomSpaceRepository
 import com.gabriele.pallino.data.sync.remote.CloudCapabilitiesRepository
 import com.gabriele.pallino.data.sync.remote.HttpCapabilitiesApi
 import com.gabriele.pallino.data.projects.PendingProject
+import com.gabriele.pallino.data.sync.PendingNote
 import com.gabriele.pallino.data.spaces.LocalSpaces
 import com.gabriele.pallino.data.spaces.SpaceSyncStore
 import com.gabriele.pallino.data.remote.HttpRequest
@@ -107,12 +108,15 @@ class CloudServerSyncTest {
             override suspend fun forAccount(account: String) = spaces.forAccount(account).also { touched++ }
         }
         private val countedStore = object : ContentSyncStore by store {
-            override suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean) =
-                store.apply(account, sentSpaces, sent, delta, initial).also { touched++ }
+            override suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean,
+                sentNotes: List<PendingNote>) = store.apply(account, sentSpaces, sent, delta, initial, sentNotes).also { touched++ }
+            override suspend fun prepareNotes(quietSince: java.time.Instant) = store.prepareNotes(quietSince).also { touched++ }
         }
         private val capabilities = CloudCapabilitiesRepository(session, HttpCapabilitiesApi(http))
         val sync = CloudContentSyncRepository(session, HttpSyncApi(http), HttpSpacesApi(http), countedSpaces, countedStore,
-            SseSpaceEvents(session, EventStream { error("not used") }, Dispatchers.Unconfined), capabilities)
+            SseSpaceEvents(session, EventStream { error("not used") }, Dispatchers.Unconfined), capabilities,
+            // a minute ahead: a text just written doesn't wait for its quiet before it goes
+            Clock.offset(Clock.systemUTC(), java.time.Duration.ofMinutes(1)))
         val sharing = CloudSharingRepository(session, HttpSharingApi(http), RoomSharingStore(data), capabilities, sync)
         val spacesHere = RoomSpaceRepository(data)
         suspend fun spaceId(name: String) = data.edit { spaces.first { it.name == name }.id }
@@ -126,6 +130,11 @@ class CloudServerSyncTest {
             }
         }
         suspend fun projects() = data.edit { projects.map { it.name }.toSet() }
+        suspend fun notes() = data.edit { notes.associate { it.title to it.body } }
+        suspend fun note(title: String) = data.edit { notes.first { it.title == title } }
+        suspend fun write(title: String, body: String, space: String? = null) = data.edit {
+            addNote(com.gabriele.pallino.data.Note(com.gabriele.pallino.data.NoteId.new(), space?.let { n -> spaces.first { it.name == n }.id } ?: spaces.first().id, title, body))
+        }
         suspend fun spaceNames() = data.edit { spaces.map { it.name } }
         /** The first space here, called [name], and its id on the account once it has one. */
         suspend fun rename(name: String) = data.edit { val s = spaces.first(); updateSpace(s.id, s.copy(name = name)) }
@@ -422,6 +431,125 @@ class CloudServerSyncTest {
         // the owner keeps everything
         assertEquals(listOf("Casa"), a.spaceNames())
         assertTrue("Shopping" in a.projects())
+    }
+
+    @Test fun aNoteWrittenOnOnePhoneReachesTheOtherWithItsText() = runBlocking {
+        a.write("Thesis", "# Thesis\nChapter one")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals("# Thesis\nChapter one", b.notes()["Thesis"])
+        assertEquals(SyncCheck.UpToDate, a.sync.check())
+        assertEquals(SyncCheck.UpToDate, b.sync.check())
+    }
+
+    @Test fun aPinHereAndATextThereAreBothKept() = runBlocking {
+        a.write("Shopping", "milk")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        val id = a.note("Shopping").id
+        a.data.edit { updateNote(note(id)!!.copy(pinned = true)) }
+        b.data.edit { updateNote(note(id)!!.copy(body = "milk, eggs")) }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        a.syncs.clear()
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        for (phone in listOf(a, b)) {
+            val n = phone.note("Shopping")
+            assertTrue(n.pinned)
+            assertEquals("milk, eggs", n.body)
+        }
+        // pinning sent the header only: the text went from the phone that wrote it
+        assertTrue(a.syncs.none { it.contains("milk, eggs") && it.contains("\"text\"") })
+    }
+
+    @Test fun ofTwoTextsTheLaterIsTheNotesAndTheOtherIsInItsVersions() = runBlocking {
+        a.write("Plan", "first")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        val id = a.note("Plan").id
+        a.data.edit { updateNote(note(id)!!.copy(body = "from the first phone")) }
+        Thread.sleep(20)
+        b.data.edit { updateNote(note(id)!!.copy(body = "from the second phone")) }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals("from the second phone", a.note("Plan").body)
+        assertEquals("from the second phone", b.note("Plan").body)
+        val versions = call("GET", "/v1/notes/${id.value}/versions", a.token()).getValue("list").jsonArray
+        assertTrue(versions.isNotEmpty())
+        val kept = versions.map { v -> call("GET", "/v1/notes/${id.value}/versions/${v.jsonObject.getValue("id").jsonPrimitive.content}", a.token()) }
+        assertTrue(kept.any { it.getValue("body").jsonPrimitive.content == "from the first phone" })
+    }
+
+    @Test fun aNoteDeletedOnOnePhoneGoesToTheOthersTrash() = runBlocking {
+        a.write("Old", "gone soon")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        a.data.edit { deleteNote(note(notes.first { it.title == "Old" }.id)!!.id) }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertTrue("Old" !in b.notes())
+        assertTrue(b.data.edit { trash.any { t -> t.notes.any { it.title == "Old" } } })
+        assertEquals(SyncCheck.UpToDate, b.sync.check())
+    }
+
+    @Test fun notesFromBeforeTheSyncGoUpAndAnIdThatIsntAUuidGetsOne() = runBlocking {
+        // as an old backup would have left them
+        a.data.edit {
+            addNote(com.gabriele.pallino.data.Note(com.gabriele.pallino.data.NoteId.new(), spaces.first().id, "Kept", "from before"))
+            val n = notes.first { it.title == "Kept" }
+            changeNoteId(n.id, com.gabriele.pallino.data.NoteId("7"))
+            addTask(com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId.new(), spaces.first().id, "Read it", noteId = com.gabriele.pallino.data.NoteId("7")))
+        }
+        a.data.editWithSync { _, dao -> dao.clearNoteSync() }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        val kept = a.note("Kept")
+        assertTrue(kept.id.value != "7" && kept.id.value.length == 36)
+        assertEquals(kept.id, a.data.edit { tasks.first { it.title == "Read it" }.noteId })
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals("from before", b.notes()["Kept"])
+    }
+
+    @Test fun aFirstConnectionWithManyNotesAndALongOneArrivesWhole() = runBlocking {
+        val long = "word ".repeat(100_000)
+        a.data.edit {
+            val space = spaces.first().id
+            repeat(600) { addNote(com.gabriele.pallino.data.Note(com.gabriele.pallino.data.NoteId.new(), space, "Note $it", "text $it")) }
+            addNote(com.gabriele.pallino.data.Note(com.gabriele.pallino.data.NoteId.new(), space, "Long", long))
+        }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertTrue(a.syncs.size >= 4)
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        val there = b.notes()
+        assertEquals(601, there.size)
+        // as the first phone saved it (a text's last space doesn't stay), byte for byte
+        assertEquals(a.notes()["Long"], there["Long"])
+        assertEquals(long.trimEnd().length, there["Long"]!!.length)
+        assertEquals(SyncCheck.UpToDate, b.sync.check())
+    }
+
+    @Test fun aNoteInASharedSpaceReachesTheMemberAndGoesWithTheSpace() = runBlocking {
+        val anna = "anna-${UUID.randomUUID()}@example.test"
+        val c = Phone()
+        c.register(anna, "Anna")
+        a.rename("Casa")
+        a.write("Groceries", "bread", "Casa")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertTrue(c.settle() >= 0)
+        val casa = a.spaceId("Casa")
+        val link = (a.sharing.invite(casa) as SharingResult.Done).value.link
+        assertEquals(SharingResult.Done(Unit), c.sharing.accept(link, ""))
+        assertEquals("bread", c.notes()["Groceries"])
+        // she writes in it too, and the owner gets it
+        c.data.edit { updateNote(notes.first { it.title == "Groceries" }.copy(body = "bread, butter")) }
+        assertTrue(c.settle() >= 1)
+        assertTrue(a.settle() >= 1)
+        assertEquals("bread, butter", a.notes()["Groceries"])
+        // out of the space: the note is the account's, so it goes from her phone without her trash
+        assertEquals(SharingResult.Done(Unit), c.sharing.leave(c.spaceId("Casa")))
+        assertTrue("Groceries" !in c.notes())
+        assertTrue(c.data.edit { trash.none { t -> t.notes.any { it.title == "Groceries" } } })
+        assertEquals("bread, butter", a.notes()["Groceries"])
     }
 
     /**

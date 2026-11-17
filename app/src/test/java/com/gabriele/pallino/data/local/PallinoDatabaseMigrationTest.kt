@@ -252,6 +252,11 @@ class PallinoDatabaseMigrationTest {
         helper.runMigrationsAndValidate(FILE, 11, true, MIGRATION_9_10).close()
     }
 
+    @Test fun version13KnowsNoNoteOnTheAccount() {
+        helper.createDatabase(FILE, 12).close()
+        helper.runMigrationsAndValidate(FILE, 13, true, MIGRATION_9_10).close()
+    }
+
     @Test fun version12KeepsTheSyncBookkeepingAsTheOwnersWithNothingRefused() {
         helper.createDatabase(FILE, 11).apply {
             execSQL("INSERT INTO space_sync(space_id,remote_id,updated_at,deleted_at,pending) VALUES('s1','r1','2026-11-01T00:00:00Z',NULL,0)")

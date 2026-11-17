@@ -1,9 +1,20 @@
 package com.gabriele.pallino.data.sync.local
 
+import com.gabriele.pallino.data.DataEditor
+import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.local.DataDao
 import com.gabriele.pallino.data.local.MetaEntity
+import com.gabriele.pallino.data.local.NoteSyncEntity
 import com.gabriele.pallino.data.local.ProjectSyncEntity
+import com.gabriele.pallino.data.sync.NoteDataCodec
+import com.gabriele.pallino.data.sync.NoteDeletion
+import com.gabriele.pallino.data.sync.NoteHeaderData
+import com.gabriele.pallino.data.sync.PendingNote
+import com.gabriele.pallino.data.sync.RemoteNote
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.data.projects.PendingProject
 import com.gabriele.pallino.data.sameProjectName
@@ -35,6 +46,64 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         dao.deleteMeta(EPOCH)
         dao.sendAllProjectsAgain()
         dao.sendAllSpacesAgain()
+        dao.sendAllNotesAgain()
+    }
+    override fun notesPending() = data.observeNotesToSync()
+    override suspend fun startKinds(kinds: Set<String>) {
+        val known = data.meta(KINDS)[KINDS]?.split(',')?.filter { it.isNotEmpty() }?.toSet() ?: setOf("project")
+        if (known.containsAll(kinds) && kinds.containsAll(known)) return
+        data.editWithSync { _, dao ->
+            // a kind new here: the pages already applied left it out, so they come again (what is here stays)
+            if (!known.containsAll(kinds)) {
+                dao.deleteMeta(CURSOR)
+                dao.deleteMeta(INITIALIZED)
+            }
+            dao.upsertMeta(MetaEntity(KINDS, kinds.sorted().joinToString(",")))
+        }
+    }
+
+    override suspend fun prepareNotes(quietSince: Instant): List<PendingNote> = data.editWithSync { editor, dao ->
+        // notes from before the sync, or made where it didn't run: their bookkeeping, of unknown age (the account wins)
+        val never = dao.notesNeverSynced()
+        if (never.isNotEmpty()) {
+            val at = dao.notes(never).associate { it.id to (it.updatedAt ?: Instant.EPOCH.toString()) }
+            dao.upsertNoteSync(never.map { NoteSyncEntity(it, updatedAt = at[it] ?: Instant.EPOCH.toString(), textUpdatedAt = at[it] ?: Instant.EPOCH.toString()) })
+        }
+        val pending = dao.pendingNoteSync()
+        // an id the account can't take (not a UUID: an old import) gets one, once, with its links
+        pending.filter { it.deletedAt == null && !CANONICAL_UUID.matches(it.noteId) }.forEach { row ->
+            if (editor.changeNoteId(NoteId(row.noteId), NoteId.new())) dao.deleteNoteSync(listOf(row.noteId))
+        }
+        val rows = dao.pendingNoteSync()
+        val ids = rows.filter { it.deletedAt == null }.map { it.noteId }
+        val entities = ids.chunked(500).flatMap { dao.notes(it) }.associateBy { it.id }
+        val bodies = ids.chunked(500).flatMap { dao.noteBodies(it) }.associate { it.noteId to it.body }
+        val tags = ids.chunked(500).flatMap { dao.noteTags(it) }.groupBy({ it.noteId }, { it.tag })
+        val spaceRemote = dao.spaceSync().filter { it.deletedAt == null && it.remoteId != null }.associate { it.spaceId to it.remoteId!! }
+        val projectRemote = dao.projectSync().filter { it.remoteId != null && it.deletedAt == null }.associate { it.projectId to it.remoteId!! }
+        val quiet = quietSince.toString()
+        rows.mapNotNull { row ->
+            if (row.deletedAt != null) {
+                // what the account never had needs no word
+                if (!row.onAccount) { dao.deleteNoteSync(listOf(row.noteId)); return@mapNotNull null }
+                return@mapNotNull PendingNote(row.noteId, null, null, null, "", "", row.updatedAt, row.textUpdatedAt,
+                    row.baseRevision, row.textBaseRevision, row.deletedAt, row.raw, withText = false)
+            }
+            val note = entities[row.noteId] ?: return@mapNotNull null
+            val space = spaceRemote[note.spaceId] ?: return@mapNotNull null
+            // being written: it goes once the writing stops (a new one needs its text to go at all)
+            if (row.textPending && row.textUpdatedAt > quiet) return@mapNotNull null
+            PendingNote(
+                row.noteId, space, note.projectId?.let { projectRemote[it] },
+                NoteHeaderData(NoteType.of(note.type), note.pinned, note.archived, tags[note.id].orEmpty(), note.createdAt?.let(Instant::parse)),
+                note.title, bodies[note.id].orEmpty(), row.updatedAt, row.textUpdatedAt, row.baseRevision, row.textBaseRevision, null, row.raw,
+                withText = row.textPending || row.textBaseRevision == 0L,
+            )
+        }
+    }
+
+    override suspend fun renewNoteId(id: String) = data.editWithSync { editor, dao ->
+        if (editor.changeNoteId(NoteId(id), NoteId.new())) dao.deleteNoteSync(listOf(id))
     }
     override suspend fun prepare(): List<PendingProject> = data.editWithSync { editor, dao ->
         val rows = dao.projectSync().associateBy { it.projectId }
@@ -47,7 +116,8 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         dao.projectSync().filter { it.pending }.map { PendingProject(live[it.projectId], it.projectId, it.remoteId!!, it.updatedAt, it.deletedAt, it.baseRevision) }
     }
 
-    override suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean): Boolean = data.editWithSync { editor, dao ->
+    override suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean,
+        sentNotes: List<PendingNote>): Boolean = data.editWithSync { editor, dao ->
         if (dao.meta("cloud_account") != account) return@editWithSync false
         val remoteSpaces = delta.spaces
         // Create/update parents first, but keep deleted spaces until their moved projects have been applied.
@@ -116,6 +186,7 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         }
         delta.projects.forEach { take(it) }
         delta.deleted.forEach { remove(it) }
+        applyNotes(editor, dao, delta, sentNotes, spaceIds)?.let { blocked = minOf(blocked ?: it, it) }
         if (!delta.more && blocked == null) spaces.applyTo(editor, dao, sentSpaces, remoteSpaces)
         val next = blocked?.let { minOf(delta.nextSince, (it - 1).coerceAtLeast(0)) } ?: delta.nextSince
         dao.upsertMeta(MetaEntity(CURSOR, next.toString()))
@@ -124,11 +195,121 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         blocked == null
     }
 
+    /**
+     * The notes of [delta] and the outcomes of [sent], in the open transaction, after the spaces and projects they
+     * refer to: what the account has goes here in one save, without being marked to send; what changed here since it
+     * was sent stays to send, its part (header or text) unchanged by the answer. Deleted on the account: to the
+     * trash here. Returns the revision before which a note had to wait for its space, or null.
+     */
+    private fun applyNotes(editor: DataEditor, dao: DataDao, delta: SyncDelta, sent: List<PendingNote>, spaceIds: Map<String?, SpaceId>): Long? {
+        val outcomes = delta.outcomes.filter { it.kind == "note" }
+        if (delta.notes.isEmpty() && delta.deletedNotes.isEmpty() && outcomes.isEmpty()) return null
+        val ids = (delta.notes.map { it.id } + delta.deletedNotes.map { it.id } + outcomes.map { it.id }).distinct()
+        val rows = ids.chunked(500).flatMap { dao.noteSync(it) }.associateBy { it.noteId }.toMutableMap()
+        val sentById = sent.associateBy { it.id }
+        val projectIds = dao.projectSync().filter { it.remoteId != null && it.deletedAt == null }.associate { it.remoteId to ProjectId(it.projectId) }
+        val here = editor.notes.associateBy { it.id.value }
+        val taken = linkedMapOf<String, Note>()
+        val written = linkedMapOf<String, NoteSyncEntity>()
+        val toTrash = mutableListOf<NoteId>()
+        val renew = mutableListOf<String>()
+        var blocked: Long? = null
+        fun unchanged(row: NoteSyncEntity?) = row != null && sentById[row.noteId]?.let {
+            it.updatedAt == row.updatedAt && it.textUpdatedAt == row.textUpdatedAt && it.deletedAt == row.deletedAt
+        } == true
+
+        fun take(r: RemoteNote, outcome: Boolean) {
+            val row = written[r.id] ?: rows[r.id]
+            // applying is idempotent: what isn't past what is here is old
+            if (!outcome && row != null && r.revision <= row.baseRevision && (r.text == null || r.textRevision <= row.textBaseRevision)) return
+            val space = spaceIds[r.spaceId]
+            if (space == null || editor.spaceOf(space) == null) {
+                // its space comes later in the round, or is gone for this account
+                if (r.revision <= delta.until && dao.spaceSync().none { it.remoteId == r.spaceId && it.deletedAt != null }) blocked = minOf(blocked ?: r.revision, r.revision)
+                return
+            }
+            val acknowledged = outcome && unchanged(row)
+            // deleted here, and the deletion not sent yet: it goes, and the account decides
+            if (row?.deletedAt != null && row.pending && !acknowledged) return
+            val headerHere = row != null && row.pending && !acknowledged
+            val textHere = row != null && row.textPending && !acknowledged
+            val old = taken[r.id] ?: here[r.id]
+            val text = r.text
+            // a note this phone hasn't got comes only with its text
+            if (old == null && text == null) return
+            val header = NoteDataCodec.read(r.data)
+            // the text stays this phone's when it changed here, or when none came
+            val keepText = old != null && (textHere || text == null)
+            val note = Note(
+                NoteId(r.id),
+                if (headerHere && old != null) old.space else space,
+                if (keepText) old!!.title else text!!.title,
+                if (keepText) old!!.body else text!!.body,
+                if (headerHere && old != null) old.pinned else header.pinned,
+                if (headerHere && old != null) old.tags else header.tags,
+                if (headerHere && old != null) old.projectId else r.projectId?.let { projectIds[it] },
+                if (headerHere && old != null) old.type else header.type,
+                if (headerHere && old != null) old.archived else header.archived,
+                old?.createdAt ?: header.createdAt,
+            )
+            taken[r.id] = note
+            val sentText = sentById[r.id]?.withText == true
+            written[r.id] = (row ?: NoteSyncEntity(r.id, updatedAt = r.updatedAt, textUpdatedAt = text?.updatedAt ?: r.updatedAt)).copy(
+                baseRevision = maxOf(row?.baseRevision ?: 0, r.revision),
+                // the text this phone has is the account's only when it came, or when this phone's was the one kept
+                textBaseRevision = if (text != null || (acknowledged && sentText)) r.textRevision else row?.textBaseRevision ?: 0,
+                updatedAt = if (headerHere) row!!.updatedAt else r.updatedAt,
+                textUpdatedAt = if (textHere) row!!.textUpdatedAt else text?.updatedAt ?: row?.textUpdatedAt ?: r.updatedAt,
+                deletedAt = null, pending = headerHere, textPending = textHere, raw = r.data.toString(), error = null,
+            )
+        }
+
+        fun remove(d: NoteDeletion, outcome: Boolean) {
+            val row = written[d.id] ?: rows[d.id]
+            if (!outcome && row != null && d.revision <= row.baseRevision && row.deletedAt != null) return
+            val acknowledged = outcome && unchanged(row)
+            // changed here since: what this phone sends decides
+            if (row != null && row.pending && !acknowledged && row.deletedAt == null) return
+            if (here[d.id] != null || taken[d.id] != null) toTrash += NoteId(d.id)
+            taken.remove(d.id)
+            written[d.id] = (row ?: NoteSyncEntity(d.id, updatedAt = d.deletedAt, textUpdatedAt = d.deletedAt)).copy(
+                deletedAt = d.deletedAt, baseRevision = d.revision, pending = false, textPending = false, error = null,
+            )
+        }
+
+        outcomes.forEach { o ->
+            val row = rows[o.id]
+            when {
+                o.note != null -> take(o.note, outcome = true)
+                o.noteDeleted != null -> remove(o.noteDeleted, outcome = true)
+                // a deletion of what the account doesn't have: nothing more to say
+                o.code == "settled" -> if (row != null && row.deletedAt != null && unchanged(row)) written[o.id] = row.copy(pending = false)
+                o.code == "text_required" -> if (row != null && unchanged(row)) written[o.id] = row.copy(pending = true, textPending = true, textBaseRevision = 0)
+                o.code == "id_taken" -> if (row != null && unchanged(row)) renew += o.id
+                // refused as it is, or its space isn't this account's any more: kept here, not sent until it changes
+                o.code == "invalid" || o.code == "invalid_space" ->
+                    if (row != null && unchanged(row)) written[o.id] = row.copy(pending = false, textPending = false, error = o.reason ?: o.code)
+            }
+        }
+        delta.notes.forEach { take(it, outcome = false) }
+        delta.deletedNotes.forEach { remove(it, outcome = false) }
+
+        // the app's rules, then the bookkeeping over what their save marked
+        editor.takeNotes(taken.values.toList())
+        if (toTrash.isNotEmpty()) editor.deleteNotes(toTrash)
+        renew.forEach { id -> if (editor.changeNoteId(NoteId(id), NoteId.new())) { written.remove(id); dao.deleteNoteSync(listOf(id)) } }
+        if (written.isNotEmpty()) dao.upsertNoteSync(written.values.toList())
+        return blocked
+    }
+
     companion object {
         /** In meta: the revision reached, whether the first sync finished, the history they belong to. */
         const val CURSOR = "sync_revision"
         const val INITIALIZED = "sync_initialized"
         const val EPOCH = "sync_epoch"
+        /** The contents kept in step ("project,note"), so that a kind new to this phone starts from the beginning. */
+        const val KINDS = "sync_kinds"
+        private val CANONICAL_UUID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
         /** The account ("server|id") the ids in space_sync and project_sync are of (RoomSpaceSyncStore sets it). */
         const val ACCOUNT = "cloud_account"
     }
