@@ -95,7 +95,8 @@ internal class RoomSpaceSyncStore(
                     if (row?.deletedAt != null) { forgotten += step.id.value; null } else row?.copy(remoteId = newId(), pending = true)
                 }
                 is SpaceSyncStep.Take -> {
-                    val renamed = step.name != step.remote.name
+                    // a name only this phone uses: a space another account shares is the owner's to rename
+                    val renamed = step.name != step.remote.name && step.remote.owned
                     // after the account's change even with this clock behind, or the account would keep the old name
                     val at = if (renamed) maxOf(clock.instant(), step.remote.updatedAt.plusMillis(1)) else step.remote.updatedAt
                     SpaceSyncEntity(step.id.value, step.remote.id, at.toString(), null, pending = renamed)

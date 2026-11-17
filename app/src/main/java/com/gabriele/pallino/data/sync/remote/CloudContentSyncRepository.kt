@@ -63,15 +63,21 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             }
         }
         var initial = !store.initialized()
+        // a round in pages (protocol 2) goes on from where the last answer left it, with the same since
+        var page: String? = null
+        var roundSince = -1L
         // Yield after a bounded number of pages under continuously changing data; worker retries if needed.
         repeat(100) {
             if (session.account.value != who) return@withLock SyncSpacesResult.NotSignedIn
+            val since = store.cursor()
+            // the cursor went back (something waited for a parent): the round starts again from there
+            if (since != roundSince) page = null
             local = spaces.read()
             val ids = local.spaces.associate { it.id to it.remoteId }
             val pending = if (initial) emptyList() else store.prepare().filter { it.local == null || ids[it.local.space] != null }.take(200)
             // Space removals wait until every local project movement has been sent.
             val deleted = if (initial || pending.size == 200) emptyList() else local.deleted.filter { it.pending }
-            val request = SyncRequest(store.cursor(),
+            val request = SyncRequest(since, page,
                 projects = pending.mapNotNull { p -> p.local?.let { ProjectWrite(p.remoteId, ids[it.space]!!, it.name, p.updatedAt, p.baseRevision) } },
                 deleted = pending.filter { it.deletedAt != null }.map { ProjectRemoval(it.remoteId, it.deletedAt!!, it.baseRevision) },
                 spaces = local.spaces, deletedSpaces = deleted)
@@ -80,6 +86,8 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
                 is CloudResult.Ok -> {
                     if (session.account.value != who) return@withLock SyncSpacesResult.NotSignedIn
                     if (!store.apply(key, local.copy(deleted = deleted), pending, result.value, initial)) return@withLock SyncSpacesResult.Failed(CloudError.Unreachable)
+                    page = result.value.page
+                    roundSince = since
                     if (!result.value.more) {
                         initial = false
                         if (store.prepare().isEmpty() && spaces.read().deleted.none { it.pending }) return@withLock SyncSpacesResult.Synced

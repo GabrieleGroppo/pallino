@@ -1,0 +1,225 @@
+package com.gabriele.pallino.data.sync
+
+import androidx.test.core.app.ApplicationProvider
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.account.CloudResult
+import com.gabriele.pallino.data.account.MemoryVault
+import com.gabriele.pallino.data.account.remote.CloudAccountRepository
+import com.gabriele.pallino.data.account.remote.HttpCloudApi
+import com.gabriele.pallino.data.account.remote.VaultCloudSession
+import com.gabriele.pallino.data.local.PallinoDatabase
+import com.gabriele.pallino.data.local.RoomStore
+import com.gabriele.pallino.data.remote.CloudHttp
+import com.gabriele.pallino.data.remote.EventStream
+import com.gabriele.pallino.data.remote.HttpTransport
+import com.gabriele.pallino.data.remote.UrlConnectionTransport
+import com.gabriele.pallino.data.spaces.SyncSpacesResult
+import com.gabriele.pallino.data.spaces.local.RoomSpaceSyncStore
+import com.gabriele.pallino.data.spaces.remote.HttpSpacesApi
+import com.gabriele.pallino.data.spaces.remote.SseSpaceEvents
+import com.gabriele.pallino.data.sync.local.RoomContentSyncStore
+import com.gabriele.pallino.data.sync.remote.CloudContentSyncRepository
+import com.gabriele.pallino.data.sync.remote.HttpSyncApi
+import com.gabriele.pallino.data.remote.HttpRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Clock
+import java.util.UUID
+
+/**
+ * The sync engine against a real pallino-cloud: TEST_CLOUD_URL is its address (http://127.0.0.1:8080), with open
+ * registration. Skipped without it, as the backend's tests are without TEST_DATABASE_URL. Each test makes its own
+ * account, and two phones on it, each with its own database.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class CloudServerSyncTest {
+    private val server: String? = System.getenv("TEST_CLOUD_URL")
+    private val email = "sync-${UUID.randomUUID()}@example.test"
+    private val password = "a passphrase long enough"
+    private val opened = mutableListOf<PallinoDatabase>()
+
+    /** Another client of the account, or another account, as the web would be: the API by hand. */
+    private fun call(method: String, path: String, token: String? = null, body: String? = null): JsonObject {
+        val headers = buildMap { put("Content-Type", "application/json"); token?.let { put("Authorization", "Bearer $it") } }
+        val answer = UrlConnectionTransport().send(HttpRequest(method, server + path, headers, body))
+        assertTrue("$method $path: ${answer.status} ${answer.body}", answer.status in 200..299)
+        return if (answer.body.isBlank()) JsonObject(emptyMap()) else Json.parseToJsonElement(answer.body).let { it as? JsonObject ?: JsonObject(mapOf("list" to it)) }
+    }
+
+    /** One phone: its database, its session on the account, its engine, and the bodies of its POST /v1/sync. */
+    private inner class Phone {
+        val db = PallinoDatabase.inMemory(ApplicationProvider.getApplicationContext()).also { opened += it }
+        val data = RoomStore(db, Clock.systemUTC(), Dispatchers.Unconfined).also { it.prepare() }
+        val syncs = mutableListOf<String>()
+        private val real = UrlConnectionTransport()
+        private val http = CloudHttp(HttpTransport { r -> if (r.url.endsWith("/v1/sync")) syncs += r.body!!; real.send(r) }, Dispatchers.Unconfined)
+        private val api = HttpCloudApi(http)
+        private val session = VaultCloudSession(api, MemoryVault(), Clock.systemUTC())
+        val account = CloudAccountRepository(api, session)
+        private val spaces = RoomSpaceSyncStore(data)
+        val store = RoomContentSyncStore(data, spaces)
+        val sync = CloudContentSyncRepository(session, HttpSyncApi(http), HttpSpacesApi(http), spaces, store,
+            SseSpaceEvents(session, EventStream { error("not used") }, Dispatchers.Unconfined))
+
+        /** The access token of this phone's session, for the API by hand: no new sign-in (the server limits them). */
+        suspend fun token() = (session.authorized { _, token -> CloudResult.Ok(token) } as CloudResult.Ok).value
+        suspend fun projects() = data.edit { projects.map { it.name }.toSet() }
+        suspend fun spaceNames() = data.edit { spaces.map { it.name } }
+        /** The first space here, called [name], and its id on the account once it has one. */
+        suspend fun rename(name: String) = data.edit { val s = spaces.first(); updateSpace(s.id, s.copy(name = name)) }
+        suspend fun remoteSpace() = data.editWithSync { editor, dao -> dao.spaceSync().first { it.spaceId == editor.spaces.first().id.value }.remoteId!! }
+        /** Syncs until nothing is due, as the scheduler would; how many syncs that took. */
+        suspend fun settle(): Int {
+            repeat(5) { n -> if (sync.check() == SyncCheck.UpToDate) return n; assertEquals(SyncSpacesResult.Synced, sync.sync()) }
+            return -1
+        }
+        suspend fun add(vararg names: String) = data.edit { val space = spaces.first().id; names.forEach { addProject(space, it) } }
+    }
+
+    private lateinit var a: Phone
+
+    /** A second phone on the same account, signed in when a test first needs it. */
+    private val b by lazy { Phone().also { runBlocking { assertTrue(it.account.signIn(server!!, email, password) is CloudResult.Ok) } } }
+
+    @Before fun signIn() = runBlocking {
+        assumeTrue("TEST_CLOUD_URL not set", server != null)
+        a = Phone()
+        assertTrue(a.account.register(server!!, email, "Ada", "Lovelace", password) is CloudResult.Ok)
+    }
+
+    @After fun close() = opened.forEach { it.close() }
+
+    @Test fun aChangeOnOnePhoneReachesTheOtherAndThenTheCheckIsOneRequest() = runBlocking {
+        a.add("Thesis")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertTrue("Thesis" in b.projects())
+
+        a.syncs.clear()
+        assertEquals(SyncCheck.UpToDate, a.sync.check())
+        assertEquals(1, a.syncs.size)
+        assertEquals("""{"since":${a.store.cursor()}}""", a.syncs.single())
+
+        b.add("From the other phone")
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(SyncCheck.Due, a.sync.check())
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertTrue("From the other phone" in a.projects())
+        assertEquals(SyncCheck.UpToDate, a.sync.check())
+        assertEquals(SyncCheck.UpToDate, b.sync.check().let { if (it == SyncCheck.Due) { b.sync.sync(); b.sync.check() } else it })
+    }
+
+    @Test fun aFirstConnectionLongerThanOnePageArrivesWhole() = runBlocking {
+        // more than a page of 500: the round has to go on with the page the server gave, not start again
+        b.add(*Array(520) { "Project $it" })
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(520, a.projects().count { it.startsWith("Project ") })
+        assertEquals(SyncCheck.UpToDate, a.sync.check())
+    }
+
+    @Test fun notesFromAnotherClientLeaveTheProjectsAsTheyAre() = runBlocking {
+        a.add("Thesis")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        val token = a.token()
+        val space = a.remoteSpace()
+        val now = java.time.Instant.now().toString()
+        // more than a page of them, and one deleted: the app doesn't keep notes in step yet
+        val ids = List(520) { UUID.randomUUID().toString() }
+        ids.chunked(200).forEach { chunk ->
+            val notes = chunk.joinToString(",") { id ->
+                """{"id":"$id","space_id":"$space","project_id":null,"updated_at":"$now","base_revision":0,"data":{"schema":1,"type":"note"},""" +
+                    """"text":{"title":"Note","body":"From the web","updated_at":"$now","base_revision":0,"blobs":[]}}"""
+            }
+            call("POST", "/v1/sync", token, """{"since":0,"notes":[$notes]}""")
+        }
+        call("POST", "/v1/sync", token, """{"since":0,"deleted":[{"kind":"note","id":"${ids.first()}","deleted_at":"$now","base_revision":0}]}""")
+        assertEquals(SyncCheck.Due, a.sync.check())
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(setOf("Thesis"), a.projects())
+        assertEquals(SyncCheck.UpToDate, a.sync.check())
+    }
+
+    @Test fun aSpaceSharedByAnotherAccountComesAndGoesWithItsProjects() = runBlocking {
+        val anna = "anna-${UUID.randomUUID()}@example.test"
+        val c = Phone()
+        assertTrue(c.account.register(server!!, anna, "Anna", "Bianchi", password) is CloudResult.Ok)
+        a.rename("Casa")
+        a.add("Shopping")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertTrue(c.settle() >= 0)
+        val space = a.remoteSpace()
+        val link = call("POST", "/v1/spaces/$space/invitations", a.token()).getValue("link").jsonPrimitive.content
+        call("POST", "/v1/invitations/accept", c.token(), """{"token":"${link.substringAfter('#')}","name":"Anna"}""")
+
+        assertTrue(c.settle() >= 1)
+        assertTrue("Casa" in c.spaceNames())
+        assertTrue("Shopping" in c.projects())
+
+        // a member can't rename the owner's space: the account ignores it, and her phone takes its name back
+        c.data.edit { val s = spaces.first { it.name == "Casa" }; updateSpace(s.id, s.copy(name = "Mine")) }
+        assertTrue(c.settle() >= 1)
+        assertTrue("Casa" in c.spaceNames())
+        assertTrue(a.settle() >= 0)
+        assertEquals(listOf("Casa"), a.spaceNames())
+
+        // the owner removes her. Today her phone keeps the space as a copy of her own: it sends it, the account
+        // refuses the owner's id (rejected), and it goes up again with a new one, its projects with it. Nothing is
+        // lost and nothing goes on forever; whether it should go to the trash instead is docs/CLOUD-PLAN.md's to decide
+        val members = call("GET", "/v1/spaces/$space/members", a.token()).getValue("list").jsonArray
+        val her = members.map { it.jsonObject }.first { it.getValue("role").jsonPrimitive.content == "member" }.getValue("id").jsonPrimitive.content
+        call("DELETE", "/v1/spaces/$space/members/$her", a.token())
+        assertTrue(c.settle() >= 1)
+        assertTrue("Casa" in c.spaceNames())
+        assertTrue("Shopping" in c.projects())
+        val copy = c.data.editWithSync { editor, dao -> dao.spaceSync().first { it.spaceId == editor.spaces.first { s -> s.name == "Casa" }.id.value }.remoteId }
+        assertTrue(copy != space)
+        assertEquals(listOf("Casa"), a.spaceNames())
+        assertTrue("Shopping" in a.projects())
+        assertTrue(a.settle() >= 0)
+    }
+
+    @Test fun aSharedSpaceWithTheNameOfOneHereSettles() = runBlocking {
+        // both accounts have a "Personal". Hers sorts first by id, so by ids alone the owner's would take the number,
+        // which her phone can't give it on the account: hers has to take it
+        val anna = "anna-${UUID.randomUUID()}@example.test"
+        val c = Phone()
+        assertTrue(c.account.register(server!!, anna, "Anna", "Bianchi", password) is CloudResult.Ok)
+        c.data.edit {
+            val first = spaces.first().id
+            val low = SpaceId("00000000-" + UUID.randomUUID().toString().substring(9))
+            takeSpace(low, "Home", 1, "")
+            deleteSpace(first, null)
+            updateSpace(low, spaceOf(low)!!.copy(name = "Personal"))
+        }
+        a.add("Shopping")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertTrue(c.settle() >= 0)
+        val space = a.remoteSpace()
+        val link = call("POST", "/v1/spaces/$space/invitations", a.token()).getValue("link").jsonPrimitive.content
+        call("POST", "/v1/invitations/accept", c.token(), """{"token":"${link.substringAfter('#')}","name":"Anna"}""")
+        val syncs = c.settle()
+        assertTrue("never settled: ${c.spaceNames()}", syncs >= 1)
+        assertEquals(setOf("Personal", "Personal 2"), c.spaceNames().toSet())
+        val shared = c.data.edit { spaces.first { it.id.value == space }.name }
+        assertEquals("Personal", shared)
+        assertTrue("Shopping" in c.projects())
+        assertTrue(a.settle() >= 0)
+        assertEquals(listOf("Personal"), a.spaceNames())
+    }
+}

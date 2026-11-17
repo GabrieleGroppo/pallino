@@ -28,8 +28,12 @@ internal data class LocalDeletion(val id: SpaceId, val remoteId: String, val del
 /** The spaces here for the account [account] ("server|email") they were last in step with, or null. */
 internal data class LocalSpaces(val account: String?, val spaces: List<LocalSpace>, val deleted: List<LocalDeletion>)
 
-/** A space as the account has it. */
-internal data class RemoteSpace(val id: String, val name: String, val palette: Int, val prompt: String, val updatedAt: Instant)
+/**
+ * A space as the account has it. [owned]: this account is its owner. One shared by another account (a member's) is
+ * the owner's to rename: what this phone sends of it the account ignores.
+ */
+internal data class RemoteSpace(val id: String, val name: String, val palette: Int, val prompt: String, val updatedAt: Instant,
+    val owned: Boolean = true)
 
 internal data class RemoteDeletion(val id: String, val deletedAt: Instant)
 

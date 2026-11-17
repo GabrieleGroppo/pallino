@@ -18,10 +18,12 @@ internal data class ProjectRemoval(val id: String, val deletedAt: String, val ba
 
 /**
  * What a sync sends: where this phone has reached ([since]), its changes to the projects, its spaces (those with an
- * id on the account) and the space deletions the account hasn't heard of.
+ * id on the account) and the space deletions the account hasn't heard of. [page] goes on a round the account gave in
+ * pages (protocol 2): the [SyncDelta.page] of the answer before, with the same [since].
  */
 internal data class SyncRequest(
     val since: Long,
+    val page: String? = null,
     val projects: List<ProjectWrite> = emptyList(),
     val deleted: List<ProjectRemoval> = emptyList(),
     val spaces: List<LocalSpace> = emptyList(),
@@ -39,7 +41,8 @@ internal data class SyncOutcome(val id: String, val code: String, val project: R
 
 /**
  * What a sync brings back: the account's head ([revision]), the changes after [SyncRequest.since] up to [nextSince]
- * ([more] of them wait), an outcome for every write sent, and the account's spaces as they are.
+ * ([more] of them wait), an outcome for every write sent, and the account's spaces as they are. With [more], [page]
+ * (protocol 2) is where the round goes on; null when the account doesn't give one.
  */
 internal data class SyncDelta(
     val revision: Long,
@@ -49,4 +52,5 @@ internal data class SyncDelta(
     val deleted: List<ProjectDeletion>,
     val outcomes: List<SyncOutcome>,
     val spaces: RemoteSpaces,
+    val page: String? = null,
 )

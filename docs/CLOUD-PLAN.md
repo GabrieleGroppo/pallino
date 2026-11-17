@@ -1,32 +1,48 @@
 # Pallino Cloud nell'app: piano
 
-Stato: piano del 17 novembre 2026, da approvare. Le sezioni 3 e 4 descrivono ciò che è già nel codice con questa
-consegna; dalla 5 in poi nulla è implementato.
+Stato: piano del 17 novembre 2026, da approvare. Le sezioni 3, 4 e 4bis descrivono ciò che è già nel codice; dalla 5
+in poi nulla è implementato.
 
-Fonti: pallino-cloud, ramo `ccr-d03d9617-hbge8x` (`c0c7471`, 16 novembre), che contiene `content-sync`: `docs/API.md`
-(il contratto), `docs/DATA.md` (il contenuto di note e task), `docs/IMPLEMENTING.md` (fasi e decisioni prese),
-`docs/proposals/content-sync.md` e `shared-content.md` (motivazioni). `dev` di pallino-cloud è fermo al 4 novembre ed
-è ciò che l'app parla oggi. Questo documento dice che cosa l'app deve fare, in che ordine, e come farlo senza
-appesantirla; non ripete il contratto.
+Fonti: pallino-cloud `dev` (`46778d3`, 17 novembre 2026), che contiene `content-sync` e lo scheletro di
+`ccr-d03d9617-hbge8x`: `docs/API.md` (il contratto), `docs/DATA.md` (il contenuto di note e task),
+`docs/IMPLEMENTING.md` (fasi e decisioni prese), `docs/proposals/content-sync.md` e `shared-content.md`
+(motivazioni). Questo documento dice che cosa l'app deve fare, in che ordine, e come farlo senza appesantirla; non
+ripete il contratto.
+
+**Aggiornamento del 17 novembre.** Il server ha scritto le fasi 1, 2 e 3: `POST /v1/sync` parla il protocollo 2 per
+space, progetti e note; inviti, membri e versioni rispondono. Restano le task (fase 4) e le immagini (fase 5). Su
+PostgreSQL 16 `gofmt`, `go vet` e `go test -race` passano. L'app di oggi è stata provata contro questo server: la
+sezione 4bis dice che cosa reggeva, che cosa no e che cosa è stato corretto.
 
 ## 1. Che cosa c'è di nuovo sul server
 
 | Novità | Sul server | Che cosa chiede all'app | Fase |
 | --- | --- | --- | --- |
-| `epoch` e `409 reset_required` | **scritto** (`2d1f3dc`) | mandare `epoch`, ripartire da zero senza toccare i dati | 0 |
-| Esito `invalid` per record (con `reason`) | **scritto**, per i progetti | non rimandare il record finché non cambia, e mostrarlo | 0 |
-| `spaces.rejected` anche in `/v1/sync` | **scritto** | nulla: l'app lo gestisce già (`SpaceSyncStep.Forget`) | — |
-| Protocollo 2: giro a tappe con `until` e `page`, `kind` nelle eliminazioni, revisioni condivise | scheletro (fase 1) | motore a giri, cursore salvato solo a giro concluso, applicazione idempotente | 1 |
-| `capabilities.sync`: protocollo, tipi, limiti, `sharing`, `versions`, `blobs` | scheletro (fase 1) | leggere e rispettare prima di inviare; nascondere ciò che il server non ha | 1 |
-| Space condivisi: inviti a link, membri, ruoli `owner`/`member`, space spariti con `reason` | scheletro (fase 2) | inviti con link e QR, membri, «esci» al posto di «elimina», niente eliminazioni rimandate | 2 |
-| Note (liste, bookmark e template compresi): busta, `data` opaco, testo con revisione propria | scheletro (fase 3) | bookkeeping, UUID, testo inviato solo se cambiato, `id_taken`, `text_required` | 3 |
-| Versioni del testo: vince l'ultima modifica, il server conserva ciò che perde | scheletro (fase 3) | elenco e ripristino a richiesta; nessuna copia in conflitto | 3 |
+| `epoch` e `409 reset_required` | **fatto** | mandare `epoch`, ripartire da zero senza toccare i dati | 0 |
+| Esito `invalid` per record (con `reason`) | **fatto** | non rimandare il record finché non cambia, e mostrarlo | 0 |
+| `spaces.rejected` anche in `/v1/sync` | **fatto** | nulla: l'app lo gestisce già (`SpaceSyncStep.Forget`) | — |
+| Protocollo 2: giro a tappe con `until` e `page`, `kind` nelle eliminazioni, un contatore di revisioni per il server | **fatto** (fase 1) | motore a giri, cursore salvato solo a giro concluso, applicazione idempotente. `page` e `kind`: fatto (4bis) | 1 |
+| `capabilities.sync`: protocollo 2, `kinds` `project` e `note`, limiti, `sharing` e `versions` veri, `blobs` falso | **fatto** (fase 1) | leggere e rispettare prima di inviare; nascondere ciò che il server non ha | 0–1 |
+| Space condivisi: inviti a link, membri, ruoli `owner`/`member`, space spariti con `reason` | **fatto** (fase 2) | inviti con link e QR, membri, «esci» al posto di «elimina», niente eliminazioni rimandate | 2 |
+| Note (liste, bookmark e template compresi): busta, `data` opaco, testo con revisione propria | **fatto** (fase 3) | bookkeeping, UUID, testo inviato solo se cambiato, `id_taken`, `text_required` | 3 |
+| Versioni del testo: vince l'ultima modifica, il server conserva ciò che perde | **fatto** (fase 3) | elenco e ripristino a richiesta; nessuna copia in conflitto | 3 |
 | Task: un record intero, `who` come membership | scheletro (fase 4) | bookkeeping, `tasks.updated_at`, traduzione di `me` | 4 |
 | Immagini nello space, nominate dal loro SHA-256 | scheletro (fase 5) | caricare prima della nota, scaricare a richiesta, segnaposto | 5 |
 
-«Scheletro»: la route esiste e risponde `501 not_implemented`; `POST /v1/sync` parla ancora il protocollo 1. L'app
-segue il server fase per fase e non può andare oltre: fino a quando la fase N del server non è scritta, la fase N
-dell'app si prepara e si prova contro il server finto dei test.
+«Scheletro»: la route esiste e risponde `501 not_implemented`; finché `sync.kinds` non nomina `task`, mandare
+`tasks` è `400 invalid_input`. Le fasi 0–3 dell'app hanno già il server che serve; la 4 e la 5 si preparano contro
+il server finto dei test.
+
+Scelte del server fatte scrivendo le fasi, che l'app deve conoscere (IMPLEMENTING.md, sotto ogni fase):
+
+- uno space eliminato lo riporta in vita con una copia più recente solo chi ne era l'owner; per un ex membro il suo
+  ID torna in `rejected`;
+- un membro che manda una modifica o l'eliminazione di uno space non suo è ignorato, senza `rejected`;
+- un'eliminazione arriva anche a chi era membro dello space quando è stato eliminato (le tombstone del contenuto);
+  `space_id` di un'eliminazione è `null` per quelle di prima della migrazione `009`;
+- un ID noto solo dalla tombstone di uno space di cui non si è più membri è di un altro: `id_taken` (note) o
+  `foreign_id` (progetti);
+- un progetto unito a un omonimo risponde `joined` a ogni nuovo invio.
 
 Rimandati dal server, quindi anche qui: luoghi, persone senza account, ordine manuale, potatura delle tombstone, gzip.
 
@@ -123,6 +139,23 @@ Regole: un contratto pubblico solo se lo usa `ui` o `logic`; altrimenti `interna
 nuovo ha il suo finto nei test e, per i repository, il test di contratto astratto (`docs/MVVM.md`). `ArchitectureTest`
 guadagna un controllo: nessun file fuori da `data/**/remote` importa un `*Dto`.
 
+## 4bis. L'app di oggi contro il server del 17 novembre
+
+`CloudServerSyncTest` (`app/src/test/.../data/sync`) porta il motore dell'app, con l'adattatore HTTP vero e Room in
+memoria, contro un pallino-cloud avviato a parte: `TEST_CLOUD_URL=http://127.0.0.1:8080` con registrazione aperta.
+Senza la variabile i test sono saltati, come quelli Go senza `TEST_DATABASE_URL`. Ogni test crea i suoi account;
+un giro intero fa circa 16 accessi, sotto il limite di 20 al minuto per IP del server.
+
+| Scenario | Prima | Ora |
+| --- | --- | --- |
+| Progetto creato su un telefono, arriva all'altro; il controllo senza novità è una richiesta `{"since":N}` | regge | regge |
+| Primo collegamento con più di 500 record (una pagina) | **falliva**: l'app non rimandava `page`, il server ripartiva dalla prima pagina, e dopo 100 richieste il sync finiva in `Failed` | il motore rimanda il `page` con lo stesso `since` finché `more`; senza `page` (protocollo 1) non lo manda, perché quel server rifiuta i campi che non conosce |
+| 520 note scritte da un altro client (il web) e una eliminata | reggeva per caso: l'eliminazione di una nota passava come quella di un progetto, senza trovarlo | le eliminazioni con `kind` diverso da `project` sono ignorate; i progetti restano come sono |
+| Uno space di un altro account accettato con un invito: space e progetti arrivano | regge | regge |
+| Il membro rinomina lo space condiviso | regge: il server lo ignora e il telefono riprende il nome dell'owner | come prima; nella fase 2 il membro non potrà modificarlo |
+| Due «Personal», quello del membro con l'ID più basso | **ciclo senza fine**: l'app dava il numero allo space dell'owner, il server ignorava, il telefono rimandava a ogni giro. Con l'app aperta un sync ogni 2 secondi circa, e il controllo periodico non trovava mai «niente di nuovo» | uno space altrui tiene il nome e il numero va a uno proprio (`twinNames`); un nome che solo il telefono usa per uno space altrui non si segna da inviare. `RemoteSpace.owned` viene da `role` |
+| L'owner rimuove il membro | il telefono del membro rimanda lo space nella stessa richiesta, il server lo rifiuta (`rejected`) e l'app ne fa una **copia privata** con un ID nuovo, ricreandola sull'account del membro con i progetti | invariato: nessun dato perso, nessun ciclo. È la decisione 2 della sezione 8, presa finora per caso |
+
 ## 5. Le fasi dell'app
 
 Ogni fase è consegnabile da sola, lascia l'app compatibile con il server della fase precedente e si chiude con
@@ -130,7 +163,7 @@ Ogni fase è consegnabile da sola, lascia l'app compatibile con il server della 
 
 ### Fase 0 — ciò che il server fa già
 
-Il server di `content-sync` è già così; l'app di oggi no. Nessuna migrazione Room: bastano due chiavi in `meta`.
+Il server è già così dal 14 novembre; l'app di oggi no. Nessuna migrazione Room: bastano due chiavi in `meta`.
 
 - **`epoch`**: `SyncDelta.epoch`, salvato con il cursore (`sync_epoch`) nella stessa transazione, rimandato a ogni
   richiesta e nel controllo.
@@ -150,7 +183,8 @@ non blocca gli altri e non viene rimandato.
 
 ### Fase 1 — protocollo 2
 
-Nessun contenuto nuovo: space e progetti sul protocollo nuovo.
+Nessun contenuto nuovo: space e progetti sul protocollo nuovo, che il server parla dal 17 novembre. Già fatto: `page`
+rimandato durante un giro e le eliminazioni filtrate per `kind` (4bis).
 
 - **Giro a tappe**: `since` fisso per tutto il giro, `page` opaco rimandato finché `more`, cursore = `until` salvato
   solo a giro concluso e solo insieme ai dati. `sync_page` in `meta` permette di riprendere un giro interrotto.
@@ -162,6 +196,8 @@ Nessun contenuto nuovo: space e progetti sul protocollo nuovo.
   `epoch`, e se c'è qualcosa la sua pagina si applica invece di essere scartata. Con il protocollo 2 l'istantanea
   degli space non dipende da ciò che si manda, quindi non serve più mandare tutti gli space a ogni giro.
 - `HttpSyncApi` sceglie il protocollo da `capabilities.sync.protocol`; senza `sync` resta il protocollo 1.
+- Il server finto dei test (`ContentSyncRepositoryTest`, `SpaceServer`) passa al protocollo 2, così i test veloci
+  provano ciò che `CloudServerSyncTest` prova contro il server vero.
 
 Finita quando: i test di oggi passano sul protocollo 2 e sul protocollo 1; un giro interrotto a metà (modalità aereo)
 riprende senza duplicare né saltare.
@@ -174,7 +210,9 @@ Con i soli progetti è già provabile da due account.
   `member_id`, `name`, `role`), riscritta dall'istantanea solo quando cambia.
 - **Space che spariscono**: `reason` `deleted`, `removed` o `left` non è un'eliminazione da rimandare. Proposta per
   la decisione lasciata al client: space e contenuto nel cestino locale (un'unica voce), da cui si può ripristinare
-  come space privato con ID nuovi. Oggi uno space che il server non ha più verrebbe ricreato.
+  come space privato con ID nuovi. Oggi l'app lo ricrea subito come copia privata sull'account (4bis). In ogni caso
+  il motore deve smettere di mandare uno space di cui non si è owner: non serve, il server lo ignora, e dopo
+  un'uscita è ciò che produce la copia.
 - **Ruoli**: un membro vede «Leave space» al posto di «Delete», e non modifica nome, colore e prompt (il server
   ignorerebbe la scrittura senza errore: l'app non deve nemmeno segnarla come pendente).
 - **Inviti**: `SharingRepository.invite(space)` → link e QR (il QR è il link; va generato in locale, senza
@@ -275,11 +313,13 @@ ogni 30 minuti · app in primo piano · push ─▶ controllo ─ dovuto? ──
 
 ## 8. Da decidere
 
-1. **Una route di sola lettura per la revisione** (richiesta al backend, da far entrare prima in API.md):
+1. **Una route di sola lettura per la revisione** (ancora attuale: il controllo passa da `Store.Sync`, cioè da
+   `write` e dal lock) (richiesta al backend, da far entrare prima in API.md):
    `GET /v1/sync/head` → `{"epoch","revision"}`, senza lock (il server ha già l'operazione `account.revision`, la usa
    SSE). In alternativa nulla sul server e la soluzione della fase 1, in cui il controllo è la prima richiesta del
    giro. Raccomandazione: la seconda, che non allarga il contratto; la prima solo se le misure del lock lo chiedono.
-2. **Membro rimosso o uscito**: cestino locale (proposta della fase 2) o copia privata?
+2. **Membro rimosso o uscito**: cestino locale (proposta della fase 2) o copia privata? Oggi l'app fa la copia
+   privata, sull'account del membro (4bis).
 3. **QR degli inviti**: generarlo senza dipendenze o partire con il solo link.
 4. **Intervallo del controllo** come impostazione, e se fermarlo con il risparmio batteria attivo.
 5. **Da quale ramo partire**: questa consegna è su un ramo nato da `main` (Room 7); `dev` è a Room 11 con immagini
@@ -291,5 +331,6 @@ ogni 30 minuti · app in primo piano · push ─▶ controllo ─ dovuto? ──
   `KeepInSyncTest` e `KeepSpacesInSyncTest` (tempo virtuale), `ArchitectureTest`.
 - Fixture di contratto di pallino-cloud (`testdata/sync/`) lette dal server finto dell'app, quando esisteranno
   (dopo le fasi 3 e 4 del server).
-- Pochi test del motore contro un pallino-cloud vero, saltati senza `TEST_CLOUD_URL`.
+- `CloudServerSyncTest`: il motore contro un pallino-cloud vero, saltato senza `TEST_CLOUD_URL` (4bis). Da far
+  girare in CI accanto ai test Go, con lo stesso PostgreSQL.
 - Dispositivo: Pixel_10 con `scripts/device.py` e `scripts/second_device.py`, come in `docs/SYNC.md`.

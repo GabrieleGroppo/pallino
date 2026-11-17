@@ -12,7 +12,7 @@ import java.time.Instant
  * RemoteSpace and its own models. Times are ISO-8601 text on the wire.
  */
 
-/** A space as the account has it (GET /v1/spaces, and the answer of a sync). Role and version aren't used yet. */
+/** A space as the account has it (GET /v1/spaces, and the answer of a sync). [role]: this account's; version isn't used yet. */
 @Serializable
 internal data class SpaceDto(
     val id: String,
@@ -23,7 +23,7 @@ internal data class SpaceDto(
     val role: String = "owner",
     @SerialName("updated_at") val updatedAt: String,
 ) {
-    fun toRemote() = RemoteSpace(id, name, palette, prompt, Instant.parse(updatedAt))
+    fun toRemote() = RemoteSpace(id, name, palette, prompt, Instant.parse(updatedAt), owned = role != "member")
 }
 
 /** A space here, sent with the time of its last change. */

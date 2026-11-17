@@ -661,6 +661,12 @@ condividono il motore. Fare riferimento a docs/SYNC.md per configurazione e veri
 - Uno space creato mentre un sync è in corso non ha ancora un ID sull'account: non viene inviato così com'è (prima
   era un `!!` nel motore) e parte al sync successivo.
 
+Lo stesso giorno, contro il server di pallino-cloud `dev` aggiornato (protocollo 2, condivisione, note):
+`CloudServerSyncTest` (saltato senza `TEST_CLOUD_URL`) ha trovato un giro a più pagine che non si chiudeva (il motore
+ora rimanda `page`) e un ciclo senza fine con uno space condiviso omonimo di uno locale (`RemoteSpace.owned`:
+`twinNames` dà il numero solo agli space propri, e un nome che solo il telefono usa non si segna da inviare).
+Dettagli in `docs/CLOUD-PLAN.md`, sezione 4bis.
+
 Verifica: 791 test Play passati, lint senza errori (27 avvisi, nessuno nei file toccati), build FOSS riuscita. Non
 provato sull'emulatore: nessun emulatore né computer collegato
 nella sessione in cui è stato scritto; da provare sul Pixel_10 con pallino-cloud in locale. Piano del seguito:
