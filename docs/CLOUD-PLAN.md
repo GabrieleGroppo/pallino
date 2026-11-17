@@ -1,7 +1,8 @@
 # Pallino Cloud nell'app: piano
 
-Stato: piano del 17 novembre 2026, approvato lo stesso giorno con le decisioni della sezione 8. Fatte le fasi 0, 1, 2
-e 3 (sezione 5, «Fatta» sotto ciascuna); la 4 (task) e la 5 (immagini) aspettano il server.
+Stato: piano del 17 novembre 2026, approvato lo stesso giorno con le decisioni della sezione 8. Fatte tutte le fasi,
+dalla 0 alla 5 (sezione 5, «Fatta» sotto ciascuna), provate contro pallino-cloud `dev` (`defba79`), che dal 17
+novembre ha anche task e immagini. Ciò che resta è elencato sotto ciascuna fase.
 
 Fonti: pallino-cloud `dev` (`46778d3`, 17 novembre 2026), che contiene `content-sync` e lo scheletro di
 `ccr-d03d9617-hbge8x`: `docs/API.md` (il contratto), `docs/DATA.md` (il contenuto di note e task),
@@ -26,12 +27,12 @@ sezione 4bis dice che cosa reggeva, che cosa no e che cosa è stato corretto.
 | Space condivisi: inviti a link, membri, ruoli `owner`/`member`, space spariti con `reason` | **fatto** (fase 2) | inviti con link e QR, membri, «esci» al posto di «elimina», niente eliminazioni rimandate | 2 |
 | Note (liste, bookmark e template compresi): busta, `data` opaco, testo con revisione propria | **fatto** (fase 3) | bookkeeping, UUID, testo inviato solo se cambiato, `id_taken`, `text_required` | 3 |
 | Versioni del testo: vince l'ultima modifica, il server conserva ciò che perde | **fatto** (fase 3) | elenco e ripristino a richiesta; nessuna copia in conflitto | 3 |
-| Task: un record intero, `who` come membership | scheletro (fase 4) | bookkeeping, `tasks.updated_at`, traduzione di `me` | 4 |
-| Immagini nello space, nominate dal loro SHA-256 | scheletro (fase 5) | caricare prima della nota, scaricare a richiesta, segnaposto | 5 |
+| Task: un record intero, `who` come membership | **fatto** (fase 4) | bookkeeping, `tasks.updated_at`, traduzione di `me`: fatto | 4 |
+| Immagini nello space, nominate dal loro SHA-256 | **fatto** (fase 5) | caricare prima della nota, scaricare a richiesta, segnaposto: fatto | 5 |
 
-«Scheletro»: la route esiste e risponde `501 not_implemented`; finché `sync.kinds` non nomina `task`, mandare
-`tasks` è `400 invalid_input`. Le fasi 0–3 dell'app hanno già il server che serve; la 4 e la 5 si preparano contro
-il server finto dei test.
+Fino a `defba79` task e immagini erano uno scheletro (`501 not_implemented`, `tasks` rifiutato con `400` finché
+`sync.kinds` non nomina `task`): l'app manda task solo se `kinds` nomina `task`, e muove immagini solo con
+`sync.blobs`, quindi resta compatibile anche con un server di prima. Senza `BLOB_DIR` il server ha `blobs` falso.
 
 Scelte del server fatte scrivendo le fasi, che l'app deve conoscere (IMPLEMENTING.md, sotto ogni fase):
 
@@ -130,10 +131,10 @@ sono più i DTO: lo store Room non importa più tipi di `remote`. I DTO (`SyncDt
 | `DevicesApi` (`data/push/remote`): `PUT`/`DELETE /v1/devices/me`; `FcmPushRegistrar` smette di usare `CloudHttp` e di rileggere le capacità a ogni sync | `HttpDevicesApi` | 0 |
 | `SyncApi` del protocollo 2, dietro la stessa interfaccia: il motore riceve giri, non JSON | `HttpSyncApi` che sceglie da `capabilities.sync.protocol` | 1 |
 | `SharingRepository` (`data/sharing`): membri, inviti, uscire; `observeMembers(space)` dall'istantanea salvata | `CloudSharingRepository` su `SharingApi`, `RoomMemberStore` | 2 |
-| `NoteSyncStore`, `TaskSyncStore` (`data/sync`): bookkeeping e percorso a righe | `RoomNoteSyncStore`, `RoomTaskSyncStore` | 3, 4 |
+| `NoteSyncStore`, `TaskSyncStore` (`data/sync`): bookkeeping e percorso a righe. **Fatto diversamente**: note e task passano da `ContentSyncStore`, nella transazione di progetti e cursore | `RoomContentSyncStore` con `NoteRowsWriter`, `TaskSyncRows` e `TaskRowsWriter` | 3, 4 |
 | `NoteVersionRepository` (`data/notes`): elenco, una versione, ripristino | `CloudNoteVersionRepository` su `VersionsApi` | 3 |
-| `BlobRepository` (`data/blobs`): stato di un'immagine, richiesta di scaricarla | `CloudBlobRepository` su `BlobApi` e sui file locali | 5 |
-| `BlobScheduler` (`data/blobs`): caricamenti e scaricamenti fuori dal giro | `WorkBlobScheduler` con un worker proprio | 5 |
+| `BlobRepository` (`data/blobs`): stato di un'immagine, richiesta di scaricarla. **Fatto** | `CloudBlobRepository` su `BlobApi` (`HttpBlobApi`), `BlobStore` (`RoomBlobStore`) e i file locali | 5 |
+| `BlobScheduler` (`data/blobs`): caricamenti e scaricamenti fuori dal giro. **Fatto** | `WorkBlobScheduler` con `BlobWorker`; `KeepPicturesInStep` (`logic/sync`) gli passa ciò che aspetta | 5 |
 
 Regole: un contratto pubblico solo se lo usa `ui` o `logic`; altrimenti `internal` al modulo dati. Ogni contratto
 nuovo ha il suo finto nei test e, per i repository, il test di contratto astratto (`docs/MVVM.md`). `ArchitectureTest`
@@ -188,8 +189,10 @@ non blocca gli altri e non viene rimandato.
 
 **Fatta** (`8091b24`): un sync senza niente da inviare è una richiesta `{"since","epoch"}`; senza novità non tocca
 gli store (lo prova `CloudServerSyncTest` contando le chiamate attraverso le interfacce), con novità la risposta è la
-prima pagina del giro. Solo gli space cambiati partono. Restano: `kind` nell'invio delle eliminazioni (oggi solo
-progetti, il default), `sync_page` per riprendere un giro interrotto, la scadenza di 60 s del client.
+prima pagina del giro. Solo gli space cambiati partono. Poi fatti anche `kind` nell'invio delle eliminazioni (`note`
+dalla fase 3, `task` dalla 4) e la scadenza di 60 s del client per `/v1/sync` e per le immagini (fase 5: un
+`CloudHttp` a parte in `PallinoApp`, `UrlConnectionByteTransport`). Resta `sync_page` per riprendere un giro
+interrotto: oggi un giro interrotto ricomincia dalla prima pagina, che è corretto, solo più lento.
 
 Nessun contenuto nuovo: space e progetti sul protocollo nuovo, che il server parla dal 17 novembre. Già fatto: `page`
 rimandato durante un giro e le eliminazioni filtrate per `kind` (4bis).
@@ -295,6 +298,39 @@ il testo; due telefoni che scrivono lo stesso testo ne conservano uno e trovano 
 
 ### Fase 4 — task
 
+**Fatta** (`9780913`), provata contro pallino-cloud `dev` (`defba79`) da `CloudServerSyncTest` e contro il server
+finto dei test (`ContentServer`, `TaskSyncTest`), con queste differenze da quanto scritto sotto:
+
+- Room 14: `task_sync` come `note_sync` senza il testo, più `who` (come è stato letto qui il `who` ricevuto);
+  `tasks.updated_at`, nullo per le task di prima, che la prima volta partono con l'istante zero (vince il server).
+  Segna `RoomPersistence.saveTasks` nella stessa transazione (`TaskSyncMarks`); spostare una task nell'elenco non
+  segna nulla, perché l'ordine resta sul telefono.
+- Nessun `TaskSyncStore` a parte (come per le note): `ContentSyncStore.prepareTasks`, `tasksPending` e `apply` con le
+  task inviate, nella transazione di progetti, note e cursore. Le regole sono in `TaskSyncRows` (`data/sync/local`);
+  una pagina si scrive a righe (`TaskRowsWriter`, con `fitTask` condivisa con `DataEditor`), o con l'editor
+  (`DataEditor.takeTasks`) quando nella stessa transazione ha già letto le task. Eliminate sull'account: nel cestino,
+  una voce per task (`DataEditor.trashTasks`).
+- **Ordine di invio**: le task partono solo quando tutte le note pronte sono nella stessa richiesta. Una task che punta
+  a una nota o a un padre che l'account non ha ancora ma avrà (`PendingTask.waitsForNote`, `waitsForParent`) parte con
+  essi o dopo: mandata prima, il server salverebbe vuoto il collegamento e il suo esito lo svuoterebbe anche qui. Così
+  una task estratta da una nota il cui testo riposa ancora aspetta la nota. Le eliminazioni degli space aspettano che
+  note e task siano partite. Un esito che svuota un collegamento a qualcosa che l'account non ha (una nota rifiutata)
+  lo lascia qui.
+- **`who`** (`SpaceWho`): `me` ↔ la propria `membership_id`, il nome di un membro ↔ la sua membership, un nome libero
+  resta com'è. Chi esce resta nella colonna `members` come `left`, con l'ultimo nome. Una membership mai vista qui si
+  mostra come nessuno e, finché qui nessuno cambia `who`, torna all'account com'era arrivata (anche dopo che il
+  membro ha cambiato nome). `me` aspetta di conoscere la membership dello space.
+- I membri di uno space condiviso diventano persone dello space (la voce «Persone» della fase 2), per assegnare loro
+  le task.
+- In arrivo: un record la cui nota o il cui padre non è qui e la cui revisione è oltre `until` si salta (arriva al giro
+  dopo); un padre che ha a sua volta un padre si lascia (due livelli). Ricorrenza e abitudine viaggiano come oggetti
+  con i campi del backup (`TaskDataCodec`), i giorni in ISO.
+- Corretto anche: un esito `invalid_space` di una nota (o di una task) fermava la pagina come se un progetto aspettasse
+  il suo space; ora gli esiti dei progetti sono soltanto quelli con `kind` `project`.
+- Misure: 1200 task al primo collegamento contro il server vero, 450 contro quello finto (richieste da 200 al
+  massimo); 10.000 sul Pixel_10 non provate (nessun emulatore in questa sessione). Una pagina è una transazione, quindi
+  i promemoria si ricalcolano una volta per pagina.
+
 - **Room**: `tasks.updated_at` (nullo per le task di prima: età ignota, vince il server), `task_sync` come
   `note_sync` senza la parte del testo.
 - **Ordine di invio**: progetti, note, task senza padre, sottotask, anche fra richieste successive.
@@ -308,6 +344,29 @@ Finita quando: 10.000 task al primo collegamento; una task completata offline ar
 stato eliminato altrove resta senza padre.
 
 ### Fase 5 — immagini
+
+**Fatta** (`a4700ba`), provata contro pallino-cloud `dev` (`defba79`, con `BLOB_DIR`) e contro i server finti dei test
+(`ContentServer`, `BlobServer`, `PictureSyncTest`), con queste differenze da quanto scritto sotto:
+
+- Room 15: `blob_sync`, per immagine e space (le immagini sono dello space): `held` (lo space ce l'ha), `remote`
+  (dell'account, non ancora qui, con le dimensioni dichiarate dalla nota) o `refused` (413, 415: non si riprova).
+  Un'immagine qui senza riga per lo space della sua nota è da caricare.
+- **Caricare**: appena un'immagine aspetta (aggiunta a una nota, o in un `missing_blobs`), `KeepPicturesInStep` la
+  passa a `WorkBlobScheduler`, che la carica con rete; di solito prima che il testo della nota abbia finito di
+  riposare, quindi prima della nota. `missing_blobs` arriva su qualsiasi esito di nota (anche solo intestazione, o
+  spostamento) e rimette in coda quelle immagini per lo space della nota.
+- **Dichiarare**: il testo di una nota dichiara sempre le sue immagini in `text.blobs` (fino a `note_blobs`), anche a
+  un server senza immagini, che le accetta: senza dichiarazione il server rimuoverebbe dopo 45 giorni le immagini che
+  nessuna nota dichiara. Una volta per account, con un server che tiene immagini, i testi mandati prima che l'app le
+  dichiarasse ripartono (`ContentSyncStore.declarePictures`).
+- **Scaricare a richiesta**: una nota arrivata mostra subito lo spazio dell'immagine con le dimensioni dichiarate (4:3
+  se non dichiarate); aprirla chiede le immagini che mancano (`BlobRepository.request`), che arrivano in background e
+  compaiono da sole. Una che l'account non ha ancora (404) si richiede alcune volte, sempre più tardi, poi quando la
+  nota si riapre. Niente `If-None-Match`: un'immagine si scarica solo quando qui non c'è, e il nome è il suo hash.
+- **In anticipo**: Profilo → Pallino Cloud → *Pictures in advance*, solo su rete non a consumo (Wi-Fi), con un
+  lavoro a parte; scelta del telefono, in `meta`, non nei backup.
+- Senza `capabilities.sync.blobs` niente si carica né si scarica, e le note si sincronizzano come prima.
+- Resta: le miniature delle schede di una nota arrivata compaiono solo dopo che l'immagine è stata scaricata.
 
 - **Caricare**: `WorkBlobScheduler`, un worker proprio fuori dal giro, con rete; prima della nota che le cita quando
   può. `missing_blobs` in un esito rimette in coda le immagini mancanti.
@@ -366,12 +425,25 @@ Prese il 17 novembre 2026.
 4. Intervallo del controllo come impostazione: non ora (sezione 6).
 5. **Ramo**: `dev` dell'app è unito in questo ramo (Room 11 → 12).
 
+Prese con le fasi 4 e 5:
+
+6. **`who` di una membership sconosciuta**: si mostra come nessuno e torna all'account com'era finché qui nessuno la
+   cambia (`task_sync.who`); chi esce da uno space resta fra i membri salvati come `left`, per il suo ultimo nome.
+7. **I membri di uno space condiviso sono persone dello space**, aggiunte dall'istantanea: per assegnare loro task.
+8. **Un collegamento a qualcosa che l'account non ha ancora aspetta**: la task parte con la nota o il padre, o dopo.
+9. **Le immagini si dichiarano sempre** nel testo (`text.blobs`), anche a un server senza immagini; caricamenti e
+   scaricamenti solo con `sync.blobs`.
+10. **Scaricare in anticipo** è una scelta del telefono (Profilo), solo su Wi-Fi; altrimenti a richiesta.
+
 ## 9. Verifica
 
 - Test: `ContentSyncRepositoryTest` (motore con adattatore HTTP vero e Room in memoria), `ProjectSyncTest` (store),
-  `KeepInSyncTest` e `KeepSpacesInSyncTest` (tempo virtuale), `ArchitectureTest`.
+  `KeepInSyncTest` e `KeepSpacesInSyncTest` (tempo virtuale), `ArchitectureTest`. Fasi 4 e 5: `TaskSyncTest` e
+  `PictureSyncTest`, due telefoni contro `ContentServer` e `BlobServer` (server del protocollo 2 nei test, con task e
+  immagini), `TaskSyncMarksTest`, `TaskDataCodecTest`, `KeepPicturesInStepTest`, le migrazioni 14 e 15.
 - Fixture di contratto di pallino-cloud (`testdata/sync/`) lette dal server finto dell'app, quando esisteranno
   (dopo le fasi 3 e 4 del server).
 - `CloudServerSyncTest`: il motore contro un pallino-cloud vero, saltato senza `TEST_CLOUD_URL` (4bis). Da far
-  girare in CI accanto ai test Go, con lo stesso PostgreSQL.
+  girare in CI accanto ai test Go, con lo stesso PostgreSQL. Il 17 novembre, contro `defba79` con `BLOB_DIR` e
+  `TEST_CLOUD_ROTATE_EPOCHS`: 26 su 26, compresi i 4 delle task e quello delle immagini.
 - Dispositivo: Pixel_10 con `scripts/device.py` e `scripts/second_device.py`, come in `docs/SYNC.md`.

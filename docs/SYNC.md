@@ -49,7 +49,9 @@ cursore e qui nulla aspetta di essere inviato, finisce lì, con una richiesta e 
 parte il sync. Il motore conosce sessione, API, eventi e store per interfaccia; i DTO restano in `remote`.
 Ciò che viene dopo (protocollo 2, condivisione, note, task, immagini) è in `docs/CLOUD-PLAN.md`.
 
-Dal 17 novembre anche le note (fase 3 di `docs/CLOUD-PLAN.md`), con la cronologia dei testi sul server.
+Dal 17 novembre anche le note (fase 3 di `docs/CLOUD-PLAN.md`), con la cronologia dei testi sul server, le task
+(fase 4: `task_sync`, Room 14) e le immagini delle note (fase 5: `blob_sync`, Room 15, caricate e scaricate fuori dal
+giro da `BlobWorker`).
 
 Contro il server di pallino-cloud `dev` del 17 novembre (protocollo 2, space condivisi, note): `CloudServerSyncTest`
 con `TEST_CLOUD_URL`. Il motore rimanda il `page` di un giro a più pagine, ignora le eliminazioni che non sono di
@@ -82,7 +84,7 @@ Prove sul dispositivo: `scripts/device.py` e `scripts/second_device.py` (un altr
 Backend: `go vet ./...` e `go test -race -count=1 ./...` con TEST_DATABASE_URL su PostgreSQL reale.
 Provare sul solo AVD Pixel_10; distinguere test del mittente con trasporto finto dalla consegna FCM reale.
 
-La consegna sincronizza space e progetti. Note e task, condivisione, pagamenti, potatura/reset e inoltro push per
+La consegna sincronizzava space e progetti; note, task, immagini e condivisione sono venuti dopo (CLOUD-PLAN). Pagamenti, potatura/reset e inoltro push per
 terzi restano successivi. Prima della pubblicazione configurare Firebase prod e i segreti CI. La consegna FCM reale
 è verificata sul progetto dev: esito in `docs/SYNC-VERIFICATION.md` di pallino-cloud.
 

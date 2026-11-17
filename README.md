@@ -9,8 +9,8 @@ e nel logo dentro l’app.
 
 App nativa nata dal design "Task app – Capture & Tasks", ora in **beta offline**: i dati stanno in un database
 Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'AI cloud se scelta e a
-**Pallino Cloud**, se lo si attiva nelle impostazioni: per ora
-tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e prompt). Cosa manca per la beta è in [docs/BETA.md](docs/BETA.md).
+**Pallino Cloud**, se lo si attiva nelle impostazioni: tiene nell'account il profilo (nome e cognome), gli space
+(nome, colore e prompt, anche condivisi con altri account), i progetti, le note con le loro immagini e le task. Cosa manca per la beta è in [docs/BETA.md](docs/BETA.md).
 
 ### Cosa funziona
 
@@ -640,8 +640,16 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
 - Anche le **note** (liste, bookmark e template compresi) vanno sull'account e tornano, negli space propri e in quelli
   condivisi. Fissarne una non rimanda il suo testo; il testo parte qualche secondo dopo che si smette di scrivere. Se
   due telefoni scrivono la stessa nota resta l'ultimo testo, e l'altro è in *History*, nel menu della nota, da dove si
-  può rimettere. Le immagini delle note, per ora, restano sul telefono che le ha.
-- Ordine degli space, persone e task restano sul telefono.
+  può rimettere.
+- Le **immagini** delle note vanno nello space sull'account appena aggiunte, di solito prima della nota. Sugli altri
+  telefoni una nota arrivata mostra subito lo spazio dell'immagine, che si scarica quando la nota si apre; con
+  Profilo → Pallino Cloud → *Pictures in advance* arrivano tutte prima, ma solo su Wi-Fi. Un'immagine oltre i 10 MB, o
+  quando lo space non ha più posto (1 GB), resta solo su questo telefono. Serve un server con le immagini attive.
+- Anche le **task** vanno sull'account e tornano, con sottotask, collegamenti a note e progetti, promemoria,
+  ricorrenza e abitudine. Vince l'ultima modifica della task intera: se un telefono la completa offline e un altro la
+  rinomina dopo, resta la rinomina. Una task assegnata a te lo è anche sugli altri tuoi telefoni; in uno space
+  condiviso i membri sono persone dello space, e una task assegnata a un membro arriva a lui come sua.
+- Ordine degli space e delle task, persone senza account e luoghi restano sul telefono.
 - *Erase all data* e il ripristino di un backup riguardano solo il telefono: non eliminano space sull'account. Al
   sync successivo gli space dell'account tornano e si uniscono per nome a quelli del telefono.
 
@@ -800,7 +808,7 @@ La schermata Capture mostra una frase dimostrativa in italiano, non salvata come
 
 ### Sync di space e progetti
 
-Pallino Cloud sincronizza anche i progetti con un cursore incrementale. Note e task restano per ora sul telefono.
+Pallino Cloud sincronizza progetti, note (con le immagini) e task con un cursore incrementale.
 La variante `play` include push FCM opzionali: per una build con il progetto Firebase configurato passare
 `-PfirebaseConfig=/percorso/google-services.json` oppure la variabile PALLINO_FIREBASE_CONFIG. La configurazione
 client deve riferire it.gabrielegroppo.pallino. La variante `foss` non include Firebase. Il controllo periodico (ogni

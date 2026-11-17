@@ -710,6 +710,23 @@ un'intestazione e un testo cambiati insieme, due testi con l'altro nelle version
 note di prima del sync, ID che non sono UUID, 601 note con una da 500 KB, una nota in uno space condiviso. Non provato
 sull'emulatore: nessun emulatore in questa sessione.
 
+## Task e immagini sincronizzate (17 novembre 2026)
+
+- Room 14, `task_sync` (`TaskSyncEntity`) e `tasks.updated_at`: `TaskSyncMarks` segna in `RoomPersistence.saveTasks`.
+  `data/sync`: `PendingTask`, `TaskWrite`/`RemoteTask` in `SyncExchange.kt`, `TaskDataCodec` (DATA.md);
+  `ContentSyncStore.prepareTasks`, `tasksPending`; `TaskSyncRows` e `SpaceWho` (`data/sync/local`) preparano e
+  applicano, `TaskRowsWriter` (`data/local`) scrive una pagina a righe con `fitTask` (`data/TaskRules.kt`, condivisa
+  con `DataEditor`). `DataEditor`: `tasksLoaded`, `takeTasks`, `changeTaskId`, `trashTasks`, `knowPeople`.
+- Room 15, `blob_sync` (`BlobSyncEntity`). `data/blobs`: `BlobRepository` (pubblico: lo usano `NoteViewModel` e
+  Profilo), `BlobScheduler`, `BlobStore`; `RoomBlobStore`, `CloudBlobRepository` su `BlobApi` (`HttpBlobApi`, i byte su
+  `ByteTransport`). `background/BlobWorker` e `WorkBlobScheduler`; `logic/sync/KeepPicturesInStep`. `Picture.here`
+  dice se il file è sul telefono; `NotePicture` tiene lo spazio e rilegge l'immagine quando arriva.
+- `ArchitectureTest.pallinoCloudIsKnownByItsInterfaces` copre anche `data/blobs`.
+
+Verifica: 955 test (26 saltati senza `TEST_CLOUD_URL`), lint senza errori, build FOSS. `CloudServerSyncTest` (26)
+contro pallino-cloud `dev` (`defba79`) su PostgreSQL 16, con `BLOB_DIR` e `TEST_CLOUD_ROTATE_EPOCHS`. Non provato
+sull'emulatore: nessun emulatore in questa sessione.
+
 ## Identità Android Pallino (3 novembre 2026)
 
 L'applicationId è it.gabrielegroppo.pallino. Il codice Kotlin e il namespace restano com.gabriele.pallino.
