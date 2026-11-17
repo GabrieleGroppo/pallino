@@ -98,6 +98,9 @@ class AppContainer(
     /** Erase all data: this phone only, signed out of Pallino Cloud; the account stays. */
     val eraseThisPhone = EraseThisPhone(account, transfer)
 
+    /** The spaces and contents kept in step with the account, for what the screens show of it; none without it. */
+    val sync: ContentSyncRepository? = contentSync
+
     /** When this phone and the Pallino Cloud account are brought in step. */
     val keepInSync: KeepInSync? = contentSync?.let { KeepInSync(account, it, appScope, scheduler, push, network) }
 }

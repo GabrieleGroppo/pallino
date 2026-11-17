@@ -29,6 +29,7 @@ class KeepSpacesInSyncTest {
         val pending = MutableStateFlow(false)
         var syncs = 0
         override suspend fun revision() = 0L
+        override fun observeRefused() = kotlinx.coroutines.flow.flowOf(emptyList<com.gabriele.pallino.data.sync.RefusedProject>())
         override suspend fun check() = SyncCheck.Due
         /** What each listening gets; by default the account says "changed" and then nothing until it is stopped. */
         var listening: () -> Flow<SpaceEvent> = { flow { emit(SpaceEvent.Changed); awaitCancellation() } }

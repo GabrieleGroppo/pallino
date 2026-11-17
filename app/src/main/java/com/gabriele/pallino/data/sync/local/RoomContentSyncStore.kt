@@ -10,9 +10,11 @@ import com.gabriele.pallino.data.sameProjectName
 import com.gabriele.pallino.data.spaces.LocalSpaces
 import com.gabriele.pallino.data.spaces.local.RoomSpaceSyncStore
 import com.gabriele.pallino.data.sync.ContentSyncStore
+import com.gabriele.pallino.data.sync.RefusedProject
 import com.gabriele.pallino.data.sync.ProjectDeletion
 import com.gabriele.pallino.data.sync.RemoteProject
 import com.gabriele.pallino.data.sync.SyncDelta
+import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.util.UUID
 
@@ -22,9 +24,18 @@ import java.util.UUID
  */
 internal class RoomContentSyncStore(private val data: RoomStore, private val spaces: RoomSpaceSyncStore) : ContentSyncStore {
     override fun pending() = data.observeProjectsToSync()
-    override suspend fun account() = data.editWithSync { _, dao -> dao.meta("cloud_account") }
-    override suspend fun cursor() = data.editWithSync { _, dao -> dao.meta("sync_revision")?.toLong() ?: 0L }
-    override suspend fun initialized() = data.editWithSync { _, dao -> dao.meta("sync_initialized") == "1" }
+    override fun refused() = data.observeRefusedProjects().map { rows -> rows.map { RefusedProject(it.name, it.reason) } }
+    override suspend fun account() = data.meta(ACCOUNT)[ACCOUNT]
+    override suspend fun cursor() = data.meta(CURSOR)[CURSOR]?.toLong() ?: 0L
+    override suspend fun initialized() = data.meta(INITIALIZED)[INITIALIZED] == "1"
+    override suspend fun epoch() = data.meta(EPOCH)[EPOCH]
+    override suspend fun reset() = data.editWithSync { _, dao ->
+        dao.deleteMeta(CURSOR)
+        dao.deleteMeta(INITIALIZED)
+        dao.deleteMeta(EPOCH)
+        dao.sendAllProjectsAgain()
+        dao.sendAllSpacesAgain()
+    }
     override suspend fun prepare(): List<PendingProject> = data.editWithSync { editor, dao ->
         val rows = dao.projectSync().associateBy { it.projectId }
         val fresh = editor.projects.filter { rows[it.id.value]?.remoteId == null }.map { p ->
@@ -80,6 +91,11 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
                     val row = dao.projectSync().firstOrNull { it.remoteId == o.id }
                     if (row != null && unchanged(row) && row.deletedAt != null) dao.upsertProjectSync(listOf(row.copy(pending = false)))
                 }
+                // refused as it is: not sent again until it changes (RoomPersistence clears the mark then)
+                o.code == "invalid" -> {
+                    val row = dao.projectSync().firstOrNull { it.remoteId == o.id }
+                    if (row != null && unchanged(row)) dao.upsertProjectSync(listOf(row.copy(pending = false, error = o.reason ?: "invalid")))
+                }
                 o.code == "foreign_id" -> {
                     val row = dao.projectSync().firstOrNull { it.remoteId == o.id }
                     if (row != null && unchanged(row)) {
@@ -102,8 +118,18 @@ internal class RoomContentSyncStore(private val data: RoomStore, private val spa
         delta.deleted.forEach { remove(it) }
         if (!delta.more && blocked == null) spaces.applyTo(editor, dao, sentSpaces, remoteSpaces)
         val next = blocked?.let { minOf(delta.nextSince, (it - 1).coerceAtLeast(0)) } ?: delta.nextSince
-        dao.upsertMeta(MetaEntity("sync_revision", next.toString()))
-        if (initial && !delta.more && blocked == null) dao.upsertMeta(MetaEntity("sync_initialized", "1"))
+        dao.upsertMeta(MetaEntity(CURSOR, next.toString()))
+        delta.epoch?.let { if (dao.meta(EPOCH) != it) dao.upsertMeta(MetaEntity(EPOCH, it)) }
+        if (initial && !delta.more && blocked == null) dao.upsertMeta(MetaEntity(INITIALIZED, "1"))
         blocked == null
+    }
+
+    companion object {
+        /** In meta: the revision reached, whether the first sync finished, the history they belong to. */
+        const val CURSOR = "sync_revision"
+        const val INITIALIZED = "sync_initialized"
+        const val EPOCH = "sync_epoch"
+        /** The account ("server|id") the ids in space_sync and project_sync are of (RoomSpaceSyncStore sets it). */
+        const val ACCOUNT = "cloud_account"
     }
 }

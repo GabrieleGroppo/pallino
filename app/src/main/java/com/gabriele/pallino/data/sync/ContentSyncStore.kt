@@ -13,6 +13,9 @@ internal interface ContentSyncStore {
     /** Whether a project change here hasn't reached the account yet; emits again after every change. */
     fun pending(): Flow<Boolean>
 
+    /** The projects the account refused as they are, by name; again after every change. */
+    fun refused(): Flow<List<RefusedProject>>
+
     /** The account ("server|id") this phone was last in step with, or null. Reads nothing else. */
     suspend fun account(): String?
 
@@ -21,6 +24,16 @@ internal interface ContentSyncStore {
 
     /** Whether the first sync with this account has finished (the account's contents came before anything was sent). */
     suspend fun initialized(): Boolean
+
+    /** The account's history [cursor] belongs to, as the account named it; null before it has. */
+    suspend fun epoch(): String?
+
+    /**
+     * The account's history isn't the one this phone was in step with (its server was restored): no cursor, no
+     * history, and everything here goes again from base 0, after the account's has come, as at the first sync. The
+     * data and the ids on the account stay.
+     */
+    suspend fun reset()
 
     /** The project changes to send, each with its id on the account (given here, once, to those without one). */
     suspend fun prepare(): List<PendingProject>

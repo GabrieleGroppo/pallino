@@ -33,6 +33,7 @@ import com.gabriele.pallino.data.sync.remote.RemoteProjectDto
 import com.gabriele.pallino.data.sync.remote.SyncDeltaDto
 import com.gabriele.pallino.data.sync.remote.SyncOutcomeDto
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -55,6 +56,8 @@ class ContentSyncRepositoryTest {
     /** Every POST /v1/sync as it traveled. */
     private val bodies = mutableListOf<String>()
     private var down = false
+    /** The account's history, as pallino-cloud names it; another one is a server restored from a backup. */
+    private var epoch = "e1"
     private var revision = 1L
     private val projects = linkedMapOf<String, RemoteProjectDto>()
     private val parent = SpaceDto("remote-space", "Personal", 1, updatedAt = clock.instant().toString())
@@ -67,6 +70,9 @@ class ContentSyncRepositoryTest {
         bodies += request.body!!
         val input = CloudJson.decodeFromString<ContentSyncRequestDto>(request.body!!)
         requests += input
+        if ((input.epoch != null && input.epoch != epoch) || input.since > revision || input.projects.any { it.baseRevision > revision }) {
+            return HttpResponse(409, """{"error":{"code":"reset_required","message":"reset_required"},"epoch":"$epoch"}""")
+        }
         // the latest change wins, as on the account; a change is a new revision
         input.spaces.forEach { s ->
             val kept = accountSpaces[s.id]
@@ -76,13 +82,15 @@ class ContentSyncRepositoryTest {
             }
         }
         val outcomes = input.projects.map { p ->
+            // what the account refuses as it is: nothing saved, and the rest goes on
+            if (p.name.length > 100) return@map SyncOutcomeDto(p.id, "invalid", reason = "name")
             val existing = projects[p.id]
             val current = if (existing?.name == p.name) existing else RemoteProjectDto(p.id, p.spaceId, p.name, p.updatedAt, ++revision).also { projects[it.id] = it }
             SyncOutcomeDto(p.id, "settled", current)
         }
         val page = projects.values.filter { it.revision > input.since }.sortedBy { it.revision }.take(101)
         val more = page.size > 100
-        val delta = SyncDeltaDto(revision, if (more) page[99].revision else revision, more, page.take(100), emptyList(), outcomes, SyncResponseDto(accountSpaces.values.toList()))
+        val delta = SyncDeltaDto(revision, if (more) page[99].revision else revision, more, page.take(100), emptyList(), outcomes, SyncResponseDto(accountSpaces.values.toList()), epoch = epoch)
         return HttpResponse(200, CloudJson.encodeToString(delta))
     }
     private val far = Instant.parse("2027-01-01T00:00:00Z")
@@ -120,7 +128,7 @@ class ContentSyncRepositoryTest {
         bodies.clear()
         assertEquals(SyncCheck.UpToDate, sync.check())
         // one request with where this phone has reached, and nothing of its spaces or projects
-        assertEquals(listOf("""{"since":$revision}"""), bodies)
+        assertEquals(listOf("""{"since":$revision,"epoch":"e1"}"""), bodies)
         assertEquals(revision, store.cursor())
     }
     @Test fun aCheckFindsWhatAnotherPhoneChangedAndTheSyncBringsIt() = runBlocking {
@@ -157,5 +165,55 @@ class ContentSyncRepositoryTest {
         val known = LocalSpace(SpaceId("1"), "Personal", 1, "", "remote-space", clock.instant())
         val fresh = LocalSpace(SpaceId("2"), "Uni", 3, "", null, clock.instant())
         assertEquals(listOf("remote-space"), ContentSyncRequestDto.of(SyncRequest(4, spaces = listOf(known, fresh))).spaces.map { it.id })
+    }
+
+    @Test fun theHistoryOfTheCursorGoesWithIt() = runBlocking {
+        val sync = repository()
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        assertEquals("e1", store.epoch())
+        assertEquals(null, requests.first().epoch)
+        assertEquals(SyncCheck.UpToDate, sync.check())
+        assertTrue(bodies.last().contains("\"epoch\":\"e1\""))
+    }
+    @Test fun aServerRestoredFromABackupGetsEverythingAgainAndNothingHereIsTouched() = runBlocking {
+        data.edit { addProject(spaces.first().id, "Thesis") }
+        val sync = repository()
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        // the backup was from before: no project, an older head, another history
+        projects.clear()
+        revision = 1
+        epoch = "e2"
+        assertEquals(SyncCheck.Due, sync.check())
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        assertEquals(listOf("Thesis"), projects.values.map { it.name })
+        assertEquals(listOf("Thesis"), data.edit { this.projects.map { it.name } })
+        assertEquals("e2", store.epoch())
+        assertEquals(SyncCheck.UpToDate, sync.check())
+    }
+    @Test fun aResetDuringASyncStartsItAgainOnce() = runBlocking {
+        val sync = repository()
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        data.edit { addProject(spaces.first().id, "Written meanwhile") }
+        epoch = "e2"
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        assertEquals(listOf("Written meanwhile"), projects.values.map { it.name })
+        assertEquals("e2", store.epoch())
+        assertEquals(SyncCheck.UpToDate, sync.check())
+    }
+    @Test fun aProjectTheAccountRefusesIsShownAndWaitsUntilItChanges() = runBlocking {
+        val long = "x".repeat(101)
+        data.edit { val space = spaces.first().id; addProject(space, long); addProject(space, "Fine") }
+        val sync = repository()
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        assertEquals(listOf("Fine"), projects.values.map { it.name })
+        assertEquals(listOf(com.gabriele.pallino.data.sync.RefusedProject(long, "name")), sync.observeRefused().first())
+        assertEquals(SyncCheck.UpToDate, sync.check())
+        requests.clear()
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        assertTrue(requests.all { it.projects.isEmpty() })
+        data.edit { val p = this.projects.first { it.name == long }; renameProject(p.id, "Short") }
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        assertEquals(setOf("Fine", "Short"), projects.values.map { it.name }.toSet())
+        assertTrue(sync.observeRefused().first().isEmpty())
     }
 }

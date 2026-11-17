@@ -26,14 +26,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     // gives, for the lists (notes.preview, the to-dos, title_line, updated_at, note_filter_tags); 9: notes.position and
     // tasks.position are sparse order keys (the same columns, spread out: SpreadOrderKeys); 10: the texts of the notes
     // in note_bodies, and foreign keys (MIGRATION_9_10, by hand: Room's own would lose the texts); 11: the pictures of
-    // the notes (attachments, note_attachments)
-    version = 11,
+    // the notes (attachments, note_attachments); 12: spaces shared between accounts (space_sync.role, membership_id,
+    // owner, members) and the projects the account refused (project_sync.error)
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9, spec = PallinoDatabase.SpreadOrderKeys::class),
-        AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12),
     ],
 )
 abstract class PallinoDatabase : RoomDatabase() {

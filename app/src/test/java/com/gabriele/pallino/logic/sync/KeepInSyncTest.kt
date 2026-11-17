@@ -31,6 +31,7 @@ class KeepInSyncTest {
         var check: SyncCheck? = null
         var head = 4L
         override suspend fun revision() = seen
+        override fun observeRefused() = kotlinx.coroutines.flow.flowOf(emptyList<com.gabriele.pallino.data.sync.RefusedProject>())
         override suspend fun check(): SyncCheck { checks++; return check ?: if (pending.value || head != seen) SyncCheck.Due else SyncCheck.UpToDate }
         override fun observePending() = pending
         override fun observeEvents() = events

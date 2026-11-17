@@ -39,6 +39,8 @@ import com.gabriele.pallino.logic.transfer.ImportPickedFile
 import com.gabriele.pallino.logic.transfer.PickedFile
 import com.gabriele.pallino.logic.transfer.addedMessage
 import com.gabriele.pallino.data.account.CloudError
+import com.gabriele.pallino.data.sync.ContentSyncRepository
+import com.gabriele.pallino.data.sync.RefusedProject
 import com.gabriele.pallino.logic.account.DeleteCloudAccount
 import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.logic.transfer.EraseThisPhone
@@ -77,6 +79,8 @@ data class ProfileUiState(
     val trash: List<Trashed> = emptyList(),
     val pendingBackup: PendingBackup? = null,
     val cloud: CloudAccount = CloudAccount.SignedOut,
+    /** The projects the account refused as they are: they stay here, and go when they change. */
+    val refused: List<RefusedProject> = emptyList(),
     /** The server offered for signing in (the development one in debug builds). */
     val defaultServer: String = "",
     val models: Map<LocalModel, ModelState> = emptyMap(),
@@ -128,6 +132,8 @@ class ProfileViewModel(
     private val eraseThisPhone: EraseThisPhone = EraseThisPhone(account, transfer),
     /** The pictures of the notes, for exports and imports; none in tests that don't need them. */
     private val attachments: AttachmentRepository? = null,
+    /** The sync with Pallino Cloud, for what it couldn't send; none in tests that don't need it. */
+    private val sync: ContentSyncRepository? = null,
 ) : ViewModel() {
     private val modelJobs = mutableMapOf<LocalModel, Job>()
     private val modelStates = models?.states ?: MutableStateFlow(emptyMap<LocalModel, ModelState>())
@@ -143,12 +149,13 @@ class ProfileViewModel(
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces(), ::Lists)
 
     /** What isn't the user's data: the account and the AI, combined to keep the outer combine within five flows. */
-    private data class Services(val cloud: CloudAccount, val models: Map<LocalModel, ModelState>, val aiKey: SavedAiKey?)
+    private data class Services(val cloud: CloudAccount, val models: Map<LocalModel, ModelState>, val aiKey: SavedAiKey?, val refused: List<RefusedProject>)
 
-    private val services = combine(account.observeAccount(), modelStates, aiKey?.observeKey() ?: flowOf(null), ::Services)
+    private val services = combine(account.observeAccount(), modelStates, aiKey?.observeKey() ?: flowOf(null),
+        sync?.observeRefused() ?: flowOf(emptyList()), ::Services)
 
     val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), trash.observeTrash(), pending, services) { l, s, t, p, services ->
-        val (cloud, modelStates, savedKey) = services
+        val (cloud, modelStates, savedKey, refused) = services
         latest = l
         ProfileUiState(
             isLoading = false, settings = s, spaces = l.spaces, canAddSpace = l.spaces.size < MAX_SPACES,
@@ -156,7 +163,8 @@ class ProfileViewModel(
                 sp.id to SpaceCounts(l.tasks.count { it.space == sp.id && !it.done }, l.notes.count { it.space == sp.id }, l.projects.count { it.space == sp.id })
             },
             openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size, places = l.places,
-            trash = t, pendingBackup = p, cloud = cloud, defaultServer = defaultServer, models = modelStates, aiKey = savedKey,
+            trash = t, pendingBackup = p, cloud = cloud, refused = if (cloud is CloudAccount.SignedIn) refused else emptyList(),
+            defaultServer = defaultServer, models = modelStates, aiKey = savedKey,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState(defaultServer = defaultServer))
 
@@ -296,7 +304,7 @@ class ProfileViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
                     container.syncProfile, defaultServer, container.localModels, container.aiKey, container.deleteCloudAccount,
-                    container.eraseThisPhone, container.attachments,
+                    container.eraseThisPhone, container.attachments, container.sync,
                 )
             }
         }

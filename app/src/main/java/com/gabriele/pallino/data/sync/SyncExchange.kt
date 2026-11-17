@@ -24,6 +24,8 @@ internal data class ProjectRemoval(val id: String, val deletedAt: String, val ba
 internal data class SyncRequest(
     val since: Long,
     val page: String? = null,
+    /** The history [since] belongs to, as the account last named it; null until it has (or after a reset). */
+    val epoch: String? = null,
     val projects: List<ProjectWrite> = emptyList(),
     val deleted: List<ProjectRemoval> = emptyList(),
     val spaces: List<LocalSpace> = emptyList(),
@@ -36,8 +38,12 @@ internal data class RemoteProject(val id: String, val spaceId: String, val name:
 /** A project the account has as deleted. */
 internal data class ProjectDeletion(val id: String, val deletedAt: String, val revision: Long)
 
-/** What became of one write: [code] as the account names it, and the record as it is there after. */
-internal data class SyncOutcome(val id: String, val code: String, val project: RemoteProject? = null, val deleted: ProjectDeletion? = null)
+/**
+ * What became of one write: [code] as the account names it, and the record as it is there after. [reason], with
+ * `invalid`: the field the account refused (`name`, `updated_at`, `base_revision`).
+ */
+internal data class SyncOutcome(val id: String, val code: String, val project: RemoteProject? = null, val deleted: ProjectDeletion? = null,
+    val reason: String? = null)
 
 /**
  * What a sync brings back: the account's head ([revision]), the changes after [SyncRequest.since] up to [nextSince]
@@ -53,4 +59,6 @@ internal data class SyncDelta(
     val outcomes: List<SyncOutcome>,
     val spaces: RemoteSpaces,
     val page: String? = null,
+    /** The history the revisions belong to (protocol 1 since 14 November), kept with the cursor; null when not given. */
+    val epoch: String? = null,
 )

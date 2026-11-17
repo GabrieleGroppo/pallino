@@ -1,11 +1,15 @@
 package com.gabriele.pallino.data.sync
 
 import com.gabriele.pallino.data.spaces.SpaceSyncRepository
+import kotlinx.coroutines.flow.Flow
 
 /** One account sync for spaces and contents. All callers share the same serialization. */
 interface ContentSyncRepository : SpaceSyncRepository {
     /** The account's revision this phone has reached. */
     suspend fun revision(): Long
+
+    /** The projects the account refused as they are (and isn't sent until they change); again after every change. */
+    fun observeRefused(): Flow<List<RefusedProject>>
 
     /**
      * Whether a sync is due, asking the account only for its revision: one small request, nothing downloaded beyond

@@ -36,6 +36,7 @@ internal class RoomSpaceSyncStore(
             dao.clearProjectSync()
             dao.deleteMeta("sync_revision")
             dao.deleteMeta("sync_initialized")
+            dao.deleteMeta("sync_epoch")
             dao.deleteSpaceTombstones()
             dao.forgetRemoteSpaces()
             dao.deleteMeta(SPACE_CONFLICTS)
@@ -48,6 +49,7 @@ internal class RoomSpaceSyncStore(
         dao.clearProjectSync()
         dao.deleteMeta("sync_revision")
         dao.deleteMeta("sync_initialized")
+        dao.deleteMeta("sync_epoch")
         dao.deleteMeta(ACCOUNT)
         dao.deleteMeta(SPACE_CONFLICTS)
     }

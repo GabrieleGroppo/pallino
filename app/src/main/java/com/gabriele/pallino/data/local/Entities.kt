@@ -27,11 +27,14 @@ data class SpaceEntity(
 )
 
 /**
- * What this phone knows of one of its spaces on its Pallino Cloud account: the view of a single user's spaces, not
- * the server's tables (no owners, memberships or versions). [remoteId] is the space's id on the account, null until it
- * has one; [updatedAt] is when its name, colour or prompt last changed, here or as received; [deletedAt] is when it was
- * deleted here, kept so that the account hears of it and a space restored from the trash keeps its id there.
- * [pending]: a change the account hasn't got yet. Order and people stay on the phone.
+ * What this phone knows of one of its spaces on its Pallino Cloud account. [remoteId] is the space's id on the account,
+ * null until it has one; [updatedAt] is when its name, colour or prompt last changed, here or as received; [deletedAt]
+ * is when it was deleted here, kept so that the account hears of it and a space restored from the trash keeps its id
+ * there. [pending]: a change the account hasn't got yet. Order and people stay on the phone.
+ *
+ * Version 12, for spaces shared between accounts: [role] is this account's in the space (`owner` or `member`; a space
+ * is its owner's to rename or delete), [membershipId] its membership there, [owner] the owner's username, [members]
+ * everyone in the space as the account last said (JSON, `SpaceMembersCodec`), for showing them.
  */
 @Entity(tableName = "space_sync", indices = [Index(value = ["remote_id"], unique = true)])
 data class SpaceSyncEntity(
@@ -41,6 +44,10 @@ data class SpaceSyncEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: String,
     @ColumnInfo(name = "deleted_at") val deletedAt: String?,
     val pending: Boolean,
+    @ColumnInfo(defaultValue = "'owner'") val role: String = "owner",
+    @ColumnInfo(name = "membership_id", defaultValue = "NULL") val membershipId: String? = null,
+    @ColumnInfo(defaultValue = "NULL") val owner: String? = null,
+    @ColumnInfo(defaultValue = "'[]'") val members: String = "[]",
 )
 
 /** A person of a space; tasks name them ([TaskEntity.who]). Names are unique in a space. */

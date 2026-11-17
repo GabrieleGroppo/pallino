@@ -36,6 +36,7 @@ class RoomTransferRepository(private val data: RoomStore) : TransferRepository {
         dao.clearProjectSync()
         dao.deleteMeta("sync_revision")
         dao.deleteMeta("sync_initialized")
+        dao.deleteMeta("sync_epoch")
         dao.deleteMeta("cloud_account")
         dao.deleteMeta(SPACE_CONFLICTS)
     }

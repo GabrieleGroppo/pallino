@@ -24,6 +24,9 @@ import com.gabriele.pallino.data.sync.remote.HttpSyncApi
 import com.gabriele.pallino.data.sync.SyncScheduler
 import com.gabriele.pallino.data.sync.local.RoomContentSyncStore
 import com.gabriele.pallino.data.push.remote.FcmPushRegistrar
+import com.gabriele.pallino.data.push.remote.HttpDevicesApi
+import com.gabriele.pallino.data.sync.remote.CloudCapabilitiesRepository
+import com.gabriele.pallino.data.sync.remote.HttpCapabilitiesApi
 import com.gabriele.pallino.data.remote.NetworkMonitor
 import com.gabriele.pallino.background.WorkSyncScheduler
 import com.gabriele.pallino.data.spaces.remote.SseSpaceEvents
@@ -69,7 +72,8 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         val spaceStore = RoomSpaceSyncStore(data)
         val contentSync = CloudContentSyncRepository(session, HttpSyncApi(cloudHttp), HttpSpacesApi(cloudHttp), spaceStore,
             RoomContentSyncStore(data, spaceStore), SseSpaceEvents(session, UrlConnectionEventStream()))
-        val push = FcmPushRegistrar(this, session, cloudHttp)
+        val capabilities = CloudCapabilitiesRepository(session, HttpCapabilitiesApi(cloudHttp))
+        val push = FcmPushRegistrar(this, session, capabilities, HttpDevicesApi(cloudHttp))
         val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
         val aiKeys = KeystoreAiKeyVault(this)
         // a model answering a long note takes longer than Pallino Cloud

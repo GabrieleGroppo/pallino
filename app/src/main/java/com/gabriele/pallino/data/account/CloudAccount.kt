@@ -23,6 +23,11 @@ sealed interface CloudError {
     data object EmailTaken : CloudError
     data object SessionEnded : CloudError
     data object TooManyAttempts : CloudError
+    /**
+     * The account's history isn't the one this phone was in step with (its server was restored from a backup): the
+     * sync starts again from the beginning, and nothing on the phone is touched.
+     */
+    data object ResetRequired : CloudError
     /** No answer: no network, a wrong address, or the server is down. */
     data object Unreachable : CloudError
     /** The server refused what was sent, or failed: [message] is its own. */

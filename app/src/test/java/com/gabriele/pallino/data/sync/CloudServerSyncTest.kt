@@ -27,6 +27,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -61,6 +62,21 @@ class CloudServerSyncTest {
         return if (answer.body.isBlank()) JsonObject(emptyMap()) else Json.parseToJsonElement(answer.body).let { it as? JsonObject ?: JsonObject(mapOf("list" to it)) }
     }
 
+    /**
+     * Signs in (or registers) through [attempt], waiting when the server says there were too many attempts: it allows
+     * 20 a minute from one address, and these tests make about as many.
+     */
+    private suspend fun signedIn(attempt: suspend () -> CloudResult<*>) {
+        repeat(4) {
+            when (val r = attempt()) {
+                is CloudResult.Ok -> return
+                is CloudResult.Failed -> if (r.error == com.gabriele.pallino.data.account.CloudError.TooManyAttempts) kotlinx.coroutines.delay(20_000)
+                    else throw AssertionError("signing in: ${r.error}")
+            }
+        }
+        throw AssertionError("signing in: too many attempts")
+    }
+
     /** One phone: its database, its session on the account, its engine, and the bodies of its POST /v1/sync. */
     private inner class Phone {
         val db = PallinoDatabase.inMemory(ApplicationProvider.getApplicationContext()).also { opened += it }
@@ -78,6 +94,12 @@ class CloudServerSyncTest {
 
         /** The access token of this phone's session, for the API by hand: no new sign-in (the server limits them). */
         suspend fun token() = (session.authorized { _, token -> CloudResult.Ok(token) } as CloudResult.Ok).value
+        /** A new account, signed in; made already when only the sign-in after it waited. */
+        suspend fun register(email: String, name: String) = signedIn {
+            account.register(server!!, email, name, "Test", password).let { r ->
+                if (r is CloudResult.Failed && r.error == com.gabriele.pallino.data.account.CloudError.EmailTaken) account.signIn(server, email, password) else r
+            }
+        }
         suspend fun projects() = data.edit { projects.map { it.name }.toSet() }
         suspend fun spaceNames() = data.edit { spaces.map { it.name } }
         /** The first space here, called [name], and its id on the account once it has one. */
@@ -94,12 +116,12 @@ class CloudServerSyncTest {
     private lateinit var a: Phone
 
     /** A second phone on the same account, signed in when a test first needs it. */
-    private val b by lazy { Phone().also { runBlocking { assertTrue(it.account.signIn(server!!, email, password) is CloudResult.Ok) } } }
+    private val b by lazy { Phone().also { runBlocking { signedIn { it.account.signIn(server!!, email, password) } } } }
 
     @Before fun signIn() = runBlocking {
         assumeTrue("TEST_CLOUD_URL not set", server != null)
         a = Phone()
-        assertTrue(a.account.register(server!!, email, "Ada", "Lovelace", password) is CloudResult.Ok)
+        a.register(email, "Ada")
     }
 
     @After fun close() = opened.forEach { it.close() }
@@ -113,7 +135,7 @@ class CloudServerSyncTest {
         a.syncs.clear()
         assertEquals(SyncCheck.UpToDate, a.sync.check())
         assertEquals(1, a.syncs.size)
-        assertEquals("""{"since":${a.store.cursor()}}""", a.syncs.single())
+        assertEquals("""{"since":${a.store.cursor()},"epoch":"${a.store.epoch()}"}""", a.syncs.single())
 
         b.add("From the other phone")
         assertEquals(SyncSpacesResult.Synced, b.sync.sync())
@@ -158,7 +180,7 @@ class CloudServerSyncTest {
     @Test fun aSpaceSharedByAnotherAccountComesAndGoesWithItsProjects() = runBlocking {
         val anna = "anna-${UUID.randomUUID()}@example.test"
         val c = Phone()
-        assertTrue(c.account.register(server!!, anna, "Anna", "Bianchi", password) is CloudResult.Ok)
+        c.register(anna, "Anna")
         a.rename("Casa")
         a.add("Shopping")
         assertEquals(SyncSpacesResult.Synced, a.sync.sync())
@@ -199,7 +221,7 @@ class CloudServerSyncTest {
         // which her phone can't give it on the account: hers has to take it
         val anna = "anna-${UUID.randomUUID()}@example.test"
         val c = Phone()
-        assertTrue(c.account.register(server!!, anna, "Anna", "Bianchi", password) is CloudResult.Ok)
+        c.register(anna, "Anna")
         c.data.edit {
             val first = spaces.first().id
             val low = SpaceId("00000000-" + UUID.randomUUID().toString().substring(9))
@@ -221,5 +243,36 @@ class CloudServerSyncTest {
         assertTrue("Shopping" in c.projects())
         assertTrue(a.settle() >= 0)
         assertEquals(listOf("Personal"), a.spaceNames())
+    }
+
+    @Test fun aProjectTheServerRefusesWaitsAndTheRestGoes() = runBlocking {
+        val long = "x".repeat(101)
+        a.add(long, "Fine")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(listOf(RefusedProject(long, "name")), a.sync.observeRefused().first())
+        assertEquals(SyncCheck.UpToDate, a.sync.check())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(setOf("Fine"), b.projects())
+    }
+
+    /**
+     * After the operator restores the server's database, `migrate rotate-epochs` gives every account a new history:
+     * TEST_CLOUD_ROTATE_EPOCHS is a command that runs it. The phone starts again from the start and keeps its data.
+     */
+    @Test fun aServerRestoredFromABackupIsSyncedAgainFromTheStart() = runBlocking {
+        val rotate = System.getenv("TEST_CLOUD_ROTATE_EPOCHS")
+        assumeTrue("TEST_CLOUD_ROTATE_EPOCHS not set", rotate != null)
+        a.add("Thesis")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        val before = a.store.epoch()
+        assertEquals(0, ProcessBuilder(rotate).inheritIO().start().waitFor())
+        assertEquals(SyncCheck.Due, a.sync.check())
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertTrue(a.store.epoch() != before)
+        assertEquals(setOf("Thesis"), a.projects())
+        assertEquals(SyncCheck.UpToDate, a.sync.check())
+        // the other phone, still on the old history, starts again too and finds the same
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(setOf("Thesis"), b.projects())
     }
 }

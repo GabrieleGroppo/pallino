@@ -33,6 +33,7 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
     private val lock = Mutex()
     override suspend fun revision() = store.cursor()
     override fun observePending() = combine(spaces.observePending(), store.pending()) { a, b -> a || b }
+    override fun observeRefused() = store.refused()
     override fun observeEvents() = if (session.account.value is CloudAccount.SignedIn) events.events() else emptyFlow()
     override suspend fun forgetAccount() = lock.withLock { spaces.forget() }
 
@@ -44,10 +45,16 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
         // never in step with this account, or something here waits to be sent: a sync is due without asking
         if (store.account() != keyOf(who) || !store.initialized() || observePending().first()) return@withLock SyncCheck.Due
         val reached = store.cursor()
-        when (val head = session.authorized { server, token -> api.head(server, token, reached) }) {
+        val epoch = store.epoch()
+        when (val head = session.authorized { server, token -> api.head(server, token, reached, epoch) }) {
             is CloudResult.Ok -> if (head.value == reached) SyncCheck.UpToDate else SyncCheck.Due
-            // what the server refuses of the question, the sync itself has to hear
-            is CloudResult.Failed -> if (head.error is CloudError.Rejected) SyncCheck.Due else SyncCheck.Failed(head.error)
+            is CloudResult.Failed -> when (head.error) {
+                // another history (the server was restored): everything goes again, from the start
+                CloudError.ResetRequired -> SyncCheck.Due.also { store.reset() }
+                // what the server refuses of the question, the sync itself has to hear
+                is CloudError.Rejected -> SyncCheck.Due
+                else -> SyncCheck.Failed(head.error)
+            }
         }
     }
 
@@ -66,6 +73,7 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
         // a round in pages (protocol 2) goes on from where the last answer left it, with the same since
         var page: String? = null
         var roundSince = -1L
+        var reset = false
         // Yield after a bounded number of pages under continuously changing data; worker retries if needed.
         repeat(100) {
             if (session.account.value != who) return@withLock SyncSpacesResult.NotSignedIn
@@ -77,12 +85,18 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             val pending = if (initial) emptyList() else store.prepare().filter { it.local == null || ids[it.local.space] != null }.take(200)
             // Space removals wait until every local project movement has been sent.
             val deleted = if (initial || pending.size == 200) emptyList() else local.deleted.filter { it.pending }
-            val request = SyncRequest(since, page,
+            val request = SyncRequest(since, page, store.epoch(),
                 projects = pending.mapNotNull { p -> p.local?.let { ProjectWrite(p.remoteId, ids[it.space]!!, it.name, p.updatedAt, p.baseRevision) } },
                 deleted = pending.filter { it.deletedAt != null }.map { ProjectRemoval(it.remoteId, it.deletedAt!!, it.baseRevision) },
                 spaces = local.spaces, deletedSpaces = deleted)
             when (val result = session.authorized { server, token -> api.sync(server, token, request) }) {
-                is CloudResult.Failed -> return@withLock SyncSpacesResult.Failed(result.error)
+                // another history of the account (its server was restored): once, from the start, nothing here touched
+                is CloudResult.Failed -> if (result.error == CloudError.ResetRequired && !reset) {
+                    reset = true
+                    store.reset()
+                    initial = true
+                    page = null
+                } else return@withLock SyncSpacesResult.Failed(result.error)
                 is CloudResult.Ok -> {
                     if (session.account.value != who) return@withLock SyncSpacesResult.NotSignedIn
                     if (!store.apply(key, local.copy(deleted = deleted), pending, result.value, initial)) return@withLock SyncSpacesResult.Failed(CloudError.Unreachable)

@@ -106,6 +106,10 @@ interface DataDao {
     @Query("DELETE FROM space_sync") fun clearSpaceSync()
 
     @Query("SELECT * FROM project_sync") fun projectSync(): List<ProjectSyncEntity>
+    @Query("SELECT p.name AS name, s.error AS reason FROM project_sync s JOIN projects p ON p.id = s.project_id WHERE s.error IS NOT NULL ORDER BY p.name")
+    fun observeRefusedProjects(): Flow<List<RefusedProjectRow>>
+    @Query("UPDATE project_sync SET base_revision = 0, pending = 1 WHERE remote_id IS NOT NULL") fun sendAllProjectsAgain()
+    @Query("UPDATE space_sync SET pending = 1 WHERE remote_id IS NOT NULL") fun sendAllSpacesAgain()
     @Upsert fun upsertProjectSync(rows: List<ProjectSyncEntity>)
     @Query("DELETE FROM project_sync WHERE project_id IN (:ids)") fun deleteProjectSync(ids: List<String>)
     @Query("DELETE FROM project_sync") fun clearProjectSync()
@@ -119,3 +123,6 @@ interface DataDao {
     )
     fun observeSpacesToSync(): Flow<Boolean>
 }
+
+/** A project the account refused, by name, and the field it named. */
+data class RefusedProjectRow(val name: String, val reason: String)

@@ -461,6 +461,14 @@ fun ProfileScreen(
                 icon = AppIcons.Cloud,
             ) { on -> if (on) signingIn = true else viewModel.onAction(ProfileAction.CloudTurnedOff) }
             if (cloud is CloudAccount.Expired) ActionRow(AppIcons.Cloud, "Sign in again", "To keep the profile and spaces in step") { signingIn = true }
+            if (state.refused.isNotEmpty()) {
+                val names = state.refused.joinToString(", ") { "“${it.name.take(40)}”" + if (it.reason == "name") " (name)" else "" }
+                Text(
+                    "Not in your account: $names. Pallino Cloud takes a name of 1 to 100 characters on one line; " +
+                        "renamed, it goes.",
+                    color = Ink.Muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
             if (cloud is CloudAccount.SignedIn) {
                 ActionRow(AppIcons.Trash, "Delete Pallino Cloud account", "The account and what it keeps; this phone keeps everything", danger = true) {
                     deletingCloudAccount = true

@@ -251,4 +251,19 @@ class PallinoDatabaseMigrationTest {
         helper.createDatabase(FILE, 10).close()
         helper.runMigrationsAndValidate(FILE, 11, true, MIGRATION_9_10).close()
     }
+
+    @Test fun version12KeepsTheSyncBookkeepingAsTheOwnersWithNothingRefused() {
+        helper.createDatabase(FILE, 11).apply {
+            execSQL("INSERT INTO space_sync(space_id,remote_id,updated_at,deleted_at,pending) VALUES('s1','r1','2026-11-01T00:00:00Z',NULL,0)")
+            execSQL("INSERT INTO project_sync(project_id,remote_id,updated_at,deleted_at,base_revision,pending) VALUES('p1','rp1','2026-11-01T00:00:00Z',NULL,4,0)")
+            close()
+        }
+        helper.runMigrationsAndValidate(FILE, 12, true, MIGRATION_9_10).close()
+        val db = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), PallinoDatabase::class.java, FILE).addMigrations(MIGRATION_9_10)
+            .allowMainThreadQueries().build()
+        try {
+            assertEquals(SpaceSyncEntity("s1", "r1", "2026-11-01T00:00:00Z", null, false), db.data().spaceSync().single())
+            assertEquals(ProjectSyncEntity("p1", "rp1", "2026-11-01T00:00:00Z", null, 4, false), db.data().projectSync().single())
+        } finally { db.close() }
+    }
 }

@@ -144,7 +144,18 @@ class RoomStore(
 
     fun observeProjectsToSync(): Flow<Boolean> = opening { db.data().observeProjectsToSync() }
 
+    fun observeRefusedProjects(): Flow<List<RefusedProjectRow>> = opening { db.data().observeRefusedProjects() }
+
     fun observeMeta(key: String): Flow<String?> = opening { db.data().observeMeta(key) }
+
+    /**
+     * What is kept in meta under [keys], read together and without the rules: nothing else is loaded, nothing written,
+     * and the screens' shared reading stays as it is. What the sync asks before deciding whether there is anything to do.
+     */
+    suspend fun meta(vararg keys: String): Map<String, String?> {
+        open()
+        return withContext(io) { db.runInTransaction<Map<String, String?>> { keys.associateWith { db.data().meta(it) } } }
+    }
 
     /**
      * The data as stored, read only: what it would save goes nowhere. The spaces, projects, places and preferences are
