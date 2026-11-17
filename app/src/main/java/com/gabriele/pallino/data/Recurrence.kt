@@ -93,7 +93,7 @@ object RecurrenceCodec {
     }
 
     fun encode(r: Recurrence?): String = r?.let { json(it).toString() }.orEmpty()
-    fun decode(text: String): Recurrence? = runCatching { read(JSONObject(text)) }.getOrNull()
+    fun decode(text: String): Recurrence? = runCatching { read(JSONObject(text)) }.orNullLogged("reading a recurrence")
 }
 
 object HabitCodec {

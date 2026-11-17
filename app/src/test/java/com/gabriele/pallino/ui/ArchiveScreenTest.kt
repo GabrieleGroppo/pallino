@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -40,7 +41,8 @@ class ArchiveScreenTest {
         }
         rule.onAllNodesWithText("Algorithms – midterm topics").assertCountEquals(0)
         rule.onNodeWithText("Thesis ideas").assertExists()
-        rule.onNodeWithContentDescription("Archive, 1 note").performClick()
+        rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
+        rule.onNode(hasText("Archive") and hasText("1")).performClick() // with how many notes wait there
         assertEquals(1, opened)
 
         archive = true

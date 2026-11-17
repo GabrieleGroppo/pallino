@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,7 +45,7 @@ fun ShowMessages(container: AppContainer, toaster: Toaster) {
 
 @Composable
 fun NotesScreen(
-    data: TestData, onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, archive: Boolean = false, templates: Boolean = false,
+    data: TestData, onNav: (NavTab) -> Unit, onOpenNote: (NoteId) -> Unit, archive: Boolean = false, templates: Boolean = false,
     onOpenArchive: () -> Unit = {}, onBack: () -> Unit = {}, onOpenTemplates: () -> Unit = {}, onCreateTemplate: (SpaceId) -> Unit = {},
 ) {
     val container = data.container
@@ -52,7 +53,7 @@ fun NotesScreen(
     val model = remember(container, mode) {
         NotesViewModel(
             mode, container.notes, container.spaces, container.projects, container.settings, container.trash,
-            container.messages, container.appScope, SavedStateHandle(),
+            container.messages, container.appScope, SavedStateHandle(), Dispatchers.Unconfined,
         )
     }
     NotesRoute(model, onNav, onOpenNote, onOpenArchive, onBack, onOpenTemplates, onCreateTemplate)
@@ -66,7 +67,7 @@ fun NoteDetailScreen(
     val container = data.container
     ShowMessages(container, toaster)
     NoteRoute(
-        NoteViewModel.factory(container, noteId), noteId, toaster, onBack, onOpenNote = onOpenNote,
+        NoteViewModel.factory(container, noteId, Dispatchers.Unconfined), noteId, toaster, onBack, onOpenNote = onOpenNote,
         initialEditing = initialEditing, onUseTemplate = onUseTemplate,
     )
 }

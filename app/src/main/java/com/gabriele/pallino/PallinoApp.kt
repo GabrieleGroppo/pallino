@@ -1,6 +1,8 @@
 package com.gabriele.pallino
 
 import com.gabriele.pallino.data.capture.local.FileCaptureDraftRepository
+import com.gabriele.pallino.background.AttachmentCleanupWorker
+import com.gabriele.pallino.data.attachments.local.LocalAttachmentRepository
 import java.io.File
 import com.gabriele.pallino.data.ai.local.LiteRtAiProvider
 import com.gabriele.pallino.data.ai.local.FileLocalModelRepository
@@ -32,18 +34,32 @@ import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
 import com.gabriele.pallino.logic.alarms
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-/** The app process: the database and the repositories every screen, receiver and alarm uses. */
-class PallinoApp : Application(), androidx.work.Configuration.Provider {
+/**
+ * The app process: the database and the repositories every screen, receiver and alarm uses. The container is made at
+ * once, on whatever thread first asks for it; the database is opened off the main thread ([open]), and the
+ * repositories wait for it, as the screens do (they show nothing until the preferences come).
+ */
+open class PallinoApp : Application(), androidx.work.Configuration.Provider {
     override val workManagerConfiguration: androidx.work.Configuration
         get() = androidx.work.Configuration.Builder().build()
-    val database: PallinoDatabase by lazy { PallinoDatabase.open(this) }
+
+    /** Whether the database may be used on the main thread: never in the app; tests set data up on theirs. */
+    protected open val mainThreadQueries = false
+
+    val database: PallinoDatabase by lazy { PallinoDatabase.open(this, mainThreadQueries) }
 
     /** Queues a sync and keeps the periodic check; a push asks it without opening the database. */
     val syncScheduler: SyncScheduler by lazy { WorkSyncScheduler(this) }
+
+    /** Done once [open] has run. */
+    private val opened = CompletableDeferred<Unit>()
+
     val container: AppContainer by lazy {
         val cloudHttp = CloudHttp(UrlConnectionTransport())
         // Pallino Cloud: each part is made here, once, and the others know it by its interface
@@ -59,15 +75,39 @@ class PallinoApp : Application(), androidx.work.Configuration.Provider {
         // a model answering a long note takes longer than Pallino Cloud
         val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
         val ai = RoutingAiProvider(onDevice = LiteRtAiProvider(models), cloud = GeminiAiProvider(aiKeys, aiTransport))
-        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json"))).also { c ->
+        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
+            attachments = LocalAttachmentRepository(this, data)).also { c ->
+            c.appScope.launch(Dispatchers.IO) { open() }
             watchReminders(c)
             c.keepInSync?.start()
+            // notes saved before version 8: what their text gives, worked out once, in the background
+            c.appScope.launch { data.deriveOldNotes() }
+            // pictures nothing shows any more, once a day
+            AttachmentCleanupWorker.schedule(this)
         }
     }
-    private val data: RoomStore by lazy {
-        // the first start on Room moves the old database in (or fails, leaving it as it was, rather than start empty)
-        LegacyImporter(this, database).importIfNeeded()
-        RoomStore(database).also { it.prepare() }
+    private val data: RoomStore by lazy { RoomStore(database, opened = opened) }
+
+    /**
+     * Opens the database, off the main thread: the first start on Room moves the old database in (or fails, leaving it
+     * as it was, rather than start empty), Room runs its migrations, and [RoomStore.prepare] brings it to the rules'
+     * state. A failure stops the app, as it did when this ran on the main thread.
+     */
+    private fun open() {
+        try {
+            LegacyImporter(this, database).importIfNeeded()
+            data.prepare()
+            opened.complete(Unit)
+        } catch (e: Throwable) {
+            opened.completeExceptionally(e)
+            throw e
+        }
+    }
+
+    /** Waits until the database is open (the container is made if it isn't yet): for tests that use [database]. */
+    suspend fun awaitOpen() {
+        container
+        opened.await()
     }
 
     /** Whenever the alarms the tasks and preferences make change, the next one is set again. */

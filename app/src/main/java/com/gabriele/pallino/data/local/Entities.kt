@@ -2,13 +2,19 @@ package com.gabriele.pallino.data.local
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /*
- * The tables of the Room database. Ids are UUIDs (text); `position` is a row's place in its list, not its identity.
+ * The tables of the Room database. Ids are UUIDs (text); `position` is a row's place in its list, not its identity:
+ * for notes and tasks a sparse order key ([orderKeys], since version 9), for the others its index.
  * Days are epoch days, moments ISO-8601 text. Values handled as a whole (a recurrence, a habit's statistics) are
  * JSON in one column; tags, people and reminders have rows of their own, so that they can be searched.
+ *
+ * Since version 10 the rows that belong to a note or a task go with it (foreign keys, ON DELETE CASCADE: its text, tags,
+ * reminders), and a task's links to a note or a parent task are emptied when that goes (SET NULL). They are checked
+ * when a transaction ends (DEFERRABLE INITIALLY DEFERRED), so the rows of one change can be written in any order.
  */
 
 @Entity(tableName = "spaces")
@@ -61,13 +67,13 @@ data class PlaceEntity(
     val name: String,
 )
 
+/** A note without its text ([NoteBodyEntity]): a list of notes reads these rows, which stay short. Since version 10. */
 @Entity(tableName = "notes", indices = [Index("space_id"), Index("project_id")])
 data class NoteEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "space_id") val spaceId: String,
-    val position: Int,
+    val position: Long,
     val title: String,
-    val body: String,
     val pinned: Boolean,
     @ColumnInfo(name = "project_id") val projectId: String?,
     /** "note", "list" or "template". */
@@ -75,20 +81,69 @@ data class NoteEntity(
     val archived: Boolean,
     /** When the note was made, ISO-8601; null for notes from before version 7. */
     @ColumnInfo(name = "created_at") val createdAt: String?,
+    // Since version 8, what the text gives, worked out when the row is written (RoomPersistence), so that a list of
+    // notes doesn't read their texts. Not the user's data: no backup, file or trash entry carries them.
+    /** The start of the text a card is made from ([com.gabriele.pallino.logic.notes.previewSource]). */
+    @ColumnInfo(defaultValue = "") val preview: String = "",
+    /** The rule [preview] and the rest were worked out with; 0: not yet, an older one: again ([NOTE_DERIVED_VERSION]). */
+    @ColumnInfo(name = "preview_version", defaultValue = "0") val previewVersion: Int = 0,
+    /** The to-dos of the text outside code, and how many are ticked. */
+    @ColumnInfo(name = "todo_total", defaultValue = "0") val todoTotal: Int = 0,
+    @ColumnInfo(name = "todo_done", defaultValue = "0") val todoDone: Int = 0,
+    /** The line of the heading the title is taken from, or null ([com.gabriele.pallino.logic.notes.titleHeadingLine]). */
+    @ColumnInfo(name = "title_line") val titleLine: Int? = null,
+    /** When its title, text, tags, project, kind, pin or archive last changed, ISO-8601; null for notes from before. */
+    @ColumnInfo(name = "updated_at") val updatedAt: String? = null,
 )
 
-@Entity(tableName = "note_tags", primaryKeys = ["note_id", "position"], indices = [Index("tag")])
+/**
+ * Every #tag a note's title and text write (and those kept apart by older versions), for the chips and the filters:
+ * [NoteTagEntity] keeps three at most. Derived, as the columns of version 8 on notes.
+ */
+@Entity(
+    tableName = "note_filter_tags", primaryKeys = ["note_id", "position"], indices = [Index("tag")],
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
+data class NoteFilterTagEntity(
+    @ColumnInfo(name = "note_id") val noteId: String,
+    val position: Int,
+    val tag: String,
+)
+
+@Entity(
+    tableName = "note_tags", primaryKeys = ["note_id", "position"], indices = [Index("tag")],
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
 data class NoteTagEntity(
     @ColumnInfo(name = "note_id") val noteId: String,
     val position: Int,
     val tag: String,
 )
 
-@Entity(tableName = "tasks", indices = [Index("space_id"), Index("note_id"), Index("parent_id"), Index("project_id"), Index("due_day")])
+/**
+ * A note's text, apart from its row: in SQLite the columns after a long text are read through its overflow pages, so a
+ * text in the middle of [NoteEntity] made every query of the notes pay for it. Since version 10.
+ */
+@Entity(
+    tableName = "note_bodies",
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
+data class NoteBodyEntity(
+    @PrimaryKey @ColumnInfo(name = "note_id") val noteId: String,
+    val body: String,
+)
+
+@Entity(
+    tableName = "tasks", indices = [Index("space_id"), Index("note_id"), Index("parent_id"), Index("project_id"), Index("due_day")],
+    foreignKeys = [
+        ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.SET_NULL, deferred = true),
+        ForeignKey(TaskEntity::class, ["id"], ["parent_id"], onDelete = ForeignKey.SET_NULL, deferred = true),
+    ],
+)
 data class TaskEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "space_id") val spaceId: String,
-    val position: Int,
+    val position: Long,
     val title: String,
     val description: String,
     @ColumnInfo(name = "due_day") val dueDay: Long?,
@@ -117,7 +172,10 @@ data class TaskEntity(
     @ColumnInfo(defaultValue = "") val source: String = "",
 )
 
-@Entity(tableName = "task_tags", primaryKeys = ["task_id", "position"], indices = [Index("tag")])
+@Entity(
+    tableName = "task_tags", primaryKeys = ["task_id", "position"], indices = [Index("tag")],
+    foreignKeys = [ForeignKey(TaskEntity::class, ["id"], ["task_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
 data class TaskTagEntity(
     @ColumnInfo(name = "task_id") val taskId: String,
     val position: Int,
@@ -125,7 +183,10 @@ data class TaskTagEntity(
 )
 
 /** A reminder: at a moment ([at]), or some minutes before the task ([minutesBefore]). */
-@Entity(tableName = "task_reminders", primaryKeys = ["task_id", "position"])
+@Entity(
+    tableName = "task_reminders", primaryKeys = ["task_id", "position"],
+    foreignKeys = [ForeignKey(TaskEntity::class, ["id"], ["task_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
 data class ReminderEntity(
     @ColumnInfo(name = "task_id") val taskId: String,
     val position: Int,
@@ -154,4 +215,48 @@ data class SettingEntity(
 data class MetaEntity(
     @PrimaryKey val key: String,
     val value: String,
+)
+
+/** A note's row without its text ([DataDao.noteHeaders]): what a list of notes reads. */
+data class NoteHeaderRow(
+    val id: String,
+    @ColumnInfo(name = "space_id") val spaceId: String,
+    val position: Long,
+    val title: String,
+    val pinned: Boolean,
+    @ColumnInfo(name = "project_id") val projectId: String?,
+    val type: String,
+    val archived: Boolean,
+    @ColumnInfo(name = "created_at") val createdAt: String?,
+    val preview: String,
+    @ColumnInfo(name = "preview_version") val previewVersion: Int,
+    @ColumnInfo(name = "todo_total") val todoTotal: Int,
+    @ColumnInfo(name = "todo_done") val todoDone: Int,
+    @ColumnInfo(name = "title_line") val titleLine: Int?,
+    @ColumnInfo(name = "updated_at") val updatedAt: String?,
+)
+
+/**
+ * A picture of the notes, by the SHA-256 of its bytes: its file is img/<hash>.<ext> in the app's files (and its
+ * thumbnail img/thumb/<hash>.webp). [width] and [height] keep its room in a note before it is read. Since version 11.
+ */
+@Entity(tableName = "attachments")
+data class AttachmentEntity(
+    @PrimaryKey val hash: String,
+    val mime: String,
+    val width: Int,
+    val height: Int,
+    val bytes: Long,
+    /** ISO-8601 instant: a file nothing shows is forgotten only some days after it came. */
+    @ColumnInfo(name = "created_at") val createdAt: String,
+)
+
+/** Which pictures a note's text shows: worked out when the note is written, as its filter tags. Since version 11. */
+@Entity(
+    tableName = "note_attachments", primaryKeys = ["note_id", "hash"], indices = [Index("hash")],
+    foreignKeys = [ForeignKey(NoteEntity::class, ["id"], ["note_id"], onDelete = ForeignKey.CASCADE, deferred = true)],
+)
+data class NoteAttachmentEntity(
+    @ColumnInfo(name = "note_id") val noteId: String,
+    val hash: String,
 )

@@ -36,8 +36,7 @@ class ArchitectureTest {
 
     @Test
     fun logicIsPlainKotlin() {
-        val allowed = setOf("logic/NoteLanguage.kt") // continueLists edits a TextFieldValue: it goes to the UI with the note editor
-        val offenders = sources("logic").filter { it.path() !in allowed }
+        val offenders = sources("logic")
             .filter { f -> f.imports().any { it.startsWith("import androidx.") || it.startsWith("import android.") } }
         assertTrue("Logic using Android or Compose: ${offenders.map { it.path() }}", offenders.isEmpty())
     }

@@ -4,6 +4,10 @@ import com.gabriele.pallino.data.MAX_DURATION_MINUTES
 import com.gabriele.pallino.logic.durationLabel
 import java.time.Duration
 
+// compiled once, not at every call
+private val DURATION_AT_CURSOR = Regex("(?<!\\S)~([\\p{L}\\p{N}.,]*)$")
+
+
 /*
  * How long a task takes, written after "~" ("about"): "~15m", "~30min", "~1h", "~1h30", "~1.5h", "~2 ore", "~45 min".
  * From a minute to a day: longer is not a block of a day, which is what a duration is for (planning).
@@ -69,7 +73,7 @@ fun durationToken(d: Duration): String {
 
 /** What follows a "~" being typed right before the cursor ("~1h" → "1h", "~" → ""), or null. */
 fun durationTokenAtCursor(text: String, cursor: Int): String? =
-    Regex("(?<!\\S)~([\\p{L}\\p{N}.,]*)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
+    DURATION_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
 /** The usual durations, offered after "~": the ones that start with what is typed. */
 fun durationSuggestions(typed: String): List<Duration> =

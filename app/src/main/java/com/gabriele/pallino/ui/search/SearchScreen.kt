@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.search
 
+import com.gabriele.pallino.logic.search.SearchType
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
@@ -59,15 +60,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.Note
+import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.logic.whenLabel
+import com.gabriele.pallino.ui.notes.NoteGrid
 
 /** Lifecycle boundary; the content below depends only on immutable state and callbacks. */
 @Composable
 fun SearchRoute(
     viewModel: SearchViewModel, focusRequest: Int,
-    onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (TaskId) -> Unit,
+    onNav: (NavTab) -> Unit, onOpenNote: (NoteId) -> Unit, onOpenTask: (TaskId) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) { onDispose { viewModel.onHidden() } }
@@ -78,7 +80,7 @@ fun SearchRoute(
 @Composable
 fun SearchScreen(
     state: SearchUiState, onAction: (SearchAction) -> Unit, focusRequest: Int = 0,
-    onNav: (NavTab) -> Unit, onOpenNote: (Note) -> Unit, onOpenTask: (TaskId) -> Unit = {},
+    onNav: (NavTab) -> Unit, onOpenNote: (NoteId) -> Unit, onOpenTask: (TaskId) -> Unit = {},
 ) {
     val query = state.query
     val r = state.results
@@ -135,7 +137,7 @@ fun SearchScreen(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("All" to "all", "Tasks" to "tasks", "Notes" to "notes").forEach { (name, v) ->
+                listOf("All" to SearchType.All, "Tasks" to SearchType.Tasks, "Notes" to SearchType.Notes).forEach { (name, v) ->
                     FilterChip(name, r.type == v, if (r.type == v) Ink.Text else null, onFg = Ink.Surface) { onAction(SearchAction.TypeSelected(v)) }
                 }
             }
@@ -251,7 +253,7 @@ fun SearchScreen(
                 Column {
                     SectionTitle(if (r.noQuery) "Notes" else "Notes · ${r.noteMatches.size}")
                     Spacer(Modifier.height(10.dp))
-                    NoteGrid(r.noteMatches, onOpenNote, spaces)
+                    NoteGrid(state.noteCards, onOpenNote, remember(spaces) { spaces.associateBy { it.id } })
                 }
             }
 

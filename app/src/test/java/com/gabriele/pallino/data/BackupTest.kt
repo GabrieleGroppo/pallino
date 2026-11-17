@@ -17,6 +17,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class BackupTest {
+    @Test
+    fun aBackupSaysWhenItWasMadeByTheAppsClock() {
+        val clock = java.time.Clock.fixed(java.time.Instant.parse("2026-01-02T03:04:05Z"), java.time.ZoneOffset.UTC)
+        val written = Backup.write(editor(clock = clock))
+        assertEquals("2026-01-02T03:04:05Z", org.json.JSONObject(written).getString("exportedAt"))
+    }
+
     @Test fun aTaskWithAnImpossibleTimeIsReadAndLeavesTheAlarmsWorking() {
         val task = Task(tid(1), sid(0), "From a backup", day = inDays(0), deadline = inDays(0))
         val t = Backup.taskFrom(Backup.taskJson(task, 0).put("time", "17:75 PM").put("deadlineTime", "17:75 PM"), 0)

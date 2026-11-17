@@ -6,7 +6,7 @@ import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.sid
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.gabriele.pallino.logic.continueLists
+import com.gabriele.pallino.ui.notes.continueLists
 import com.gabriele.pallino.logic.extractTasks
 import com.gabriele.pallino.logic.listItems
 import com.gabriele.pallino.logic.noteTitleFrom

@@ -19,6 +19,9 @@ interface SpaceRepository {
     /** The spaces in their order; emits again after every change. */
     fun observeSpaces(): Flow<List<Space>>
 
+    /** The spaces as they are now, once. */
+    suspend fun getSpaces(): List<Space>
+
     /** Adds a space at the end, unless there are already [MAX_SPACES]; a name already in use gets a number ("New space 2"). */
     suspend fun add(name: String, palette: Int): AddSpaceResult
 

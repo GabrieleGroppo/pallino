@@ -10,7 +10,7 @@ import com.gabriele.pallino.data.local.toRows
 import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.withPlainLineEnds
 import com.gabriele.pallino.logic.NoteStats
-import com.gabriele.pallino.logic.noteTextTyped
+import com.gabriele.pallino.ui.notes.noteTextTyped
 import com.gabriele.pallino.logic.parseNoteMarkdown
 import com.gabriele.pallino.logic.toggleTodoLine
 import org.junit.Assert.assertEquals
@@ -32,8 +32,8 @@ class WindowsLineEndsTest {
 
     @Test
     fun aNoteSavedWithThemReadsLikeAnyOther() {
-        val rows = Note(NoteId("n"), sid(0), "Title", windows).toRows(0)
-        val note = NoteRows(rows.note, rows.tags).toModel()
+        val rows = Note(NoteId("n"), sid(0), "Title", windows).toRows(0L)
+        val note = NoteRows(rows.note, rows.body, rows.tags).toModel()
         assertEquals(plain, note.body)
         assertEquals(
             listOf(BlockKind.H1, BlockKind.Bullet, BlockKind.Todo, BlockKind.Code, BlockKind.Table),

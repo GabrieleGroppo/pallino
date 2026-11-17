@@ -77,7 +77,7 @@ object TrashCodec {
                 )
             },
         )
-    }.getOrNull()
+    }.orNullLogged("reading a trash entry")
 
-    fun decode(text: String): Trashed? = runCatching { read(JSONObject(text)) }.getOrNull()
+    fun decode(text: String): Trashed? = runCatching { read(JSONObject(text)) }.orNullLogged("reading a trash entry")
 }

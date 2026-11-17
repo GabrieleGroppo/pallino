@@ -9,6 +9,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    // the Baseline Profile the :benchmark module generates goes into the release APK (point 13 of docs/PERFORMANCE.md)
+    alias(libs.plugins.baselineprofile)
 }
 
 // Room writes each schema version here (committed), for migration tests and to review changes
@@ -88,7 +90,10 @@ android {
             buildConfigField("String", "CLOUD_URL", "\"http://10.0.2.2:8080\"")
         }
         release {
-            isMinifyEnabled = false
+            // R8: smaller code, and faster to start and to scroll; proguard-rules.pro keeps what is reached by name
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // the same key for every release APK, so each one installs over the one before
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // the public Pallino Cloud; the sign-in sheet can still point elsewhere (a server of one's own)
@@ -140,6 +145,9 @@ dependencies {
     implementation(libs.compose.animation)
     implementation(libs.compose.material3)
     implementation(libs.room.runtime)
+    // installs the Baseline Profile on phones whose store doesn't
+    implementation(libs.profileinstaller)
+    baselineProfile(project(":benchmark"))
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     debugImplementation(libs.compose.ui.tooling)

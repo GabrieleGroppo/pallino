@@ -17,6 +17,8 @@ data class AppSettings(
     val lastName: String = "",
     val theme: ThemeMode = ThemeMode.System,
     val lowColour: Boolean = false,
+    /** Material You: the lists, sheets and menus take their colours from the phone's wallpaper (Android 12 and later). */
+    val materialYou: Boolean = false,
     /** The typeface of notes. */
     val noteFont: NoteFont = NoteFont.Default,
     val swipeRight: SwipeAction = SwipeAction.Complete,
@@ -36,6 +38,8 @@ data class AppSettings(
     /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task with no time written. */
     val dayParts: DayParts = DayParts(),
     val sharedNavigation: Boolean = false,
+    /** One space on every tab: the one picked on Notes, Tasks or Add is the space of the others. */
+    val syncSpaces: Boolean = false,
     val autoBackup: Boolean = true,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),
     val navigation: NavigationPreferences = NavigationPreferences(),

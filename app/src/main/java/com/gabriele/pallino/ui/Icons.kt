@@ -117,5 +117,7 @@ object AppIcons {
     /** Two notes joining into one: Merge. */
     val Merge = stroke("M6 3v3a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3M12 12v9M8.5 17.5L12 21l3.5-3.5")
     val Link = stroke("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1")
+    /** A picture: a frame, a hill and the sun. */
+    val Picture = stroke("M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 16l5-5 4 4 2-2 5 5M15.5 8.5h.01")
     val History = stroke("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2")
 }

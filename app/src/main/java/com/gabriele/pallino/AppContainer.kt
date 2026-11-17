@@ -64,6 +64,8 @@ class AppContainer(
     network: kotlinx.coroutines.flow.Flow<Unit>? = null,
     /** What Add has written and not saved; none in tests that don't need it. */
     val drafts: CaptureDraftRepository? = null,
+    /** The pictures of the notes, in the app's files; none in tests that don't need them. */
+    val attachments: com.gabriele.pallino.data.attachments.AttachmentRepository? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

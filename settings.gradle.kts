@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Pallino"
 include(":app")
+// Baseline Profile and Macrobenchmark for the app (docs/PERFORMANCE.md, point 13)
+include(":benchmark")

@@ -14,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import com.gabriele.pallino.ui.tasks.TaskEditor
 
 /** A time that can't be, saved before it was refused: the task's page lets you put a real one. */
 @RunWith(RobolectricTestRunner::class)

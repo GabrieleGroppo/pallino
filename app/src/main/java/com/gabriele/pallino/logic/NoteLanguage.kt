@@ -1,8 +1,6 @@
 package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.data.settings.DayParts
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.withPlainLineEnds
 import com.gabriele.pallino.data.NoteId
@@ -15,8 +13,7 @@ import com.gabriele.pallino.logic.notes.Block
 import com.gabriele.pallino.logic.notes.LinkedTasks
 import com.gabriele.pallino.logic.notes.TAG
 import com.gabriele.pallino.logic.notes.bulletLineRe
-import com.gabriele.pallino.logic.notes.fencedLines
-import com.gabriele.pallino.logic.notes.footnoteDefRe
+import com.gabriele.pallino.logic.notes.MarkdownText
 import com.gabriele.pallino.logic.notes.structuredLines
 import com.gabriele.pallino.logic.notes.headingLineRe
 import com.gabriele.pallino.logic.notes.inlinePlainText
@@ -27,15 +24,23 @@ import com.gabriele.pallino.logic.notes.proseOnly
 import com.gabriele.pallino.logic.notes.quoteLineRe
 import com.gabriele.pallino.logic.notes.replaceInProse
 import com.gabriele.pallino.logic.notes.todoLineRe
-import com.gabriele.pallino.logic.notes.hasAutoTitle
 import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
+import com.gabriele.pallino.logic.notes.writtenTitle
+import com.gabriele.pallino.logic.notes.writtenText
+
+// compiled once, not at every call
+private val LINK_MARKER = Regex("\\s*\\^\\d+\\s*$")
+private val RUN_OF_BLANKS = Regex("[ \\t]{2,}")
+private val BLANK_LINES = Regex("\n{3,}")
+private val SPACES = Regex("\\s+")
+
 
 /** Plain text of a line for a task title: no Markdown marks, a link's words. */
 fun plainText(s: String) = inlinePlainText(s).trim()
 
 
 /** Version 0.5 linked to-dos with a "^12" at the end of the line; this takes those markers out. */
-fun stripLinkMarkers(body: String): String = body.split('\n').joinToString("\n") { it.replace(Regex("\\s*\\^\\d+\\s*$"), "") }
+fun stripLinkMarkers(body: String): String = body.split('\n').joinToString("\n") { it.replace(LINK_MARKER, "") }
 
 /** A task "Extract tasks" proposes; [parent] is the index of the proposal it goes under, as a subtask. */
 typealias Proposed = com.gabriele.pallino.data.tasks.Proposed
@@ -70,7 +75,6 @@ fun extractTasks(note: Note, existing: List<Task>, places: List<String> = emptyL
                 val content = bulletLineRe.matchEntire(line)?.groupValues?.get(1)
                     ?: numberedLineRe.matchEntire(line)?.groupValues?.get(3)
                     ?: quoteLineRe.matchEntire(line)?.groupValues?.get(2)?.takeUnless { it.trim().startsWith("[!") }
-                    ?: footnoteDefRe.matchEntire(line)?.groupValues?.get(2)
                     ?: line
                 val p = TaskParse(content, places, now = now, dayParts = dayParts)
                 if (note.type == NoteType.List || p.dateSet || p.prio != null || p.deadlineSet) content else null
@@ -123,9 +127,7 @@ fun writtenTags(had: List<String>, title: String, body: String): List<String> {
  * end of a list's title (a line of a list would be one more item).
  */
 fun withTagsWritten(note: Note): Note {
-    val text = if (note.type == NoteType.Bookmark) BookmarkMarkdown.notes(note.body) else note.body
-    val title = if (note.type == NoteType.Bookmark && hasAutoTitle(note)) "" else note.title
-    val written = noteTags(title + " " + text).map { it.lowercase() }.toSet()
+    val written = noteTags(note.writtenTitle + " " + note.writtenText).map { it.lowercase() }.toSet()
     val missing = note.tags.filter { writable(it) && it.lowercase() !in written }
     if (missing.isEmpty()) return note
     val line = missing.joinToString(" ") { "#$it" }
@@ -141,7 +143,7 @@ fun noteProjectToken(text: String): String? = projectRe.find(proseOnly(text))?.g
 /** Spaces left by a word taken out of [line] collapse, but not the indent of a list item. */
 private fun tidy(line: String): String {
     val indent = line.takeWhile { it == ' ' || it == '\t' }
-    return indent + line.drop(indent.length).replace(Regex("[ \\t]{2,}"), " ").trimEnd()
+    return indent + line.drop(indent.length).replace(RUN_OF_BLANKS, " ").trimEnd()
 }
 
 /**
@@ -166,7 +168,7 @@ fun stripTags(text: String): String = text.split('\n').zip(replaceInProse(text, 
         s.takeUnless { it != l.trimEnd() && emptyItemRe.matches(it) }
     }
     .joinToString("\n")
-    .replace(Regex("\n{3,}"), "\n\n")
+    .replace(BLANK_LINES, "\n\n")
     .trim()
 
 /** A list item with nothing in it: "- ", "- [ ]". */
@@ -175,7 +177,7 @@ private val emptyItemRe = Regex("^\\s*[-*+]( \\[[ xX]])?\\s*$")
 /** What the note uses, for the feedback chips. */
 class NoteStats(body: String) {
     // a "- [ ]" or a "# " in a code block is code
-    private val lines = fencedLines(body).let { code -> body.split('\n').filterIndexed { i, _ -> i !in code } }
+    private val lines = MarkdownText.of(body).let { t -> t.lines.filterIndexed { i, _ -> !t.fenced[i] } }
     val todos = lines.count { todoLineRe.matches(it) }
     val todosOpen = lines.count { todoLineRe.matches(it) && it.contains("[ ]") }
     val hasHeading = lines.any { headingLineRe.matches(it) }
@@ -190,71 +192,6 @@ fun toggleTodoLine(body: String, line: Int): String {
     return ls.joinToString("\n")
 }
 
-private val todoPrefixRe = Regex("^(\\s*)([-*+]) \\[[ xX]]\\s?(.*)$")
-private val quotePrefixRe = Regex("^(\\s*(?:>[ \\t]?)+)(.*)$")
-private val bulletPrefixRe = Regex("^(\\s*)([-*+]) (.*)$")
-private val numberPrefixRe = Regex("^(\\s*)(\\d+)([.)]) (.*)$")
-
-/**
- * Keeps lists and quotes going: when Enter is pressed at the end of a to-do, bullet, numbered or quote line that has
- * text, the new line starts with the same marker ("> " in a callout too). Enter on an empty item removes the marker
- * and ends the list; an empty quote line ends the quote with an empty line after it.
- */
-fun continueLists(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
-    val o = old.text
-    val n = new.text
-    if (n.length != o.length + 1 || !new.selection.collapsed) return new
-    val c = new.selection.start
-    if (c == 0 || n[c - 1] != '\n' || n.removeRange(c - 1, c) != o) return new
-    val lineStart = if (c < 2) 0 else n.lastIndexOf('\n', c - 2) + 1
-    // in a code block, being written too, Enter is only a new line
-    if (n.substring(0, lineStart).count { it == '\n' } in fencedLines(n, openEnded = true)) return new
-    val line = n.substring(lineStart, c - 1)
-    val (prefix, content) = todoPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2]} [ ] " to it.groupValues[3] }
-        ?: bulletPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${it.groupValues[2]} " to it.groupValues[3] }
-        ?: numberPrefixRe.matchEntire(line)?.let { "${it.groupValues[1]}${(it.groupValues[2].toIntOrNull() ?: 0) + 1}${it.groupValues[3]} " to it.groupValues[4] }
-        // a quote, a callout too, goes on with its ">"
-        ?: quotePrefixRe.matchEntire(line)?.let { it.groupValues[1].trimEnd().let { marks -> "$marks " } to it.groupValues[2] }
-        ?: return new
-    return if (content.isBlank()) {
-        // a quote ends with an empty line: the words written next, right under it, would still be part of it
-        val gap = if (quotePrefixRe.matches(line) && !bulletPrefixRe.matches(line)) "\n" else ""
-        val out = n.substring(0, lineStart) + gap + n.substring(c)
-        TextFieldValue(out, TextRange(lineStart + gap.length))
-    } else {
-        val out = n.substring(0, c) + prefix + n.substring(c)
-        TextFieldValue(out, TextRange(c + prefix.length))
-    }
-}
-
-/** [new] with the line ends pasted from Windows made plain, its selection where it was. */
-private fun plainLineEnds(new: TextFieldValue): TextFieldValue {
-    if ('\r' !in new.text) return new
-    fun place(i: Int) = new.text.take(i).withPlainLineEnds().length
-    return TextFieldValue(new.text.withPlainLineEnds(), TextRange(place(new.selection.start), place(new.selection.end)))
-}
-
-/** What a note's text field keeps of a change: plain line ends, [linkPasted] and [continueLists]. */
-fun noteTextTyped(old: TextFieldValue, new: TextFieldValue): TextFieldValue = continueLists(old, linkPasted(old, plainLineEnds(new)))
-
-/**
- * A web address pasted over selected words links them: "the docs" selected, "https://…" pasted, and the text has
- * "[the docs](https://…)", with the cursor after it. Anything else typed or pasted stays as it is.
- */
-fun linkPasted(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
-    if (old.selection.collapsed || !new.selection.collapsed) return new
-    val before = old.text.substring(0, old.selection.min)
-    val after = old.text.substring(old.selection.max)
-    val n = new.text
-    if (n.length <= before.length + after.length || !n.startsWith(before) || !n.endsWith(after)) return new
-    val pasted = n.substring(before.length, n.length - after.length).trim()
-    val words = old.text.substring(old.selection.min, old.selection.max)
-    if (!pastedAddressRe.matches(pasted) || words.isBlank() || '\n' in words) return new
-    val link = "[" + words.replace("[", "\\[").replace("]", "\\]") + "](" + pasted + ")"
-    return TextFieldValue(before + link + after, TextRange(before.length + link.length))
-}
-
-private val pastedAddressRe = Regex("""(?i)(?:https?://|www\.)[^\s()<>]+""")
 
 /** How long a title taken from the note's text can be. */
 const val TITLE_CHARS = 25
@@ -268,13 +205,13 @@ private const val TITLE_TRIM = ",;:.- "
  */
 fun noteTitleFrom(body: String): String {
     val blocks = parseBlocks(stripProjects(stripTags(body))).filter { it.kind !in notTitles }
-    fun words(b: Block) = plainText(b.text).replace(Regex("\\s+"), " ").trimEnd { it in TITLE_TRIM }.takeIf { it.isNotBlank() }
+    fun words(b: Block) = plainText(b.text).replace(SPACES, " ").trimEnd { it in TITLE_TRIM }.takeIf { it.isNotBlank() }
     blocks.filter { it.kind == BlockKind.H1 }.firstNotNullOfOrNull(::words)?.let { return it }
     return blocks.firstNotNullOfOrNull(::words)?.let(::shortTitle) ?: "New note"
 }
 
-/** Code, a formula, a table or a footnote isn't what a title is taken from. */
-private val notTitles = setOf(BlockKind.Code, BlockKind.Math, BlockKind.Table, BlockKind.Footnote)
+/** Code, a formula or a table isn't what a title is taken from. */
+private val notTitles = setOf(BlockKind.Code, BlockKind.Math, BlockKind.Table)
 
 /** [s] as it is if it fits in [TITLE_CHARS]; otherwise up to the last word that fits (cut mid-word if one word is longer), and "…". */
 fun shortTitle(s: String): String {

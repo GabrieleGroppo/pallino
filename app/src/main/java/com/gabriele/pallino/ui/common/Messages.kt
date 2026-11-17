@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.common
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,3 +43,9 @@ class Messages(private val scope: CoroutineScope) {
         const val MAX_KEPT = 10
     }
 }
+
+/**
+ * The app's [Messages], for a composable deep down that has something to say (a link no app opens): the same toast as
+ * the rest, not the system's. Null where none is provided (a screen on its own in a test); nothing is shown then.
+ */
+val LocalMessages = staticCompositionLocalOf<Messages?> { null }

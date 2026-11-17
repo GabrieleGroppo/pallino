@@ -38,6 +38,11 @@ import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import org.json.JSONArray
+import com.gabriele.pallino.logic.notes.writtenText
+
+// compiled once, not at every call
+private val SPACES = Regex("\\s+")
+
 
 /** A space id that matches no space, to compare spaces regardless of their ids. */
 private val NO_SPACE = SpaceId("")
@@ -45,13 +50,25 @@ private val NO_SPACE = SpaceId("")
 /**
  * The app's rules over everything it keeps: tasks, notes, spaces and their people, projects, places, the trash and the
  * preferences. It is made for one change at a time: the Room repositories ([com.gabriele.pallino.data.local.RoomStore])
- * load it from the database inside a transaction, apply one operation, and every list it saves through [persistence]
- * is written as the rows that changed; then it is dropped. Nothing of it lives on between changes: the database is
- * the only copy. Made without [persistence], it works on its own lists (tests, reading a backup).
+ * load it from the database inside a transaction (the tasks, the notes and the trash only if the operation needs them),
+ * apply one operation, and every list it saves through [persistence] is written as the rows that changed; then it is
+ * dropped. Nothing of it lives on between changes: the database is the only copy. Made without [persistence], it works
+ * on its own lists (tests, reading a backup).
  */
-class DataEditor(private val persistence: Persistence? = null, private val clock: Clock = Clock.systemDefaultZone()) {
-    val tasks = mutableListOf<Task>()
-    val notes = mutableListOf<Note>()
+class DataEditor(private val persistence: Persistence? = null, internal val clock: Clock = Clock.systemDefaultZone()) {
+    /** Whether [tasks], [notes] were never saved (a new start): read with them. */
+    private var tasksUnsaved = false
+    private var notesUnsaved = false
+
+    /**
+     * Every task, in list order. Read the first time something needs them, as [notes] and [trash]: what reads or changes
+     * only the spaces, the projects or the preferences doesn't read the tasks and the texts of the notes.
+     */
+    val tasks: MutableList<Task> by lazy { persistence?.loadTasks()?.toMutableList() ?: mutableListOf<Task>().also { tasksUnsaved = true } }
+
+    /** Every note, whole, in list order; read the first time something needs them. */
+    val notes: MutableList<Note> by lazy { persistence?.loadNotes()?.toMutableList() ?: mutableListOf<Note>().also { notesUnsaved = true } }
+
     val projects = mutableListOf<Project>()
     /** Known locations, for "at …" in tasks. */
     val places = mutableListOf<Place>()
@@ -125,6 +142,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     private var navigationState = NavigationPreferences()
     private var sharedSpaceNavigationState = false
+    private var syncSpacesState = false
     private var notesSpaceState: SpaceId? = null
     private var noteFiltersState = NoteFilters()
     private var tasksSpaceState: SpaceId? = null
@@ -134,7 +152,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     var space: SpaceId
         get() = spaceState
         set(v) {
-            if (sharedSpaceNavigationState) selectSpaceScope(v) else {
+            if (spacesShared) selectSpaceScope(v) else {
                 val changed = spaceState != v
                 spaceState = v
                 persistence?.setSetting("space", v.value)
@@ -186,6 +204,21 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             persistence?.setSetting("sharedSpaceNavigation", v.toString())
             if (v) selectSpaceScope(spaceState)
         }
+
+    /**
+     * One space on every tab, with the screens as they are (chips on Notes and Tasks, dots on Add): the space picked
+     * on one is the space of the others. The Labs' [sharedSpaceNavigation] does it too, with its dots on every tab.
+     */
+    var syncSpaces: Boolean
+        get() = syncSpacesState
+        set(v) {
+            syncSpacesState = v
+            persistence?.setSetting("syncSpaces", v.toString())
+            if (v) selectSpaceScope(spaceState)
+        }
+
+    /** Add, Tasks, Notes (and, with the Labs' dots, Focus) share one space: [syncSpaces] or [sharedSpaceNavigation]. */
+    val spacesShared: Boolean get() = syncSpacesState || sharedSpaceNavigationState
 
     /** Overview screens allow All (null); Add keeps its last concrete destination until it is opened. */
     val sharedSpaceScope: SpaceId? get() = tasksSpaceState?.takeIf { spaceOf(it) != null }
@@ -258,7 +291,9 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     val initials: String get() = (firstNameState.take(1) + lastNameState.take(1)).uppercase().ifEmpty { "?" }
 
     /** A name typed before 0.9 (one field), offered on the welcome screen. */
-    val legacyName: String? get() = persistence?.getSetting("profileName")
+    val legacyName: String? get() = legacyNameState
+
+    private var legacyNameState: String? = null
 
     private var lowColourState = false
 
@@ -268,6 +303,16 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         set(v) {
             lowColourState = v
             persistence?.setSetting("lowColour", v.toString())
+        }
+
+    private var materialYouState = false
+
+    /** Neutral colours from the phone's wallpaper (Android 12 and later); the UI applies it. */
+    var materialYou: Boolean
+        get() = materialYouState
+        set(v) {
+            materialYouState = v
+            persistence?.setSetting("materialYou", v.toString())
         }
 
     /**
@@ -415,8 +460,18 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             persistence?.setSetting("theme", v.name.lowercase())
         }
 
-    /** What has been deleted in the last [TRASH_DAYS] days, newest first: Profile → Trash, or Undo on the toast. */
-    val trash = mutableListOf<Trashed>()
+    /**
+     * What has been deleted in the last [TRASH_DAYS] days, newest first: Profile → Trash, or Undo on the toast. Read the
+     * first time something needs it, since it holds whole tasks and notes to decode: a change or a screen that doesn't
+     * touch it doesn't pay for it. What is older is left out here, and forgotten in the database the next time the
+     * trash is saved, or as the app starts ([startUp]).
+     */
+    val trash: MutableList<Trashed> by lazy {
+        persistence?.loadTrash().orEmpty().toMutableList().also { if (it.removeAll(::expired)) trashExpired = true }
+    }
+
+    /** Whether reading [trash] left out something too old, still in the database. */
+    private var trashExpired = false
 
     /**
      * Tasks or notes already here before the user has a name (an install older than 0.9, or a backup restored on
@@ -425,34 +480,68 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     val hasOwnData: Boolean get() = tasks.isNotEmpty() || notes.isNotEmpty()
 
     init {
-        val savedTasks = persistence?.loadTasks()
-        val savedNotes = persistence?.loadNotes()
-        val newStart = savedTasks == null && savedNotes == null
-        tasks.addAll(savedTasks.orEmpty())
-        notes.addAll(savedNotes.orEmpty())
-        if (savedTasks == null) saveTasks()
-        if (savedNotes == null) saveNotes()
         val savedSpaces = persistence?.loadSpaces()
-        // tasks with no saved spaces are from before 0.10, when the three spaces were fixed
-        setSpaces(savedSpaces ?: if (newStart) defaultSpaces() else legacySpaces())
-        peopleOfTasks()
-        // also when a duplicate name was numbered, a missing space added, or a person found in a task
-        if (savedSpaces != spaces.toList()) saveSpaces()
         val savedProjects = persistence?.loadProjects()
         projects.addAll(savedProjects.orEmpty())
+        if (savedSpaces.isNullOrEmpty()) {
+            // a new start, or tasks with no saved spaces: from before 0.10, when the three spaces were fixed
+            val newStart = tasks.isEmpty() && notes.isEmpty() && tasksUnsaved && notesUnsaved
+            setSpaces(savedSpaces ?: if (newStart) defaultSpaces() else legacySpaces())
+            saveSpaces()
+            markSaved()
+        } else {
+            // as they were saved: what older versions left to fix is fixed as the app starts (startUp)
+            spaces.clear()
+            spaces.addAll(savedSpaces)
+        }
         if (savedProjects == null) saveProjects()
+        val savedPlaces = persistence?.loadPlaces()
+        places.addAll(savedPlaces.orEmpty())
+        if (savedPlaces == null) savePlaces()
+        loadSettings()
+    }
+
+    /**
+     * What the app does once as it starts, before anything reads the data: fixes what older versions (or an old
+     * backup) left ([repair]), and forgets what has been in the trash too long. Loading the data for a change or a
+     * screen does neither.
+     */
+    fun startUp() {
+        repair()
+        markSaved()
+        val kept = trash
+        if (trashExpired) persistence?.saveTrash(kept.toList())
+    }
+
+    /** Saves the lists never saved (empty ones), so that the next start knows it isn't a new one. */
+    private fun markSaved() {
+        if (tasksUnsaved) {
+            saveTasks()
+            tasksUnsaved = false
+        }
+        if (notesUnsaved) {
+            saveNotes()
+            notesUnsaved = false
+        }
+    }
+
+    /**
+     * Fixes what data from older versions can have, saving what it changes: a space for every task, note and project
+     * and no two with the same name, a person for every name a task is assigned to, no two projects of a space with
+     * the same name, no subtasks of subtasks. The rules keep all of it true as they change the data; what comes from
+     * outside (a backup, the trash) is fixed as it comes in.
+     */
+    private fun repair() {
+        val before = spaces.toList()
+        setSpaces(before)
+        peopleOfTasks()
+        if (spaces != before) saveSpaces()
         if (mergeSameNameProjects()) {
             saveProjects()
             saveTasks()
             saveNotes()
         }
-        val savedPlaces = persistence?.loadPlaces()
-        places.addAll(savedPlaces.orEmpty())
-        if (savedPlaces == null) savePlaces()
         if (flattenSubtasks()) saveTasks()
-        loadSettings()
-        trash.addAll(persistence?.loadTrash().orEmpty())
-        if (purgeTrash()) saveTrash()
     }
 
     /**
@@ -491,11 +580,9 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
     /**
      * Projects of a space with the same name ([sameProjectName]; possible before names were checked, or when a
      * space's projects moved into another) become one: the first keeps its place and takes the others' tasks and
-     * notes. Returns whether anything changed.
-     */
-    /**
-     * Those in [moved] have just arrived, so the one already there stays: the account has it in that space, and would
-     * refuse another by its name there while the space they came from goes, taking them with it.
+     * notes. Returns whether anything changed. Those in [moved] have just arrived, so the one already there stays: the
+     * account has it in that space, and would refuse another by its name there while the space they came from goes,
+     * taking them with it.
      */
     private fun mergeSameNameProjects(moved: Set<ProjectId> = emptySet()): Boolean {
         val kept = mutableListOf<Project>()
@@ -511,13 +598,14 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         return true
     }
 
-    /** Reads every preference from the database (defaults where none is saved). */
-    private fun loadSettings(get: (String) -> String? = { persistence?.getSetting(it) }) {
+    /** Reads every preference, in one reading of the saved ones (defaults where none is saved). */
+    private fun loadSettings(get: (String) -> String? = persistence?.allSettings().orEmpty()::get) {
         spaceOpeningState = SpaceOpeningPreferences.read(get("spaceOpening")).remap { it.takeIf { id -> spaceOf(id) != null } }
-        navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"))
+        navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"), get("searchOnTop"))
         recentSearchesState = readRecentSearches(get("recentSearches"))
         spaceState = get("space")?.let(::SpaceId)?.takeIf { spaceOf(it) != null } ?: spaces.first().id
         keyboardBarState = get("keyboardBar") != "false"
+        legacyNameState = get("profileName")
         firstNameState = get("user_first").orEmpty()
         lastNameState = get("user_last").orEmpty()
         showAddTilesState = get("taskTiles") != "false"
@@ -525,6 +613,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
         lowColourState = get("lowColour") == "true"
+        materialYouState = get("materialYou") == "true"
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
         summaryAtState = get("summary")?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
@@ -557,7 +646,8 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
             hideDone = get("tasksHideDone")?.toBooleanStrictOrNull() ?: none.hideDone,
         )
         sharedSpaceNavigationState = get("sharedSpaceNavigation") == "true"
-        if (sharedSpaceNavigationState) {
+        syncSpacesState = get("syncSpaces") == "true"
+        if (spacesShared) {
             if (notesSpaceState != tasksSpaceState) noteFiltersState = noteFiltersState.forOtherSpace()
             notesSpaceState = tasksSpaceState
         }
@@ -602,6 +692,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         put("quickToggleOrder", quickToggleOrderState.encode())
         put("theme", themeState.name.lowercase())
         put("lowColour", lowColourState.toString())
+        put("materialYou", materialYouState.toString())
         put("noteFont", noteFontState.key)
         put("reminderLead", reminderLeadState?.toString() ?: "off")
         put("summary", summaryAtState?.toString() ?: "off")
@@ -615,6 +706,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         put("autoBackup", autoBackupState.toString())
         put("speechLanguage", speechLanguageState)
         put("sharedSpaceNavigation", sharedSpaceNavigationState.toString())
+        put("syncSpaces", syncSpacesState.toString())
         put("tasksSpace", tasksSpaceState?.value.orEmpty())
         put("notesSpace", notesSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())
@@ -649,8 +741,9 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         peopleOfTasks()
         flattenSubtasks()
         mergeSameNameProjects()
-        saveTasks()
+        // the notes before the tasks that point to them
         saveNotes()
+        saveTasks()
         saveSpaces()
         saveProjects()
         if (settings != null) takeSettings(settings)
@@ -724,8 +817,9 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         tasks.addAll(0, b.tasks.mapNotNull { added[it.id] })
         peopleOfTasks()
         flattenSubtasks()
-        saveTasks()
+        // the notes before the tasks that point to them
         saveNotes()
+        saveTasks()
         saveSpaces()
         saveProjects()
         savePlaces()
@@ -989,7 +1083,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     private fun knowWho(t: Task): Task = if (t.who.isEmpty() || t.who == ME) t else t.copy(who = resolvePerson(t.space, t.who))
 
-    private fun tidyName(s: String) = s.trim().replace(Regex("\\s+"), " ")
+    private fun tidyName(s: String) = s.trim().replace(SPACES, " ")
 
     /** Adds [name] to the space's people, with their [role] there; false when it is empty, already there, or the space is full. */
     fun addPerson(space: SpaceId, name: String, role: String = ""): Boolean {
@@ -1103,13 +1197,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         )
         if (t.projectId == null || project(t.projectId)?.space == t.space) t else t.copy(projectId = null)
     }
-    private fun fit(note: Note) = note.copy(
-        tags = capTags(note.tags),
-        archived = note.archived && !note.isTemplate,
-        pinned = note.pinned && !note.isTemplate,
-    ).let { n ->
-        if (n.projectId == null || project(n.projectId)?.space == n.space) n else n.copy(projectId = null)
-    }
+    private fun fit(note: Note) = fitNote(note) { project(it)?.space }
 
     /** What Focus ranks with: each space's prompt and the project names. */
     fun focusContext() = FocusContext(spaces.associate { it.id to spaceGuide(it.prompt) }, projects.associate { it.id to it.name }, spaces.associate { it.id to it.name })
@@ -1182,7 +1270,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         if (i < 0) return
         val n = withTagsWritten(notes[i])
         val bookmark = n.type == NoteType.Bookmark && BookmarkMarkdown.read(n.body) != null
-        val writtenBody = if (bookmark) BookmarkMarkdown.notes(n.body) else n.body
+        val writtenBody = n.writtenText
         val writtenTitle = if (bookmark && hasAutoTitle(n)) "" else n.title
         val tags = writtenTags(n.tags, writtenTitle, writtenBody)
         val token = noteProjectToken(writtenTitle + "\n" + writtenBody)
@@ -1220,8 +1308,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     /** Saves a change to a note; a title taken from its text, left as it was, is taken from the new text ([titleFollowingText]). */
     fun updateNote(note: Note) {
-        val i = notes.indexOfFirst { it.id == note.id }
-        if (i >= 0) notes[i] = fit(titleFollowingText(notes[i], note))
+        notes.changeFirst({ it.id == note.id }) { old -> updatedNote(old, note) { project(it)?.space } }
         saveNotes()
     }
 
@@ -1363,10 +1450,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     /** Restores a completion snapshot, including habit dates/statistics and subtasks, in one write. */
     fun restoreTasks(before: List<Task>) {
-        before.forEach { t ->
-            val i = tasks.indexOfFirst { it.id == t.id }
-            if (i >= 0) tasks[i] = fit(t)
-        }
+        before.forEach { t -> tasks.changeFirst({ it.id == t.id }) { fit(t) } }
         saveTasks()
     }
 
@@ -1389,10 +1473,7 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     /** Adds a reminder at [at] to a task ("In 1 h" on a notification). */
     fun remindAgain(id: TaskId, at: LocalDateTime) {
-        val i = tasks.indexOfFirst { it.id == id }
-        if (i < 0) return
-        tasks[i] = tasks[i].copy(reminders = tasks[i].reminders + Reminder.At(at))
-        saveTasks()
+        if (tasks.changeFirst({ it.id == id }) { it.copy(reminders = it.reminders + Reminder.At(at)) }) saveTasks()
     }
 
     /** Takes off the reminders set at a moment that has come: they have gone off. Ones before the task stay. */
@@ -1575,8 +1656,11 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
 
     private fun saveTrash() = persistence?.saveTrash(trash.toList())
 
+    /** Whether [e] has been in the trash longer than [TRASH_DAYS] days. */
+    private fun expired(e: Trashed): Boolean = e.at.isBefore(LocalDateTime.now(clock).minusDays(TRASH_DAYS))
+
     /** Forgets what has been in the trash longer than [TRASH_DAYS] days; true if something went. */
-    private fun purgeTrash(now: LocalDateTime = LocalDateTime.now(clock)): Boolean = trash.removeAll { it.at.isBefore(now.minusDays(TRASH_DAYS)) }
+    private fun purgeTrash(): Boolean = trash.removeAll(::expired)
 
     /** Puts [e] in the trash, before what it holds is removed: with when, today's date and the spaces as they are. */
     private fun toTrash(e: Trashed): Long = intoTrash(e).also { saveTrash() }
@@ -1604,6 +1688,8 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         if (entries.isEmpty()) return 0
         entries.forEach(::putBack)
         peopleOfTasks()
+        // a task put back under one that has become a subtask since
+        flattenSubtasks()
         saveSpaces()
         saveProjects()
         saveNotes()
@@ -1686,6 +1772,14 @@ class DataEditor(private val persistence: Persistence? = null, private val clock
         trash.clear()
         saveTrash()
     }
+}
+
+/** Puts [change] of the first element [match] finds in its place; false when there is none. */
+internal inline fun <T> MutableList<T>.changeFirst(match: (T) -> Boolean, change: (T) -> T): Boolean {
+    val i = indexOfFirst(match)
+    if (i < 0) return false
+    this[i] = change(this[i])
+    return true
 }
 
 /** In AiStep's order, so the same choice is always saved the same way. */

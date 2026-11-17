@@ -8,6 +8,11 @@ import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.logic.tasks.statusAt
 import java.time.LocalDateTime
 
+// compiled once, not at every call
+private val WORD = Regex("[\\p{L}\\p{N}]+")
+private val SENTENCE_END = Regex("[.!?;\\n]+")
+
+
 /**
  * The "AI" ranking behind the Focus page. In the prototype it is a transparent score built from
  * priority, due day, deadline, who the task is assigned to and what each space's prompt asks for;
@@ -67,13 +72,13 @@ fun stem(word: String): String {
     return if (w.length >= 5 && w.last() in "saeiou") w.dropLast(1) else w
 }
 
-private fun words(text: String) = Regex("[\\p{L}\\p{N}]+").findAll(text.lowercase()).map { it.value }
+private fun words(text: String) = WORD.findAll(text.lowercase()).map { it.value }
 
 /** Reads a space prompt like "The thesis comes first. Reading groups can wait." */
 fun spaceGuide(prompt: String): SpaceGuide {
     val focus = linkedMapOf<String, String>()
     val later = linkedMapOf<String, String>()
-    prompt.split(Regex("[.!?;\\n]+")).forEach { sentence ->
+    prompt.split(SENTENCE_END).forEach { sentence ->
         val s = sentence.lowercase()
         val target = if (laterMarkers.any { it in s }) later else focus
         words(s).filter { it.length >= 4 && it !in stopWords }.forEach { target.putIfAbsent(stem(it), it) }

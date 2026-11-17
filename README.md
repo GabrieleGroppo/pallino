@@ -60,9 +60,12 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   giù come i pallini.
 - Tap o trascinamento sui pallini a destra per cambiare spazio, con una vibrazione a ogni cambio.
   Anche con la navigazione sperimentale di Labs Add tiene i pallini senza pillola, e il testo lascia loro la sua
-  striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini.
-  Gli swipe fuori dal selettore non cambiano spazio né aprono Search.
-- **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
+  striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini. Stanno a metà dello
+  schermo, nello stesso punto dei pallini nella pillola di Tasks, Notes e Focus: cambiando tab non si spostano. Con la
+  tastiera aperta salgono quanto serve, restando sopra Preview e il tasto d'invio.
+  Gli swipe fuori dal selettore non cambiano spazio; aprono Search solo con **Search at the top** (sotto).
+- **Search** nella barra inferiore apre la ricerca globale. Con **Search at the top** (Profilo → *Navigation*) la
+  ricerca è invece una barra in alto su Add, accanto al logo, e uno swipe verso il basso la apre.
 - **Bookmark** (sperimentale): incolla un URL e vengono caricati titolo, descrizione e immagine pubblica della pagina
   (Open Graph, Twitter Card o titolo HTML). Un indirizzo scritto a mano si carica quando lasci il campo (o con Fine),
   se ha un punto nel nome: mentre lo scrivi l'app non chiede niente al sito. *Load preview* la chiede comunque,
@@ -100,11 +103,8 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   Tabelle come su GitHub: `| A | B |`, sotto `|---|--:|` (`:-:` al centro, `--:` a destra), poi le righe; in anteprima
   l'intestazione in grassetto su una fascia sua, una linea tra le righe, celle con stili e link; una tabella stretta
   prende la larghezza della pagina, una larga scorre di lato. Nella scheda le prime righe.
-  Note a piè di pagina: servono due pezzi, `[^1]` nel punto del testo a cui si riferisce e `[^1]: testo` su una riga sua,
-  dove vuoi, che continua sulle righe rientrate sotto. In anteprima il primo diventa un numero in apice e il secondo va in fondo alla nota, sotto una linea breve;
-  senza la riga `[^1]: …` il segno resta `[^1]`. `1` è solo un nome (va bene anche `[^fonte]`): il numero che si vede segue
-  l'ordine in cui le note compaiono nel testo. Nella scheda si vede il numero, non la nota. Link per riferimento: `[parole][id]`, `[id][]` o `[id]`, con `[id]: https://…` su una riga (che in
-  anteprima non si vede).
+  Le note a piè di pagina non ci sono: `[^1]` e `[^1]: …` restano come sono scritti. Link per riferimento: `[parole][id]`,
+  `[id][]` o `[id]`, con `[id]: https://…` su una riga (che in anteprima non si vede).
   Formule come in LaTeX: `$x^2$` nel testo, `$$ x^2 $$` da solo su una riga o tra due righe `$$` per un blocco al centro,
   che scorre di lato se è lungo (quelle in linea più larghe della pagina si tagliano al bordo). Funzionano anche in
   tabelle, citazioni e schede. I prezzi restano testo: il `$` che apre non ha spazi dopo né lettere o cifre prima, quello
@@ -113,9 +113,25 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   blocco non chiuso resta testo e una formula che non si può disegnare si vede com'è scritta.
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
-  un indirizzo `#` e `&` non sono tag né progetti. Con Invio su un elemento di lista non vuoto
+  un indirizzo `#` e `&` non sono tag né progetti.
+  Immagini: in modifica **Picture** apre il selettore di foto di sistema (nessun permesso) e scrive
+  `![](img/<impronta>.webp)` sulla riga del cursore. Il file, ridotto a 2048 px e senza i dati della fotocamera, sta
+  nell'app con il nome dato dall'impronta SHA-256: la stessa foto in due note è un file solo. Da sola su una riga è un
+  blocco a tutta larghezza, con le parole tra le parentesi quadre sotto come didascalia (`![Al mare](img/…)`); un tocco
+  la apre a schermo intero, dove si ingrandisce. Nella scheda se ne vede la miniatura. Un'immagine dal web
+  (`![](https://…)`) resta un link da toccare: aprire una nota non chiede niente alla rete. Esportata, una nota con
+  immagini diventa uno zip con il `.md` (o `.pallino`) e la cartella `img/`, che le altre app leggono; così anche
+  "Export all notes" e il backup (`backup.json` e `img/`), che si importano di nuovo con le loro immagini. Un'immagine
+  che nessuna nota e nessuna voce del cestino mostra più si cancella dopo qualche giorno. Il backup di Android sul
+  cloud non porta le immagini (25 MB di limite); il passaggio diretto a un altro telefono sì. Con Invio su un elemento
+  di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
-  L'unico controllo è **Preview** (to-do spuntabili).
+  L'unico controllo è **Preview** (to-do spuntabili). Il titolo scorre con il testo, in anteprima e mentre si scrive;
+  scrivendo non c'è la barra in basso: **Preview** e l'aggiunta di un'immagine galleggiano sulla pagina (una lista tiene
+  la riga di spunte e rientri). Dal menu **⋯** di una nota, **Print or save as PDF** apre la stampa di sistema, dove
+  "Salva come PDF" fa un PDF della nota con le sue immagini (le formule vi compaiono come LaTeX). In **Notes**, il
+  menu **⋯** in alto (con Templates e Archive) ha **Import notes**, che aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le
+  immagini) allo space mostrato.
 - **Preview** è un pulsante flottante sopra quello di invio, come Edit ↔ Preview nella pagina della nota: compare
   quando c'è qualcosa di scritto e, acceso, diventa **Edit** per tornare a scrivere. Una lista non ne ha (il suo
   editor la mostra già com'è).
@@ -371,7 +387,7 @@ modifica usa i commenti Markdown `<!-- istruzioni -->`; i segnaposto come `%luog
 `@datetime` scritto nel template diventa la data (o data e ora) del momento in cui lo si usa: inserito con `@nome` o
 con la tile *Template* su Add, o con **Use template** (anche nel titolo); il template li tiene per la volta dopo.
 
-**Template per le note**: in alto in Notes, accanto all'archivio, **Templates** apre la raccolta di
+**Template per le note**: in Notes, il menu **⋯** in alto → **Templates** apre la raccolta di
 note Markdown riutilizzabili, filtrabile per spazio, progetto e tag. **New template** (il +) crea un modello
 nello spazio selezionato, oppure nello spazio corrente di Add se si stanno guardando tutti gli spazi, e apre
 subito l'editor Markdown. Titolo e testo si modificano come nelle note, con **Edit / Preview** e salvataggio
@@ -388,8 +404,8 @@ Il tipo `template` usa la colonna `type` già esistente: resta nel database, nei
 nel cestino e nell'export/import `.pallino` (anche nello zip); un `.md` è una normale nota Markdown.
 
 **Archivio**: una nota o una lista che non serve più ma non si vuole perdere si **archivia** dalla sua pagina
-(*Archive*, la scatola in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal pulsante
-con la scatola in alto a destra in Notes: le note archiviate, per spazio, progetto e tag come in Notes, con il segno
+(*Archive*, la scatola in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal menu **⋯** in
+alto a destra in Notes → **Archive** (accanto, quante note ci sono): le note archiviate, per spazio, progetto e tag come in Notes, con il segno
 della scatola sulla scheda; la ✕ (o Indietro) torna a Notes, e una nota aperta da lì torna all'archivio. Nella sua pagina
 una nota archiviata dice "Archived" accanto allo spazio e si modifica come le altre; *Unarchive* la riporta in Notes. Una
 nota archiviata resta com'era: task collegate, progetto, tag; se era fissata lo è di nuovo quando torna (in archivio il
@@ -413,7 +429,7 @@ i giorni vuoti non spingono fuori quelli buoni. Restano sul telefono: per una co
 
 **Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space* (una bozza: nome, colore e
 prompt, e lo spazio nasce solo con *Create*; tornando indietro non si crea niente). Con *Reorder* si
-spostano su e giù: è l'ordine dei pallini su Add (che stanno poco sotto la metà dello schermo, a portata di pollice). Per ogni spazio:
+spostano su e giù: è l'ordine dei pallini su Add (che stanno a metà dello schermo, a portata di pollice). Per ogni spazio:
 nome (unico: due spazi non possono chiamarsi uguale), colore (8 palette), **prompt**, progetti e **persone**. Eliminando uno spazio si sceglie se spostarne task, note e
 progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
 Gli spazi sono **al massimo 5**, così la fila di pallini resta corta: con 5 spazi *New space* è sbiadito e, toccato,
@@ -484,17 +500,26 @@ preferenza per uno spazio; altrimenti si astiene. Le scelte automatiche non alim
 habits** cancella i conteggi. Tutto è locale e facoltativo, senza rete. Regole, interruttori e conteggi sono inclusi
 nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spazio viene eliminato.
 
+**Stesso spazio in ogni scheda (spento di default)**: Profilo → *Navigation* → **Same space on every tab**. Lo
+spazio scelto in Notes, in Tasks o su Add diventa quello delle altre schede: scegliendo Rotaract in Notes, anche Tasks
+e Add sono su Rotaract. Le schermate restano come sono, con i chip in Notes e Tasks e i pallini su Add. **All** in
+Notes o Tasks mostra tutti gli spazi in entrambe; Add, che ha bisogno di uno spazio in cui salvare, resta sull'ultimo
+scelto, e aprendolo da All le altre schede tornano su quello. Cambiando spazio si tolgono i filtri per progetto,
+persona e tag, come con la navigazione dei Labs. Template e Focus restano indipendenti. Con la navigazione dei Labs
+accesa l'interruttore è acceso e non si spegne da lì. La scelta è salvata nel database e nel backup.
+
 **Navigazione per spazio (sperimentale, spenta di default)**: Profilo → *Labs* → **Shared space navigation
 (experimental)**. Porta la barra verticale di pallini di Add anche in **Tasks, Notes e Focus**, a metà schermo
 sul lato destro, in una pillola; su **Add** restano i pallini di sempre, senza pillola e senza All spaces (serve uno
-spazio in cui salvare).
+spazio in cui salvare), ma nello stesso punto: passando da un tab all'altro la barra non si sposta.
 Tocco o trascinamento sui pallini cambiano spazio con una vibrazione; la scelta segue i tab,
 aggiorna il colore dell'intestazione e filtra i contenuti, inclusa la review di Focus. Il primo pallino è **All spaces**
 nelle viste d'insieme; aprendo Add da All si torna all'ultimo spazio concreto, dove si salverà ciò che si scrive.
 Anche archivio e raccolta Templates usano il selettore. Le pagine di dettaglio mantengono lo spazio della nota o della
 task aperta: cambiare vista non sposta i dati. La pillola resta sovrapposta alle task e alle note sul lato destro,
 senza restringere le righe o le schede. Lo scorrimento delle liste resta verticale: si cambia spazio solo toccando
-la pillola. Su Add sono rimossi anche gli swipe di pagina: la ricerca si apre dalla voce Search in basso.
+la pillola. Su Add sono rimossi anche gli swipe di pagina: la ricerca si apre dalla voce Search in basso (o, con
+Search at the top, dalla barra in alto e dallo swipe verso il basso).
 Con TalkBack sono disponibili Next space e Previous space.
 Cambiando spazio si tolgono i filtri specifici per progetto, persona e tag; quelli generici restano. La scelta e
 l'interruttore restano dopo il riavvio e nei backup. Spegnendo l'interruttore tornano le righe di spazi e le selezioni
@@ -511,6 +536,13 @@ tema) con il testo della pagina; il colore dello spazio resta solo sul nome, sui
 principali (invio su Add, Done, Edit, scelte attive). Le schede delle note diventano neutre. Nel codice ogni
 schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`), così le due modalità
 stanno in un posto solo.
+
+**Material You**: Profilo → *Appearance* → *Material You* (solo da Android 12, prima l'interruttore non c'è).
+Pagine, fogli, menu, schede, testo e controlli neutri prendono i colori dello sfondo del telefono, nel tema chiaro o
+scuro; l'intestazione di Focus e Profilo diventa il colore principale dello sfondo, con il bianco sopra. Gli spazi
+tengono i loro colori. Nel codice `WallpaperColours` legge i colori all'apertura (cambiare sfondo ricrea l'attività)
+e `Ink` li usa al posto dei propri finché l'interruttore è acceso; spento, tutto torna come prima. La scelta è salvata
+nel database e nel backup.
 
 **Font delle note**: Profilo → *Appearance* → *Note font*: **Inter** (il default), **Atkinson Hyperlegible**,
 **Literata** (serif da lettura), **iA Writer Quattro** o **System** (quello del telefono, com'era prima). Vale per il
@@ -563,7 +595,7 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema e Low colour), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+(tema, Low colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 schedule e navigazione condivisa tra le schede), e in fondo la versione installata
 ("0.14-beta (build N)").
 
@@ -618,7 +650,7 @@ Sezione **Data**:
 - *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
   riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, spazio e filtri di Tasks) sono salvate nel database.
+Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, Material You, spazio e filtri di Tasks) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la
@@ -652,6 +684,14 @@ visibilità sono salvati nel database e nei backup; impostazioni vecchie o incom
 La configurazione è un modello immutabile (`NavigationPreferences`), con un unico renderer `BottomNav` per tutte
 le schermate, e non una serie di condizioni replicate per ogni tab.
 
+**Ricerca in alto (spenta di default)**: Profilo → *Navigation* → **Search at the top**. Su Add la ricerca diventa
+una barra nella riga in alto, tra il logo e il profilo, e la voce Search lascia la barra inferiore (resta se ne
+rimarrebbero meno di tre; nel foglio Navigation bar la sua riga dice "At the top of Add"). Se la riga è stretta (la
+barra avrebbe meno di 140dp, su schermi sotto i 383dp circa) la scritta pallino lascia il posto alla barra e resta il logo. Uno **swipe verso il basso** su Add apre la
+ricerca: sull'intestazione, o sul testo quando è già in cima; uno swipe che fa scorrere un testo lungo non la apre, e
+mentre si detta non c'è. *Reset* della Navigation bar non tocca l'interruttore. La scelta fa parte di
+`NavigationPreferences` (`searchOnTop`): è salvata nel database e nei backup.
+
 Le ultime tre ricerche non vuote sono memorizzate localmente nella sezione **Recent**, dalla più recente; una ricerca
 ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla conferma, cancellazione o uscita.
 
@@ -659,7 +699,8 @@ ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla c
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
 È una destinazione della barra inferiore, accessibile da tutte le pagine principali con un solo tap: campo e
 tastiera si aprono subito. Un secondo tap sulla lente Search riapre la tastiera e rimette a fuoco il campo
-senza cancellare il testo già scritto. Non c'è più l'accesso duplicato in alto su Add né lo swipe di ricerca. Si torna usando
+senza cancellare il testo già scritto. Con **Search at the top** si apre invece dalla barra in alto su Add o con uno
+swipe verso il basso, e la voce in basso non c'è. Si torna usando
 la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 

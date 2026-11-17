@@ -28,6 +28,7 @@ import com.gabriele.pallino.data.Backup
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.gabriele.pallino.data.orNullLogged
 
 /** "Today", "Yesterday", "Sun 25 Oct": the day of an automatic backup. */
 fun backupDayLabel(day: LocalDate, today: LocalDate = LocalDate.now()): String = when (day) {
@@ -47,7 +48,7 @@ fun AutoBackupsDialog(onRestore: (Backup.Contents) -> Unit, onClose: () -> Unit)
     var confirmDelete by remember { mutableStateOf(false) }
     // read once per change: a few small files
     val backups = remember(version) {
-        AutoBackup.list(context).mapNotNull { f -> runCatching { AutoBackup.dateOf(f)!! to Backup.read(f.readText()) }.getOrNull() }
+        AutoBackup.list(context).mapNotNull { f -> runCatching { AutoBackup.dateOf(f)!! to Backup.read(f.readText()) }.orNullLogged("reading ${f.name}") }
     }
     AlertDialog(
         onDismissRequest = onClose,

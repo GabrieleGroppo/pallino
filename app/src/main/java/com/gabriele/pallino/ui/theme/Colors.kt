@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,13 +57,17 @@ val Space.pale get() = tones.container
 
 /**
  * How the app looks. [Ink] and the spaces' tones read it, so every screen follows a change at once.
- * [theme] is the user's choice (a preference); [systemDark] comes from the phone (MainActivity).
+ * [theme] is the user's choice (a preference); [systemDark] and [wallpaper] come from the phone (MainActivity).
  */
 object Appearance {
     var theme by mutableStateOf(ThemeMode.System)
     var systemDark by mutableStateOf(false)
     /** Low colour: headers become neutral, and a space's colour is kept for its name, dots and main buttons. */
     var lowColour by mutableStateOf(false)
+    /** Material You: the neutral colours ([Ink]) come from the phone's wallpaper, when it has some ([wallpaper]). */
+    var materialYou by mutableStateOf(false)
+    /** The wallpaper's colours, null before Android 12. */
+    var wallpaper by mutableStateOf<WallpaperColours?>(null)
     /** The typeface of notes ([noteFamily]). */
     var noteFont by mutableStateOf(NoteFont.Default)
     val dark: Boolean
@@ -71,6 +76,14 @@ object Appearance {
             ThemeMode.Light -> false
             ThemeMode.Dark -> true
         }
+
+    /** The wallpaper's colours in the theme shown, while Material You is on and the phone has them; else null. */
+    val you: ColorScheme?
+        get() = wallpaper?.takeIf { materialYou }?.let { if (dark) it.dark else it.light }
+
+    /** The wallpaper's light colours, for what looks the same in both themes (the Focus and Profile header). */
+    val youLight: ColorScheme?
+        get() = wallpaper?.takeIf { materialYou }?.light
 }
 
 /**
@@ -79,32 +92,42 @@ object Appearance {
  */
 object Ink {
     private val dark get() = Appearance.dark
+    /** The wallpaper's colours with Material You; each colour below says which of them it takes. */
+    private val you get() = Appearance.you
 
     /** The page: lists, sheets, the bar at the bottom. */
-    val Surface get() = if (dark) DarkSurface else Color.White
+    val Surface get() = you?.surface ?: if (dark) DarkSurface else Color.White
     /** What floats over the page: sheets, menus, cards on Search, the search field (lighter than the page in the dark). */
-    val Elevated get() = if (dark) Color(0xFF1E1E24) else Color.White
-    val Text get() = if (dark) Color(0xFFEDEDF2) else Color(0xFF1B1B21)
-    val Muted get() = if (dark) Color(0xFFB4B4C0) else Color(0xFF4A4A55)
-    val Faint get() = if (dark) Color(0xFF8E8E9B) else Color(0xFF6B6B76)
-    val Line get() = if (dark) Color(0xFF2C2C34) else Color(0xFFECECF1)
-    val Chip get() = if (dark) Color(0xFF25252C) else Color(0xFFF1F1F5)
+    val Elevated get() = you?.let { if (dark) it.surfaceContainerHigh else it.surfaceContainerLowest }
+        ?: if (dark) Color(0xFF1E1E24) else Color.White
+    val Text get() = you?.onSurface ?: if (dark) Color(0xFFEDEDF2) else Color(0xFF1B1B21)
+    val Muted get() = you?.onSurfaceVariant ?: if (dark) Color(0xFFB4B4C0) else Color(0xFF4A4A55)
+    val Faint get() = you?.let { lerp(it.onSurfaceVariant, it.outline, 0.5f) } ?: if (dark) Color(0xFF8E8E9B) else Color(0xFF6B6B76)
+    val Line get() = you?.surfaceContainerHighest ?: if (dark) Color(0xFF2C2C34) else Color(0xFFECECF1)
+    val Chip get() = you?.surfaceContainerHigh ?: if (dark) Color(0xFF25252C) else Color(0xFFF1F1F5)
     /** The outline of options that aren't chosen (3:1 on the page). */
-    val Outline get() = if (dark) Color(0xFF6E6E7A) else Color(0xFF8A8A96)
+    val Outline get() = you?.outline ?: if (dark) Color(0xFF6E6E7A) else Color(0xFF8A8A96)
     /** Sheet handles and light borders. */
-    val Handle get() = if (dark) Color(0xFF4A4A55) else Color(0xFFC9C9D1)
-    /** The header of Focus, Profile and "all spaces", with white on it: the same in both themes. */
-    val Neutral = Color(0xFF2A2A33)
+    val Handle get() = you?.outlineVariant ?: if (dark) Color(0xFF4A4A55) else Color(0xFFC9C9D1)
+    /**
+     * The header of Focus, Profile and "all spaces", with white on it: the same in both themes. With Material You
+     * it is the wallpaper's main colour, in its light theme's tone (deep enough for white).
+     */
+    val Neutral get() = Appearance.youLight?.primary ?: Color(0xFF2A2A33)
     /** The chosen tab and neutral chips on the page. */
-    val NeutralContainer get() = if (dark) Color(0xFF34343D) else Color(0xFFE6E6EC)
+    val NeutralContainer get() = you?.secondaryContainer ?: if (dark) Color(0xFF34343D) else Color(0xFFE6E6EC)
     /** Neutral controls on the page (a switch that is on, a chosen option): dark on light, light on dark… */
-    val Accent get() = if (dark) Color(0xFFE2E2E8) else Neutral
+    val Accent get() = you?.primary ?: if (dark) Color(0xFFE2E2E8) else Neutral
     /** …and what is written on them. */
-    val OnAccent get() = if (dark) Color(0xFF1B1B21) else Color.White
+    val OnAccent get() = you?.onPrimary ?: if (dark) Color(0xFF1B1B21) else Color.White
     /** The grey behind cards and sheets: Search, and the headers in low colour. */
-    val Backdrop get() = if (dark) Color(0xFF0D0D10) else Color(0xFFF6F6F9)
-    val Toast get() = if (dark) Color(0xFF3A3A44) else Color(0xFF141418)
-    val Danger get() = if (dark) Color(0xFFFF8A80) else Color(0xFFB3261E)
+    val Backdrop get() = you?.let { if (dark) it.surfaceContainerLowest else it.surfaceContainer }
+        ?: if (dark) Color(0xFF0D0D10) else Color(0xFFF6F6F9)
+    /** Messages at the top and the locked microphone, with white on them in both themes. */
+    val Toast get() = Appearance.youLight?.inverseSurface ?: if (dark) Color(0xFF3A3A44) else Color(0xFF141418)
+    val Danger get() = you?.error ?: if (dark) Color(0xFFFF8A80) else Color(0xFFB3261E)
+    /** The word pallino on sheets and pages (not on a space's header): the brand's brown, white in the dark. */
+    val Wordmark get() = if (dark) Color.White else Brand.Brown
 }
 
 /**

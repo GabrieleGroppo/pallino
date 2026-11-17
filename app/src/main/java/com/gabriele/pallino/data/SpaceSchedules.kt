@@ -93,6 +93,6 @@ data class SpaceOpeningPreferences(
                 samples.first().copy(count = samples.sumOf { it.count.toLong() }.coerceAtMost(1000).toInt())
             }
             SpaceOpeningPreferences(o.optBoolean("enabled"), o.optBoolean("learnHabits"), rules, habits)
-        }.getOrDefault(SpaceOpeningPreferences())
+        }.orNullLogged("reading the space schedules") ?: SpaceOpeningPreferences()
     }
 }

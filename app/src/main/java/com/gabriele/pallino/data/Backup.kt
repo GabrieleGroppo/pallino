@@ -7,6 +7,8 @@ import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import com.gabriele.pallino.logic.writePictures
+import com.gabriele.pallino.logic.notes.imageFiles
 
 /**
  * A full backup as JSON: every space, task (with subtasks and note links), note, project, place and preference, with
@@ -33,7 +35,7 @@ object Backup {
         val root = JSONObject()
         root.put("format", FORMAT)
         root.put("version", VERSION)
-        root.put("exportedAt", Instant.now().toString())
+        root.put("exportedAt", store.clock.instant().toString())
         if (relativeDates) root.put("relativeDates", true)
         if (withSettings) root.put("settings", JSONObject(store.settingsSnapshot()))
         root.put("spaces", JSONArray(store.spaces.map(::spaceJson)))
@@ -117,6 +119,31 @@ object Backup {
         o.optBoolean("archived"),
         o.stringOrNull("createdAt")?.let { runCatching { Instant.parse(it) }.getOrNull() },
     )
+
+    /** The name of a backup's JSON in a zip that carries the pictures of its notes too. */
+    const val ZIP_ENTRY = "backup.json"
+
+    /**
+     * A backup to save as a file: the JSON alone when its notes show no picture (as backups always were), otherwise a
+     * zip of it ([ZIP_ENTRY]) and the pictures in img/, which [picture] gives. Never the pictures as text in the JSON.
+     */
+    fun file(json: String, picture: (String) -> ByteArray?): ByteArray? {
+        val files = imageFiles(json)
+        if (files.isEmpty()) return null
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(java.util.zip.ZipEntry(ZIP_ENTRY))
+            zip.write(json.toByteArray(Charsets.UTF_8))
+            zip.closeEntry()
+            writePictures(zip, files, picture)
+        }
+        return out.toByteArray()
+    }
+
+    /** The JSON of a backup zip ([file]), or null for a zip that isn't one. */
+    fun fromZip(bytes: ByteArray): String? = java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
+        generateSequence { zip.nextEntry }.firstOrNull { it.name == ZIP_ENTRY }?.let { zip.readBytes().toString(Charsets.UTF_8) }
+    }?.takeIf(::isBackup)
 
     fun isBackup(text: String): Boolean =
         text.trimStart().startsWith("{") && runCatching { JSONObject(text).optString("format") == FORMAT }.getOrDefault(false)

@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import com.gabriele.pallino.data.logProblem
 
 /** Moves data in and out of the app: share sheet, files the user saves, files the user picks to import. */
 class Exporter(
@@ -35,7 +36,7 @@ fun rememberExporter(toaster: Toaster): Exporter {
         if (uri == null) return
         runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } }
             .onSuccess { toaster.show("Exported") }
-            .onFailure { toaster.show("Couldn’t save the file") }
+            .onFailure { logProblem("saving $uri", it); toaster.show("Couldn’t save the file") }
     }
 
     fun read(uri: Uri?) {
@@ -48,7 +49,7 @@ fun rememberExporter(toaster: Toaster): Exporter {
             } ?: uri.lastPathSegment.orEmpty()
             name to (context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0))
         }.onSuccess { (name, bytes) -> callback(name, bytes) }
-            .onFailure { toaster.show("Couldn’t read the file") }
+            .onFailure { logProblem("reading $uri", it); toaster.show("Couldn’t read the file") }
     }
 
     val md = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { write(it) }

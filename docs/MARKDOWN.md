@@ -45,7 +45,7 @@ sintassi va nel README (riga "Note in Markdown").
 - `logic/notes/MarkdownRegions.kt`: dove sono codice e formule (righe) e codice, formule, link e indirizzi in linea
   (intervalli); `proseOnly(text)` li svuota mantenendo righe e posizioni, come `withoutMarkdownComments`.
 - `parseBlocks` e `inlineSegments` passano in `logic/notes/` (cambiano molto: la skill architecture chiede di
-  spostarli quando succede). `BlockKind` cresce (Code, Math, H3, Rule, Table, Footnote; Quote con livello), `Seg`
+  spostarli quando succede). `BlockKind` cresce (Code, Math, H3, Rule, Table; Quote con livello), `Seg`
   prende `code`, `math`, `strike`, `link`.
 - UI in `ui/notes/`: il testo in linea con link toccabili (`LinkAnnotation.Url`) e formule in linea
   (`InlineTextContent`); un composable per blocco (codice, formula, tabella…).
@@ -70,8 +70,8 @@ sintassi va nel README (riga "Note in Markdown").
 7. **Matematica.** `$…$` e `$$…$$` con regole stile Pandoc perché i prezzi restino testo ("costa 5$", "da $5 a $10",
    "US$5" no; "$x^2$" sì; `\$` è un dollaro); più stretta di Pandoc dopo il `$` che chiude, niente lettere, per
    `$HOME/$USER`. Resta formula `$10 e 5$` sulla stessa riga: si scrive `\$`. Vedi **La libreria delle formule**.
-8. **Note a piè di pagina e link per riferimento.** `[^1]` come numero in apice, `[^1]: testo` in fondo;
-   `[testo][id]` con `[id]: url` (righe di definizione nascoste in Anteprima).
+8. **Link per riferimento.** `[testo][id]` con `[id]: url` (righe di definizione nascoste in Anteprima). Le note a piè
+   di pagina c'erano e sono state tolte il 2026-11-10: `[^1]` e `[^1]: …` restano come sono scritti.
 
 ## La libreria delle formule
 
@@ -120,8 +120,6 @@ volute (Setext, `_x_`, righe non unite in paragrafi) restano quelle di **Decisio
 - **`___x___`** è grassetto e sottolineato; esportato resta grassetto (`__x__`).
 - **Titoli**: fino a tre spazi prima, e i `#` di chiusura non sono parole (`## Titolo ##`). `# C#` e `# Vedi #tag` li tengono.
   Anche la prima riga di un file importato.
-- **Note a piè di pagina**: continuano sulle righe rientrate di almeno due spazi, se sono parole (un to-do lì resta un
-  to-do); scritte due volte conta la prima, come per i link.
 - **Commenti**: spariscono senza lasciare un buco; nel codice in linea, in una formula o dopo `\` restano come sono scritti.
 - **Righe Windows**: tolte leggendo da Room e nel campo di testo (`noteTextTyped`), così vale anche per le note già
   salvate. Entrano dall'incolla e dai backup: le note non si sincronizzano ancora.

@@ -105,14 +105,14 @@ internal fun CalloutBlock(b: Block, c: Callout, md: (String) -> AnnotatedString)
             ) {
                 Icon(icon, null, tint = tone.accent, modifier = Modifier.size(18.dp))
                 NoteLine(
-                    md(calloutTitle(c)), tone.accent, style = NoteText.body, fontSize = 15.sp, lineHeight = 20.sp,
+                    remember(c, md) { md(calloutTitle(c)) }, tone.accent, style = NoteText.body, fontSize = 15.sp, lineHeight = 20.sp,
                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false),
                 )
                 if (c.fold != null) {
                     Icon(AppIcons.ChevronDown, if (open) "Close" else "Open", tint = tone.accent, modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
                 }
             }
-            if (open && b.text.isNotBlank()) NoteLine(md(quoteLines(b.text)), tone.text, style = NoteText.body)
+            if (open && b.text.isNotBlank()) NoteLine(remember(b.text, md) { md(quoteLines(b.text)) }, tone.text, style = NoteText.body)
         }
     }
 }

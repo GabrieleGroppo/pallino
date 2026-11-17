@@ -8,7 +8,6 @@ import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.tasks.descendantsOf
 import com.gabriele.pallino.logic.tasks.startedOnItsOwn
 import com.gabriele.pallino.ui.common.Messages
-import kotlinx.coroutines.flow.first
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -19,7 +18,7 @@ import java.time.temporal.ChronoUnit
  * their toasts and Undo. Used by those screens' ViewModels.
  */
 class TaskCommands(private val tasks: TaskRepository, private val messages: Messages, private val clock: Clock = Clock.systemDefaultZone()) {
-    private suspend fun current(id: TaskId) = tasks.observeTasks().first().firstOrNull { it.id == id }
+    private suspend fun current(id: TaskId) = tasks.getTask(id)
 
     /**
      * Ticks [task] (or unticks it) by running [tick]. When it leaves the list (completed tasks hidden, [hideDone]) or is

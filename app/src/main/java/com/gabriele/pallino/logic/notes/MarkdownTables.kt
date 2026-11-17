@@ -19,13 +19,16 @@ internal fun tableCells(line: String): List<String> {
     if (s.endsWith("|") && !s.endsWith("\\|")) s = s.dropLast(1)
     val cells = mutableListOf<String>()
     val cell = StringBuilder()
+    // in the order they are in the line: one step through them, not a search at each character
     val formulas = formulaRanges(s)
+    var f = 0
     var code = false
     var i = 0
     while (i < s.length) {
         val c = s[i]
+        while (f < formulas.size && formulas[f].last < i) f++
         when {
-            formulas.any { i in it } -> cell.append(c)
+            f < formulas.size && i in formulas[f] -> cell.append(c)
             c == '\\' && i + 1 < s.length && s[i + 1] == '|' -> { cell.append('|'); i++ }
             c == '`' -> { code = !code; cell.append(c) }
             c == '|' && !code -> { cells += cell.toString().trim(); cell.clear() }

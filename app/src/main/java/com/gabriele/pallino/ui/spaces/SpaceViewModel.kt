@@ -37,7 +37,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -194,7 +193,7 @@ class SpaceViewModel(
         val space = current()
         if (isNew || space == null || name == space.name) return@async name
         if (!spaces.update(space.copy(name = name)) && name.isNotBlank()) messages.show("“${name.trim()}” is already a space")
-        spaces.observeSpaces().first().firstOrNull { it.id == spaceId }?.name ?: space.name
+        spaces.getSpaces().firstOrNull { it.id == spaceId }?.name ?: space.name
     }.await()
 
     /** Makes the new space with [name] and the colour and prompt chosen; returns it, or null (a message says why). */

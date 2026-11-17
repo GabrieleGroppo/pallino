@@ -5,9 +5,14 @@ import androidx.test.core.app.ApplicationProvider
 import com.gabriele.pallino.AppContainer
 import com.gabriele.pallino.data.local.PallinoDatabase
 import com.gabriele.pallino.data.local.RoomStore
+import com.gabriele.pallino.data.projects.AddProjectResult
 import com.gabriele.pallino.data.spaces.AddSpaceResult
 import com.gabriele.pallino.data.spaces.MAX_SPACES
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -24,7 +29,7 @@ import java.util.concurrent.TimeUnit
 class RoomRepositoriesTest {
     @Test fun repositoriesWriteToAndObserveTheDatabase() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val db = PallinoDatabase.open(context)
+        val db = PallinoDatabase.open(context, mainThreadQueries = true)
         val readings = Executors.newCachedThreadPool()
         val container = AppContainer(RoomStore(db, io = readings.asCoroutineDispatcher()).also { it.prepare() }, FakeAccountRepository())
         val space = container.spaces.observeSpaces().first().first()
@@ -49,6 +54,64 @@ class RoomRepositoriesTest {
         assertEquals("Edited", again.tasks.observeTasks().first().single().title)
         assertEquals(listOf(note), again.notes.observeNotes().first())
         assertEquals(listOf("shared"), again.settings.observeSearchPreferences().first().recentSearches)
+    }
+
+    @Test fun theRepositoriesWaitUntilTheDatabaseIsOpen() = runBlocking {
+        val opened = CompletableDeferred<Unit>()
+        val db = PallinoDatabase.inMemory(ApplicationProvider.getApplicationContext())
+        val store = RoomStore(db, io = Dispatchers.IO, opened = opened)
+        val c = AppContainer(store, FakeAccountRepository())
+        val spaces = async(Dispatchers.IO) { c.spaces.getSpaces() }
+        val first = async(Dispatchers.IO) { c.settings.observeSettings().first() }
+        delay(200)
+        assertFalse(spaces.isCompleted || first.isCompleted)
+        // as the app does on I/O as it starts
+        store.prepare()
+        opened.complete(Unit)
+        assertEquals(listOf("Personal"), spaces.await().map { it.name })
+        assertFalse(first.await().hasUser)
+    }
+
+    @Test fun theAppsDatabaseRefusesTheMainThread() {
+        val db = PallinoDatabase.open(ApplicationProvider.getApplicationContext())
+        assertThrows(IllegalStateException::class.java) { db.data().settings() }
+        db.close()
+    }
+
+    @Test fun anOldBackupWithALinkToNothingIsRestoredAndAddedWithoutIt() = runBlocking {
+        val c = TestData().container
+        val space = c.spaces.getSpaces().single()
+        val note = Note(NoteId.new(), space.id, "Kept", "text")
+        val tasks = listOf(
+            Task(TaskId.new(), space.id, "Linked", noteId = note.id),
+            Task(TaskId.new(), space.id, "To a note that isn't there", noteId = NoteId.new()),
+            Task(TaskId.new(), space.id, "Under a task that isn't there", parentId = TaskId.new()),
+        )
+        val backup = Backup.Contents(tasks, listOf(note), null, "", listOf(space))
+        c.transfer.restoreBackup(backup)
+        assertEquals(listOf(note.id, null, null), c.tasks.getTasks().map { it.noteId })
+        assertTrue(c.tasks.getTasks().all { it.parentId == null })
+        // added to what is here: the same tasks, already here without the links, aren't added again
+        c.transfer.importBackup(backup)
+        assertEquals(3, c.tasks.getTasks().size)
+        assertEquals(note.id, c.tasks.getTasks().single { it.title == "Linked" }.noteId)
+    }
+
+    @Test fun aReadOnceRightAfterAWriteSeesIt() = runBlocking {
+        val c = TestData().container
+        val space = c.spaces.getSpaces().single()
+        assertEquals(c.spaces.observeSpaces().first(), c.spaces.getSpaces())
+        val task = c.tasks.add(Task(TaskId.new(), space.id, "Once"))
+        assertEquals(listOf(task), c.tasks.getTasks())
+        c.tasks.update(task.copy(title = "Twice"))
+        assertEquals("Twice", c.tasks.getTask(task.id)!!.title)
+        assertNull(c.tasks.getTask(TaskId.new()))
+        val note = c.notes.add(Note(NoteId.new(), space.id, "Read", "whole"))
+        assertEquals(listOf(note), c.notes.getNotes())
+        val project = (c.projects.add(space.id, "Thesis") as AddProjectResult.Added).project
+        assertEquals(listOf(project), c.projects.getProjects())
+        c.settings.updateSettings { it.copy(firstName = "Ada") }
+        assertEquals("Ada", c.settings.getSettings().firstName)
     }
 
     @Test fun atMostFiveSpacesAreMadeAndTheTrashStillGivesOneBack() = runBlocking {

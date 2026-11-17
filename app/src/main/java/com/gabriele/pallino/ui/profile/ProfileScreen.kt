@@ -388,10 +388,31 @@ fun ProfileScreen(
                 "Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.",
                 settings.lowColour,
             ) { change { s -> s.copy(lowColour = it) } }
+            // the wallpaper's colours exist from Android 12: before it the switch would do nothing, so it isn't shown
+            if (WallpaperColours.supported) {
+                SettingSwitch(
+                    "Material You",
+                    "Lists, sheets, menus and the Focus and Profile header take their colours from your wallpaper. Spaces keep their own.",
+                    settings.materialYou,
+                ) { change { s -> s.copy(materialYou = it) } }
+            }
 
             Spacer(Modifier.height(8.dp))
             Section("Navigation")
             ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder tabs or choose which ones to show") { showNavigation = true }
+            SettingSwitch(
+                "Search at the top",
+                "A search bar next to the logo on Add, in place of the Search tab. Swipe down on Add to search.",
+                settings.navigation.searchOnTop,
+            ) { change { s -> s.copy(navigation = s.navigation.copy(searchOnTop = it)) } }
+            // the Labs' shared navigation shares the space too: then this one is on and can't be turned off here
+            SettingSwitch(
+                "Same space on every tab",
+                if (settings.sharedNavigation) "On with Shared space navigation, in Labs."
+                else "Pick a space in Notes, Tasks or Add and the other tabs are on it too. All, in Notes and Tasks, shows every space; Add keeps the last one.",
+                settings.syncSpaces || settings.sharedNavigation,
+                enabled = !settings.sharedNavigation,
+            ) { change { s -> s.copy(syncSpaces = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Add")
@@ -452,7 +473,12 @@ fun ProfileScreen(
                 exportNotes = true
             }
             ActionRow(AppIcons.Export, "Export backup", "One .json file with every task, note and preference") {
-                scope.launch { exporter.saveJson("pallino-backup-${LocalDate.now()}.json", viewModel.backup()) }
+                scope.launch {
+                    val file = viewModel.backupFile()
+                    // with pictures, a zip of the backup and its img/ folder
+                    if (file.zip) exporter.saveZip("pallino-backup-${LocalDate.now()}.zip", file.bytes)
+                    else exporter.saveJson("pallino-backup-${LocalDate.now()}.json", file.bytes.toString(Charsets.UTF_8))
+                }
             }
             ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) is added to what's here; notes (.md, .pallino or a .zip of them) to ${state.spaces.firstOrNull { it.id == settings.currentSpace }?.name.orEmpty()}") {
                 exporter.openFile { name, bytes -> viewModel.onAction(ProfileAction.FileImported(name, bytes)) }
@@ -483,7 +509,7 @@ fun ProfileScreen(
             ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
             SettingSwitch(
                 "Shared space navigation (experimental)",
-                "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All, at the top of the overviews, shows every space. Turn off to return to separate selections.",
+                "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All, at the top of the overviews, shows every space. Turn off for the chips again: the tabs keep one space only with Same space on every tab.",
                 settings.sharedNavigation,
             ) { change { s -> s.copy(sharedNavigation = it) } }
 
@@ -541,7 +567,7 @@ fun ProfileScreen(
     if (exportNotes) {
         fun export(format: NoteFormat) {
             exportNotes = false
-            exporter.saveZip("pallino-notes-${format.ext}.zip", viewModel.notesZip(format))
+            scope.launch { exporter.saveZip("pallino-notes-${format.ext}.zip", viewModel.notesZip(format)) }
         }
         AlertDialog(
             onDismissRequest = { exportNotes = false },
@@ -882,14 +908,15 @@ private fun timeLabel(t: LocalTime) = "%d:%02d".format(t.hour, t.minute)
 
 @Composable
 private fun SettingSwitch(
-    title: String, sub: String, on: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onChange: (Boolean) -> Unit,
+    title: String, sub: String, on: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    enabled: Boolean = true, onChange: (Boolean) -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Ink.Chip)
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -902,6 +929,7 @@ private fun SettingSwitch(
         Switch(
             checked = on,
             onCheckedChange = null,
+            enabled = enabled,
             colors = SwitchDefaults.colors(checkedTrackColor = Ink.Accent, checkedThumbColor = Ink.OnAccent),
         )
     }

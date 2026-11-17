@@ -39,14 +39,15 @@ internal fun NoteShortcuts(value: TextFieldValue, templates: List<Note> = emptyL
         val text = value.text.replaceRange(start, cursor, content)
         onChange(TextFieldValue(text, TextRange(start + content.length)))
     }
+    val clock = LocalClock.current
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         dates.forEach { (name, formatter) ->
-            TextButton(onClick = { insert(LocalDateTime.now().format(formatter)) }) { Text("@$name") }
+            TextButton(onClick = { insert(LocalDateTime.now(clock).format(formatter)) }) { Text("@$name") }
         }
         snippets.forEach { (name, note) ->
             val space = if (snippets.count { it.first == name } > 1) spaces.firstOrNull { it.id == note.space }?.name?.let { " · $it" }.orEmpty() else ""
             // the template's "@date" and "@datetime" become today's
-            TextButton(onClick = { insert(fillTemplateDates(note.body, LocalDateTime.now())) }) { Text("@$name · ${note.title}$space") }
+            TextButton(onClick = { insert(fillTemplateDates(note.body, LocalDateTime.now(clock))) }) { Text("@$name · ${note.title}$space") }
         }
     }
 }

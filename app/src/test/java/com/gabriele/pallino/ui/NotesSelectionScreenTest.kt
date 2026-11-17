@@ -63,7 +63,7 @@ class NotesSelectionScreenTest {
         rule.onNodeWithText("Notes").assertExists()
         longPress("Alpha")
         rule.onAllNodesWithText("Notes").assertCountEquals(0)
-        rule.onAllNodesWithContentDescription("Templates").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("More: import, templates, archive").assertCountEquals(0)
         rule.onNodeWithContentDescription("Clear selection").performClick()
         rule.onNodeWithText("Notes").assertExists()
         rule.onAllNodesWithText("1 selected").assertCountEquals(0)
