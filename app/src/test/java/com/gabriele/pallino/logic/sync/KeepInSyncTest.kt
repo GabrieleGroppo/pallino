@@ -36,7 +36,13 @@ class KeepInSyncTest {
         override fun observePending() = pending
         override fun observeEvents() = events
         override suspend fun forgetAccount() = Unit
-        override suspend fun sync(): SyncSpacesResult { calls++; seen = maxOf(10, head); pending.value = false; return SyncSpacesResult.Synced }
+        /** What a sync answers; null: synced. */
+        var result: SyncSpacesResult? = null
+        override suspend fun sync(): SyncSpacesResult {
+            calls++
+            result?.let { return it }
+            seen = maxOf(10, head); pending.value = false; return SyncSpacesResult.Synced
+        }
     }
     private class Scheduler : SyncScheduler {
         var queued = 0
@@ -112,40 +118,25 @@ class KeepInSyncTest {
         assertTrue(scheduler.periods.isEmpty())
     }
 
-    @Test fun aCheckThatFindsNothingNewDownloadsNothing() = runTest {
+    @Test fun thePeriodicCheckAPushAndTheAppComingBackAreOneSyncEach() = runTest {
+        // the sync itself asks first, when nothing here waits: no question before it
         val sync = Sync()
         val keep = KeepInSync(account(), sync, backgroundScope, Scheduler())
         assertEquals(SyncSpacesResult.Synced, keep.once())
-        assertEquals(listOf(1, 0), listOf(sync.checks, sync.calls))
-        // the app coming back asks the same way
+        assertEquals(listOf(0, 1), listOf(sync.checks, sync.calls))
         keep.now(); runCurrent()
-        assertEquals(listOf(2, 0), listOf(sync.checks, sync.calls))
+        assertEquals(listOf(0, 2), listOf(sync.checks, sync.calls))
     }
-    @Test fun aCheckThatFindsNewsOnTheAccountSyncs() = runTest {
-        val sync = Sync().apply { head = 12 }
-        val keep = KeepInSync(account(), sync, backgroundScope, Scheduler())
-        assertEquals(SyncSpacesResult.Synced, keep.once())
-        assertEquals(1, sync.calls)
-        assertEquals(12, sync.seen)
-        assertEquals(SyncSpacesResult.Synced, keep.once())
-        assertEquals(1, sync.calls)
-    }
-    @Test fun aCheckWithSomethingToSendSyncs() = runTest {
-        val sync = Sync().apply { pending.value = true }
-        assertEquals(SyncSpacesResult.Synced, KeepInSync(account(), sync, backgroundScope).once())
-        assertEquals(1, sync.calls)
-    }
-    @Test fun aCheckThatCannotAskIsQueuedForWhenTheNetworkIsBack() = runTest {
-        val sync = Sync().apply { check = SyncCheck.Failed(CloudError.Unreachable) }
+    @Test fun aSyncThatCannotReachTheAccountIsQueuedForWhenTheNetworkIsBack() = runTest {
+        val sync = Sync().apply { result = SyncSpacesResult.Failed(CloudError.Unreachable) }
         val scheduler = Scheduler()
         assertEquals(SyncSpacesResult.Failed(CloudError.Unreachable), KeepInSync(account(), sync, backgroundScope, scheduler).once())
-        assertEquals(0, sync.calls)
         assertEquals(1, scheduler.queued)
     }
-    @Test fun signedOutACheckDoesNothing() = runTest {
-        val sync = Sync().apply { check = SyncCheck.NotSignedIn }
+    @Test fun signedOutASyncDoesNothing() = runTest {
+        val sync = Sync().apply { result = SyncSpacesResult.NotSignedIn }
         val scheduler = Scheduler()
         assertEquals(SyncSpacesResult.NotSignedIn, KeepInSync(FakeAccountRepository(), sync, backgroundScope, scheduler).once())
-        assertEquals(listOf(0, 0), listOf(sync.calls, scheduler.queued))
+        assertEquals(0, scheduler.queued)
     }
 }

@@ -20,6 +20,11 @@ import com.gabriele.pallino.data.spaces.remote.SseSpaceEvents
 import com.gabriele.pallino.data.sync.local.RoomContentSyncStore
 import com.gabriele.pallino.data.sync.remote.CloudContentSyncRepository
 import com.gabriele.pallino.data.sync.remote.HttpSyncApi
+import com.gabriele.pallino.data.sync.remote.CloudCapabilitiesRepository
+import com.gabriele.pallino.data.sync.remote.HttpCapabilitiesApi
+import com.gabriele.pallino.data.projects.PendingProject
+import com.gabriele.pallino.data.spaces.LocalSpaces
+import com.gabriele.pallino.data.spaces.SpaceSyncStore
 import com.gabriele.pallino.data.remote.HttpRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
@@ -89,8 +94,19 @@ class CloudServerSyncTest {
         val account = CloudAccountRepository(api, session)
         private val spaces = RoomSpaceSyncStore(data)
         val store = RoomContentSyncStore(data, spaces)
-        val sync = CloudContentSyncRepository(session, HttpSyncApi(http), HttpSpacesApi(http), spaces, store,
-            SseSpaceEvents(session, EventStream { error("not used") }, Dispatchers.Unconfined))
+        /** How often the engine read or wrote here: through the stores' interfaces, counted. */
+        var touched = 0
+        private val countedSpaces = object : SpaceSyncStore by spaces {
+            override suspend fun read() = spaces.read().also { touched++ }
+            override suspend fun forAccount(account: String) = spaces.forAccount(account).also { touched++ }
+        }
+        private val countedStore = object : ContentSyncStore by store {
+            override suspend fun apply(account: String, sentSpaces: LocalSpaces, sent: List<PendingProject>, delta: SyncDelta, initial: Boolean) =
+                store.apply(account, sentSpaces, sent, delta, initial).also { touched++ }
+        }
+        val sync = CloudContentSyncRepository(session, HttpSyncApi(http), HttpSpacesApi(http), countedSpaces, countedStore,
+            SseSpaceEvents(session, EventStream { error("not used") }, Dispatchers.Unconfined),
+            CloudCapabilitiesRepository(session, HttpCapabilitiesApi(http)))
 
         /** The access token of this phone's session, for the API by hand: no new sign-in (the server limits them). */
         suspend fun token() = (session.authorized { _, token -> CloudResult.Ok(token) } as CloudResult.Ok).value
@@ -200,20 +216,19 @@ class CloudServerSyncTest {
         assertTrue(a.settle() >= 0)
         assertEquals(listOf("Casa"), a.spaceNames())
 
-        // the owner removes her. Today her phone keeps the space as a copy of her own: it sends it, the account
-        // refuses the owner's id (rejected), and it goes up again with a new one, its projects with it. Nothing is
-        // lost and nothing goes on forever; whether it should go to the trash instead is docs/CLOUD-PLAN.md's to decide
+        // the owner removes her: she loses the space and what is in it, on her phone too (not to her trash), and her
+        // phone sends nothing back
         val members = call("GET", "/v1/spaces/$space/members", a.token()).getValue("list").jsonArray
         val her = members.map { it.jsonObject }.first { it.getValue("role").jsonPrimitive.content == "member" }.getValue("id").jsonPrimitive.content
         call("DELETE", "/v1/spaces/$space/members/$her", a.token())
         assertTrue(c.settle() >= 1)
-        assertTrue("Casa" in c.spaceNames())
-        assertTrue("Shopping" in c.projects())
-        val copy = c.data.editWithSync { editor, dao -> dao.spaceSync().first { it.spaceId == editor.spaces.first { s -> s.name == "Casa" }.id.value }.remoteId }
-        assertTrue(copy != space)
+        assertTrue("Casa" !in c.spaceNames())
+        assertTrue("Shopping" !in c.projects())
+        assertTrue(c.data.edit { trash.isEmpty() })
         assertEquals(listOf("Casa"), a.spaceNames())
         assertTrue("Shopping" in a.projects())
         assertTrue(a.settle() >= 0)
+        assertEquals(listOf("Casa"), a.spaceNames())
     }
 
     @Test fun aSharedSpaceWithTheNameOfOneHereSettles() = runBlocking {
@@ -274,5 +289,65 @@ class CloudServerSyncTest {
         // the other phone, still on the old history, starts again too and finds the same
         assertEquals(SyncSpacesResult.Synced, b.sync.sync())
         assertEquals(setOf("Thesis"), b.projects())
+    }
+
+    @Test fun aSyncWithNothingNewIsOneRequestAndTouchesNothingHere() = runBlocking {
+        a.add("Thesis")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        a.syncs.clear()
+        a.touched = 0
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(listOf("""{"since":${a.store.cursor()},"epoch":"${a.store.epoch()}"}"""), a.syncs)
+        assertEquals(0, a.touched)
+    }
+
+    @Test fun whatChangedElsewhereComesInTheSameOneRequest() = runBlocking {
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        b.add("From the other phone")
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        a.syncs.clear()
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(1, a.syncs.size)
+        assertTrue("From the other phone" in a.projects())
+        assertEquals(SyncCheck.UpToDate, a.sync.check())
+    }
+
+    @Test fun onlyTheSpacesChangedHereGo() = runBlocking {
+        a.data.edit { addSpace("Uni", 3) }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        a.data.edit { val s = spaces.first { it.name == "Uni" }; updateSpace(s.id, s.copy(name = "University")) }
+        a.syncs.clear()
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        val sent = Json.parseToJsonElement(a.syncs.first()).jsonObject.getValue("spaces").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content }
+        assertEquals(listOf("University"), sent)
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertTrue("University" in b.spaceNames())
+    }
+
+    @Test fun whatAMemberHadOnlyOnHerPhoneInASpaceSheLosesGoesToHerTrash() = runBlocking {
+        val anna = "anna-${UUID.randomUUID()}@example.test"
+        val c = Phone()
+        c.register(anna, "Anna")
+        a.rename("Casa")
+        a.add("Shopping")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertTrue(c.settle() >= 0)
+        val space = a.remoteSpace()
+        val link = call("POST", "/v1/spaces/$space/invitations", a.token()).getValue("link").jsonPrimitive.content
+        call("POST", "/v1/invitations/accept", c.token(), """{"token":"${link.substringAfter('#')}","name":"Anna"}""")
+        assertTrue(c.settle() >= 1)
+        // tasks don't go to the account yet: this one is only on her phone
+        c.data.edit { addTask(com.gabriele.pallino.data.Task(com.gabriele.pallino.data.TaskId.new(), spaces.first { it.name == "Casa" }.id, "Buy milk")) }
+        val members = call("GET", "/v1/spaces/$space/members", a.token()).getValue("list").jsonArray
+        val her = members.map { it.jsonObject }.first { it.getValue("role").jsonPrimitive.content == "member" }.getValue("id").jsonPrimitive.content
+        call("DELETE", "/v1/spaces/$space/members/$her", a.token())
+        assertTrue(c.settle() >= 1)
+        assertTrue("Casa" !in c.spaceNames())
+        val trashed = c.data.edit { trash.toList() }
+        assertEquals(1, trashed.size)
+        assertEquals(listOf("Buy milk"), trashed.single().tasks.map { it.title })
+        // and nothing of it went back to the account
+        assertEquals(listOf("Casa"), a.spaceNames())
+        assertTrue(c.spaceNames().none { it.startsWith("Casa") })
     }
 }

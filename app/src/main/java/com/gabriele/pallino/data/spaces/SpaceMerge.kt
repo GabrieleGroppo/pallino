@@ -88,8 +88,12 @@ internal sealed interface SpaceSyncStep {
     /** Space [id] is as the account has it, since [updatedAt]: nothing to send. */
     data class Settle(val id: SpaceId, val updatedAt: Instant) : SpaceSyncStep
 
-    /** Space [id] was deleted on the account at [deletedAt], after its last change here: into the trash. */
-    data class Remove(val id: SpaceId, val remoteId: String, val deletedAt: Instant) : SpaceSyncStep
+    /**
+     * Space [id] was deleted on the account at [deletedAt], after its last change here: into the trash. With
+     * [lostAccess] it is still there for the others and this account is out of it: what in it is on the account goes
+     * from here without the trash (see RoomSpaceSyncStore).
+     */
+    data class Remove(val id: SpaceId, val remoteId: String, val deletedAt: Instant, val lostAccess: Boolean = false) : SpaceSyncStep
 
     /** The account knows that [id] was deleted here. */
     data class Acknowledge(val id: SpaceId) : SpaceSyncStep
@@ -147,8 +151,9 @@ internal fun mergePlan(now: LocalSpaces, sent: LocalSpaces, remote: RemoteSpaces
     remote.deleted.filter { it.id !in remote.rejected }.forEach { d ->
         val here = byRemote[d.id]
         val deleted = deletedByRemote[d.id]
-        if (here != null && (unchanged(here) || !here.updatedAt.isAfter(d.deletedAt))) {
-            steps += SpaceSyncStep.Remove(here.id, d.id, d.deletedAt)
+        // out of a space shared with this account: whatever changed here, it is no longer this account's
+        if (here != null && (d.lostAccess || unchanged(here) || !here.updatedAt.isAfter(d.deletedAt))) {
+            steps += SpaceSyncStep.Remove(here.id, d.id, d.deletedAt, d.lostAccess)
         } else if (deleted != null && deleted.pending) {
             acknowledged += deleted.id
         }

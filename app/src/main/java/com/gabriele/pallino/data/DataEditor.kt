@@ -953,9 +953,10 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     /**
      * Removes space [id]. Its tasks, notes and projects move to space [moveTo], or are deleted with it when [moveTo] is
-     * null. The last space can't be removed.
+     * null; all of it goes to the trash, unless [toTrash] is false (a shared space this account is out of, with nothing
+     * of its own in it). The last space can't be removed.
      */
-    fun deleteSpace(id: SpaceId, moveTo: SpaceId? = null): Boolean {
+    fun deleteSpace(id: SpaceId, moveTo: SpaceId? = null, toTrash: Boolean = true): Boolean {
         val index = spaceIndex(id)
         if (spaces.size <= 1 || index < 0 || moveTo == id || (moveTo != null && spaceOf(moveTo) == null)) return false
         // into the trash: the space, and (when not moved) what was in it, with the links others had to it
@@ -975,7 +976,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             goneTasks.size.takeIf { it > 0 }?.let { "$it " + if (it == 1) "task" else "tasks" },
             goneNotes.size.takeIf { it > 0 }?.let { "$it " + if (it == 1) "note" else "notes" },
         )
-        toTrash(
+        if (toTrash) toTrash(
             Trashed(
                 "Space “${gone.name}”" + if (content.isEmpty()) "" else " with " + content.joinToString(" and "),
                 tasks = goneTasks, taskIndex = tasks.indexOfFirst { it.id in goneTaskIds }.coerceAtLeast(0),

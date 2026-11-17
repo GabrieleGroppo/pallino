@@ -9,6 +9,8 @@ import com.gabriele.pallino.data.spaces.SyncSpacesResult
 import com.gabriele.pallino.data.spaces.remote.SpaceEvents
 import com.gabriele.pallino.data.spaces.remote.SpacesApi
 import com.gabriele.pallino.data.spaces.remoteIdsFor
+import com.gabriele.pallino.data.spaces.LocalSpaces
+import com.gabriele.pallino.data.sync.CapabilitiesRepository
 import com.gabriele.pallino.data.sync.ContentSyncRepository
 import com.gabriele.pallino.data.sync.ContentSyncStore
 import com.gabriele.pallino.data.sync.ProjectRemoval
@@ -24,12 +26,12 @@ import java.util.UUID
 
 /**
  * [ContentSyncRepository] between this phone and its Pallino Cloud account: what is here ([spaces], [store]) and what
- * the account has ([api], [spacesApi], [events]), each behind its interface, as whoever [session] says is signed in.
- * One sync or check at a time.
+ * the account has ([api], [spacesApi], [events]), each behind its interface, as whoever [session] says is signed in;
+ * [capabilities] says which protocol the account speaks (1 without it). One sync or check at a time.
  */
 internal class CloudContentSyncRepository(private val session: CloudSession, private val api: SyncApi,
     private val spacesApi: SpacesApi, private val spaces: SpaceSyncStore, private val store: ContentSyncStore,
-    private val events: SpaceEvents) : ContentSyncRepository {
+    private val events: SpaceEvents, private val capabilities: CapabilitiesRepository? = null) : ContentSyncRepository {
     private val lock = Mutex()
     override suspend fun revision() = store.cursor()
     override fun observePending() = combine(spaces.observePending(), store.pending()) { a, b -> a || b }
@@ -58,9 +60,39 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
         }
     }
 
+    /** The protocol the account speaks: 1 when it says nothing of it, or can't be asked (the sync then says why). */
+    private suspend fun protocol(): Int = (capabilities?.capabilities() as? CloudResult.Ok)?.value?.protocol ?: 1
+
     override suspend fun sync(): SyncSpacesResult = lock.withLock {
         val who = session.account.value as? CloudAccount.SignedIn ?: return@withLock SyncSpacesResult.NotSignedIn
         val key = keyOf(who)
+        val protocol = protocol()
+        // a round in pages (protocol 2) goes on from where the last answer left it, with the same since
+        var page: String? = null
+        var roundSince = -1L
+        var reset = false
+        // Nothing to send: first only where this phone has reached. With nothing new that is all, one request and
+        // nothing read or written here; with protocol 2 its answer is the round's first page, and is applied.
+        if (store.account() == key && store.initialized() && !observePending().first()) {
+            val since = store.cursor()
+            when (val probe = session.authorized { server, token -> api.sync(server, token, SyncRequest(since, epoch = store.epoch())) }) {
+                is CloudResult.Failed -> if (probe.error == CloudError.ResetRequired) {
+                    reset = true
+                    store.reset()
+                } else return@withLock SyncSpacesResult.Failed(probe.error)
+                is CloudResult.Ok -> {
+                    val delta = probe.value
+                    if (delta.revision == since && !delta.more) return@withLock SyncSpacesResult.Synced
+                    if (protocol >= 2) {
+                        if (session.account.value != who) return@withLock SyncSpacesResult.NotSignedIn
+                        if (!store.apply(key, LocalSpaces(key, emptyList(), emptyList()), emptyList(), delta, false)) return@withLock SyncSpacesResult.Failed(CloudError.Unreachable)
+                        if (!delta.more && !observePending().first()) return@withLock SyncSpacesResult.Synced
+                        page = delta.page
+                        roundSince = since
+                    }
+                }
+            }
+        }
         spaces.forAccount(key)
         var local = spaces.read()
         if (local.spaces.any { it.remoteId == null }) {
@@ -70,10 +102,6 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             }
         }
         var initial = !store.initialized()
-        // a round in pages (protocol 2) goes on from where the last answer left it, with the same since
-        var page: String? = null
-        var roundSince = -1L
-        var reset = false
         // Yield after a bounded number of pages under continuously changing data; worker retries if needed.
         repeat(100) {
             if (session.account.value != who) return@withLock SyncSpacesResult.NotSignedIn
@@ -88,7 +116,8 @@ internal class CloudContentSyncRepository(private val session: CloudSession, pri
             val request = SyncRequest(since, page, store.epoch(),
                 projects = pending.mapNotNull { p -> p.local?.let { ProjectWrite(p.remoteId, ids[it.space]!!, it.name, p.updatedAt, p.baseRevision) } },
                 deleted = pending.filter { it.deletedAt != null }.map { ProjectRemoval(it.remoteId, it.deletedAt!!, it.baseRevision) },
-                spaces = local.spaces, deletedSpaces = deleted)
+                // protocol 2 answers with every space whatever is sent: only what changed here goes
+                spaces = if (protocol >= 2) local.spaces.filter { it.pending } else local.spaces, deletedSpaces = deleted)
             when (val result = session.authorized { server, token -> api.sync(server, token, request) }) {
                 // another history of the account (its server was restored): once, from the start, nothing here touched
                 is CloudResult.Failed -> if (result.error == CloudError.ResetRequired && !reset) {

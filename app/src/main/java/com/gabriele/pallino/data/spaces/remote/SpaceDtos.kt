@@ -36,9 +36,12 @@ internal data class SyncSpaceDto(
     @SerialName("updated_at") val updatedAt: String,
 )
 
+/** [reason] comes only from the account (shared spaces): absent, and when this phone sends one, it isn't written. */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
-internal data class TombstoneDto(val id: String, @SerialName("deleted_at") val deletedAt: String) {
-    fun toRemote() = RemoteDeletion(id, Instant.parse(deletedAt))
+internal data class TombstoneDto(val id: String, @SerialName("deleted_at") val deletedAt: String,
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER) val reason: String? = null) {
+    fun toRemote() = RemoteDeletion(id, Instant.parse(deletedAt), reason ?: "deleted")
 }
 
 /** POST /v1/spaces/sync: the spaces here and the deletions the account hasn't heard of. */

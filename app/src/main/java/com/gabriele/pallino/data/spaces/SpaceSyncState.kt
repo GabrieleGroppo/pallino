@@ -20,6 +20,8 @@ internal data class LocalSpace(
     val remoteId: String?,
     val updatedAt: Instant,
     val empty: Boolean = false,
+    /** Changed here since the account last had it (or never sent): what a sync of protocol 2 sends. */
+    val pending: Boolean = true,
 )
 
 /** A space deleted here that the account had; [pending] until the account has heard of it. */
@@ -35,7 +37,14 @@ internal data class LocalSpaces(val account: String?, val spaces: List<LocalSpac
 internal data class RemoteSpace(val id: String, val name: String, val palette: Int, val prompt: String, val updatedAt: Instant,
     val owned: Boolean = true)
 
-internal data class RemoteDeletion(val id: String, val deletedAt: Instant)
+/**
+ * A space gone for this account. [reason] (shared spaces): `deleted` by its owner (or before reasons), or this
+ * account `removed` from it by the owner, or it `left`: then the space is still there for the others, and this
+ * account has lost it with what is in it.
+ */
+internal data class RemoteDeletion(val id: String, val deletedAt: Instant, val reason: String = "deleted") {
+    val lostAccess: Boolean get() = reason == "removed" || reason == "left"
+}
 
 /** The account's spaces after a sync: live ones, deletions, and ids that are another account's. */
 internal data class RemoteSpaces(val spaces: List<RemoteSpace>, val deleted: List<RemoteDeletion>, val rejected: Set<String>)

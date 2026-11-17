@@ -13,7 +13,8 @@ interface ContentSyncRepository : SpaceSyncRepository {
 
     /**
      * Whether a sync is due, asking the account only for its revision: one small request, nothing downloaded beyond
-     * it and nothing written here. Without a request at all when something here waits to be sent.
+     * it and nothing written here. Without a request at all when something here waits to be sent. [sync] asks the same
+     * first when nothing waits, so there is no need to ask before it.
      */
     suspend fun check(): SyncCheck
 }

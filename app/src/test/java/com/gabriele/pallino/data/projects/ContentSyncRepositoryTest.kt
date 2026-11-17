@@ -216,4 +216,22 @@ class ContentSyncRepositoryTest {
         assertEquals(setOf("Fine", "Short"), projects.values.map { it.name }.toSet())
         assertTrue(sync.observeRefused().first().isEmpty())
     }
+
+    @Test fun aSyncWithNothingNewIsOneRequestOfWhereThisPhoneIs() = runBlocking {
+        data.edit { addProject(spaces.first().id, "Thesis") }
+        val sync = repository()
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        bodies.clear()
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        assertEquals(listOf("""{"since":$revision,"epoch":"e1"}"""), bodies)
+    }
+    @Test fun withProtocolOneWhatIsNewComesInAWholeSyncAfterTheQuestion() = runBlocking {
+        val sync = repository()
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        projects["elsewhere"] = RemoteProjectDto("elsewhere", parent.id, "From another phone", parent.updatedAt, ++revision)
+        bodies.clear()
+        assertEquals(SyncSpacesResult.Synced, sync.sync())
+        assertEquals(2, bodies.size)
+        assertTrue(data.edit { projects.any { it.name == "From another phone" } })
+    }
 }

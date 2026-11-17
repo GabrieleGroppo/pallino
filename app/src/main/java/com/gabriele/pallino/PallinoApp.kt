@@ -70,9 +70,9 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         val session = VaultCloudSession(cloudApi, KeystoreSessionVault(this))
         val account = CloudAccountRepository(cloudApi, session)
         val spaceStore = RoomSpaceSyncStore(data)
-        val contentSync = CloudContentSyncRepository(session, HttpSyncApi(cloudHttp), HttpSpacesApi(cloudHttp), spaceStore,
-            RoomContentSyncStore(data, spaceStore), SseSpaceEvents(session, UrlConnectionEventStream()))
         val capabilities = CloudCapabilitiesRepository(session, HttpCapabilitiesApi(cloudHttp))
+        val contentSync = CloudContentSyncRepository(session, HttpSyncApi(cloudHttp), HttpSpacesApi(cloudHttp), spaceStore,
+            RoomContentSyncStore(data, spaceStore), SseSpaceEvents(session, UrlConnectionEventStream()), capabilities)
         val push = FcmPushRegistrar(this, session, capabilities, HttpDevicesApi(cloudHttp))
         val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
         val aiKeys = KeystoreAiKeyVault(this)

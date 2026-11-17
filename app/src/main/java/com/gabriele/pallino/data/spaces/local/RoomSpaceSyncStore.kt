@@ -83,7 +83,7 @@ internal class RoomSpaceSyncStore(
         fun take(step: SpaceSyncStep.Take) = editor.takeSpace(step.id, step.name, step.remote.palette, step.remote.prompt)
         takes.forEach(::take)
         // the last space can't go: it stays, and goes back to the account
-        steps.filterIsInstance<SpaceSyncStep.Remove>().forEach { if (!editor.deleteSpace(it.id, null)) kept += it.id }
+        steps.filterIsInstance<SpaceSyncStep.Remove>().forEach { step -> if (step.lostAccess) lose(editor, dao, step.id) else if (!editor.deleteSpace(step.id, null)) kept += step.id }
         // a name that another space only left in this answer (two swapped, one renamed and a new one with its old name)
         // looked taken: it's free by now, and nothing here should keep a number the account didn't ask for
         takes.filter { editor.spaceOf(it.id)?.name != it.name }.forEach(::take)
@@ -120,6 +120,22 @@ internal class RoomSpaceSyncStore(
         rememberConflicts(editor, dao, takes)
     }
 
+    /**
+     * This account is out of shared space [id] (removed by its owner, or it left): the space and what in it is on the
+     * account go from here without the trash, and nothing about them is sent. What is only on this phone (tasks and
+     * notes, which the account doesn't keep yet) goes to the trash with the space instead, as no one else has it. When
+     * it is the last space here, an empty Personal is made first.
+     */
+    private fun lose(editor: DataEditor, dao: DataDao, id: SpaceId) {
+        if (editor.spaceOf(id) == null) return
+        val projects = editor.projects.filter { it.space == id }.map { it.id.value }
+        val onlyHere = editor.tasks.any { it.space == id } || editor.notes.any { it.space == id }
+        if (editor.spaces.size <= 1) editor.addSpace("Personal", 0)
+        editor.deleteSpace(id, null, toTrash = onlyHere)
+        // the account's projects: nothing to tell it of them
+        dao.deleteProjectSync(projects)
+    }
+
     /** The spaces that had to take a number: the user decides what becomes of them (see SpaceConflictRepository). */
     private fun rememberConflicts(editor: DataEditor, dao: DataDao, takes: List<SpaceSyncStep.Take>) {
         val twins = takes.filter { it.twinOf != null }
@@ -140,7 +156,8 @@ internal class RoomSpaceSyncStore(
             val row = rows[s.id.value]
             // a space from before the sync: when it last changed isn't known, so the account's change wins
             val empty = editor.spaceIsEmpty(s.id) && editor.projects.none { it.space == s.id } && s.people.isEmpty() && s.prompt.isBlank()
-            LocalSpace(s.id, s.name, s.palette, s.prompt, row?.remoteId, row?.updatedAt?.let(Instant::parse) ?: Instant.EPOCH, empty)
+            LocalSpace(s.id, s.name, s.palette, s.prompt, row?.remoteId, row?.updatedAt?.let(Instant::parse) ?: Instant.EPOCH, empty,
+                pending = row?.pending ?: true)
         }
         val live = editor.spaces.map { it.id.value }.toSet()
         val deleted = rows.values.filter { it.deletedAt != null && it.remoteId != null && it.spaceId !in live }

@@ -6,7 +6,6 @@ import com.gabriele.pallino.data.push.PushRegistrar
 import com.gabriele.pallino.data.spaces.SpaceEvent
 import com.gabriele.pallino.data.spaces.SyncSpacesResult
 import com.gabriele.pallino.data.sync.ContentSyncRepository
-import com.gabriele.pallino.data.sync.SyncCheck
 import com.gabriele.pallino.data.sync.SyncScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
@@ -35,8 +34,8 @@ import java.time.Duration
  *   the one way a change made elsewhere arrives that needs neither the app on screen nor a push.
  * - The app coming to the front asks the same ([now]); while it is on screen it listens ([listen]), and a push, where
  *   there is one, asks through the scheduler.
- * Asking costs one small request and writes nothing; only a sync that is due downloads. One that fails is tried
- * again by the scheduler when the network is back.
+ * Asking costs one small request and writes nothing; only when the account has something new is anything downloaded.
+ * A sync that fails is tried again by the scheduler when the network is back.
  */
 class KeepInSync(
     private val account: AccountRepository,
@@ -120,16 +119,11 @@ class KeepInSync(
     }
 
     /**
-     * A sync if one is due, waiting for it: what the periodic check, a push and the app coming back ask for. The
-     * account is asked first ([ContentSyncRepository.check]); when it has nothing new and nothing here waits, that is
-     * all that happens.
+     * A sync, waiting for it: what the periodic check, a push and the app coming back ask for. With nothing to send
+     * the sync first asks only where the account is ([ContentSyncRepository.sync]): when it has nothing new that is
+     * all that happens, one request and nothing written here.
      */
-    suspend fun once(): SyncSpacesResult = when (val check = sync.check()) {
-        SyncCheck.UpToDate -> SyncSpacesResult.Synced
-        SyncCheck.Due -> runSync()
-        SyncCheck.NotSignedIn -> SyncSpacesResult.NotSignedIn
-        is SyncCheck.Failed -> SyncSpacesResult.Failed(check.error).also { scheduler?.enqueue() }
-    }
+    suspend fun once(): SyncSpacesResult = runSync()
 
     private suspend fun runSync(): SyncSpacesResult {
         val result = sync.sync()
