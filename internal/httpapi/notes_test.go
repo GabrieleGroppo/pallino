@@ -295,7 +295,8 @@ func TestNoteNeedsItsTextToExist(t *testing.T) {
 // A note that is unusable on its own gets "invalid", and the others of the request go on.
 //
 // One request with a good note and, one at a time, a note with: a zero updated_at; a negative base_revision; data
-// that is an array, a string, or missing; data longer than Limits.NoteDataBytes; a text with a zero updated_at;
+// that is an array, a string, or missing; data longer than Limits.NoteDataBytes; data PostgreSQL can't keep (a
+// string with \u0000); a text with a zero updated_at;
 // a title of Limits.NoteTitleChars + 1 characters, or with a line break; title + body past Limits.NoteTextBytes;
 // more blobs than Limits.NoteBlobs; a blob whose file is not "<64 hex>.<ext>"; the same blob twice.
 //   - The bad one's outcome is "invalid" with reason "updated_at", "base_revision", "data", "data",
@@ -320,6 +321,8 @@ func TestAnInvalidNoteDoesNotStopTheOthers(t *testing.T) {
 		{"data", func(n *noteWire) { n.Data = json.RawMessage(`"x"`) }},
 		{"data", func(n *noteWire) { n.Data = nil }},
 		{"data", func(n *noteWire) { n.Data = object(map[string]any{"x": strings.Repeat("a", l.NoteDataBytes)}) }},
+		{"data", func(n *noteWire) { n.Data = json.RawMessage(`{"x":"\u0000"}`) }},
+		{"data", func(n *noteWire) { n.Data = json.RawMessage(`{"x":"\ud800"}`) }},
 		{"text.updated_at", func(n *noteWire) { n.Text.UpdatedAt = time.Time{} }},
 		{"text.base_revision", func(n *noteWire) { n.Text.Base = -1 }},
 		{"title", func(n *noteWire) { n.Text.Title = strings.Repeat("t", l.NoteTitleChars+1) }},

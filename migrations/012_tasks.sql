@@ -1,5 +1,3 @@
--- DRAFT, phase 4 (docs/IMPLEMENTING.md). See the note at the top of 009.
---
 -- A task: an envelope (ID, space and the three links the server keeps whole) and a content it only keeps (data:
 -- title, dates, priority, recurrence, habit, reminders, who it is for…). One unit: the latest change wins, whole.
 CREATE TABLE tasks (

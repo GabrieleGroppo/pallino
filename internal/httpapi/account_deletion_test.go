@@ -30,6 +30,8 @@ func TestDeleteAccount(t *testing.T) {
 	written := f.round(tokens.AccessToken, roundWire{Notes: []noteWire{note}}).Outcomes[0].Note
 	note.Base, note.Text.Base, note.Text.Body, note.Text.UpdatedAt = written.Revision, written.TextRevision, "replaced", past(time.Second)
 	f.round(other.AccessToken, roundWire{Notes: []noteWire{note}})
+	// A task it wrote there.
+	f.round(tokens.AccessToken, roundWire{Tasks: []taskWire{aTask(theirs.ID, "Written by the owner")}})
 
 	// The password is asked again; a wrong one changes nothing.
 	refused := parse[map[string]map[string]string](t, f.call("POST", "/v1/users/me/delete", map[string]string{"password": "not the password at all"}, tokens.AccessToken, 401))
@@ -45,18 +47,23 @@ func TestDeleteAccount(t *testing.T) {
 	f.call("GET", "/v1/spaces", nil, tokens.AccessToken, 401)
 	f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": tokens.RefreshToken}, "", 401)
 	f.call("POST", "/v1/auth/login", map[string]string{"username": "owner", "password": testPassword}, "", 401)
-	var users, spaces, memberships, tombstones, sessions, invitations, notes int
+	var users, spaces, memberships, tombstones, sessions, invitations, notes, tasks int
 	if err := f.store.DB.QueryRow(`SELECT (SELECT count(*) FROM users WHERE id=$1),(SELECT count(*) FROM spaces WHERE owner_id=$1),
 		(SELECT count(*) FROM space_memberships WHERE user_id=$1),(SELECT count(*) FROM space_tombstones WHERE user_id=$1),
 		(SELECT count(*) FROM auth_sessions WHERE user_id=$1),(SELECT count(*) FROM space_invitations WHERE created_by=$1 OR accepted_by=$1),
-		(SELECT count(*) FROM notes WHERE updated_by=$1 OR text_by=$1)+(SELECT count(*) FROM note_versions WHERE author_id=$1)`, owner.ID).Scan(&users, &spaces, &memberships, &tombstones, &sessions, &invitations, &notes); err != nil {
+		(SELECT count(*) FROM notes WHERE updated_by=$1 OR text_by=$1)+(SELECT count(*) FROM note_versions WHERE author_id=$1),
+		(SELECT count(*) FROM tasks WHERE updated_by=$1)`, owner.ID).Scan(&users, &spaces, &memberships, &tombstones, &sessions, &invitations, &notes, &tasks); err != nil {
 		t.Fatal(err)
 	}
-	if users+spaces+memberships+tombstones+sessions+invitations+notes != 0 {
-		t.Fatalf("account data left: users=%d spaces=%d memberships=%d tombstones=%d sessions=%d invitations=%d notes=%d", users, spaces, memberships, tombstones, sessions, invitations, notes)
+	if users+spaces+memberships+tombstones+sessions+invitations+notes+tasks != 0 {
+		t.Fatalf("account data left: users=%d spaces=%d memberships=%d tombstones=%d sessions=%d invitations=%d notes=%d tasks=%d", users, spaces, memberships, tombstones, sessions, invitations, notes, tasks)
 	}
-	if left := f.pull(other.AccessToken, 0).Notes; len(left) != 1 || left[0].UpdatedBy != nil {
-		t.Fatalf("the note it wrote in another's space did not stay, without its author: %+v", left)
+	left := f.pull(other.AccessToken, 0)
+	if len(left.Notes) != 1 || left.Notes[0].UpdatedBy != nil {
+		t.Fatalf("the note it wrote in another's space did not stay, without its author: %+v", left.Notes)
+	}
+	if len(left.Tasks) != 1 || left.Tasks[0].UpdatedBy != nil {
+		t.Fatalf("the task it wrote in another's space did not stay, without its author: %+v", left.Tasks)
 	}
 	if list := parse[[]spaceJSON](t, f.call("GET", "/v1/spaces", nil, other.AccessToken, 200)); len(list) != 1 || list[0].ID != theirs.ID || list[0].Version != theirs.Version || list[0].Name != theirs.Name {
 		t.Fatalf("another account's spaces changed: %+v", list)

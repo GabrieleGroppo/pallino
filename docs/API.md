@@ -21,7 +21,7 @@ di uno dei due: va corretto, non interpretato.
 | `POST /v1/spaces/{space}/invitations`; `GET`; `DELETE …/{id}` | Inviti di uno space | fatto |
 | `POST /v1/invitations/preview`, `/accept` | Guardare e accettare un invito | fatto |
 | `GET /v1/spaces/{space}/members`; `PATCH`, `DELETE …/{member}` | Membri di uno space | fatto |
-| `POST /v1/sync` | Sincronizzazione dei contenuti | fatto per space, progetti e note (protocollo 2); fase 4 task |
+| `POST /v1/sync` | Sincronizzazione dei contenuti | fatto (protocollo 2) |
 | `GET /v1/notes/{note}/versions`; `GET …/{version}`; `POST …/{version}/restore` | Versioni del testo di una nota | fatto |
 | `PUT`, `GET`, `HEAD /v1/spaces/{space}/blobs/{sha256}` | Immagini delle note | fase 5 |
 | `GET /v1/events` | Avviso che qualcosa è cambiato (SSE) | fatto |
@@ -228,9 +228,10 @@ avanza, chi è appena uscito compreso, e i loro dispositivi vengono avvisati.
 viaggiano nella stessa richiesta e nella stessa transazione, per tutti i tipi, così il client vede uno stato
 coerente fra record che si riferiscono a vicenda.
 
-> **Oggi** il server parla il protocollo 2 per space, progetti e note. Le task arrivano con la fase 4: finché
-> `sync.kinds` in [`/v1/capabilities`](#capacità) non le nomina, `tasks` e un `kind` che non c'è in `kinds` sono
-> `400 invalid_input`, e la lista `tasks` della risposta è vuota. `missing_blobs` arriva con le immagini (fase 5).
+> **Oggi** il server parla il protocollo 2 per space, progetti, note e task. Un client manda solo i tipi che
+> `sync.kinds` in [`/v1/capabilities`](#capacità) nomina: un server che non li nomina tutti risponde
+> `400 invalid_input` a `tasks` e a un `kind` che non c'è in `kinds`, e la sua lista `tasks` è vuota.
+> `missing_blobs` arriva con le immagini (fase 5).
 
 ### Richiesta
 
@@ -489,8 +490,8 @@ Una nota ha tre parti:
   può nascere senza: `text_required`.
 - Il server conserva `data` e lo restituisce **uguale come JSON**: stessi campi e valori, non necessariamente
   stesso ordine o stessi spazi. Titolo e corpo tornano byte per byte: il server non riscrive gli a capo.
-- `reason` di `invalid`, il primo che vale: `updated_at`; `base_revision`; `data` (non è un oggetto JSON, o supera
-  4 KiB); `text.updated_at`; `text.base_revision`; `title` (oltre 500 caratteri, con a capo o NUL); `body` (titolo
+- `reason` di `invalid`, il primo che vale: `updated_at`; `base_revision`; `data` (non è un oggetto JSON, supera
+  4 KiB, o contiene ciò che il database non conserva: `\u0000`, un surrogato spaiato); `text.updated_at`; `text.base_revision`; `title` (oltre 500 caratteri, con a capo o NUL); `body` (titolo
   e corpo oltre 1 MiB, o NUL); `blobs` (più di 100, un nome che non è `<sha256>.<estensione>`, un'immagine due
   volte, dimensioni negative).
 
@@ -522,9 +523,24 @@ Una task è **un'unità sola**: `id`, `space_id`, i tre collegamenti e `data`, c
 - Punto debole noto: un dispositivo completa una task non in linea, un altro la rinomina dopo e sincronizza per
   primo; il completamento, più vecchio e con base superata, perde. È raro, visibile e rimediabile a mano. Dividere
   la task in gruppi di campi è un'evoluzione possibile, da decidere con dati d'uso.
-- `reason` di `invalid`: `updated_at`; `base_revision`; `data` (non è un oggetto JSON, o supera 16 KiB);
-  `parent_id` (la task stessa).
-- Un collegamento a qualcosa che non c'è non è un errore: la task è salvata senza.
+- `reason` di `invalid`, il primo che vale: `updated_at`; `base_revision`; `data` (non è un oggetto JSON, supera
+  16 KiB, o contiene `\u0000` o un surrogato spaiato, come per le note); `parent_id` (la task stessa).
+- Un collegamento a qualcosa che non c'è non è un errore: la task è salvata senza (vedi [Integrità](#integrità)).
+- Un nuovo invio uguale (stesso space, collegamenti e `data`) non avanza la revisione. Una task che ha perso porta
+  nell'esito lo stato del server; una task eliminata nel frattempo porta la sua tombstone in `deleted`.
+- Nel giro una task arriva nella tappa di ciò che è quando la pagina viene letta: senza padre fra le task, con un padre
+  fra le sottotask.
+
+```json
+{"id": "…", "space_id": "…", "project_id": null, "note_id": "…", "parent_id": null,
+ "updated_at": "2026-11-16T10:01:00Z", "revision": 126, "updated_by": "…", "data": {"schema": 1, "title": "…"}}
+```
+
+Un'eliminazione di una task, nella risposta e nell'esito, è come le altre, con `kind: "task"`:
+
+```json
+{"kind": "task", "id": "…", "space_id": "…", "deleted_at": "2026-11-16T10:02:00Z", "revision": 127}
+```
 
 ## Versioni
 

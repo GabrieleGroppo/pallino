@@ -208,7 +208,13 @@ func noteFrom(n cloud.Note) noteDTO {
 	return out
 }
 
-// roundFrom is the answer of POST /v1/sync. Tasks join it with phase 4.
+// taskFrom is a task as it travels: its data as the server keeps it, a link that is not there as null.
+func taskFrom(t cloud.Task) taskDTO {
+	return taskDTO{ID: t.ID, SpaceID: t.SpaceID, ProjectID: linkFrom(t.ProjectID), NoteID: linkFrom(t.NoteID), ParentID: linkFrom(t.ParentID),
+		UpdatedAt: t.UpdatedAt.UTC(), Revision: t.Revision, UpdatedBy: linkFrom(t.UpdatedBy), Data: json.RawMessage(t.Data)}
+}
+
+// roundFrom is the answer of POST /v1/sync.
 func roundFrom(d cloud.SyncDelta) roundResponse {
 	out := roundResponse{
 		Epoch: d.Epoch, Revision: d.Revision, Until: d.Until, NextSince: d.NextSince, More: d.More, Page: d.Page,
@@ -224,6 +230,9 @@ func roundFrom(d cloud.SyncDelta) roundResponse {
 	for _, n := range d.Notes {
 		out.Notes = append(out.Notes, noteFrom(n))
 	}
+	for _, t := range d.Tasks {
+		out.Tasks = append(out.Tasks, taskFrom(t))
+	}
 	for _, v := range d.Deleted {
 		out.Deleted = append(out.Deleted, deletionFrom(v))
 	}
@@ -236,6 +245,10 @@ func roundFrom(d cloud.SyncDelta) roundResponse {
 		if v.Note != nil {
 			n := noteFrom(*v.Note)
 			o.Note = &n
+		}
+		if v.Task != nil {
+			t := taskFrom(*v.Task)
+			o.Task = &t
 		}
 		if v.Deleted != nil {
 			gone := deletionFrom(*v.Deleted)

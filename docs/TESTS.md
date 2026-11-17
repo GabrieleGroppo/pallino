@@ -12,9 +12,9 @@ TEST_DATABASE_URL='postgres://utente:password@localhost:5432/database?sslmode=di
 
 - Senza `TEST_DATABASE_URL` i test di `internal/httpapi` si saltano: **non** è un esito valido per consegnare una
   fase. Serve un PostgreSQL vero (16 o successivo); ogni test crea uno schema temporaneo e lo elimina.
-- Stato a oggi: 110 test passano (93 in `internal/httpapi`, 6 in `internal/cloud`, 11 fra `auth`, `config` e
-  `push`) e **24 sono saltati**: sono quelli dello scheletro delle fasi 4 e 5, elencati qui sotto per fase. Le fasi
-  1, 2 e 3 sono scritte.
+- Stato a oggi: 121 test passano (103 in `internal/httpapi`, 7 in `internal/cloud`, 11 fra `auth`, `config` e
+  `push`) e **13 sono saltati**: sono quelli dello scheletro della fase 5, elencati qui sotto per fase. Le fasi 1, 2,
+  3 e 4 sono scritte.
 
 ## Tre livelli
 
@@ -156,7 +156,11 @@ sia T2; in `TestVersionsAreListedAndRead` l'elenco senza corpi si prova con tre 
 | `TestRestoringAVersion` | Ripristinare una versione |
 | `TestVersionsAreForWhoSeesTheNote` | Le versioni sono di chi può vedere la nota |
 
-### Fase 4 — task (11)
+### Fase 4 — task (11, scritti)
+
+`TestDeletedSpaceTakesItsTasks` manda lo spostamento del padre con una modifica che perde: prova anche che ciò che la
+richiesta sposta esce dallo space eliminato così com'è. `TestTaskFollowsTheRulesOfARecord` prova `invalid` `data`
+anche per un `\u0000`, che PostgreSQL non conserva.
 
 | Test | Che cosa prova |
 | --- | --- |
@@ -208,6 +212,8 @@ dicendolo nel commit; il resto deve continuare a passare senza modifiche.
 | 2 | `TestMigrationRemovesSharing` | La `010` ricrea `space_invitations`, nuova e vuota: si controlla che `pairings` non ci sia e che degli inviti di prima non resti nulla |
 | 2 | `TestAccountLifecycle` | L'elenco delle tabelle guadagna `space_invitations` |
 | 3 | `TestDeleteAccount`, `TestAccountLifecycle` | Le tabelle guadagnano `notes` e `note_versions`; una nota scritta in uno space altrui resta, senza autore |
+| 4 | `TestDeleteAccount`, `TestAccountLifecycle` | Le tabelle guadagnano `tasks`; una task scritta in uno space altrui resta, senza autore |
+| 4 | `TestAnInvalidNoteDoesNotStopTheOthers` | Un `data` con `\u0000` o un surrogato spaiato è `invalid` `data`, non un `500` dell'intera richiesta |
 | 2 | `newFixture` | Il server dei test ha `PublicURL`, come quello di `newFixtureWith`: i link d'invito iniziano da lì |
 
 ## Verifiche oltre i test automatici

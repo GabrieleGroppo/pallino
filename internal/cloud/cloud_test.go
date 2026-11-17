@@ -202,7 +202,52 @@ func TestTextHash(t *testing.T) {
 
 // TaskFault: one task per reason, in the order of its comment. Fine: no links, data `{}`, a parent that is
 // another task.
-func TestTaskFault(t *testing.T) { phase(t, 4) }
+func TestTaskFault(t *testing.T) {
+	l := DefaultLimits
+	at := time.Date(2026, 11, 16, 10, 0, 0, 0, time.UTC)
+	good := func() TaskState {
+		return TaskState{ID: "t", SpaceID: "s", ProjectID: "p", NoteID: "n", UpdatedAt: at, BaseRevision: 3,
+			Data: []byte(`{"schema":1,"title":"Write","done":false}`)}
+	}
+	fine := map[string]func(*TaskState){
+		"as it is":                  func(t *TaskState) {},
+		"no links":                  func(t *TaskState) { t.ProjectID, t.NoteID, t.ParentID = "", "", "" },
+		"data {}":                   func(t *TaskState) { t.Data = []byte(" {} ") },
+		"a parent that is another":  func(t *TaskState) { t.ParentID = "other" },
+		"base 0":                    func(t *TaskState) { t.BaseRevision = 0 },
+		"data of exactly the limit": func(t *TaskState) { t.Data = []byte(`{"x":"` + strings.Repeat("a", l.TaskDataBytes-8) + `"}`) },
+	}
+	for name, change := range fine {
+		task := good()
+		change(&task)
+		if got := TaskFault(task, l); got != "" {
+			t.Errorf("%s: fault %q", name, got)
+		}
+	}
+	faults := []struct {
+		name, want string
+		change     func(*TaskState)
+	}{
+		{"zero updated_at", "updated_at", func(t *TaskState) { t.UpdatedAt = time.Time{} }},
+		{"negative base", "base_revision", func(t *TaskState) { t.BaseRevision = -1 }},
+		{"data []", "data", func(t *TaskState) { t.Data = []byte(`[]`) }},
+		{"data string", "data", func(t *TaskState) { t.Data = []byte(`"x"`) }},
+		{"data null", "data", func(t *TaskState) { t.Data = []byte(`null`) }},
+		{"data empty", "data", func(t *TaskState) { t.Data = nil }},
+		{"data two values", "data", func(t *TaskState) { t.Data = []byte(`{} {}`) }},
+		{"data past the limit", "data", func(t *TaskState) { t.Data = []byte(`{"x":"` + strings.Repeat("a", l.TaskDataBytes-7) + `"}`) }},
+		{"its own parent", "parent_id", func(t *TaskState) { t.ParentID = t.ID }},
+		{"two faults answer the first", "updated_at", func(t *TaskState) { t.UpdatedAt = time.Time{}; t.ParentID = t.ID }},
+		{"data before parent", "data", func(t *TaskState) { t.Data = []byte(`[]`); t.ParentID = t.ID }},
+	}
+	for _, c := range faults {
+		task := good()
+		c.change(&task)
+		if got := TaskFault(task, l); got != c.want {
+			t.Errorf("%s: fault %q, want %q", c.name, got, c.want)
+		}
+	}
+}
 
 // Page: ParsePage(p.String()) gives p back for every stage, with revision 0 and a large one, with an empty key and
 // a key of kind+ID+space; the string is base64url without padding and at most 512 characters. ParsePage refuses

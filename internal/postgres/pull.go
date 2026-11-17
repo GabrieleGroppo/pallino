@@ -7,8 +7,8 @@ import (
 	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
 )
 
-// The pull: what changed for an account since its cursor (docs/API.md, "Il giro di pull"). Projects, notes and
-// deletions; phase 4 adds the stage readers of tasks and subtasks.
+// The pull: what changed for an account since its cursor (docs/API.md, "Il giro di pull"). Projects, notes, tasks,
+// subtasks and deletions.
 //
 // What an account sees. A record is visible to an account when the account is a member of the record's space;
 // nothing else gives access, and the creator of a record has no more right to it than any member.
@@ -28,8 +28,8 @@ import (
 //   - the first request of a round (no page) fixes `until`, the caller's head after the writes of that request;
 //   - every page holds the CURRENT state of the rows with seen > since, rows past `until` included: nothing is
 //     held back, so a row changed during the round is at most delivered twice, never skipped;
-//   - a page ends at Limits.PageRecords records or Limits.PageBytes of note text and data, and always holds at
-//     least one record;
+//   - a page ends at Limits.PageRecords records or Limits.PageBytes of note text, note data and task data, and
+//     always holds at least one record;
 //   - `more` is true while a stage has rows left or a later stage has any; `page` then says where to go on;
 //   - the cursor to save is `since` while `more`, and `until` when the round is over.
 //
@@ -118,7 +118,35 @@ type stageReader func(ctx context.Context, tx *sql.Tx, user string, since int64,
 var stageReaders = map[cloud.Stage]stageReader{
 	cloud.StageProjects: pullProjects,
 	cloud.StageNotes:    pullNotes,
+	cloud.StageTasks:    pullTasks(false),
+	cloud.StageSubtasks: pullTasks(true),
 	cloud.StageDeleted:  pullDeleted,
+}
+
+// pullTasks reads the tasks new for user: those without a parent, or the subtasks. A task is in the stage of what
+// it is now: one that gained or lost its parent during a round is read in its new stage, by the revision of that
+// change. Its bytes, toward Limits.PageBytes, are its data.
+func pullTasks(subtasks bool) stageReader {
+	return func(ctx context.Context, tx *sql.Tx, user string, since int64, page cloud.Page, limit int) ([]pulled, error) {
+		rows, err := tx.QueryContext(ctx, `SELECT `+taskColumns+`,GREATEST(k.revision,m.revision) AS seen
+FROM `+taskJoins+` JOIN space_memberships m ON m.space_id=k.space_id AND m.user_id=$1
+WHERE (k.parent_id IS NOT NULL)=$6 AND GREATEST(k.revision,m.revision)>$2 AND (GREATEST(k.revision,m.revision),k.id::text COLLATE "C")>($3::bigint,$4::text COLLATE "C")
+ORDER BY seen,k.id::text COLLATE "C" LIMIT $5`, user, since, page.Revision, page.Key, limit, subtasks)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		var out []pulled
+		for rows.Next() {
+			var seen int64
+			t, err := scanTask(rows, &seen)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, pulled{seen: seen, key: t.ID, bytes: int64(len(t.Data)), add: func(d *cloud.SyncDelta) { d.Tasks = append(d.Tasks, *t) }})
+		}
+		return out, rows.Err()
+	}
 }
 
 // pullNotes reads the notes new for user. A note's text travels when it is new for user too: when its
@@ -184,6 +212,7 @@ WHERE t.revision>$2 AND (t.revision,t.kind||':'||t.id::text||':'||coalesce(t.spa
 AND `+tombstoneSeen+`
 AND NOT EXISTS(SELECT 1 FROM projects p JOIN space_memberships m ON m.space_id=p.space_id AND m.user_id=$1 WHERE t.kind='project' AND p.id=t.id)
 AND NOT EXISTS(SELECT 1 FROM notes n JOIN space_memberships m ON m.space_id=n.space_id AND m.user_id=$1 WHERE t.kind='note' AND n.id=t.id)
+AND NOT EXISTS(SELECT 1 FROM tasks k JOIN space_memberships m ON m.space_id=k.space_id AND m.user_id=$1 WHERE t.kind='task' AND k.id=t.id)
 ORDER BY t.revision,t.kind||':'||t.id::text||':'||coalesce(t.space_id::text,'') COLLATE "C" LIMIT $5`, user, since, page.Revision, page.Key, limit)
 	if err != nil {
 		return nil, err

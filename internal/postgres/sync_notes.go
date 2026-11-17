@@ -41,7 +41,8 @@ func (st *syncState) touch(ctx context.Context, tx *sql.Tx, space string, revisi
 // writeNote applies one note of a request and returns its outcome. In this order, stopping at the first that
 // answers:
 //
-//  1. cloud.NoteFault → "invalid", with the reason, and no record.
+//  1. cloud.NoteFault, or data PostgreSQL can't keep (dataFault, sync_tasks.go) → "invalid", with the reason, and
+//     no record.
 //  2. The caller is not a member of n.SpaceID, or the space does not exist → "invalid_space", no record.
 //  3. noteAt(n.ID):
 //     - alive in a space the caller is not in, or known only by tombstones of spaces the caller is not in →
@@ -78,7 +79,11 @@ func (st *syncState) touch(ctx context.Context, tx *sql.Tx, space string, revisi
 // the request, and the outcome is read again after it.
 func writeNote(ctx context.Context, tx *sql.Tx, st *syncState, n cloud.NoteState) (cloud.SyncOutcome, error) {
 	out := cloud.SyncOutcome{Kind: cloud.KindNote, ID: n.ID, Code: cloud.OutcomeSettled}
-	if fault := cloud.NoteFault(n, st.limits); fault != "" {
+	fault, err := dataFault(ctx, tx, cloud.NoteFault(n, st.limits), n.Data)
+	if err != nil {
+		return out, err
+	}
+	if fault != "" {
 		out.Code, out.Reason = cloud.OutcomeInvalid, fault
 		return out, nil
 	}
@@ -242,9 +247,9 @@ func setText(ctx context.Context, tx *sql.Tx, id, title, body string, blobs []cl
 // writeNote when the caller can't see it. Otherwise cloud.Decide(base, deleted_at, stored, now), where the stored
 // instant is the later of updated_at and text_updated_at: a deletion older than the last thing written loses.
 // Accepted: the note goes (its versions with it, by cascade), its tombstone stays in its space with one revision,
-// and endNote clears what pointed at it (phase 4). The outcome is "settled" with the tombstone, or with the note
-// when the deletion lost; a note already deleted answers with its tombstone and takes no revision; a note the
-// server never saw answers "settled" with nothing, and no tombstone is written.
+// and the space is touched, so that settleLinks clears note_id on its tasks, which stay. The outcome is "settled"
+// with the tombstone, or with the note when the deletion lost; a note already deleted answers with its tombstone
+// and takes no revision; a note the server never saw answers "settled" with nothing, and no tombstone is written.
 func deleteNote(ctx context.Context, tx *sql.Tx, st *syncState, d cloud.Deletion) (cloud.SyncOutcome, error) {
 	out := cloud.SyncOutcome{Kind: cloud.KindNote, ID: d.ID, Code: cloud.OutcomeSettled}
 	if fault := deletionFault(d); fault != "" {

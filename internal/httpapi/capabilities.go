@@ -42,7 +42,7 @@ func (a *API) capabilityRoutes(mux *http.ServeMux) {
 }
 
 // syncKinds are the kinds of content POST /v1/sync accepts: each phase adds its own.
-var syncKinds = []cloud.Kind{cloud.KindProject, cloud.KindNote}
+var syncKinds = []cloud.Kind{cloud.KindProject, cloud.KindNote, cloud.KindTask}
 
 func accepts(kind cloud.Kind) bool {
 	for _, k := range syncKinds {

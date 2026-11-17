@@ -45,5 +45,15 @@ const MaxTaskLevels = 2
 //
 // A link to something missing is not a fault: the task is saved without it.
 func TaskFault(t TaskState, l Limits) string {
-	panic(todo)
+	switch {
+	case t.UpdatedAt.IsZero():
+		return "updated_at"
+	case t.BaseRevision < 0:
+		return "base_revision"
+	case !jsonObject(t.Data, l.TaskDataBytes):
+		return "data"
+	case t.ParentID != "" && t.ParentID == t.ID:
+		return "parent_id"
+	}
+	return ""
 }

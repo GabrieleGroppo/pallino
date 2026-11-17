@@ -64,12 +64,8 @@ func syncRound(ctx context.Context, tx *sql.Tx, w *writing, user string, r cloud
 			return cloud.SyncDelta{}, err
 		}
 	}
-	// Tasks arrive with phase 4; until then they are a kind this server does not know.
-	if len(r.Tasks) > 0 {
-		return cloud.SyncDelta{}, cloud.ErrInvalid
-	}
 	for _, d := range r.Deleted {
-		if d.Kind != cloud.KindProject && d.Kind != cloud.KindNote {
+		if d.Kind != cloud.KindProject && d.Kind != cloud.KindNote && d.Kind != cloud.KindTask {
 			return cloud.SyncDelta{}, cloud.ErrInvalid
 		}
 	}
@@ -81,6 +77,9 @@ func syncRound(ctx context.Context, tx *sql.Tx, w *writing, user string, r cloud
 	}
 	for _, n := range r.Notes {
 		ahead = ahead || n.BaseRevision > head || (n.Text != nil && n.Text.BaseRevision > head)
+	}
+	for _, t := range r.Tasks {
+		ahead = ahead || t.BaseRevision > head
 	}
 	for _, d := range r.Deleted {
 		ahead = ahead || d.BaseRevision > head
@@ -120,7 +119,7 @@ func syncRound(ctx context.Context, tx *sql.Tx, w *writing, user string, r cloud
 			return cloud.SyncDelta{}, err
 		}
 	}
-	outcomes := make([]cloud.SyncOutcome, 0, len(r.Projects)+len(r.Notes)+len(r.Deleted))
+	outcomes := make([]cloud.SyncOutcome, 0, len(r.Projects)+len(r.Notes)+len(r.Tasks)+len(r.Deleted))
 	for _, v := range r.Projects {
 		o, err := writeProject(ctx, tx, st, v)
 		if err != nil {
@@ -136,13 +135,31 @@ func syncRound(ctx context.Context, tx *sql.Tx, w *writing, user string, r cloud
 		}
 		outcomes = append(outcomes, o)
 	}
-	// 5. Deletions of notes.
-	for i, d := range r.Deleted {
-		if d.Kind != cloud.KindNote {
-			continue
+	// 4. Tasks: those without a parent first, then the subtasks, each group in the order sent. The outcomes keep
+	// the order of the request.
+	tasks := make([]cloud.SyncOutcome, len(r.Tasks))
+	for _, subtasks := range []bool{false, true} {
+		for i, t := range r.Tasks {
+			if (t.ParentID != "") != subtasks {
+				continue
+			}
+			var err error
+			if tasks[i], err = writeTask(ctx, tx, st, t); err != nil {
+				return cloud.SyncDelta{}, err
+			}
 		}
+	}
+	outcomes = append(outcomes, tasks...)
+	// 5. Deletions of notes and tasks, in the order sent.
+	for i, d := range r.Deleted {
 		var err error
-		if deletions[i], err = deleteNote(ctx, tx, st, d); err != nil {
+		switch d.Kind {
+		case cloud.KindNote:
+			deletions[i], err = deleteNote(ctx, tx, st, d)
+		case cloud.KindTask:
+			deletions[i], err = deleteTask(ctx, tx, st, d)
+		}
+		if err != nil {
 			return cloud.SyncDelta{}, err
 		}
 	}
@@ -174,6 +191,11 @@ func syncRound(ctx context.Context, tx *sql.Tx, w *writing, user string, r cloud
 				if look.note != nil {
 					o.Note = look.note.public(withText)
 				}
+			}
+		case o.Task != nil:
+			var look taskLook
+			if look, err = taskAt(ctx, tx, user, o.Task.ID, false); err == nil {
+				o.Task, o.Deleted = look.task, look.gone
 			}
 		}
 		if err != nil {

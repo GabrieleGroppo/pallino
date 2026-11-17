@@ -94,6 +94,16 @@ func (in roundRequest) request(l cloud.Limits) (cloud.SyncRequest, bool) {
 		}
 		out.Notes = append(out.Notes, note)
 	}
+	for _, v := range in.Tasks {
+		project, okProject := link(v.ProjectID)
+		note, okNote := link(v.NoteID)
+		parent, okParent := link(v.ParentID)
+		if !okProject || !okNote || !okParent || !once(cloud.KindTask, v.ID) || !uuidPattern.MatchString(v.SpaceID) {
+			return out, false
+		}
+		out.Tasks = append(out.Tasks, cloud.TaskState{ID: strings.ToLower(v.ID), SpaceID: strings.ToLower(v.SpaceID),
+			ProjectID: project, NoteID: note, ParentID: parent, UpdatedAt: v.UpdatedAt, BaseRevision: v.BaseRevision, Data: []byte(v.Data)})
+	}
 	for _, d := range in.Deleted {
 		kind := cloud.Kind(d.Kind)
 		if d.Kind == "" {

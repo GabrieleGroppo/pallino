@@ -151,6 +151,23 @@ Confermate il 16 novembre 2026. Chiudono le cinque decisioni aperte di
 
 ### Fase 4 — task
 
+**Fatta.** Rispetto a quanto scritto qui sotto:
+
+- `endNote` ed `endTask` non esistono: come `endProject` nella fase 3, l'eliminazione di una nota o di una task tocca
+  il suo space, e `settleLinks`, sullo stato finale della richiesta, svuota `note_id` e `parent_id` di ciò che vi
+  puntava. Se li svuotassero subito, una task eliminata nella stessa richiesta della sua nota verrebbe prima riparata
+  con una revisione nuova, e la sua eliminazione, fatta dalla revisione di prima, avrebbe una base superata
+  (`TestTaskStaysWhenWhatItPointsAtGoes`);
+- `taskAt` prende `strict` come `noteAt`: per una scrittura contano solo le tombstone degli space di cui si è membri
+  ora;
+- una task spostata fuori da uno space che la stessa richiesta elimina ne esce anche se la sua modifica perde, così
+  com'è sul server, come note e progetti (`TestDeletedSpaceTakesItsTasks` lo prova);
+- un `data` che è JSON valido ma che PostgreSQL non sa conservare in `jsonb` (un `\u0000`, un surrogato spaiato, un
+  numero oltre `numeric`) è `invalid` con `reason` `data`, per le task e anche per le note: prima una nota così
+  faceva fallire con `500` l'intera richiesta, a ogni nuovo invio. Lo dice `pg_input_is_valid`, che chiede
+  PostgreSQL 16 o successivo, come i test;
+- nel giro una task sta nella tappa di ciò che è ora (con o senza padre), e il suo `data` conta per `PageBytes`.
+
 - **Migrazione**: `012_tasks.sql`.
 - **`internal/cloud`**: `TaskFault`.
 - **`internal/postgres`**: tutto `sync_tasks.go`; in `integrity.go` `endTask` e le righe delle task in
