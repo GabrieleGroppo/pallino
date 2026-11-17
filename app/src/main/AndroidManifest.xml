@@ -55,6 +55,13 @@
                 <data android:host="${cloudHost}" />
                 <data android:path="/invite" />
             </intent-filter>
+            <!-- the same invitation from its QR code (pallino://invite#secret): a camera opens it here, on any server -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pallino" android:host="invite" />
+            </intent-filter>
         </activity>
 
         <activity

@@ -632,8 +632,9 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
   Con l'app aperta, una modifica fatta su un altro dispositivo arriva subito: l'app ascolta gli eventi del server e
   smette di farlo quando esce dallo schermo.
 - Uno space si può **condividere** con un altro account dello stesso server: nella pagina dello space, *Invite
-  someone* mostra un QR code e un link, validi per una persona e sette giorni. Chi lo riceve entra da Profilo →
-  *Join a shared space* (o aprendo il link). Tutti vedono e cambiano i progetti; nome, colore e prompt sono
+  someone* mostra un QR code e un link, validi per una persona e sette giorni. Il QR, inquadrato con la fotocamera,
+  apre Pallino direttamente su *Join* (`pallino://invite#…`), sul server del proprio account; il link si manda in un
+  messaggio, e chi lo riceve entra da Profilo → *Join a shared space* (o aprendo il link). Tutti vedono e cambiano i progetti; nome, colore e prompt sono
   dell'owner, che può togliere chi vuole; un membro può uscire. Chi esce o viene tolto perde lo space dal telefono;
   task e note che aveva solo lì vanno nel suo cestino.
 - Anche le **note** (liste, bookmark e template compresi) vanno sull'account e tornano, negli space propri e in quelli

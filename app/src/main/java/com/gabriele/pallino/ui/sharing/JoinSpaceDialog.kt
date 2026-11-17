@@ -43,7 +43,7 @@ fun JoinSpaceDialog(state: JoinSpaceUiState, onAction: (JoinSpaceAction) -> Unit
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (preview == null) {
-                    Text("Paste the link of the invitation you were sent, or open it on this phone.", fontSize = 14.sp)
+                    Text("Paste the link of the invitation you were sent, open it on this phone, or scan its QR code with the camera.", fontSize = 14.sp)
                     OutlinedTextField(
                         value = state.link, onValueChange = { onAction(JoinSpaceAction.LinkChanged(it)) },
                         label = { Text("Invitation link") }, singleLine = true, modifier = Modifier.fillMaxWidth(),

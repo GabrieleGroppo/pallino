@@ -10,6 +10,7 @@ import com.gabriele.pallino.data.account.CloudAccount
 import com.gabriele.pallino.data.sharing.InvitationPreview
 import com.gabriele.pallino.data.sharing.SharingRepository
 import com.gabriele.pallino.data.sharing.SharingResult
+import com.gabriele.pallino.logic.sharing.InvitationLink
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -21,7 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Joining a shared space with an invitation: its [link] (opened from it, or pasted), then where it leads
+ * Joining a shared space with an invitation: its [link] (opened from it or its QR code, or pasted), then where it leads
  * ([preview]), then the [name] to have there. [problem] says what went wrong; [joined] once in.
  */
 data class JoinSpaceUiState(
@@ -53,9 +54,14 @@ class JoinSpaceViewModel(
 
     init {
         viewModelScope.launch {
+            val signedIn = account.observeAccount().first() as? CloudAccount.SignedIn
             // the name in the space: the first name of the account, unless one was typed
-            val first = (account.observeAccount().first() as? CloudAccount.SignedIn)?.profile?.firstName.orEmpty()
+            val first = signedIn?.profile?.firstName.orEmpty()
             state.update { if (it.name.isEmpty()) it.copy(name = first) else it }
+            // from a QR code (pallino://invite#…): the link is the one on this account's server
+            if (signedIn != null && InvitationLink.isForApp(link)) {
+                state.update { if (it.link == link) it.copy(link = InvitationLink.onServer(link, signedIn.server)) else it }
+            }
             if (link.isNotBlank()) look()
         }
     }

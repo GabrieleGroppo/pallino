@@ -221,9 +221,13 @@ rifiutato anche nel livello dati. Restano fuori:
   `/.well-known/assetlinks.json` con l'impronta della firma dell'app (lavoro del backend, voce «Passkey / Digital
   Asset Links» del suo backlog). Finché manca: Profilo → Join a shared space, incollando il link, oppure «Apri link
   supportati» nelle impostazioni Android di Pallino.
-- **Pagina `/invite` sul server**: scansionato con la fotocamera, il QR apre il browser su `PUBLIC_URL/invite`, che
-  oggi il server non serve. Una pagina minima che dica «apri con Pallino» (o la PWA) va fatta nel backend o in
-  pallino-web.
+- **QR che apre l'app** (fatto): il QR non porta più `PUBLIC_URL/invite#<segreto>` ma `pallino://invite#<segreto>`
+  (`logic/sharing/InvitationLink`), con un intent filter suo: la fotocamera apre Pallino su Join invece del browser, e
+  il link si ricompone sul server dell'account di chi lo inquadra. Per ora si dà per scontato che i due account siano
+  sullo stesso server; se un giorno potranno essere su server diversi, il QR dovrà portare anche il server.
+- **Pagina `/invite` sul server**: il *link* mandato in un messaggio apre ancora il browser su `PUBLIC_URL/invite`
+  finché l'App Link non è verificato, e oggi il server non serve quella pagina. Una pagina minima che dica «apri con
+  Pallino» (o la PWA) va fatta nel backend o in pallino-web.
 - Elenco e revoca degli inviti in attesa, rinomina di sé nello space dopo l'ingresso: le route ci sono, l'interfaccia no.
 
 Con i soli progetti è già provabile da due account.

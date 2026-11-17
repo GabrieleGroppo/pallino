@@ -55,6 +55,15 @@ class JoinSpaceViewModelTest {
         assertEquals("You are in Casa", messages.current.value?.text)
     }
 
+    @Test fun aScannedQrCodeIsTheLinkOnTheAccountsServer() = runTest {
+        val model = model("pallino://invite#" + "s".repeat(43))
+        assertEquals(link, model.uiState.value.link)
+        assertEquals("preview $link", sharing.calls.last())
+        model.onAction(JoinSpaceAction.Join)
+        runCurrent()
+        assertEquals("accept $link as Anna", sharing.calls.last())
+    }
+
     @Test fun aPastedLinkIsLookedAtOnlyWhenAsked() = runTest {
         val model = model("")
         assertTrue(sharing.calls.isEmpty())

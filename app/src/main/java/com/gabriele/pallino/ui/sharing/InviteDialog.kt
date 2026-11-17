@@ -20,13 +20,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.sharing.Invitation
+import com.gabriele.pallino.logic.sharing.InvitationLink
 import com.gabriele.pallino.ui.theme.Ink
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
- * An invitation to [spaceName] just made: its QR code, to scan from another phone, and its link, to send. The link
+ * An invitation to [spaceName] just made: its QR code, to scan from another phone with Pallino (it opens the app's
+ * Join, not the server's page), and its link, to send. The link
  * can't be read again once this is closed (the server keeps only its fingerprint), so it says so.
  */
 @Composable
@@ -40,7 +42,11 @@ fun InviteDialog(spaceName: String, invitation: Invitation, onDismiss: () -> Uni
         title = { Text("Invite to $spaceName") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                QrImage(invitation.link, "QR code of the invitation to $spaceName", Modifier.fillMaxWidth().widthIn(max = 280.dp))
+                // the QR code opens the app, not a browser: whoever scans it joins on their own account's server
+                QrImage(
+                    InvitationLink.forApp(invitation.link) ?: invitation.link, "QR code of the invitation to $spaceName",
+                    Modifier.fillMaxWidth().widthIn(max = 280.dp),
+                )
                 Text(
                     "One person with a Pallino Cloud account on this server can join with it, until $until. " +
                         "They see everything in $spaceName and can change its projects; only you can rename it or remove people.",

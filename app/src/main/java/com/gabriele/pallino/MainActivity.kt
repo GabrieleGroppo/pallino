@@ -20,6 +20,7 @@ import com.gabriele.pallino.notify.ReminderAlarms
 import com.gabriele.pallino.ui.Open
 import com.gabriele.pallino.ui.Pallino
 import com.gabriele.pallino.data.logProblem
+import com.gabriele.pallino.logic.sharing.InvitationLink
 
 class MainActivity : ComponentActivity() {
     /** Where a notification sends the app (a task, Tasks, Focus's review); the app clears it once there. */
@@ -45,9 +46,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** An invitation's link (`…/invite#…`) the app was opened with: the root of the UI asks whether to join. */
+    /**
+     * An invitation the app was opened with, from its QR code (`pallino://invite#…`) or its link (`…/invite#…`): the
+     * root of the UI asks whether to join.
+     */
     private fun takeInvite(intent: Intent) {
-        val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && it.path == "/invite" && !it.fragment.isNullOrEmpty() } ?: return
+        val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && !it.fragment.isNullOrEmpty() }
+            ?.takeIf { it.path == "/invite" || (it.scheme == InvitationLink.SCHEME && it.host == InvitationLink.HOST) } ?: return
         (application as PallinoApp).container.openedInvite.value = link.toString()
     }
 
