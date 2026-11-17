@@ -692,6 +692,24 @@ Verifica: 904 test, lint senza errori, build FOSS. `CloudServerSyncTest` (13 tes
 contro pallino-cloud `dev` su PostgreSQL 16, con `TEST_CLOUD_ROTATE_EPOCHS` per il ripristino. Non provato
 sull'emulatore: nessun emulatore in questa sessione. Piano e limiti: `docs/CLOUD-PLAN.md`.
 
+## Note sincronizzate e versioni (17 novembre 2026)
+
+- Room 13, `note_sync` (`NoteSyncEntity`): basi e segni separati per intestazione e testo, `raw` (l'ultimo `data`),
+  `error`. `NoteSyncMarks` segna nella stessa transazione di `RoomPersistence.saveNotes` e `RoomStore.updateNote`.
+- `data/sync`: `PendingNote`, `NoteWrite`/`RemoteNote` in `SyncExchange.kt`, `NoteDataCodec` (DATA.md, campi
+  sconosciuti conservati). `ContentSyncStore.prepareNotes`, `startKinds`, `renewNoteId`; `RoomContentSyncStore.applyNotes`
+  applica record, esiti ed eliminazioni nella transazione dei progetti e del cursore (`DataEditor.takeNotes`,
+  `changeNoteId`).
+- Le note contano come «da inviare» solo con un server che le tiene (`kinds`), il loro testo parte dopo 15 s di quiete
+  (`SyncWorker` riprova finché qualcosa aspetta).
+- `data/notes`: `NoteVersionRepository`, `NoteVersion`, `VersionsResult`; `CloudNoteVersionRepository` su
+  `VersionsApi`. `ui/notes/NoteHistoryViewModel` e `NoteHistoryRoute` (History nel menu della nota).
+
+Verifica: 922 test, lint senza errori, build FOSS. `CloudServerSyncTest` (21) contro pallino-cloud `dev`: due telefoni,
+un'intestazione e un testo cambiati insieme, due testi con l'altro nelle versioni e il ripristino, eliminazioni,
+note di prima del sync, ID che non sono UUID, 601 note con una da 500 KB, una nota in uno space condiviso. Non provato
+sull'emulatore: nessun emulatore in questa sessione.
+
 ## Identità Android Pallino (3 novembre 2026)
 
 L'applicationId è it.gabrielegroppo.pallino. Il codice Kotlin e il namespace restano com.gabriele.pallino.

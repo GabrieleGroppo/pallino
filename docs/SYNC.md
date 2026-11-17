@@ -49,6 +49,8 @@ cursore e qui nulla aspetta di essere inviato, finisce lì, con una richiesta e 
 parte il sync. Il motore conosce sessione, API, eventi e store per interfaccia; i DTO restano in `remote`.
 Ciò che viene dopo (protocollo 2, condivisione, note, task, immagini) è in `docs/CLOUD-PLAN.md`.
 
+Dal 17 novembre anche le note (fase 3 di `docs/CLOUD-PLAN.md`), con la cronologia dei testi sul server.
+
 Contro il server di pallino-cloud `dev` del 17 novembre (protocollo 2, space condivisi, note): `CloudServerSyncTest`
 con `TEST_CLOUD_URL`. Il motore rimanda il `page` di un giro a più pagine, ignora le eliminazioni che non sono di
 progetti, e uno space condiviso da un altro account tiene il suo nome quando qui ce n'è uno uguale.

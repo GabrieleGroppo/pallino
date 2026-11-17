@@ -24,6 +24,7 @@ import com.gabriele.pallino.data.settings.local.RoomSettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.sync.ContentSyncRepository
 import com.gabriele.pallino.data.sharing.SharingRepository
+import com.gabriele.pallino.data.notes.NoteVersionRepository
 import com.gabriele.pallino.data.sync.SyncScheduler
 import com.gabriele.pallino.data.push.PushRegistrar
 import com.gabriele.pallino.logic.sync.KeepInSync
@@ -62,6 +63,8 @@ class AppContainer(
     contentSync: ContentSyncRepository? = null,
     /** Spaces shared between accounts of the same server; none in tests that don't need it. */
     val sharing: SharingRepository? = null,
+    /** The versions of the notes' texts the server keeps; none in tests that don't need them. */
+    val noteVersions: NoteVersionRepository? = null,
     scheduler: SyncScheduler? = null,
     push: PushRegistrar? = null,
     network: kotlinx.coroutines.flow.Flow<Unit>? = null,

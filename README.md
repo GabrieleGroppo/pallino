@@ -636,7 +636,11 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
   *Join a shared space* (o aprendo il link). Tutti vedono e cambiano i progetti; nome, colore e prompt sono
   dell'owner, che può togliere chi vuole; un membro può uscire. Chi esce o viene tolto perde lo space dal telefono;
   task e note che aveva solo lì vanno nel suo cestino.
-- Ordine degli space, persone, note e task restano sul telefono.
+- Anche le **note** (liste, bookmark e template compresi) vanno sull'account e tornano, negli space propri e in quelli
+  condivisi. Fissarne una non rimanda il suo testo; il testo parte qualche secondo dopo che si smette di scrivere. Se
+  due telefoni scrivono la stessa nota resta l'ultimo testo, e l'altro è in *History*, nel menu della nota, da dove si
+  può rimettere. Le immagini delle note, per ora, restano sul telefono che le ha.
+- Ordine degli space, persone e task restano sul telefono.
 - *Erase all data* e il ripristino di un backup riguardano solo il telefono: non eliminano space sull'account. Al
   sync successivo gli space dell'account tornano e si uniscono per nome a quelli del telefono.
 

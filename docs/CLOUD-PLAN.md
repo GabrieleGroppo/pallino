@@ -1,7 +1,7 @@
 # Pallino Cloud nell'app: piano
 
-Stato: piano del 17 novembre 2026, approvato lo stesso giorno con le decisioni della sezione 8. Fatte le fasi 0, 1 e
-2 (sezione 5, «Fatta» sotto ciascuna); la 3 è in corso, la 4 e la 5 aspettano il server.
+Stato: piano del 17 novembre 2026, approvato lo stesso giorno con le decisioni della sezione 8. Fatte le fasi 0, 1, 2
+e 3 (sezione 5, «Fatta» sotto ciascuna); la 4 (task) e la 5 (immagini) aspettano il server.
 
 Fonti: pallino-cloud `dev` (`46778d3`, 17 novembre 2026), che contiene `content-sync` e lo scheletro di
 `ccr-d03d9617-hbge8x`: `docs/API.md` (il contratto), `docs/DATA.md` (il contenuto di note e task),
@@ -249,6 +249,20 @@ Finita quando: due account sull'emulatore e su `scripts/second_device.py` condiv
 da uno arriva all'altro, il membro esce e lo space finisce nel suo cestino.
 
 ### Fase 3 — note e versioni
+
+**Fatta** (`ebf4f1e`, versioni nel commit dopo), con queste differenze da quanto scritto sotto:
+
+- Room 13, non 12: `note_sync` come descritta, senza `text_updated_at` di quiete a parte; il testo resta fermo 15 s
+  dopo l'ultima scrittura (`TEXT_QUIET`) e il worker riprova finché qualcosa aspetta.
+- **Applicare non è ancora a righe**: le note di una pagina vanno nell'editor in un solo salvataggio
+  (`DataEditor.takeNotes`), che carica tutte le note. Costa solo quando arrivano note (mai nel giro senza novità, che
+  non tocca gli store); con 10.000 note al primo collegamento si sente. Il percorso a righe, come `RoomStore.updateNote`
+  per una nota, è il prossimo passo di questa fase.
+- La prima volta che l'app sincronizza le note il cursore riparte da zero (`ContentSyncStore.startKinds`), per
+  portare quelle che gli altri telefoni avevano già mandato mentre questo le saltava.
+- `saved_version` negli esiti non è ancora mostrato: il testo perso è nella cronologia, che si apre da *History* nel
+  menu della nota.
+- Immagini: fino alla fase 5 un secondo dispositivo vede il segnaposto.
 
 - **Room** (12 o 13; su `dev` l'app è a Room 11 e le note hanno già `updated_at`): `note_sync` (`note_id`,
   `base_revision`, `updated_at`, `text_base_revision`, `text_updated_at`, `deleted_at`, `pending`, `text_pending`,

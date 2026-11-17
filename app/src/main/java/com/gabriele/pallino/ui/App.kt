@@ -20,6 +20,7 @@ import com.gabriele.pallino.ui.welcome.WelcomeRoute
 import com.gabriele.pallino.ui.welcome.WelcomeViewModel
 import com.gabriele.pallino.ui.spaces.SpaceConflictDialog
 import com.gabriele.pallino.ui.sharing.JoinSpaceRoute
+import com.gabriele.pallino.ui.notes.NoteHistoryViewModel
 import com.gabriele.pallino.ui.sharing.JoinSpaceViewModel
 import com.gabriele.pallino.ui.spaces.SpaceConflictViewModel
 import com.gabriele.pallino.ui.spaces.SpaceRoute
@@ -289,6 +290,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val spaceConflict by spaceConflicts.uiState.collectAsStateWithLifecycle()
     if (app.hasUser) spaceConflict.conflict?.let { SpaceConflictDialog(it, spaceConflict.moves, spaceConflicts::onAction) }
 
+    // a note's earlier texts, from a server that keeps them
+    val versionsFlow = remember(container) { container.noteVersions?.observeAvailable() ?: kotlinx.coroutines.flow.flowOf(false) }
+    val versionsAvailable by versionsFlow.collectAsStateWithLifecycle(false)
+
     // the app opened with an invitation's link: wherever the user is, it asks whether to join
     val invite by container.openedInvite.collectAsStateWithLifecycle()
     if (app.hasUser && container.sharing != null) invite?.let { link ->
@@ -430,6 +435,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     factory = NoteViewModel.factory(container, openNote),
                     noteId = openNote,
                     toaster = toaster,
+                    history = if (versionsAvailable) NoteHistoryViewModel.factory(container, openNote) else null,
                     onBack = { screen = noteBack },
                     onOpenTasksForNote = { id ->
                         tasksNoteFilter = id

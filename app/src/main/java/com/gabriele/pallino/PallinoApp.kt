@@ -25,6 +25,8 @@ import com.gabriele.pallino.data.sync.SyncScheduler
 import com.gabriele.pallino.data.sync.local.RoomContentSyncStore
 import com.gabriele.pallino.data.push.remote.FcmPushRegistrar
 import com.gabriele.pallino.data.sharing.local.RoomSharingStore
+import com.gabriele.pallino.data.notes.remote.CloudNoteVersionRepository
+import com.gabriele.pallino.data.notes.remote.HttpVersionsApi
 import com.gabriele.pallino.data.sharing.remote.CloudSharingRepository
 import com.gabriele.pallino.data.sharing.remote.HttpSharingApi
 import com.gabriele.pallino.data.push.remote.HttpDevicesApi
@@ -77,13 +79,14 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         val contentSync = CloudContentSyncRepository(session, HttpSyncApi(cloudHttp), HttpSpacesApi(cloudHttp), spaceStore,
             RoomContentSyncStore(data, spaceStore), SseSpaceEvents(session, UrlConnectionEventStream()), capabilities)
         val sharing = CloudSharingRepository(session, HttpSharingApi(cloudHttp), RoomSharingStore(data), capabilities, contentSync)
+        val versions = CloudNoteVersionRepository(session, HttpVersionsApi(cloudHttp), capabilities, contentSync)
         val push = FcmPushRegistrar(this, session, capabilities, HttpDevicesApi(cloudHttp))
         val models = FileLocalModelRepository(File(noBackupFilesDir, "ai-models"))
         val aiKeys = KeystoreAiKeyVault(this)
         // a model answering a long note takes longer than Pallino Cloud
         val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
         val ai = RoutingAiProvider(onDevice = LiteRtAiProvider(models), cloud = GeminiAiProvider(aiKeys, aiTransport))
-        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, sharing = sharing, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
+        AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
             attachments = LocalAttachmentRepository(this, data)).also { c ->
             c.appScope.launch(Dispatchers.IO) { open() }
             watchReminders(c)

@@ -451,9 +451,13 @@ fun NoteRoute(
     onOpenNote: (NoteId) -> Unit = {},
     initialEditing: Boolean = false,
     onUseTemplate: (NoteId) -> Unit = {},
+    /** The note's history on Pallino Cloud, when the server keeps it. */
+    history: ViewModelProvider.Factory? = null,
 ) = EntryScope("note:${noteId.value}") {
     val viewModel: NoteViewModel = viewModel(factory = factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showingHistory by remember { mutableStateOf(false) }
+    if (showingHistory && history != null) NoteHistoryRoute(history, "history:${noteId.value}") { showingHistory = false }
     val scope = rememberCoroutineScope()
     DisposableEffect(viewModel) { onDispose { viewModel.dismissExtraction() } }
     // out of sight, the app can be closed by Android: what is written is saved now, not after the pause
@@ -466,6 +470,7 @@ fun NoteRoute(
         pallinoFile = viewModel::pallino,
         addPicture = viewModel::addPicture,
         noteZip = viewModel::noteZip,
+        onHistory = history?.let { { showingHistory = true } },
         onMerge = { other, keepCurrent ->
             scope.launch {
                 val kept = viewModel.merge(other, keepCurrent)
@@ -495,6 +500,8 @@ fun NoteDetailScreen(
     addPicture: suspend (String) -> String? = { null },
     /** The note and its pictures in one zip, or null when it shows none. */
     noteZip: suspend (NoteFormat) -> ByteArray? = { null },
+    /** The earlier texts Pallino Cloud keeps of the note; null where there are none to ask for. */
+    onHistory: (() -> Unit)? = null,
 ) {
     if (state.isLoading) return
     val note = state.note
@@ -674,6 +681,14 @@ fun NoteDetailScreen(
                                             ?: pallinoFile()?.let { file -> exporter.savePallino(name, file) }
                                     }
                                 }
+                            },
+                        )
+                        if (onHistory != null) DropdownMenuItem(
+                            text = { Text("History", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.History, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                moreMenu = false
+                                onHistory()
                             },
                         )
                         if (!note.isTemplate) DropdownMenuItem(

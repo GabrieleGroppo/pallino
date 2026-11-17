@@ -118,6 +118,8 @@ class CloudServerSyncTest {
             // a minute ahead: a text just written doesn't wait for its quiet before it goes
             Clock.offset(Clock.systemUTC(), java.time.Duration.ofMinutes(1)))
         val sharing = CloudSharingRepository(session, HttpSharingApi(http), RoomSharingStore(data), capabilities, sync)
+        val versions = com.gabriele.pallino.data.notes.remote.CloudNoteVersionRepository(session,
+            com.gabriele.pallino.data.notes.remote.HttpVersionsApi(http), capabilities, sync)
         val spacesHere = RoomSpaceRepository(data)
         suspend fun spaceId(name: String) = data.edit { spaces.first { it.name == name }.id }
 
@@ -550,6 +552,32 @@ class CloudServerSyncTest {
         assertTrue("Groceries" !in c.notes())
         assertTrue(c.data.edit { trash.none { t -> t.notes.any { it.title == "Groceries" } } })
         assertEquals("bread, butter", a.notes()["Groceries"])
+    }
+
+    @Test fun anEarlierTextIsInTheHistoryAndComesBackOnBothPhones() = runBlocking {
+        a.write("Essay", "draft one")
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        val id = a.note("Essay").id
+        // both phones write it from the same text: the later is kept, and the other set aside (the same account
+        // replacing its own text within ten minutes keeps no version: API.md, «Versioni»)
+        a.data.edit { updateNote(note(id)!!.copy(body = "draft A")) }
+        Thread.sleep(20)
+        b.data.edit { updateNote(note(id)!!.copy(body = "draft B")) }
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals(SyncSpacesResult.Synced, a.sync.sync())
+        assertEquals("draft B", a.note("Essay").body)
+        assertTrue(a.versions.observeAvailable().first())
+        val listed = (a.versions.versions(id) as com.gabriele.pallino.data.notes.VersionsResult.Done).value
+        val earlier = listed.first { (a.versions.version(id, it.id) as com.gabriele.pallino.data.notes.VersionsResult.Done).value.body == "draft A" }
+        assertEquals(com.gabriele.pallino.data.notes.VersionsResult.Done(Unit), a.versions.restore(id, earlier.id))
+        assertEquals("draft A", a.note("Essay").body)
+        assertEquals(SyncSpacesResult.Synced, b.sync.sync())
+        assertEquals("draft A", b.note("Essay").body)
+        // a note only on this phone has no history yet
+        a.data.edit { addNote(com.gabriele.pallino.data.Note(com.gabriele.pallino.data.NoteId("00000000-0000-4000-8000-${UUID.randomUUID().toString().takeLast(12)}"), spaces.first().id, "Local", "x")) }
+        assertEquals(com.gabriele.pallino.data.notes.VersionsResult.NotOnAccount, a.versions.versions(a.note("Local").id))
     }
 
     /**

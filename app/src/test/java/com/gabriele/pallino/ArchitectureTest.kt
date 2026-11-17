@@ -75,7 +75,7 @@ class ArchitectureTest {
     }
 
     @Test fun pallinoCloudIsKnownByItsInterfaces() {
-        val cloud = "account|spaces|sync|push|sharing"
+        val cloud = "account|spaces|sync|push|sharing|notes"
         val inRemote = Regex("^data/($cloud)/remote/")
         val remote = Regex("^import com\\.gabriele\\.pallino\\.data\\.($cloud)\\.remote\\.")
         val store = Regex("^import com\\.gabriele\\.pallino\\.data\\.(spaces|sync)\\.local\\.")
