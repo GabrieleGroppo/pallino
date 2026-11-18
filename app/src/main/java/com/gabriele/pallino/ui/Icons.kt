@@ -44,6 +44,7 @@ object AppIcons {
             .build()
     val Check = stroke("M5 12l5 5 9-10", 2.6f)
     val CheckBold = stroke("M5 12l5 5 9-10", 3.2f)
+    val Key = stroke("M15.5 7.5l3 3L22 7l-3-3M21 2l-9.6 9.6" + circle(7.5f, 15.5f, 5.5f))
     val Lock = stroke("M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 8 0v4", 2.4f)
     val ChevronUp = stroke("M6 15l6-6 6 6", 2.4f)
     val ChevronDown = stroke("M6 9l6 6 6-6", 2.4f)

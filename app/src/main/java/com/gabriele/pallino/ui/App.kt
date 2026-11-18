@@ -13,6 +13,8 @@ import com.gabriele.pallino.ui.focus.FocusRoute
 import com.gabriele.pallino.ui.focus.FocusViewModel
 import com.gabriele.pallino.BuildConfig
 import com.gabriele.pallino.ui.account.AccountRoute
+import com.gabriele.pallino.ui.keys.ApiKeysRoute
+import com.gabriele.pallino.ui.keys.ApiKeysViewModel
 import com.gabriele.pallino.ui.account.AccountViewModel
 import com.gabriele.pallino.ui.profile.ProfileRoute
 import com.gabriele.pallino.ui.profile.ProfileViewModel
@@ -102,7 +104,7 @@ import com.gabriele.pallino.ui.common.LocalMessages
 import com.gabriele.pallino.ui.notes.PictureFiles
 import com.gabriele.pallino.ui.notes.LocalPictureFiles
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space }
+enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast, with an [action] such as Undo. */
 class Toaster {
@@ -317,7 +319,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Search -> screen = searchBack
             Screen.Task -> taskBackStep()
             Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
-            Screen.Space, Screen.Account -> screen = Screen.Profile
+            Screen.Space, Screen.Account, Screen.Keys -> screen = Screen.Profile
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
             else -> screen = Screen.Capture
         }
@@ -394,9 +396,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                         screen = Screen.Space
                     },
                     onOpenAccount = { screen = Screen.Account },
+                    onOpenKeys = { screen = Screen.Keys },
                 )
                 Screen.Account -> AccountRoute(
                     factory = AccountViewModel.factory(container),
+                    onBack = { screen = Screen.Profile },
+                )
+                Screen.Keys -> ApiKeysRoute(
+                    factory = ApiKeysViewModel.factory(container),
                     onBack = { screen = Screen.Profile },
                 )
                 Screen.Space -> SpaceRoute(

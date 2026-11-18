@@ -75,10 +75,10 @@ class ArchitectureTest {
     }
 
     @Test fun pallinoCloudIsKnownByItsInterfaces() {
-        val cloud = "account|spaces|sync|push|sharing|notes|blobs"
+        val cloud = "account|spaces|sync|push|sharing|notes|blobs|keys"
         val inRemote = Regex("^data/($cloud)/remote/")
         val remote = Regex("^import com\\.gabriele\\.pallino\\.data\\.($cloud)\\.remote\\.")
-        val store = Regex("^import com\\.gabriele\\.pallino\\.data\\.(spaces|sync|blobs)\\.local\\.")
+        val store = Regex("^import com\\.gabriele\\.pallino\\.data\\.(spaces|sync|blobs|keys)\\.local\\.")
         // the root (PallinoApp) makes each part once; everything else sees contracts and models, never an API, a DTO
         // or the session's keeper
         val reaching = sources("").filter { it.path().contains(File.separatorChar) && !inRemote.containsMatchIn(it.path()) }

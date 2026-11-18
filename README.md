@@ -649,6 +649,14 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
   ricorrenza e abitudine. Vince l'ultima modifica della task intera: se un telefono la completa offline e un altro la
   rinomina dopo, resta la rinomina. Una task assegnata a te lo è anche sugli altri tuoi telefoni; in uno space
   condiviso i membri sono persone dello space, e una task assegnata a un membro arriva a lui come sua.
+- Le **chiavi API** sono per un programma che agisce per te, come un server MCP: Profilo → Pallino Cloud → *API
+  keys*, con un server che le ha. Una chiave ha un nome, una scadenza (mai, 30 o 90 giorni, un anno) e, per ogni space
+  del telefono che è già sull'account, che cosa può fare con task, note e progetti (leggere, creare, modificare,
+  completare, rischedulare, eliminare…); un'azione diversa da leggere e creare accende anche *Read*. Crearla e
+  cambiarne i permessi chiedono di nuovo la password, rinominarla no. Il segreto (`pallino_…`) si vede una sola volta,
+  appena creata, fuori da screenshot e app recenti; si copia negli appunti come dato sensibile e non resta né sul
+  telefono né sul server, che ne tiene solo l'impronta. I permessi su space che non sono su questo telefono restano
+  come sono; *Revoke key* la spegne dalla richiesta successiva.
 - Ordine degli space e delle task, persone senza account e luoghi restano sul telefono.
 - *Erase all data* e il ripristino di un backup riguardano solo il telefono: non eliminano space sull'account. Al
   sync successivo gli space dell'account tornano e si uniscono per nome a quelli del telefono.

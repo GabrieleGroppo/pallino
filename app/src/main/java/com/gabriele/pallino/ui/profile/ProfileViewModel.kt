@@ -42,6 +42,8 @@ import com.gabriele.pallino.data.account.CloudError
 import com.gabriele.pallino.data.sync.ContentSyncRepository
 import com.gabriele.pallino.data.sync.RefusedProject
 import com.gabriele.pallino.data.sharing.SharingRepository
+import com.gabriele.pallino.data.keys.ApiKeyRepository
+import kotlinx.coroutines.flow.map
 import com.gabriele.pallino.logic.account.DeleteCloudAccount
 import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.logic.transfer.EraseThisPhone
@@ -89,6 +91,8 @@ data class ProfileUiState(
     val picturesAvailable: Boolean = false,
     /** The pictures of notes come in advance, on Wi-Fi, instead of when a note shows them. */
     val picturesInAdvance: Boolean = false,
+    /** Signed in to a server with API keys: they can be made and revoked. */
+    val keysAvailable: Boolean = false,
     /** The server offered for signing in (the development one in debug builds). */
     val defaultServer: String = "",
     val models: Map<LocalModel, ModelState> = emptyMap(),
@@ -147,6 +151,8 @@ class ProfileViewModel(
     private val sharing: SharingRepository? = null,
     /** The pictures of the notes on Pallino Cloud; none in tests that don't need them. */
     private val blobs: BlobRepository? = null,
+    /** The API keys of the account; none in tests that don't need them. */
+    private val keys: ApiKeyRepository? = null,
 ) : ViewModel() {
     private val modelJobs = mutableMapOf<LocalModel, Job>()
     private val modelStates = models?.states ?: MutableStateFlow(emptyMap<LocalModel, ModelState>())
@@ -165,11 +171,12 @@ class ProfileViewModel(
     private data class Services(val cloud: CloudAccount, val models: Map<LocalModel, ModelState>, val aiKey: SavedAiKey?,
         val refused: List<RefusedProject>, val offers: Offers)
 
-    /** What the server offers: sharing, the pictures, and whether they come in advance. */
-    private data class Offers(val sharing: Boolean = false, val pictures: Boolean = false, val picturesInAdvance: Boolean = false)
+    /** What the server offers: sharing, the pictures and whether they come in advance, API keys. */
+    private data class Offers(val sharing: Boolean = false, val pictures: Boolean = false, val picturesInAdvance: Boolean = false,
+        val keys: Boolean = false)
 
     private val offers = combine(sharing?.observeAvailable() ?: flowOf(false), blobs?.observeAvailable() ?: flowOf(false),
-        blobs?.observePrefetch() ?: flowOf(false), ::Offers)
+        blobs?.observePrefetch() ?: flowOf(false), keys?.observeOffer()?.map { it != null } ?: flowOf(false), ::Offers)
 
     private val services = combine(account.observeAccount(), modelStates, aiKey?.observeKey() ?: flowOf(null),
         sync?.observeRefused() ?: flowOf(emptyList()), offers, ::Services)
@@ -185,6 +192,7 @@ class ProfileViewModel(
             openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size, places = l.places,
             trash = t, pendingBackup = p, cloud = cloud, refused = if (cloud is CloudAccount.SignedIn) refused else emptyList(),
             sharingAvailable = offered.sharing, picturesAvailable = offered.pictures, picturesInAdvance = offered.picturesInAdvance,
+            keysAvailable = offered.keys,
             defaultServer = defaultServer, models = modelStates, aiKey = savedKey,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState(defaultServer = defaultServer))
@@ -326,7 +334,7 @@ class ProfileViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
                     container.syncProfile, defaultServer, container.localModels, container.aiKey, container.deleteCloudAccount,
-                    container.eraseThisPhone, container.attachments, container.sync, container.sharing, container.blobs,
+                    container.eraseThisPhone, container.attachments, container.sync, container.sharing, container.blobs, container.keys,
                 )
             }
         }

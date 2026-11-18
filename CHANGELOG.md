@@ -27,6 +27,9 @@ Tests, docs, refactors and CI get no line.
 
 - A space can be shared through Pallino Cloud: invite with a QR code or a link, join, see who is in it, leave or
   remove someone. The QR code of an invitation opens the app on Join, on the server of one's own account.
+- API keys, for programs that act for you such as an MCP server: Profile → Pallino Cloud → API keys makes one with
+  what it may do space by space (read, create, complete, reschedule, delete…), shows its secret once, and renames,
+  changes or revokes it.
 - Notes go to Pallino Cloud and come back, with lists, bookmarks and templates, also in shared spaces.
 - Tasks go to Pallino Cloud and come back, with their subtasks and who they are for, also in shared spaces.
 - The pictures of notes reach the other phones: uploaded to the note's space, downloaded when the note is opened.
