@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-18
+
 ### Added
 
 - Accounts with a username or an email and a password (Argon2id), sessions renewed for 90 days, logout, profile
