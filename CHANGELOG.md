@@ -1,0 +1,46 @@
+# Changelog
+
+What each version of Pallino Cloud brings, newest first. The format follows [Keep a Changelog](https://keepachangelog.com),
+and the numbers follow [Semantic Versioning](https://semver.org): `.claude/skills/semver/SKILL.md` says what counts as
+breaking for this server.
+
+Every feature branch adds its lines under `[Unreleased]` before it merges into `dev`. `scripts/release.sh start`
+turns `[Unreleased]` into the new version, and the GitHub Release of that version shows its section. The sections are:
+
+- **Breaking**: something clients or whoever runs the server rely on is removed, means something else, or stops
+  working with an earlier version (the data kept, the API, the sync protocol, configuration and commands). MAJOR, or
+  MINOR while the version is 0.x.
+- **Added**: something new. MINOR.
+- **Changed**: something that works differently but still works. MINOR.
+- **Fixed**: bugs, and the same thing done faster or lighter. PATCH.
+- **Security**: a vulnerability closed, in the server or in a dependency. PATCH.
+
+Tests, docs, refactors and CI get no line.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-18
+
+### Added
+
+- Accounts with a username or an email and a password (Argon2id), sessions renewed for 90 days, logout, profile
+  changes, a password change that ends every session, and account deletion with everything the server keeps for it.
+- Registration can be closed (`REGISTRATION_MODE=disabled`), and `create-user` makes an account from the command
+  line, with the password read from stdin.
+- Spaces belong to the account that makes them and sync with `POST /v1/spaces/sync`: the latest change wins,
+  deletions too, and what only a phone has is uploaded.
+- A space can be shared: the owner invites with a one-time link (`PUBLIC_URL`), members edit its content, leave or
+  are removed.
+- Projects, notes (with lists, bookmarks and templates) and tasks (with subtasks and who they are for) sync together
+  with `POST /v1/sync`, protocol 2: one transaction, only what changed, also in shared spaces.
+- A note's earlier texts are kept as versions, and one can be put back.
+- Pictures of notes are kept per space (`BLOB_DIR`), travel with their notes, and go 45 days after no note uses them.
+- Changes reach the other devices and members at once, through SSE (`GET /v1/events`) and, with
+  `FCM_CREDENTIALS_FILE`, Firebase push.
+- `GET /v1/capabilities` says what the server can do: the sync protocol, the kinds, sharing, versions, pictures and
+  the limits.
+- `migrate` applies the schema in order, each file once and checked; after a restore from a backup,
+  `migrate rotate-epochs` has every phone sync again from the start without losing what it has.
+- Docker Compose with PostgreSQL 18, the migrations and a read-only API container; `/health/live` and
+  `/health/ready`, and `/health/live` says which version is running.
+- Registration, login, password changes and account deletion are limited to 20 requests a minute per address.

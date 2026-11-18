@@ -1,0 +1,34 @@
+info:
+  name: Delete Account
+  type: http
+  seq: 13
+http:
+  method: POST
+  url: '{{base_url}}/v1/users/me/delete'
+  headers:
+  - name: Content-Type
+    value: application/json
+  auth:
+    type: bearer
+    token: '{{access_token}}'
+  body:
+    type: json
+    data: |-
+      {
+        "password": "{{new_password}}"
+      }
+runtime:
+  scripts:
+  - type: tests
+    code: |-
+      test("HTTP 204", function () {
+        expect(res.getStatus()).to.equal(204);
+      });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false
+docs: |-
+  Elimina l'account di test con tutto ciò che il server conserva per lui. La password è richiesta di nuovo.

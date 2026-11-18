@@ -1,0 +1,37 @@
+# Dependabot opens pull requests for outdated dependencies, into dev like any feature branch (GitFlow): merge them with a
+# merge commit once CI is green. Minor and patch updates come grouped, one pull request a week per ecosystem; major
+# ones come alone, because they may need code changes. Security updates also need "Dependabot security updates"
+# turned on in the repository's settings. Dependabot reads this file from main, so it starts with the first release
+# that has it.
+version: 2
+updates:
+  - package-ecosystem: gomod # go.mod and go.sum
+    directory: "/"
+    target-branch: dev
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      gomod-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions # pinned by commit, with the version in a comment
+    directory: "/"
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker # the base images of the Dockerfile
+    directory: "/"
+    target-branch: dev
+    schedule:
+      interval: weekly
+    ignore:
+      # Go moves by hand, in go.mod, the Dockerfile and CI's go-version together
+      - dependency-name: golang
+    groups:
+      docker-minor-and-patch:
+        update-types: [minor, patch]

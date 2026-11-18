@@ -1,0 +1,59 @@
+info:
+  name: Sync Spaces
+  type: http
+  seq: 9
+http:
+  method: POST
+  url: '{{base_url}}/v1/spaces/sync'
+  headers:
+  - name: Content-Type
+    value: application/json
+  - name: Authorization
+    value: Bearer {{owner_token}}
+  body:
+    type: json
+    data: |-
+      {
+        "spaces": [
+          {
+            "id": "{{local_space_id}}",
+            "name": "Bruno local space",
+            "palette": 3,
+            "prompt": "Only on the phone",
+            "updated_at": "2026-01-01T12:00:00Z"
+          },
+          {
+            "id": "{{space_id}}",
+            "name": "Changed before the deletion",
+            "palette": 1,
+            "prompt": "",
+            "updated_at": "2026-01-01T12:00:00Z"
+          }
+        ],
+        "deleted": []
+      }
+runtime:
+  scripts:
+  - type: before-request
+    code: |-
+      // a UUID made on the client, as the app does for its own spaces
+      var id = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+        var r = Math.random() * 16 | 0;
+        return (c === "x" ? r : (r & 0x3 | 0x8)).toString(16);
+      });
+      bru.setVar("local_space_id", id);
+  - type: tests
+    code: |-
+      var body = res.getBody();
+      var ids = body.spaces.map(function (s) { return s.id; });
+      test("HTTP 200", function () { expect(res.getStatus()).to.equal(200); });
+      test("Lo space solo locale viene caricato", function () { expect(ids).to.include(bru.getVar("local_space_id")); });
+      test("Una modifica precedente all'eliminazione non lo riporta", function () { expect(ids).to.not.include(bru.getVar("space_id")); });
+      test("Resta la traccia dell'eliminazione", function () { expect(body.deleted.map(function (d) { return d.id; })).to.include(bru.getVar("space_id")); });
+      test("Nessun ID rifiutato", function () { expect(body.rejected).to.have.lengthOf(0); });
+settings:
+  encodeUrl: true
+  timeout: 15000
+  followRedirects: false
+  maxRedirects: 0
+  forwardAuthorizationHeader: false

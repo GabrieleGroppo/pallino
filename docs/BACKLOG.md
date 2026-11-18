@@ -1,0 +1,64 @@
+# Backlog
+
+In ordine di priorità, pesando accoppiamento (ciò che riferisce altro viene dopo), criticità e difficoltà. Fatti:
+account, sessioni con refresh rotanti, space sincronizzati (`POST /v1/spaces/sync`, ultima modifica vincente,
+tracce delle eliminazioni, SSE), eliminazione dell'account (`POST /v1/users/me/delete`, cascata in `006`), DTO al
+confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
+
+## Contenuti e sincronizzazione
+
+1. **Sync incrementale e progetti: implementazione presente.** Cursore distinto dalla revisione dell'account,
+   esiti indipendenti dalle pagine, unione dei progetti omonimi, trasferimenti prima delle eliminazioni space,
+   tombstone conservate, SSE per account e mittente FCM opzionale. Test PostgreSQL con race detector e consegna
+   FCM reale sul progetto dev verificati (`docs/SYNC-VERIFICATION.md`).
+
+2. **Space condivisi, note, task, versioni e immagini: scheletro presente, da implementare.** Contratto in
+   [API.md](API.md), responsabilità dei file in [architecture.md](architecture.md), cinque fasi in
+   [IMPLEMENTING.md](IMPLEMENTING.md): protocollo, condivisione, note e versioni, task, immagini. Ogni comportamento
+   ha già il suo test, saltato, con la descrizione ([TESTS.md](TESTS.md)).
+   - Sul testo delle note vince l'ultima modifica e il server conserva le versioni.
+   - I contatori dell'abitudine restano il punto debole dell'ultima modifica vincente sulle task.
+3. **Fixture di contratto** (`testdata/sync/`), registrate dal server vero e lette dai test dell'app e del web, e
+   prova di convergenza fra due client simulati: dopo le fasi 3 e 4.
+4. **Deploy dev.**
+   - Host, dominio, TLS, credenziali e segreti. La CI pubblica già l'immagine di ogni versione (`ghcr.io`, da
+     `main`); manca chi la porta sull'host, con `migrate` prima della nuova API.
+   - Può procedere in parallelo ai punti 2-3; serve per provare il sync fra telefoni veri (oggi solo l'emulatore
+     raggiunge il server di sviluppo).
+5. **Email.**
+   - Integrazione del mail server, verifica dell'indirizzo, cambio email verificato.
+   - Reset della password con token casuali conservati come digest, monouso e a scadenza.
+   - Risposte uniformi per evitare l'enumerazione degli account.
+   - Prima del deploy pubblico.
+6. **Protezione accessi distribuita.** Prima di esporre più repliche configurare limiti all'edge e proxy fidati. Il
+   limite attuale è per processo e IP remoto. Prima del deploy pubblico.
+7. **Persone e ordine degli space** nel record dello space (`/v1/spaces/sync`); **luoghi** come lista per account.
+   Poco critici: l'app ricrea le persone dalle task.
+8. **Oltre la prima condivisione.** Gli space condivisi con membri con account sono al punto 2. Restano: il
+   flusso con codice di confronto e approvazione dell'owner, i membri senza account e il loro recupero
+   ([proposals/shared-spaces.md](proposals/shared-spaces.md), codice nel commit `a3bc9b7`), un ruolo di sola
+   lettura e il trasferimento della proprietà degli space.
+
+## Account
+
+9. **Recupero dell'account** (dopo l'email).
+10. **Passkey / WebAuthn.**
+    - Registrazione della passkey dopo un'autenticazione recente; accesso con user verification obbligatoria.
+    - Challenge persistenti, a scadenza e monouso; credenziali pubbliche, revoca, gestione di più dispositivi.
+    - Valutare e approvare la libreria al momento dell'implementazione.
+    - Per Android: dominio HTTPS, RP ID, origin delle firme effettive e Digital Asset Links.
+    - Le tabelle dedicate verranno introdotte solo allora.
+11. **App Android**: login con username (l'API lo supporta) e più account o server sullo stesso telefono.
+
+## Operatività e pulizia
+
+12. **Pulizia del codice.** Quando le vecchie sessioni saranno scadute (24 ore dalle ultime emesse prima di `002`),
+    rimuovere il percorso legacy `user_sessions` insieme a `CreateUser`, `UpdateProfile` e `CreateSession`.
+13. **Modello dati.** Calcolare le scadenze dei token con l'orologio del database; un limite configurabile di space
+    per account con registrazione aperta.
+14. **Compose con Podman.**
+    - `podman-compose up --wait` resta in attesa del container `migrate`, che termina subito.
+    - `up --build` non ricrea i container già avviati.
+    - Documentare o adattare il `compose.yaml`.
+15. **Scala e operatività.** Misurare la contesa del lock transazionale comune prima di introdurre lock per
+    space/sessione, metriche dedicate o un broker.
