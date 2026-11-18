@@ -179,7 +179,7 @@ func TestNoteFault(t *testing.T) {
 // start of the body ("ab","c" against "a","bc"); different for an empty title against an empty body with the same
 // text; it does not change with BlobRefs (they are not part of it).
 func TestTextHash(t *testing.T) {
-	if TextHash("Title", "Body") != TextHash("Title", "Body") {
+	if first, again := TextHash("Title", "Body"), TextHash("Title", "Body"); first != again {
 		t.Fatal("the same text hashes differently")
 	}
 	if TextHash("ab", "c") == TextHash("a", "bc") {
