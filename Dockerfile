@@ -1,9 +1,12 @@
 FROM golang:1.27.3-alpine AS build
+# CI's run number, which the version carries as build metadata ("0.1.0+build.42"); empty in a local build.
+ARG BUILD=""
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -o /out/api ./cmd/api \
+RUN ldflags="-X github.com/GabrieleGroppo/pallino-cloud/internal/version.Build=${BUILD}" \
+    && CGO_ENABLED=0 go build -trimpath -ldflags "$ldflags" -o /out/api ./cmd/api \
     && CGO_ENABLED=0 go build -trimpath -o /out/migrate ./cmd/migrate \
     && CGO_ENABLED=0 go build -trimpath -o /out/create-user ./cmd/create-user
 

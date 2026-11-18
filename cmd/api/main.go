@@ -16,6 +16,7 @@ import (
 	"github.com/GabrieleGroppo/pallino-cloud/internal/httpapi"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/push"
+	"github.com/GabrieleGroppo/pallino-cloud/internal/version"
 )
 
 func main() {
@@ -69,7 +70,7 @@ func run(logger *slog.Logger) error {
 		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024, BaseContext: func(net.Listener) context.Context { return ctx }}
 	result := make(chan error, 1)
 	go func() { result <- server.ListenAndServe() }()
-	logger.Info("API listening", "address", cfg.Address)
+	logger.Info("API listening", "address", cfg.Address, "version", version.String())
 	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
 	for {

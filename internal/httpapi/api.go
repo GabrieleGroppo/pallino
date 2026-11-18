@@ -10,6 +10,7 @@ import (
 	"github.com/GabrieleGroppo/pallino-cloud/internal/auth"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/blob"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
+	"github.com/GabrieleGroppo/pallino-cloud/internal/version"
 )
 
 // Store is everything the API asks of storage; *postgres.Store implements it. The first group are the accounts,
@@ -72,7 +73,7 @@ func NewWithOptions(store Store, logger *slog.Logger, options Options) http.Hand
 	mux := http.NewServeMux()
 	// One function per area registers its routes; each lives in the file of its handlers.
 	mux.HandleFunc("GET /health/live", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "version": version.String()})
 	})
 	mux.HandleFunc("GET /health/ready", a.ready)
 	a.accountRoutes(mux)
