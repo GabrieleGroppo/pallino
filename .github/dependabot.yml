@@ -1,0 +1,25 @@
+# Dependabot opens pull requests for outdated dependencies, into dev like any feature branch (GitFlow): merge them with a
+# merge commit once CI is green. Minor and patch updates come grouped, one pull request a week per ecosystem; major
+# ones come alone, because they may need code changes. Security updates also need "Dependabot security updates"
+# turned on in the repository's settings. Dependabot reads this file from main, so it starts with the first release
+# that has it.
+version: 2
+updates:
+  - package-ecosystem: gradle # gradle/libs.versions.toml and the build scripts
+    directory: "/"
+    target-branch: dev
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      gradle-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
