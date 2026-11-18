@@ -158,7 +158,7 @@
 		<span class="avatar">{ui.initials}</span>
 		<span class="who">
 			<span class="name">{ui.userName || 'You'}</span>
-			<span class="sub">Profile &amp; settings</span>
+			<span class="sub">{#if ui.cloud}<Icon name="cloud" size={13} />{ui.cloud}{:else}Profile &amp; settings{/if}</span>
 		</span>
 		<Icon name="chevronRight" size={18} />
 	</a>
@@ -398,8 +398,11 @@
 	.sub {
 		font-size: 13px;
 		color: var(--frame-faint);
+		display: flex;
+		align-items: center;
+		gap: 4px;
 	}
-	.profile :global(.ico) {
+	.profile > :global(.ico) {
 		margin-left: auto;
 		color: var(--frame-faint);
 	}

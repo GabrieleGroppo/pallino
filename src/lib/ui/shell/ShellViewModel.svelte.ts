@@ -32,6 +32,8 @@ export interface ShellUiState {
 	/** The spaces with what the section shown has in each. */
 	spaces: SidebarSpace[];
 	allCount: number;
+	/** Pallino Cloud, in a word under the name: null when signed out. */
+	cloud: string | null;
 }
 
 const NOTE_TYPE: Record<Exclude<Section, 'tasks'>, Note['type']> = { notes: 'note', lists: 'list', bookmarks: 'bookmark' };
@@ -47,8 +49,11 @@ export class ShellViewModel {
 		initials: '?',
 		counts: { tasks: 0, notes: 0, lists: 0, bookmarks: 0 },
 		spaces: [],
-		allCount: 0
+		allCount: 0,
+		cloud: null
 	});
+	private signedIn: 'in' | 'out' | 'expired' = 'out';
+	private syncWord = 'Synced';
 
 	private tasks: Task[] = [];
 	private notes: Note[] = [];
@@ -63,6 +68,18 @@ export class ShellViewModel {
 		app.ready.then(
 			(info) => this.set({ storage: info.storage }),
 			(e) => this.set({ error: String(e?.message ?? e) })
+		);
+		const cloudWord = () => this.set({ cloud: this.signedIn === 'out' ? null : this.signedIn === 'expired' ? 'Sign in again' : this.syncWord });
+		this.stops.push(
+			app.cloud.observeAccount().subscribe((a) => {
+				this.signedIn = a.kind === 'signedIn' ? 'in' : a.kind === 'expired' ? 'expired' : 'out';
+				cloudWord();
+			}),
+			app.cloud.observeStatus().subscribe((st) => {
+				this.syncWord =
+					st.phase === 'syncing' ? 'Syncing…' : st.phase === 'failed' ? (st.error?.kind === 'unreachable' ? 'Offline: will sync' : 'Not synced') : 'Synced';
+				cloudWord();
+			})
 		);
 		// the worker answers in order: the small queries and the tasks first, the notes (their whole text) last
 		this.stops.push(

@@ -13,11 +13,23 @@
 	import { askNotificationPermission } from '$lib/ui/notify/reminders';
 	import { PALETTES, PALETTE_NAMES } from '$lib/ui/theme/palettes';
 	import { ProfileViewModel } from './ProfileViewModel.svelte';
+	import CloudSection from '$lib/ui/cloud/CloudSection.svelte';
+	import SpaceSharing from '$lib/ui/cloud/SpaceSharing.svelte';
+	import type { SharedSpace } from '$lib/data/sync/local/SqliteSyncStore';
 
 	const { app, toast } = shell();
 	const vm = new ProfileViewModel(app);
 	onDestroy(() => vm.dispose());
 	const s = $derived(vm.uiState);
+
+	// how each space is shared on Pallino Cloud, when the server shares
+	let sharing = $state.raw<SharedSpace[]>([]);
+	let sharingOn = $state(false);
+	const stopSharing = app.cloud.observeSharing().subscribe((v) => (sharing = v));
+	void app.cloud.capabilities().then((c) => (sharingOn = c?.sharing === true));
+	onDestroy(stopSharing);
+	const sharedOf = (id: SpaceId) => (sharingOn ? (sharing.find((x) => x.spaceId === id) ?? null) : null);
+	const memberOf = (id: SpaceId) => sharedOf(id)?.role === 'member';
 
 	let confirm = $state<null | { title: string; message: string; label: string; action: () => void }>(null);
 	let backupInput = $state<HTMLInputElement>();
@@ -74,6 +86,8 @@
 				<label>Last name<input value={s.settings.lastName} onchange={(e) => vm.update((x) => ({ ...x, lastName: e.currentTarget.value.trim() }))} /></label>
 			</div>
 		</section>
+
+		<CloudSection />
 
 		<section>
 			<h2>Appearance</h2>
@@ -144,8 +158,14 @@
 			{#each s.spaces as space, i (space.id)}
 				<div class="space-card" style:--c={PALETTES[space.palette]?.main ?? PALETTES[0].main}>
 					<div class="space-head">
-						<input class="space-name" value={space.name} aria-label="Space name" onchange={(e) => saveSpace(space, { name: e.currentTarget.value })} />
-						<div class="colours" role="radiogroup" aria-label="Colour">
+						<input
+							class="space-name"
+							value={space.name}
+							aria-label="Space name"
+							disabled={memberOf(space.id)}
+							onchange={(e) => saveSpace(space, { name: e.currentTarget.value })}
+						/>
+						<div class="colours" role="radiogroup" aria-label="Colour" class:locked={memberOf(space.id)}>
 							{#each PALETTES as p, pi (pi)}
 								<button
 									role="radio"
@@ -153,6 +173,7 @@
 									aria-label={PALETTE_NAMES[pi]}
 									title={PALETTE_NAMES[pi]}
 									style:background={p.main}
+									disabled={memberOf(space.id)}
 									onclick={() => saveSpace(space, { palette: pi })}
 								></button>
 							{/each}
@@ -164,11 +185,15 @@
 						<button
 							class="icon danger"
 							aria-label={`Delete ${space.name}`}
+							hidden={memberOf(space.id)}
 							disabled={s.spaces.length <= 1}
 							onclick={() =>
 								(confirm = {
 									title: `Delete “${space.name}”?`,
-									message: 'Its tasks, notes and projects go to the trash with it, for 30 days.',
+									message:
+										(sharedOf(space.id)?.members.length ?? 0) > 1
+											? 'It goes for everyone you share it with too. Its tasks, notes and projects go to the trash here, for 30 days.'
+											: 'Its tasks, notes and projects go to the trash with it, for 30 days.',
 									label: 'Delete',
 									action: () => run('Delete', async () => ((await vm.deleteSpace(space.id)) != null ? `Deleted “${space.name}”` : undefined))
 								})}><Icon name="trash" size={18} /></button
@@ -177,11 +202,13 @@
 					<label
 						>What matters here<textarea
 							rows="2"
+							disabled={memberOf(space.id)}
 							value={space.prompt}
 							placeholder="The thesis comes first. Exams matter in the weeks before them."
 							onchange={(e) => saveSpace(space, { prompt: e.currentTarget.value })}
 						></textarea></label
 					>
+					<SpaceSharing {space} shared={sharedOf(space.id)} />
 					<div class="people">
 						<span class="label">People</span>
 						{#each space.people as p (p.name)}
@@ -404,7 +431,7 @@
 					<dd>{s.storage.sqlite}</dd>
 				</dl>
 				<p class="help">
-					Clearing this site's data in the browser erases what is here. Keep a backup, or (soon) an account. Firefox on Linux doesn't install
+					Clearing this site's data in the browser erases what is here. Keep a backup, or sign in to Pallino Cloud. Firefox on Linux doesn't install
 					web apps yet: Pallino works in a tab, or with the PWAsForFirefox extension.
 				</p>
 			</section>
@@ -523,6 +550,9 @@
 		font-size: 17px;
 		font-weight: 700;
 		flex: 1 1 160px;
+	}
+	.colours.locked {
+		opacity: 0.5;
 	}
 	.colours {
 		display: flex;

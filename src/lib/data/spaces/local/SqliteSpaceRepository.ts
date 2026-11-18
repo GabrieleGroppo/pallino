@@ -37,7 +37,19 @@ export class SqliteSpaceRepository implements SpaceRepository {
 		return { kind: 'added', space };
 	}
 
+	/**
+	 * Whether [id] is a space another account shares with this one: its name, colour and prompt are its owner's, and
+	 * it can be left, not deleted (pallino-cloud's API.md, «Chi può fare che cosa»).
+	 */
+	async sharedWithYou(id: SpaceId): Promise<boolean> {
+		const { rows } = await this.store.db.query("SELECT 1 FROM space_sync WHERE space_id = ? AND remote_id IS NOT NULL AND deleted_at IS NULL AND role = 'member'", [id]);
+		return rows.length > 0;
+	}
+
 	async update(space: Space): Promise<boolean> {
+		const before = (await this.store.spaces.current()).find((s) => s.id === space.id);
+		const metadata = before && (before.name !== space.name || before.palette !== space.palette || before.prompt !== space.prompt);
+		if (metadata && (await this.sharedWithYou(space.id))) return false;
 		const spaces = await this.store.spaces.current();
 		const i = spaces.findIndex((s) => s.id === space.id);
 		if (i < 0 || space.name.trim() === '' || spaces.some((s) => s.id !== space.id && sameSpaceName(s.name, space.name))) return false;
@@ -56,7 +68,7 @@ export class SqliteSpaceRepository implements SpaceRepository {
 	async delete(id: SpaceId): Promise<number | null> {
 		const spaces = await this.store.spaces.current();
 		const space = spaces.find((s) => s.id === id);
-		if (!space || spaces.length <= 1) return null;
+		if (!space || spaces.length <= 1 || (await this.sharedWithYou(id))) return null;
 		const [tasks, notes, projects] = await Promise.all([this.store.tasks.current(), this.store.notes.current(), this.store.projects.current()]);
 		const gone = {
 			tasks: tasks.filter((t) => t.space === id),

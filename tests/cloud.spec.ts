@@ -1,0 +1,121 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+/*
+ * The web app signed in to Pallino Cloud, in a real browser, as the server serves it (playwright.cloud.config.ts):
+ * two computers of one account, then two accounts sharing a space. Each run makes its own accounts.
+ */
+
+const TODAY = '2026-11-04';
+const PASSWORD = 'a long and unique test passphrase';
+let n = 0;
+const unique = (who: string) => `${who}${Date.now().toString(36)}${(n++).toString(36)}`;
+
+async function computer(browser: Browser): Promise<Page> {
+	const context = await browser.newContext();
+	const page = await context.newPage();
+	page.on('pageerror', (e) => console.log(`[page error] ${e.message}\n${e.stack}`));
+	page.on('console', (m) => m.type() === 'error' && console.log(`[console] ${m.text()}`));
+	return page;
+}
+
+async function startEmpty(page: Page, first: string) {
+	await page.goto(`/tasks?today=${TODAY}`);
+	await expect(page.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeVisible();
+	await page.getByLabel('First name').fill(first);
+	await page.getByLabel('Last name').fill('Test');
+	await page.getByRole('button', { name: 'Start empty' }).click();
+	await expect(page.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeHidden();
+}
+
+function cloud(page: Page) {
+	return page.getByRole('region', { name: 'Pallino Cloud' });
+}
+
+async function register(page: Page, who: string, first: string) {
+	await page.goto('/profile');
+	const c = cloud(page);
+	await c.getByRole('tab', { name: 'Create an account' }).click();
+	await c.getByLabel('First name').fill(first);
+	await c.getByLabel('Last name').fill('Test');
+	await c.getByLabel('Email').fill(`${who}@example.com`);
+	await c.getByLabel('Username (optional)').fill(who);
+	await c.getByLabel('Password').fill(PASSWORD);
+	await c.getByRole('button', { name: 'Create the account' }).click();
+	await expect(c.getByText(/In step with your account/)).toBeVisible();
+}
+
+async function addTask(page: Page, text: string) {
+	await page.goto(`/tasks?today=${TODAY}`);
+	const field = page.getByPlaceholder(/Add a task/);
+	await field.fill(text);
+	await field.press('Enter');
+}
+
+test('a task written on one computer shows on another of the same account, and back', async ({ browser }) => {
+	const who = unique('ada');
+	const a = await computer(browser);
+	await startEmpty(a, 'Ada');
+	await addTask(a, 'Written before signing in #docs');
+	await register(a, who, 'Ada');
+	await expect(cloud(a).getByText(/In step with your account/)).toBeVisible();
+
+	// another computer: from the welcome, straight to the account
+	const b = await computer(browser);
+	await b.goto(`/tasks?today=${TODAY}`);
+	await b.getByRole('button', { name: /I have a Pallino Cloud account/ }).click();
+	await b.getByLabel('Username or email').fill(who);
+	await b.getByLabel('Password').fill(PASSWORD);
+	await b.getByRole('button', { name: 'Sign in to Pallino Cloud' }).click();
+	await expect(b.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeHidden();
+	await expect(b.locator('[data-task]').filter({ hasText: 'Written before signing in' })).toBeVisible();
+	await expect(b.locator('[data-task]').filter({ hasText: 'Written before signing in' })).toContainText('#docs');
+
+	// B completes it; A sees it go, live (SSE), without reloading
+	await addTask(a, 'Stays open');
+	await expect(b.locator('[data-task]').filter({ hasText: 'Stays open' })).toBeVisible();
+	await b.getByRole('button', { name: 'Complete “Written before signing in”' }).click();
+	await expect(a.locator('[data-task]').filter({ hasText: 'Written before signing in' })).toBeHidden();
+	await expect(a.locator('[data-task]').filter({ hasText: 'Stays open' })).toBeVisible();
+
+	// a note, with its text
+	await a.goto(`/notes?today=${TODAY}`);
+	await expect(a.getByRole('heading', { level: 1 })).toBeVisible();
+	await a.keyboard.press('n');
+	const add = a.getByRole('dialog', { name: 'Add' });
+	await add.getByRole('radio', { name: 'Note' }).click();
+	await add.getByLabel('Title').fill('Shopping');
+	await add.getByLabel('Text').fill('- bread\n- milk');
+	await add.getByRole('button', { name: 'Save' }).click();
+	await expect(a.getByRole('article', { name: 'Shopping' })).toBeVisible();
+	// the text rests 15 s after the last change before it goes
+	await b.goto(`/notes?today=${TODAY}`);
+	const card = b.getByRole('link', { name: /Shopping/ });
+	await expect(card).toBeVisible({ timeout: 45_000 });
+	await expect(card).toContainText('bread');
+});
+
+test('a space shared by link: the other account joins, and sees what is in it', async ({ browser }) => {
+	const owner = unique('own');
+	const member = unique('mem');
+	const o = await computer(browser);
+	await startEmpty(o, 'Olga');
+	await register(o, owner, 'Olga');
+	await addTask(o, 'Buy bread for everyone');
+	await o.goto('/profile');
+	await expect(cloud(o).getByText(/In step with your account/)).toBeVisible();
+	await o.getByRole('button', { name: 'Invite…' }).first().click();
+	const link = await o.getByLabel('Link of the invitation').inputValue();
+	expect(link).toMatch(/\/invite#[A-Za-z0-9_-]{43}$/);
+
+	const m = await computer(browser);
+	await startEmpty(m, 'Marta');
+	await register(m, member, 'Marta');
+	// the link of the invitation opens the web app on Join
+	await m.goto(link.replace(/^https?:\/\/[^/]+/, ''));
+	await expect(m.getByRole('heading', { name: 'Personal' })).toBeVisible();
+	await m.getByRole('button', { name: /Join “Personal”/ }).click();
+	await expect(m.locator('[data-task]').filter({ hasText: 'Buy bread for everyone' })).toBeVisible();
+	await m.goto('/profile');
+	await expect(m.getByText(/Owned by @/)).toBeVisible();
+	await expect(m.getByRole('button', { name: 'Leave' })).toBeVisible();
+});

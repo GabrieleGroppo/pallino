@@ -2,6 +2,7 @@
 import sqlite3InitModule, { type Database, type PreparedStatement, type Sqlite3Static } from '@sqlite.org/sqlite-wasm';
 import type { ChangeHint, OpenResult, Request, SqlValue, Statement, TxResult, WorkerMessage } from './protocol';
 import { prepare } from './schema';
+import { SqliteSyncStore } from '$lib/data/sync/local/SqliteSyncStore';
 import { SCHEMA_VERSION } from './schema.generated';
 
 /*
@@ -16,6 +17,7 @@ let db: Database;
 /** The one opening: every message waits on the same one, so the pool is installed once. */
 let opening: Promise<OpenResult> | null = null;
 const statements = new Map<string, PreparedStatement>();
+let syncStore: SqliteSyncStore | null = null;
 
 function post(message: WorkerMessage) {
 	self.postMessage(message);
@@ -86,8 +88,9 @@ function transaction(list: Statement[], hints?: ChangeHint[]): TxResult {
 	let changes = 0;
 	db.transaction(() => {
 		for (const st of list) {
-			const table = WRITE_RE.exec(st.sql)?.[1];
-			if (table) tables.add(table.toLowerCase());
+			const table = WRITE_RE.exec(st.sql)?.[1]?.toLowerCase();
+			// temp.sync_quiet is no table anyone observes
+			if (table && table !== 'temp') tables.add(table);
 			if (st.bind && st.bind.length > 0) {
 				const s = prepared(st.sql);
 				try {
@@ -102,6 +105,36 @@ function transaction(list: Statement[], hints?: ChangeHint[]): TxResult {
 	});
 	if (tables.size > 0) post({ type: 'changed', tables: [...tables], hints });
 	return { changes };
+}
+
+/** The calls the page may make of the sync's store; what the account sends is applied quietly. */
+const SYNC_CALLS = new Set([
+	'account',
+	'cursor',
+	'initialized',
+	'epoch',
+	'pending',
+	'state',
+	'sharing',
+	'reset',
+	'startKinds',
+	'declarePictures',
+	'forAccount',
+	'forget',
+	'readSpaces',
+	'assignSpaces',
+	'prepareProjects',
+	'prepareNotes',
+	'prepareTasks',
+	'apply'
+]);
+
+function sync(call: string, args: unknown[]): unknown {
+	if (!SYNC_CALLS.has(call)) throw new Error(`No sync call ${call}`);
+	syncStore ??= new SqliteSyncStore(db);
+	const { value, tables } = syncStore.transaction(() => (syncStore![call as 'state'] as (...a: unknown[]) => unknown)(...args), call === 'apply');
+	if (tables.length > 0) post({ type: 'changed', tables });
+	return value;
 }
 
 self.onmessage = async (e: MessageEvent<{ id: number; request: Request }>) => {
@@ -120,6 +153,9 @@ self.onmessage = async (e: MessageEvent<{ id: number; request: Request }>) => {
 					break;
 				case 'export':
 					result = sqlite3.capi.sqlite3_js_db_export(db);
+					break;
+				case 'sync':
+					result = sync(request.call, request.args);
 					break;
 			}
 		}

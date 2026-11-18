@@ -11,6 +11,25 @@
 	let busy = $state(false);
 	let error = $state('');
 	let fileInput = $state<HTMLInputElement>();
+	// a computer new to someone who has an account: everything comes from it
+	let signingIn = $state(false);
+	let login = $state('');
+	let password = $state('');
+
+	async function signIn() {
+		busy = true;
+		error = '';
+		const r = await app.cloud.signIn(login, password);
+		busy = false;
+		if (!r.ok) {
+			const { errorText } = await import('$lib/data/account/CloudAccount');
+			error = errorText(r.error);
+			return;
+		}
+		password = '';
+		// the account's name is the one Profile shows (signIn put it there); a profile without one asks for it
+		toast('Signed in: your tasks and notes are on their way');
+	}
 
 	async function start(withDemo: boolean) {
 		if (!first.trim()) return;
@@ -66,6 +85,17 @@
 			<button type="submit" class="secondary" disabled={!first.trim() || busy}>Start empty</button>
 		</div>
 		<button type="button" class="link" disabled={busy} onclick={() => fileInput?.click()}>Restore a backup from the phone…</button>
+		{#if signingIn}
+			<div class="names">
+				<input bind:value={login} placeholder="Username or email" aria-label="Username or email" autocomplete="username" />
+				<input bind:value={password} type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" />
+			</div>
+			<div class="actions">
+				<button type="button" class="primary" disabled={busy || !login.trim() || !password} onclick={signIn}>Sign in to Pallino Cloud</button>
+			</div>
+		{:else}
+			<button type="button" class="link" disabled={busy} onclick={() => (signingIn = true)}>I have a Pallino Cloud account: sign in…</button>
+		{/if}
 		<input
 			bind:this={fileInput}
 			type="file"

@@ -20,6 +20,7 @@ import { SqliteTrashRepository } from '$lib/data/trash/local/SqliteTrashReposito
 import { newSpaceId } from '$lib/data/ids';
 import type { OpenResult } from '$lib/data/local/protocol';
 import { parseIsoDate } from '$lib/logic/time';
+import { cloudContainer, type CloudContainer } from './CloudContainer';
 
 /**
  * One instance of each repository, the clock and the database, wired once (PallinoApp/AppContainer on Android).
@@ -36,6 +37,8 @@ export interface AppContainer {
 	settings: SettingsRepository;
 	trash: TrashRepository;
 	transfer: TransferRepository;
+	/** Pallino Cloud: the account, the sync, sharing, the versions of notes. */
+	cloud: CloudContainer;
 	/** Where the data is kept, once the database is open. */
 	ready: Promise<OpenResult>;
 }
@@ -74,6 +77,7 @@ export function app(): AppContainer {
 		if (info.storage === 'opfs-sahpool') void navigator.storage?.persist?.().catch(() => false);
 		return info;
 	})();
+	const settings = new SqliteSettingsRepository(store);
 	container = {
 		db,
 		clock,
@@ -82,9 +86,10 @@ export function app(): AppContainer {
 		spaces,
 		projects,
 		places: new SqlitePlaceRepository(store),
-		settings: new SqliteSettingsRepository(store),
+		settings,
 		trash,
 		transfer: new SqliteTransferRepository(store, notes, projects),
+		cloud: cloudContainer(db, settings),
 		ready
 	};
 	return container;

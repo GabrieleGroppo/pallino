@@ -140,7 +140,9 @@ export class ContentSync {
 		const key = accountKey(who);
 		if (key == null) return { kind: 'notSignedIn' };
 		const still = () => accountKey(this.session.account) === key;
-		const abilities = (await this.capabilities()) ?? PROTOCOL_1;
+		// without knowing what the server keeps nothing goes: protocol 1 would take note and task kinds off the cursor
+		const abilities = await this.capabilities();
+		if (!abilities) return { kind: 'failed', error: { kind: 'unreachable' } };
 		const protocol = abilities.protocol;
 		const notesToo = keepsNotes(abilities);
 		const tasksToo = keepsTasks(abilities);

@@ -37,6 +37,7 @@ export class Database {
 	/** The worker's ids for the requests other tabs sent through this one, when it leads. */
 	private readonly relayed = new Map<number, { from: string; id: number }>();
 	private readonly listeners = new Set<ChangeListener>();
+	private readonly leaderListeners = new Set<() => void>();
 	private openInfo: Promise<OpenResult>;
 
 	constructor() {
@@ -61,6 +62,13 @@ export class Database {
 		return this.leader;
 	}
 
+	/** Called once when this tab becomes the leader (at once if it is): what only one tab runs starts there. */
+	onLeader(listener: () => void): () => void {
+		if (this.leader) queueMicrotask(listener);
+		else this.leaderListeners.add(listener);
+		return () => this.leaderListeners.delete(listener);
+	}
+
 	/** Where the data is kept and whether it was made just now. */
 	info(): Promise<OpenResult> {
 		return this.openInfo;
@@ -82,6 +90,11 @@ export class Database {
 		return (await this.send({ op: 'tx', statements, hints })) as TxResult;
 	}
 
+	/** A call of the sync's store, in the worker (one transaction). */
+	async syncCall(call: string, args: unknown[]): Promise<unknown> {
+		return this.send({ op: 'sync', call, args });
+	}
+
 	/** The database file, for a copy. */
 	async exportFile(): Promise<Uint8Array> {
 		return (await this.send({ op: 'export' })) as Uint8Array;
@@ -101,6 +114,8 @@ export class Database {
 		// what was sent to the old leader and not answered goes to the worker now
 		for (const [id, p] of this.pending) this.worker.postMessage({ id, request: p.request });
 		this.channel?.postMessage({ type: 'leader', tab: this.tab } satisfies ChannelMessage);
+		for (const l of this.leaderListeners) queueMicrotask(l);
+		this.leaderListeners.clear();
 	}
 
 	private send(request: Request): Promise<unknown> {

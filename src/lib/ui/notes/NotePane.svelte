@@ -12,6 +12,7 @@
 	import NotePreview from './NotePreview.svelte';
 	import { printNote } from './printNote';
 	import { NoteViewModel } from './NoteViewModel.svelte';
+	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
 
 	type View = 'center' | 'wide' | 'full';
 	let {
@@ -44,6 +45,14 @@
 	const s = $derived(vm.uiState);
 	let editing = $state(false);
 	let menuOpen = $state(false);
+	let historyOpen = $state(false);
+	// the earlier texts are on Pallino Cloud: only signed in to a server that keeps them
+	let versionsOn = $state(false);
+	const stopAccount = app.cloud.observeAccount().subscribe((a) => {
+		if (a.kind !== 'signedIn') versionsOn = false;
+		else void app.cloud.capabilities().then((c) => (versionsOn = c?.versions === true));
+	});
+	onDestroy(stopAccount);
 
 	async function stopEditing() {
 		editing = false;
@@ -136,6 +145,15 @@
 						<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
 						<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
 						<button role="menuitem" title="Ctrl P" onclick={exportPdf}><Icon name="printer" size={18} />Export as PDF…</button>
+						{#if versionsOn}
+							<button
+								role="menuitem"
+								onclick={() => {
+									menuOpen = false;
+									historyOpen = true;
+								}}><Icon name="history" size={18} />History…</button
+							>
+						{/if}
 						{#if s.spaces.length > 1}
 							<label class="move"
 								><span>Move to</span><select
@@ -213,6 +231,8 @@
 		</div>
 	</article>
 {/if}
+
+<NoteHistoryDialog noteId={id} open={historyOpen} onclose={() => (historyOpen = false)} />
 
 <style>
 	.pane {
