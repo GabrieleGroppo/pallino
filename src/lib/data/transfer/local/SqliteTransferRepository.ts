@@ -11,9 +11,38 @@ import { isNoteFile, noteExport, noteFileName, parseNoteMarkdown, titleFromFileN
 import type { ImportSummary, TransferRepository } from '../TransferRepository';
 import { trashedJson } from '$lib/data/trash/Trash';
 import { isoDateTime } from '$lib/logic/time';
+import { QUIET_OFF, QUIET_ON } from '$lib/data/local/syncMarks';
+import { SYNC_META, SYNC_TABLES } from '$lib/data/sync/local/syncKeys';
 
 /** Every table that holds the user's data, emptied by a restore or Erase (the schema stays). */
-const DATA_TABLES = ['spaces', 'people', 'projects', 'places', 'notes', 'note_tags', 'tasks', 'task_tags', 'task_reminders', 'trash', 'web_note_edits', 'space_sync', 'project_sync'];
+const DATA_TABLES = [
+	'spaces',
+	'people',
+	'projects',
+	'places',
+	'notes',
+	'note_bodies',
+	'note_tags',
+	'note_filter_tags',
+	'note_attachments',
+	'attachments',
+	'tasks',
+	'task_tags',
+	'task_reminders',
+	'trash',
+	'web_note_edits'
+];
+
+/**
+ * What a restore or Erase does to the sync with Pallino Cloud, as on the phone: it starts again (the account's comes
+ * first, then what is only here goes, of unknown age), and the restored rows are nobody's change, so they leave no
+ * marks (syncMarks.ts).
+ */
+const FORGET_SYNC: Statement[] = [
+	{ sql: QUIET_ON },
+	...SYNC_TABLES.map((t) => ({ sql: `DELETE FROM ${t}` })),
+	{ sql: `DELETE FROM meta WHERE key IN (${SYNC_META.map(() => '?').join(', ')})`, bind: SYNC_META }
+];
 
 export class SqliteTransferRepository implements TransferRepository {
 	constructor(
@@ -39,7 +68,7 @@ export class SqliteTransferRepository implements TransferRepository {
 	async restoreBackup(text: string): Promise<ImportSummary> {
 		const c = readBackup(text, this.store.clock.today());
 		const spaces = c.spaces.length > 0 ? c.spaces : [{ id: newSpaceId(), name: 'Personal', palette: 1, prompt: '', people: [] }];
-		const statements: Statement[] = DATA_TABLES.map((t) => ({ sql: `DELETE FROM ${t}` }));
+		const statements: Statement[] = [...FORGET_SYNC, ...DATA_TABLES.map((t) => ({ sql: `DELETE FROM ${t}` }))];
 		// without settings (the demo), this computer's preferences stay
 		if (c.settings) {
 			statements.push({ sql: 'DELETE FROM settings' });
@@ -53,6 +82,7 @@ export class SqliteTransferRepository implements TransferRepository {
 		for (const e of c.trash) {
 			statements.push({ sql: 'INSERT OR REPLACE INTO trash (id, at, label, data) VALUES (?, ?, ?, ?)', bind: [e.id, isoDateTime(e.at), e.label, JSON.stringify(trashedJson(e))] });
 		}
+		statements.push({ sql: QUIET_OFF });
 		await this.store.write(statements);
 		return { tasks: c.tasks.length, notes: c.notes.length, spaces: spaces.length };
 	}
@@ -98,9 +128,11 @@ export class SqliteTransferRepository implements TransferRepository {
 
 	async eraseAll(): Promise<void> {
 		await this.store.write([
+			...FORGET_SYNC,
 			...DATA_TABLES.map((t) => ({ sql: `DELETE FROM ${t}` })),
 			{ sql: 'DELETE FROM settings' },
-			...spaceStatements({ id: newSpaceId(), name: 'Personal', palette: 1, prompt: '', people: [] }, 0)
+			...spaceStatements({ id: newSpaceId(), name: 'Personal', palette: 1, prompt: '', people: [] }, 0),
+			{ sql: QUIET_OFF }
 		]);
 	}
 }

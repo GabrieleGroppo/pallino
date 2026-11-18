@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
 import sqlite3InitModule, { type Database, type PreparedStatement, type Sqlite3Static } from '@sqlite.org/sqlite-wasm';
-import { MIGRATIONS } from './migrations';
 import type { ChangeHint, OpenResult, Request, SqlValue, Statement, TxResult, WorkerMessage } from './protocol';
-import { IDENTITY_HASH, SCHEMA_VERSION, SETUP, TABLES } from './schema.generated';
+import { prepare } from './schema';
+import { SCHEMA_VERSION } from './schema.generated';
 
 /*
  * The database worker: the only place SQLite is opened (VFS opfs-sahpool: no COOP/COEP headers needed, a file that
@@ -10,9 +10,6 @@ import { IDENTITY_HASH, SCHEMA_VERSION, SETUP, TABLES } from './schema.generated
  */
 
 declare const self: DedicatedWorkerGlobalScope;
-
-/** Web-only tables, next to Room's (never one of Room's names): when a note was last edited, for its footer. */
-const WEB_TABLES = ['CREATE TABLE IF NOT EXISTS `web_note_edits` (`note_id` TEXT NOT NULL, `edited_at` INTEGER NOT NULL, PRIMARY KEY(`note_id`))'];
 
 let sqlite3: Sqlite3Static;
 let db: Database;
@@ -56,37 +53,8 @@ async function openOnce(): Promise<OpenResult> {
 	sqlite3 = await sqlite3InitModule();
 	const persistent = await openPool();
 	db = persistent ?? new sqlite3.oo1.DB(':memory:', 'ct');
-	db.exec('PRAGMA foreign_keys = OFF; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000;');
-	const version = Number(db.selectValue('PRAGMA user_version') ?? 0);
-	let created = false;
-	if (version === 0) {
-		created = true;
-		db.transaction(() => {
-			for (const t of TABLES) {
-				db.exec(t.create);
-				for (const i of t.indices) db.exec(i);
-			}
-			for (const q of SETUP) db.exec(q);
-			for (const q of WEB_TABLES) db.exec(q);
-			db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
-		});
-	} else if (version < SCHEMA_VERSION) {
-		// Room's migrations, one version at a time, as the app runs them
-		db.transaction(() => {
-			for (let v = version; v < SCHEMA_VERSION; v++) {
-				const step = MIGRATIONS[v];
-				if (!step) throw new Error(`No migration from database version ${v}`);
-				for (const sql of step) db.exec(sql);
-			}
-			db.exec(`INSERT OR REPLACE INTO room_master_table (id, identity_hash) VALUES (42, '${IDENTITY_HASH}')`);
-			for (const q of WEB_TABLES) db.exec(q);
-			db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
-		});
-	} else if (version > SCHEMA_VERSION) {
-		throw new Error(`The data here is from a newer Pallino (database ${version}, this one knows ${SCHEMA_VERSION}): reload to update.`);
-	} else {
-		for (const q of WEB_TABLES) db.exec(q);
-	}
+	db.exec('PRAGMA cache_size = -16000;');
+	const { created } = prepare(db);
 	return { storage: persistent ? 'opfs-sahpool' : 'memory', version: SCHEMA_VERSION, sqlite: sqlite3.version.libVersion, created };
 }
 

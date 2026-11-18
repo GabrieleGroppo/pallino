@@ -116,27 +116,44 @@ function taskValues(t: Task): SqlValue[] {
 	];
 }
 
-function taskChildren(t: Task): Statement[] {
-	const out: Statement[] = [
-		{ sql: 'DELETE FROM task_tags WHERE task_id = ?', bind: [t.id] },
-		{ sql: 'DELETE FROM task_reminders WHERE task_id = ?', bind: [t.id] }
+/**
+ * The statements that make the rows of [table] for [owner] ([key]) what [rows] says, position by position, touching
+ * only what differs: a row that is already so isn't written, so the sync's marks (syncMarks.ts) see only real changes.
+ */
+export function childRows(table: string, key: string, owner: string, columns: string[], rows: SqlValue[][]): Statement[] {
+	const set = columns.map((c) => `${c} = excluded.${c}`).join(', ');
+	const differs = columns.map((c) => `${table}.${c} IS NOT excluded.${c}`).join(' OR ');
+	return [
+		{ sql: `DELETE FROM ${table} WHERE ${key} = ? AND position >= ?`, bind: [owner, rows.length] },
+		...rows.map((values, i) => ({
+			sql: `INSERT INTO ${table} (${key}, position, ${columns.join(', ')}) VALUES (?, ?, ${columns.map(() => '?').join(', ')})
+			 ON CONFLICT(${key}, position) DO UPDATE SET ${set} WHERE ${differs}`,
+			bind: [owner, i, ...values]
+		}))
 	];
-	t.tags.forEach((tag, i) => out.push({ sql: 'INSERT INTO task_tags (task_id, position, tag) VALUES (?, ?, ?)', bind: [t.id, i, tag] }));
-	t.reminders.forEach((r, i) =>
-		out.push({
-			sql: 'INSERT INTO task_reminders (task_id, position, at, minutes_before) VALUES (?, ?, ?, ?)',
-			bind: [t.id, i, r.kind === 'at' ? isoDateTime(r.time) : null, r.kind === 'before' ? r.minutes : null]
-		})
-	);
-	return out;
+}
+
+function taskChildren(t: Task): Statement[] {
+	return [
+		...childRows('task_tags', 'task_id', t.id, ['tag'], t.tags.map((tag) => [tag])),
+		...childRows(
+			'task_reminders',
+			'task_id',
+			t.id,
+			['at', 'minutes_before'],
+			t.reminders.map((r) => [r.kind === 'at' ? isoDateTime(r.time) : null, r.kind === 'before' ? r.minutes : null])
+		)
+	];
 }
 
 /** A new task, at the top of the list (Android adds at position 0), or at [position]. */
 export function insertTask(t: Task, position?: number): Statement[] {
 	const pos = position == null ? '(SELECT COALESCE(MIN(position), 0) - 1 FROM tasks)' : '?';
+	const columns = TASK_COLUMNS.split(',').map((c) => c.trim());
 	return [
 		{
-			sql: `INSERT OR REPLACE INTO tasks (id, position, ${TASK_COLUMNS}) VALUES (?, ${pos}, ${TASK_COLUMNS.split(',').map(() => '?').join(', ')})`,
+			sql: `INSERT INTO tasks (id, position, ${TASK_COLUMNS}) VALUES (?, ${pos}, ${columns.map(() => '?').join(', ')})
+			 ON CONFLICT(id) DO UPDATE SET position = excluded.position, ${columns.map((c) => `${c} = excluded.${c}`).join(', ')}`,
 			bind: position == null ? [t.id, ...taskValues(t)] : [t.id, position, ...taskValues(t)]
 		},
 		...taskChildren(t)
@@ -162,9 +179,9 @@ export function deleteTask(id: TaskId): Statement[] {
 	];
 }
 
-export const NOTE_SELECT = `SELECT n.id, n.space_id, n.title, n.body, n.pinned, n.project_id, n.type, n.archived, n.created_at,
+export const NOTE_SELECT = `SELECT n.id, n.space_id, n.title, COALESCE(b.body, ''), n.pinned, n.project_id, n.type, n.archived, n.created_at,
  (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_tags WHERE note_id = n.id) AS tags
- FROM notes n`;
+ FROM notes n LEFT JOIN note_bodies b ON b.note_id = n.id`;
 
 export function noteFromRow(r: SqlValue[]): Note {
 	return {
@@ -181,32 +198,43 @@ export function noteFromRow(r: SqlValue[]): Note {
 	};
 }
 
-function noteTagStatements(n: Note): Statement[] {
-	return [
-		{ sql: 'DELETE FROM note_tags WHERE note_id = ?', bind: [n.id] },
-		...n.tags.map((tag, i) => ({ sql: 'INSERT INTO note_tags (note_id, position, tag) VALUES (?, ?, ?)', bind: [n.id, i, tag] }))
-	];
+/** A note's text lives in note_bodies (Room 10): written only when it differs. */
+function noteBody(n: Note): Statement {
+	return {
+		sql: 'INSERT INTO note_bodies (note_id, body) VALUES (?, ?) ON CONFLICT(note_id) DO UPDATE SET body = excluded.body WHERE note_bodies.body IS NOT excluded.body',
+		bind: [n.id, n.body]
+	};
+}
+
+function noteChildren(n: Note): Statement[] {
+	return [noteBody(n), ...childRows('note_tags', 'note_id', n.id, ['tag'], n.tags.map((tag) => [tag]))];
+}
+
+const NOTE_COLUMNS = ['space_id', 'title', 'pinned', 'project_id', 'type', 'archived', 'created_at'];
+
+function noteValues(n: Note): SqlValue[] {
+	return [n.space, n.title, n.pinned ? 1 : 0, n.projectId, n.type, n.archived ? 1 : 0, n.createdAt];
 }
 
 export function insertNote(n: Note, position?: number): Statement[] {
 	const pos = position == null ? '(SELECT COALESCE(MIN(position), 0) - 1 FROM notes)' : '?';
-	const values = [n.space, n.title, n.body, n.pinned ? 1 : 0, n.projectId, n.type, n.archived ? 1 : 0, n.createdAt];
 	return [
 		{
-			sql: `INSERT OR REPLACE INTO notes (id, position, space_id, title, body, pinned, project_id, type, archived, created_at) VALUES (?, ${pos}, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			bind: position == null ? [n.id, ...values] : [n.id, position, ...values]
+			sql: `INSERT INTO notes (id, position, ${NOTE_COLUMNS.join(', ')}) VALUES (?, ${pos}, ${NOTE_COLUMNS.map(() => '?').join(', ')})
+			 ON CONFLICT(id) DO UPDATE SET position = excluded.position, ${NOTE_COLUMNS.map((c) => `${c} = excluded.${c}`).join(', ')}`,
+			bind: position == null ? [n.id, ...noteValues(n)] : [n.id, position, ...noteValues(n)]
 		},
-		...noteTagStatements(n)
+		...noteChildren(n)
 	];
 }
 
 export function updateNote(n: Note, editedAt?: number): Statement[] {
 	const out: Statement[] = [
 		{
-			sql: 'UPDATE notes SET space_id = ?, title = ?, body = ?, pinned = ?, project_id = ?, type = ?, archived = ? WHERE id = ?',
-			bind: [n.space, n.title, n.body, n.pinned ? 1 : 0, n.projectId, n.type, n.archived ? 1 : 0, n.id]
+			sql: 'UPDATE notes SET space_id = ?, title = ?, pinned = ?, project_id = ?, type = ?, archived = ? WHERE id = ?',
+			bind: [n.space, n.title, n.pinned ? 1 : 0, n.projectId, n.type, n.archived ? 1 : 0, n.id]
 		},
-		...noteTagStatements(n)
+		...noteChildren(n)
 	];
 	if (editedAt != null) out.push(noteEdited(n.id, editedAt));
 	return out;
@@ -216,10 +244,14 @@ export function noteEdited(id: NoteId, at: number): Statement {
 	return { sql: 'INSERT OR REPLACE INTO web_note_edits (note_id, edited_at) VALUES (?, ?)', bind: [id, at] };
 }
 
+/** The rows of a note, of every table that has one for it (what Room's foreign keys would cascade). */
 export function deleteNote(id: NoteId): Statement[] {
 	return [
 		{ sql: 'DELETE FROM notes WHERE id = ?', bind: [id] },
+		{ sql: 'DELETE FROM note_bodies WHERE note_id = ?', bind: [id] },
 		{ sql: 'DELETE FROM note_tags WHERE note_id = ?', bind: [id] },
+		{ sql: 'DELETE FROM note_filter_tags WHERE note_id = ?', bind: [id] },
+		{ sql: 'DELETE FROM note_attachments WHERE note_id = ?', bind: [id] },
 		{ sql: 'DELETE FROM web_note_edits WHERE note_id = ?', bind: [id] }
 	];
 }

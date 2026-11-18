@@ -12,7 +12,11 @@ const MAX_PEOPLE = 30;
 /** Statements that write a space's row and its people where it is. */
 export function spaceStatements(s: Space, position: number): Statement[] {
 	return [
-		{ sql: 'INSERT OR REPLACE INTO spaces (id, position, name, palette, prompt) VALUES (?, ?, ?, ?, ?)', bind: [s.id, position, s.name, s.palette, s.prompt] },
+		{
+			sql: `INSERT INTO spaces (id, position, name, palette, prompt) VALUES (?, ?, ?, ?, ?)
+			 ON CONFLICT(id) DO UPDATE SET position = excluded.position, name = excluded.name, palette = excluded.palette, prompt = excluded.prompt`,
+			bind: [s.id, position, s.name, s.palette, s.prompt]
+		},
 		{ sql: 'DELETE FROM people WHERE space_id = ?', bind: [s.id] },
 		...s.people.map((p, i) => ({ sql: 'INSERT INTO people (space_id, position, name, role) VALUES (?, ?, ?, ?)', bind: [s.id, i, p.name, p.role] }))
 	];

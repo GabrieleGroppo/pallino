@@ -18,7 +18,7 @@ import type { ChangeHint, SqlValue, Statement } from './protocol';
  */
 
 export const TASK_TABLES = ['tasks', 'task_tags', 'task_reminders'];
-export const NOTE_TABLES = ['notes', 'note_tags', 'web_note_edits'];
+export const NOTE_TABLES = ['notes', 'note_bodies', 'note_tags', 'web_note_edits'];
 
 /** Hints for a write of tasks [ids]; [top] when they are new, at the top of the list. */
 export function taskHints(ids: string[], top = false): ChangeHint[] {
