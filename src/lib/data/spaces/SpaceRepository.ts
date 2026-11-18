@@ -13,8 +13,16 @@ export interface SpaceRepository {
 	/** Saves a change; a name that is empty or another space's isn't taken (false). */
 	update(space: Space): Promise<boolean>;
 	move(from: number, to: number): Promise<void>;
-	/** Removes a space into the trash, with what is in it; the last space can't go. */
-	delete(id: SpaceId): Promise<number | null>;
+	/**
+	 * Removes a space into the trash; the last space can't go. With [moveTo] its tasks, notes and projects go to that
+	 * space instead (a project whose name the other has joins it), as the phone's Move and delete; without, they go
+	 * to the trash with it.
+	 */
+	delete(id: SpaceId, moveTo?: SpaceId | null): Promise<number | null>;
+	/** What Move and delete does to the projects of [from], into [to]: each joins the one with its name, or moves. */
+	movePlan(from: SpaceId, to: SpaceId): Promise<{ project: string; joins: string | null }[]>;
+	/** Renames a person of a space, or gives them a role; their tasks follow the new name. False when it can't be. */
+	updatePerson(space: SpaceId, name: string, person: Person): Promise<boolean>;
 	/** Adds a person to a space; false if the name is empty or someone there has it. */
 	addPerson(space: SpaceId, person: Person): Promise<boolean>;
 	/** Takes a person out of a space; their tasks stay, assigned to nobody. */

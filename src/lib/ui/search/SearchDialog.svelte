@@ -9,12 +9,41 @@
 	import { shell } from '$lib/ui/context';
 	import { noteHref, taskHref } from '$lib/ui/navigation';
 	import { paletteOf } from '$lib/ui/theme/palettes';
+	import { onDestroy } from 'svelte';
+	import type { SpaceId } from '$lib/data/ids';
 
 	let { open, text, onclose }: { open: boolean; text: string; onclose: () => void } = $props();
 	const { app, vm } = shell();
 
 	let query = $state('');
 	let type = $state<SearchType>('all');
+	let spaceChoice = $state<SpaceId | null>(null);
+	// the last three searches, as on the phone (the setting recentSearches, in the backups too)
+	let recent = $state.raw<string[]>([]);
+	const stopValues = app.settings.observeValues().subscribe((v) => {
+		try {
+			const list = JSON.parse(v.recentSearches ?? '[]');
+			recent = Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string').slice(0, 3) : [];
+		} catch {
+			recent = [];
+		}
+	});
+	onDestroy(stopValues);
+
+	/** [q] at the top of the recent searches, once, three at most. */
+	function remember(q: string) {
+		const cleaned = q.trim();
+		if (cleaned === '') return;
+		const next = [cleaned, ...recent.filter((r) => r.toLowerCase() !== cleaned.toLowerCase())].slice(0, 3);
+		if (JSON.stringify(next) !== JSON.stringify(recent)) void app.settings.setValues({ recentSearches: JSON.stringify(next) });
+	}
+	// a search a moment after one stops typing counts, as one confirmed or left
+	let pause: ReturnType<typeof setTimeout> | null = null;
+	$effect(() => {
+		const q = query;
+		if (pause) clearTimeout(pause);
+		if (open && q.trim()) pause = setTimeout(() => remember(q), 1500);
+	});
 	let tasks = $state.raw<Task[]>([]);
 	let notes = $state.raw<Note[]>([]);
 	let active = $state(0);
@@ -32,7 +61,7 @@
 	});
 
 	const spaces = $derived(vm.uiState.spaces.map((r) => r.space));
-	const results = $derived(open ? search(query, type, null, tasks, notes, spaces, app.clock.today()) : null);
+	const results = $derived(open ? search(query, type, spaceChoice, tasks, notes, spaces, app.clock.today()) : null);
 	type Hit = { kind: 'task'; task: Task } | { kind: 'note'; note: Note };
 	const hits = $derived.by<Hit[]>(() => {
 		if (!results) return [];
@@ -44,6 +73,7 @@
 
 	function go(hit: Hit | undefined) {
 		if (!hit) return;
+		remember(query);
 		onclose();
 		if (hit.kind === 'task') void goto(taskHref({ space: null, project: null }, hit.task.id));
 		else void goto(noteHref(hit.note.id));
@@ -82,6 +112,24 @@
 				<button role="radio" aria-checked={type === id} onclick={() => (type = id as SearchType)}>{label}</button>
 			{/each}
 		</div>
+		{#if spaces.length > 1}
+			<div class="types" role="radiogroup" aria-label="Space">
+				<button role="radio" aria-checked={spaceChoice == null} onclick={() => (spaceChoice = null)}>Every space</button>
+				{#each spaces as sp (sp.id)}
+					<button role="radio" aria-checked={spaceChoice === sp.id} onclick={() => (spaceChoice = sp.id)}
+						><span class="dot" style:background={paletteOf(sp).main}></span>{sp.name}</button
+					>
+				{/each}
+			</div>
+		{/if}
+		{#if query.trim() === '' && recent.length > 0}
+			<div class="recent" aria-label="Recent">
+				<p class="hint">Recent</p>
+				{#each recent as r (r)}
+					<button class="again" onclick={() => (query = r)}><Icon name="clock" size={16} />{r}</button>
+				{/each}
+			</div>
+		{/if}
 		{#if results?.interpretation}<p class="hint">{results.interpretation}</p>{/if}
 		<ul class="hits" role="listbox" aria-label="Results">
 			{#each hits as hit, i (hit.kind === 'task' ? hit.task.id : hit.note.id)}
@@ -136,6 +184,34 @@
 	.types {
 		display: flex;
 		gap: 6px;
+		flex-wrap: wrap;
+	}
+	.dot {
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		margin-right: 6px;
+	}
+	.recent {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.again {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		border: 0;
+		background: none;
+		text-align: left;
+		padding: 8px 10px;
+		border-radius: 12px;
+		color: var(--text);
+		font-size: 15px;
+	}
+	.again:hover {
+		background: var(--chip);
 	}
 	.types button {
 		border: 1px solid var(--line);

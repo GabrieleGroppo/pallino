@@ -38,7 +38,7 @@
 		try {
 			if (withDemo) {
 				const demo = (await import('../../../../demo/pallino-demo.json?raw')).default;
-				await app.transfer.restoreBackup(demo);
+				await app.transfer.importBackup(demo);
 			}
 			await app.settings.update((s) => ({ ...s, firstName: first.trim(), lastName: last.trim() }));
 		} catch (e) {
@@ -52,10 +52,10 @@
 		busy = true;
 		error = '';
 		try {
-			const r = await app.transfer.restoreBackup(await file.text());
+			const r = await app.transfer.importBackup(await file.text());
 			// a backup with settings brings the name too; one without keeps what was typed here
 			if (first.trim()) await app.settings.update((s) => (s.firstName ? s : { ...s, firstName: first.trim(), lastName: last.trim() }));
-			toast(`Restored ${r.tasks} tasks and ${r.notes} notes`);
+			toast(`Added ${r.tasks} tasks and ${r.notes} notes`);
 		} catch (e) {
 			error = String((e as Error).message ?? e);
 		} finally {

@@ -9,6 +9,10 @@ import type { Scope, Section } from '$lib/ui/navigation';
 
 export interface NoteQuick {
 	pinned: boolean;
+	/** Only the notes that aren't pinned (Filters → Pinned → Not pinned, as on the phone). */
+	unpinned?: boolean;
+	/** A project's id, NO_PROJECT for the notes without one, or null: the sidebar's project is the scope's. */
+	project?: string | null;
 	open: boolean;
 	archived: boolean;
 	tag: string | null;
@@ -98,8 +102,8 @@ export class NotesViewModel {
 		const filters: NoteFilters = {
 			...NO_NOTE_FILTERS,
 			kind: KIND[this.section],
-			pin: this.quick.pinned ? 'Pinned' : 'Any',
-			project: project?.id ?? null,
+			pin: this.quick.pinned ? 'Pinned' : this.quick.unpinned ? 'Unpinned' : 'Any',
+			project: project?.id ?? this.quick.project ?? null,
 			tag: this.quick.tag,
 			content: this.quick.open ? 'Open' : this.quick.content
 		};

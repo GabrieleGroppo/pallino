@@ -3,7 +3,8 @@ import { inlinePieces, opaqueRanges, referenceKey, webAddress, type References, 
 /*
  * The Markdown notes understand, line by line (logic/notes/MarkdownBlocks.kt and MarkdownTables.kt): # headings,
  * - or + list, 1. or 1) list, - [ ] to-do, > quote and > [!NOTE] callout, --- rule, ``` code blocks, $$ formulas,
- * | tables |, [^1]: footnotes. Each block keeps the number of its line, which a click on a to-do changes.
+ * | tables |. Footnotes aren't drawn (as on the phone since 10 November): "[^1]" and "[^1]: …" stay as they are
+ * written. Each block keeps the number of its line, which a click on a to-do changes.
  * Pallino's Markdown takes no HTML (docs/MARKDOWN.md): the preview builds DOM nodes from these blocks, never HTML.
  */
 
@@ -147,8 +148,6 @@ export function fencedLines(text: string, openEnded = false): Set<number> {
 	return out;
 }
 
-/** "[^note]: words": a footnote. */
-export const footnoteDefRe = /^ {0,3}\[\^([^\]\s]+)\]:[ \t]*(.*)$/u;
 /** "[id]: https://… "title"": what "[words][id]" opens. Unrolled, so it stays linear without possessive quantifiers. */
 const linkDefRe = /^ {0,3}\[((?:\\.|[^\]\\^])[^\]\\]*(?:\\.[^\]\\]*)*)\]:[ \t]*(<[^<>\n]+>|\S+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$/u;
 
@@ -159,13 +158,12 @@ export function isLinkDefinition(line: string): boolean {
 	return m != null && webAddress(m[2]) != null;
 }
 
-/** The links and footnotes [text] defines, outside its code blocks; footnotes numbered in the order they are used. */
+/** The links [text] defines ("[id]: https://…"), outside its code blocks; written twice, the first one counts. */
 export function noteReferences(text: string): References {
 	if (!text.includes(']:')) return NO_REFERENCES;
 	const lines = text.split('\n');
 	const code = fencedLines(text);
 	const links = new Map<string, string>();
-	const notes: string[] = [];
 	lines.forEach((l, i) => {
 		if (code.has(i) || !l.includes(']:')) return;
 		const def = linkDefRe.exec(l);
@@ -173,19 +171,8 @@ export function noteReferences(text: string): References {
 			const key = referenceKey(def[1]);
 			if (!links.has(key)) links.set(key, def[2].replace(/^<|>$/g, ''));
 		}
-		const fn = footnoteDefRe.exec(l);
-		if (fn) notes.push(referenceKey(fn[1]));
 	});
-	if (links.size === 0 && notes.length === 0) return NO_REFERENCES;
-	const noteSet = new Set(notes);
-	const prose = lines.filter((_, i) => !code.has(i)).join('\n');
-	const used: string[] = [];
-	for (const m of prose.matchAll(/\[\^([^\]\s]+)\](?!:)/gu)) {
-		const k = referenceKey(m[1]);
-		if (noteSet.has(k) && !used.includes(k)) used.push(k);
-	}
-	const order = [...used, ...[...new Set(notes)].filter((k) => !used.includes(k))];
-	return { links, footnotes: new Map(order.map((id, n) => [id, n + 1])) };
+	return links.size === 0 ? NO_REFERENCES : { links, footnotes: new Map() };
 }
 
 // ---------- tables ----------
@@ -398,18 +385,6 @@ function outdent(line: string, indent: number): string {
 	return line.slice(Math.min(indent, own));
 }
 
-function goesOnFootnote(lines: string[], i: number, fences: Map<number, Fence>): boolean {
-	const l = lines[i];
-	return (
-		indentWidth(l) >= 2 &&
-		!fences.has(i) &&
-		!footnoteDefRe.test(l) &&
-		!isLinkDefinition(l) &&
-		tableAt(lines, i) == null &&
-		lineBlock(l, i)?.kind === 'Paragraph'
-	);
-}
-
 /**
  * The blocks of a note's text, each with the number of its line. With [perLine] every line is a block of its own and
  * an item is at most one step in, as a list reads its items.
@@ -420,7 +395,6 @@ export function parseBlocks(body: string, perLine = false): Block[] {
 	const fences = new Map<number, Fence>();
 	if (!perLine) for (const f of fencesIn(raw)) fences.set(f.open, f);
 	const out: Block[] = [];
-	const footnotes = new Set<string>();
 	let i = 0;
 	while (i < lines.length) {
 		const fence = fences.get(i);
@@ -434,21 +408,8 @@ export function parseBlocks(body: string, perLine = false): Block[] {
 			continue;
 		}
 		if (!perLine) {
+			// what "[words][id]" opens isn't shown
 			if (isLinkDefinition(lines[i])) {
-				i++;
-				continue;
-			}
-			const fn = footnoteDefRe.exec(lines[i]);
-			if (fn) {
-				const id = fn[1];
-				const line = i;
-				const words = [fn[2]];
-				while (i + 1 < lines.length && goesOnFootnote(lines, i + 1, fences)) words.push(lines[++i].trim());
-				const key = referenceKey(id);
-				if (!footnotes.has(key)) {
-					footnotes.add(key);
-					out.push({ kind: 'Footnote', text: words.join(' ').trim(), line, marker: id });
-				}
 				i++;
 				continue;
 			}
@@ -465,8 +426,7 @@ export function parseBlocks(body: string, perLine = false): Block[] {
 		i++;
 	}
 	if (perLine) return out.map((b) => (b.kind === 'Quote' ? { ...b, level: 0 } : b));
-	const refs = noteReferences(body);
-	return quotes(nested(out, raw)).map((b) => (b.kind === 'Footnote' ? { ...b, level: refs.footnotes.get(referenceKey(b.marker!)) ?? 0 } : b));
+	return quotes(nested(out, raw));
 }
 
 // ---------- prose ----------

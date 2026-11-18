@@ -11,7 +11,12 @@ export interface ImportSummary {
 export interface TransferRepository {
 	/** A full backup's JSON, settings included. */
 	exportBackup(): Promise<string>;
-	/** Replaces everything with a backup (the demo keeps this computer's preferences). */
+	/**
+	 * Adds a backup to what is here, as the phone's Import does (ImportBackup.ts): spaces and projects join by name,
+	 * nothing here changes or goes, nothing already here is added twice. The demo is a backup too.
+	 */
+	importBackup(text: string): Promise<ImportSummary>;
+	/** Replaces everything with a backup (an automatic one: back to that day, preferences included). */
 	restoreBackup(text: string): Promise<ImportSummary>;
 	/** Every note as its own file, in a zip: Markdown for other apps, or .pallino to keep everything. */
 	exportNotes(format: NoteFormat): Promise<Uint8Array>;

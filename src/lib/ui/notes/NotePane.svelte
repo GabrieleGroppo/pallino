@@ -13,6 +13,7 @@
 	import { printNote } from './printNote';
 	import { NoteViewModel } from './NoteViewModel.svelte';
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
+	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 
 	type View = 'center' | 'wide' | 'full';
 	let {
@@ -59,7 +60,11 @@
 		await vm.finishEditing();
 	}
 
+	// as on the phone, deleting a note asks first (it goes to the trash for 30 days, and Undo brings it back)
+	let confirmDelete = $state(false);
+
 	async function remove() {
+		confirmDelete = false;
 		menuOpen = false;
 		const title = s.note?.title ?? '';
 		const entry = await vm.delete();
@@ -167,7 +172,7 @@
 								</select></label
 							>
 						{/if}
-						<button role="menuitem" class="danger" onclick={remove}><Icon name="trash" size={18} />Delete</button>
+						<button role="menuitem" class="danger" onclick={() => ((menuOpen = false), (confirmDelete = true))}><Icon name="trash" size={18} />Delete</button>
 					</div>
 				{/if}
 			</div>
@@ -232,6 +237,16 @@
 	</article>
 {/if}
 
+{#if confirmDelete && s.note}
+	<ConfirmDialog
+		open
+		title={`Delete “${s.note.title.trim() || 'Untitled'}”?`}
+		message="It goes to the trash for 30 days, with the links its tasks had to it."
+		choices={[{ label: 'Delete', danger: true, action: () => void remove() }]}
+		onclose={() => (confirmDelete = false)}
+	/>
+{/if}
+
 <NoteHistoryDialog noteId={id} open={historyOpen} onclose={() => (historyOpen = false)} />
 
 <style>
@@ -248,7 +263,7 @@
 		max-width: var(--pane-max, 900px);
 		box-shadow: var(--pane-shadow, 0 18px 48px rgba(0, 0, 0, 0.35));
 		--md-size: 20px;
-		--md-gap: 18px;
+		--md-gap: 6px;
 	}
 	.pane.edge {
 		border-radius: 0;
@@ -261,7 +276,7 @@
 		max-width: none;
 		box-shadow: none;
 		--md-size: 19px;
-		--md-gap: 16px;
+		--md-gap: 6px;
 	}
 	.pane.split.focused {
 		box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);

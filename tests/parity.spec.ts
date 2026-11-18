@@ -1,0 +1,83 @@
+import { expect, test } from '@playwright/test';
+import { TODAY, start } from './helpers';
+
+/* What the web does as the phone does (the Android app is the reference where the two differed). */
+
+test.describe('As on the phone', () => {
+	test('a backup is added, not put in place of what is here: the demo twice adds nothing the second time', async ({ page }) => {
+		await start(page);
+		await expect(page.getByText('16 open · all spaces')).toBeVisible();
+		await page.goto('/profile');
+		await page.getByRole('button', { name: 'Add the demo' }).click();
+		await page.getByRole('dialog', { name: 'Add the demo?' }).getByRole('button', { name: 'Add the demo' }).click();
+		await expect(page.getByText('Added 0 tasks and 0 notes')).toBeVisible();
+		await page.goto(`/tasks?today=${TODAY}`);
+		await expect(page.getByText('16 open · all spaces')).toBeVisible();
+	});
+
+	test('deleting a note asks first', async ({ page }) => {
+		await start(page);
+		await page.goto(`/notes?today=${TODAY}`);
+		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).first().click();
+		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'Delete' }).click();
+		const ask = page.getByRole('dialog', { name: 'Delete “Thesis ideas”?' });
+		await expect(ask).toBeVisible();
+		await ask.getByRole('button', { name: 'Cancel' }).click();
+		await expect(ask).toBeHidden();
+		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('menuitem', { name: 'Delete' }).click();
+		await ask.getByRole('button', { name: 'Delete' }).click();
+		await expect(page.getByText('Deleted “Thesis ideas”')).toBeVisible();
+	});
+
+	test('a space deleted with Move and delete gives its tasks to the other space, its projects joining by name', async ({ page }) => {
+		await start(page);
+		await page.goto('/profile');
+		await page.getByRole('button', { name: 'Delete Rotaract' }).click();
+		const ask = page.getByRole('dialog', { name: 'Delete Rotaract' });
+		await ask.getByLabel('Move its tasks, notes and projects to').selectOption({ label: 'Personal' });
+		await expect(ask.getByText(/Rotaract\.\S.* (moves to|joins) Personal\./).first()).toBeVisible();
+		await ask.getByRole('button', { name: 'Move and delete' }).click();
+		await expect(page.getByText('Deleted “Rotaract”')).toBeVisible();
+		await page.goto(`/tasks?today=${TODAY}`);
+		await expect(page.getByText('16 open · all spaces')).toBeVisible();
+	});
+
+	test('a person of a space gets a role', async ({ page }) => {
+		await start(page);
+		await page.goto('/profile');
+		const first = page.getByRole('button', { name: /^Edit / }).first();
+		const name = (await first.getAttribute('aria-label'))!.replace(/^Edit /, '');
+		await first.click();
+		const sheet = page.getByRole('dialog', { name });
+		await sheet.getByLabel('Role in this space').fill('Treasurer');
+		await sheet.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByRole('button', { name: `Edit ${name}` }).first()).toContainText('Treasurer');
+	});
+
+	test('search remembers the last three searches', async ({ page }) => {
+		await start(page);
+		await page.keyboard.press('Control+k');
+		const dialog = page.getByRole('dialog', { name: 'Search' });
+		await dialog.getByRole('textbox', { name: 'Search' }).fill('dentist');
+		await expect(dialog.getByRole('option').first()).toBeVisible();
+		await dialog.getByRole('textbox', { name: 'Search' }).press('Enter');
+		await page.keyboard.press('Control+k');
+		await expect(dialog.getByLabel('Recent').getByRole('button', { name: 'dentist' })).toBeVisible();
+	});
+
+	test('a footnote is the words it is written with', async ({ page }) => {
+		await start(page, false);
+		await page.keyboard.press('n');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('radio', { name: 'Note' }).click();
+		await add.getByLabel('Title').fill('Sources');
+		await add.getByLabel('Text').fill('A claim[^1]\n\n[^1]: the source');
+		await add.getByRole('button', { name: 'Save' }).click();
+		await page.goto(`/notes?today=${TODAY}`);
+		await page.locator('[data-note]').first().click();
+		await expect(page.getByText('[^1]: the source')).toBeVisible();
+		await expect(page.getByText('A claim[^1]')).toBeVisible();
+	});
+});

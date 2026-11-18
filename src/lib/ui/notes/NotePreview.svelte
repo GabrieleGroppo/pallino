@@ -164,7 +164,8 @@
 		if (isPart(item)) return Math.ceil(item.segs.reduce((n, x) => n + x.text.length, 0) / 64) * 29 + (item.more ? 0 : 16);
 		const b = item;
 		const line = 29;
-		const gap = 16;
+		// the space between blocks is the phone's, 6 px, plus the room above a heading
+		const gap = 8;
 		switch (b.kind) {
 			case 'H1':
 				return 46 + gap;

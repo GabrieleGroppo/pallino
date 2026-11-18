@@ -25,12 +25,12 @@ export function datasetPath(name: 'dataset' | 'heavy-notes' = 'dataset'): string
 	return path;
 }
 
-/** Restores [file] from Profile, as a user would. */
+/** Imports [file] from Profile, as a user would: it is added to what is there (the phone's Import). */
 export async function restoreBackup(page: Page, file: string) {
 	await page.goto('/profile');
 	const chooser = page.waitForEvent('filechooser');
-	await page.getByRole('button', { name: 'Restore a backup…' }).click();
+	await page.getByRole('button', { name: 'Import a backup…' }).click();
 	await (await chooser).setFiles(file);
-	await page.getByRole('button', { name: 'Restore', exact: true }).click();
-	await expect(page.getByText(/Restored \d+ tasks/)).toBeVisible({ timeout: 60_000 });
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	await expect(page.getByText(/Added \d+ tasks/)).toBeVisible({ timeout: 60_000 });
 }

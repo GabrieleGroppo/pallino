@@ -6,6 +6,7 @@
 	import { measureLater } from '$lib/ui/components/measureLater';
 	import type { Note } from '$lib/data/notes/Note';
 	import { NOTE_CONTENT_LABELS, NO_TAG, type NoteContent } from '$lib/logic/notes/NoteFilters';
+	import { NO_PROJECT } from '$lib/logic/tasks/TaskFilters';
 	import Chip from '$lib/ui/components/Chip.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
@@ -23,6 +24,8 @@
 	const scope = $derived(scopeFrom(page.url));
 	const quick = $derived<NoteQuick>({
 		pinned: page.url.searchParams.get('pinned') === '1',
+		unpinned: page.url.searchParams.get('pinned') === '0',
+		project: page.url.searchParams.get('noProject') === '1' ? NO_PROJECT : null,
 		open: page.url.searchParams.get('open') === '1',
 		archived: page.url.searchParams.get('archived') === '1',
 		tag: page.url.searchParams.get('tag'),
@@ -86,7 +89,7 @@
 		<Chip icon="pin" pressed={quick.pinned} onclick={() => flip('pinned', quick.pinned)}>Pinned</Chip>
 		{#if section !== 'bookmarks'}<Chip pressed={quick.open} onclick={() => flip('open', quick.open)}>With unchecked items</Chip>{/if}
 		<Chip icon="archive" pressed={quick.archived} onclick={() => flip('archived', quick.archived)}>Archived</Chip>
-		<Chip solid icon="filters" badge={(quick.tag != null ? 1 : 0) + (quick.content !== 'Any' ? 1 : 0)} onclick={() => (filtersOpen = true)}>Filters</Chip>
+		<Chip solid icon="filters" badge={(quick.tag != null ? 1 : 0) + (quick.content !== 'Any' ? 1 : 0) + (quick.unpinned ? 1 : 0) + (quick.project != null ? 1 : 0)} onclick={() => (filtersOpen = true)}>Filters</Chip>
 	{/snippet}
 </PageHeader>
 
@@ -95,7 +98,7 @@
 		{#if s.loaded && rows.length === 0}
 			<div class="empty">
 				<p>
-					{quick.pinned || quick.open || quick.archived || quick.tag || quick.content !== 'Any'
+					{quick.pinned || quick.unpinned || quick.project != null || quick.open || quick.archived || quick.tag || quick.content !== 'Any'
 						? 'Nothing matches these filters.'
 						: `No ${section} here yet.`}
 				</p>
@@ -131,6 +134,33 @@
 <Dialog open={filtersOpen} label="Filters" onclose={() => (filtersOpen = false)} width={460}>
 	<div class="sheet">
 		<h2>Filters</h2>
+		<label
+			>Pinned<select
+				value={quick.pinned ? '1' : quick.unpinned ? '0' : ''}
+				onchange={(e) => setParam('pinned', e.currentTarget.value || null)}
+			>
+				<option value="">Any</option>
+				<option value="1">Pinned</option>
+				<option value="0">Not pinned</option>
+			</select></label
+		>
+		{#if !scope.project}
+			<label
+				>Project<select
+					value={quick.project === NO_PROJECT ? 'none' : ''}
+					onchange={(e) => {
+						const v = e.currentTarget.value;
+						if (v === 'none') setParam('noProject', '1');
+						else if (v === '') setParam('noProject', null);
+						else void goto(sectionHref(section, { space: s.space?.id ?? null, project: v as never }), { replaceState: true });
+					}}
+				>
+					<option value="">Any</option>
+					<option value="none">No project</option>
+					{#each [...s.projects.values()].filter((p) => !s.space || p.space === s.space.id) as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+				</select></label
+			>
+		{/if}
 		<label
 			>Tag<select value={quick.tag ?? '\u0000'} onchange={(e) => setParam('tag', e.currentTarget.value === '\u0000' ? null : e.currentTarget.value)}>
 				<option value={'\u0000'}>Any</option>

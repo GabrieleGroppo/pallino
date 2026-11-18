@@ -81,8 +81,17 @@ export class ProfileViewModel {
 		return this.app.spaces.move(from, to);
 	}
 
-	deleteSpace(id: SpaceId) {
-		return this.app.spaces.delete(id);
+	updatePerson(space: SpaceId, name: string, person: Person) {
+		return this.app.spaces.updatePerson(space, name, person);
+	}
+
+	/** What Move and delete does to the projects of [from], into [to]. */
+	movePlan(from: SpaceId, to: SpaceId) {
+		return this.app.spaces.movePlan(from, to);
+	}
+
+	deleteSpace(id: SpaceId, moveTo: SpaceId | null = null) {
+		return this.app.spaces.delete(id, moveTo);
 	}
 
 	addPerson(space: SpaceId, person: Person) {
@@ -123,13 +132,14 @@ export class ProfileViewModel {
 		return { name: `pallino-backup-${isoDate(this.app.clock.today())}.json`, text: await this.app.transfer.exportBackup() };
 	}
 
+	/** A backup added to what is here, as the phone's Import. */
 	restore(text: string): Promise<ImportSummary> {
-		return this.app.transfer.restoreBackup(text);
+		return this.app.transfer.importBackup(text);
 	}
 
 	async loadDemo(): Promise<ImportSummary> {
 		const demo = (await import('../../../../demo/pallino-demo.json?raw')).default;
-		return this.app.transfer.restoreBackup(demo);
+		return this.app.transfer.importBackup(demo);
 	}
 
 	async exportNotes(format: NoteFormat): Promise<{ name: string; bytes: Uint8Array }> {
@@ -144,7 +154,18 @@ export class ProfileViewModel {
 		return this.app.db.exportFile();
 	}
 
-	erase() {
+	/** Everything here goes, and this browser signs out of Pallino Cloud (the account stays), as on the phone. */
+	async erase() {
+		const signedIn = await new Promise<boolean>((resolve) => {
+			let done = false;
+			const stop = this.app.cloud.observeAccount().subscribe((a) => {
+				if (done) return;
+				done = true;
+				resolve(a.kind !== 'signedOut');
+			});
+			queueMicrotask(stop);
+		});
+		if (signedIn) await this.app.cloud.signOut();
 		return this.app.transfer.eraseAll();
 	}
 }

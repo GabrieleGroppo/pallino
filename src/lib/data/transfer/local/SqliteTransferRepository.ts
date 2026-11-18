@@ -7,6 +7,7 @@ import type { NoteRepository } from '$lib/data/notes/NoteRepository';
 import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
 import { spaceStatements } from '$lib/data/spaces/local/SqliteSpaceRepository';
 import { readBackup, writeBackup } from '../Backup';
+import { planImport } from '../ImportBackup';
 import { isNoteFile, noteExport, noteFileName, parseNoteMarkdown, titleFromFileName, type NoteFormat } from '../NoteFiles';
 import type { ImportSummary, TransferRepository } from '../TransferRepository';
 import { trashedJson } from '$lib/data/trash/Trash';
@@ -63,6 +64,45 @@ export class SqliteTransferRepository implements TransferRepository {
 			s.trash.current()
 		]);
 		return writeBackup({ spaces, projects, places, tasks, notes, settings, trash }, { today: s.clock.today() });
+	}
+
+	async importBackup(text: string): Promise<ImportSummary> {
+		const s = this.store;
+		const b = readBackup(text, s.clock.today());
+		const [spaces, projects, places, tasks, notes, trash, settings] = await Promise.all([
+			s.spaces.current(),
+			s.projects.current(),
+			s.places.current(),
+			s.tasks.current(),
+			s.notes.current(),
+			s.trash.current(),
+			s.settings.current()
+		]);
+		const onAccount = spaces.length === 1 ? (await s.db.query('SELECT 1 FROM space_sync WHERE space_id = ? AND remote_id IS NOT NULL', [spaces[0].id])).rows.length > 0 : false;
+		const plan = planImport(
+			{ spaces, projects, places, tasks, notes, trash: trash.length, hasUser: (settings.user_first ?? '').trim() !== '', startOnAccount: onAccount },
+			b
+		);
+		// what is added is a change here like any other: it goes to Pallino Cloud too, as on the phone
+		const statements: Statement[] = [];
+		if (plan.dropSpace) statements.push({ sql: 'DELETE FROM spaces WHERE id = ?', bind: [plan.dropSpace] }, { sql: 'DELETE FROM people WHERE space_id = ?', bind: [plan.dropSpace] });
+		plan.spaces.forEach((sp, i) => statements.push(...spaceStatements(sp, i)));
+		for (const p of plan.projects) {
+			statements.push({
+				sql: 'INSERT INTO projects (id, space_id, position, name) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects), ?)',
+				bind: [p.id, p.space, p.name]
+			});
+		}
+		for (const p of plan.places) statements.push({ sql: 'INSERT INTO places (id, position, name) VALUES (?, (SELECT COALESCE(MAX(position), -1) + 1 FROM places), ?)', bind: [p.id, p.name] });
+		// above what is here, in the backup's order: the last first, each at the top
+		for (const n of [...plan.notes].reverse()) statements.push(...insertNote(n));
+		for (const t of [...plan.tasks].reverse()) statements.push(...insertTask(t));
+		if (plan.settings) {
+			statements.push({ sql: 'DELETE FROM settings' });
+			for (const [k, v] of Object.entries(plan.settings)) statements.push({ sql: 'INSERT INTO settings (key, value) VALUES (?, ?)', bind: [k, v] });
+		}
+		await s.write(statements);
+		return { tasks: plan.tasks.length, notes: plan.notes.length, spaces: plan.spaces.length };
 	}
 
 	async restoreBackup(text: string): Promise<ImportSummary> {

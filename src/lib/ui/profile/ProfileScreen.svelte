@@ -15,6 +15,10 @@
 	import { ProfileViewModel } from './ProfileViewModel.svelte';
 	import CloudSection from '$lib/ui/cloud/CloudSection.svelte';
 	import SpaceSharing from '$lib/ui/cloud/SpaceSharing.svelte';
+	import DeleteSpaceDialog from '$lib/ui/spaces/DeleteSpaceDialog.svelte';
+	import PersonDialog from '$lib/ui/spaces/PersonDialog.svelte';
+	import type { Person } from '$lib/data/spaces/Space';
+	import { ME } from '$lib/data/tasks/Task';
 	import type { SharedSpace } from '$lib/data/sync/local/SqliteSyncStore';
 
 	const { app, toast } = shell();
@@ -42,6 +46,17 @@
 	let newPerson = $state<Record<string, string>>({});
 	let newProject = $state<Record<string, string>>({});
 	let busy = $state(false);
+	let deleting = $state<Space | null>(null);
+	let editingPerson = $state<{ space: SpaceId; person: Person } | null>(null);
+	// open tasks per person, for People (as the phone shows "Prefect · 2 open tasks")
+	let openByPerson = $state.raw<Map<string, number>>(new Map());
+	onDestroy(
+		app.tasks.observeTasks().subscribe((ts) => {
+			const m = new Map<string, number>();
+			for (const t of ts) if (!t.done && t.who && t.who !== ME) m.set(`${t.space}|${t.who}`, (m.get(`${t.space}|${t.who}`) ?? 0) + 1);
+			openByPerson = m;
+		})
+	);
 
 	const DAY_PART_LABEL: Record<DayPart, string> = { Morning: 'Morning', Afternoon: 'Afternoon', Evening: 'Evening' };
 	const partKey = (p: DayPart) => (p === 'Morning' ? 'morning' : p === 'Afternoon' ? 'afternoon' : 'evening') as 'morning' | 'afternoon' | 'evening';
@@ -190,16 +205,7 @@
 								class="icon danger"
 								aria-label={`Delete ${space.name}`}
 								disabled={s.spaces.length <= 1}
-								onclick={() =>
-									(confirm = {
-										title: `Delete “${space.name}”?`,
-										message:
-											(sharedOf(space.id)?.members.length ?? 0) > 1
-												? 'It goes for everyone you share it with too. Its tasks, notes and projects go to the trash here, for 30 days.'
-												: 'Its tasks, notes and projects go to the trash with it, for 30 days.',
-										label: 'Delete',
-										action: () => run('Delete', async () => ((await vm.deleteSpace(space.id)) != null ? `Deleted “${space.name}”` : undefined))
-									})}><Icon name="trash" size={18} /></button
+								onclick={() => (deleting = space)}><Icon name="trash" size={18} /></button
 							>
 						{/if}
 					</div>
@@ -216,7 +222,11 @@
 					<div class="people">
 						<span class="label">People</span>
 						{#each space.people as p (p.name)}
-							<span class="chip">{p.name}{p.role ? ` · ${p.role}` : ''}<button aria-label={`Remove ${p.name}`} onclick={() => vm.removePerson(space.id, p.name)}>×</button></span>
+							<span class="chip"
+								><button class="person" aria-label={`Edit ${p.name}`} onclick={() => (editingPerson = { space: space.id, person: p })}
+									>{p.name}{p.role ? ` · ${p.role}` : ''}</button
+								><button aria-label={`Remove ${p.name}`} onclick={() => vm.removePerson(space.id, p.name)}>×</button></span
+							>
 						{/each}
 						<form
 							onsubmit={(e) => {
@@ -324,7 +334,7 @@
 							return 'Backup saved';
 						})}><Icon name="download" size={18} />Save a backup</button
 				>
-				<button class="secondary" disabled={busy} onclick={() => backupInput?.click()}><Icon name="upload" size={18} />Restore a backup…</button>
+				<button class="secondary" disabled={busy} onclick={() => backupInput?.click()}><Icon name="upload" size={18} />Import a backup…</button>
 				{#each [['md', 'All notes as Markdown (.zip)'], ['pallino', 'All notes as .pallino (.zip)']] as const as [format, label] (format)}
 					<button
 						class="secondary"
@@ -360,15 +370,15 @@
 					if (!f) return;
 					const text = await f.text();
 					confirm = {
-						title: 'Restore this backup?',
-						message: signedIn
-							? 'Everything here is replaced by what the backup has, then brought in step with your Pallino Cloud account: what the backup has that the account hasn’t goes to it. Save a backup first if you want to keep what is here.'
-							: 'Everything here is replaced by what the backup has. Save a backup first if you want to keep it.',
-						label: 'Restore',
+						title: 'Import this backup?',
+						message:
+							'It is added to what is here, as on the phone: its spaces and projects join yours by name, and nothing here changes or goes. What is already here is not added twice.' +
+							(signedIn ? ' Signed in, what it adds goes to your Pallino Cloud account too.' : ''),
+						label: 'Import',
 						action: () =>
 							run('Restore', async () => {
 								const r = await vm.restore(text);
-								return `Restored ${r.tasks} tasks and ${r.notes} notes`;
+								return `Added ${r.tasks} tasks and ${r.notes} notes`;
 							})
 					};
 				}}
@@ -395,15 +405,20 @@
 				<a class="secondary" href="/trash"><Icon name="trash" size={18} />Trash</a>
 				<button
 					class="secondary"
-					disabled={busy || signedIn}
-					title={signedIn ? 'Signed in, the demo would go to your account and every device: sign out first' : undefined}
+					disabled={busy}
 					onclick={() =>
 						(confirm = {
-							title: 'Load the demo?',
-							message: 'The demo replaces everything here (your preferences stay).',
-							label: 'Load the demo',
-							action: () => run('Demo', async () => void (await vm.loadDemo()))
-						})}>Load the demo</button
+							title: 'Add the demo?',
+							message:
+								'The demo is added to what is here, its dates counting from today; its spaces join yours by name. Your preferences stay.' +
+								(signedIn ? ' Signed in, it goes to your Pallino Cloud account and your other devices too.' : ''),
+							label: 'Add the demo',
+							action: () =>
+								run('Demo', async () => {
+									const r = await vm.loadDemo();
+									return `Added ${r.tasks} tasks and ${r.notes} notes`;
+								})
+						})}>Add the demo</button
 				>
 				<button
 					class="secondary danger"
@@ -412,7 +427,7 @@
 						(confirm = {
 							title: 'Erase everything?',
 							message: signedIn
-								? 'Tasks, notes, spaces and preferences go from this browser, and what is on your Pallino Cloud account comes back at the next sync. To keep this browser empty, sign out first.'
+								? 'Tasks, notes, spaces and preferences go from this browser, and it signs out of Pallino Cloud: the account and what it keeps stay, and come back if you sign in again.'
 								: 'Tasks, notes, spaces and preferences go, from this browser. The phone keeps its own.',
 							label: 'Erase',
 							action: () => run('Erase', async () => void (await vm.erase()))
@@ -447,6 +462,43 @@
 		{/if}
 	</div>
 </div>
+
+{#if deleting}
+	{@const sp = deleting}
+	<DeleteSpaceDialog
+		space={sp}
+		spaces={s.spaces}
+		shared={(sharedOf(sp.id)?.members.length ?? 0) > 1}
+		plan={(to) => vm.movePlan(sp.id, to)}
+		onclose={() => (deleting = null)}
+		ondelete={(moveTo) => {
+			// @const follows `deleting`: what it is now, before it goes
+			const { id, name } = sp;
+			deleting = null;
+			void run('Delete', async () => {
+				const entry = await vm.deleteSpace(id, moveTo);
+				if (entry == null) return undefined;
+				toast(`Deleted “${name}”`, () => void vm.putBack(entry));
+				return undefined;
+			});
+		}}
+	/>
+{/if}
+
+{#if editingPerson}
+	{@const e = editingPerson}
+	<PersonDialog
+		person={e.person}
+		openTasks={openByPerson.get(`${e.space}|${e.person.name}`) ?? 0}
+		onsave={(p) => vm.updatePerson(e.space, e.person.name, p)}
+		onremove={() => {
+			const { space, person } = e;
+			editingPerson = null;
+			void vm.removePerson(space, person.name);
+		}}
+		onclose={() => (editingPerson = null)}
+	/>
+{/if}
 
 {#if confirm}
 	<ConfirmDialog
@@ -589,6 +641,14 @@
 	}
 	.icon:disabled {
 		opacity: 0.35;
+	}
+	.person {
+		border: 0;
+		background: none;
+		padding: 0;
+		font: inherit;
+		color: inherit;
+		cursor: pointer;
 	}
 	.people {
 		display: flex;

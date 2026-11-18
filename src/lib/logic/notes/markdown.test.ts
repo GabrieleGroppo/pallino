@@ -81,14 +81,16 @@ describe('blocks', () => {
 		].join('\n');
 		const blocks = parseBlocks(body);
 		expect(blocks.map((b) => b.kind)).toEqual([
-			'H1', 'H2', 'Bullet', 'Bullet', 'Numbered', 'Todo', 'Todo', 'Quote', 'Quote', 'Rule', 'Code', 'Table', 'Paragraph', 'Footnote'
+			'H1', 'H2', 'Bullet', 'Bullet', 'Numbered', 'Todo', 'Todo', 'Quote', 'Quote', 'Rule', 'Code', 'Table', 'Paragraph', 'Paragraph'
 		]);
 		expect(blocks[3].level).toBe(1);
 		expect(blocks[6].done).toBe(true);
 		expect(blocks[8].callout).toEqual({ kind: 'TIP', title: 'Bring water', fold: null });
 		expect(blocks[10].marker).toBe('kotlin');
 		expect(blocks[11].table?.aligns).toEqual(['Start', 'End']);
-		expect(blocks[13].level).toBe(1);
+		// footnotes are words, as on the phone: "[^1]: a note" is a paragraph, "text[^1]" keeps its mark
+		expect(blocks[13].text).toBe('[^1]: a note');
+		expect(blocks[12].text).toBe('text[^1]');
 	});
 
 	it('leaves an open fence as text', () => {

@@ -29,7 +29,7 @@
 {:else if b.kind === 'H2'}
 	<h3 class="h2"><Inline segs={b.segs} {ontag} /></h3>
 {:else if b.kind === 'H3'}
-	<h4 class="h3"><Inline segs={b.segs} {ontag} /></h4>
+	<h4 class="h3" class:h4={(b.level ?? 0) > 0}><Inline segs={b.segs} {ontag} /></h4>
 {:else if b.kind === 'Bullet'}
 	<div class="item" style:margin-left={`${b.level * 28}px`}><span class="bullet" class:hollow={b.level % 2 === 1}></span><span><Inline segs={b.segs} {ontag} /></span></div>
 {:else if b.kind === 'Numbered'}
@@ -98,20 +98,32 @@
 	p {
 		margin: 0;
 	}
+	/* the phone's sizes (ui/notes/NoteText.kt), a step down from one another against a text of 17: # 23, ## 20,
+	   ### 18, #### to ###### the text's size, semibold and a little lighter; more room above a bigger one */
 	.h1 {
-		font-size: 1.45em;
-		line-height: 1.2;
+		font-size: 1.353em;
+		line-height: 1.26;
 		font-weight: 700;
-		padding-top: 0.3em;
+		letter-spacing: -0.01em;
+		padding-top: 14px;
 	}
 	.h2 {
-		font-size: 1.2em;
+		font-size: 1.176em;
+		line-height: 1.3;
 		font-weight: 700;
-		padding-top: 0.2em;
+		padding-top: 10px;
 	}
 	.h3 {
-		font-size: 1.05em;
-		font-weight: 700;
+		font-size: 1.059em;
+		line-height: 1.33;
+		font-weight: 600;
+		padding-top: 6px;
+	}
+	.h3.h4 {
+		font-size: 1em;
+		line-height: inherit;
+		padding-top: 4px;
+		color: color-mix(in srgb, currentColor 78%, transparent);
 	}
 	.item {
 		display: flex;

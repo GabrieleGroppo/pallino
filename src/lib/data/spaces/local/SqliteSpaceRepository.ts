@@ -4,6 +4,7 @@ import { taskHints } from '$lib/data/local/LocalStore';
 import { deleteNote, deleteTask } from '$lib/data/local/codecs';
 import type { Statement } from '$lib/data/local/protocol';
 import { MAX_SPACES, freeSpaceName, personKey, sameSpaceName, type Person, type Space } from '../Space';
+import { sameProjectName } from '$lib/data/projects/Project';
 import type { AddSpaceResult, SpaceRepository } from '../SpaceRepository';
 
 /** The most people a space can have, as on the phone. */
@@ -65,10 +66,13 @@ export class SqliteSpaceRepository implements SpaceRepository {
 		await this.store.write(spaces.map((x, i) => ({ sql: 'UPDATE spaces SET position = ? WHERE id = ?', bind: [i, x.id] })));
 	}
 
-	async delete(id: SpaceId): Promise<number | null> {
+	async delete(id: SpaceId, moveTo: SpaceId | null = null): Promise<number | null> {
 		const spaces = await this.store.spaces.current();
 		const space = spaces.find((s) => s.id === id);
 		if (!space || spaces.length <= 1 || (await this.sharedWithYou(id))) return null;
+		const target = moveTo && moveTo !== id ? spaces.find((s) => s.id === moveTo) : undefined;
+		if (moveTo && !target) return null;
+		if (target) return this.moveAndDelete(space, target);
 		const [tasks, notes, projects] = await Promise.all([this.store.tasks.current(), this.store.notes.current(), this.store.projects.current()]);
 		const gone = {
 			tasks: tasks.filter((t) => t.space === id),
@@ -95,6 +99,73 @@ export class SqliteSpaceRepository implements SpaceRepository {
 			...gone.notes.flatMap((n) => deleteNote(n.id))
 		]);
 		return entry;
+	}
+
+	/**
+	 * What moving the projects of [from] into [to] does, as the phone lists it before Move and delete: each one joins the
+	 * project of [to] with its name, or moves.
+	 */
+	async movePlan(from: SpaceId, to: SpaceId): Promise<{ project: string; joins: string | null }[]> {
+		const projects = await this.store.projects.current();
+		return projects
+			.filter((p) => p.space === from)
+			.map((p) => ({ project: p.name, joins: projects.find((q) => q.space === to && sameProjectName(q.name, p.name))?.name ?? null }));
+	}
+
+	private async moveAndDelete(space: Space, target: Space): Promise<number> {
+		const projects = await this.store.projects.current();
+		const statements: Statement[] = [];
+		for (const p of projects.filter((x) => x.space === space.id)) {
+			const same = projects.find((q) => q.space === target.id && sameProjectName(q.name, p.name));
+			if (same) {
+				// joins the project of the other space with its name: its tasks and notes go there
+				statements.push(
+					{ sql: 'UPDATE tasks SET project_id = ? WHERE project_id = ?', bind: [same.id, p.id] },
+					{ sql: 'UPDATE notes SET project_id = ? WHERE project_id = ?', bind: [same.id, p.id] },
+					{ sql: 'DELETE FROM projects WHERE id = ?', bind: [p.id] }
+				);
+			} else statements.push({ sql: 'UPDATE projects SET space_id = ? WHERE id = ?', bind: [target.id, p.id] });
+		}
+		statements.push(
+			{ sql: 'UPDATE tasks SET space_id = ? WHERE space_id = ?', bind: [target.id, space.id] },
+			{ sql: 'UPDATE notes SET space_id = ? WHERE space_id = ?', bind: [target.id, space.id] }
+		);
+		// its people go with their tasks
+		const spaces = await this.store.spaces.current();
+		const i = spaces.findIndex((s) => s.id === target.id);
+		const people = space.people.filter((p) => !target.people.some((q) => personKey(q.name) === personKey(p.name)));
+		if (people.length > 0) statements.push(...spaceStatements({ ...target, people: [...target.people, ...people].slice(0, MAX_PEOPLE) }, i));
+		const { id: entry, statement } = await this.store.trashEntry({
+			label: `Space “${space.name}”`,
+			tasks: [],
+			taskIndex: 0,
+			notes: [],
+			noteIndex: 0,
+			projects: [],
+			projectIndex: 0,
+			space: { ...space, people: [] },
+			relinks: []
+		});
+		statements.push(statement, { sql: 'DELETE FROM spaces WHERE id = ?', bind: [space.id] }, { sql: 'DELETE FROM people WHERE space_id = ?', bind: [space.id] });
+		await this.store.write(statements);
+		return entry;
+	}
+
+	async updatePerson(spaceId: SpaceId, name: string, person: Person): Promise<boolean> {
+		const spaces = await this.store.spaces.current();
+		const i = spaces.findIndex((s) => s.id === spaceId);
+		const next = person.name.trim();
+		if (i < 0 || next === '') return false;
+		const space = spaces[i];
+		if (!space.people.some((p) => p.name === name)) return false;
+		if (space.people.some((p) => p.name !== name && personKey(p.name) === personKey(next))) return false;
+		const people = space.people.map((p) => (p.name === name ? { name: next, role: person.role.trim() } : p));
+		const tasks = next === name ? [] : (await this.store.tasks.current()).filter((t) => t.space === spaceId && t.who === name);
+		await this.store.write(
+			[...spaceStatements({ ...space, people }, i), ...tasks.map((t) => ({ sql: 'UPDATE tasks SET who = ? WHERE id = ?', bind: [next, t.id] }))],
+			tasks.length > 0 ? taskHints(tasks.map((t) => t.id)) : undefined
+		);
+		return true;
 	}
 
 	async addPerson(spaceId: SpaceId, person: Person): Promise<boolean> {
