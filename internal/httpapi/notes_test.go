@@ -514,11 +514,11 @@ func TestNoteDeletion(t *testing.T) {
 	space := f.space(a.AccessToken, "Notes")
 	n := aNote(space.ID, "T1", "body")
 	n.Text.UpdatedAt = past(time.Hour)
-	note := f.round(a.AccessToken, roundWire{Notes: []noteWire{n}}).Outcomes[0].Note
+	f.round(a.AccessToken, roundWire{Notes: []noteWire{n}})
 	// A text from a stale base and a later time is kept, and T1 becomes a version.
 	t2 := n
 	t2.Text = &noteTextWire{Title: "T2", Body: "body", UpdatedAt: past(time.Minute), Blobs: []blobRefWire{}}
-	note = f.round(a.AccessToken, roundWire{Notes: []noteWire{t2}}).Outcomes[0].Note
+	note := f.round(a.AccessToken, roundWire{Notes: []noteWire{t2}}).Outcomes[0].Note
 	if v := f.versions(a.AccessToken, n.ID); len(v) != 1 {
 		t.Fatalf("no version to delete: %+v", v)
 	}

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -8,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/GabrieleGroppo/pallino-cloud/internal/version"
 )
 
 func TestRequestValidationAndAuthentication(t *testing.T) {
@@ -34,6 +37,19 @@ func TestRequestValidationAndAuthentication(t *testing.T) {
 		if response.Header().Get("Cache-Control") != "no-store" {
 			t.Fatal("missing no-store")
 		}
+	}
+}
+
+// Whoever runs the server, and scripts/smoke.py, can tell which version answers.
+func TestLiveSaysTheVersion(t *testing.T) {
+	response := httptest.NewRecorder()
+	New(nil, slog.New(slog.NewTextHandler(io.Discard, nil))).ServeHTTP(response, httptest.NewRequest("GET", "/health/live", nil))
+	var body map[string]string
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if response.Code != 200 || body["status"] != "ok" || body["version"] != version.String() {
+		t.Fatalf("status %d, body %v, want ok and %s", response.Code, body, version.String())
 	}
 }
 

@@ -131,6 +131,3 @@ func isDomainError(err error) bool {
 	}
 	return false
 }
-
-// notImplemented answers for a route the skeleton declares and nobody has written yet.
-func notImplemented(w http.ResponseWriter) { cloudError(w, cloud.ErrNotImplemented) }

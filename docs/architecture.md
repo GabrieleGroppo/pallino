@@ -52,7 +52,7 @@ cmd/api ─────────────▶ internal/httpapi ──▶ in
 Regole di dipendenza, che il compilatore fa già rispettare e che vanno mantenute:
 
 - `cloud` non importa nessun altro package del progetto.
-- `httpapi` importa `cloud`, `auth` e `blob` (solo l'interfaccia `blob.Store`); **non** importa `postgres`: parla
+- `httpapi` importa `cloud`, `auth`, `blob` (solo l'interfaccia `blob.Store`) e `version`; **non** importa `postgres`: parla
   con lo store attraverso le interfacce di `httpapi/store.go` e `httpapi/api.go`.
 - `postgres` importa `cloud` e `auth`; non importa `httpapi`.
 - Solo `cmd/api` conosce tutti e li collega.
@@ -77,6 +77,12 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
 | `config.go` | Variabili d'ambiente → `Config`, con i loro controlli | fatto |
+
+### `internal/version`
+
+| File | Responsabilità | Stato |
+| --- | --- | --- |
+| `version.go` | La versione SemVer del server, scritta da `scripts/release.sh`, con il numero di build della CI; la mostrano `/health/live` e il log di avvio | fatto |
 
 ### `internal/auth`
 

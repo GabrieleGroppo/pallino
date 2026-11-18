@@ -104,7 +104,7 @@ Gli errori hanno forma `{"error":{"code":"...","message":"..."}}`.
 | PATCH | `/v1/users/me` | Bearer | Aggiorna username, nome e cognome; campi opzionali |
 | POST | `/v1/users/me/password` | Bearer | Cambia password e revoca tutte le sessioni; `204` |
 | POST | `/v1/users/me/delete` | Bearer + password | Elimina l'account e tutto ciò che il server conserva per lui; `204` |
-| GET | `/health/live` | No | Verifica il processo |
+| GET | `/health/live` | No | Verifica il processo e dice la versione (`{"status":"ok","version":"0.1.0+build.42"}`) |
 | GET | `/health/ready` | No | Verifica database e presenza dello schema |
 
 ```sh
@@ -199,10 +199,38 @@ coprono ultima modifica vincente, upload di space sconosciuti, tracce delle
 eliminazioni e loro pulizia, ID di altri account, limiti e notifiche solo sui
 cambiamenti.
 
-La [GitHub Action dev](.github/workflows/dev.yml) viene eseguita sui push e sulle
-PR verso `dev`: formattazione, moduli, vet, test con race detector e PostgreSQL
-reale, compilazione, build e smoke test dell'intero Compose. Il deploy resta
-nel backlog finché non vengono definiti host e credenziali.
+La [CI](.github/workflows/ci.yml) viene eseguita a ogni push su un branch: cerca segreti finiti nei commit
+(gitleaks), poi formattazione, moduli, vet, lint (staticcheck), test con race detector e PostgreSQL reale,
+compilazione, build e smoke test dell'intero Compose. Se uno di questi passi fallisce non si pubblica niente. Su
+`main`, che riceve solo i merge di release e hotfix, pubblica la versione: l'immagine
+`ghcr.io/<owner>/pallino-cloud:X.Y.Z` (e `:latest`) e una **Release** "vX.Y.Z" del repository con la sezione di quella
+versione del CHANGELOG come note. Si ferma se `internal/version` non dice `X.Y.Z` o se quel tag è già su un altro
+commit, cioè una release senza versione nuova. Tag, Release e immagini restano tutti. Il server di sviluppo su Render
+è costruito da `dev`, fuori da questa pipeline; il deploy delle versioni resta nel backlog.
+
+### Branch, versioni e release
+
+Il lavoro segue **GitFlow** (non trunk-based): `main` contiene solo versioni rilasciate, `dev` integra il lavoro
+finito, ogni modifica nasce su `feature/<nome>` da `dev` e ci rientra con un merge `--no-ff`. Le versioni seguono
+**Semantic Versioning** (`MAJOR.MINOR.PATCH`; finché la prima cifra è 0 il server non è dichiarato stabile) e sono
+indipendenti da quelle dell'app: le due parti si accordano con `/v1/capabilities`. Le regole complete sono nelle skill
+[`gitflow`](.claude/skills/gitflow/SKILL.md) e [`semver`](.claude/skills/semver/SKILL.md), che dicono anche che cosa
+è una modifica incompatibile per il server (dati, API, sync con i telefoni, configurazione). Cosa porta ogni
+versione è nel [CHANGELOG](CHANGELOG.md): ogni feature aggiunge le sue righe sotto `[Unreleased]` prima di entrare in
+`dev`.
+
+```bash
+scripts/release.sh status        # ultima versione, cosa aspetta su dev, branch aperti
+scripts/release.sh start 0.1.0   # release/0.1.0 da dev: internal/version e CHANGELOG aggiornati
+scripts/release.sh finish        # gate: CI verde sul branch; poi merge in main, tag v0.1.0, merge in dev
+scripts/release.sh publish       # push di main, dev e del tag insieme; segue la CI fino a immagine e Release
+scripts/release.sh hotfix        # hotfix/0.1.1 da main, per un bug della versione rilasciata
+scripts/dora.py                  # le quattro metriche DORA lette dai tag v*
+```
+
+Su GitHub `main` e `dev` non accettano force push né cancellazioni, e i tag `v*` non si spostano né si cancellano:
+una versione pubblicata resta quella. Dependabot apre ogni settimana le pull request degli aggiornamenti di moduli
+Go, GitHub Actions e immagine base del Dockerfile verso `dev`.
 
 Le [API complete](docs/API.md) descrivono anche username, refresh, space e SSE. Lo username è univoco (3–40 caratteri,
 lettere minuscole, numeri e underscore); il login accetta `username` oppure `email`.

@@ -13,7 +13,7 @@ di uno dei due: va corretto, non interpretato.
 
 | Metodo e percorso | Che cosa fa | Stato |
 | --- | --- | --- |
-| `GET /health/live`, `GET /health/ready` | Vita del processo; database raggiungibile e migrato | fatto |
+| `GET /health/live`, `GET /health/ready` | Vita del processo, con la versione; database raggiungibile e migrato | fatto |
 | `POST /v1/auth/register`, `/login`, `/logout`, `/refresh` | Account e sessioni | fatto |
 | `GET`, `PATCH /v1/users/me`; `POST /v1/users/me/password`, `/delete` | Il proprio account | fatto |
 | `GET`, `POST /v1/spaces`; `GET`, `PATCH`, `DELETE /v1/spaces/{space}` | Space | fatto |
