@@ -1,0 +1,174 @@
+name: CI
+
+# Every push to a branch: a secret scan, formatting, modules, vet, lint (staticcheck), the tests on a real PostgreSQL,
+# the build, and the whole Compose stack started and asked if it is ready. They are the quality gate: if one fails,
+# nothing is published. Branches and versions follow .claude/skills/gitflow and semver.
+# main only receives release and hotfix merges (scripts/release.sh). Each push there publishes the version: the image
+# ghcr.io/<owner>/pallino-cloud:X.Y.Z (and :latest), and a GitHub Release "vX.Y.Z" with that version's CHANGELOG.md
+# section. It stops if internal/version says something other than X.Y.Z, or if that tag is already on another commit
+# (a release without a new version). A version is never deleted: its tag, its Release and its image all stay.
+on:
+  push:
+    branches: ["**"] # not tags: a version's tag arrives with its main, which is built anyway
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # a newer push replaces a run still going, except on main, where a run is a release
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pallino-ci
+          POSTGRES_DB: pallino_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pallino_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:pallino-ci@localhost:5432/pallino_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the secret scan reads the pushed commits, the version check the tags
+          persist-credentials: false
+      # Shift left: a key or password in a commit stops the build before anything is published.
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
+      - name: Version
+        run: |
+          version=$(sed -n 's/^const Number = "\(.*\)"$/\1/p' internal/version/version.go)
+          echo "version $version"
+          if [ "$ON_MAIN" = "true" ]; then
+            if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || [ "$version" = "0.0.0" ]; then
+              echo "::error::main publishes releases: internal/version must say X.Y.Z, not '$version' (scripts/release.sh)"
+              exit 1
+            fi
+            tagged=$(git rev-parse -q --verify "refs/tags/v$version^{commit}" || true)
+            if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+              echo "::error::v$version is already ${tagged::7}: a new release needs a new version (scripts/release.sh)"
+              exit 1
+            fi
+          fi
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '1.27.3'
+          cache: true
+      - name: Check formatting
+        run: |
+          files=$(gofmt -l cmd internal migrations)
+          if [ -n "$files" ]; then
+            echo "$files"
+            exit 1
+          fi
+      - name: Verify modules
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+          go mod verify
+      - run: go vet ./...
+      - name: Lint
+        run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
+      - run: go test -race -count=1 ./...
+      - run: go build ./cmd/...
+
+  containers:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Compose
+        run: docker compose --env-file .env.example config --quiet
+      - name: Build and start stack
+        run: docker compose --env-file .env.example up --build -d --wait --wait-timeout 120
+      - name: Check API readiness
+        run: |
+          curl --fail --silent --show-error http://localhost:8080/health/live
+          curl --fail --silent --show-error http://localhost:8080/health/ready
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose --env-file .env.example logs --no-color
+      - name: Stop stack
+        if: always()
+        run: docker compose --env-file .env.example down --volumes
+
+  release:
+    needs: [verify, containers]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # the Release
+      packages: write # the image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the release notes fall back on the commits the merge brought
+          persist-credentials: false
+      - name: Version
+        run: |
+          version=$(sed -n 's/^const Number = "\(.*\)"$/\1/p' internal/version/version.go)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Publish the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "v$VERSION is out already: its image stays as it is"
+            exit 0
+          fi
+          docker build --build-arg BUILD=${{ github.run_number }} \
+            --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY \
+            --label org.opencontainers.image.version=$VERSION \
+            --label org.opencontainers.image.revision=$GITHUB_SHA \
+            -t "$IMAGE:$VERSION" -t "$IMAGE:latest" .
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:latest"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag is out already"
+            exit 0
+          fi
+          # the version's section of CHANGELOG.md, up to the next heading; the merged commits if it has none
+          changes=$(awk -v h="## [$VERSION]" 'index($0, h) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md | sed '/./,$!d')
+          [ -n "$changes" ] || changes=$(echo "Changes:"; git log --no-merges --pretty='- %s' HEAD^1..HEAD)
+          {
+            echo "Pallino Cloud $VERSION, build ${{ github.run_number }} (${GITHUB_SHA::7})."
+            echo
+            echo "Image: \`$IMAGE:$VERSION\`. Run \`migrate\` before the new API: an update keeps the data and needs no change to \`.env\` unless the notes below say so."
+            echo
+            echo "$changes"
+          } > notes.md
+          gh release create "$tag" \
+            --target "$GITHUB_SHA" \
+            --title "Pallino Cloud $VERSION" \
+            --notes-file notes.md \
+            --latest
