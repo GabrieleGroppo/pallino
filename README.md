@@ -597,7 +597,7 @@ toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambi
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
 (tema, Low colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 schedule e navigazione condivisa tra le schede), e in fondo la versione installata
-("0.14-beta (build N)").
+("X.Y.Z+build.N", per esempio "0.15.0+build.130").
 
 **Benvenuto**: al primo avvio puoi scegliere **Online**, con accesso o registrazione a Pallino Cloud, oppure
 **Offline**, con il solo profilo locale. Le due schede mostrano la mascotte: online i pallini salgono nella nuvola,
@@ -754,7 +754,28 @@ Quello che manca è in [docs/BACKLOG.md](docs/BACKLOG.md).
 ### Compilare l'APK
 
 `scripts/check.sh` fa test e lint e li riassume in una riga (`--install` installa anche la build di debug
-sull'emulatore); `scripts/ship.sh <branch>` porta `main` avanti al branch, fa push e segue la release.
+sull'emulatore).
+
+### Branch, versioni e release
+
+Il lavoro segue **GitFlow** (non trunk-based): `main` contiene solo versioni rilasciate, `dev` integra il lavoro
+finito, ogni modifica nasce su `feature/<nome>` da `dev` e ci rientra con un merge `--no-ff`. Le versioni seguono
+**Semantic Versioning** (`MAJOR.MINOR.PATCH`; finché la prima cifra è 0 l'app è in beta). Le regole complete sono nelle
+skill [`gitflow`](.claude/skills/gitflow/SKILL.md) e [`semver`](.claude/skills/semver/SKILL.md). Cosa porta ogni
+versione è nel [CHANGELOG](CHANGELOG.md): ogni feature aggiunge le sue righe sotto `[Unreleased]` prima di entrare in `dev`.
+
+```bash
+scripts/release.sh status        # ultima versione, cosa aspetta su dev, branch aperti
+scripts/release.sh start 0.15.0  # release/0.15.0 da dev: versionName, versionCode e CHANGELOG aggiornati
+scripts/release.sh finish        # gate: CI verde sul branch; poi merge in main, tag v0.15.0, merge in dev
+scripts/release.sh publish       # push di main, dev e del tag insieme; segue la CI fino alla Release
+scripts/release.sh hotfix        # hotfix/0.15.1 da main, per un bug della versione rilasciata
+scripts/dora.py                  # le quattro metriche DORA lette dai tag v*
+```
+
+Su GitHub `main` e `dev` non accettano force push né cancellazioni, e i tag `v*` non si spostano né si cancellano:
+una versione pubblicata resta quella. Dependabot apre ogni settimana le pull request degli aggiornamenti delle
+dipendenze verso `dev`.
 
 **Analisi statica (SonarQube)**: `scripts/sonar.sh` avvia (se serve) un SonarQube Community locale in podman
 (container `pallino-sonar`, solo su `127.0.0.1:9000`: il codice non esce dal PC), fa test con copertura (JaCoCo,
@@ -777,9 +798,12 @@ automaticamente i dati privati delle precedenti.
 ./gradlew assemblePlayRelease     # APK: app/build/outputs/apk/play/release/app-play-release.apk
 ```
 
-**Scaricare l'ultima versione**: a ogni push su `main` il workflow `.github/workflows/build-apk.yml` fa i test,
-compila l'APK e lo pubblica in una **Release** "build N" del repository (privato: la vede solo chi ha accesso);
-restano le ultime 5, le più vecchie si cancellano con il loro tag.
+**Scaricare l'ultima versione**: a ogni push su un branch il workflow `.github/workflows/build-apk.yml` cerca
+segreti finiti nei commit (gitleaks), fa test e lint e compila l'APK: se uno di questi passi fallisce non si pubblica
+niente. Su `main`, che riceve solo i merge di release e hotfix, pubblica l'APK in una **Release** "vX.Y.Z" del
+repository (privato: la vede solo chi ha accesso), con la sezione di quella versione del CHANGELOG come note. Si
+ferma se `versionName` non è `X.Y.Z` o se quel tag è già su un altro commit, cioè una release senza versione nuova.
+Restano le ultime 5 Release, ma i tag `v*` restano tutti. Su `dev` pubblica una prerelease "dev build N".
 Dal telefono, da github.com loggato: *Releases → Latest* (`/releases/latest`) e si scarica
 `pallino-<versione>-build<N>.apk`. Si installa sopra la versione precedente e tiene i dati. Sugli altri branch
 l'APK è solo un artifact della run.
