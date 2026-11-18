@@ -43,7 +43,7 @@
 
 	$effect(() => {
 		if (account.kind !== 'signedIn' || !secret || preview || error) return;
-		name = account.profile.firstName;
+		name = `${account.profile.firstName} ${account.profile.lastName}`.trim();
 		void app.cloud.preview(secret).then((r) => {
 			if (r.ok) preview = r.value;
 			else error = errorText(r.error);

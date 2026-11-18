@@ -107,15 +107,28 @@ test('a space shared by link: the other account joins, and sees what is in it', 
 	const link = await o.getByLabel('Link of the invitation').inputValue();
 	expect(link).toMatch(/\/invite#[A-Za-z0-9_-]{43}$/);
 
+	// the link of the invitation opens the web app on Join; without an account, it waits for one
 	const m = await computer(browser);
 	await startEmpty(m, 'Marta');
-	await register(m, member, 'Marta');
-	// the link of the invitation opens the web app on Join
 	await m.goto(link.replace(/^https?:\/\/[^/]+/, ''));
+	await expect(m.getByRole('heading', { name: 'Sign in first' })).toBeVisible();
+	await m.getByRole('link', { name: 'Go to Profile' }).click();
+	const c = cloud(m);
+	await c.getByRole('tab', { name: 'Create an account' }).click();
+	await c.getByLabel('First name').fill('Marta');
+	await c.getByLabel('Last name').fill('Test');
+	await c.getByLabel('Email').fill(`${member}@example.com`);
+	await c.getByLabel('Password').fill(PASSWORD);
+	await c.getByRole('button', { name: 'Create the account' }).click();
+	await expect(m).toHaveURL(/\/invite$/);
 	await expect(m.getByRole('heading', { name: 'Personal' })).toBeVisible();
 	await m.getByRole('button', { name: /Join “Personal”/ }).click();
 	await expect(m.locator('[data-task]').filter({ hasText: 'Buy bread for everyone' })).toBeVisible();
 	await m.goto('/profile');
 	await expect(m.getByText(/Owned by @/)).toBeVisible();
 	await expect(m.getByRole('button', { name: 'Leave' })).toBeVisible();
+	// the owner was named in the space with the profile's name at the first invitation, not by the username
+	await expect(m.locator('.chip').filter({ hasText: 'Olga Test' })).toBeVisible();
+	// a member neither renames nor deletes the owner's space
+	await expect(m.getByRole('button', { name: 'Delete Personal', exact: true })).toHaveCount(0);
 });

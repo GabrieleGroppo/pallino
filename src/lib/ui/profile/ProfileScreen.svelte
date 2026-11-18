@@ -28,6 +28,9 @@
 	const stopSharing = app.cloud.observeSharing().subscribe((v) => (sharing = v));
 	void app.cloud.capabilities().then((c) => (sharingOn = c?.sharing === true));
 	onDestroy(stopSharing);
+	// signed in, what is written here goes to the account: the demo would go to every device, Erase would come back
+	let signedIn = $state(false);
+	onDestroy(app.cloud.observeAccount().subscribe((a) => (signedIn = a.kind === 'signedIn')));
 	const sharedOf = (id: SpaceId) => (sharingOn ? (sharing.find((x) => x.spaceId === id) ?? null) : null);
 	const memberOf = (id: SpaceId) => sharedOf(id)?.role === 'member';
 
@@ -182,22 +185,23 @@
 						<button class="icon" aria-label="Move down" disabled={i === s.spaces.length - 1} onclick={() => vm.moveSpace(i, i + 1)}
 							><Icon name="chevronDown" size={18} /></button
 						>
-						<button
-							class="icon danger"
-							aria-label={`Delete ${space.name}`}
-							hidden={memberOf(space.id)}
-							disabled={s.spaces.length <= 1}
-							onclick={() =>
-								(confirm = {
-									title: `Delete “${space.name}”?`,
-									message:
-										(sharedOf(space.id)?.members.length ?? 0) > 1
-											? 'It goes for everyone you share it with too. Its tasks, notes and projects go to the trash here, for 30 days.'
-											: 'Its tasks, notes and projects go to the trash with it, for 30 days.',
-									label: 'Delete',
-									action: () => run('Delete', async () => ((await vm.deleteSpace(space.id)) != null ? `Deleted “${space.name}”` : undefined))
-								})}><Icon name="trash" size={18} /></button
-						>
+						{#if !memberOf(space.id)}
+							<button
+								class="icon danger"
+								aria-label={`Delete ${space.name}`}
+								disabled={s.spaces.length <= 1}
+								onclick={() =>
+									(confirm = {
+										title: `Delete “${space.name}”?`,
+										message:
+											(sharedOf(space.id)?.members.length ?? 0) > 1
+												? 'It goes for everyone you share it with too. Its tasks, notes and projects go to the trash here, for 30 days.'
+												: 'Its tasks, notes and projects go to the trash with it, for 30 days.',
+										label: 'Delete',
+										action: () => run('Delete', async () => ((await vm.deleteSpace(space.id)) != null ? `Deleted “${space.name}”` : undefined))
+									})}><Icon name="trash" size={18} /></button
+							>
+						{/if}
 					</div>
 					<label
 						>What matters here<textarea
@@ -357,7 +361,9 @@
 					const text = await f.text();
 					confirm = {
 						title: 'Restore this backup?',
-						message: 'Everything here is replaced by what the backup has. Save a backup first if you want to keep it.',
+						message: signedIn
+							? 'Everything here is replaced by what the backup has, then brought in step with your Pallino Cloud account: what the backup has that the account hasn’t goes to it. Save a backup first if you want to keep what is here.'
+							: 'Everything here is replaced by what the backup has. Save a backup first if you want to keep it.',
 						label: 'Restore',
 						action: () =>
 							run('Restore', async () => {
@@ -389,7 +395,8 @@
 				<a class="secondary" href="/trash"><Icon name="trash" size={18} />Trash</a>
 				<button
 					class="secondary"
-					disabled={busy}
+					disabled={busy || signedIn}
+					title={signedIn ? 'Signed in, the demo would go to your account and every device: sign out first' : undefined}
 					onclick={() =>
 						(confirm = {
 							title: 'Load the demo?',
@@ -404,7 +411,9 @@
 					onclick={() =>
 						(confirm = {
 							title: 'Erase everything?',
-							message: 'Tasks, notes, spaces and preferences go, from this browser. The phone keeps its own.',
+							message: signedIn
+								? 'Tasks, notes, spaces and preferences go from this browser, and what is on your Pallino Cloud account comes back at the next sync. To keep this browser empty, sign out first.'
+								: 'Tasks, notes, spaces and preferences go, from this browser. The phone keeps its own.',
 							label: 'Erase',
 							action: () => run('Erase', async () => void (await vm.erase()))
 						})}>Erase everything</button

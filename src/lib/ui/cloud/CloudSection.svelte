@@ -63,6 +63,14 @@
 		if (r.ok) {
 			password = '';
 			toast('Signed in: syncing with Pallino Cloud');
+			// an invitation opened before signing in waits for this: back to it
+			let invitation: string | null = null;
+			try {
+				invitation = sessionStorage.getItem('pallino.invite');
+			} catch {
+				invitation = null;
+			}
+			if (invitation) void goto('/invite');
 		}
 	}
 

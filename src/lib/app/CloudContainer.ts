@@ -195,6 +195,14 @@ export function cloudContainer(db: Database, settings: SettingsRepository, serve
 		async invite(spaceId) {
 			const s = await remoteOf(spaceId);
 			if (!s) return failed({ kind: 'rejected', status: 0, code: 'not_synced', message: 'This space isn’t on the account yet: sync first.' });
+			if (s.role !== 'owner') return failed({ kind: 'rejected', status: 403, code: 'forbidden', message: 'Only the owner of a space invites to it.' });
+			// the owner is in the space by its username until named: the others see the name of the profile instead
+			const own = s.members.find((m) => m.id === s.membershipId);
+			const a = session.account;
+			const name = a.kind === 'signedIn' ? `${a.profile.firstName} ${a.profile.lastName}`.trim().slice(0, 100) : '';
+			if (own && s.membershipId && own.name === s.owner && name !== '') {
+				await session.authorized((sv, t) => sharingApi.rename(sv, t, s.remoteId, s.membershipId!, name));
+			}
 			return session.authorized((sv, t) => sharingApi.invite(sv, t, s.remoteId));
 		},
 		async members(spaceId) {
