@@ -75,6 +75,8 @@ class AppContainer(
     /** The pictures of the notes on Pallino Cloud; none in tests that don't need them. */
     val blobs: com.gabriele.pallino.data.blobs.BlobRepository? = null,
     blobScheduler: com.gabriele.pallino.data.blobs.BlobScheduler? = null,
+    /** The API keys of the Pallino Cloud account; none in tests that don't need them. */
+    val keys: com.gabriele.pallino.data.keys.ApiKeyRepository? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

@@ -30,6 +30,9 @@ import com.gabriele.pallino.data.sync.SyncScheduler
 import com.gabriele.pallino.data.sync.local.RoomContentSyncStore
 import com.gabriele.pallino.data.push.remote.FcmPushRegistrar
 import com.gabriele.pallino.data.sharing.local.RoomSharingStore
+import com.gabriele.pallino.data.keys.local.RoomKeySpaces
+import com.gabriele.pallino.data.keys.remote.CloudApiKeyRepository
+import com.gabriele.pallino.data.keys.remote.HttpApiKeysApi
 import com.gabriele.pallino.data.notes.remote.CloudNoteVersionRepository
 import com.gabriele.pallino.data.notes.remote.HttpVersionsApi
 import com.gabriele.pallino.data.sharing.remote.CloudSharingRepository
@@ -87,6 +90,7 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
             RoomContentSyncStore(data, spaceStore), SseSpaceEvents(session, UrlConnectionEventStream()), capabilities)
         val sharing = CloudSharingRepository(session, HttpSharingApi(cloudHttp), RoomSharingStore(data), capabilities, contentSync)
         val versions = CloudNoteVersionRepository(session, HttpVersionsApi(cloudHttp), capabilities, contentSync)
+        val keys = CloudApiKeyRepository(session, HttpApiKeysApi(cloudHttp), RoomKeySpaces(data), capabilities)
         val push = FcmPushRegistrar(this, session, capabilities, HttpDevicesApi(cloudHttp))
         val attachments = LocalAttachmentRepository(this, data)
         val blobScheduler = WorkBlobScheduler(this)
@@ -97,7 +101,7 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
         val ai = RoutingAiProvider(onDevice = LiteRtAiProvider(models), cloud = GeminiAiProvider(aiKeys, aiTransport))
         AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
-            attachments = attachments, blobs = blobs, blobScheduler = blobScheduler).also { c ->
+            attachments = attachments, blobs = blobs, blobScheduler = blobScheduler, keys = keys).also { c ->
             c.appScope.launch(Dispatchers.IO) { open() }
             watchReminders(c)
             c.keepInSync?.start()

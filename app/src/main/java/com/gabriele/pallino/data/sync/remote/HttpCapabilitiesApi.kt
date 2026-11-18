@@ -3,6 +3,7 @@ package com.gabriele.pallino.data.sync.remote
 import com.gabriele.pallino.data.account.CloudResult
 import com.gabriele.pallino.data.remote.CloudHttp
 import com.gabriele.pallino.data.remote.CloudJson
+import com.gabriele.pallino.data.sync.AgentCapabilities
 import com.gabriele.pallino.data.sync.ServerCapabilities
 import com.gabriele.pallino.data.sync.SyncLimits
 import kotlinx.serialization.SerialName
@@ -15,11 +16,22 @@ internal class HttpCapabilitiesApi(private val http: CloudHttp) : CapabilitiesAp
 }
 
 @Serializable
-internal data class CapabilitiesDto(@SerialName("push_project_id") val pushProjectId: String = "", val sync: SyncCapabilitiesDto? = null) {
+internal data class CapabilitiesDto(
+    @SerialName("push_project_id") val pushProjectId: String = "",
+    val sync: SyncCapabilitiesDto? = null,
+    val agent: AgentCapabilitiesDto? = null,
+) {
     fun toModel(): ServerCapabilities {
-        val s = sync ?: return ServerCapabilities(pushProjectId = pushProjectId)
-        return ServerCapabilities(s.protocol, s.kinds.toSet(), s.sharing, s.versions, s.blobs, s.limits.toModel(), pushProjectId)
+        val agent = agent?.toModel()
+        val s = sync ?: return ServerCapabilities(pushProjectId = pushProjectId, agent = agent)
+        return ServerCapabilities(s.protocol, s.kinds.toSet(), s.sharing, s.versions, s.blobs, s.limits.toModel(), pushProjectId, agent)
     }
+}
+
+/** `agent`: the API keys, on a server that has them. */
+@Serializable
+internal data class AgentCapabilitiesDto(val keys: Int = 0, val page: Int = 0, val actions: Map<String, List<String>> = emptyMap()) {
+    fun toModel() = AgentCapabilities(keys, page, actions)
 }
 
 @Serializable

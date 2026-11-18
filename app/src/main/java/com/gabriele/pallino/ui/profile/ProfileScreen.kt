@@ -125,14 +125,14 @@ import java.time.LocalDate
 /** The profile: name, a few numbers, the spaces, the settings and the data on this phone. */
 @Composable
 fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}, onOpenAccount: () -> Unit = {},
-    onJoinSpace: () -> Unit = {}) =
+    onJoinSpace: () -> Unit = {}, onOpenKeys: () -> Unit = {}) =
     // its dialogs (a backup waiting to be confirmed) go when Profile is left
     EntryScope("profile") {
         val viewModel: ProfileViewModel = viewModel(factory = factory)
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         // the page fades in once its data is there, rather than appearing all at once after a blank screen
         AnimatedVisibility(!state.isLoading, enter = fadeIn()) {
-            ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace, onOpenAccount, onJoinSpace)
+            ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace, onOpenAccount, onJoinSpace, onOpenKeys)
         }
     }
 
@@ -142,6 +142,8 @@ fun ProfileScreen(
     onOpenAccount: () -> Unit = {},
     /** Joining a shared space with an invitation's link (the root of the UI asks for it). */
     onJoinSpace: () -> Unit = {},
+    /** The API keys of the Pallino Cloud account. */
+    onOpenKeys: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val settings = state.settings
@@ -474,6 +476,9 @@ fun ProfileScreen(
             }
             if (cloud is CloudAccount.SignedIn && state.sharingAvailable) {
                 ActionRow(AppIcons.Users, "Join a shared space", "With the link or the QR code of an invitation") { onJoinSpace() }
+            }
+            if (cloud is CloudAccount.SignedIn && state.keysAvailable) {
+                ActionRow(AppIcons.Key, "API keys", "For programs that act for you, such as an MCP server") { onOpenKeys() }
             }
             if (cloud is CloudAccount.SignedIn && state.picturesAvailable) {
                 SettingSwitch("Pictures in advance", "On Wi-Fi, the pictures of notes come before a note shows them", state.picturesInAdvance, icon = AppIcons.Picture) { on ->
