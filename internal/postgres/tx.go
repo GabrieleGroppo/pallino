@@ -94,9 +94,14 @@ func (s *Store) write(ctx context.Context, token []byte, fn func(tx *sql.Tx, p c
 		return err
 	}
 	defer tx.Rollback()
-	p, err := principal(ctx, tx, token)
+	p, first, err := principal(ctx, tx, token)
 	if err != nil {
 		return err
+	}
+	if first {
+		if err = accessUsed(ctx, tx, token); err != nil {
+			return err
+		}
 	}
 	w := &writing{}
 	if err = fn(tx, p, w); err != nil {
@@ -146,12 +151,20 @@ func (s *Store) read(ctx context.Context, token []byte, fn func(tx *sql.Tx, p cl
 		return err
 	}
 	defer tx.Rollback()
-	p, err := principal(ctx, tx, token)
+	p, first, err := principal(ctx, tx, token)
 	if err != nil {
 		return err
 	}
 	if err = fn(tx, p); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err = tx.Commit(); err != nil {
+		return err
+	}
+	// The transaction is read-only, and a second connection held next to it could exhaust the pool: the first use of
+	// a pair is recorded once the read is over.
+	if first {
+		return accessUsed(ctx, s.DB, token)
+	}
+	return nil
 }

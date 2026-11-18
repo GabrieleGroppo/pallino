@@ -185,6 +185,77 @@ func TestRefreshAndLegacySessions(t *testing.T) {
 		t.Fatalf("stale password issued session: %v", err)
 	}
 }
+
+// A refresh whose answer never reaches the client (a timeout while the server wakes up, a cut connection, the app
+// closed mid-request) is asked again with the same token. While nobody has used the pair it made, that is a retry:
+// a new pair replaces the unused one, as many times as it takes. Once the new pair is used, through any route, the
+// old token is a token used twice and ends the session, as does the withdrawn pair's refresh token.
+func TestRefreshRetriedAfterLostAnswer(t *testing.T) {
+	uses := map[string]func(f *fixture, space, token string){
+		"profile": func(f *fixture, _, token string) { f.call("GET", "/v1/users/me", nil, token, 200) },
+		"read":    func(f *fixture, space, token string) { f.call("GET", "/v1/spaces/"+space+"/members", nil, token, 200) },
+		"write":   func(f *fixture, _, token string) { f.space(token, "Written") },
+	}
+	for name, use := range uses {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			_, login := f.account("owner")
+			s := f.space(login.AccessToken, "Retries")
+			refresh := func(token string, status int) tokensJSON {
+				t.Helper()
+				return parse[tokensJSON](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": token}, "", status))
+			}
+			lost := refresh(login.RefreshToken, 200)
+			lostAgain := refresh(login.RefreshToken, 200)
+			got := refresh(login.RefreshToken, 200)
+			for _, withdrawn := range []tokensJSON{lost, lostAgain} {
+				f.call("GET", "/v1/users/me", nil, withdrawn.AccessToken, 401)
+			}
+			use(f, s.ID, got.AccessToken)
+			refresh(login.RefreshToken, 401)
+			f.call("GET", "/v1/users/me", nil, got.AccessToken, 401)
+			refresh(got.RefreshToken, 401)
+		})
+	}
+	t.Run("the next refresh goes on as usual", func(t *testing.T) {
+		f := newFixture(t)
+		_, login := f.account("owner")
+		refresh := func(token string, status int) tokensJSON {
+			t.Helper()
+			return parse[tokensJSON](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": token}, "", status))
+		}
+		refresh(login.RefreshToken, 200)
+		got := refresh(login.RefreshToken, 200)
+		next := refresh(got.RefreshToken, 200)
+		f.call("GET", "/v1/users/me", nil, next.AccessToken, 200)
+		after := refresh(next.RefreshToken, 200)
+		f.call("GET", "/v1/users/me", nil, after.AccessToken, 200)
+	})
+	t.Run("a withdrawn pair's token ends the session", func(t *testing.T) {
+		f := newFixture(t)
+		_, login := f.account("owner")
+		refresh := func(token string, status int) tokensJSON {
+			t.Helper()
+			return parse[tokensJSON](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": token}, "", status))
+		}
+		lost := refresh(login.RefreshToken, 200)
+		got := refresh(login.RefreshToken, 200)
+		refresh(lost.RefreshToken, 401)
+		f.call("GET", "/v1/users/me", nil, got.AccessToken, 401)
+	})
+	t.Run("a token two refreshes back ends the session", func(t *testing.T) {
+		f := newFixture(t)
+		_, login := f.account("owner")
+		refresh := func(token string, status int) tokensJSON {
+			t.Helper()
+			return parse[tokensJSON](t, f.call("POST", "/v1/auth/refresh", map[string]string{"refresh_token": token}, "", status))
+		}
+		first := refresh(login.RefreshToken, 200)
+		second := refresh(first.RefreshToken, 200)
+		refresh(login.RefreshToken, 401)
+		f.call("GET", "/v1/users/me", nil, second.AccessToken, 401)
+	})
+}
 func TestPruneConsumedRefreshTokens(t *testing.T) {
 	f := newFixture(t)
 	_, first := f.account("owner")
@@ -255,38 +326,48 @@ func TestReadsDoNotWaitForWriteLock(t *testing.T) {
 		t.Fatal("write did not wait for the shared lock")
 	}
 }
+
+// Two refreshes of one token at once look like a client asking again for an answer that got lost, and the lock
+// orders them: both answer, the second pair replaces the first, unused one, and the session stays. A token used
+// twice after its pair was used still ends it (TestRefreshAndLegacySessions, TestRefreshRetriedAfterLostAnswer).
 func TestConcurrentRefresh(t *testing.T) {
 	f := newFixture(t)
 	user, owner := f.account("owner")
 	ctx := context.Background()
 	var wg sync.WaitGroup
-	results := make(chan error, 2)
+	results := make(chan cloud.Tokens, 2)
 	for range 2 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := f.store.Refresh(ctx, auth.TokenHash(owner.RefreshToken))
-			results <- err
+			tokens, err := f.store.Refresh(ctx, auth.TokenHash(owner.RefreshToken))
+			if err != nil {
+				t.Error(err)
+			}
+			results <- tokens
 		}()
 	}
 	wg.Wait()
 	close(results)
-	success, replay := 0, 0
-	for err := range results {
-		if err == nil {
-			success++
-		} else if err == cloud.ErrUnauthorized {
-			replay++
-		} else {
+	live := 0
+	var current cloud.Tokens
+	for tokens := range results {
+		if _, err := f.store.Principal(ctx, auth.TokenHash(tokens.AccessToken)); err == nil {
+			live++
+			current = tokens
+		} else if err != cloud.ErrUnauthorized {
 			t.Fatal(err)
 		}
 	}
-	if success != 1 || replay != 1 {
-		t.Fatal("refresh replay was not detected")
+	if live != 1 {
+		t.Fatalf("%d pairs live after two refreshes of one token, want 1", live)
 	}
 	var count int
-	if err := f.store.DB.QueryRow(`SELECT count(*) FROM auth_sessions WHERE user_id=$1`, user.ID).Scan(&count); err != nil || count != 0 {
-		t.Fatal("replayed session was not revoked")
+	if err := f.store.DB.QueryRow(`SELECT count(*) FROM auth_sessions WHERE user_id=$1`, user.ID).Scan(&count); err != nil || count != 1 {
+		t.Fatal("the session did not survive a retried refresh")
+	}
+	if _, err := f.store.Refresh(ctx, auth.TokenHash(current.RefreshToken)); err != nil {
+		t.Fatal(err)
 	}
 }
 func TestRegistrationDisabled(t *testing.T) {
