@@ -19,6 +19,13 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Fixed
+
+- A phone that asks again for a refresh whose answer it never got (a timeout while the server wakes up, a connection
+  cut, the app closed mid-request) gets a new pair instead of losing the session, which made it ask to sign in again
+  after a day or so. A refresh token used again after its new pair was used still ends the session. Needs `migrate`
+  (014).
+
 ## [0.1.0] - 2026-11-18
 
 ### Added

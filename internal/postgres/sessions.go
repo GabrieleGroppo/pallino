@@ -14,19 +14,37 @@ type queryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-func principal(ctx context.Context, q queryer, digest []byte) (cloud.Principal, error) {
-	var p cloud.Principal
-	err := q.QueryRowContext(ctx, `SELECT id::text,user_id::text,expires_at FROM auth_sessions WHERE access_hash=$1 AND expires_at>now() AND refresh_expires_at>now()`, digest).Scan(&p.SessionID, &p.UserID, &p.Expires)
+type execer interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}
+
+// principal is who the access token speaks for. first is true the first time the access token of a pair is
+// presented: the caller then records it with accessUsed, outside a read-only transaction.
+func principal(ctx context.Context, q queryer, digest []byte) (p cloud.Principal, first bool, err error) {
+	err = q.QueryRowContext(ctx, `SELECT id::text,user_id::text,expires_at,NOT access_used FROM auth_sessions WHERE access_hash=$1 AND expires_at>now() AND refresh_expires_at>now()`, digest).Scan(&p.SessionID, &p.UserID, &p.Expires, &first)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = q.QueryRowContext(ctx, `SELECT user_id::text,expires_at FROM user_sessions WHERE token_hash=$1 AND expires_at>now()`, digest).Scan(&p.UserID, &p.Expires)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		err = cloud.ErrUnauthorized
 	}
-	return p, err
+	return p, first, err
 }
+
+// accessUsed records that the access token of the session's current pair has reached its holder. From then on the
+// refresh token the pair was made from, presented again, is a token used twice and not a retry (Refresh). It writes
+// once per pair.
+func accessUsed(ctx context.Context, e execer, digest []byte) error {
+	_, err := e.ExecContext(ctx, `UPDATE auth_sessions SET access_used=true WHERE access_hash=$1 AND NOT access_used`, digest)
+	return err
+}
+
 func (s *Store) Principal(ctx context.Context, digest []byte) (cloud.Principal, error) {
-	return principal(ctx, s.DB, digest)
+	p, first, err := principal(ctx, s.DB, digest)
+	if err == nil && first {
+		err = accessUsed(ctx, s.DB, digest)
+	}
+	return p, err
 }
 func issue(ctx context.Context, tx *sql.Tx, userID string) (cloud.Tokens, error) {
 	access, ad := auth.NewToken()
@@ -65,16 +83,34 @@ func (s *Store) Refresh(ctx context.Context, digest []byte) (cloud.Tokens, error
 	}
 	defer tx.Rollback()
 	var id string
-	var consumed bool
+	var consumed, used bool
 	var expiry time.Time
-	err = tx.QueryRowContext(ctx, `SELECT s.id::text,r.consumed,s.refresh_expires_at FROM refresh_tokens r JOIN auth_sessions s ON s.id=r.session_id WHERE r.digest=$1`, digest).Scan(&id, &consumed, &expiry)
+	// FOR UPDATE: accessUsed, which runs outside the lock, waits for this rotation and then finds the old pair gone.
+	err = tx.QueryRowContext(ctx, `SELECT s.id::text,r.consumed,s.refresh_expires_at,s.access_used FROM refresh_tokens r JOIN auth_sessions s ON s.id=r.session_id WHERE r.digest=$1 FOR UPDATE OF s`, digest).Scan(&id, &consumed, &expiry, &used)
 	if errors.Is(err, sql.ErrNoRows) {
 		return cloud.Tokens{}, cloud.ErrUnauthorized
 	}
 	if err != nil {
 		return cloud.Tokens{}, err
 	}
-	if consumed || !time.Now().Before(expiry) {
+	retry := false
+	if consumed && !used && time.Now().Before(expiry) {
+		// A spent token is a retry when it is the one the current pair was made from and nobody has used that pair:
+		// the answer to the refresh never reached the client (a timeout while the server wakes up, a connection cut,
+		// the app closed mid-request). Only that client can hold the token, so the unused pair is withdrawn, its
+		// refresh token counts as spent, and a new pair takes its place.
+		res, err := tx.ExecContext(ctx, `UPDATE refresh_tokens SET consumed=true WHERE session_id=$1 AND previous=$2 AND NOT consumed`, id, digest)
+		if err != nil {
+			return cloud.Tokens{}, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return cloud.Tokens{}, err
+		}
+		retry = n > 0
+	}
+	if (consumed && !retry) || !time.Now().Before(expiry) {
+		// A token used twice: whoever else holds the session loses it too.
 		if _, err = tx.ExecContext(ctx, `DELETE FROM auth_sessions WHERE id=$1`, id); err != nil {
 			return cloud.Tokens{}, err
 		}
@@ -89,10 +125,10 @@ func (s *Store) Refresh(ctx context.Context, digest []byte) (cloud.Tokens, error
 	if _, err = tx.ExecContext(ctx, `UPDATE refresh_tokens SET consumed=true WHERE digest=$1`, digest); err != nil {
 		return t, err
 	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO refresh_tokens(digest,session_id) VALUES($1,$2)`, rd, id); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO refresh_tokens(digest,session_id,previous) VALUES($1,$2,$3)`, rd, id, digest); err != nil {
 		return t, err
 	}
-	if _, err = tx.ExecContext(ctx, `UPDATE auth_sessions SET access_hash=$1,expires_at=$2,refresh_expires_at=$3 WHERE id=$4`, ad, t.ExpiresAt, t.RefreshExpiresAt, id); err != nil {
+	if _, err = tx.ExecContext(ctx, `UPDATE auth_sessions SET access_hash=$1,expires_at=$2,refresh_expires_at=$3,access_used=false WHERE id=$4`, ad, t.ExpiresAt, t.RefreshExpiresAt, id); err != nil {
 		return t, err
 	}
 	return t, tx.Commit()
