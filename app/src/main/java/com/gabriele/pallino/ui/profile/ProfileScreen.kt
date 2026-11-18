@@ -161,7 +161,7 @@ fun ProfileScreen(
     val exporter = rememberExporter(toaster)
     val open = state.openTasks
     val done = state.doneTasks
-    // "0.14-beta (build 23)": which APK this is
+    // "0.15.0+build.123": which APK this is
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
     // the phone's settings can change these while the app is away: read them again when it comes back

@@ -55,8 +55,9 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 18
-        // CI adds its build number (-PbuildNumber=…), so each published APK says which one it is
-        versionName = "0.14-beta" + (project.findProperty("buildNumber")?.let { " (build $it)" } ?: "")
+        // SemVer, set by scripts/release.sh. CI adds its build number as build metadata (-PbuildNumber=…, "+build.N"),
+        // so each published APK says which one it is
+        versionName = "0.14-beta" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
     }
 
     flavorDimensions += "push"

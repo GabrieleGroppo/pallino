@@ -12,6 +12,15 @@
   Report which device/build was tested and any test data left behind; if device testing is blocked,
   explain what prevented it rather than claiming it passed.
 
+# Branches and versions
+
+- Pallino follows GitFlow, not trunk-based development: `main` holds releases only, `dev` integrates, and every change
+  goes on `feature/*` from `dev` with its lines in `CHANGELOG.md` under `[Unreleased]`; releases and hotfixes go
+  through `scripts/release.sh`. Before starting a change, creating or merging a branch, or preparing a release or
+  hotfix, read `.claude/skills/gitflow/SKILL.md`.
+- Versions follow Semantic Versioning. Before choosing, bumping or tagging a version, or when a change touches the
+  database, a file format, the sync protocol or the Add syntax, read `.claude/skills/semver/SKILL.md`.
+
 # Architecture and data compatibility
 
 - The next Room release may intentionally break compatibility with the legacy SQLite database: no in-place
