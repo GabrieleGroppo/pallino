@@ -24,7 +24,7 @@ jobs:
 
       - run: npm run check
 
-      - name: Unit tests (logic, Markdown slow cases)
+      - name: Unit tests (logic, Markdown slow cases, the sync's rules)
         run: npm test
 
       - run: npm run build
@@ -70,3 +70,70 @@ jobs:
           node-version: 22
       - if: env.HAS_TOKEN == 'true'
         run: node scripts/gen-schema.mjs --room pallino/app/schemas/com.gabriele.pallino.data.local.PallinoDatabase
+
+  # The sync against a real Pallino Cloud: pallino-cloud's server (dev, or the ref in PALLINO_CLOUD_REF) with
+  # PostgreSQL, serving this build. The engine from Node (test:sync), then two browsers (test:cloud).
+  # Needs a read token for GabrieleGroppo/pallino-cloud in the secret PALLINO_CLOUD_TOKEN; skipped without it.
+  cloud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_TOKEN: ${{ secrets.PALLINO_CLOUD_TOKEN != '' }}
+      DATABASE_URL: postgres://postgres:pallino-ci@localhost:5432/pallino?sslmode=disable
+      TEST_CLOUD_URL: http://127.0.0.1:8080
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pallino-ci
+          POSTGRES_DB: pallino
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pallino"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: GabrieleGroppo/pallino-cloud
+          ref: ${{ vars.PALLINO_CLOUD_REF || 'dev' }}
+          token: ${{ secrets.PALLINO_CLOUD_TOKEN }}
+          path: pallino-cloud
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: pallino-cloud/go.mod
+          cache-dependency-path: pallino-cloud/go.sum
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: env.HAS_TOKEN == 'true'
+        run: npm ci && npm run build
+      - if: env.HAS_TOKEN == 'true'
+        name: Start pallino-cloud serving this build
+        working-directory: pallino-cloud
+        run: |
+          go build -o "$RUNNER_TEMP/api" ./cmd/api
+          go run ./cmd/migrate
+          mkdir -p "$RUNNER_TEMP/blobs"
+          HTTP_ADDR=127.0.0.1:8080 REGISTRATION_MODE=open PUBLIC_URL=$TEST_CLOUD_URL BLOB_DIR="$RUNNER_TEMP/blobs" \
+            WEB_DIR="$GITHUB_WORKSPACE/build" nohup "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf "$TEST_CLOUD_URL/health/ready" && break; sleep 1; done
+          curl -sf "$TEST_CLOUD_URL/v1/capabilities"
+      - if: env.HAS_TOKEN == 'true'
+        name: The engine against the server (Node)
+        run: npm run test:sync
+      - if: env.HAS_TOKEN == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: env.HAS_TOKEN == 'true'
+        name: Two browsers against the server
+        run: npm run test:cloud
+      - if: failure() && env.HAS_TOKEN == 'true'
+        run: cat "$RUNNER_TEMP/api.log"

@@ -38,6 +38,11 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   stato dello storage. **Trash** per 30 giorni.
 - **Offline**: l'app si apre dalla cache del service worker; i dati restano nel browser (OPFS), anche con più schede
   aperte: una tiene il database, le altre le parlano.
+- **Pallino Cloud**: Profilo → Pallino Cloud (o il benvenuto, su un computer nuovo) accede o crea un account; task, note,
+  liste, bookmark, progetti e spazi restano allineati con il telefono e con gli altri computer, con lo stesso protocollo e
+  le stesse regole dell'app Android (`docs/WEB.md`, «Pallino Cloud»). Spazi condivisi con un link d'invito (che apre
+  `/invite`), membri, «Leave»; la *History* di una nota dalle versioni del server; in Profilo ciò che il server ha
+  rifiutato. Si lavora sempre sulla copia del browser: ciò che cambia offline parte al ritorno della rete.
 
 Scorciatoie: `?` le mostra tutte.
 
@@ -64,6 +69,20 @@ npm run serve
 `?today=2026-11-04` nell'indirizzo fissa il giorno (per la demo e i test). In sviluppo `/v1` va al server Go locale
 (`localhost:8080`), così l'origine resta una sola.
 
+Con Pallino Cloud l'app parla solo con la propria origine (CSP `connect-src 'self'`): è pallino-cloud a servirla, accanto
+all'API, con `WEB_DIR` puntato alla build (vedi il README di pallino-cloud, «App web»):
+
+```bash
+npm run build
+```
+
+```bash
+# in pallino-cloud, con PostgreSQL e le migrazioni applicate
+WEB_DIR=/percorso/pallino-web/build REGISTRATION_MODE=open go run ./cmd/api
+```
+
+L'app è allora su `http://localhost:8080`, e il link di un invito (`PUBLIC_URL/invite#…`) la apre.
+
 ## Verifiche
 
 ```bash
@@ -85,6 +104,14 @@ npm run build && npm run check:size && npm run test:e2e && npm run test:perf
 - `test:e2e`: Playwright su Chromium e Firefox (Welcome, Add, filtri, editor, note affiancate, ricarica, due schede,
   offline).
 - `test:perf`: le soglie di `docs/WEB.md` §2 sul dataset di 10.000 task e 2.000 note (`npm run gen:dataset`).
+- `test:sync`: il motore di sync, da Node, contro un pallino-cloud vero (`TEST_CLOUD_URL=http://127.0.0.1:8080`, con
+  registrazione aperta): due browser di un account, eliminazioni, conflitti di testo e versioni, spazi condivisi, giri a
+  più pagine, ID della demo, record rifiutati, cambio di account. Senza `TEST_CLOUD_URL` è saltato.
+- `test:cloud`: due browser (Playwright) contro un pallino-cloud che serve questa build (`WEB_DIR`): un account su due
+  computer con gli aggiornamenti in diretta, una nota, uno spazio condiviso con un link.
+
+In CI il job `cloud` avvia pallino-cloud (`dev`) con PostgreSQL e fa girare `test:sync` e `test:cloud`; serve un token
+in lettura per pallino-cloud nel secret `PALLINO_CLOUD_TOKEN` (senza, il job è saltato).
 
 ## Struttura
 
@@ -94,9 +121,15 @@ Per layer, poi dominio, con i nomi dell'app Android:
 src/lib/
   data/<dominio>/            modelli, id, <Dominio>Repository (interfacce)
   data/<dominio>/local/      Sqlite<Dominio>Repository
-  data/local/                worker del database, schema generato da Room, live query, codec delle righe
+  data/local/                worker del database, schema generato da Room (e migrazioni), live query, codec delle
+                             righe, trigger che segnano le modifiche per il sync (syncMarks.ts)
+  data/account/              sessione con Pallino Cloud (token, rinnovo serializzato fra le schede), API dell'account
+  data/sync/                 motore di sync (ContentSync), regole degli spazi e di `who`, `data` di note e task;
+                             local/: lo store nel worker (SqliteSyncStore); remote/: /v1/sync, SSE, condivisione
+  app/CloudContainer.ts      Pallino Cloud cablato una volta: sessione, motore, coordinatore nella scheda leader
   data/transfer/             backup JSON (v8), file .pallino/.md, zip
-  logic/<dominio>/           regole: linguaggio delle task, ripetizioni, promemoria, filtri, Markdown, ricerca
+  logic/<dominio>/           regole: linguaggio delle task, ripetizioni, promemoria, filtri, Markdown, ricerca;
+                             logic/sync/KeepInSync: quando sincronizzare
   ui/<dominio>/              <Schermata>.svelte, <Schermata>ViewModel.svelte.ts
   app/AppContainer.ts        un'istanza di ogni repository (PallinoApp)
 src/routes/                  rotte sottili: montano la schermata

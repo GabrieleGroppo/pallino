@@ -1,4 +1,4 @@
-# Versione web: stato (8 novembre 2026)
+# Versione web: stato (18 novembre 2026)
 
 Il piano è quello del 7 novembre 2026 (PWA in Svelte, offline-first, sync e notifiche da pallino-cloud). Qui: cosa è
 fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il perché.
@@ -163,8 +163,8 @@ Nessun errore in console nei giri provati, a parte quello del service worker (co
 
 ### Cosa c'è sul telefono e non qui
 
-Esclusi su richiesta: **Focus** e **Review**, le funzioni **AI**. Per pallino-cloud (fasi 3–4): account, sync, Web
-Push. Il resto, dal più utile:
+Esclusi su richiesta: **Focus** e **Review**, le funzioni **AI**. Account e sync ci sono (sezione «Pallino Cloud»); per
+pallino-cloud resta Web Push (fase 4). Il resto, dal più utile:
 
 - **Template**: raccolta, *Use template*, *Save as template*, `@date`, `@datetime` e `@nome` nel testo. I template di
   un backup del telefono si ripristinano ma qui **non si vedono** da nessuna parte (né in Notes né nella ricerca).
@@ -203,8 +203,93 @@ Push. Il resto, dal più utile:
 - Completando con `X` una task che ha sottotask aperte, dopo la domanda la selezione resta su di lei.
 - Firefox non c'è in questo contenitore: le prove sono solo su Chromium (la CI prova anche Firefox).
 
+## Pallino Cloud (fase 3, 18 novembre 2026)
+
+Il web si collega a Pallino Cloud con lo stesso protocollo (2) e le stesse regole dell'app Android: il motore, lo store e
+le regole degli spazi sono il port di `CloudContentSyncRepository`, `RoomContentSyncStore`, `RoomSpaceSyncStore`,
+`TaskSyncRows`, `SpaceMerge`, `SpaceWho`, `NoteDataCodec` e `TaskDataCodec` (`docs/CLOUD-PLAN.md` e `docs/SYNC.md` di
+pallino), così i due client convergono sullo stesso account. Provato contro pallino-cloud `dev` (`defba79`) con in più il servizio
+dell'app web (`WEB_DIR`, consegnato insieme a questo lavoro), su PostgreSQL 16.
+
+### Che cosa c'è
+
+- **Account**: Profilo → Pallino Cloud accede (username o email) o crea un account; un computer nuovo può partire dal
+  benvenuto con «I have a Pallino Cloud account». Cambio password, uscita (i dati restano qui), eliminazione
+  dell'account. Il nome nel Profilo e quello dell'account restano uguali (`SyncProfile` dell'app: vince quello del
+  server se sono cambiati entrambi). Una sessione finita (90 giorni, password cambiata altrove) chiede di accedere di
+  nuovo senza toccare nulla.
+- **Sync**: spazi, progetti, note (liste, bookmark e template compresi) e task, con le eliminazioni, nell'ordine e nei
+  limiti che il server annuncia (`/v1/capabilities`). Il testo di una nota parte dopo 15 s dall'ultima modifica; il primo
+  collegamento porta tutto prima di inviare; un server ripristinato da un backup (`409 reset_required`) fa ripartire
+  tutto da capo senza toccare i dati; ciò che il server rifiuta (`invalid`) resta qui, segnato in Profilo, e riparte
+  quando cambia; un ID che il server non può prendere (la demo, `id_taken`) ne riceve uno nuovo con i collegamenti.
+- **Quando**: 2 s dopo una modifica; all'accesso; quando la scheda torna in primo piano o torna la rete; a ogni evento
+  SSE con una revisione oltre il cursore (aggiornamenti in diretta); ogni 5 minuti; dopo un errore di rete, con attese
+  crescenti fino a 5 minuti. Senza novità un controllo è una richiesta piccola che non scrive nulla.
+- **Spazi condivisi**: nella scheda di uno spazio, «Invite…» crea il link (`PUBLIC_URL/invite#segreto`) da copiare;
+  «Members» elenca i membri e l'owner li rimuove; un membro vede chi è l'owner, non può rinominare, ricolorare o
+  eliminare lo spazio (anche nel livello dati) e ha «Leave». Il link apre `/invite`, che mostra dove porta e fa entrare
+  (prima di accedere il segreto resta per la scheda). I membri diventano persone dello spazio, per assegnare loro task;
+  «me» viaggia come la propria membership.
+- **History** di una nota (menu ⋯): le versioni del testo tenute dal server, da guardare e rimettere.
+- La barra laterale dice sotto il nome *Synced*, *Syncing…*, *Offline: will sync* o *Sign in again*.
+
+### Come è fatto
+
+- **Schema**: il database web è passato da Room 7 a Room 15 con le migrazioni dell'app (`data/local/migrations.ts`, la
+  9 → 10 parola per parola), ciascuna provata contro lo schema esportato da Room (`migrations.test.ts`). Il testo delle
+  note sta in `note_bodies`; le tabelle di sync sono quelle dell'app (`space_sync`, `project_sync`, `note_sync`,
+  `task_sync`, `blob_sync`, le chiavi in `meta`). Le colonne derivate di Room (`preview`, `todo_*`, `note_filter_tags`)
+  restano ai valori di default: il web calcola le sue in memoria.
+- **Segni**: ciò che il telefono fa in `RoomPersistence`, `NoteSyncMarks` e `TaskSyncMarks` qui sono trigger TEMP
+  (`data/local/syncMarks.ts`), creati dal worker a ogni apertura e mai salvati nel file: qualunque scrittura (un
+  repository, il cestino, un import) segna nella stessa transazione ciò che cambia davvero. Le scritture riscrivono
+  solo le righe diverse (tag e promemoria posizione per posizione, il testo solo se cambia), così salvare qualcosa di
+  uguale non segna nulla. Ciò che arriva dal server, un ripristino e Erase scrivono «in silenzio» (`temp.sync_quiet`);
+  ripristino ed Erase fanno anche ripartire il sync, come sul telefono.
+- **Store nel worker**: `SqliteSyncStore` gira dove sta il database, in modo sincrono, una transazione per chiamata
+  (`{op: 'sync'}` nel protocollo del worker): nessuna scrittura dell'utente può cadere fra ciò che una chiamata legge e
+  ciò che scrive, come con `editWithSync` dell'app.
+- **Motore e coordinatore**: `ContentSync` (uno alla volta) e `KeepInSync` girano nella scheda che tiene il database; le
+  altre ricevono lo stato su un `BroadcastChannel` e possono chiedere «Sync now». Se la scheda leader si chiude, quella
+  che prende il database riparte.
+- **Sessione**: token in `localStorage` (mai nel database, la cui copia si può scaricare, né nei backup); il rinnovo è
+  uno solo per tutte le schede (Web Lock `pallino-cloud-session`, rilettura dentro il lock), perché riusare un refresh
+  già consumato chiude la sessione.
+- **SSE** con `fetch` (EventSource non manda il Bearer, e l'API non vuole credenziali nell'indirizzo); un minuto di
+  silenzio vale come connessione persa.
+- **Stessa origine**: la CSP resta `connect-src 'self'`; il server è l'origine della pagina, che pallino-cloud serve con
+  `WEB_DIR`. Nessun CORS, nessun cookie.
+
+### Prove
+
+- `npm test`: 105 test in Node senza server, fra cui migrazioni, segni, regole degli spazi, `data` e `who`, il formato
+  di `/v1/sync`, la sessione (un solo rinnovo per più chiamate), `KeepInSync` (tempo finto) e lo store (pagine applicate
+  due volte, testo in scrittura, sottotask il cui padre arriva dopo, eliminazioni nel cestino, `invalid`, `id_taken`,
+  reset, uscita da uno spazio condiviso).
+- `npm run test:sync` contro un server vero: 8 scenari (due browser di un account, eliminazioni, lo stesso testo
+  scritto due volte con la versione sul server, spazio condiviso con `who` e uscita, primo collegamento di 650 record su
+  più pagine, ID della demo, progetto rifiutato, cambio di account).
+- `npm run test:cloud` contro un server che serve la build: due browser veri, aggiornamenti in diretta in entrambe le
+  direzioni, una nota, un invito aperto dal link.
+- Le 25 prove e2e di prima restano verdi; le soglie di prestazione anche, con quella «tasto nella lista» al limite come
+  già prima (54 ms in un'esecuzione, 0 nella seguente; apertura su Tasks 0,75 s con il dataset di §2).
+
+### Differenze e limiti
+
+- **Immagini delle note**: il web non le disegna (l'anteprima mostra il collegamento «image», come prima). Il sync le
+  conserva: un testo che arriva con immagini le annota in `blob_sync` con le dimensioni dichiarate, e quando il web
+  rimanda il testo le dichiara di nuovo in `text.blobs`, così il server non le rimuove. Scaricarle e caricarle
+  (`/v1/spaces/{space}/blobs`) è il prossimo passo.
+- **QR degli inviti**: solo il link (sul telefono c'è anche il QR, che il telefono sa leggere).
+- **Spazi con lo stesso nome**: lo spazio che prende un numero lo dice in Profilo; sul telefono si sceglie se unirli.
+- **Push**: niente Web Push (fase 4); con la scheda chiusa il web si aggiorna alla riapertura.
+- La PR #2 (note senza leggere ogni testo, `web_note_previews`) è stata scritta su Room 7: le sue anteprime e il suo
+  indice vanno riportati su `note_bodies`, che il passaggio a Room 15 introduce.
+
 ## Prossimi passi
 
-- Fase 3: account e sync (`/v1/sync`, SSE nella scheda leader), con le fixture condivise; la PWA dentro il binario Go.
+- Fase 3, il resto: immagini delle note (scaricare per mostrarle, caricare quelle aggiunte qui), QR degli inviti,
+  scegliere che cosa fare di due spazi con lo stesso nome; le fixture di contratto condivise quando il server le avrà.
 - Fase 4: Web Push (il service worker ha già `push` e `notificationclick`).
 - Fase 1: la logica Kotlin in JavaScript al posto del port.
