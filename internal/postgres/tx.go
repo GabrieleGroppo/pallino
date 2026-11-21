@@ -71,7 +71,7 @@ func (s *Store) commitAndSignal(ctx context.Context, tx *sql.Tx) error {
 }
 
 // write and read are the boundary of every operation that is not a Command (members.go, sync.go, notes.go,
-// blobs.go). They do for typed methods what Execute does for commands, once, so that no method can forget a step.
+// blobs.go, keys.go). They do for typed methods what Execute does for commands, once, so that no method can forget a step.
 // Execute goes through them too.
 //
 // write runs fn as one write of the caller:
@@ -89,12 +89,18 @@ func (s *Store) write(ctx context.Context, token []byte, fn func(tx *sql.Tx, p c
 	if len(token) == 0 {
 		return cloud.ErrUnauthorized
 	}
+	return s.writeAs(ctx, func(tx *sql.Tx) (cloud.Principal, error) { return principal(ctx, tx, token) }, fn)
+}
+
+// writeAs is write with who the caller is read by who, inside the transaction and under the lock: a session for
+// write, an API key for keyWrite (keys.go).
+func (s *Store) writeAs(ctx context.Context, who func(tx *sql.Tx) (cloud.Principal, error), fn func(tx *sql.Tx, p cloud.Principal, w *writing) error) error {
 	tx, err := s.locked(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	p, err := principal(ctx, tx, token)
+	p, err := who(tx)
 	if err != nil {
 		return err
 	}
@@ -141,12 +147,17 @@ func (s *Store) read(ctx context.Context, token []byte, fn func(tx *sql.Tx, p cl
 	if len(token) == 0 {
 		return cloud.ErrUnauthorized
 	}
+	return s.readAs(ctx, func(tx *sql.Tx) (cloud.Principal, error) { return principal(ctx, tx, token) }, fn)
+}
+
+// readAs is read with who the caller is read by who, from the same snapshot as the data.
+func (s *Store) readAs(ctx context.Context, who func(tx *sql.Tx) (cloud.Principal, error), fn func(tx *sql.Tx, p cloud.Principal) error) error {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	p, err := principal(ctx, tx, token)
+	p, err := who(tx)
 	if err != nil {
 		return err
 	}

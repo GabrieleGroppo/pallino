@@ -19,6 +19,21 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- API keys for programs that act for an account, such as an MCP server: `POST /v1/keys` (with the password), listed,
+  renamed and revoked at `/v1/keys`. Each key is granted, space by space, which kinds of content it reaches
+  (projects, notes, tasks) and what it may do with each: read, create, edit, organize, rename, complete,
+  reschedule, delete. The server keeps only the key's SHA-256; a key leaves a space with the account's membership.
+- `/v1/agent/...`: what a key reads and writes, with filtered, paged listings of projects, notes and tasks and one
+  route per change. What a key writes reaches the phones and the other members like any change of the account, and
+  a note's text it replaces is kept as a version.
+- Completing a recurring task with a key completes its occurrence as the app does: it comes back on its next date,
+  with its habit counted and its subtasks moved along.
+- `GET /v1/capabilities` announces `agent`: how many keys an account may have and the actions each kind may be
+  granted.
+- Migration `015_api_keys` adds the tables `api_keys` and `api_key_grants`: run `migrate` before the new API.
+
 ## [0.1.0] - 2026-11-18
 
 ### Added

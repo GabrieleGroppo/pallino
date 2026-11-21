@@ -5,8 +5,19 @@ package httpapi
 
 // capabilitiesDTO says what this server can do, for a client to ask only for that.
 type capabilitiesDTO struct {
-	PushProjectID string              `json:"push_project_id"`
-	Sync          syncCapabilitiesDTO `json:"sync"`
+	PushProjectID string               `json:"push_project_id"`
+	Sync          syncCapabilitiesDTO  `json:"sync"`
+	Agent         agentCapabilitiesDTO `json:"agent"`
+}
+
+// agentCapabilitiesDTO: API keys and what they may be granted (docs/API.md, "Chiavi API"). A server without it has
+// no keys.
+type agentCapabilitiesDTO struct {
+	// Keys is how many keys one account may have; Page how many records one listing of a key returns at most.
+	Keys int `json:"keys"`
+	Page int `json:"page"`
+	// Actions are, for each kind, the actions a grant may list, in the order a client shows them.
+	Actions map[string][]string `json:"actions"`
 }
 
 // syncCapabilitiesDTO: the protocol of POST /v1/sync and what is around it. Sharing and versions are true; blobs

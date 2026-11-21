@@ -38,7 +38,7 @@ func TestDefaultLimits(t *testing.T) {
 	if l.BodyBytes != 4<<20 || l.Writes != 200 || l.PageRecords != 500 || l.PageBytes != 2<<20 ||
 		l.NoteTitleChars != 500 || l.NoteTextBytes != 1<<20 || l.NoteDataBytes != 4<<10 || l.TaskDataBytes != 16<<10 ||
 		l.NoteBlobs != 100 || l.BlobBytes != 10<<20 || l.SpaceBlobBytes != 1<<30 ||
-		l.SpaceMembers != 50 || l.SpaceInvitations != 20 || l.NoteVersions != 50 {
+		l.SpaceMembers != 50 || l.SpaceInvitations != 20 || l.NoteVersions != 50 || l.AccountKeys != 20 || l.KeyPage != 200 {
 		t.Fatalf("limits changed without docs/API.md: %+v", l)
 	}
 }

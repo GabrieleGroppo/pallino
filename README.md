@@ -245,6 +245,12 @@ con un link monouso; i membri modificano il contenuto, non lo space. Space, prog
 note e task si sincronizzano insieme, nella stessa transazione, con `POST /v1/sync`;
 le immagini hanno route proprie. Vedere [API](docs/API.md).
 
+Un account può creare **chiavi API** (`/v1/keys`, con la password) per un programma che agisce per lui, come un
+server MCP: per ogni space si sceglie a quali tipi di contenuto accede (progetti, note, task) e, per ogni tipo, che
+cosa può fare (leggere, creare, modificare, completare, rischedulare, eliminare…). La chiave usa solo le route
+`/v1/agent/…`, e ciò che scrive arriva ai telefoni come una modifica dell'account. Vedere
+[Chiavi API](docs/API.md#chiavi-api).
+
 Per struttura e scelte tecniche vedere [architettura](docs/architecture.md).
 
 La [collezione Bruno](bruno/Pallino%20Cloud/README.md) contiene tutte le API utenti,

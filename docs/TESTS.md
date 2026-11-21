@@ -12,9 +12,9 @@ TEST_DATABASE_URL='postgres://utente:password@localhost:5432/database?sslmode=di
 
 - Senza `TEST_DATABASE_URL` i test di `internal/httpapi` si saltano: **non** è un esito valido per consegnare una
   fase. Serve un PostgreSQL vero (16 o successivo); ogni test crea uno schema temporaneo e lo elimina.
-- Stato a oggi: 136 test passano (112 in `internal/httpapi`, 8 in `internal/cloud`, 4 in `internal/blob`, 12 fra
-  `auth`, `config`, `push` e `version`) e nessuno è saltato: le cinque fasi sono scritte. Senza `TEST_DATABASE_URL` si
-  saltano 105 dei 112 di `internal/httpapi`: restano quelli che non aprono il database.
+- Stato a oggi: 158 test passano (126 in `internal/httpapi`, 16 in `internal/cloud`, 4 in `internal/blob`, 12 fra
+  `auth`, `config`, `push` e `version`) e nessuno è saltato: le cinque fasi e le chiavi API sono scritte. Senza
+  `TEST_DATABASE_URL` si saltano 119 dei 126 di `internal/httpapi`: restano quelli che non aprono il database.
 - La CI esegue anche staticcheck (`go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...`).
 - `TestNewDir` prova una directory che non si può scrivere solo se i test non girano come root: i permessi non
   fermano root.
@@ -203,6 +203,37 @@ tipo: PNG, JPEG e GIF le codifica la libreria standard, la WebP è un 1x1 scritt
 | `TestUnusedImagesAreRemoved` | La pulizia toglie solo ciò che nessuno usa |
 | `TestServerWithoutImages` | Un server senza posto per le immagini lo dice |
 
+### Chiavi API (22, scritti)
+
+Scritti dopo le cinque fasi, con le regole e il codice nella stessa consegna. Le regole pure di `content.go` sono
+portate dall'app (`Recurrence.kt`, `DataEditor.completeOccurrence`, `fitTask`): i loro casi sono quelli dell'app, e un
+cambiamento lì va riportato qui.
+
+| Test | Che cosa prova |
+| --- | --- |
+| `cloud.TestGrantsFault` | Che cosa rende inutilizzabili i permessi di una chiave; l'ordine canonico delle azioni |
+| `cloud.TestKeyAccess` | Space non raggiunto `404`, azione mancante `403`, il ruolo decide comunque |
+| `cloud.TestRecurrenceNext` | La prossima data di una ricorrenza, come nell'app: giorni saltati, ancora sul 31, febbraio, giorni feriali |
+| `cloud.TestHabitCompleted` | Un'abitudine conta i completamenti; la serie continua solo dall'occorrenza precedente, in tempo |
+| `cloud.TestCompleteTask` | Completare: una task semplice è fatta; una ricorrente torna alla data successiva con l'abitudine, i promemoria relativi e le sottotask |
+| `cloud.TestChangeTask` | Una modifica scrive solo i campi che nomina, nel formato dell'app; avviata e spostata dopo torna da fare; l'ancora segue il giorno |
+| `cloud.TestTaskChangeNeedsAndFault` | Quale azione chiede ogni campo; quali valori l'app non conserva |
+| `cloud.TestNoteData` | `data` di una nota letto con tolleranza e cambiato campo per campo; un template non si fissa |
+| `TestKeyIsMadeShownOnceAndRevoked` | Creata con la password, mostrata una volta, conservata come impronta, elencata senza segreto, revocata |
+| `TestKeyIsNotASession` | Una chiave non apre le route di una sessione, né una sessione quelle di una chiave |
+| `TestKeyRefusals` | Nome, permessi, scadenza, space altrui, troppe chiavi |
+| `TestKeyChanges` | Rinominare senza password; cambiare i permessi con la password; chiavi altrui |
+| `TestKeyReachesOnlyItsGrants` | Solo gli space concessi, e in ciascuno solo ciò che è concesso; una chiave che solo crea |
+| `TestKeyActionsAreChecked` | Ogni campo chiede la sua azione, e un rifiuto non cambia nulla |
+| `TestKeyWritesReachThePhones` | Ciò che una chiave scrive arriva ai telefoni dell'account e agli altri membri, con `data` di DATA.md |
+| `TestKeyChangesOnlyWhatItNames` | I campi che il server non conosce restano; l'ora nel formato dell'app; `revision` superata è `409` |
+| `TestKeyCompletesARecurringTask` | Una ricorrente completata torna alla data successiva, con l'abitudine e le sottotask; `today` |
+| `TestKeyKeepsTheTextItReplaces` | Il testo che una chiave sostituisce resta come versione, anche entro i 10 minuti |
+| `TestKeyGrantGoesWithTheMembership` | Il permesso se ne va con la membership, e rientrare non lo riporta |
+| `TestKeyExpires` | Una chiave scaduta è `401` ed è elencata come scaduta |
+| `TestKeyLinksStayInTheirSpace` | Collegamenti nello stesso space e su due livelli; progetti creati, omonimi, rinominati, eliminati |
+| `TestKeyListsFilterAndPage` | Filtri, ordine e pagine degli elenchi; parametri sconosciuti o sbagliati |
+
 ## Test esistenti che cambiano
 
 Il protocollo nuovo cambia poche cose che i test di oggi osservano. Vanno aggiornati **nella fase che le cambia**,
@@ -226,6 +257,10 @@ dicendolo nel commit; il resto deve continuare a passare senza modifiche.
 | 5 | `TestDeleteAccount` | Il server dei test ha un posto per le immagini; nessuna riga di `blobs` resta con l'account come autore; l'immagine caricata in uno space altrui resta, quella del suo space torna da `UnusedBlobs` |
 | 5 | `TestAccountLifecycle` | Le tabelle guadagnano `blobs` e `released_blobs` |
 | 2 | `newFixture` | Il server dei test ha `PublicURL`, come quello di `newFixtureWith`: i link d'invito iniziano da lì |
+| chiavi | `TestDeleteAccount` | L'account ha una chiave con due permessi; dopo l'eliminazione non ne resta nulla, e la chiave è `401` |
+| chiavi | `TestAccountLifecycle` | Le tabelle guadagnano `api_keys` e `api_key_grants` |
+| chiavi | `TestCapabilitiesAnnounceSyncAndLimits` | Le capacità annunciano `agent`: chiavi per account, pagina, azioni per tipo |
+| chiavi | `cloud.TestDefaultLimits` | `AccountKeys` 20 e `KeyPage` 200 |
 
 ## Verifiche oltre i test automatici
 
