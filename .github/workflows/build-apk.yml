@@ -58,7 +58,7 @@ jobs:
             fi
           fi
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25" # the same as Android Studio's, which scripts/check.sh uses
