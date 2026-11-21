@@ -7,7 +7,8 @@ first, wait for their order to be chosen.
 
 Ordered by coupling (what points to what goes after it), how much it matters and how hard it is. Done: account,
 profile, a session that renews itself, spaces synced (the latest change wins, deletions as tombstones, live updates),
-deleting the cloud account apart from this phone's, a periodic check every 30 minutes that asks before downloading.
+deleting the cloud account apart from this phone's, a periodic check every 30 minutes that asks before downloading,
+and, released in 0.15.0, shared spaces, notes with their versions, tasks, the pictures of notes and API keys.
 Backend side: `docs/BACKLOG.md` of pallino-cloud. The plan for what the backend added on 14–16 November (protocol 2,
 shared spaces, notes with versions, tasks, images), phase by phase: `docs/CLOUD-PLAN.md`. It replaces the order of
 points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of point 2 (the server keeps versions).
@@ -24,12 +25,18 @@ points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of po
 4. **People and the order of the spaces**, in the space's record (`/v1/spaces/sync`). People are recreated from
    tasks already (`peopleOfTasks`), so it matters little.
 5. **Places**: a global list of names.
-6. **A server to use from real phones**: deploy (host, TLS) on the backend; today only the emulator reaches the
-   development server. It can go alongside 2–3, and is needed to try the sync between two real phones.
+6. **A server to use from real phones**: the release build proposes `https://pallino-cloud.onrender.com`. On
+   21 November it spoke protocol 2 with sharing and versions, but without pictures (`blobs` false) and without API
+   keys, which reached the backend's `dev` that day; the app hides what the server lacks. Left on the backend: every
+   version reaching that host, the rate limit behind Render's proxy (one limit for everyone), then email.
 7. **Email in the app**, after the backend's: verify the address, change it, reset a forgotten password.
-8. **Shared spaces**, last: they need notes and tasks synced and permissions per space on every collection.
-   The backend's proposal and code exist (`docs/proposals/shared-spaces.md` in pallino-cloud).
-9. Later: sign in with the username (the API has it), several accounts or servers on one phone, passkeys.
+8. **Shared spaces: done** (17 November): invitations by QR code or link, members, leaving and removing. Left, after
+   the backend's: approval by the owner, members without an account, a read-only role, handing a space to another
+   owner (`docs/proposals/shared-spaces.md` in pallino-cloud).
+9. **API keys: done in the app** (18 November): made in Profile, granted space by space, shown once, revoked. Left:
+   the MCP server that offers them as tools, on the backend (its point 9, with what a key may read: versions,
+   pictures).
+10. Later: sign in with the username (the API has it), several accounts or servers on one phone, passkeys.
 
 Preferences, space schedules and the trash stay on each phone.
 
@@ -61,8 +68,6 @@ Preferences, space schedules and the trash stay on each phone.
 
 ## Product, order to choose
 
-- **Photos in notes**, the part of `docs/MARKDOWN.md` left for later. Math is on branch `math`, with
-  huarangmeng/latex (MIT) instead of a GPL library: the reasons are in `docs/MARKDOWN.md`.
 - **Add and back-to-top buttons on the lists.** In Tasks and Notes, a button on the right opens Add, already in the
   matching mode (a task from Tasks, a note from Notes), without going through the bottom bar (where Add can be
   hidden). A small one on the left takes the list back to the top; also in Focus. It shows only once the page has
