@@ -21,9 +21,9 @@ fun titleFollowingText(old: Note, new: Note): Note =
 /**
  * The line of the "# heading" [note]'s title is taken from, wherever it is in the text, or null. Shown as the title,
  * the note's page and card don't show it again under it; a written title, a list's, or one from the first words
- * leave all the text in view.
+ * leave all the text in view. [fromText] is the title its text gives, when it has been worked out already.
  */
-fun titleHeadingLine(note: Note): Int? {
-    if (note.type == NoteType.List || !hasAutoTitle(note)) return null
+fun titleHeadingLine(note: Note, fromText: String? = null): Int? {
+    if (note.type == NoteType.List || note.title != (fromText ?: autoTitle(note.type, note.body))) return null
     return parseBlocks(note.body).firstOrNull { it.kind == BlockKind.H1 && noteTitleFrom("# " + it.text) == note.title }?.line
 }

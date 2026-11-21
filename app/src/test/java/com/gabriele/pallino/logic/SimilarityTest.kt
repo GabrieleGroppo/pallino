@@ -10,6 +10,8 @@ import com.gabriele.pallino.data.NOTE_DINNER_IDEAS
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.demoNotes
 import com.gabriele.pallino.data.demoStore
+import com.gabriele.pallino.logic.notes.heavyMath
+import com.gabriele.pallino.logic.notes.ordinaryNote
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -73,5 +75,32 @@ class SimilarityTest {
         assertNull(s.note(NOTE_DINNER_IDEAS))
         assertEquals(NOTE_DINNER, s.tasks.first { it.id == t.id }.noteId)
         assertFalse(s.notes.any { it.title == "Dinner menu ideas" })
+    }
+
+    @Test
+    fun aHeavyNoteIsReadOnceAndFindsTheSameNotes() {
+        val heavy = Note(NoteId("heavy"), sid(0), "Analisi", heavyMath(150))
+        // the small ones share its words, so some are similar and some aren't
+        val others = (1..30).map { n -> Note(NoteId("n$n"), sid(0), "Nota $n", if (n % 3 == 0) heavyMath(1) else ordinaryNote(n)) }
+        val all = listOf(heavy) + others
+        // as it was: each note compared with the formula of similarity()
+        val expected = others.map { it to similarity(heavy, it) }.filter { it.second >= SIMILAR_THRESHOLD }.sortedByDescending { it.second }
+        val found = similarNotes(heavy, all, limit = 50) // it also warms up the JIT and the regexes
+        assertEquals(expected.map { it.first.id }, found.map { it.first.id })
+        assertTrue(found.isNotEmpty() && found.size < others.size)
+        fun ns(f: () -> Unit): Long {
+            val start = System.nanoTime()
+            f()
+            return System.nanoTime() - start
+        }
+        // the best of five, one note and thirty in turn: a pause of the machine only adds time, so the shortest run is
+        // the work itself, and a slow moment of the machine slows both
+        val runs = (1..5).map { ns { similarNotes(heavy, all.take(2), limit = 50) } to ns { similarNotes(heavy, all, limit = 50) } }
+        val one = runs.minOf { it.first }
+        val thirty = runs.minOf { it.second }
+        // read once, the heavy text costs the same against one note as against thirty, and the small ones add little
+        // (1.3 times here, on any machine); read again for each note, as it was, it is sixteen times. Under a
+        // millisecond the clock says little, so that counts as one.
+        assertTrue("against 1 note ${one / 1000} µs, against 30 ${thirty / 1000} µs", thirty < 5 * maxOf(one, 1_000_000))
     }
 }

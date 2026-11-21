@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import com.gabriele.pallino.data.account.CloudProfile
 import com.gabriele.pallino.data.secure.KeystoreCipher
 import java.time.Instant
+import com.gabriele.pallino.data.orNullLogged
 
 /**
  * The Pallino Cloud session kept on the phone: the server, whom it is for, and its tokens while they last. [token]
@@ -40,14 +41,14 @@ class KeystoreSessionVault(context: Context) : SessionVault {
         val server = prefs.getString(SERVER, null) ?: return null
         val email = prefs.getString(EMAIL, null) ?: return null
         val profile = CloudProfile(email, prefs.getString(FIRST, "").orEmpty(), prefs.getString(LAST, "").orEmpty(), prefs.getString("user_id", "").orEmpty())
-        val token = prefs.getString(TOKEN, null)?.let { runCatching { cipher.decrypt(it) }.getOrNull() }
+        val token = prefs.getString(TOKEN, null)?.let { runCatching { cipher.decrypt(it) }.orNullLogged("decrypting the session") }
         val expiresAt = prefs.getLong(EXPIRES, 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
-        val refresh = prefs.getString(REFRESH, null)?.let { runCatching { cipher.decrypt(it) }.getOrNull() }
+        val refresh = prefs.getString(REFRESH, null)?.let { runCatching { cipher.decrypt(it) }.orNullLogged("decrypting the session") }
         val refreshExpiresAt = prefs.getLong(REFRESH_EXPIRES, 0).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
         return SavedSession(server, profile, token, expiresAt, refresh, refreshExpiresAt)
     }
 
-    // written to disk before it returns: a renewed pair replaces the spent one, which the server won't take again
+    // written to disk before it returns: once the renewed pair is used, the spent one would end the session
     override fun save(session: SavedSession) = prefs.edit(commit = true) {
         putString(SERVER, session.server)
         putString("user_id", session.profile.id)

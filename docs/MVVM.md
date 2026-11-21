@@ -646,6 +646,86 @@ KeepInSync usa i contratti di sync, push e scheduler. background contiene solo g
 WorkManager e ricezione FCM; i dettagli HTTP/Firebase restano nelle implementazioni data. Le varianti play/foss
 condividono il motore. Fare riferimento a docs/SYNC.md per configurazione e verifiche richieste.
 
+## Interfacce davanti a Pallino Cloud e controllo periodico (17 novembre 2026)
+
+- Ogni parte di Pallino Cloud è conosciuta per la sua interfaccia; le implementazioni si creano solo in `PallinoApp`:
+  `CloudSession` e `MutableCloudSession` (`VaultCloudSession`), `CloudApi` (`HttpCloudApi`), `SpacesApi`
+  (`HttpSpacesApi`), `SpaceEvents` (`SseSpaceEvents`), `SyncApi` (`HttpSyncApi`), `SpaceSyncStore` e
+  `ContentSyncStore` (gli store Room). `KeepInSync` riceve un `ContentSyncRepository`, senza più cast.
+- I modelli di uno scambio stanno in `data/sync/SyncExchange.kt`; i DTO (`SyncDtos.kt`) li usa solo `HttpSyncApi`,
+  e lo store Room non importa più tipi di `remote`. `ArchitectureTest.pallinoCloudIsKnownByItsInterfaces` lo tiene.
+- `ContentSyncRepository.check()`: chiede all'account la sua revisione senza inviare né scrivere nulla; `Due` senza
+  chiedere quando qui c'è qualcosa da inviare o il telefono non è mai stato allineato all'account.
+- `SyncScheduler.periodic(every)`: ogni 30 minuti da connessi, anche con le push; `KeepInSync.once` e `now` fanno il
+  controllo prima del sync, quindi aprire l'app senza novità non apre più transazioni di scrittura.
+- Uno space creato mentre un sync è in corso non ha ancora un ID sull'account: non viene inviato così com'è (prima
+  era un `!!` nel motore) e parte al sync successivo.
+
+Lo stesso giorno, contro il server di pallino-cloud `dev` aggiornato (protocollo 2, condivisione, note):
+`CloudServerSyncTest` (saltato senza `TEST_CLOUD_URL`) ha trovato un giro a più pagine che non si chiudeva (il motore
+ora rimanda `page`) e un ciclo senza fine con uno space condiviso omonimo di uno locale (`RemoteSpace.owned`:
+`twinNames` dà il numero solo agli space propri, e un nome che solo il telefono usa non si segna da inviare).
+Dettagli in `docs/CLOUD-PLAN.md`, sezione 4bis.
+
+Verifica: 791 test Play passati, lint senza errori (27 avvisi, nessuno nei file toccati), build FOSS riuscita. Non
+provato sull'emulatore: nessun emulatore né computer collegato
+nella sessione in cui è stato scritto; da provare sul Pixel_10 con pallino-cloud in locale. Piano del seguito:
+`docs/CLOUD-PLAN.md`.
+
+## Pallino Cloud: fasi 0–2 sul server del 17 novembre (17 novembre 2026)
+
+Dopo l'unione di `dev` (Room 11), sul server di pallino-cloud `dev` che parla il protocollo 2:
+
+- Fase 0: `epoch` con il cursore, ripartenza su `reset_required` senza toccare i dati (`ContentSyncStore.reset`),
+  esito `invalid` con `project_sync.error` (Room 12) e la riga in Profilo, `CapabilitiesRepository` (una volta per
+  server) e `DevicesApi`; `RoomStore.meta` legge `meta` senza caricare l'editor.
+- Fase 1: il sync con niente da inviare comincia con `{"since","epoch"}`: senza novità è tutto (zero chiamate agli
+  store), con novità la risposta è la prima pagina; con il protocollo 2 partono solo gli space cambiati.
+  `KeepInSync.once` è un sync, senza domanda prima.
+- Fase 2: `data/sharing` (modelli, `SharingRepository`, `SharingStore`), `CloudSharingRepository` su `SharingApi`,
+  `RoomSharingStore` su `space_sync` (ruolo, membership, owner, membri: Room 12). Pagina dello space con i membri,
+  invito con QR (`logic/sharing/QrCode`, nessuna dipendenza), «Leave space» per i membri e campi in sola lettura;
+  `JoinSpaceRoute` da Profilo e dal link (filtro nel manifest con l'host del server della build). Un membro rimosso
+  perde lo space e ciò che di esso è sull'account; ciò che è solo sul telefono va nel suo cestino.
+
+Verifica: 904 test, lint senza errori, build FOSS. `CloudServerSyncTest` (13 test, saltati senza `TEST_CLOUD_URL`)
+contro pallino-cloud `dev` su PostgreSQL 16, con `TEST_CLOUD_ROTATE_EPOCHS` per il ripristino. Non provato
+sull'emulatore: nessun emulatore in questa sessione. Piano e limiti: `docs/CLOUD-PLAN.md`.
+
+## Note sincronizzate e versioni (17 novembre 2026)
+
+- Room 13, `note_sync` (`NoteSyncEntity`): basi e segni separati per intestazione e testo, `raw` (l'ultimo `data`),
+  `error`. `NoteSyncMarks` segna nella stessa transazione di `RoomPersistence.saveNotes` e `RoomStore.updateNote`.
+- `data/sync`: `PendingNote`, `NoteWrite`/`RemoteNote` in `SyncExchange.kt`, `NoteDataCodec` (DATA.md, campi
+  sconosciuti conservati). `ContentSyncStore.prepareNotes`, `startKinds`, `renewNoteId`; `RoomContentSyncStore.applyNotes`
+  applica record, esiti ed eliminazioni nella transazione dei progetti e del cursore (`DataEditor.takeNotes`,
+  `changeNoteId`).
+- Le note contano come «da inviare» solo con un server che le tiene (`kinds`), il loro testo parte dopo 15 s di quiete
+  (`SyncWorker` riprova finché qualcosa aspetta).
+- `data/notes`: `NoteVersionRepository`, `NoteVersion`, `VersionsResult`; `CloudNoteVersionRepository` su
+  `VersionsApi`. `ui/notes/NoteHistoryViewModel` e `NoteHistoryRoute` (History nel menu della nota).
+
+Verifica: 922 test, lint senza errori, build FOSS. `CloudServerSyncTest` (21) contro pallino-cloud `dev`: due telefoni,
+un'intestazione e un testo cambiati insieme, due testi con l'altro nelle versioni e il ripristino, eliminazioni,
+note di prima del sync, ID che non sono UUID, 601 note con una da 500 KB, una nota in uno space condiviso. Non provato
+sull'emulatore: nessun emulatore in questa sessione.
+
+## Task e immagini sincronizzate (17 novembre 2026)
+
+- Room 14, `task_sync` (`TaskSyncEntity`) e `tasks.updated_at`: `TaskSyncMarks` segna in `RoomPersistence.saveTasks`.
+  `data/sync`: `PendingTask`, `TaskWrite`/`RemoteTask` in `SyncExchange.kt`, `TaskDataCodec` (DATA.md);
+  `ContentSyncStore.prepareTasks`, `tasksPending`; `TaskSyncRows` e `SpaceWho` (`data/sync/local`) preparano e
+  applicano, `TaskRowsWriter` (`data/local`) scrive una pagina a righe con `fitTask` (`data/TaskRules.kt`, condivisa
+  con `DataEditor`). `DataEditor`: `tasksLoaded`, `takeTasks`, `changeTaskId`, `trashTasks`, `knowPeople`.
+- Room 15, `blob_sync` (`BlobSyncEntity`). `data/blobs`: `BlobRepository` (pubblico: lo usano `NoteViewModel` e
+  Profilo), `BlobScheduler`, `BlobStore`; `RoomBlobStore`, `CloudBlobRepository` su `BlobApi` (`HttpBlobApi`, i byte su
+  `ByteTransport`). `background/BlobWorker` e `WorkBlobScheduler`; `logic/sync/KeepPicturesInStep`. `Picture.here`
+  dice se il file è sul telefono; `NotePicture` tiene lo spazio e rilegge l'immagine quando arriva.
+- `ArchitectureTest.pallinoCloudIsKnownByItsInterfaces` copre anche `data/blobs`.
+
+Verifica: 955 test (26 saltati senza `TEST_CLOUD_URL`), lint senza errori, build FOSS. `CloudServerSyncTest` (26)
+contro pallino-cloud `dev` (`defba79`) su PostgreSQL 16, con `BLOB_DIR` e `TEST_CLOUD_ROTATE_EPOCHS`. Non provato
+sull'emulatore: nessun emulatore in questa sessione.
 
 ## Identità Android Pallino (3 novembre 2026)
 
@@ -731,3 +811,59 @@ nuovo package si avvia sul Pixel_10a senza crash e riceve le push reali del prog
   salvataggio e ritorno a Chrome, bookmark visibile in Notes nello spazio scelto; link senza preview e annullamento.
   Screenshot ispezionati, nessun crash/ANR. Aggiunto il bookmark di esempio `Shared Android` in Lavoro;
   la prova con `example.invalid` è stata annullata senza salvare.
+
+## Note pesanti: anteprima salvata, intestazioni, lettura e scrittura mirate (10 novembre 2026)
+
+Punto 8 di `docs/PERFORMANCE.md`, dopo i punti 1–7 (note simili fuori dal thread principale, salvataggio con attesa,
+parser lineare, card pronte nel ViewModel, griglia e anteprima lazy).
+
+- Room 8, `AutoMigration` 7→8: su `notes` le colonne derivate `preview` (`previewSource`), `preview_version`
+  (`NOTE_DERIVED_VERSION`), `todo_total`, `todo_done`, `title_line` (la riga del titolo preso da un'intestazione) e
+  `updated_at`; la tabella `note_filter_tags` con tutti i tag scritti (`note_tags` ne tiene tre). Sono dati derivati:
+  non entrano in backup, `.pallino`, cestino né sync. `PallinoDatabaseMigrationTest` prova la 7→8.
+- `RoomPersistence.saveNotes` li calcola (`logic/notes/NoteDerived.noteDerived`) solo per le righe cambiate, quindi
+  per ogni strada che scrive note (editor, import, ripristino, cestino, importer legacy). Il confronto ignora i
+  derivati (`NoteRows.withoutDerived`); una nota che cambia solo `position` li tiene, e tiene `updated_at`. All'avvio
+  `RoomStore.deriveOldNotes` calcola, cento alla volta, le righe di prima; finché non l'ha fatto,
+  `observeNoteHeaders` le calcola dal testo.
+- `NoteRepository`: `observeNoteHeaders()` (`NoteHeader`, senza testo), `observeNote(id)`, `getNote(id)`,
+  `observeTemplates()`. Query proprie nel DAO, non `RoomStore.observe`; contratto in `NoteRepositoryContract`, che
+  girano sia Room sia il finto. `observeNotes()` resta per chi ha bisogno dei testi (Search, backup, Extract tasks, le
+  note simili).
+- Schermate: Notes fa le card da `preview` e filtra con i conteggi; la pagina di una nota legge solo quella nota e i
+  template, e cerca le note simili (che leggono i testi) quando si apre e quando si apre il menu con Merge.
+- Scrittura mirata: `RoomStore.updateNote` legge e scrive una nota sola in una transazione, con le regole di
+  `DataEditor.updateNote` messe in una funzione pura condivisa (`data/NoteRules.kt`: `fitNote`, `updatedNote`).
+- Rimaneva: spazi, progetti, impostazioni e task si osservavano con `RoomStore.observe`, che a ogni cambiamento
+  rileggeva tutto, testi compresi. Tolto con il punto 9 (sotto).
+- Prima lettura condivisa (punto 9.4, anticipato): `RoomStore.observe` riusa l'ultima lettura finché nessuna scrittura
+  è avvenuta da quando è cominciata (un contatore: ogni scrittura di `RoomStore` lo aumenta prima di tornare, il tracker
+  di Room per le altre). La pagina di una nota, che osserva task, spazi, progetti e luoghi, legge una volta sola invece
+  di quattro. Il lock della lettura si prende e si lascia sul dispatcher di I/O: preso sul thread principale, un
+  `runBlocking` lì (come in `ReminderAlarmsTest`) aspettava una lettura che aspettava il thread principale.
+- Verifica: `scripts/check.sh` (vedi il commit); emulatore Pixel_10a (l'AVD `Pixel_10` non c'è), build Play debug sopra i
+  dati della build `3cd775e`: migrazione 7→8 senza errori, Notes, filtri per tag e checklist, selezione, archivio,
+  template, unione, eliminazione e ripristino dal cestino, scrittura e uscita, background, rotazione.
+
+## Letture più leggere (11 novembre 2026)
+
+Punto 9 di `docs/PERFORMANCE.md`: ciò che `RoomStore` carica per una modifica o per una schermata è ciò che serve.
+
+- `DataEditor` legge subito space, progetti, luoghi e impostazioni (queste con una query sola, `allSettings`); task, note e
+  cestino la prima volta che un'operazione o una proiezione li usa (`by lazy`, ognuno in una transazione sua in
+  `RoomPersistence`). Le proiezioni di `RoomStore.observe` girano sul dispatcher di I/O. Una lettura condivisa (9.4) che
+  carica una lista dopo una scrittura vede dati più nuovi del suo contatore: la lettura seguente porta gli stessi, e
+  `distinctUntilChanged` la scarta.
+- Le riparazioni dei dati vecchi (`DataEditor.repair`) e la pulizia del cestino oltre i 30 giorni girano una volta
+  all'avvio, in `RoomStore.prepare` → `DataEditor.startUp`, dopo l'importer legacy; import, sostituzione con un backup e
+  ripristino dal cestino sistemano ciò che portano. I test sui dati vecchi avviano l'app su di essi (`started()`).
+- Letture una tantum nei repository: `TaskRepository.getTasks`/`getTask`, `NoteRepository.getNotes`,
+  `SpaceRepository.getSpaces`, `ProjectRepository.getProjects`, `SettingsRepository.getSettings` (`RoomStore.get`), al posto
+  di `observeX().first()`. Account e data di oggi restano osservazioni: non leggono il database.
+- Test: `LoadingTest` conta ciò che un caricamento legge (impostazioni, cestino, task, note, salvataggi);
+  `NoteTextReadsTest` registra le query di Room e prova che la lista di Notes, le preferenze e le modifiche a space e
+  impostazioni non leggono note intere (prima: una `SELECT * FROM notes` per lettura); `RoomRepositoriesTest` prova le
+  letture una tantum subito dopo una scrittura.
+- Verifica: emulatore Pixel_10a (l'AVD `Pixel_10` non c'è), build Play debug sopra i dati del punto 8: avvio da freddo,
+  Notes, cestino, eliminazione e ripristino di una nota, task completata, tema cambiato e rimesso, nota pesante aperta,
+  nessun crash.

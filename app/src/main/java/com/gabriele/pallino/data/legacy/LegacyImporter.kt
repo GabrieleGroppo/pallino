@@ -41,8 +41,17 @@ class LegacyImporter(private val context: Context, private val db: PallinoDataba
         }
     }
 
-    /** Writes [data] into Room, reads it back and compares, and leaves the marker: all or nothing. */
-    fun write(data: Backup.Contents): Summary {
+    /**
+     * Writes [data] into Room, reads it back and compares, and leaves the marker: all or nothing. A task's link to a note
+     * or a parent task the old database no longer had is emptied first, as the foreign keys of Room want.
+     */
+    fun write(contents: Backup.Contents): Summary {
+        val noteIds = contents.notes.map { it.id }.toSet()
+        val taskIds = contents.tasks.map { it.id }.toSet()
+        val data = Backup.Contents(
+            contents.tasks.map { t -> t.copy(noteId = t.noteId?.takeIf { it in noteIds }, parentId = t.parentId?.takeIf { it in taskIds }) },
+            contents.notes, contents.settings, contents.exportedAt, contents.spaces, contents.projects, contents.places, contents.trash,
+        )
         val persistence = RoomPersistence(db)
         val summary = Summary(
             data.spaces.size, data.tasks.size, data.notes.size, data.projects.size, data.places.size, data.trash.size,

@@ -36,19 +36,19 @@ class ExtractNoteTasks(
 
     /** Where [invoke] would send a note now: null for the rules (asked for, or the mode), which never leave the phone. */
     suspend fun engineFor(rules: Boolean = false): AiEngine? {
-        val preferences = settings.observeSettings().first()
+        val preferences = settings.getSettings()
         return if (rules || preferences.extractionMode == ExtractionMode.Rules) null else preferences.aiEngine(AiStep.TaskExtraction)
     }
 
     suspend operator fun invoke(note: Note, places: List<String>, rules: Boolean = false): NoteExtraction {
-        val preferences = settings.observeSettings().first()
+        val preferences = settings.getSettings()
         val now = LocalDateTime.now(clock)
-        val existing = tasks.observeTasks().first()
+        val existing = tasks.getTasks()
         if (note.isTemplate) return NoteExtraction.Ready(emptyList())
         if (rules || preferences.extractionMode == ExtractionMode.Rules) {
             return NoteExtraction.Ready(extractTasks(note, existing, places, preferences.dayParts, now).withTagsOf(note))
         }
-        val text = writtenText(note)
+        val text = textForAi(note)
         if (text.isBlank()) return NoteExtraction.Ready(emptyList())
         val engine = preferences.aiEngine(AiStep.TaskExtraction)
         val people = spaces?.observeSpaces()?.first()?.firstOrNull { it.id == note.space }?.people.orEmpty().map { it.name }
@@ -108,11 +108,9 @@ class ExtractNoteTasks(
  * What the user wrote in [note], for the AI: its title and text; of a bookmark, only the notes (and the title when it
  * isn't the page's), not what the site says.
  */
-internal fun writtenText(note: Note): String {
-    if (note.type != NoteType.Bookmark) return note.title + "\n" + note.body
-    val notes = BookmarkMarkdown.notes(note.body)
-    return if (hasAutoTitle(note)) notes else note.title + "\n" + notes
-}
+internal fun textForAi(note: Note): String = withoutImages(
+    if (note.type == NoteType.Bookmark && note.writtenTitle.isEmpty()) note.writtenText else note.writtenTitle + "\n" + note.writtenText,
+)
 
 /** A note's new tasks carry its tags, after their own (three at most, as always); a task changed keeps its own. */
 private fun List<Proposed>.withTagsOf(note: Note): List<Proposed> =

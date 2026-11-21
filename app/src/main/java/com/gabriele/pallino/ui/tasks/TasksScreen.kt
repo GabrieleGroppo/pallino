@@ -300,7 +300,7 @@ fun TasksScreen(
             )
         }
 
-        if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, ::pickScope, Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
+        if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, ::pickScope, Modifier.align(Alignment.CenterEnd))
 
         // filter sheet
         AnimatedVisibility(sheet, enter = fadeIn(), exit = fadeOut()) {

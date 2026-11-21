@@ -31,6 +31,8 @@
             android:authorities="${applicationId}.androidx-startup" tools:node="merge">
             <meta-data android:name="androidx.work.WorkManagerInitializer" tools:node="remove" />
         </provider>
+        <!-- Macrobenchmark and the Baseline Profile read a release build's traces (the :benchmark module) -->
+        <profileable android:shell="true" tools:targetApi="29" />
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <activity
@@ -40,6 +42,25 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- an invitation to a shared space on this build's Pallino Cloud (PUBLIC_URL/invite#secret): asks whether to join.
+                 From Android 12 a link opens the app only once the server proves the domain (/.well-known/assetlinks.json);
+                 until then: Profile, Join a shared space, or the app's "Open supported links" setting -->
+            <intent-filter android:autoVerify="${cloudLinksVerified}">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="${cloudHost}" />
+                <data android:path="/invite" />
+            </intent-filter>
+            <!-- the same invitation from its QR code (pallino://invite#secret): a camera opens it here, on any server -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pallino" android:host="invite" />
             </intent-filter>
         </activity>
 

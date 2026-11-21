@@ -21,7 +21,7 @@ import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.logic.ListStyle
-import com.gabriele.pallino.ui.ListDraft
+import com.gabriele.pallino.ui.notes.ListDraft
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers

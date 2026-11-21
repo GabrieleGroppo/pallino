@@ -3,6 +3,11 @@ package com.gabriele.pallino.ui.spaces
 import androidx.lifecycle.ViewModelStore
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.spaces.MAX_SPACES
+import com.gabriele.pallino.data.sharing.FakeSharingRepository
+import com.gabriele.pallino.data.sharing.SharingRefusal
+import com.gabriele.pallino.data.sharing.SpaceMember
+import com.gabriele.pallino.data.sharing.SpaceRole
+import com.gabriele.pallino.data.sharing.SpaceSharing
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -34,9 +39,9 @@ class SpaceViewModelTest {
 
     private lateinit var messages: Messages
 
-    private fun TestScope.model(r: Repositories, space: SpaceId): SpaceViewModel {
+    private fun TestScope.model(r: Repositories, space: SpaceId, sharing: FakeSharingRepository? = null): SpaceViewModel {
         messages = Messages(backgroundScope)
-        val model = SpaceViewModel(space, r.tasks, r.notes, r.spaces, r.projects, r.trash, messages, backgroundScope)
+        val model = SpaceViewModel(space, r.tasks, r.notes, r.spaces, r.projects, r.trash, messages, backgroundScope, sharing)
         models.put("space", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
@@ -150,5 +155,36 @@ class SpaceViewModelTest {
         assertFalse(model.uiState.value.canAddPerson)
         assertFalse(model.addPerson("One more"))
         assertEquals(PEOPLE_FULL, messages.current.value?.text)
+    }
+
+    private val shared = SpaceSharing(SpaceRole.Member, "m2", "ada", listOf(SpaceMember("m1", "Ada", SpaceRole.Owner), SpaceMember("m2", "Anna", SpaceRole.Member)))
+
+    @Test fun aSpaceSharedWithThisAccountIsAMembersAndCanBeLeft() = runTest {
+        val sharing = FakeSharingRepository().apply { spaces.value = mapOf(UNIVERSITY to shared) }
+        val model = model(Repositories(), UNIVERSITY, sharing)
+        val state = model.uiState.value
+        assertTrue(state.sharingAvailable)
+        assertTrue(state.isMember)
+        assertEquals(2, state.sharing?.members?.size)
+        assertTrue(model.leave())
+        assertEquals("leave $UNIVERSITY", sharing.calls.last())
+        assertEquals("You left University", messages.current.value?.text)
+    }
+
+    @Test fun theOwnerInvitesAndAMemberIsToldItCant() = runTest {
+        val sharing = FakeSharingRepository().apply { spaces.value = mapOf(UNIVERSITY to shared.copy(role = SpaceRole.Owner, membershipId = "m1")) }
+        val model = model(Repositories(), UNIVERSITY, sharing)
+        assertTrue(!model.uiState.value.isMember)
+        assertTrue(model.invite()!!.link.contains("/invite#"))
+        sharing.refusal = SharingRefusal.NotOwner
+        assertNull(model.invite())
+        assertEquals("Only the owner of the space can do this", messages.current.value?.text)
+    }
+
+    @Test fun withoutSharingTheSpaceIsOnlyHere() = runTest {
+        val state = model(Repositories(), UNIVERSITY, FakeSharingRepository(available = false)).uiState.value
+        assertTrue(!state.sharingAvailable)
+        assertNull(state.sharing)
+        assertTrue(!state.isMember)
     }
 }

@@ -26,7 +26,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -98,7 +97,7 @@ class TaskViewModel(
         s.copy(reminderLead = lead, today = day, now = now)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TaskUiState())
 
-    private suspend fun current(id: TaskId) = tasks.observeTasks().first().firstOrNull { it.id == id }
+    private suspend fun current(id: TaskId) = tasks.getTask(id)
 
     fun onAction(action: TaskAction) {
         val s = uiState.value

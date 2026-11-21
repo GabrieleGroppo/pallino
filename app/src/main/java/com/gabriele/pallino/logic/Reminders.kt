@@ -8,6 +8,14 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
+// compiled once, not at every call
+private val AMOUNT_UNIT = Regex("(\\d+)\\s?(min|m|h|d)")
+private val PART_OR_AT = Regex("\\b($PART|at|alle|ore)\\b")
+private val CLOCK_TIME = Regex("(\\d{1,2})(?:[:.](\\d{2}))?\\s?(am|pm)?")
+private val REMINDER = Regex(REMINDER_RE)
+private val REMINDER_AT_CURSOR = Regex("(?<!\\S);([\\p{L}\\p{N}:]*)$")
+
+
 /** A reminder with a day and no time goes off in the morning; so does one relative to a task with no time. */
 val MORNING: LocalTime = LocalTime.of(9, 0)
 
@@ -44,7 +52,7 @@ const val REMINDER_RE =
  */
 fun parseReminder(expr: String, now: LocalDateTime = LocalDateTime.now()): Reminder? {
     val e = expr.trim().lowercase()
-    Regex("(\\d+)\\s?(min|m|h|d)").matchEntire(e)?.let { m ->
+    AMOUNT_UNIT.matchEntire(e)?.let { m ->
         val unit = when (m.groupValues[2]) {
             "h" -> 60
             "d" -> 24 * 60
@@ -58,8 +66,8 @@ fun parseReminder(expr: String, now: LocalDateTime = LocalDateTime.now()): Remin
     val part = Regex("\\b($PART)\\b").find(rest)?.value
     val italian = Regex("\\b(alle|ore)\\b").containsMatchIn(rest)
     // what is left once the day, the part of the day and "at" are out: nothing, or exactly a time
-    val left = rest.replace(Regex("\\b($PART|at|alle|ore)\\b"), "").trim()
-    val time = if (left.isEmpty()) null else (Regex("(\\d{1,2})(?:[:.](\\d{2}))?\\s?(am|pm)?").matchEntire(left) ?: return null).let { m ->
+    val left = rest.replace(PART_OR_AT, "").trim()
+    val time = if (left.isEmpty()) null else (CLOCK_TIME.matchEntire(left) ?: return null).let { m ->
         var h = m.groupValues[1].toInt()
         val min = m.groupValues[2].ifEmpty { "0" }.toInt()
         when {
@@ -128,11 +136,11 @@ fun reminderLabel(r: Reminder, today: LocalDate = LocalDate.now()): String = whe
 
 /** The reminder that [token], typed right after ";", already is as a whole (";22:0" isn't one yet), or null. */
 fun reminderTyped(token: String, now: LocalDateTime = LocalDateTime.now()): Reminder? =
-    Regex(REMINDER_RE).matchEntire(";" + token.lowercase())?.let { parseReminder(it.groupValues[1], now) }
+    REMINDER.matchEntire(";" + token.lowercase())?.let { parseReminder(it.groupValues[1], now) }
 
 /** A reminder being typed after ";" right before the cursor: what follows ";" so far, or null. */
 fun reminderTokenAtCursor(text: String, cursor: Int): String? =
-    Regex("(?<!\\S);([\\p{L}\\p{N}:]*)$").find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
+    REMINDER_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
 /**
  * What the bar above the keyboard offers after ";" (a label, and what to write), filtered by what is typed.

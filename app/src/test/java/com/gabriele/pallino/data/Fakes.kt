@@ -22,6 +22,8 @@ import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.time.TodayRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 /* Repositories in memory, for ViewModel tests: each keeps its data in a flow the test can set. */
@@ -49,6 +51,8 @@ class FakeCaptureDraftRepository(var draft: CaptureDraft? = null) : CaptureDraft
 class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     val tasks = MutableStateFlow(tasks)
     override fun observeTasks() = tasks
+    override suspend fun getTasks() = tasks.value
+    override suspend fun getTask(id: TaskId) = tasks.value.firstOrNull { it.id == id }
     override suspend fun addProposed(proposed: List<com.gabriele.pallino.logic.Proposed>, picked: List<Int>, projectId: ProjectId?, source: Note?) =
         picked.mapNotNull(proposed::getOrNull).map { p ->
             // a change keeps its task; the rest are new
@@ -79,6 +83,11 @@ class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
 class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
     val notes = MutableStateFlow(notes)
     override fun observeNotes() = notes
+    override suspend fun getNotes() = notes.value
+    override fun observeNoteHeaders() = notes.map { all -> all.map { com.gabriele.pallino.logic.notes.noteHeader(it) } }
+    override fun observeNote(id: NoteId) = notes.map { all -> all.firstOrNull { it.id == id } }.distinctUntilChanged()
+    override suspend fun getNote(id: NoteId) = notes.value.firstOrNull { it.id == id }
+    override fun observeTemplates() = notes.map { all -> all.filter { it.isTemplate } }.distinctUntilChanged()
     private fun change(id: NoteId, f: (Note) -> Note) { notes.value = notes.value.map { if (it.id == id) f(it) else it } }
     override suspend fun add(note: Note) = note.copy(id = NoteId.new()).also { notes.value = listOf(it) + notes.value }
     override suspend fun update(note: Note) = change(note.id) { com.gabriele.pallino.logic.notes.titleFollowingText(it, note) }
@@ -96,6 +105,7 @@ class FakeNoteRepository(notes: List<Note> = emptyList()) : NoteRepository {
 class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {
     val spaces = MutableStateFlow(spaces)
     override fun observeSpaces() = spaces
+    override suspend fun getSpaces() = spaces.value
     private fun change(id: SpaceId, f: (Space) -> Space) { spaces.value = spaces.value.map { if (it.id == id) f(it) else it } }
     private fun taken(name: String, except: SpaceId?) = spaces.value.any { it.id != except && sameSpaceName(it.name, name) }
     override suspend fun add(name: String, palette: Int) =
@@ -140,6 +150,7 @@ class FakeSpaceRepository(spaces: List<Space> = emptyList()) : SpaceRepository {
 class FakeProjectRepository(projects: List<Project> = emptyList()) : ProjectRepository {
     val projects = MutableStateFlow(projects)
     override fun observeProjects() = projects
+    override suspend fun getProjects() = projects.value
     override suspend fun resolve(space: SpaceId, token: String) = add(space, com.gabriele.pallino.logic.projectNameFrom(token))
     override suspend fun add(space: SpaceId, name: String): com.gabriele.pallino.data.projects.AddProjectResult {
         val same = projects.value.firstOrNull { it.space == space && sameProjectName(it.name, name) }
@@ -208,6 +219,7 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     override suspend fun setNoteFilters(filters: com.gabriele.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
     val settings = MutableStateFlow(com.gabriele.pallino.data.settings.AppSettings())
     override fun observeSettings() = settings
+    override suspend fun getSettings() = settings.value
     /** The space [applyOpeningSpace] picks, as the schedules would. */
     var openingSpace: SpaceId? = null
     override suspend fun applyOpeningSpace(task: TaskId?): SpaceId? = openingSpace

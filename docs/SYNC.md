@@ -39,8 +39,23 @@ chiamanti esistenti. `KeepInSync` coordina apertura, login, cambiamenti locali, 
 SSE porta la revisione; heartbeat server 25 secondi e timeout client 60 secondi.
 
 WorkManager accoda lavoro quando ci sono pendenti. `SyncWorker` usa lo stesso motore con rete connessa e backoff.
-Senza push compatibili, il controllo periodico è richiesto ogni 15 minuti: Android può rimandarlo. Le push possono
-disattivare il controllo periodico dopo registrazione riuscita. Nessuna garanzia di aggiornamento al secondo.
+Dal 17 novembre 2026 il controllo periodico è ogni 30 minuti (`KeepInSync.PERIOD`) e resta attivo anche con le push
+registrate: una push che non arriva non lascia più il telefono fermo. Aspetta rete e batteria non scarica; Android
+può rimandarlo. Nessuna garanzia di aggiornamento al secondo.
+
+Il controllo (`KeepInSync.once`, usato anche da una push e dall'app che torna in primo piano) chiede prima
+all'account la sua revisione (`ContentSyncRepository.check`, `POST /v1/sync` con il solo `since`): se è quella del
+cursore e qui nulla aspetta di essere inviato, finisce lì, con una richiesta e nessuna scrittura. Solo altrimenti
+parte il sync. Il motore conosce sessione, API, eventi e store per interfaccia; i DTO restano in `remote`.
+Ciò che viene dopo (protocollo 2, condivisione, note, task, immagini) è in `docs/CLOUD-PLAN.md`.
+
+Dal 17 novembre anche le note (fase 3 di `docs/CLOUD-PLAN.md`), con la cronologia dei testi sul server, le task
+(fase 4: `task_sync`, Room 14) e le immagini delle note (fase 5: `blob_sync`, Room 15, caricate e scaricate fuori dal
+giro da `BlobWorker`).
+
+Contro il server di pallino-cloud `dev` del 17 novembre (protocollo 2, space condivisi, note): `CloudServerSyncTest`
+con `TEST_CLOUD_URL`. Il motore rimanda il `page` di un giro a più pagine, ignora le eliminazioni che non sono di
+progetti, e uno space condiviso da un altro account tiene il suo nome quando qui ce n'è uno uguale.
 
 ## Firebase
 
@@ -69,7 +84,7 @@ Prove sul dispositivo: `scripts/device.py` e `scripts/second_device.py` (un altr
 Backend: `go vet ./...` e `go test -race -count=1 ./...` con TEST_DATABASE_URL su PostgreSQL reale.
 Provare sul solo AVD Pixel_10; distinguere test del mittente con trasporto finto dalla consegna FCM reale.
 
-La consegna sincronizza space e progetti. Note e task, condivisione, pagamenti, potatura/reset e inoltro push per
+La consegna sincronizzava space e progetti; note, task, immagini e condivisione sono venuti dopo (CLOUD-PLAN). Pagamenti, potatura/reset e inoltro push per
 terzi restano successivi. Prima della pubblicazione configurare Firebase prod e i segreti CI. La consegna FCM reale
 è verificata sul progetto dev: esito in `docs/SYNC-VERIFICATION.md` di pallino-cloud.
 

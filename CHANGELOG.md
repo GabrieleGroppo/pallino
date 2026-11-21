@@ -1,0 +1,68 @@
+# Changelog
+
+What each version of Pallino brings, newest first. The format follows [Keep a Changelog](https://keepachangelog.com),
+and the numbers follow [Semantic Versioning](https://semver.org): `.claude/skills/semver/SKILL.md` says what counts as
+breaking for this app.
+
+Every feature branch adds its lines under `[Unreleased]` before it merges into `dev`. `scripts/release.sh start`
+turns `[Unreleased]` into the new version, and the GitHub Release of that version shows its section. The sections are:
+
+- **Breaking**: something users rely on is removed, means something else, or stops working with an earlier version
+  (data, files, sync, Add syntax). MAJOR, or MINOR while the version is 0.x.
+- **Added**: something new. MINOR.
+- **Changed**: something that works differently but still works. MINOR.
+- **Fixed**: bugs, and the same thing done faster or lighter. PATCH.
+- **Security**: a vulnerability closed, in the app or in a dependency. PATCH.
+
+Tests, docs, refactors and CI get no line.
+
+## [Unreleased]
+
+## [0.15.0] - 2026-11-21
+
+### Breaking
+
+- Footnotes are no longer drawn: `[^1]` and `[^1]: …` stay as they are written. Links by reference
+  (`[words][id]` with `[id]: https://…`) still work.
+
+### Added
+
+- A space can be shared through Pallino Cloud: invite with a QR code or a link, join, see who is in it, leave or
+  remove someone. The QR code of an invitation opens the app on Join, on the server of one's own account.
+- API keys, for programs that act for you such as an MCP server: Profile → Pallino Cloud → API keys makes one with
+  what it may do space by space (read, create, complete, reschedule, delete…), shows its secret once, and renames,
+  changes or revokes it.
+- Notes go to Pallino Cloud and come back, with lists, bookmarks and templates, also in shared spaces.
+- Tasks go to Pallino Cloud and come back, with their subtasks and who they are for, also in shared spaces.
+- The pictures of notes reach the other phones: uploaded to the note's space, downloaded when the note is opened.
+- A note's History: its earlier texts, and one can be put back.
+- Pictures in notes: picked from the phone, shown with a caption, carried by exports and backups.
+- Import in the header of Notes: a note, a zip of notes, or notes with their pictures, into the space shown.
+- Print a note, or save it as PDF.
+- Search at the top of Add, also opened with a swipe down.
+- Skip in the review of today (Focus): a swipe down, or the Skip button, puts a task aside without changing it; once
+  the others are through, Review skipped goes back to the ones left.
+- Material You: a switch in Profile gives lists, sheets and menus the wallpaper's colours.
+
+### Changed
+
+- The space picked in Notes, Tasks or Add is the space of the other tabs too.
+- Notes: Import, Templates and Archive are in one menu at the top.
+- More room in a note: the title scrolls with the text, and writing has no bar under it.
+- The space dots on Add sit where the rail has them on the other tabs.
+- Signed in, the account is checked every half hour, and nothing is downloaded when it has nothing new.
+- The database goes from version 7 to 15, migrated automatically as the app starts. The backup format is unchanged.
+- Versions are numbered with SemVer: Profile and the information sheet show e.g. `0.15.0+build.130`, without `-beta`.
+
+### Fixed
+
+- A long note opens at once, and writing in it, or in a note with many formulas, no longer stops the app.
+- Opening Notes, changing a space or a preference, and adding or moving a note or a task read and write much less;
+  the database opens off the main thread; release builds go through R8 with a Baseline Profile.
+- A first sync longer than a page arrives whole, a shared space named like one here settles, a server restored from a
+  backup is synced again from the start, and a project the server refuses waits instead of blocking the others.
+- The word pallino shows on the information sheet in the light theme too.
+
+## 0.14-beta and earlier
+
+Versions before SemVer were numbered `0.N-beta`. What they brought is in the git history and in `docs/BETA.md`.

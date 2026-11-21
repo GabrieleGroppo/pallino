@@ -9,8 +9,8 @@ e nel logo dentro l’app.
 
 App nativa nata dal design "Task app – Capture & Tasks", ora in **beta offline**: i dati stanno in un database
 Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'AI cloud se scelta e a
-**Pallino Cloud**, se lo si attiva nelle impostazioni: per ora
-tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e prompt). Cosa manca per la beta è in [docs/BETA.md](docs/BETA.md).
+**Pallino Cloud**, se lo si attiva nelle impostazioni: tiene nell'account il profilo (nome e cognome), gli space
+(nome, colore e prompt, anche condivisi con altri account), i progetti, le note con le loro immagini e le task. Cosa manca per la beta è in [docs/BETA.md](docs/BETA.md).
 
 ### Cosa funziona
 
@@ -60,9 +60,12 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   giù come i pallini.
 - Tap o trascinamento sui pallini a destra per cambiare spazio, con una vibrazione a ogni cambio.
   Anche con la navigazione sperimentale di Labs Add tiene i pallini senza pillola, e il testo lascia loro la sua
-  striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini.
-  Gli swipe fuori dal selettore non cambiano spazio né aprono Search.
-- **Search** nella barra inferiore apre la ricerca globale; su Add non c’è più una seconda barra di ricerca.
+  striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini. Stanno a metà dello
+  schermo, nello stesso punto dei pallini nella pillola di Tasks, Notes e Focus: cambiando tab non si spostano. Con la
+  tastiera aperta salgono quanto serve, restando sopra Preview e il tasto d'invio.
+  Gli swipe fuori dal selettore non cambiano spazio; aprono Search solo con **Search at the top** (sotto).
+- **Search** nella barra inferiore apre la ricerca globale. Con **Search at the top** (Profilo → *Navigation*) la
+  ricerca è invece una barra in alto su Add, accanto al logo, e uno swipe verso il basso la apre.
 - **Bookmark** (sperimentale): incolla un URL e vengono caricati titolo, descrizione e immagine pubblica della pagina
   (Open Graph, Twitter Card o titolo HTML). Un indirizzo scritto a mano si carica quando lasci il campo (o con Fine),
   se ha un punto nel nome: mentre lo scrivi l'app non chiede niente al sito. *Load preview* la chiede comunque,
@@ -100,11 +103,8 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   Tabelle come su GitHub: `| A | B |`, sotto `|---|--:|` (`:-:` al centro, `--:` a destra), poi le righe; in anteprima
   l'intestazione in grassetto su una fascia sua, una linea tra le righe, celle con stili e link; una tabella stretta
   prende la larghezza della pagina, una larga scorre di lato. Nella scheda le prime righe.
-  Note a piè di pagina: servono due pezzi, `[^1]` nel punto del testo a cui si riferisce e `[^1]: testo` su una riga sua,
-  dove vuoi, che continua sulle righe rientrate sotto. In anteprima il primo diventa un numero in apice e il secondo va in fondo alla nota, sotto una linea breve;
-  senza la riga `[^1]: …` il segno resta `[^1]`. `1` è solo un nome (va bene anche `[^fonte]`): il numero che si vede segue
-  l'ordine in cui le note compaiono nel testo. Nella scheda si vede il numero, non la nota. Link per riferimento: `[parole][id]`, `[id][]` o `[id]`, con `[id]: https://…` su una riga (che in
-  anteprima non si vede).
+  Le note a piè di pagina non ci sono: `[^1]` e `[^1]: …` restano come sono scritti. Link per riferimento: `[parole][id]`,
+  `[id][]` o `[id]`, con `[id]: https://…` su una riga (che in anteprima non si vede).
   Formule come in LaTeX: `$x^2$` nel testo, `$$ x^2 $$` da solo su una riga o tra due righe `$$` per un blocco al centro,
   che scorre di lato se è lungo (quelle in linea più larghe della pagina si tagliano al bordo). Funzionano anche in
   tabelle, citazioni e schede. I prezzi restano testo: il `$` che apre non ha spazi dopo né lettere o cifre prima, quello
@@ -113,9 +113,25 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
   blocco non chiuso resta testo e una formula che non si può disegnare si vede com'è scritta.
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
-  un indirizzo `#` e `&` non sono tag né progetti. Con Invio su un elemento di lista non vuoto
+  un indirizzo `#` e `&` non sono tag né progetti.
+  Immagini: in modifica **Picture** apre il selettore di foto di sistema (nessun permesso) e scrive
+  `![](img/<impronta>.webp)` sulla riga del cursore. Il file, ridotto a 2048 px e senza i dati della fotocamera, sta
+  nell'app con il nome dato dall'impronta SHA-256: la stessa foto in due note è un file solo. Da sola su una riga è un
+  blocco a tutta larghezza, con le parole tra le parentesi quadre sotto come didascalia (`![Al mare](img/…)`); un tocco
+  la apre a schermo intero, dove si ingrandisce. Nella scheda se ne vede la miniatura. Un'immagine dal web
+  (`![](https://…)`) resta un link da toccare: aprire una nota non chiede niente alla rete. Esportata, una nota con
+  immagini diventa uno zip con il `.md` (o `.pallino`) e la cartella `img/`, che le altre app leggono; così anche
+  "Export all notes" e il backup (`backup.json` e `img/`), che si importano di nuovo con le loro immagini. Un'immagine
+  che nessuna nota e nessuna voce del cestino mostra più si cancella dopo qualche giorno. Il backup di Android sul
+  cloud non porta le immagini (25 MB di limite); il passaggio diretto a un altro telefono sì. Con Invio su un elemento
+  di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
-  L'unico controllo è **Preview** (to-do spuntabili).
+  L'unico controllo è **Preview** (to-do spuntabili). Il titolo scorre con il testo, in anteprima e mentre si scrive;
+  scrivendo non c'è la barra in basso: **Preview** e l'aggiunta di un'immagine galleggiano sulla pagina (una lista tiene
+  la riga di spunte e rientri). Dal menu **⋯** di una nota, **Print or save as PDF** apre la stampa di sistema, dove
+  "Salva come PDF" fa un PDF della nota con le sue immagini (le formule vi compaiono come LaTeX). In **Notes**, il
+  menu **⋯** in alto (con Templates e Archive) ha **Import notes**, che aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le
+  immagini) allo space mostrato.
 - **Preview** è un pulsante flottante sopra quello di invio, come Edit ↔ Preview nella pagina della nota: compare
   quando c'è qualcosa di scritto e, acceso, diventa **Edit** per tornare a scrivere. Una lista non ne ha (il suo
   editor la mostra già com'è).
@@ -155,8 +171,10 @@ tiene nell'account il profilo (nome e cognome) e gli space (nome, colore e promp
 ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Una scadenza basta da sola: scaduta (anche
 oggi, passata la sua ora) o di oggi è *Do now*, di domani in cima a *Up next*, entro tre giorni in *Up next*. Nel prototipo la
 "scelta dell'AI" è un punteggio a regole. **Review today** passa le task di oggi una alla volta,
-in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scarta, in su = domani
-(o i tre pulsanti), con Annulla per l'ultima scelta.
+in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scarta, in su = domani, in giù = salta
+(o i quattro pulsanti), con Annulla per l'ultima scelta. **Skip** non cambia la task: la mette da parte e passa alla
+successiva. Finite le altre, la review dice quante ne hai saltate e *Review skipped* le ripropone (nello stesso ordine,
+senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per oggi.
 
 **Subtask** (due livelli: task e subtask, una subtask non ha subtask): nella lista Tasks stanno rientrate
 sotto il genitore, che mostra "2/3" e si può chiudere. Le subtask si fanno **per associazione**: si scrive
@@ -371,7 +389,7 @@ modifica usa i commenti Markdown `<!-- istruzioni -->`; i segnaposto come `%luog
 `@datetime` scritto nel template diventa la data (o data e ora) del momento in cui lo si usa: inserito con `@nome` o
 con la tile *Template* su Add, o con **Use template** (anche nel titolo); il template li tiene per la volta dopo.
 
-**Template per le note**: in alto in Notes, accanto all'archivio, **Templates** apre la raccolta di
+**Template per le note**: in Notes, il menu **⋯** in alto → **Templates** apre la raccolta di
 note Markdown riutilizzabili, filtrabile per spazio, progetto e tag. **New template** (il +) crea un modello
 nello spazio selezionato, oppure nello spazio corrente di Add se si stanno guardando tutti gli spazi, e apre
 subito l'editor Markdown. Titolo e testo si modificano come nelle note, con **Edit / Preview** e salvataggio
@@ -388,8 +406,8 @@ Il tipo `template` usa la colonna `type` già esistente: resta nel database, nei
 nel cestino e nell'export/import `.pallino` (anche nello zip); un `.md` è una normale nota Markdown.
 
 **Archivio**: una nota o una lista che non serve più ma non si vuole perdere si **archivia** dalla sua pagina
-(*Archive*, la scatola in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal pulsante
-con la scatola in alto a destra in Notes: le note archiviate, per spazio, progetto e tag come in Notes, con il segno
+(*Archive*, la scatola in alto): esce da Notes, si torna indietro e il toast ha *Undo*. L'archivio si apre dal menu **⋯** in
+alto a destra in Notes → **Archive** (accanto, quante note ci sono): le note archiviate, per spazio, progetto e tag come in Notes, con il segno
 della scatola sulla scheda; la ✕ (o Indietro) torna a Notes, e una nota aperta da lì torna all'archivio. Nella sua pagina
 una nota archiviata dice "Archived" accanto allo spazio e si modifica come le altre; *Unarchive* la riporta in Notes. Una
 nota archiviata resta com'era: task collegate, progetto, tag; se era fissata lo è di nuovo quando torna (in archivio il
@@ -413,7 +431,7 @@ i giorni vuoti non spingono fuori quelli buoni. Restano sul telefono: per una co
 
 **Spazi**: dal Profilo si toccano per aprirne le impostazioni, o si crea un *New space* (una bozza: nome, colore e
 prompt, e lo spazio nasce solo con *Create*; tornando indietro non si crea niente). Con *Reorder* si
-spostano su e giù: è l'ordine dei pallini su Add (che stanno poco sotto la metà dello schermo, a portata di pollice). Per ogni spazio:
+spostano su e giù: è l'ordine dei pallini su Add (che stanno a metà dello schermo, a portata di pollice). Per ogni spazio:
 nome (unico: due spazi non possono chiamarsi uguale), colore (8 palette), **prompt**, progetti e **persone**. Eliminando uno spazio si sceglie se spostarne task, note e
 progetti in un altro spazio o eliminarli; ne resta sempre almeno uno. Anche eliminare una nota chiede conferma.
 Gli spazi sono **al massimo 5**, così la fila di pallini resta corta: con 5 spazi *New space* è sbiadito e, toccato,
@@ -484,17 +502,26 @@ preferenza per uno spazio; altrimenti si astiene. Le scelte automatiche non alim
 habits** cancella i conteggi. Tutto è locale e facoltativo, senza rete. Regole, interruttori e conteggi sono inclusi
 nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spazio viene eliminato.
 
+**Stesso spazio in ogni scheda (spento di default)**: Profilo → *Navigation* → **Same space on every tab**. Lo
+spazio scelto in Notes, in Tasks o su Add diventa quello delle altre schede: scegliendo Rotaract in Notes, anche Tasks
+e Add sono su Rotaract. Le schermate restano come sono, con i chip in Notes e Tasks e i pallini su Add. **All** in
+Notes o Tasks mostra tutti gli spazi in entrambe; Add, che ha bisogno di uno spazio in cui salvare, resta sull'ultimo
+scelto, e aprendolo da All le altre schede tornano su quello. Cambiando spazio si tolgono i filtri per progetto,
+persona e tag, come con la navigazione dei Labs. Template e Focus restano indipendenti. Con la navigazione dei Labs
+accesa l'interruttore è acceso e non si spegne da lì. La scelta è salvata nel database e nel backup.
+
 **Navigazione per spazio (sperimentale, spenta di default)**: Profilo → *Labs* → **Shared space navigation
 (experimental)**. Porta la barra verticale di pallini di Add anche in **Tasks, Notes e Focus**, a metà schermo
 sul lato destro, in una pillola; su **Add** restano i pallini di sempre, senza pillola e senza All spaces (serve uno
-spazio in cui salvare).
+spazio in cui salvare), ma nello stesso punto: passando da un tab all'altro la barra non si sposta.
 Tocco o trascinamento sui pallini cambiano spazio con una vibrazione; la scelta segue i tab,
 aggiorna il colore dell'intestazione e filtra i contenuti, inclusa la review di Focus. Il primo pallino è **All spaces**
 nelle viste d'insieme; aprendo Add da All si torna all'ultimo spazio concreto, dove si salverà ciò che si scrive.
 Anche archivio e raccolta Templates usano il selettore. Le pagine di dettaglio mantengono lo spazio della nota o della
 task aperta: cambiare vista non sposta i dati. La pillola resta sovrapposta alle task e alle note sul lato destro,
 senza restringere le righe o le schede. Lo scorrimento delle liste resta verticale: si cambia spazio solo toccando
-la pillola. Su Add sono rimossi anche gli swipe di pagina: la ricerca si apre dalla voce Search in basso.
+la pillola. Su Add sono rimossi anche gli swipe di pagina: la ricerca si apre dalla voce Search in basso (o, con
+Search at the top, dalla barra in alto e dallo swipe verso il basso).
 Con TalkBack sono disponibili Next space e Previous space.
 Cambiando spazio si tolgono i filtri specifici per progetto, persona e tag; quelli generici restano. La scelta e
 l'interruttore restano dopo il riavvio e nei backup. Spegnendo l'interruttore tornano le righe di spazi e le selezioni
@@ -511,6 +538,13 @@ tema) con il testo della pagina; il colore dello spazio resta solo sul nome, sui
 principali (invio su Add, Done, Edit, scelte attive). Le schede delle note diventano neutre. Nel codice ogni
 schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`), così le due modalità
 stanno in un posto solo.
+
+**Material You**: Profilo → *Appearance* → *Material You* (solo da Android 12, prima l'interruttore non c'è).
+Pagine, fogli, menu, schede, testo e controlli neutri prendono i colori dello sfondo del telefono, nel tema chiaro o
+scuro; l'intestazione di Focus e Profilo diventa il colore principale dello sfondo, con il bianco sopra. Gli spazi
+tengono i loro colori. Nel codice `WallpaperColours` legge i colori all'apertura (cambiare sfondo ricrea l'attività)
+e `Ink` li usa al posto dei propri finché l'interruttore è acceso; spento, tutto torna come prima. La scelta è salvata
+nel database e nel backup.
 
 **Font delle note**: Profilo → *Appearance* → *Note font*: **Inter** (il default), **Atkinson Hyperlegible**,
 **Literata** (serif da lettura), **iA Writer Quattro** o **System** (quello del telefono, com'era prima). Vale per il
@@ -563,9 +597,9 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema e Low colour), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+(tema, Low colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 schedule e navigazione condivisa tra le schede), e in fondo la versione installata
-("0.14-beta (build N)").
+("X.Y.Z+build.N", per esempio "0.15.0+build.130").
 
 **Benvenuto**: al primo avvio puoi scegliere **Online**, con accesso o registrazione a Pallino Cloud, oppure
 **Offline**, con il solo profilo locale. Le due schede mostrano la mascotte: online i pallini salgono nella nuvola,
@@ -594,10 +628,38 @@ Gli **space** sono sincronizzati con l'account: nome, colore e prompt.
 - Poi, per ogni space, vince l'ultima modifica, fatta qui o su un altro dispositivo.
 - Uno space eliminato altrove va nel **cestino** del telefono con il suo contenuto, a meno che qui non sia stato
   modificato dopo; ripristinato, torna anche sull'account.
-- La sincronizzazione avviene all'accesso, quando l'app torna in primo piano e un paio di secondi dopo una modifica.
+- La sincronizzazione avviene all'accesso, quando l'app torna in primo piano, un paio di secondi dopo una modifica e
+  ogni 30 minuti circa anche con l'app chiusa. Prima di scaricare l'app chiede all'account se c'è qualcosa di nuovo:
+  se non c'è, non scarica e non scrive nulla.
   Con l'app aperta, una modifica fatta su un altro dispositivo arriva subito: l'app ascolta gli eventi del server e
   smette di farlo quando esce dallo schermo.
-- Ordine degli space, persone, note e task restano sul telefono.
+- Uno space si può **condividere** con un altro account dello stesso server: nella pagina dello space, *Invite
+  someone* mostra un QR code e un link, validi per una persona e sette giorni. Il QR, inquadrato con la fotocamera,
+  apre Pallino direttamente su *Join* (`pallino://invite#…`), sul server del proprio account; il link si manda in un
+  messaggio, e chi lo riceve entra da Profilo → *Join a shared space* (o aprendo il link). Tutti vedono e cambiano i progetti; nome, colore e prompt sono
+  dell'owner, che può togliere chi vuole; un membro può uscire. Chi esce o viene tolto perde lo space dal telefono;
+  task e note che aveva solo lì vanno nel suo cestino.
+- Anche le **note** (liste, bookmark e template compresi) vanno sull'account e tornano, negli space propri e in quelli
+  condivisi. Fissarne una non rimanda il suo testo; il testo parte qualche secondo dopo che si smette di scrivere. Se
+  due telefoni scrivono la stessa nota resta l'ultimo testo, e l'altro è in *History*, nel menu della nota, da dove si
+  può rimettere.
+- Le **immagini** delle note vanno nello space sull'account appena aggiunte, di solito prima della nota. Sugli altri
+  telefoni una nota arrivata mostra subito lo spazio dell'immagine, che si scarica quando la nota si apre; con
+  Profilo → Pallino Cloud → *Pictures in advance* arrivano tutte prima, ma solo su Wi-Fi. Un'immagine oltre i 10 MB, o
+  quando lo space non ha più posto (1 GB), resta solo su questo telefono. Serve un server con le immagini attive.
+- Anche le **task** vanno sull'account e tornano, con sottotask, collegamenti a note e progetti, promemoria,
+  ricorrenza e abitudine. Vince l'ultima modifica della task intera: se un telefono la completa offline e un altro la
+  rinomina dopo, resta la rinomina. Una task assegnata a te lo è anche sugli altri tuoi telefoni; in uno space
+  condiviso i membri sono persone dello space, e una task assegnata a un membro arriva a lui come sua.
+- Le **chiavi API** sono per un programma che agisce per te, come un server MCP: Profilo → Pallino Cloud → *API
+  keys*, con un server che le ha. Una chiave ha un nome, una scadenza (mai, 30 o 90 giorni, un anno) e, per ogni space
+  del telefono che è già sull'account, che cosa può fare con task, note e progetti (leggere, creare, modificare,
+  completare, rischedulare, eliminare…); un'azione diversa da leggere e creare accende anche *Read*. Crearla e
+  cambiarne i permessi chiedono di nuovo la password, rinominarla no. Il segreto (`pallino_…`) si vede una sola volta,
+  appena creata, fuori da screenshot e app recenti; si copia negli appunti come dato sensibile e non resta né sul
+  telefono né sul server, che ne tiene solo l'impronta. I permessi su space che non sono su questo telefono restano
+  come sono; *Revoke key* la spegne dalla richiesta successiva.
+- Ordine degli space e delle task, persone senza account e luoghi restano sul telefono.
 - *Erase all data* e il ripristino di un backup riguardano solo il telefono: non eliminano space sull'account. Al
   sync successivo gli space dell'account tornano e si uniscono per nome a quelli del telefono.
 
@@ -616,7 +678,7 @@ Sezione **Data**:
 - *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
   riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, spazio e filtri di Tasks) sono salvate nel database.
+Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, Material You, spazio e filtri di Tasks) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la
@@ -650,6 +712,14 @@ visibilità sono salvati nel database e nei backup; impostazioni vecchie o incom
 La configurazione è un modello immutabile (`NavigationPreferences`), con un unico renderer `BottomNav` per tutte
 le schermate, e non una serie di condizioni replicate per ogni tab.
 
+**Ricerca in alto (spenta di default)**: Profilo → *Navigation* → **Search at the top**. Su Add la ricerca diventa
+una barra nella riga in alto, tra il logo e il profilo, e la voce Search lascia la barra inferiore (resta se ne
+rimarrebbero meno di tre; nel foglio Navigation bar la sua riga dice "At the top of Add"). Se la riga è stretta (la
+barra avrebbe meno di 140dp, su schermi sotto i 383dp circa) la scritta pallino lascia il posto alla barra e resta il logo. Uno **swipe verso il basso** su Add apre la
+ricerca: sull'intestazione, o sul testo quando è già in cima; uno swipe che fa scorrere un testo lungo non la apre, e
+mentre si detta non c'è. *Reset* della Navigation bar non tocca l'interruttore. La scelta fa parte di
+`NavigationPreferences` (`searchOnTop`): è salvata nel database e nei backup.
+
 Le ultime tre ricerche non vuote sono memorizzate localmente nella sezione **Recent**, dalla più recente; una ricerca
 ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla conferma, cancellazione o uscita.
 
@@ -657,7 +727,8 @@ ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla c
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
 È una destinazione della barra inferiore, accessibile da tutte le pagine principali con un solo tap: campo e
 tastiera si aprono subito. Un secondo tap sulla lente Search riapre la tastiera e rimette a fuoco il campo
-senza cancellare il testo già scritto. Non c'è più l'accesso duplicato in alto su Add né lo swipe di ricerca. Si torna usando
+senza cancellare il testo già scritto. Con **Search at the top** si apre invece dalla barra in alto su Add o con uno
+swipe verso il basso, e la voce in basso non c'è. Si torna usando
 la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 
@@ -693,7 +764,28 @@ Quello che manca è in [docs/BACKLOG.md](docs/BACKLOG.md).
 ### Compilare l'APK
 
 `scripts/check.sh` fa test e lint e li riassume in una riga (`--install` installa anche la build di debug
-sull'emulatore); `scripts/ship.sh <branch>` porta `main` avanti al branch, fa push e segue la release.
+sull'emulatore).
+
+### Branch, versioni e release
+
+Il lavoro segue **GitFlow** (non trunk-based): `main` contiene solo versioni rilasciate, `dev` integra il lavoro
+finito, ogni modifica nasce su `feature/<nome>` da `dev` e ci rientra con un merge `--no-ff`. Le versioni seguono
+**Semantic Versioning** (`MAJOR.MINOR.PATCH`; finché la prima cifra è 0 l'app è in beta). Le regole complete sono nelle
+skill [`gitflow`](.claude/skills/gitflow/SKILL.md) e [`semver`](.claude/skills/semver/SKILL.md). Cosa porta ogni
+versione è nel [CHANGELOG](CHANGELOG.md): ogni feature aggiunge le sue righe sotto `[Unreleased]` prima di entrare in `dev`.
+
+```bash
+scripts/release.sh status        # ultima versione, cosa aspetta su dev, branch aperti
+scripts/release.sh start 0.15.0  # release/0.15.0 da dev: versionName, versionCode e CHANGELOG aggiornati
+scripts/release.sh finish        # gate: CI verde sul branch; poi merge in main, tag v0.15.0, merge in dev
+scripts/release.sh publish       # push di main, dev e del tag insieme; segue la CI fino alla Release
+scripts/release.sh hotfix        # hotfix/0.15.1 da main, per un bug della versione rilasciata
+scripts/dora.py                  # le quattro metriche DORA lette dai tag v*
+```
+
+Su GitHub `main` e `dev` non accettano force push né cancellazioni, e i tag `v*` non si spostano né si cancellano:
+una versione pubblicata resta quella. Dependabot apre ogni settimana le pull request degli aggiornamenti delle
+dipendenze verso `dev`.
 
 **Analisi statica (SonarQube)**: `scripts/sonar.sh` avvia (se serve) un SonarQube Community locale in podman
 (container `pallino-sonar`, solo su `127.0.0.1:9000`: il codice non esce dal PC), fa test con copertura (JaCoCo,
@@ -716,12 +808,25 @@ automaticamente i dati privati delle precedenti.
 ./gradlew assemblePlayRelease     # APK: app/build/outputs/apk/play/release/app-play-release.apk
 ```
 
-**Scaricare l'ultima versione**: a ogni push su `main` il workflow `.github/workflows/build-apk.yml` fa i test,
-compila l'APK e lo pubblica in una **Release** "build N" del repository (privato: la vede solo chi ha accesso);
-restano le ultime 5, le più vecchie si cancellano con il loro tag.
+**Scaricare l'ultima versione**: a ogni push su un branch il workflow `.github/workflows/build-apk.yml` cerca
+segreti finiti nei commit (gitleaks), fa test e lint e compila l'APK: se uno di questi passi fallisce non si pubblica
+niente. Su `main`, che riceve solo i merge di release e hotfix, pubblica l'APK in una **Release** "vX.Y.Z" del
+repository (privato: la vede solo chi ha accesso), con la sezione di quella versione del CHANGELOG come note. Si
+ferma se `versionName` non è `X.Y.Z` o se quel tag è già su un altro commit, cioè una release senza versione nuova.
+Restano le ultime 5 Release, ma i tag `v*` restano tutti. Su `dev` pubblica una prerelease "dev build N".
 Dal telefono, da github.com loggato: *Releases → Latest* (`/releases/latest`) e si scarica
 `pallino-<versione>-build<N>.apk`. Si installa sopra la versione precedente e tiene i dati. Sugli altri branch
 l'APK è solo un artifact della run.
+
+**Firebase App Distribution**: lo stesso APK firmato va anche ai tester, che non hanno accesso al repo. Le release di
+`main` vanno al gruppo indicato nella variabile `PALLINO_DISTRIBUTION_GROUP_RELEASE`, le dev build di `dev` a quello in
+`PALLINO_DISTRIBUTION_GROUP_DEV`, con le stesse note (oggi entrambe `test-a`). Il tester accetta l'invito
+via email e installa e aggiorna Pallino dall'app *Firebase App Tester*; le build lì scadono dopo 150 giorni. Servono
+due secret: `PALLINO_DISTRIBUTION_APP_ID` (l'App ID Firebase dell'app `it.gabrielegroppo.pallino`,
+`1:…:android:…`) e `PALLINO_DISTRIBUTION_SA_JSON` (la chiave JSON di un service account con il ruolo *Firebase App
+Distribution Admin*). Senza, il passo si salta e il resto della pipeline non cambia; lo stesso se manca il gruppo del
+branch. I gruppi si creano nella console, in *App Distribution → Testers & Groups*: le variabili (GitHub → Settings →
+Secrets and variables → Variables) vogliono il loro alias, scritto sotto il nome.
 
 **Firma**: tutti gli APK di release sono firmati con la stessa chiave, così ognuno aggiorna il precedente. La chiave
 non è nel repo: sul PC è in `~/.android/pallino-release.jks` con la password in
@@ -747,8 +852,9 @@ La schermata Capture mostra una frase dimostrativa in italiano, non salvata come
 
 ### Sync di space e progetti
 
-Pallino Cloud sincronizza anche i progetti con un cursore incrementale. Note e task restano per ora sul telefono.
+Pallino Cloud sincronizza progetti, note (con le immagini) e task con un cursore incrementale.
 La variante `play` include push FCM opzionali: per una build con il progetto Firebase configurato passare
 `-PfirebaseConfig=/percorso/google-services.json` oppure la variabile PALLINO_FIREBASE_CONFIG. La configurazione
-client deve riferire it.gabrielegroppo.pallino. La variante `foss` non include Firebase e usa il controllo periodico.
+client deve riferire it.gabrielegroppo.pallino. La variante `foss` non include Firebase. Il controllo periodico (ogni
+30 minuti) vale per entrambe, anche con le push.
 Il backend rimane utilizzabile su un proprio server. Dettagli e limiti: docs/SYNC.md.

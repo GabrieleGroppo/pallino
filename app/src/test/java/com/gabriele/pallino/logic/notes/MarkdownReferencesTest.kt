@@ -39,25 +39,21 @@ class MarkdownReferencesTest {
     }
 
     @Test
-    fun footnotesAreNumberedInTheOrderTheyAreUsed() {
-        val text = "First claim[^b], second[^a], again[^b].\n\n[^a]: Source A #research\n[^b]: Source B\n[^c]: Never used"
+    fun footnotesStayAsTheyAreWritten() {
+        val text = "First claim[^b].\n\n[^b]: Source B #research\n  indented"
         val refs = noteReferences(text)
-        assertEquals(mapOf("b" to 1, "a" to 2, "c" to 3), refs.footnotes)
-        val segs = inlineSegments(text.lines().first(), refs)
-        assertEquals(listOf("1", "2", "1"), segs.filter { it.footnote }.map { it.text })
-        val notes = parseBlocks(text).filter { it.kind == BlockKind.Footnote }
-        assertEquals(listOf("a" to 2, "b" to 1, "c" to 3), notes.map { it.marker to it.level })
-        assertEquals("Source A #research", notes.first().text)
-        // a footnote's tags count; a mark of one the text doesn't write stays text
+        assertTrue(refs.links.isEmpty())
+        assertEquals("First claim[^b].", inlineSegments(text.lines().first(), refs).joinToString("") { it.text })
+        assertEquals(listOf("First claim[^b].", "[^b]: Source B #research", "  indented"), parseBlocks(text).map { it.text })
+        assertEquals(listOf(BlockKind.Paragraph, BlockKind.Paragraph, BlockKind.Paragraph), parseBlocks(text).map { it.kind })
         assertEquals(listOf("research"), noteTags(text))
-        assertEquals("x[^z]", inlineSegments("x[^z]", refs).joinToString("") { it.text })
+        assertEquals("[^1]: A source", noteTitleFrom("[^1]: A source\n\nClaim[^1]"))
+        assertEquals("Claim[^1]", plainText("Claim[^1]"))
     }
 
     @Test
-    fun titlesAndTasksReadTheWordsWithoutMarks() {
-        assertEquals("Claim", noteTitleFrom("[^1]: A source\n\nClaim[^1]"))
-        assertEquals("Claim", plainText("Claim[^1]"))
-        val note = Note(NoteId("n"), sid(0), "N", "Text[^1]\n\n[^1]: Call the editor tomorrow\n[x]: https://x.org/tomorrow")
+    fun aLinkDefinitionIsNoTask() {
+        val note = Note(NoteId("n"), sid(0), "N", "Text\n\nCall the editor tomorrow\n[x]: https://x.org/tomorrow")
         assertEquals(listOf("Call the editor"), extractTasks(note, emptyList()).map { it.task.title })
     }
 }

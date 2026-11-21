@@ -19,6 +19,9 @@ interface SpaceRepository {
     /** The spaces in their order; emits again after every change. */
     fun observeSpaces(): Flow<List<Space>>
 
+    /** The spaces as they are now, once. */
+    suspend fun getSpaces(): List<Space>
+
     /** Adds a space at the end, unless there are already [MAX_SPACES]; a name already in use gets a number ("New space 2"). */
     suspend fun add(name: String, palette: Int): AddSpaceResult
 
@@ -30,7 +33,8 @@ interface SpaceRepository {
 
     /**
      * Removes space [id] into the trash: what is in it moves to [moveTo], or goes with it when null. The last space
-     * can't go. Returns the trash entry, or null when it didn't go.
+     * can't go, nor one another account shares here (it is left: SharingRepository.leave). Returns the trash entry, or
+     * null when it didn't go.
      */
     suspend fun delete(id: SpaceId, moveTo: SpaceId?): Long?
 

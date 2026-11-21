@@ -55,6 +55,14 @@ class SpaceMergeTest {
         assertTrue(twinNames(listOf(a, remote("e", "Work"))).isEmpty())
     }
 
+    @Test fun aSpaceSharedByAnotherAccountKeepsItsNameAndOneOfOursTakesTheNumber() {
+        // "a" would keep the name by its id; it is this account's, and "b" isn't
+        val ours = remote("a", "Personal")
+        val shared = remote("b", "Personal").copy(owned = false)
+        assertEquals(mapOf("a" to TwinName("Personal 2", "b")), twinNames(listOf(ours, shared)))
+        assertEquals(mapOf("a" to TwinName("Personal 2", "b")), twinNames(listOf(shared, ours)))
+    }
+
     @Test fun aNumberStaysWithinWhatTheAccountAccepts() {
         val long = "L".repeat(100)
         val name = twinNames(listOf(remote("a", long), remote("b", long))).getValue("b").name

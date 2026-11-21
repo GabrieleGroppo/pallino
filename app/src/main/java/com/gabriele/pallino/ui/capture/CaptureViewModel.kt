@@ -154,7 +154,7 @@ class CaptureViewModel(
      * while it was being read win. With no one here yet, or the data erased, there is nothing to find.
      */
     private suspend fun keepDraftIn(drafts: CaptureDraftRepository) {
-        if (settings.observeSettings().first().hasUser) drafts.read()?.takeIf { draft.saved().isEmpty }?.let(draft::restore)
+        if (settings.getSettings().hasUser) drafts.read()?.takeIf { draft.saved().isEmpty }?.let(draft::restore)
         snapshotFlow { draft.saved() }.collectLatest { written ->
             if (written.isEmpty) saving.withLock { drafts.clear() }
             else {

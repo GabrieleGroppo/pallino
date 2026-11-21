@@ -1,4 +1,4 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.tasks
 
 import com.gabriele.pallino.ui.theme.*
 import androidx.activity.compose.BackHandler
@@ -81,6 +81,15 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
+import com.gabriele.pallino.ui.RoundIconButton
+import com.gabriele.pallino.ui.Pill
+import com.gabriele.pallino.ui.LocalToday
+import com.gabriele.pallino.ui.DayPickerDialog
+import com.gabriele.pallino.ui.AppIcons
+
+// compiled once, not at every call
+private val TAG_WORD = Regex("[\\p{L}\\p{N}_-]+")
+
 
 /**
  * Full-screen form to change every field of a task; nothing is saved until "Save". With [now], an open task's status can
@@ -110,7 +119,7 @@ fun TaskEditor(
     var started by remember { mutableStateOf(task.started) }
     var who by remember { mutableStateOf(task.who) }
     var tags by remember { mutableStateOf(task.tags.joinToString(" ") { "#$it" }) }
-    val tagList = remember(tags) { Regex("[\\p{L}\\p{N}_-]+").findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList() }
+    val tagList = remember(tags) { TAG_WORD.findAll(tags).map { it.value }.distinctBy { it.lowercase() }.toList() }
     var location by remember { mutableStateOf(task.location) }
     var reminders by remember { mutableStateOf(task.reminders) }
     var recurrence by remember { mutableStateOf(task.recurrence) }

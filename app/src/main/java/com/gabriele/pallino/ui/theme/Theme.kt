@@ -9,10 +9,14 @@ import com.gabriele.pallino.data.Space
 /**
  * Material's colours, for what the app takes from it as is (dialogs, menus, text fields, switches). The light
  * theme keeps Material's defaults, as before the dark theme; the dark one takes its surfaces and text from [Ink].
+ * With Material You they are the wallpaper's, as [Ink]'s.
  */
 @Composable
 fun PallinoTheme(content: @Composable () -> Unit) {
-    val colors = if (Appearance.dark) {
+    val you = Appearance.you
+    val colors = if (you != null) {
+        you
+    } else if (Appearance.dark) {
         darkColorScheme(
             background = Ink.Surface,
             surface = Ink.Surface,

@@ -9,6 +9,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    // the Baseline Profile the :benchmark module generates goes into the release APK (point 13 of docs/PERFORMANCE.md)
+    alias(libs.plugins.baselineprofile)
 }
 
 // Room writes each schema version here (committed), for migration tests and to review changes
@@ -52,9 +54,10 @@ android {
         applicationId = pallinoApplicationId
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        // CI adds its build number (-PbuildNumber=…), so each published APK says which one it is
-        versionName = "0.14-beta" + (project.findProperty("buildNumber")?.let { " (build $it)" } ?: "")
+        versionCode = 19
+        // SemVer, set by scripts/release.sh. CI adds its build number as build metadata (-PbuildNumber=…, "+build.N"),
+        // so each published APK says which one it is
+        versionName = "0.15.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
     }
 
     flavorDimensions += "push"
@@ -86,13 +89,22 @@ android {
             enableUnitTestCoverage = project.hasProperty("coverage")
             // Pallino Cloud on this computer, as the emulator reaches it (pallino-cloud: docker compose up)
             buildConfigField("String", "CLOUD_URL", "\"http://10.0.2.2:8080\"")
+            // its invitation links, as its PUBLIC_URL gives them by default (http://localhost:8080/invite#…)
+            manifestPlaceholders["cloudHost"] = "localhost"
+            // not a domain the system can verify: the links ask which app opens them
+            manifestPlaceholders["cloudLinksVerified"] = "false"
         }
         release {
-            isMinifyEnabled = false
+            // R8: smaller code, and faster to start and to scroll; proguard-rules.pro keeps what is reached by name
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // the same key for every release APK, so each one installs over the one before
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // the public Pallino Cloud; the sign-in sheet can still point elsewhere (a server of one's own)
             buildConfigField("String", "CLOUD_URL", "\"https://pallino-cloud.onrender.com\"")
+            manifestPlaceholders["cloudHost"] = "pallino-cloud.onrender.com"
+            manifestPlaceholders["cloudLinksVerified"] = "true"
         }
     }
     compileOptions {
@@ -140,6 +152,9 @@ dependencies {
     implementation(libs.compose.animation)
     implementation(libs.compose.material3)
     implementation(libs.room.runtime)
+    // installs the Baseline Profile on phones whose store doesn't
+    implementation(libs.profileinstaller)
+    baselineProfile(project(":benchmark"))
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)
     debugImplementation(libs.compose.ui.tooling)

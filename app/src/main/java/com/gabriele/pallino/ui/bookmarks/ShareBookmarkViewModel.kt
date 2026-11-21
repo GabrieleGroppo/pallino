@@ -39,6 +39,7 @@ data class ShareBookmarkUiState(
     val error: String? = null,
     val theme: ThemeMode = ThemeMode.System,
     val lowColour: Boolean = false,
+    val materialYou: Boolean = false,
 ) {
     val space: Space? get() = spaces.firstOrNull { it.id == spaceId }
     val spaceProjects: List<Project> get() = projects.filter { it.space == spaceId }
@@ -85,7 +86,7 @@ class ShareBookmarkViewModel(
             combine(spaces.observeSpaces(), settings.observeSettings(), projects.observeProjects(), ::Triple).collect { (available, preferences, all) ->
                 val selected = state.value.spaceId ?: available.firstOrNull { it.id == preferences.currentSpace }?.id ?: available.firstOrNull()?.id
                 state.update {
-                    it.copy(isLoading = false, spaces = available, spaceId = selected, projects = all, theme = preferences.theme, lowColour = preferences.lowColour)
+                    it.copy(isLoading = false, spaces = available, spaceId = selected, projects = all, theme = preferences.theme, lowColour = preferences.lowColour, materialYou = preferences.materialYou)
                 }
                 rememberDraft()
             }
@@ -152,7 +153,7 @@ class ShareBookmarkViewModel(
         state.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
             try {
-                if (spaces.observeSpaces().first().none { it.id == space.id }) {
+                if (spaces.getSpaces().none { it.id == space.id }) {
                     state.update { it.copy(saving = false, error = "Choose an available space") }
                     return@launch
                 }

@@ -17,6 +17,9 @@ interface ProjectRepository {
     /** Every project, in list order; emits again after every change. */
     fun observeProjects(): Flow<List<Project>>
 
+    /** Every project as it is now, once. */
+    suspend fun getProjects(): List<Project>
+
     /** The project of [space] that "&[token]" names, made if the space doesn't have it yet and has room for it. */
     suspend fun resolve(space: SpaceId, token: String): AddProjectResult
 

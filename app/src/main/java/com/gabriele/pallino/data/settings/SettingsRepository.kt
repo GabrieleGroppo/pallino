@@ -15,8 +15,9 @@ data class SearchPreferences(
 )
 
 /**
- * How Notes and its archive were left: the space shown ([space], null for all) and the filters. With the shared space
- * navigation ([sharedNavigation]) the space is the one of every overview. [currentSpace] is Add's.
+ * How Notes and its archive were left: the space shown ([space], null for all) and the filters. With one space on every tab
+ * (Same space on every tab, or the Labs' shared navigation) the space is the one of every overview; [sharedNavigation]
+ * says whether the Labs' dots are shown. [currentSpace] is Add's.
  */
 data class NotesPreferences(
     val space: SpaceId? = null,
@@ -70,7 +71,7 @@ interface SettingsRepository {
     fun observeNotesPreferences(): Flow<NotesPreferences>
 
     /**
-     * Shows [space] in Notes (null: all of them), or in every overview with the shared navigation. A project or a tag
+     * Shows [space] in Notes (null: all of them), or in every overview when the tabs share one space. A project or a tag
      * chosen in the filters belongs to the space it was picked in, so it goes back to any.
      */
     suspend fun showNotesOf(space: SpaceId?)
@@ -79,17 +80,20 @@ interface SettingsRepository {
 
     fun observeTasksPreferences(): Flow<TasksPreferences>
 
-    /** Shows [space] in Tasks (null: all), or in every overview with the shared navigation; filters as for notes. */
+    /** Shows [space] in Tasks (null: all), or in every overview when the tabs share one space; filters as for notes. */
     suspend fun showTasksOf(space: SpaceId?)
 
     suspend fun setTaskFilters(filters: TaskFilters)
 
     fun observeCapturePreferences(): Flow<CapturePreferences>
 
-    /** The space Add writes to (with the shared navigation, every overview's). */
+    /** The space Add writes to (when the tabs share one space, every overview's). */
     suspend fun setCurrentSpace(space: SpaceId)
 
     fun observeSettings(): Flow<AppSettings>
+
+    /** The preferences as they are now, once: for an operation, not for a screen. */
+    suspend fun getSettings(): AppSettings
 
     /**
      * The app is opened: Add (and, with the shared navigation, every overview) goes to the space a notification's
@@ -97,11 +101,11 @@ interface SettingsRepository {
      */
     suspend fun applyOpeningSpace(task: TaskId? = null): SpaceId?
 
-    /** Going to Add with the shared navigation on All spaces: the overviews take Add's space, as Add has one. */
+    /** Going to Add on All spaces when the tabs share one space: the overviews take Add's space, as Add has one. */
     suspend fun alignOverviewsOnAdd()
 
     /**
-     * Changes the preferences [change] changes; the rest stay as they are. Turning on the shared space navigation
+     * Changes the preferences [change] changes; the rest stay as they are. Turning on one space on every tab (or the shared space navigation)
      * aligns every overview on Add's space; times of reminders and summaries set the alarms again.
      */
     suspend fun updateSettings(change: (AppSettings) -> AppSettings)

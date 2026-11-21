@@ -3,8 +3,8 @@ package com.gabriele.pallino.data.account
 import com.gabriele.pallino.data.account.local.SavedSession
 import com.gabriele.pallino.data.account.local.SessionVault
 import com.gabriele.pallino.data.account.remote.CloudAccountRepository
-import com.gabriele.pallino.data.account.remote.CloudApi
-import com.gabriele.pallino.data.account.remote.CloudSession
+import com.gabriele.pallino.data.account.remote.HttpCloudApi
+import com.gabriele.pallino.data.account.remote.VaultCloudSession
 import com.gabriele.pallino.data.remote.CloudHttp
 import com.gabriele.pallino.data.remote.HttpRequest
 import com.gabriele.pallino.data.remote.HttpResponse
@@ -31,8 +31,10 @@ import java.time.Instant
 class CloudAccountRepositoryTest {
     /**
      * One account, ada@example.com. Sessions as the backend keeps them: access tokens "a1", "a2"… for 15 minutes,
-     * refresh tokens "r1", "r2"… spent when used; a spent one used again ends its session. [down] makes it
-     * unreachable; [loseNextAnswer] does the work of the next request and then loses the answer.
+     * refresh tokens "r1", "r2"… spent when used, each pair "aN"/"rN" made from the refresh token before it. A spent
+     * one that comes back is a retry while the pair made from it hasn't been used: that pair is withdrawn and a new
+     * one takes its place. Any other spent one ends its session. [down] makes it unreachable; [loseNextAnswer] does
+     * the work of the next request and then loses the answer.
      */
     class Server(private val clock: Clock) : HttpTransport {
         val requests = mutableListOf<HttpRequest>()
@@ -46,16 +48,21 @@ class CloudAccountRepositoryTest {
         val access = mutableMapOf<String, Instant>()
         /** refresh token → spent */
         val refresh = mutableMapOf<String, Boolean>()
+        /** refresh token → the one it was made from (null after a login) */
+        private val madeFrom = mutableMapOf<String, String?>()
+        /** access tokens presented at least once */
+        private val used = mutableSetOf<String>()
         private var issued = 0
         private fun user() = JSONObject().put("id", "u1").put("username", "ada").put("email", "ada@example.com")
             .put("first_name", first).put("last_name", last).put("created_at", "2026-11-01T00:00:00Z")
         private fun error(status: Int, code: String, message: String) =
             HttpResponse(status, JSONObject().put("error", JSONObject().put("code", code).put("message", message)).toString())
-        private fun tokens(): JSONObject {
+        private fun tokens(from: String? = null): JSONObject {
             issued++
             val expires = clock.instant().plus(Duration.ofMinutes(15))
             access["a$issued"] = expires
             refresh["r$issued"] = false
+            madeFrom["r$issued"] = from
             return JSONObject().put("access_token", "a$issued").put("refresh_token", "r$issued").put("token_type", "Bearer")
                 .put("expires_at", expires.toString()).put("refresh_expires_at", clock.instant().plus(Duration.ofDays(90)).toString())
         }
@@ -78,6 +85,7 @@ class CloudAccountRepositoryTest {
             val path = request.url.substringAfter("8080")
             val body = request.body?.let(::JSONObject)
             val token = request.headers["Authorization"]?.removePrefix("Bearer ")
+            if (token != null && access[token]?.isAfter(clock.instant()) == true) used += token
             return when {
                 path == "/v1/auth/register" && request.method == "POST" ->
                     if (body!!.getString("email") == "ada@example.com") error(409, "email_exists", "email already registered")
@@ -90,8 +98,19 @@ class CloudAccountRepositoryTest {
                     val r = body!!.getString("refresh_token")
                     when (refresh[r]) {
                         null -> error(401, "unauthorized", "valid bearer token required")
-                        true -> { endEverySession(); error(401, "unauthorized", "valid bearer token required") }
-                        false -> { refresh[r] = true; HttpResponse(200, tokens().toString()) }
+                        true -> {
+                            // the pair made from r, if no one has used it: its answer never reached the phone
+                            val unused = madeFrom.entries.firstOrNull { (next, from) ->
+                                from == r && refresh[next] == false && "a" + next.removePrefix("r") !in used
+                            }?.key
+                            if (unused == null) { endEverySession(); error(401, "unauthorized", "valid bearer token required") }
+                            else {
+                                refresh[unused] = true
+                                access.remove("a" + unused.removePrefix("r"))
+                                HttpResponse(200, tokens(from = r).toString())
+                            }
+                        }
+                        false -> { refresh[r] = true; HttpResponse(200, tokens(from = r).toString()) }
                     }
                 }
                 access[token]?.isAfter(clock.instant()) != true -> error(401, "unauthorized", "valid bearer token required")
@@ -115,8 +134,8 @@ class CloudAccountRepositoryTest {
     private val ada = CloudProfile("ada@example.com", "Ada", "Lovelace", "u1")
 
     private fun repository(server: Server, vault: SessionVault = MemoryVault(), io: CoroutineDispatcher = Dispatchers.Unconfined): CloudAccountRepository {
-        val api = CloudApi(CloudHttp(server, io))
-        return CloudAccountRepository(api, CloudSession(api, vault, clock))
+        val api = HttpCloudApi(CloudHttp(server, io))
+        return CloudAccountRepository(api, VaultCloudSession(api, vault, clock))
     }
 
     private fun Server.refreshes() = requests.count { it.url.endsWith("/v1/auth/refresh") }
@@ -213,12 +232,13 @@ class CloudAccountRepositoryTest {
         val two = async(Dispatchers.Default) { account.updateProfile("Ada", "Byron") }
         assertTrue(one.await() is CloudResult.Ok)
         assertTrue(two.await() is CloudResult.Ok)
-        // a second refresh with the spent r1 would have ended the session
+        // a second refresh with the spent r1 would have withdrawn the pair the other call got, and that call's next
+        // refresh would have ended the session
         assertEquals(1, server.refreshes())
         assertTrue(account.observeAccount().first() is CloudAccount.SignedIn)
     }
 
-    @Test fun aRenewalWhoseAnswerIsLostEndsTheSessionAtTheNextOne() = runBlocking {
+    @Test fun aRenewalWhoseAnswerIsLostIsAskedAgainWithTheSameToken() = runBlocking {
         val server = Server(clock)
         val vault = MemoryVault()
         val account = repository(server, vault)
@@ -226,9 +246,30 @@ class CloudAccountRepositoryTest {
         clock.advance(Duration.ofMinutes(16))
         server.loseNextAnswer = true
         assertEquals(CloudResult.Failed(CloudError.Unreachable), account.fetchProfile())
-        // the server spent r1 and the phone never saw r2: using r1 again ends the session, as the backend does
-        assertEquals(CloudResult.Failed(CloudError.SessionEnded), account.fetchProfile())
-        assertEquals(CloudAccount.Expired(address, "ada@example.com"), account.observeAccount().first())
+        // the server spent r1 and the phone never saw r2: it keeps r1 and is still signed in
+        assertEquals("r1", vault.saved!!.refreshToken)
+        assertEquals(CloudAccount.SignedIn(address, ada), account.observeAccount().first())
+        // r1 again: r2, never used, is withdrawn and r3 takes its place
+        assertTrue(account.fetchProfile() is CloudResult.Ok)
+        assertEquals(2, server.refreshes())
+        assertEquals(listOf("a3", "r3"), listOf(vault.saved!!.token, vault.saved!!.refreshToken))
+        assertEquals(CloudAccount.SignedIn(address, ada), account.observeAccount().first())
+    }
+
+    @Test fun aSpentTokenUsedAgainAfterItsPairWasUsedEndsTheSession() = runBlocking {
+        val server = Server(clock)
+        val vault = MemoryVault()
+        val account = repository(server, vault)
+        account.signIn(address, "ada@example.com", "a passphrase long enough")
+        val beforeRenewal = vault.saved!!
+        clock.advance(Duration.ofMinutes(16))
+        assertTrue(account.fetchProfile() is CloudResult.Ok) // r1 spent, a2 used
+        // a copy of the session from before the renewal (a restored file): r1 isn't a retry any more
+        vault.saved = beforeRenewal
+        val restored = repository(server, vault)
+        assertEquals(CloudResult.Failed(CloudError.SessionEnded), restored.fetchProfile())
+        assertEquals(CloudAccount.Expired(address, "ada@example.com"), restored.observeAccount().first())
+        assertNull(vault.saved!!.refreshToken)
     }
 
     @Test fun aSessionPastItsRenewalEndIsExpiredWithoutAskingTheServer() = runBlocking {

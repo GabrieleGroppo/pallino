@@ -13,13 +13,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.lifecycleScope
 import com.gabriele.pallino.data.AutoBackup
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
 import com.gabriele.pallino.ui.Open
 import com.gabriele.pallino.ui.Pallino
+import com.gabriele.pallino.data.logProblem
+import com.gabriele.pallino.logic.sharing.InvitationLink
 
 class MainActivity : ComponentActivity() {
     /** Where a notification sends the app (a task, Tasks, Focus's review); the app clears it once there. */
@@ -34,7 +35,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // the activity is recreated when the phone switches between light and dark, so reading it here is enough
         Appearance.systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        // a new wallpaper recreates the activity too (Android 12 and later), so its colours are read here as well
+        Appearance.wallpaper = WallpaperColours.of(this)
         if (savedInstanceState == null) pendingOpening = openIn(intent) ?: Open.App
+        if (savedInstanceState == null) takeInvite(intent)
         setContent {
             PallinoTheme {
                 Pallino(open = toOpen.value, onOpened = { toOpen.value = null })
@@ -42,10 +46,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * An invitation the app was opened with, from its QR code (`pallino://invite#…`) or its link (`…/invite#…`): the
+     * root of the UI asks whether to join.
+     */
+    private fun takeInvite(intent: Intent) {
+        val link = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW && !it.fragment.isNullOrEmpty() }
+            ?.takeIf { it.path == "/invite" || (it.scheme == InvitationLink.SCHEME && it.host == InvitationLink.HOST) } ?: return
+        (application as PallinoApp).container.openedInvite.value = link.toString()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingOpening = openIn(intent) ?: Open.App
+        takeInvite(intent)
     }
 
     override fun onRestart() {
@@ -77,9 +92,9 @@ class MainActivity : ComponentActivity() {
             // spaces changed on another phone come here, and what changed here goes there
             c.keepInSync?.now()
             // the day's automatic backup, written off the main thread
-            val hasOwnData = c.tasks.observeTasks().first().isNotEmpty() || c.notes.observeNotes().first().isNotEmpty()
-            AutoBackup.due(this@MainActivity, c.settings.observeSettings().first(), hasOwnData) { c.transfer.exportBackup() }?.let { p ->
-                withContext(Dispatchers.IO) { runCatching { AutoBackup.write(applicationContext, p) } }
+            val hasOwnData = c.tasks.getTasks().isNotEmpty() || c.notes.getNotes().isNotEmpty()
+            AutoBackup.due(this@MainActivity, c.settings.getSettings(), hasOwnData) { c.transfer.exportBackup() }?.let { p ->
+                withContext(Dispatchers.IO) { runCatching { AutoBackup.write(applicationContext, p) }.onFailure { logProblem("writing the day's backup", it) } }
             }
         }
     }

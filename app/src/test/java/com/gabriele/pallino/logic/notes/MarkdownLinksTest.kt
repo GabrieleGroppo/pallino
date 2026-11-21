@@ -2,7 +2,7 @@ package com.gabriele.pallino.logic.notes
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import com.gabriele.pallino.logic.linkPasted
+import com.gabriele.pallino.ui.notes.linkPasted
 import com.gabriele.pallino.logic.noteProjectToken
 import com.gabriele.pallino.logic.noteTags
 import com.gabriele.pallino.logic.plainText

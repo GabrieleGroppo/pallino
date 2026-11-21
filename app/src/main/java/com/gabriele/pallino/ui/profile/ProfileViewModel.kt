@@ -39,6 +39,11 @@ import com.gabriele.pallino.logic.transfer.ImportPickedFile
 import com.gabriele.pallino.logic.transfer.PickedFile
 import com.gabriele.pallino.logic.transfer.addedMessage
 import com.gabriele.pallino.data.account.CloudError
+import com.gabriele.pallino.data.sync.ContentSyncRepository
+import com.gabriele.pallino.data.sync.RefusedProject
+import com.gabriele.pallino.data.sharing.SharingRepository
+import com.gabriele.pallino.data.keys.ApiKeyRepository
+import kotlinx.coroutines.flow.map
 import com.gabriele.pallino.logic.account.DeleteCloudAccount
 import com.gabriele.pallino.logic.account.SyncProfile
 import com.gabriele.pallino.logic.transfer.EraseThisPhone
@@ -54,6 +59,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
+import com.gabriele.pallino.logic.notes.imageFiles
+import com.gabriele.pallino.data.attachments.AttachmentRepository
+import com.gabriele.pallino.data.blobs.BlobRepository
 
 /** A backup picked, waiting to be confirmed: added to what is here, or (an automatic one, [restoring]) replacing it. */
 data class PendingBackup(val contents: Backup.Contents, val restoring: Boolean)
@@ -75,6 +83,16 @@ data class ProfileUiState(
     val trash: List<Trashed> = emptyList(),
     val pendingBackup: PendingBackup? = null,
     val cloud: CloudAccount = CloudAccount.SignedOut,
+    /** The projects the account refused as they are: they stay here, and go when they change. */
+    val refused: List<RefusedProject> = emptyList(),
+    /** Signed in to a server that shares spaces: a shared space can be joined. */
+    val sharingAvailable: Boolean = false,
+    /** Signed in to a server that keeps the pictures of notes: they can come in advance. */
+    val picturesAvailable: Boolean = false,
+    /** The pictures of notes come in advance, on Wi-Fi, instead of when a note shows them. */
+    val picturesInAdvance: Boolean = false,
+    /** Signed in to a server with API keys: they can be made and revoked. */
+    val keysAvailable: Boolean = false,
     /** The server offered for signing in (the development one in debug builds). */
     val defaultServer: String = "",
     val models: Map<LocalModel, ModelState> = emptyMap(),
@@ -102,6 +120,7 @@ sealed interface ProfileAction {
     data class CancelModel(val model: LocalModel) : ProfileAction
     data class RemoveModel(val model: LocalModel) : ProfileAction
     data object AiKeyRemoved : ProfileAction
+    data class PicturesInAdvance(val on: Boolean) : ProfileAction
     data object CloudTurnedOff : ProfileAction
 }
 
@@ -124,6 +143,16 @@ class ProfileViewModel(
     private val aiKey: AiKeyRepository? = null,
     private val deleteCloudAccount: DeleteCloudAccount = DeleteCloudAccount(account, null),
     private val eraseThisPhone: EraseThisPhone = EraseThisPhone(account, transfer),
+    /** The pictures of the notes, for exports and imports; none in tests that don't need them. */
+    private val attachments: AttachmentRepository? = null,
+    /** The sync with Pallino Cloud, for what it couldn't send; none in tests that don't need it. */
+    private val sync: ContentSyncRepository? = null,
+    /** Sharing spaces between accounts; none in tests that don't need it. */
+    private val sharing: SharingRepository? = null,
+    /** The pictures of the notes on Pallino Cloud; none in tests that don't need them. */
+    private val blobs: BlobRepository? = null,
+    /** The API keys of the account; none in tests that don't need them. */
+    private val keys: ApiKeyRepository? = null,
 ) : ViewModel() {
     private val modelJobs = mutableMapOf<LocalModel, Job>()
     private val modelStates = models?.states ?: MutableStateFlow(emptyMap<LocalModel, ModelState>())
@@ -139,12 +168,21 @@ class ProfileViewModel(
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces(), ::Lists)
 
     /** What isn't the user's data: the account and the AI, combined to keep the outer combine within five flows. */
-    private data class Services(val cloud: CloudAccount, val models: Map<LocalModel, ModelState>, val aiKey: SavedAiKey?)
+    private data class Services(val cloud: CloudAccount, val models: Map<LocalModel, ModelState>, val aiKey: SavedAiKey?,
+        val refused: List<RefusedProject>, val offers: Offers)
 
-    private val services = combine(account.observeAccount(), modelStates, aiKey?.observeKey() ?: flowOf(null), ::Services)
+    /** What the server offers: sharing, the pictures and whether they come in advance, API keys. */
+    private data class Offers(val sharing: Boolean = false, val pictures: Boolean = false, val picturesInAdvance: Boolean = false,
+        val keys: Boolean = false)
+
+    private val offers = combine(sharing?.observeAvailable() ?: flowOf(false), blobs?.observeAvailable() ?: flowOf(false),
+        blobs?.observePrefetch() ?: flowOf(false), keys?.observeOffer()?.map { it != null } ?: flowOf(false), ::Offers)
+
+    private val services = combine(account.observeAccount(), modelStates, aiKey?.observeKey() ?: flowOf(null),
+        sync?.observeRefused() ?: flowOf(emptyList()), offers, ::Services)
 
     val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), trash.observeTrash(), pending, services) { l, s, t, p, services ->
-        val (cloud, modelStates, savedKey) = services
+        val (cloud, modelStates, savedKey, refused, offered) = services
         latest = l
         ProfileUiState(
             isLoading = false, settings = s, spaces = l.spaces, canAddSpace = l.spaces.size < MAX_SPACES,
@@ -152,7 +190,10 @@ class ProfileViewModel(
                 sp.id to SpaceCounts(l.tasks.count { it.space == sp.id && !it.done }, l.notes.count { it.space == sp.id }, l.projects.count { it.space == sp.id })
             },
             openTasks = l.tasks.count { !it.done }, doneTasks = l.tasks.count { it.done }, notes = l.notes.size, places = l.places,
-            trash = t, pendingBackup = p, cloud = cloud, defaultServer = defaultServer, models = modelStates, aiKey = savedKey,
+            trash = t, pendingBackup = p, cloud = cloud, refused = if (cloud is CloudAccount.SignedIn) refused else emptyList(),
+            sharingAvailable = offered.sharing, picturesAvailable = offered.pictures, picturesInAdvance = offered.picturesInAdvance,
+            keysAvailable = offered.keys,
+            defaultServer = defaultServer, models = modelStates, aiKey = savedKey,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState(defaultServer = defaultServer))
 
@@ -177,6 +218,7 @@ class ProfileViewModel(
                     messages.show("Google AI Studio key removed")
                 }
                 is ProfileAction.Settings -> settings.updateSettings(action.change)
+                is ProfileAction.PicturesInAdvance -> blobs?.setPrefetch(action.on)
                 is ProfileAction.SpaceMoved -> spaces.move(action.from, action.to)
                 is ProfileAction.PlaceAdded -> {
                     val name = action.name.trim()
@@ -207,7 +249,7 @@ class ProfileViewModel(
         }
     }
 
-    private val importPicked = ImportPickedFile(transfer)
+    private val importPicked = ImportPickedFile(transfer, attachments)
 
     private suspend fun imported(name: String, bytes: ByteArray, s: ProfileUiState) {
         val space = s.spaces.firstOrNull { it.id == s.settings.currentSpace } ?: s.spaces.firstOrNull() ?: return
@@ -269,9 +311,21 @@ class ProfileViewModel(
     /** A full backup, to save as a file. */
     suspend fun backup(): String = transfer.exportBackup()
 
-    /** Every note as a file in one zip. */
-    fun notesZip(format: NoteFormat): ByteArray =
-        latest.let { l -> notesZip(l.notes, l.tasks, format) { id -> l.projects.firstOrNull { it.id == id }?.name } }
+    /** A full backup as the file to save: the .json, or a zip with the pictures of its notes when they show any. */
+    suspend fun backupFile(): BackupFile {
+        val json = transfer.exportBackup()
+        val pictures = pictureBytes(imageFiles(json))
+        return Backup.file(json) { pictures[it] }?.let { BackupFile(it, zip = true) } ?: BackupFile(json.toByteArray(Charsets.UTF_8), zip = false)
+    }
+
+    /** Every note as a file in one zip, with the pictures they show. */
+    suspend fun notesZip(format: NoteFormat): ByteArray = latest.let { l ->
+        val pictures = pictureBytes(l.notes.flatMap { imageFiles(it.body) }.distinct())
+        notesZip(l.notes, l.tasks, format, { id -> l.projects.firstOrNull { it.id == id }?.name }) { pictures[it] }
+    }
+
+    private suspend fun pictureBytes(files: List<String>): Map<String, ByteArray> =
+        files.mapNotNull { f -> attachments?.bytes(f)?.let { f to it } }.toMap()
 
     companion object {
         fun factory(container: AppContainer, defaultServer: String) = viewModelFactory {
@@ -280,9 +334,12 @@ class ProfileViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.trash,
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
                     container.syncProfile, defaultServer, container.localModels, container.aiKey, container.deleteCloudAccount,
-                    container.eraseThisPhone,
+                    container.eraseThisPhone, container.attachments, container.sync, container.sharing, container.blobs, container.keys,
                 )
             }
         }
     }
 }
+
+/** A backup as it is saved: a zip when it carries pictures, the .json otherwise. */
+class BackupFile(val bytes: ByteArray, val zip: Boolean)

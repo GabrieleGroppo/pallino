@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -64,6 +65,10 @@ import com.gabriele.pallino.data.Person
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.sharing.Invitation
+import com.gabriele.pallino.data.sharing.SpaceMember
+import com.gabriele.pallino.data.sharing.SpaceRole
+import com.gabriele.pallino.ui.sharing.InviteDialog
 import com.gabriele.pallino.data.qualifiedProjectName
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.common.EntryScope
@@ -123,6 +128,13 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
     var removing by remember { mutableStateOf<Project?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var deleted by remember { mutableStateOf(false) }
+    // shared spaces: the invitation just made, leaving, and who is being taken out
+    var invitation by remember { mutableStateOf<Invitation?>(null) }
+    var inviting by remember { mutableStateOf(false) }
+    var confirmLeave by remember { mutableStateOf(false) }
+    var removingMember by remember { mutableStateOf<SpaceMember?>(null) }
+    // another account's space: its name, colour and prompt are the owner's
+    val canEdit = !state.isMember
     val projects = state.projects
     val tasks = state.openTasks
     val notes = state.notes
@@ -186,6 +198,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
             Column(Modifier.collapsible(collapsing), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 BasicTextField(
                     value = name,
+                    readOnly = !canEdit,
                     onValueChange = {
                         if (it.length <= SpaceNameMax || it.length < name.length) {
                             name = it
@@ -238,6 +251,13 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                 .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (state.isMember) {
+                Text(
+                    "Shared with you by ${state.sharing?.members?.firstOrNull { it.role == SpaceRole.Owner }?.name ?: state.sharing?.owner ?: "its owner"}: " +
+                        "only they can change its name, colour and prompt. Projects, tasks and notes are everyone's.",
+                    color = Ink.Muted, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
             SectionTitle("Colour")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Palettes.forEachIndexed { i, p ->
@@ -248,7 +268,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                             .clip(CircleShape)
                             .background(p.main)
                             .border(if (on) 3.dp else 0.dp, if (on) p.container else Color.Transparent, CircleShape)
-                            .clickable(role = Role.RadioButton) { act(SpaceAction.PaletteChanged(i)) }
+                            .clickable(enabled = canEdit, role = Role.RadioButton) { act(SpaceAction.PaletteChanged(i)) }
                             .semantics { contentDescription = if (on) "Colour ${i + 1}, selected" else "Colour ${i + 1}" },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -270,6 +290,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                     act(SpaceAction.PromptChanged(it))
                 },
                 placeholder = { Text("e.g. The thesis comes first. Reading groups can wait.") },
+                readOnly = !canEdit,
                 minLines = 3,
                 colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = space.main, cursorColor = space.main),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -452,7 +473,89 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                 Text(PEOPLE_FULL, color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp))
             }
 
+            if (state.sharingAvailable) {
+                Spacer(Modifier.height(8.dp))
+                SectionTitle("Shared")
+                val sharing = state.sharing
+                if (sharing == null) {
+                    Text(
+                        "It goes to your Pallino Cloud account at the next sync; then you can invite someone into it.",
+                        color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                } else {
+                    if (!sharing.isShared) {
+                        Text(
+                            "Only you. Invite someone with a Pallino Cloud account on your server: they see and change what is here.",
+                            color = Ink.Muted, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
+                    if (sharing.isShared) sharing.members.forEach { m ->
+                        val you = m.id == sharing.membershipId
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Ink.Chip)
+                                .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(AppIcons.Person, null, tint = space.main, modifier = Modifier.size(20.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(m.name + if (you) " (you)" else "", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                Text(if (m.role == SpaceRole.Owner) "Owner" else "Member", color = Ink.Muted, fontSize = 13.sp)
+                            }
+                            if (sharing.isOwner && !you) {
+                                RoundIconButton(AppIcons.Close, "Remove ${m.name} from ${space.name}", { removingMember = m },
+                                    background = Color.Transparent, tint = Ink.Muted)
+                            }
+                        }
+                    }
+                    if (sharing.isOwner) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Ink.Chip)
+                                .clickable(enabled = !inviting, role = Role.Button) {
+                                    inviting = true
+                                    scope.launch { invitation = viewModel.invite(); inviting = false }
+                                }
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(AppIcons.Users, null, tint = space.main, modifier = Modifier.size(20.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Invite someone", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                Text("A QR code and a link, for one person, for seven days", color = Ink.Muted, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
             Spacer(Modifier.height(8.dp))
+            if (state.isMember) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Ink.Chip)
+                        .clickable(role = Role.Button) { confirmLeave = true }
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(AppIcons.Back, null, tint = Ink.Danger, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Leave space", color = Ink.Danger, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text("It stays for the others; it goes from your phone", color = Ink.Muted, fontSize = 13.sp)
+                    }
+                }
+                return@Column
+            }
             val canDelete = state.spaces.size > 1
             Row(
                 Modifier
@@ -542,6 +645,40 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
                 }) { Text("Delete", color = Ink.Danger) }
             },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+        )
+    }
+    invitation?.let { InviteDialog(space.name, it) { invitation = null } }
+    if (confirmLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text("Leave ${space.name}?") },
+            text = {
+                Text(
+                    "It stays as it is for the others. It goes from this phone with its projects; tasks and notes only on " +
+                        "this phone go to the trash. To come back, the owner invites you again.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmLeave = false
+                    scope.launch { if (viewModel.leave()) onBack() }
+                }) { Text("Leave", color = Ink.Danger) }
+            },
+            dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Cancel") } },
+        )
+    }
+    removingMember?.let { m ->
+        AlertDialog(
+            onDismissRequest = { removingMember = null },
+            title = { Text("Remove ${m.name}?") },
+            text = { Text("${space.name} goes from their phones. What they wrote here stays.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    removingMember = null
+                    viewModel.removeMember(m)
+                }) { Text("Remove", color = Ink.Danger) }
+            },
+            dismissButton = { TextButton(onClick = { removingMember = null }) { Text("Cancel") } },
         )
     }
     if (confirmDelete) {

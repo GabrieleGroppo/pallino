@@ -22,7 +22,11 @@ import com.gabriele.pallino.data.projects.local.RoomProjectRepository
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.settings.local.RoomSettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
-import com.gabriele.pallino.data.spaces.SpaceSyncRepository
+import com.gabriele.pallino.data.sync.ContentSyncRepository
+import com.gabriele.pallino.data.sharing.SharingRepository
+import com.gabriele.pallino.data.notes.NoteVersionRepository
+import com.gabriele.pallino.data.sync.SyncScheduler
+import com.gabriele.pallino.data.push.PushRegistrar
 import com.gabriele.pallino.logic.sync.KeepInSync
 import com.gabriele.pallino.data.spaces.SpaceConflictRepository
 import com.gabriele.pallino.data.spaces.local.RoomSpaceConflictRepository
@@ -55,13 +59,24 @@ class AppContainer(
     /** The user's own Google AI Studio key, for the steps they delegate to the cloud. */
     val aiKey: AiKeyRepository? = null,
     val clock: Clock = Clock.systemDefaultZone(),
-    /** The spaces kept in step with the Pallino Cloud account; none in tests that don't need it. */
-    spaceSync: SpaceSyncRepository? = null,
-    scheduler: com.gabriele.pallino.data.sync.SyncScheduler? = null,
-    push: com.gabriele.pallino.data.push.PushRegistrar? = null,
+    /** The spaces and contents kept in step with the Pallino Cloud account; none in tests that don't need it. */
+    contentSync: ContentSyncRepository? = null,
+    /** Spaces shared between accounts of the same server; none in tests that don't need it. */
+    val sharing: SharingRepository? = null,
+    /** The versions of the notes' texts the server keeps; none in tests that don't need them. */
+    val noteVersions: NoteVersionRepository? = null,
+    scheduler: SyncScheduler? = null,
+    push: PushRegistrar? = null,
     network: kotlinx.coroutines.flow.Flow<Unit>? = null,
     /** What Add has written and not saved; none in tests that don't need it. */
     val drafts: CaptureDraftRepository? = null,
+    /** The pictures of the notes, in the app's files; none in tests that don't need them. */
+    val attachments: com.gabriele.pallino.data.attachments.AttachmentRepository? = null,
+    /** The pictures of the notes on Pallino Cloud; none in tests that don't need them. */
+    val blobs: com.gabriele.pallino.data.blobs.BlobRepository? = null,
+    blobScheduler: com.gabriele.pallino.data.blobs.BlobScheduler? = null,
+    /** The API keys of the Pallino Cloud account; none in tests that don't need them. */
+    val keys: com.gabriele.pallino.data.keys.ApiKeyRepository? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -89,11 +104,24 @@ class AppContainer(
     val syncProfile = SyncProfile(account, settings)
 
     /** Deleting the Pallino Cloud account: the phone keeps everything and forgets the account's spaces. */
-    val deleteCloudAccount = DeleteCloudAccount(account, spaceSync)
+    val deleteCloudAccount = DeleteCloudAccount(account, contentSync)
 
     /** Erase all data: this phone only, signed out of Pallino Cloud; the account stays. */
     val eraseThisPhone = EraseThisPhone(account, transfer)
 
-    /** When the spaces go to the Pallino Cloud account and come back. */
-    val keepInSync: KeepInSync? = spaceSync?.let { KeepInSync(account, it, appScope, scheduler, push, network) }
+    /** The spaces and contents kept in step with the account, for what the screens show of it; none without it. */
+    val sync: ContentSyncRepository? = contentSync
+
+    /**
+     * An invitation link the app was opened with (`…/invite#…`), until the user joins or lets it go: the root of the
+     * UI shows it. Set by MainActivity.
+     */
+    val openedInvite = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /** When this phone and the Pallino Cloud account are brought in step. */
+    val keepInSync: KeepInSync? = contentSync?.let { KeepInSync(account, it, appScope, scheduler, push, network) }
+
+    /** When the pictures of the notes go to the account and come from it. */
+    val keepPictures: com.gabriele.pallino.logic.sync.KeepPicturesInStep? =
+        if (blobs != null && blobScheduler != null) com.gabriele.pallino.logic.sync.KeepPicturesInStep(account, blobs, blobScheduler, appScope) else null
 }

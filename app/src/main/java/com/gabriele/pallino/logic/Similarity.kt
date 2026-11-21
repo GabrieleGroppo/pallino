@@ -7,6 +7,11 @@ import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
 import kotlin.math.sqrt
 
+// compiled once, not at every call
+private val TODO_MARK = Regex("^\\s*[-*+] \\[( |x|X)]\\s?")
+private val ITEM_MARK = Regex("^\\s*([-*+]|\\d+[.)])\\s+")
+
+
 /**
  * Similar notes, for "merge". Each note becomes a vector of word counts (title words count double) and two
  * notes are compared with the cosine of their vectors, plus a share for the tags they have in common.
@@ -18,8 +23,10 @@ private val STOP = setOf(
     "una", "uno", "per", "con", "del", "della", "che", "non", "gli", "le", "dei", "nel", "alla",
 )
 
+private val WORD = Regex("[\\p{L}\\p{N}]+")
+
 private fun words(s: String): List<String> =
-    Regex("[\\p{L}\\p{N}]+").findAll(plainText(s).lowercase()).map { it.value }.filter { it.length >= 3 && it !in STOP }.toList()
+    WORD.findAll(plainText(s).lowercase()).map { it.value }.filter { it.length >= 3 && it !in STOP }.toList()
 
 fun noteVector(n: Note): Map<String, Double> {
     val v = mutableMapOf<String, Double>()
@@ -36,26 +43,37 @@ fun cosine(a: Map<String, Double>, b: Map<String, Double>): Double {
     return dot / (na * nb)
 }
 
-/** 0 = unrelated, 1 = the same: three parts text, one part shared tags (only the text when neither has tags). */
-fun similarity(a: Note, b: Note): Double {
-    val text = cosine(noteVector(a), noteVector(b))
-    val ta = a.tags.map { it.lowercase() }.toSet()
-    val tb = b.tags.map { it.lowercase() }.toSet()
-    if (ta.isEmpty() && tb.isEmpty()) return text
-    return 0.75 * text + 0.25 * (ta intersect tb).size.toDouble() / (ta union tb).size
+private fun tagSet(n: Note) = n.tags.map { it.lowercase() }.toSet()
+
+/** What [similarity] reads of a note, worked out once for one compared with many. */
+private class Compared(note: Note) {
+    val vector = noteVector(note)
+    val tags = tagSet(note)
 }
+
+private fun similarity(a: Compared, b: Compared): Double {
+    val text = cosine(a.vector, b.vector)
+    if (a.tags.isEmpty() && b.tags.isEmpty()) return text
+    return 0.75 * text + 0.25 * (a.tags intersect b.tags).size.toDouble() / (a.tags union b.tags).size
+}
+
+/** 0 = unrelated, 1 = the same: three parts text, one part shared tags (only the text when neither has tags). */
+fun similarity(a: Note, b: Note): Double = similarity(Compared(a), Compared(b))
 
 const val SIMILAR_THRESHOLD = 0.3
 
-/** The notes in the same space that look like [note], most similar first. */
-fun similarNotes(note: Note, all: List<Note>, limit: Int = 3): List<Pair<Note, Double>> =
-    all.asSequence()
-        .filter { !note.isTemplate && !it.isTemplate && it.id != note.id && it.space == note.space }
-        .map { it to similarity(note, it) }
+/** The notes in the same space that look like [note], most similar first. [note]'s text is read once. */
+fun similarNotes(note: Note, all: List<Note>, limit: Int = 3): List<Pair<Note, Double>> {
+    if (note.isTemplate) return emptyList()
+    val compared = Compared(note)
+    return all.asSequence()
+        .filter { !it.isTemplate && it.id != note.id && it.space == note.space }
+        .map { it to similarity(compared, Compared(it)) }
         .filter { it.second >= SIMILAR_THRESHOLD }
         .sortedByDescending { it.second }
         .take(limit)
         .toList()
+}
 
 /**
  * [other] folded into [keep]: keep's text, then other's under a heading with its title, minus the lines keep
@@ -64,7 +82,7 @@ fun similarNotes(note: Note, all: List<Note>, limit: Int = 3): List<Pair<Note, D
  * with no title or heading among them, and the ticked ones go to the bottom.
  */
 fun mergeNotes(keep: Note, other: Note): Note {
-    fun key(line: String) = plainText(line.replace(Regex("^\\s*[-*+] \\[( |x|X)]\\s?"), "").replace(Regex("^\\s*([-*+]|\\d+[.)])\\s+"), ""))
+    fun key(line: String) = plainText(line.replace(TODO_MARK, "").replace(ITEM_MARK, ""))
         .lowercase()
     // a code block's lines and a table's rows go whole: its "}" are not lines keep already has
     val keepCode = structuredLines(keep.body)

@@ -71,6 +71,8 @@ class ReminderAlarmsTest {
     fun dueRemindersShowAndGoAway() {
         runBlocking { ReminderAlarms.reschedule(context, now.minusMinutes(5)) } // checked until five minutes ago
         val t = store.addTask(Task(tid(0), sid(0), "Call the dentist", reminders = listOf(Reminder.At(now.minusMinutes(1)), Reminder.Before(30))))
+        // written beside the app's repositories, which hear of it a moment later (Room's invalidation tracker)
+        waitFor { runBlocking { (context as PallinoApp).container.tasks.getTasks() }.isNotEmpty() }
         runBlocking { ReminderAlarms.fireDue(context, now) }
         assertEquals(1, notifications.size)
         assertEquals("Call the dentist", shadowOf(notifications.single()).contentTitle)

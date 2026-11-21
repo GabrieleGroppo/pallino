@@ -6,7 +6,7 @@ import com.gabriele.pallino.data.account.remote.CloudSession
 import com.gabriele.pallino.data.spaces.SpaceEvent
 import com.gabriele.pallino.data.spaces.SpaceSyncRepository
 import com.gabriele.pallino.data.spaces.SyncSpacesResult
-import com.gabriele.pallino.data.spaces.local.RoomSpaceSyncStore
+import com.gabriele.pallino.data.spaces.SpaceSyncStore
 import com.gabriele.pallino.data.spaces.remoteIdsFor
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -22,7 +22,7 @@ import java.util.UUID
 class CloudSpaceSyncRepository internal constructor(
     private val session: CloudSession,
     private val api: SpacesApi,
-    private val store: RoomSpaceSyncStore,
+    private val store: SpaceSyncStore,
     private val events: SpaceEvents? = null,
     private val newId: () -> String = { UUID.randomUUID().toString() },
 ) : SpaceSyncRepository {

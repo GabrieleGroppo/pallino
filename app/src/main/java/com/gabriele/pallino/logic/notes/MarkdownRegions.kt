@@ -5,13 +5,16 @@ package com.gabriele.pallino.logic.notes
  * ("\#"). Spaces take their place, so lines and positions stay where they are. A "#" or "&" in there is part of an
  * address, of code or of a link's words, not a #tag or an &project: what reads tags and projects reads this.
  */
-fun proseOnly(text: String): String {
-    val lines = text.split('\n')
-    val fences = fencesIn(lines)
+fun proseOnly(text: String): String = MarkdownText.of(text).prose
+
+internal fun proseOf(t: MarkdownText): String {
+    val text = t.text
+    val lines = t.lines
+    val inFence = t.fenced
     // a code block's or a formula's lines (and fences) go whole, and so does what "[words][id]" opens
-    val gone = lines.indices.filter { i -> fences.any { i in it } || isLinkDefinition(lines[i]) }.toSet()
-    val outside = if (gone.isEmpty()) text
-    else lines.mapIndexed { i, l -> if (i in gone) " ".repeat(l.length) else l }.joinToString("\n")
+    val gone = BooleanArray(lines.size) { i -> inFence[i] || isLinkDefinition(lines[i]) }
+    val outside = if (gone.none { it }) text
+    else lines.mapIndexed { i, l -> if (gone[i]) " ".repeat(l.length) else l }.joinToString("\n")
     val ranges = opaqueRanges(outside, noteReferences(text))
     if (ranges.isEmpty()) return outside
     val out = StringBuilder(outside)

@@ -5,14 +5,15 @@ import com.gabriele.pallino.data.account.CloudProfile
 import com.gabriele.pallino.data.account.MemoryVault
 import com.gabriele.pallino.data.account.MovingClock
 import com.gabriele.pallino.data.account.local.SavedSession
-import com.gabriele.pallino.data.account.remote.CloudApi
-import com.gabriele.pallino.data.account.remote.CloudSession
+import com.gabriele.pallino.data.account.remote.HttpCloudApi
+import com.gabriele.pallino.data.account.remote.VaultCloudSession
 import com.gabriele.pallino.data.remote.CloudHttp
 import com.gabriele.pallino.data.remote.EventStream
 import com.gabriele.pallino.data.remote.HttpRequest
 import com.gabriele.pallino.data.remote.HttpResponse
 import com.gabriele.pallino.data.remote.OpenStream
 import com.gabriele.pallino.data.spaces.remote.SpaceEvents
+import com.gabriele.pallino.data.spaces.remote.SseSpaceEvents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -48,7 +49,7 @@ class SpaceEventsTest {
         val http = CloudHttp({ _: HttpRequest ->
             HttpResponse(200, """{"access_token":"a2","refresh_token":"r2","token_type":"Bearer","expires_at":"$far","refresh_expires_at":"$far"}""")
         }, Dispatchers.Unconfined)
-        return SpaceEvents(CloudSession(CloudApi(http), vault, clock), stream, Dispatchers.Unconfined)
+        return SseSpaceEvents(VaultCloudSession(HttpCloudApi(http), vault, clock), stream, Dispatchers.Unconfined)
     }
 
     @Test fun eachChangedEventIsOneSignalAndHeartbeatsAreNot() = runBlocking {

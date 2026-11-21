@@ -5,18 +5,25 @@ import com.gabriele.pallino.ui.notes.NoteViewModel
 import com.gabriele.pallino.ui.notes.NotesMode
 import com.gabriele.pallino.ui.notes.NotesRoute
 import com.gabriele.pallino.ui.notes.NotesViewModel
+import com.gabriele.pallino.ui.notes.rememberNotesScroll
+import com.gabriele.pallino.ui.notes.StartFormulaFonts
 import com.gabriele.pallino.ui.capture.CaptureRoute
 import com.gabriele.pallino.ui.capture.CaptureViewModel
 import com.gabriele.pallino.ui.focus.FocusRoute
 import com.gabriele.pallino.ui.focus.FocusViewModel
 import com.gabriele.pallino.BuildConfig
 import com.gabriele.pallino.ui.account.AccountRoute
+import com.gabriele.pallino.ui.keys.ApiKeysRoute
+import com.gabriele.pallino.ui.keys.ApiKeysViewModel
 import com.gabriele.pallino.ui.account.AccountViewModel
 import com.gabriele.pallino.ui.profile.ProfileRoute
 import com.gabriele.pallino.ui.profile.ProfileViewModel
 import com.gabriele.pallino.ui.welcome.WelcomeRoute
 import com.gabriele.pallino.ui.welcome.WelcomeViewModel
 import com.gabriele.pallino.ui.spaces.SpaceConflictDialog
+import com.gabriele.pallino.ui.sharing.JoinSpaceRoute
+import com.gabriele.pallino.ui.notes.NoteHistoryViewModel
+import com.gabriele.pallino.ui.sharing.JoinSpaceViewModel
 import com.gabriele.pallino.ui.spaces.SpaceConflictViewModel
 import com.gabriele.pallino.ui.spaces.SpaceRoute
 import com.gabriele.pallino.ui.spaces.SpaceViewModel
@@ -65,7 +72,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import java.time.LocalDate
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,8 +100,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import java.time.LocalDateTime
+import com.gabriele.pallino.ui.common.LocalMessages
+import com.gabriele.pallino.ui.notes.PictureFiles
+import com.gabriele.pallino.ui.notes.LocalPictureFiles
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space }
+enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast, with an [action] such as Undo. */
 class Toaster {
@@ -115,8 +127,6 @@ class Toaster {
     }
 }
 
-/** "[msg]" with Undo, which puts trash entry [trashed] back (Profile → Trash keeps it 30 days otherwise). */
-
 /** Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening). */
 sealed interface Open {
     data object App : Open
@@ -134,16 +144,21 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val appModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
     val app by appModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    // the theme and low colour chosen in Profile: set before the screens below read them, so none draws with the old
+    // the theme, low colour and Material You chosen in Profile: set before the screens below read them, so none draws with the old
     if (!app.isLoading) {
         if (Appearance.theme != app.theme) Appearance.theme = app.theme
         if (Appearance.lowColour != app.lowColour) Appearance.lowColour = app.lowColour
+        if (Appearance.materialYou != app.materialYou) Appearance.materialYou = app.materialYou
         if (Appearance.noteFont != app.noteFont) Appearance.noteFont = app.noteFont
     }
     val search: SearchViewModel = viewModel(factory = SearchViewModel.factory(container))
     val notesModel: NotesViewModel = viewModel(key = "notes", factory = NotesViewModel.factory(container, NotesMode.Notes))
     val archiveModel: NotesViewModel = viewModel(key = "archive", factory = NotesViewModel.factory(container, NotesMode.Archive))
     val templatesModel: NotesViewModel = viewModel(key = "templates", factory = NotesViewModel.factory(container, NotesMode.Templates))
+    // where each list of notes is, kept here: the screens come and go, a note opened from a list comes back to it
+    val notesScroll = rememberNotesScroll()
+    val archiveScroll = rememberNotesScroll()
+    val templatesScroll = rememberNotesScroll()
     val tasksModel: TasksViewModel = viewModel(factory = TasksViewModel.factory(container))
     val captureModel: CaptureViewModel = viewModel(factory = CaptureViewModel.factory(container))
     val capture = captureModel.draft
@@ -277,6 +292,16 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val spaceConflict by spaceConflicts.uiState.collectAsStateWithLifecycle()
     if (app.hasUser) spaceConflict.conflict?.let { SpaceConflictDialog(it, spaceConflict.moves, spaceConflicts::onAction) }
 
+    // a note's earlier texts, from a server that keeps them
+    val versionsFlow = remember(container) { container.noteVersions?.observeAvailable() ?: kotlinx.coroutines.flow.flowOf(false) }
+    val versionsAvailable by versionsFlow.collectAsStateWithLifecycle(false)
+
+    // the app opened with an invitation's link: wherever the user is, it asks whether to join
+    val invite by container.openedInvite.collectAsStateWithLifecycle()
+    if (app.hasUser && container.sharing != null) invite?.let { link ->
+        JoinSpaceRoute(JoinSpaceViewModel.factory(container, link), "join-$link") { container.openedInvite.value = null }
+    }
+
     // No name saved (first launch, or after Erase data): start over from the welcome screen.
     LaunchedEffect(app.isLoading, app.hasUser) {
         if (!app.isLoading && !app.hasUser) {
@@ -294,7 +319,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Search -> screen = searchBack
             Screen.Task -> taskBackStep()
             Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
-            Screen.Space, Screen.Account -> screen = Screen.Profile
+            Screen.Space, Screen.Account, Screen.Keys -> screen = Screen.Profile
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
             else -> screen = Screen.Capture
         }
@@ -317,6 +342,15 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
 
+    // the formulas' fonts load in the background from the start: they are there when a note with formulas opens
+    StartFormulaFonts()
+    // the app's clock and day, for what the screens write or count from it
+    val today by container.today.observeToday().collectAsStateWithLifecycle(LocalDate.now(container.clock))
+    val pictureFiles = remember(container) { container.attachments?.let { PictureFiles(it::location, it::thumbnail) } }
+    CompositionLocalProvider(
+        LocalClock provides container.clock, LocalToday provides today, LocalMessages provides container.messages,
+        LocalPictureFiles provides pictureFiles,
+    ) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else ScreenSwitch(screen) { s ->
             when (s) {
@@ -331,7 +365,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     viewModel = search,
                     onNav = ::nav,
                     focusRequest = searchFocusRequest,
-                    onOpenNote = { openNoteFrom(Screen.Search, it.id) },
+                    onOpenNote = { openNoteFrom(Screen.Search, it) },
                     onOpenTask = { openTaskFrom(Screen.Search, it) },
                 )
                 Screen.Tasks -> TasksRoute(
@@ -354,15 +388,22 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 Screen.Profile -> ProfileRoute(
                     factory = ProfileViewModel.factory(container, BuildConfig.CLOUD_URL),
                     toaster = toaster,
+                    // no link yet: the dialog asks for one
+                    onJoinSpace = { container.openedInvite.value = "" },
                     onBack = { screen = Screen.Capture },
                     onOpenSpace = {
                         openSpace = it
                         screen = Screen.Space
                     },
                     onOpenAccount = { screen = Screen.Account },
+                    onOpenKeys = { screen = Screen.Keys },
                 )
                 Screen.Account -> AccountRoute(
                     factory = AccountViewModel.factory(container),
+                    onBack = { screen = Screen.Profile },
+                )
+                Screen.Keys -> ApiKeysRoute(
+                    factory = ApiKeysViewModel.factory(container),
                     onBack = { screen = Screen.Profile },
                 )
                 Screen.Space -> SpaceRoute(
@@ -378,18 +419,21 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },
                 )
                 Screen.Notes -> NotesRoute(
-                    notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it.id) },
+                    notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it) },
                     onOpenArchive = { screen = Screen.Archive },
                     onOpenTemplates = { screen = Screen.Templates },
+                    scroll = notesScroll,
                 )
                 // the archived notes and lists: a note opened from here comes back here
                 Screen.Archive -> NotesRoute(
-                    archiveModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it.id) },
+                    archiveModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Archive, it) },
                     onBack = { screen = Screen.Notes },
+                    scroll = archiveScroll,
                 )
                 Screen.Templates -> NotesRoute(
-                    templatesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it.id) },
+                    templatesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Templates, it) },
                     onBack = { screen = Screen.Notes },
+                    scroll = templatesScroll,
                     onCreateTemplate = { space ->
                         scope.launch { openNoteFrom(Screen.Templates, appModel.newTemplate(space), edit = true) }
                     },
@@ -398,6 +442,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     factory = NoteViewModel.factory(container, openNote),
                     noteId = openNote,
                     toaster = toaster,
+                    history = if (versionsAvailable) NoteHistoryViewModel.factory(container, openNote) else null,
                     onBack = { screen = noteBack },
                     onOpenTasksForNote = { id ->
                         tasksNoteFilter = id
@@ -420,6 +465,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         ) {
             ToastBar(toaster.message.orEmpty(), toaster.action) { toaster.action?.second?.invoke() }
         }
+    }
     }
 }
 

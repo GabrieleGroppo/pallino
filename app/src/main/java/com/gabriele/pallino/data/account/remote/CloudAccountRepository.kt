@@ -9,7 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** [AccountRepository] on Pallino Cloud's API, with the tokens in [session]. Signing in and out one at a time. */
-class CloudAccountRepository(private val api: CloudApi, private val session: CloudSession) : AccountRepository {
+class CloudAccountRepository(private val api: CloudApi, private val session: MutableCloudSession) : AccountRepository {
     private val lock = Mutex()
 
     override fun observeAccount(): Flow<CloudAccount> = session.account

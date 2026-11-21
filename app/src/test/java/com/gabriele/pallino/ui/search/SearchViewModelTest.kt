@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.search
 
+import com.gabriele.pallino.logic.search.SearchType
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.SavedStateHandle
 import com.gabriele.pallino.data.*
@@ -35,7 +36,7 @@ class SearchViewModelTest {
 
     private fun TestScope.model(repository: Repository, saved: SavedStateHandle = SavedStateHandle()): SearchViewModel {
         val data = ObserveSearchData(repository.tasks, repository.notes, repository.spaces, repository.settings, repository.today)
-        val model = SearchViewModel(data, repository.settings, saved).also { models.put("search", it) }
+        val model = SearchViewModel(data, repository.settings, saved, StandardTestDispatcher(testScheduler)).also { models.put("search", it) }
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
         return model
@@ -51,7 +52,7 @@ class SearchViewModelTest {
         runCurrent()
         models.clear()
         // a new ViewModel on the same saved state: what the process kept
-        val again = SearchViewModel(ObserveSearchData(repository.tasks, repository.notes, repository.spaces, repository.settings, repository.today), repository.settings, saved)
+        val again = SearchViewModel(ObserveSearchData(repository.tasks, repository.notes, repository.spaces, repository.settings, repository.today), repository.settings, saved, StandardTestDispatcher(testScheduler))
         assertTrue(again.uiState.value.isLoading)
         assertEquals("thesis", again.uiState.value.query)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { again.uiState.collect {} }
@@ -83,11 +84,11 @@ class SearchViewModelTest {
         val model = model(Repository())
         model.onAction(SearchAction.QueryChanged("notes about thesis in University"))
         runCurrent()
-        assertEquals("notes", model.uiState.value.results.type)
+        assertEquals(SearchType.Notes, model.uiState.value.results.type)
         assertEquals(UNIVERSITY, model.uiState.value.results.space)
         assertEquals(listOf(NoteId("a"), NoteId("c")), model.uiState.value.results.noteMatches.map { it.id })
         model.onAction(SearchAction.SpaceSelected(PERSONAL))
-        model.onAction(SearchAction.TypeSelected("tasks"))
+        model.onAction(SearchAction.TypeSelected(SearchType.Tasks))
         runCurrent()
         assertEquals("", model.uiState.value.query)
         assertEquals(PERSONAL, model.uiState.value.spaceChoice)
@@ -97,7 +98,7 @@ class SearchViewModelTest {
     @Test fun historyFlushesOnLeavingAndStateSurvivesReturningWithNewRepositoryData() = runTest {
         val repository = Repository()
         val model = model(repository)
-        model.onAction(SearchAction.TypeSelected("tasks"))
+        model.onAction(SearchAction.TypeSelected(SearchType.Tasks))
         model.onAction(SearchAction.QueryChanged("Read"))
         model.onHidden()
         runCurrent()
@@ -105,7 +106,7 @@ class SearchViewModelTest {
         repository.tasks.tasks.value = listOf(Task(tid(3), UNIVERSITY, "Read more"))
         runCurrent()
         assertEquals("Read", model.uiState.value.query)
-        assertEquals("tasks", model.uiState.value.typeChoice)
+        assertEquals(SearchType.Tasks, model.uiState.value.typeChoice)
         assertEquals(listOf(tid(3)), model.uiState.value.results.taskMatches.map { it.id })
         model.onAction(SearchAction.Clear)
         model.onAction(SearchAction.RecentSelected("Read"))

@@ -22,7 +22,7 @@ class SyncProfile(private val account: AccountRepository, private val settings: 
             is CloudResult.Ok -> r.value
             is CloudResult.Failed -> return r.error
         }
-        val local = settings.observeSettings().first()
+        val local = settings.getSettings()
         val remoteChanged = !sameName(remote, synced.firstName, synced.lastName)
         val localChanged = !sameName(synced, local.firstName, local.lastName)
         return when {
@@ -38,7 +38,7 @@ class SyncProfile(private val account: AccountRepository, private val settings: 
 
     /** Right after signing in: the account's name is the one Profile shows from now on. */
     suspend fun takeFromServer(profile: CloudProfile) {
-        val local = settings.observeSettings().first()
+        val local = settings.getSettings()
         if (!sameName(profile, local.firstName, local.lastName)) {
             settings.updateSettings { it.copy(firstName = profile.firstName, lastName = profile.lastName) }
         }

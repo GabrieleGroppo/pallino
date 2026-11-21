@@ -8,7 +8,9 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -23,9 +25,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.times
+import com.hrm.latex.renderer.measure.LatexMeasurerState
 import com.hrm.latex.renderer.measure.rememberLatexMeasurer
 import com.hrm.latex.renderer.model.LatexConfig
 import com.hrm.latex.renderer.model.LatexTheme
+import com.gabriele.pallino.data.orNullLogged
 
 /** The annotation on a formula in [markdownText]: its LaTeX, which is also the id of what draws it. */
 internal const val FORMULA_TAG = "formula"
@@ -64,6 +68,32 @@ internal fun formulaFits(latex: String): Boolean {
 }
 
 /**
+ * The measurer of a screen's formulas ([ProvideFormulaMeasurer]): one parser and one cache for all of them, so a
+ * formula written on many lines is measured once, and what was measured stays while the screen does.
+ */
+private val LocalFormulaMeasurer = staticCompositionLocalOf<LatexMeasurerState?> { null }
+
+/**
+ * One measurer for the formulas in [content] (a note's page, the grid of cards). The KaTeX fonts come a moment after
+ * the first formula, from the library, which gives no way to have them before: then this measurer is made again and
+ * the formulas in sight are measured again, once.
+ */
+@Composable
+internal fun ProvideFormulaMeasurer(content: @Composable () -> Unit) {
+    val measurer = rememberLatexMeasurer()
+    CompositionLocalProvider(LocalFormulaMeasurer provides measurer, content = content)
+}
+
+/**
+ * Starts loading the KaTeX fonts, which the library does once per process, in the background, the first time a
+ * measurer is made: called where the app starts, they are there by the time a note with formulas opens.
+ */
+@Composable
+internal fun StartFormulaFonts() {
+    rememberLatexMeasurer()
+}
+
+/**
  * What draws each of [formulas], by its LaTeX; one that can't be drawn isn't in the map, so what is written stays. All
  * goes through the measurer, which does it here and now, and not through the library's `Latex`, which parses in a
  * coroutine of its own, where a failure can't be seen: [runCatching] also gets the errors its handlers (for an
@@ -74,13 +104,15 @@ internal fun rememberFormulas(formulas: List<String>, color: Color, size: TextUn
     val config = remember(color, size) {
         LatexConfig(fontSize = size * FORMULA_SCALE, theme = LatexTheme.light(color, Color.Transparent), accessibilityEnabled = true)
     }
-    val measurer = rememberLatexMeasurer(config)
+    // the screen's measurer, or one of its own where there is none; the config goes with each formula
+    val shared = LocalFormulaMeasurer.current
+    val measurer = if (shared != null) shared else rememberLatexMeasurer(config)
     // the colour is fixed: this only spares the measurer a second go in a dark system
     val dark = isSystemInDarkTheme()
     val density = LocalDensity.current
     return remember(formulas, measurer, dark, density) {
         formulas.filter(::formulaFits).mapNotNull { latex ->
-            runCatching { measurer.inlineContent((if (inLine) IN_A_LINE else "") + latex, config, dark) }.getOrNull()
+            runCatching { measurer.inlineContent((if (inLine) IN_A_LINE else "") + latex, config, dark) }.orNullLogged("measuring a formula")
                 ?.takeIf { with(density) { maxOf(it.placeholder.width.toPx(), it.placeholder.height.toPx()) } <= MAX_FORMULA_SIZE }
                 ?.let { latex to it }
         }.toMap()

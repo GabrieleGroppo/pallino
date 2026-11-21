@@ -6,6 +6,9 @@ import com.gabriele.pallino.data.transfer.ImportFiles
 import com.gabriele.pallino.data.transfer.ImportResult
 import com.gabriele.pallino.data.transfer.ImportedFile
 import com.gabriele.pallino.data.transfer.TransferRepository
+import com.gabriele.pallino.data.orNullLogged
+import com.gabriele.pallino.data.logProblem
+import com.gabriele.pallino.data.attachments.AttachmentRepository
 
 /** What came of a picked file. */
 sealed interface PickedFile {
@@ -19,12 +22,14 @@ sealed interface PickedFile {
  * Import, from Profile or the welcome screen: notes (one .md or .pallino, or a .zip of them as "Export all notes"
  * makes) go to [Space] at once; a backup is handed back to be confirmed, then added with [TransferRepository.importBackup].
  */
-class ImportPickedFile(private val transfer: TransferRepository) {
+class ImportPickedFile(private val transfer: TransferRepository, private val attachments: AttachmentRepository? = null) {
     suspend operator fun invoke(name: String, bytes: ByteArray, space: Space): PickedFile =
-        when (val file = runCatching { ImportFiles.read(name, bytes) }.getOrNull()) {
+        when (val file = runCatching { ImportFiles.read(name, bytes) }.orNullLogged("reading $name")) {
             null -> PickedFile.Message("Couldn’t import this file")
-            is ImportedFile.BackupFile -> PickedFile.BackupFound(file.contents)
+            // its pictures are kept now: a backup not taken after all leaves files nothing shows, forgotten in a few days
+            is ImportedFile.BackupFile -> PickedFile.BackupFound(file.contents).also { keep(file.pictures) }
             is ImportedFile.Notes -> {
+                keep(file.pictures)
                 transfer.importNotes(file.notes, space.id)
                 val n = file.notes.size
                 PickedFile.Message(
@@ -35,6 +40,12 @@ class ImportPickedFile(private val transfer: TransferRepository) {
             ImportedFile.EmptyZip -> PickedFile.Message("No notes (.md or .pallino) in this zip")
             ImportedFile.Unknown -> PickedFile.Message("Pick a Pallino backup (.json), a note (.md or .pallino) or a zip of notes")
         }
+
+    /** The pictures of a picked file, before the notes that show them; one that isn't its hash is left out. */
+    private suspend fun keep(pictures: Map<String, ByteArray>) {
+        val store = attachments ?: return
+        pictures.forEach { (file, bytes) -> if (!store.addFile(file, bytes)) logProblem("keeping $file", IllegalArgumentException("not its hash")) }
+    }
 }
 
 /** "3 tasks and 1 note added", or that the backup brought nothing new. */

@@ -14,10 +14,10 @@ import com.gabriele.pallino.data.spaces.remote.SpaceDto
 import com.gabriele.pallino.data.spaces.remote.SyncResponseDto
 import com.gabriele.pallino.data.spaces.remote.TombstoneDto
 import com.gabriele.pallino.data.sync.local.RoomContentSyncStore
-import com.gabriele.pallino.data.sync.remote.ProjectDeletion
-import com.gabriele.pallino.data.sync.remote.RemoteProject
-import com.gabriele.pallino.data.sync.remote.SyncDelta
-import com.gabriele.pallino.data.sync.remote.SyncOutcome
+import com.gabriele.pallino.data.sync.ProjectDeletion
+import com.gabriele.pallino.data.sync.RemoteProject
+import com.gabriele.pallino.data.sync.SyncDelta
+import com.gabriele.pallino.data.sync.SyncOutcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -49,7 +49,7 @@ class ProjectSyncTest {
     }
     private fun delta(projects: List<RemoteProject> = emptyList(), deleted: List<ProjectDeletion> = emptyList(), outcomes: List<SyncOutcome> = emptyList(),
         remoteSpaces: SyncResponseDto = SyncResponseDto(listOf(SpaceDto("remote-space", "Personal", 1, updatedAt = clock.instant().toString()))), revision: Long = 1) =
-        SyncDelta(revision, revision, false, projects, deleted, outcomes, remoteSpaces)
+        SyncDelta(revision, revision, false, projects, deleted, outcomes, remoteSpaces.toRemote())
 
     @Test fun localChangesAreDurableAndAnUnsentDeleteIsForgotten() = runBlocking {
         val space = setup()

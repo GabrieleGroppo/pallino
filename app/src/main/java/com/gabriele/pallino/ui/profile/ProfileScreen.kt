@@ -124,14 +124,15 @@ import java.time.LocalDate
 
 /** The profile: name, a few numbers, the spaces, the settings and the data on this phone. */
 @Composable
-fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}, onOpenAccount: () -> Unit = {}) =
+fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {}, onOpenAccount: () -> Unit = {},
+    onJoinSpace: () -> Unit = {}, onOpenKeys: () -> Unit = {}) =
     // its dialogs (a backup waiting to be confirmed) go when Profile is left
     EntryScope("profile") {
         val viewModel: ProfileViewModel = viewModel(factory = factory)
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         // the page fades in once its data is there, rather than appearing all at once after a blank screen
         AnimatedVisibility(!state.isLoading, enter = fadeIn()) {
-            ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace, onOpenAccount)
+            ProfileScreen(state, viewModel, toaster, onBack, onOpenSpace, onOpenAccount, onJoinSpace, onOpenKeys)
         }
     }
 
@@ -139,6 +140,10 @@ fun ProfileRoute(factory: ViewModelProvider.Factory, toaster: Toaster, onBack: (
 fun ProfileScreen(
     state: ProfileUiState, viewModel: ProfileViewModel, toaster: Toaster, onBack: () -> Unit, onOpenSpace: (SpaceId) -> Unit = {},
     onOpenAccount: () -> Unit = {},
+    /** Joining a shared space with an invitation's link (the root of the UI asks for it). */
+    onJoinSpace: () -> Unit = {},
+    /** The API keys of the Pallino Cloud account. */
+    onOpenKeys: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val settings = state.settings
@@ -158,7 +163,7 @@ fun ProfileScreen(
     val exporter = rememberExporter(toaster)
     val open = state.openTasks
     val done = state.doneTasks
-    // "0.14-beta (build 23)": which APK this is
+    // "0.15.0+build.123": which APK this is
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
     // the phone's settings can change these while the app is away: read them again when it comes back
@@ -388,10 +393,31 @@ fun ProfileScreen(
                 "Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.",
                 settings.lowColour,
             ) { change { s -> s.copy(lowColour = it) } }
+            // the wallpaper's colours exist from Android 12: before it the switch would do nothing, so it isn't shown
+            if (WallpaperColours.supported) {
+                SettingSwitch(
+                    "Material You",
+                    "Lists, sheets, menus and the Focus and Profile header take their colours from your wallpaper. Spaces keep their own.",
+                    settings.materialYou,
+                ) { change { s -> s.copy(materialYou = it) } }
+            }
 
             Spacer(Modifier.height(8.dp))
             Section("Navigation")
             ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder tabs or choose which ones to show") { showNavigation = true }
+            SettingSwitch(
+                "Search at the top",
+                "A search bar next to the logo on Add, in place of the Search tab. Swipe down on Add to search.",
+                settings.navigation.searchOnTop,
+            ) { change { s -> s.copy(navigation = s.navigation.copy(searchOnTop = it)) } }
+            // the Labs' shared navigation shares the space too: then this one is on and can't be turned off here
+            SettingSwitch(
+                "Same space on every tab",
+                if (settings.sharedNavigation) "On with Shared space navigation, in Labs."
+                else "Pick a space in Notes, Tasks or Add and the other tabs are on it too. All, in Notes and Tasks, shows every space; Add keeps the last one.",
+                settings.syncSpaces || settings.sharedNavigation,
+                enabled = !settings.sharedNavigation,
+            ) { change { s -> s.copy(syncSpaces = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Add")
@@ -440,6 +466,25 @@ fun ProfileScreen(
                 icon = AppIcons.Cloud,
             ) { on -> if (on) signingIn = true else viewModel.onAction(ProfileAction.CloudTurnedOff) }
             if (cloud is CloudAccount.Expired) ActionRow(AppIcons.Cloud, "Sign in again", "To keep the profile and spaces in step") { signingIn = true }
+            if (state.refused.isNotEmpty()) {
+                val names = state.refused.joinToString(", ") { "“${it.name.take(40)}”" + if (it.reason == "name") " (name)" else "" }
+                Text(
+                    "Not in your account: $names. Pallino Cloud takes a name of 1 to 100 characters on one line; " +
+                        "renamed, it goes.",
+                    color = Ink.Muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+            if (cloud is CloudAccount.SignedIn && state.sharingAvailable) {
+                ActionRow(AppIcons.Users, "Join a shared space", "With the link or the QR code of an invitation") { onJoinSpace() }
+            }
+            if (cloud is CloudAccount.SignedIn && state.keysAvailable) {
+                ActionRow(AppIcons.Key, "API keys", "For programs that act for you, such as an MCP server") { onOpenKeys() }
+            }
+            if (cloud is CloudAccount.SignedIn && state.picturesAvailable) {
+                SettingSwitch("Pictures in advance", "On Wi-Fi, the pictures of notes come before a note shows them", state.picturesInAdvance, icon = AppIcons.Picture) { on ->
+                    viewModel.onAction(ProfileAction.PicturesInAdvance(on))
+                }
+            }
             if (cloud is CloudAccount.SignedIn) {
                 ActionRow(AppIcons.Trash, "Delete Pallino Cloud account", "The account and what it keeps; this phone keeps everything", danger = true) {
                     deletingCloudAccount = true
@@ -452,7 +497,12 @@ fun ProfileScreen(
                 exportNotes = true
             }
             ActionRow(AppIcons.Export, "Export backup", "One .json file with every task, note and preference") {
-                scope.launch { exporter.saveJson("pallino-backup-${LocalDate.now()}.json", viewModel.backup()) }
+                scope.launch {
+                    val file = viewModel.backupFile()
+                    // with pictures, a zip of the backup and its img/ folder
+                    if (file.zip) exporter.saveZip("pallino-backup-${LocalDate.now()}.zip", file.bytes)
+                    else exporter.saveJson("pallino-backup-${LocalDate.now()}.json", file.bytes.toString(Charsets.UTF_8))
+                }
             }
             ActionRow(AppIcons.Import, "Import", "A Pallino backup (.json) is added to what's here; notes (.md, .pallino or a .zip of them) to ${state.spaces.firstOrNull { it.id == settings.currentSpace }?.name.orEmpty()}") {
                 exporter.openFile { name, bytes -> viewModel.onAction(ProfileAction.FileImported(name, bytes)) }
@@ -483,7 +533,7 @@ fun ProfileScreen(
             ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
             SettingSwitch(
                 "Shared space navigation (experimental)",
-                "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All, at the top of the overviews, shows every space. Turn off to return to separate selections.",
+                "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All, at the top of the overviews, shows every space. Turn off for the chips again: the tabs keep one space only with Same space on every tab.",
                 settings.sharedNavigation,
             ) { change { s -> s.copy(sharedNavigation = it) } }
 
@@ -541,7 +591,7 @@ fun ProfileScreen(
     if (exportNotes) {
         fun export(format: NoteFormat) {
             exportNotes = false
-            exporter.saveZip("pallino-notes-${format.ext}.zip", viewModel.notesZip(format))
+            scope.launch { exporter.saveZip("pallino-notes-${format.ext}.zip", viewModel.notesZip(format)) }
         }
         AlertDialog(
             onDismissRequest = { exportNotes = false },
@@ -882,14 +932,15 @@ private fun timeLabel(t: LocalTime) = "%d:%02d".format(t.hour, t.minute)
 
 @Composable
 private fun SettingSwitch(
-    title: String, sub: String, on: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onChange: (Boolean) -> Unit,
+    title: String, sub: String, on: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    enabled: Boolean = true, onChange: (Boolean) -> Unit,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Ink.Chip)
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -902,6 +953,7 @@ private fun SettingSwitch(
         Switch(
             checked = on,
             onCheckedChange = null,
+            enabled = enabled,
             colors = SwitchDefaults.colors(checkedTrackColor = Ink.Accent, checkedThumbColor = Ink.OnAccent),
         )
     }

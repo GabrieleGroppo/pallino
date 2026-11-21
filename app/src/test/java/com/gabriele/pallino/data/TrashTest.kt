@@ -148,11 +148,13 @@ class TrashTest {
         // a deleted task's id isn't given to a new one after a restart
         val gone = b.deleteTask(tid(6))
         assertTrue(editor(testPersistence(context)).addTask(Task(tid(0), sid(0), "New")).id != tid(6))
-        // older than 30 days: forgotten as the app starts
+        // older than 30 days: no longer shown, and forgotten as the app starts
         val db = testPersistence(context)
         db.saveTrash(listOf(b.trash.first { it.id == gone }.copy(at = LocalDateTime.now().minusDays(31))))
         assertTrue(editor(db).trash.isEmpty())
-        assertTrue(db.loadTrash().isEmpty())
+        assertEquals(1, testPersistence(context).loadTrash().size)
+        editor(testPersistence(context)).startUp()
+        assertTrue(testPersistence(context).loadTrash().isEmpty())
     }
 
     @Test

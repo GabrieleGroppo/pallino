@@ -34,7 +34,7 @@ class PersistenceTest {
     private fun db() = testPersistence(context)
 
     /** The first start on Room: the old database moves in. */
-    private fun importLegacy() = LegacyImporter(context, PallinoDatabase.open(context)).importIfNeeded()
+    private fun importLegacy() = LegacyImporter(context, PallinoDatabase.open(context, mainThreadQueries = true)).importIfNeeded()
 
     @Test
     fun firstLaunchIsANewStartWithPersonalAlone() {
@@ -165,7 +165,7 @@ class PersistenceTest {
         }
 
         assertEquals(3, importLegacy()!!.tasks)
-        val s = editor(db())
+        val s = started(db())
         val note = s.notes.single()
         assertEquals(36, note.id.value.length)
         assertEquals("- [x] Taste the starters\n- [ ] Choose the vegetarian main\nDessert", note.body)
@@ -280,7 +280,7 @@ class PersistenceTest {
     fun spacesSavedWithTheSameNameAreNumberedAtLaunch() {
         editor(db())
         db().saveSpaces(listOf(Space("University", 0), Space("Personal", 1), Space("university", 2)))
-        editor(db())
+        started(db())
         assertEquals(listOf("University", "Personal", "university 2"), Spaces.map { it.name })
         assertEquals(listOf("University", "Personal", "university 2"), db().loadSpaces()!!.map { it.name }) // and saved
     }
@@ -293,6 +293,7 @@ class PersistenceTest {
             assertEquals(NoteFont.Inter, a.noteFont)
             a.theme = ThemeMode.Dark
             a.lowColour = true
+            a.materialYou = true
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
             Appearance.lowColour = false
@@ -301,11 +302,14 @@ class PersistenceTest {
             assertTrue(b.lowColour)
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
             assertEquals("true", b.settingsSnapshot()["lowColour"])
+            assertTrue(b.materialYou)
+            assertEquals("true", b.settingsSnapshot()["materialYou"])
             assertEquals(NoteFont.Literata, b.noteFont)
             assertEquals("literata", b.settingsSnapshot()["noteFont"])
             b.eraseAll()
             assertEquals(ThemeMode.System, b.theme)
             assertFalse(b.lowColour)
+            assertFalse(b.materialYou)
             assertEquals(NoteFont.Inter, b.noteFont)
         } finally {
             Appearance.theme = ThemeMode.System

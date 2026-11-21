@@ -51,12 +51,14 @@ internal data class TwinName(val name: String, val twinOf: String)
 /**
  * What to do with the spaces of [spaces] that share a name: the one with the lowest id keeps it, the others get a number,
  * and the phone sends that to the account. It depends only on what the account answered, so that two phones looking at
- * the same answer choose the same and don't rename each other's spaces back and forth.
+ * the same answer choose the same and don't rename each other's spaces back and forth. A space another account shares
+ * here keeps its name before any of this account's: only its owner can rename it, and the account would ignore the
+ * number this phone sent (see [SpaceSyncStep.Take]).
  */
 internal fun twinNames(spaces: List<RemoteSpace>): Map<String, TwinName> {
     val keepers = mutableListOf<RemoteSpace>()
     val twins = mutableListOf<Pair<RemoteSpace, RemoteSpace>>()
-    spaces.sortedBy { it.id }.forEach { s ->
+    spaces.sortedWith(compareBy<RemoteSpace> { it.owned }.thenBy { it.id }).forEach { s ->
         val keeper = keepers.firstOrNull { sameSpaceName(it.name, s.name) }
         if (keeper == null) keepers += s else twins += s to keeper
     }
@@ -78,15 +80,20 @@ private fun String.withRoomForANumber(): String {
 internal sealed interface SpaceSyncStep {
     /**
      * Space [id] takes the account's [remote] (made when there is none), and is in step; unless the account has another
-     * space by its name, [twinOf] the one keeping it: then it is called [name] here, and that goes to the account.
+     * space by its name, [twinOf] the one keeping it: then it is called [name] here, and that goes to the account, if
+     * the space is this account's ([RemoteSpace.owned]). Another account's keeps the number here only.
      */
     data class Take(val id: SpaceId, val remote: RemoteSpace, val name: String = remote.name, val twinOf: String? = null) : SpaceSyncStep
 
     /** Space [id] is as the account has it, since [updatedAt]: nothing to send. */
     data class Settle(val id: SpaceId, val updatedAt: Instant) : SpaceSyncStep
 
-    /** Space [id] was deleted on the account at [deletedAt], after its last change here: into the trash. */
-    data class Remove(val id: SpaceId, val remoteId: String, val deletedAt: Instant) : SpaceSyncStep
+    /**
+     * Space [id] was deleted on the account at [deletedAt], after its last change here: into the trash. With
+     * [lostAccess] it is still there for the others and this account is out of it: what in it is on the account goes
+     * from here without the trash (see RoomSpaceSyncStore).
+     */
+    data class Remove(val id: SpaceId, val remoteId: String, val deletedAt: Instant, val lostAccess: Boolean = false) : SpaceSyncStep
 
     /** The account knows that [id] was deleted here. */
     data class Acknowledge(val id: SpaceId) : SpaceSyncStep
@@ -144,8 +151,9 @@ internal fun mergePlan(now: LocalSpaces, sent: LocalSpaces, remote: RemoteSpaces
     remote.deleted.filter { it.id !in remote.rejected }.forEach { d ->
         val here = byRemote[d.id]
         val deleted = deletedByRemote[d.id]
-        if (here != null && (unchanged(here) || !here.updatedAt.isAfter(d.deletedAt))) {
-            steps += SpaceSyncStep.Remove(here.id, d.id, d.deletedAt)
+        // out of a space shared with this account: whatever changed here, it is no longer this account's
+        if (here != null && (d.lostAccess || unchanged(here) || !here.updatedAt.isAfter(d.deletedAt))) {
+            steps += SpaceSyncStep.Remove(here.id, d.id, d.deletedAt, d.lostAccess)
         } else if (deleted != null && deleted.pending) {
             acknowledged += deleted.id
         }
