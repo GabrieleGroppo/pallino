@@ -347,12 +347,25 @@ func TestFirstRoundSendsNoDeletions(t *testing.T) {
 //     server has a place for images);
 //   - sync.limits has every field of limitsDTO, equal to cloud.DefaultLimits; with other Options.Limits, those.
 //   - push_project_id is still there.
+//   - agent says how many keys an account may have, how long a key's page is, and the actions each kind may be
+//     granted, in their order.
 func TestCapabilitiesAnnounceSyncAndLimits(t *testing.T) {
 	f := newFixture(t)
 	raw := f.call("GET", "/v1/capabilities", nil, "", 200)
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err != nil || fields["push_project_id"] == nil {
 		t.Fatalf("no push_project_id: %s", raw)
+	}
+	var agent struct {
+		Keys    int                 `json:"keys"`
+		Page    int                 `json:"page"`
+		Actions map[string][]string `json:"actions"`
+	}
+	if err := json.Unmarshal(fields["agent"], &agent); err != nil || agent.Keys != 20 || agent.Page != 200 || len(agent.Actions) != 3 ||
+		strings.Join(agent.Actions["project"], ",") != "read,create,rename,delete" ||
+		strings.Join(agent.Actions["note"], ",") != "read,create,edit,organize,delete" ||
+		strings.Join(agent.Actions["task"], ",") != "read,create,edit,complete,reschedule,delete" {
+		t.Fatalf("agent capabilities: %s", fields["agent"])
 	}
 	c := parse[capabilitiesJSON](t, raw)
 	if c.Sync.Protocol != 2 || !c.has("project") || c.Sync.Sharing == nil || !*c.Sync.Sharing || c.Sync.Versions == nil || c.Sync.Blobs == nil {

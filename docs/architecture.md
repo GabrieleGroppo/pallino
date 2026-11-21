@@ -11,7 +11,8 @@ dei contenuti in [DATA.md](DATA.md), i test in [TESTS.md](TESTS.md), l'ordine in
 
 **Stato.** Account, sessioni, space e sincronizzazione dei progetti sul protocollo 2 (fase 1: un contatore per il
 server, giro ordinato con `until` e `page`), space condivisi (fase 2: inviti, membri, ruoli), note e versioni (fase 3),
-task (fase 4) e immagini (fase 5) sono implementati e provati: le cinque fasi di IMPLEMENTING.md sono scritte. Nelle
+task (fase 4) e immagini (fase 5) sono implementati e provati: le cinque fasi di IMPLEMENTING.md sono scritte. Dopo
+di esse sono arrivate le chiavi API, per i programmi che agiscono per un account (sezione 12). Nelle
 tabelle qui sotto la colonna «Stato» dice `fatto`, con ciò che una fase ha deciso dove lo scheletro taceva.
 
 ## 1. Scelte di fondo
@@ -23,8 +24,10 @@ tabelle qui sotto la colonna «Stato» dice `fatto`, con ciò che una fase ha de
 - **Offline-first.** Una scrittura locale riuscita non significa sincronizzata; una modifica altrui si vede dopo una
   sincronizzazione, non in tempo reale. SSE e FCM sono avvisi senza contenuti: il cursore resta il recupero
   autorevole, e il server funziona con entrambi spenti.
-- **Il server è l'arbitro, non l'interprete.** Di note e task legge solo la busta (ID, space, collegamenti, istanti,
-  revisioni); il resto è un JSON `data` che conserva e restituisce. Non conosce Markdown, ricorrenze o abitudini.
+- **Il server è l'arbitro, non l'interprete.** Di note e task la sincronizzazione legge solo la busta (ID, space,
+  collegamenti, istanti, revisioni); il resto è un JSON `data` che conserva e restituisce. Non conosce Markdown.
+  L'eccezione sono le [chiavi API](#12-chiavi-api): lì il server agisce per l'account come un client, e legge e
+  scrive i campi di DATA.md, ricorrenze e abitudini comprese, con le regole dell'app.
 - **Vince l'ultima modifica, e niente va perso.** Una sola regola di conflitto per ogni tipo (`cloud.Decide`); il
   testo di una nota che perde o viene sostituito resta come versione.
 - **Un contratto, più client.** Android, web e desktop applicano lo stesso algoritmo sullo stesso JSON.
@@ -107,6 +110,8 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `sync.go` | `SyncRequest`, `SyncDelta`, `SyncOutcome` e i codici d'esito, `Deletion`, `Kind`; le tappe di un giro (`Stages`) e il cursore `Page` | fatto |
 | `conflict.go` | `Decide`: l'unica regola di conflitto | fatto |
 | `limits.go` | `Limits` e `DefaultLimits`: i numeri annunciati ai client | fatto |
+| `apikey.go` | Le azioni di una chiave per tipo (`KeyActions`), `KeyGrant`, `GrantsFault`, `APIKey`; `KeyAccess`: che cosa può una chiave in uno space (`Check`, `Sees`); i filtri degli elenchi | fatto |
+| `content.go` | Ciò che le chiavi leggono e scrivono in `data` (DATA.md): `ReadNote`, `ReadTask`, `NoteChange`, `TaskChange` con le azioni che chiedono (`Needs`) e i loro difetti (`Fault`); `ChangeTask`, `CompleteTask`, `FollowParent`, `ReopenTask`; `Recurrence.Next` e `Habit.Completed`, portate dall'app | fatto |
 
 ### `internal/httpapi` — il contratto
 
@@ -128,6 +133,9 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `dto_account.go`, `dto_space.go` | DTO di account e space | fatto |
 | `dto_sync.go` | DTO di `/v1/sync`: progetti, note, task, eliminazioni, esiti, `until` e `page` | fatto |
 | `dto_member.go`, `dto_note.go`, `dto_capabilities.go` | DTO di inviti e membri, versioni, capacità | fatto (tipi) |
+| `keys.go` | `/v1/keys`: creare (con la password), elencare, cambiare, revocare le chiavi; `apiKey`, la forma `pallino_…` | fatto |
+| `agent.go` | `/v1/agent/…`: ciò che una chiave fa con progetti, note e task; parametri degli elenchi | fatto |
+| `dto_keys.go` | DTO delle chiavi e dei record come li vede una chiave; `optional`, il campo assente, nullo o valorizzato; conversione verso `cloud.NoteChange` e `cloud.TaskChange` | fatto |
 
 ### `internal/postgres` — lo stato
 
@@ -149,6 +157,8 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `pull.go` | Che cosa vede un account e che cosa è nuovo per lui; il giro ordinato per tappa; l'istantanea degli space | fatto |
 | `notes.go` | Leggere e ripristinare le versioni | fatto |
 | `blobs.go` | Quale space ha quale immagine; quota; immagini inutilizzate e impronte rilasciate; `missingBlobs`, `copyBlobRefs` | fatto |
+| `keys.go` | Le chiavi: `keyAccess` (chiave, permessi e membership letti nella transazione), `keyWrite` e `keyRead` (il confine di `tx.go` con una chiave al posto della sessione), creazione, elenco, modifica e revoca | fatto |
+| `agent.go` | Ciò che una chiave fa: letture filtrate e paginate; scritture che passano da `writeProject`, `writeNote`, `writeTask` e dalle eliminazioni della sync, poi da `settleLinks` | fatto |
 | `devices.go` | Dispositivi registrati per le push | fatto |
 | `events.go` | `LISTEN/NOTIFY` e canali che svegliano SSE e FCM | fatto |
 | `migrate.go` | Applica le migrazioni in ordine, in transazione, con checksum | fatto |
@@ -160,7 +170,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `internal/blob/blob.go` | `Store`: salvare, aprire ed eliminare un file per hash | fatto (interfaccia) |
 | `internal/blob/dir.go` | `Dir`: l'implementazione su una directory, con scrittura atomica | fatto |
 | `internal/push/fcm.go` | Mittente FCM: ascolta gli avvisi dopo il commit e li accorpa | fatto |
-| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `013` |
+| `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `015` |
 
 ## 4. Due modi di chiamare lo store
 
@@ -176,6 +186,9 @@ passano da due funzioni di `postgres/tx.go`:
 
 - `write(ctx, token, fn)`: transazione con il lock comune, principal, lavoro, avviso a ogni account toccato, commit;
 - `read(ctx, token, fn)`: transazione di sola lettura `REPEATABLE READ`, senza lock.
+
+Entrambe sono `writeAs` e `readAs` con il principal letto da una sessione; `keyWrite` e `keyRead` (`keys.go`) le
+usano con il principal letto da una chiave.
 
 Anche `Execute` passa da lì: un comando di sola lettura (`readOnlyOps`) da `read`, ogni altro da `write`.
 
@@ -290,7 +303,33 @@ secondi, senza contenuti. Senza credenziali il backend resta funzionante e annun
 Le migrazioni SQL sono incorporate, applicate in ordine in transazione con lock e checksum. L'API non modifica lo
 schema. I test del database usano schemi temporanei isolati.
 
-## 12. Limiti di questa versione
+## 12. Chiavi API
+
+Il contratto è in [API.md](API.md#chiavi-api); qui le responsabilità. Sono il terreno su cui starà un server MCP.
+
+- **Una chiave è il suo account, ristretto.** `api_keys` (migrazione `015`) ne tiene il digest SHA-256, mai il
+  segreto; `api_key_grants` dice, per membership e tipo, le azioni. Il permesso pende dalla **membership**, non dallo
+  space: uscire, essere rimossi, vedere lo space eliminato lo tolgono per cascata, e rientrare non lo riporta.
+- **Chi può che cosa.** `cloud.KeyAccess`, letto in `keyAccess` dentro la transazione di ogni richiesta, risponde a
+  ogni domanda: `Check` (`404` se lo space non è raggiunto, `403` se manca l'azione) e `Sees` (un record che la
+  chiave non può leggere è `404`). Il ruolo decide comunque, con `cloud.Can`.
+- **Quale azione chiede un campo** lo dicono `cloud.NoteChange.Needs` e `cloud.TaskChange.Needs`: una tabella pura,
+  provata senza database.
+- **Una scrittura di una chiave è una scrittura della sync.** `postgres/agent.go` costruisce lo stato del record
+  com'è sul server con i campi cambiati, `base_revision` la revisione corrente e l'orologio del database come
+  istante, e lo passa a `writeNote`, `writeTask`, `writeProject` o alle eliminazioni; poi `settleLinks`. Revisioni,
+  tombstone, versioni, collegamenti e avvisi sono quindi quelli di sempre, e i telefoni non distinguono una chiave
+  da un altro dispositivo dell'account. Due differenze, volute: il testo sostituito diventa sempre una versione, e un
+  collegamento sbagliato è un `400` invece di un collegamento svuotato.
+- **`data` letto come lo legge l'app.** È il contenuto del dominio, non il JSON del contratto: per questo sta in
+  `cloud`, che non conosce DTO né HTTP. `cloud/content.go` legge con tolleranza, scrive solo i campi nominati e
+  porta le regole dell'app per salvare e completare una task (vedi DATA.md). Completare una ricorrente ne chiude
+  l'occorrenza e la riporta alla data successiva; il giorno è quello di chi chiama (`today`), perché il server non
+  conosce il fuso.
+- **Fuori dal lock** solo `last_used_at`, aggiornato al più una volta al minuto dopo la richiesta. La password di
+  `POST /v1/keys` si verifica nel gestore, fuori dal lock, e lo store controlla che sia ancora quella.
+
+## 13. Limiti di questa versione
 
 - Un solo owner per space, che non cambia: nessun trasferimento di proprietà.
 - Membri con account sullo stesso server: nessun ospite senza account, nessuna federazione fra server.

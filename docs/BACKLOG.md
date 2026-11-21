@@ -39,26 +39,35 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
    ([proposals/shared-spaces.md](proposals/shared-spaces.md), codice nel commit `a3bc9b7`), un ruolo di sola
    lettura e il trasferimento della proprietà degli space.
 
+9. **Server MCP sulle chiavi API.** Le chiavi e le route `/v1/agent/…` ci sono (API.md, «Chiavi API»). Manca il
+   server MCP che le espone come tool: `POST /mcp` in questo server (Streamable HTTP senza stato, nessuna
+   dipendenza nuova) o un processo a parte che chiama le route con la chiave. Da decidere anche:
+   - la gestione delle chiavi nell'app e nel web (elenco, permessi per space, revoca);
+   - se una chiave debba poter leggere le versioni delle note e le immagini;
+   - se completare una ricorrente debba mostrarla fatta fino alla data successiva, con un risveglio lato server,
+     invece di riportarla subito alla prossima occorrenza come fa l'app: chiederebbe al server il fuso dell'utente;
+   - se tenere traccia, nelle versioni o in `updated_by`, di quale chiave ha scritto.
+
 ## Account
 
-9. **Recupero dell'account** (dopo l'email).
-10. **Passkey / WebAuthn.**
+10. **Recupero dell'account** (dopo l'email).
+11. **Passkey / WebAuthn.**
     - Registrazione della passkey dopo un'autenticazione recente; accesso con user verification obbligatoria.
     - Challenge persistenti, a scadenza e monouso; credenziali pubbliche, revoca, gestione di più dispositivi.
     - Valutare e approvare la libreria al momento dell'implementazione.
     - Per Android: dominio HTTPS, RP ID, origin delle firme effettive e Digital Asset Links.
     - Le tabelle dedicate verranno introdotte solo allora.
-11. **App Android**: login con username (l'API lo supporta) e più account o server sullo stesso telefono.
+12. **App Android**: login con username (l'API lo supporta) e più account o server sullo stesso telefono.
 
 ## Operatività e pulizia
 
-12. **Pulizia del codice.** Quando le vecchie sessioni saranno scadute (24 ore dalle ultime emesse prima di `002`),
+13. **Pulizia del codice.** Quando le vecchie sessioni saranno scadute (24 ore dalle ultime emesse prima di `002`),
     rimuovere il percorso legacy `user_sessions` insieme a `CreateUser`, `UpdateProfile` e `CreateSession`.
-13. **Modello dati.** Calcolare le scadenze dei token con l'orologio del database; un limite configurabile di space
+14. **Modello dati.** Calcolare le scadenze dei token con l'orologio del database; un limite configurabile di space
     per account con registrazione aperta.
-14. **Compose con Podman.**
+15. **Compose con Podman.**
     - `podman-compose up --wait` resta in attesa del container `migrate`, che termina subito.
     - `up --build` non ricrea i container già avviati.
     - Documentare o adattare il `compose.yaml`.
-15. **Scala e operatività.** Misurare la contesa del lock transazionale comune prima di introdurre lock per
+16. **Scala e operatività.** Misurare la contesa del lock transazionale comune prima di introdurre lock per
     space/sessione, metriche dedicate o un broker.

@@ -27,6 +27,9 @@ di uno dei due: va corretto, non interpretato.
 | `GET /v1/events` | Avviso che qualcosa è cambiato (SSE) | fatto |
 | `GET /v1/capabilities` | Che cosa sa fare questo server | fatto |
 | `PUT`, `DELETE /v1/devices/me` | Registrazione per le push | fatto |
+| `POST`, `GET /v1/keys`; `PATCH`, `DELETE /v1/keys/{key}` | Chiavi API dell'account, con la sessione | fatto |
+| `GET /v1/agent/spaces`; `GET`, `POST /v1/agent/spaces/{space}/projects`, `…/notes`, `…/tasks` | Ciò che una chiave raggiunge; elenchi e creazioni | fatto |
+| `PATCH`, `DELETE /v1/agent/projects/{project}`; `GET`, `PATCH`, `DELETE /v1/agent/notes/{note}`, `/v1/agent/tasks/{task}` | Un record, con una chiave | fatto |
 
 ## Convenzioni
 
@@ -45,17 +48,19 @@ di uno dei due: va corretto, non interpretato.
 | Stato | `code` | Quando |
 | --- | --- | --- |
 | 400 | `invalid_json` | Body che non è un oggetto JSON con i campi previsti |
-| 400 | `invalid_input` | Un campo, un ID o un numero di record fuori dalle regole |
+| 400 | `invalid_input` | Un campo, un ID o un numero di record fuori dalle regole. Nelle route delle [chiavi](#chiavi-api) porta anche `field` |
 | 400 | `hash_mismatch` | Un'immagine il cui contenuto non ha l'impronta del percorso |
 | 401 | `unauthorized` | Token assente, scaduto o revocato |
 | 401 | `invalid_credentials` | Username, email o password sbagliati |
 | 403 | `forbidden` | Il ruolo non permette l'azione; registrazione chiusa |
 | 404 | `not_found` | La cosa non esiste, **oppure** chi chiama non la può vedere: le due non si distinguono mai |
-| 409 | `conflict` | Versione superata di uno space |
+| 409 | `conflict` | Versione superata di uno space; `revision` superata nella modifica di una [chiave](#chiavi-api) |
 | 409 | `username_exists`, `email_exists` | Registrazione o profilo |
 | 409 | `already_member` | Invito a uno space di cui si è già membri |
 | 409 | `space_full` | Troppi membri o troppi inviti in attesa |
 | 409 | `reset_required` | Il cursore appartiene a un'altra storia: vedi [Reset](#reset). Porta anche `epoch` |
+| 409 | `too_many_keys` | L'account ha già 20 chiavi API |
+| 409 | `name_taken` | Una chiave crea o rinomina un progetto sul nome di un altro progetto dello space |
 | 410 | `gone` | Invito scaduto, usato o revocato |
 | 411 | `length_required` | Immagine caricata senza `Content-Length` |
 | 413 | `body_too_large` | Body JSON oltre il limite |
@@ -628,6 +633,188 @@ deve poter scaricare le immagini delle note condivise.
   guardare il token, e lo annuncia con `sync.blobs = false`; le note con immagini si sincronizzano lo stesso, con
   tutte le immagini in `missing_blobs`.
 
+## Chiavi API
+
+Una chiave lascia che un programma (un server MCP, uno script) agisca **per l'account** entro ciò che l'account gli
+concede: per ogni space, quali tipi di contenuto, e per ogni tipo quali azioni. Una chiave non raggiunge mai più del
+suo account: il permesso su uno space è legato alla membership, e il ruolo decide comunque (`cloud.Can`).
+
+### Gestione, con la sessione
+
+| Metodo e percorso | Comportamento |
+| --- | --- |
+| `POST /v1/keys` | `{"name","password","expires_at","grants"}`; `201` con la chiave e il suo `secret` |
+| `GET /v1/keys` | `200`, le chiavi dell'account dalla più recente, senza segreto |
+| `PATCH /v1/keys/{key}` | `{"name"}` rinomina; `{"grants","password"}` sostituisce tutti i permessi. `200` con la chiave |
+| `DELETE /v1/keys/{key}` | Revoca: `204`. La richiesta successiva della chiave è `401` |
+
+```json
+{
+  "id": "…", "name": "Claude Desktop", "created_at": "…", "expires_at": null, "last_used_at": "…",
+  "expired": false,
+  "grants": [{"space_id": "…", "actions": {"note": ["read", "create"], "task": ["read", "complete", "reschedule"]}}],
+  "secret": "pallino_…"
+}
+```
+
+- Il segreto è `pallino_` seguito da 43 caratteri base64url. Il server ne conserva solo l'impronta SHA-256, come
+  per gli inviti: `secret` c'è **solo** nella risposta di `POST`, e non si può rileggere.
+- Creare una chiave, e cambiarne i permessi, chiede di nuovo la password (`401 invalid_credentials` se è
+  sbagliata): una chiave sopravvive alla sessione che la crea, e un access token rubato non deve diventare un
+  accesso che dura. Rinominare non la chiede. Queste due route hanno il limite di frequenza del login.
+- `name`: 1–100 caratteri, senza a capo. `expires_at`: facoltativo, nel futuro (`400` con `field: "expires_at"`
+  altrimenti); `null` non scade. Una chiave scaduta è `401` e resta nell'elenco con `expired: true` finché non la si
+  revoca.
+- `grants`: al massimo 100 space, ciascuno una volta, ciascuno con almeno un'azione (`400`, `field: "grants"`).
+  Ogni tipo ha le sue azioni (tabella sotto); un'azione che il tipo non conosce, ripetuta, o un'azione diversa da
+  `read` e `create` senza `read` sullo stesso tipo sono `400`, `field: "actions"`: chi modifica o elimina un record
+  lo vede. Uno space di cui l'account non è membro: `404`, e nessuna chiave viene creata. Una chiave senza permessi
+  è valida e non raggiunge nulla.
+- Al massimo 20 chiavi per account, scadute comprese: `409 too_many_keys`.
+- Una chiave di un altro account, o sconosciuta: `404`.
+- `last_used_at` si muove al più una volta al minuto.
+- Il permesso su uno space sparisce con la membership: chi esce, è rimosso o vede eliminato lo space lo perde su
+  ogni sua chiave, e rientrare non lo riporta. Cambiare la password **non** revoca le chiavi; eliminare l'account sì.
+
+### Le azioni
+
+| Tipo | Azione | Che cosa permette |
+| --- | --- | --- |
+| `project` | `read` | Elencare i progetti dello space |
+| | `create` | Creare un progetto |
+| | `rename` | Rinominarlo |
+| | `delete` | Eliminarlo: note e task restano nello space senza progetto |
+| `note` | `read` | Elencare e leggere le note |
+| | `create` | Creare una nota, con tipo, fissata, archiviata, tag e progetto |
+| | `edit` | Cambiare `title` e `body` |
+| | `organize` | Cambiare `pinned`, `archived`, `tags`, `project_id` |
+| | `delete` | Eliminarla, con le sue versioni |
+| `task` | `read` | Elencare e leggere le task |
+| | `create` | Creare una task, con tutti i suoi campi |
+| | `complete` | Cambiare `done`: completare (vedi sotto) o rimettere da fare |
+| | `reschedule` | Cambiare `due`, `time`, `deadline`, `deadline_time` |
+| | `edit` | Cambiare ogni altro campo, collegamenti compresi |
+| | `delete` | Eliminarla: le sottotask restano senza padre |
+
+Una modifica chiede **tutte** le azioni dei campi che nomina: `{"done": true, "due": "…"}` chiede `complete` e
+`reschedule`. Mancandone una è `403 forbidden` e non cambia nulla.
+
+### Con la chiave
+
+`Authorization: Bearer pallino_…`. Una chiave apre **solo** le route `/v1/agent/…`, e una sessione non le apre:
+nell'uno e nell'altro caso `401`. Chiave revocata, scaduta o sconosciuta: `401`.
+
+| Metodo e percorso | Azione | Comportamento |
+| --- | --- | --- |
+| `GET /v1/agent/spaces` | | `200 {"spaces": […]}`: gli space che la chiave raggiunge |
+| `GET /v1/agent/spaces/{space}/projects` | `read` | `200 {"projects": […]}`, per nome |
+| `POST /v1/agent/spaces/{space}/projects` | `create` | `{"name"}`; `201` con il progetto. Nome già nello space: `409 name_taken` |
+| `PATCH /v1/agent/projects/{project}` | `rename` | `{"name","revision"}`; `200` |
+| `DELETE /v1/agent/projects/{project}` | `delete` | `204` |
+| `GET /v1/agent/spaces/{space}/notes` | `read` | `200 {"notes": […], "more"}`, senza `body`, dalla modifica più recente |
+| `GET /v1/agent/notes/{note}` | `read` | `200`, con `body` |
+| `POST /v1/agent/spaces/{space}/notes` | `create` | `{"title","body","type","pinned","archived","tags","project_id"}`, tutti facoltativi; `201` |
+| `PATCH /v1/agent/notes/{note}` | per campo | `{"title","body","pinned","archived","tags","project_id","revision"}`; `200` |
+| `DELETE /v1/agent/notes/{note}` | `delete` | `204` |
+| `GET /v1/agent/spaces/{space}/tasks` | `read` | `200 {"tasks": […], "more"}`, per giorno (quelle senza per ultime), poi dalla più recente |
+| `GET /v1/agent/tasks/{task}` | `read` | `200` |
+| `POST /v1/agent/spaces/{space}/tasks` | `create` | I campi di una task (sotto), `title` obbligatorio, e `today`; `201` |
+| `PATCH /v1/agent/tasks/{task}` | per campo | I campi di una task, `done`, `started`, `today`, `revision`; `200` |
+| `DELETE /v1/agent/tasks/{task}` | `delete` | `204` |
+
+Che cosa risponde una chiave che non può:
+
+- Uno space che non raggiunge, e un record che non esiste, che l'account non vede o che la chiave non può leggere
+  (manca `read` sul suo tipo): `404`, sempre la stessa risposta. Una chiave non sa mai che esiste ciò che non legge.
+- Un'azione che manca in uno space che raggiunge: `403 forbidden`. Una chiave con solo `create` crea e riceve ciò che
+  ha creato, ma l'elenco è `403` e il record letto per ID `404`.
+- `revision`, se non è 0, è quella da cui è stata fatta la modifica: se il record ne ha un'altra, `409 conflict` e
+  nulla cambia. Senza, la modifica vale su ciò che il server ha.
+- Un valore che il record non può prendere: `400 invalid_input` con `field`, il nome del campo (o del parametro).
+  Un campo sconosciuto nel body è `400 invalid_json`; un parametro sconosciuto o ripetuto è `400` con il suo nome.
+
+```json
+{"error": {"code": "invalid_input", "message": "invalid due", "field": "due"}}
+```
+
+Uno space come lo vede una chiave:
+
+```json
+{"id": "…", "name": "Casa", "role": "owner", "membership_id": "…",
+ "members": [{"id": "…", "name": "Gabriele", "role": "owner"}, {"id": "…", "name": "Anna", "role": "member"}],
+ "actions": {"note": ["read", "create"], "task": ["read", "complete"]}}
+```
+
+`membership_id` è l'account in quello space: è ciò che va in `who` per assegnargli una task; gli altri `id` di
+`members` sono gli altri membri.
+
+### Note e task come le vede una chiave
+
+Una chiave non vede `data` (DATA.md): vede i suoi campi per nome, letti come li legge l'app (un valore che manca o
+che non si capisce vale il suo default), e li scrive come li scrive l'app. Ciò che il server non conosce resta com'è.
+
+```json
+{"id": "…", "space_id": "…", "project_id": null, "type": "list", "title": "Spesa", "body": "- latte\n- pane",
+ "pinned": false, "archived": false, "tags": ["casa"], "created_at": "…", "updated_at": "…", "revision": 131,
+ "updated_by": "…"}
+```
+
+```json
+{"id": "…", "space_id": "…", "project_id": null, "note_id": null, "parent_id": null,
+ "title": "Corsa", "desc": "", "due": "2026-11-19", "time": "07:30", "deadline": null, "deadline_time": "",
+ "prio": 2, "duration_minutes": 30, "tags": [], "who": "", "location": "", "done": false, "started": false,
+ "recurrence": {"unit": "day", "interval": 1, "from_completion": false}, "habit": {"total": 12, "streak": 4, "best": 9},
+ "updated_at": "…", "revision": 132, "updated_by": "…"}
+```
+
+- Giorni `AAAA-MM-GG`, ore `HH:MM` sulle 24 ore (nel `data` l'app le tiene come `5:00 PM`); `""` o `null` è
+  nessuna ora. `habit` c'è solo per una task ricorrente.
+- `type` di una nota: `note`, `list`, `template`, `bookmark`; si sceglie alla creazione (default `note`). Un template
+  non è mai fissato né archiviato (`400`). `body` con `\r\n` diventa `\n`.
+- `prio` 1–4; `duration_minutes` 1–1440 o `null`; `tags` al massimo 3, senza ripetizioni a meno di maiuscole, 1–50
+  caratteri; `title` di una task fino a 500 caratteri senza a capo; `who` fino a 100 e `location` fino a 200, senza
+  a capo; `recurrence` `null` o un'unità (`day`, `week`, `month`, `year`, `weekday`) con `interval` 1–999 (1 per
+  `weekday`).
+- I collegamenti (`project_id`, `note_id`, `parent_id`) devono essere record vivi dello **stesso space**, e le task
+  restano su due livelli: un padre che ha a sua volta un padre, la task stessa, o un padre per una task che ha
+  sottotask sono `400 parent_id`. Dove un dispositivo vedrebbe il collegamento svuotato, una chiave riceve l'errore.
+  Le chiavi non spostano record fra space.
+- Una task spostata a un giorno o un'ora successivi, se era avviata a mano, torna da fare, salvo che la stessa
+  modifica la avvii; una ricorrente ha sempre un giorno (oggi, o il primo giorno feriale) e il suo giorno del mese.
+  Lo fa l'app quando salva una task, e lo fa il server.
+
+#### Completare una task
+
+`{"done": true}` completa l'occorrenza, come nell'app:
+
+- una task senza ricorrenza diventa fatta, e non più avviata;
+- una task **ricorrente** resta da fare e torna alla **prossima data** della sua regola dopo `today` (dal suo giorno,
+  o da `today` se non ne ha): finché la ricorrenza c'è, continua a ripresentarsi. `habit` conta il completamento,
+  restano solo i promemoria relativi (`before N`), e le sue sottotask senza ricorrenza tornano da fare, spostate di
+  altrettanti giorni;
+- `{"done": false}` rimette da fare una task fatta; completare una task già fatta non cambia nulla.
+
+`today` è il giorno di chi chiama, `AAAA-MM-GG`: il server non conosce il fuso dell'utente. Senza, vale il giorno UTC
+del server; più di un giorno lontano da esso è `400 today`.
+
+#### Elenchi
+
+Parametri di `GET …/notes`: `q` (nel titolo o nel corpo, maiuscole a parte), `type`, `archived` (`true`, `false`),
+`project_id`. Di `GET …/tasks`: `q` (nel titolo o nella descrizione), `done`, `due_from`, `due_to` (giorni, compresi:
+una task senza giorno è fuori da ogni limite), `project_id`, `note_id`, `parent_id`. Per entrambi `limit` (1–200,
+default 50) e `offset` (0–100000); `more` dice se c'è un'altra pagina.
+
+### Che cosa fa una scrittura
+
+Una scrittura di una chiave è una modifica **dell'account**, fatta ora. Passa dalle stesse regole della
+sincronizzazione, con `base_revision` la revisione corrente del record: prende una revisione, muove la testa di ogni
+membro dello space (SSE e FCM avvisano), lascia le tombstone, ripara i collegamenti; `updated_by` è la membership
+dell'account. I telefoni la ricevono al giro successivo come quella di un altro suo dispositivo.
+
+Un testo di nota che una chiave sostituisce diventa **sempre** una versione (`overwritten`), anche entro i 10 minuti
+in cui l'autore che continua a scrivere non ne accumula: un programma che riscrive una nota non è il suo autore che
+sta ancora scrivendo.
+
 ## Capacità
 
 `GET /v1/capabilities`, senza autenticazione:
@@ -643,6 +830,12 @@ deve poter scaricare le immagini delle note condivise.
       "note_blobs": 100, "blob_bytes": 10485760, "space_blob_bytes": 1073741824,
       "space_members": 50, "space_invitations": 20, "note_versions": 50
     }
+  },
+  "agent": {
+    "keys": 20, "page": 200,
+    "actions": {"project": ["read", "create", "rename", "delete"],
+                "note": ["read", "create", "edit", "organize", "delete"],
+                "task": ["read", "create", "edit", "complete", "reschedule", "delete"]}
   }
 }
 ```
@@ -652,6 +845,9 @@ deve poter scaricare le immagini delle note condivise.
 - Il client manda solo i tipi in `kinds`, mostra inviti e membri solo con `sharing`, versioni solo con `versions`,
   e rispetta i limiti prima di inviare.
 - `push_project_id` è vuoto se FCM non è configurato.
+- `agent`: le [chiavi API](#chiavi-api). `keys` è quante ne può avere un account, `page` quanti record al massimo
+  dà un elenco, `actions` il vocabolario dei permessi per tipo, nell'ordine in cui mostrarli. Un server senza
+  `agent` non ha chiavi.
 
 ## SSE
 

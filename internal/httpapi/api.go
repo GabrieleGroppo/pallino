@@ -35,6 +35,8 @@ type Store interface {
 	ContentStore
 	VersionStore
 	BlobIndex
+	KeyStore
+	AgentStore
 }
 
 type Options struct {
@@ -84,6 +86,8 @@ func NewWithOptions(store Store, logger *slog.Logger, options Options) http.Hand
 	a.blobRoutes(mux)
 	a.eventRoutes(mux)
 	a.capabilityRoutes(mux)
+	a.keyRoutes(mux)
+	a.agentRoutes(mux)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")

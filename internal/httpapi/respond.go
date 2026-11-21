@@ -87,6 +87,12 @@ func cloudError(w http.ResponseWriter, err error) {
 		unauthorized(w)
 		return
 	}
+	var invalid cloud.InvalidField
+	if errors.As(err, &invalid) {
+		// A request of an API key is told which field it got wrong: a program, or a model, can fix it.
+		writeJSON(w, 400, map[string]any{"error": map[string]string{"code": "invalid_input", "message": invalid.Error(), "field": invalid.Field}})
+		return
+	}
 	for _, r := range refusals {
 		if errors.Is(err, r.err) {
 			status, code = r.status, r.code
@@ -115,6 +121,8 @@ var refusals = []struct {
 	{cloud.ErrHashMismatch, 400, "hash_mismatch"},
 	{cloud.ErrUnsupportedMedia, 415, "unsupported_media_type"},
 	{cloud.ErrDisabled, 503, "disabled"},
+	{cloud.ErrTooManyKeys, 409, "too_many_keys"},
+	{cloud.ErrNameTaken, 409, "name_taken"},
 	{cloud.ErrNotImplemented, 501, "not_implemented"},
 }
 

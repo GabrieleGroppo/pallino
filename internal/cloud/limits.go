@@ -32,6 +32,10 @@ type Limits struct {
 	// VersionWindow: the same account overwriting its own text again within this time is still writing it, and no
 	// version is kept in between.
 	VersionWindow time.Duration
+
+	// API keys.
+	AccountKeys int // keys of one account, expired ones included
+	KeyPage     int // records one listing of a key returns at most
 }
 
 // DefaultLimits are the limits of this release.
@@ -56,4 +60,7 @@ var DefaultLimits = Limits{
 
 	NoteVersions:  50,
 	VersionWindow: 10 * time.Minute,
+
+	AccountKeys: 20,
+	KeyPage:     200,
 }
