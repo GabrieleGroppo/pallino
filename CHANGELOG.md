@@ -38,6 +38,8 @@ Tests, docs, refactors and CI get no line.
 - Import in the header of Notes: a note, a zip of notes, or notes with their pictures, into the space shown.
 - Print a note, or save it as PDF.
 - Search at the top of Add, also opened with a swipe down.
+- Skip in the review of today (Focus): a swipe down, or the Skip button, puts a task aside without changing it; once
+  the others are through, Review skipped goes back to the ones left.
 - Material You: a switch in Profile gives lists, sheets and menus the wallpaper's colours.
 
 ### Changed

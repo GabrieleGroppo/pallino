@@ -39,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +64,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
@@ -76,6 +76,8 @@ import com.gabriele.pallino.logic.Ranked
 import com.gabriele.pallino.logic.rank
 import com.gabriele.pallino.logic.prioMarks
 import com.gabriele.pallino.logic.rankAll
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlin.math.abs
@@ -289,33 +291,61 @@ private fun FocusRow(n: Int, r: Ranked, c: Space, inProgress: Boolean, onOpen: (
 
 // ---------------------------------------------------------------- swipe review
 
+/** What letting a card go does: the review's three decisions, and Skip, which leaves the task as it is. */
+private enum class Move(val label: String, val icon: ImageVector, val stampAt: Alignment, val decision: Decision?) {
+    Done("Done", AppIcons.Check, Alignment.TopStart, Decision.Done),
+    Discard("Discard", AppIcons.Close, Alignment.TopEnd, Decision.Discard),
+    Tomorrow("Tomorrow", AppIcons.Snooze, Alignment.BottomCenter, Decision.Snooze),
+    Skip("Skip", AppIcons.Skip, Alignment.TopCenter, null),
+}
 
+/**
+ * Where a card dragged by [o] is going, and how far towards [threshold] (1: letting it go there decides). Across
+ * the threshold sideways wins, as it always has; short of it, the way it moved most.
+ */
+private fun heading(o: Offset, threshold: Float): Pair<Move, Float>? {
+    val sideways = abs(o.x) > threshold || (abs(o.y) <= threshold && abs(o.x) >= abs(o.y))
+    val along = if (sideways) o.x else o.y
+    if (abs(along) < 24f) return null
+    val move = when {
+        sideways -> if (along > 0) Move.Done else Move.Discard
+        else -> if (along < 0) Move.Tomorrow else Move.Skip
+    }
+    return move to (abs(along) / threshold).coerceIn(0f, 1f)
+}
+
+/** A card dealt with: where the review was before it, and for a decision what undoes it. */
+private class Step(val before: ReviewQueue, val decision: Decision?, val undo: Deferred<FocusViewModel.Undo>?)
 
 @Composable
 private fun ReviewDeck(state: FocusUiState, viewModel: FocusViewModel, onExit: () -> Unit) {
     // Fixed when the review starts, so the order doesn't reshuffle under the user's thumb.
-    val queue = remember { state.todayQueue.map { it.task.id } }
-    var index by remember { mutableIntStateOf(0) }
-    val history = remember { mutableStateListOf<FocusViewModel.Undo>() }
+    var queue by remember { mutableStateOf(ReviewQueue(state.todayQueue.map { it.task.id })) }
+    val history = remember { mutableStateListOf<Step>() }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    val current: Task? = queue.getOrNull(index)?.let { id -> state.tasks.firstOrNull { it.id == id } }
-    val next: Task? = queue.getOrNull(index + 1)?.let { id -> state.tasks.firstOrNull { it.id == id } }
+    fun taskOf(id: TaskId?): Task? = id?.let { i -> state.tasks.firstOrNull { it.id == i } }
+    // still for today: not done meanwhile (elsewhere, or a habit moved to its next day)
+    fun isLeft(id: TaskId) = state.todayQueue.any { it.task.id == id }
+    val current: Task? = taskOf(queue.current)
+    val next: Task? = taskOf(queue.next)
     val offset = remember(current?.id) { Animatable(Offset.Zero, Offset.VectorConverter) }
     var deckSize by remember { mutableStateOf(IntSize.Zero) }
 
-    fun decide(d: Decision) {
+    fun settle(m: Move) {
         val t = current ?: return
-        index++
-        scope.launch { history.add(viewModel.decide(t, d)) }
+        val d = m.decision
+        history.add(Step(queue, d, d?.let { scope.async { viewModel.decide(t, it) } }))
+        queue = if (d == null) queue.skip() else queue.decided()
     }
 
     fun undo() {
         if (history.isEmpty() || busy) return
-        val u = history.removeAt(history.lastIndex)
-        index--
-        scope.launch { viewModel.undo(u) }
+        val step = history.removeAt(history.lastIndex)
+        queue = step.before
+        // a skip changed nothing but the order
+        step.undo?.let { u -> scope.launch { viewModel.undo(u.await()) } }
     }
 
     val h = NeutralHeader
@@ -332,7 +362,7 @@ private fun ReviewDeck(state: FocusUiState, viewModel: FocusViewModel, onExit: (
             RoundIconButton(AppIcons.Close, "Close review", onExit, background = h.fill, tint = h.fg)
             Column(Modifier.weight(1f)) {
                 Text("Today", color = h.fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("Most important first", color = h.fg.copy(alpha = 0.8f), fontSize = 13.sp)
+                Text(if (queue.pass > 1) "Skipped, most important first" else "Most important first", color = h.fg.copy(alpha = 0.8f), fontSize = 13.sp)
             }
             if (history.isNotEmpty()) {
                 Pill(onClick = { undo() }, background = h.fill, height = 40.dp, startPad = 12.dp, endPad = 14.dp) {
@@ -343,23 +373,27 @@ private fun ReviewDeck(state: FocusUiState, viewModel: FocusViewModel, onExit: (
         }
 
         if (current == null) {
-            ReviewDone(history, h, Modifier.weight(1f), onExit)
+            ReviewDone(
+                history, queue.skipped.count(::isLeft), h, Modifier.weight(1f),
+                onSkipped = { queue = queue.backToSkipped(::isLeft) }, onExit = onExit,
+            )
         } else {
             val w = deckSize.width.toFloat()
             val deckH = deckSize.height.toFloat()
             val threshold = w * 0.28f
 
-            fun fling(d: Decision) {
+            fun fling(m: Move) {
                 if (busy) return
                 busy = true
                 scope.launch {
-                    val target = when (d) {
-                        Decision.Done -> Offset(w * 1.4f, offset.value.y)
-                        Decision.Discard -> Offset(-w * 1.4f, offset.value.y)
-                        Decision.Snooze -> Offset(offset.value.x, -deckH * 1.2f)
+                    val target = when (m) {
+                        Move.Done -> Offset(w * 1.4f, offset.value.y)
+                        Move.Discard -> Offset(-w * 1.4f, offset.value.y)
+                        Move.Tomorrow -> Offset(offset.value.x, -deckH * 1.2f)
+                        Move.Skip -> Offset(offset.value.x, deckH * 1.2f)
                     }
                     offset.animateTo(target, tween(220))
-                    decide(d)
+                    settle(m)
                     busy = false
                 }
             }
@@ -368,12 +402,14 @@ private fun ReviewDeck(state: FocusUiState, viewModel: FocusViewModel, onExit: (
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
+                    // a card dragged down passes over the buttons, not under them
+                    .zIndex(1f)
                     .onSizeChanged { deckSize = it },
             ) {
                 // the next card waits underneath
                 if (next != null) {
                     TaskCard(
-                        next, state.spaceOf(next.space), rank(next, state.context), index + 2, queue.size,
+                        next, state.spaceOf(next.space), rank(next, state.context), queue.index + 2, queue.cards.size, queue.rankOf(next.id),
                         Modifier
                             .fillMaxSize()
                             .graphicsLayer {
@@ -385,8 +421,9 @@ private fun ReviewDeck(state: FocusUiState, viewModel: FocusViewModel, onExit: (
                             },
                     )
                 }
+                val going = heading(offset.value, threshold)
                 TaskCard(
-                    current, state.spaceOf(current.space), rank(current, state.context), index + 1, queue.size,
+                    current, state.spaceOf(current.space), rank(current, state.context), queue.index + 1, queue.cards.size, queue.rankOf(current.id),
                     Modifier
                         .fillMaxSize()
                         .padding(bottom = 16.dp)
@@ -398,13 +435,9 @@ private fun ReviewDeck(state: FocusUiState, viewModel: FocusViewModel, onExit: (
                         .pointerInput(current.id) {
                             detectDragGestures(
                                 onDragEnd = {
-                                    val o = offset.value
-                                    when {
-                                        o.x > threshold -> fling(Decision.Done)
-                                        o.x < -threshold -> fling(Decision.Discard)
-                                        o.y < -threshold && -o.y > abs(o.x) -> fling(Decision.Snooze)
-                                        else -> scope.launch { offset.animateTo(Offset.Zero, spring()) }
-                                    }
+                                    val (m, strength) = heading(offset.value, threshold) ?: (null to 0f)
+                                    if (m != null && strength >= 1f) fling(m)
+                                    else scope.launch { offset.animateTo(Offset.Zero, spring()) }
                                 },
                                 onDragCancel = { scope.launch { offset.animateTo(Offset.Zero, spring()) } },
                             ) { change, drag ->
@@ -412,25 +445,18 @@ private fun ReviewDeck(state: FocusUiState, viewModel: FocusViewModel, onExit: (
                                 scope.launch { offset.snapTo(offset.value + drag) }
                             }
                         },
-                    stamp = when {
-                        offset.value.x > 24f -> Stamp("Done", AppIcons.Check, (offset.value.x / threshold).coerceIn(0f, 1f), Alignment.TopStart)
-                        offset.value.x < -24f -> Stamp("Discard", AppIcons.Close, (-offset.value.x / threshold).coerceIn(0f, 1f), Alignment.TopEnd)
-                        offset.value.y < -24f -> Stamp("Tomorrow", AppIcons.Snooze, (-offset.value.y / threshold).coerceIn(0f, 1f), Alignment.BottomCenter)
-                        else -> null
-                    },
+                    stamp = going?.let { (m, strength) -> Stamp(m.label, m.icon, strength, m.stampAt) },
                 )
             }
 
-            // the same three choices as buttons
+            // the same four choices as buttons
             DeckButtons(
-                onDiscard = { fling(Decision.Discard) },
-                onSnooze = { fling(Decision.Snooze) },
-                onDone = { fling(Decision.Done) },
+                onMove = ::fling,
                 doneColor = state.spaceOf(current.space).main,
                 h = h,
             )
             Text(
-                "Swipe right when done, left to discard, up for tomorrow.",
+                "Swipe right when done, left to discard, up for tomorrow, down to skip.",
                 color = h.fg.copy(alpha = 0.7f), fontSize = 13.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -442,7 +468,7 @@ private class Stamp(val label: String, val icon: ImageVector, val strength: Floa
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, modifier: Modifier, stamp: Stamp? = null) {
+private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, place: Int, modifier: Modifier, stamp: Stamp? = null) {
     val h = c.header
     Box(
         modifier
@@ -479,7 +505,7 @@ private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, mo
             ) {
                 Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.padding(top = 2.dp).size(16.dp))
                 Column {
-                    Text("Why it’s #$position", color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Why it’s #$place", color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(r.reasons.ifEmpty { listOf("Planned for today") }.joinToString(" · "), color = h.fg, fontSize = 14.sp, lineHeight = 20.sp)
                 }
             }
@@ -508,29 +534,31 @@ private fun CardMeta(icon: ImageVector, text: String, h: Header) {
     }
 }
 
-/** Discard · Tomorrow · Done, under the card. */
+/** Discard · Tomorrow · Skip · Done, under the card. */
 @Composable
-private fun DeckButtons(onDiscard: () -> Unit, onSnooze: () -> Unit, onDone: () -> Unit, doneColor: Color, h: Header) {
+private fun DeckButtons(onMove: (Move) -> Unit, doneColor: Color, h: Header) {
     // white on the charcoal; raised cards on the grey of low colour
     val bg = if (Appearance.lowColour) Ink.Elevated else Color.White
     val fg = if (Appearance.lowColour) Ink.Text else Ink.Neutral
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
-        DeckButton(AppIcons.Close, "Discard", 60.dp, bg, fg, h, onDiscard)
-        DeckButton(AppIcons.Snooze, "Tomorrow", 52.dp, bg, fg, h, onSnooze)
-        DeckButton(AppIcons.Check, "Done", 68.dp, doneColor, Color.White, h, onDone)
+        DeckButton(Move.Discard, 60.dp, bg, fg, h, onMove)
+        DeckButton(Move.Tomorrow, 52.dp, bg, fg, h, onMove)
+        DeckButton(Move.Skip, 52.dp, bg, fg, h, onMove)
+        DeckButton(Move.Done, 68.dp, doneColor, Color.White, h, onMove)
     }
 }
 
 @Composable
-private fun DeckButton(icon: ImageVector, label: String, size: Dp, bg: Color, fg: Color, h: Header, onClick: () -> Unit) {
+private fun DeckButton(m: Move, size: Dp, bg: Color, fg: Color, h: Header, onMove: (Move) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        RoundIconButton(icon, label, onClick, size = size, iconSize = 26.dp, background = bg, tint = fg)
-        Text(label, color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        RoundIconButton(m.icon, m.label, { onMove(m) }, size = size, iconSize = 26.dp, background = bg, tint = fg)
+        Text(m.label, color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
+/** The end of a pass: what was decided, and the cards skipped for now, to go through again or leave. */
 @Composable
-private fun ReviewDone(history: List<FocusViewModel.Undo>, h: Header, modifier: Modifier, onExit: () -> Unit) {
+private fun ReviewDone(history: List<Step>, skipped: Int, h: Header, modifier: Modifier, onSkipped: () -> Unit, onExit: () -> Unit) {
     val done = history.count { it.decision == Decision.Done }
     val snoozed = history.count { it.decision == Decision.Snooze }
     val discarded = history.count { it.decision == Decision.Discard }
@@ -540,16 +568,24 @@ private fun ReviewDone(history: List<FocusViewModel.Undo>, h: Header, modifier: 
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
     ) {
         Box(Modifier.size(88.dp).background(h.strong, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(AppIcons.StarFilled, null, tint = h.onStrong, modifier = Modifier.size(44.dp))
+            Icon(if (skipped > 0) AppIcons.Skip else AppIcons.StarFilled, null, tint = h.onStrong, modifier = Modifier.size(44.dp))
         }
-        Text("All clear for today", color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+        Text(
+            if (skipped > 0) "$skipped " + (if (skipped == 1) "task" else "tasks") + " skipped" else "All clear for today",
+            color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+        )
         Text(
             "$done done · $snoozed moved to tomorrow · $discarded discarded",
             color = h.fg.copy(alpha = 0.85f), fontSize = 15.sp, textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
-        Pill(onClick = onExit, background = h.strong, height = 52.dp, startPad = 24.dp, endPad = 24.dp) {
-            Text("Back to Focus", color = h.onStrong, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        if (skipped > 0) {
+            Pill(onClick = onSkipped, background = h.strong, height = 52.dp, startPad = 24.dp, endPad = 24.dp) {
+                Text("Review skipped", color = h.onStrong, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+        Pill(onClick = onExit, background = if (skipped > 0) h.fill else h.strong, height = 52.dp, startPad = 24.dp, endPad = 24.dp) {
+            Text("Back to Focus", color = if (skipped > 0) h.fg else h.onStrong, fontSize = 16.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
