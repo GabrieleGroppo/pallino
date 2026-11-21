@@ -1,0 +1,15 @@
+# The secret scan of CI (gitleaks-action) reads this file: gitleaks' own rules, minus what in this repository's
+# history only looks like a secret. Each entry is one exact kind of value, so a real key next to it is still found.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test data and documentation that look like secrets"
+regexes = [
+  # migration file names, listed by the tests next to "001_auth.sql": "auth" reads as a keyword to generic-api-key
+  '''^\d{3}_[a-z0-9_]+\.sql$''',
+  # the idempotency key of a test in internal/cloud/cloud_test.go
+  '''^6f0c9a8e-1b2c-4d3e-8f4a-5b6c7d8e9f00$''',
+  # the placeholder in README's curl examples
+  '''^INSERIRE_TOKEN$''',
+]
