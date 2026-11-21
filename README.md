@@ -171,8 +171,10 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
 ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Una scadenza basta da sola: scaduta (anche
 oggi, passata la sua ora) o di oggi è *Do now*, di domani in cima a *Up next*, entro tre giorni in *Up next*. Nel prototipo la
 "scelta dell'AI" è un punteggio a regole. **Review today** passa le task di oggi una alla volta,
-in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scarta, in su = domani
-(o i tre pulsanti), con Annulla per l'ultima scelta.
+in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scarta, in su = domani, in giù = salta
+(o i quattro pulsanti), con Annulla per l'ultima scelta. **Skip** non cambia la task: la mette da parte e passa alla
+successiva. Finite le altre, la review dice quante ne hai saltate e *Review skipped* le ripropone (nello stesso ordine,
+senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per oggi.
 
 **Subtask** (due livelli: task e subtask, una subtask non ha subtask): nella lista Tasks stanno rientrate
 sotto il genitore, che mostra "2/3" e si può chiudere. Le subtask si fanno **per associazione**: si scrive
