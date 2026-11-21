@@ -48,7 +48,7 @@ class KeystoreSessionVault(context: Context) : SessionVault {
         return SavedSession(server, profile, token, expiresAt, refresh, refreshExpiresAt)
     }
 
-    // written to disk before it returns: a renewed pair replaces the spent one, which the server won't take again
+    // written to disk before it returns: once the renewed pair is used, the spent one would end the session
     override fun save(session: SavedSession) = prefs.edit(commit = true) {
         putString(SERVER, session.server)
         putString("user_id", session.profile.id)

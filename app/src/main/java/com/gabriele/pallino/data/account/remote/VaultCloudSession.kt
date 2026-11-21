@@ -16,10 +16,12 @@ import java.time.Duration
 /**
  * [CloudSession] with its tokens in a [SessionVault], the one owner of them: every call that is the user's goes through
  * [authorized]. An access token lasts 15 minutes; shortly before it ends, or when the server says it has, the refresh
- * token renews both (the server rotates them, and a spent refresh token used again ends the session). Renewals happen
- * one at a time: whoever waits for one uses the pair it brought. The session ends only when the server refuses the
- * refresh (90 days without the app, a password changed, a sign-out elsewhere): who it was for stays, to sign in
- * again, and nothing on the phone is touched. No network is not an ended session.
+ * token renews both (the server rotates them). A renewal whose answer never arrives keeps the old refresh token, and
+ * the next one asks again with it: the server takes it back as long as the pair it made hasn't been used, while a
+ * spent refresh token used again after that ends the session. Renewals happen one at a time: whoever waits for one
+ * uses the pair it brought. The session ends only when the server refuses the refresh (90 days without the app, a
+ * password changed, a sign-out elsewhere): who it was for stays, to sign in again, and nothing on the phone is
+ * touched. No network is not an ended session.
  */
 class VaultCloudSession(private val api: CloudApi, private val vault: SessionVault, private val clock: Clock = Clock.systemUTC()) : MutableCloudSession {
     private val renewing = Mutex()
