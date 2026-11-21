@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-11-21
+
 ### Breaking
 
 - Footnotes are no longer drawn: `[^1]` and `[^1]: …` stay as they are written. Links by reference
