@@ -34,8 +34,9 @@ What CI does with them (`.github/workflows/build-apk.yml`, on every branch push;
   refuses a `versionName` that isn't `X.Y.Z`, and a version whose tag is already on another commit (a release
   without a new number). It keeps the last 5 Releases, but every `v*` tag stays.
 - **`dev`:** it publishes a prerelease "dev build N".
-- **Firebase App Distribution, after those:** the same APK goes to testers outside the repo, a release to the group
-  `testers` and a dev build to the group `dev`, with the same notes. Without its secrets the step is skipped.
+- **Firebase App Distribution, after those:** the same APK goes to testers outside the repo, with the same notes, to
+  the group in the repository variable `PALLINO_DISTRIBUTION_GROUP_RELEASE` (main) or `PALLINO_DISTRIBUTION_GROUP_DEV`
+  (dev). Without its secrets, or that branch's group, the step is skipped.
 
 GitHub enforces part of this, and its refusals are on purpose:
 

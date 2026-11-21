@@ -819,12 +819,14 @@ Dal telefono, da github.com loggato: *Releases → Latest* (`/releases/latest`) 
 l'APK è solo un artifact della run.
 
 **Firebase App Distribution**: lo stesso APK firmato va anche ai tester, che non hanno accesso al repo. Le release di
-`main` vanno al gruppo `testers`, le dev build di `dev` al gruppo `dev`, con le stesse note. Il tester accetta l'invito
+`main` vanno al gruppo indicato nella variabile `PALLINO_DISTRIBUTION_GROUP_RELEASE`, le dev build di `dev` a quello in
+`PALLINO_DISTRIBUTION_GROUP_DEV`, con le stesse note (oggi entrambe `test-a`). Il tester accetta l'invito
 via email e installa e aggiorna Pallino dall'app *Firebase App Tester*; le build lì scadono dopo 150 giorni. Servono
 due secret: `PALLINO_DISTRIBUTION_APP_ID` (l'App ID Firebase dell'app `it.gabrielegroppo.pallino`,
 `1:…:android:…`) e `PALLINO_DISTRIBUTION_SA_JSON` (la chiave JSON di un service account con il ruolo *Firebase App
-Distribution Admin*). Senza, il passo si salta e il resto della pipeline non cambia. I gruppi si creano nella console,
-in *App Distribution → Testers & Groups*, con alias `testers` e `dev`.
+Distribution Admin*). Senza, il passo si salta e il resto della pipeline non cambia; lo stesso se manca il gruppo del
+branch. I gruppi si creano nella console, in *App Distribution → Testers & Groups*: le variabili (GitHub → Settings →
+Secrets and variables → Variables) vogliono il loro alias, scritto sotto il nome.
 
 **Firma**: tutti gli APK di release sono firmati con la stessa chiave, così ognuno aggiorna il precedente. La chiave
 non è nel repo: sul PC è in `~/.android/pallino-release.jks` con la password in

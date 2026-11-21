@@ -9,9 +9,10 @@ name: Build APK
 # releases.
 # Every APK is signed with the release key (secrets PALLINO_KEYSTORE_BASE64, PALLINO_KEYSTORE_PASSWORD,
 # PALLINO_KEY_ALIAS), so each one installs over the one before.
-# The same APKs also go to Firebase App Distribution, for testers without access to the repo: a release from main to
-# the group "testers", a dev build to the group "dev", with the same notes (secrets PALLINO_DISTRIBUTION_APP_ID and
-# PALLINO_DISTRIBUTION_SA_JSON; without them that step is skipped).
+# The same APKs also go to Firebase App Distribution, for testers without access to the repo, with the same notes: a
+# release from main to the group in the variable PALLINO_DISTRIBUTION_GROUP_RELEASE, a dev build to the one in
+# PALLINO_DISTRIBUTION_GROUP_DEV (aliases from the console; secrets PALLINO_DISTRIBUTION_APP_ID and
+# PALLINO_DISTRIBUTION_SA_JSON). Without the secrets, or the group for that branch, the step is skipped.
 on:
   push:
     branches: ["**"] # not tags: a version's tag arrives with its main, which is built anyway
@@ -184,16 +185,23 @@ jobs:
         env:
           APP_ID: ${{ secrets.PALLINO_DISTRIBUTION_APP_ID }}
           SA_JSON: ${{ secrets.PALLINO_DISTRIBUTION_SA_JSON }}
+          RELEASE_GROUP: ${{ vars.PALLINO_DISTRIBUTION_GROUP_RELEASE }}
+          DEV_GROUP: ${{ vars.PALLINO_DISTRIBUTION_GROUP_DEV }}
         run: |
           if [ -z "$APP_ID" ] || [ -z "$SA_JSON" ]; then
             echo "::notice::Not sent to Firebase App Distribution: secrets PALLINO_DISTRIBUTION_APP_ID and PALLINO_DISTRIBUTION_SA_JSON aren't set"
+            exit 0
+          fi
+          if [ "$ON_MAIN" = "true" ]; then group=$RELEASE_GROUP; variable=PALLINO_DISTRIBUTION_GROUP_RELEASE
+          else group=$DEV_GROUP; variable=PALLINO_DISTRIBUTION_GROUP_DEV; fi
+          if [ -z "$group" ]; then
+            echo "::notice::Not sent to Firebase App Distribution: the variable $variable (a group's alias) isn't set"
             exit 0
           fi
           # the service account's key, only for this step, in the runner's temporary directory
           credentials="$RUNNER_TEMP/distribution-sa.json"
           trap 'rm -f "$credentials"' EXIT
           printf '%s' "$SA_JSON" > "$credentials"
-          if [ "$ON_MAIN" = "true" ]; then group=testers; else group=dev; fi
           # notes.md is the release's or the dev build's, written by the step that published it
           GOOGLE_APPLICATION_CREDENTIALS="$credentials" npx --yes firebase-tools@15.35.0 appdistribution:distribute "$APK" \
             --app "$APP_ID" \
