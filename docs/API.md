@@ -98,9 +98,12 @@ Login e refresh restituiscono:
 ```
 
 Il login aggiunge `user`. Gli access token scadono dopo 15 minuti; ogni refresh ruota entrambi i token e riparte da
-90 giorni. Il client serializza i refresh per sessione e salva atomicamente la nuova coppia: riutilizzare un refresh
-consumato revoca quella sessione. Un `401` può significare token scaduto: provare il refresh una sola volta; se
-fallisce, richiedere il login senza eliminare dati locali.
+90 giorni. Il client serializza i refresh per sessione e salva atomicamente la nuova coppia. Se la risposta di un
+refresh non arriva (timeout, connessione interrotta, app chiusa), il client ripete la richiesta con lo stesso refresh
+token: finché la coppia nata da quel token non è stata usata, il server la ritira e ne restituisce una nuova, quante
+volte serve. Riutilizzare un refresh consumato in ogni altro caso (la coppia successiva è già stata usata, o è un
+token più vecchio) revoca quella sessione. Un `401` può significare token scaduto: provare il refresh una sola volta;
+se fallisce, richiedere il login senza eliminare dati locali.
 
 ## Space
 

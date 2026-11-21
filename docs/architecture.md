@@ -217,7 +217,11 @@ Anche `Execute` passa da lì: un comando di sola lettura (`readOnlyOps`) da `rea
 `auth_sessions` appartiene sempre a un account. Ogni sessione ha un access token da 15 minuti e un refresh da 90
 giorni rinnovabili. `refresh_tokens` conserva i digest dei token correnti e di quelli consumati negli ultimi 90
 giorni, per rilevare il riutilizzo; la pulizia oraria elimina i consumati più vecchi. Rotazione e revoca operano
-sulla sessione intera. `user_sessions` resta per i vecchi token fino a scadenza.
+sulla sessione intera. Ogni refresh token ricorda il token da cui è nato (`previous`, migrazione 014) e
+`auth_sessions.access_used` dice se l'access token della coppia corrente è già stato usato (lo segna il primo
+`principal`, una volta per coppia). Un refresh consumato che torna è un nuovo tentativo, e riceve una coppia nuova al
+posto di quella mai usata, solo se è il `previous` della coppia corrente e questa non è stata usata; altrimenti è un
+riutilizzo e la sessione finisce. `user_sessions` resta per i vecchi token fino a scadenza.
 
 Le password usano Argon2id con salt distinto (64 MiB, tre iterazioni, parallelismo uno). I token hanno 256 bit di
 entropia; si conservano solo digest SHA-256. Gli username sono etichette, non prove d'identità.

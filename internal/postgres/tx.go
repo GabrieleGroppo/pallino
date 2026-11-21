@@ -89,7 +89,15 @@ func (s *Store) write(ctx context.Context, token []byte, fn func(tx *sql.Tx, p c
 	if len(token) == 0 {
 		return cloud.ErrUnauthorized
 	}
-	return s.writeAs(ctx, func(tx *sql.Tx) (cloud.Principal, error) { return principal(ctx, tx, token) }, fn)
+	return s.writeAs(ctx, func(tx *sql.Tx) (cloud.Principal, error) {
+		p, first, err := principal(ctx, tx, token)
+		if err == nil && first {
+			// The first use of the session's current pair: from now on the refresh token it was made from is spent for
+			// good (Refresh).
+			err = accessUsed(ctx, tx, token)
+		}
+		return p, err
+	}, fn)
 }
 
 // writeAs is write with who the caller is read by who, inside the transaction and under the lock: a session for
@@ -147,7 +155,18 @@ func (s *Store) read(ctx context.Context, token []byte, fn func(tx *sql.Tx, p cl
 	if len(token) == 0 {
 		return cloud.ErrUnauthorized
 	}
-	return s.readAs(ctx, func(tx *sql.Tx) (cloud.Principal, error) { return principal(ctx, tx, token) }, fn)
+	first := false
+	err := s.readAs(ctx, func(tx *sql.Tx) (cloud.Principal, error) {
+		p, f, err := principal(ctx, tx, token)
+		first = f
+		return p, err
+	}, fn)
+	// The transaction is read-only, and a second connection held next to it could exhaust the pool: the first use of
+	// a pair is recorded once the read is over.
+	if err == nil && first {
+		return accessUsed(ctx, s.DB, token)
+	}
+	return err
 }
 
 // readAs is read with who the caller is read by who, from the same snapshot as the data.
