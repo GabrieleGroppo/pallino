@@ -5,6 +5,11 @@ Una macchina con Docker esegue l'ultima release di Pallino Cloud. Chi ce la port
 quando arriva una release, avvia `deploy/compose.yaml` con l'immagine di quella versione. Prima `migrate`, poi la
 nuova API, e solo se le migrazioni sono andate bene.
 
+doco-cd non sta in questo repository e non dipende dalle sue release. È installato con
+l'[opzione A](https://doco.cd/latest/Getting-Started/) della sua guida (self-updating) e si aggiorna da solo dal suo
+repository infra, `GabrieleGroppo/doco-cd`. Lì il `POLL_CONFIG` ha una voce per pallino-cloud. Qui ci sono solo i
+file della release.
+
 ## Come arriva una release
 
 1. `scripts/release.sh start X.Y.Z` scrive la versione in `internal/version` e nell'immagine di
@@ -24,7 +29,7 @@ nessun segreto della macchina.
 | --- | --- | --- |
 | `.doco-cd.yml` | letto da doco-cd su `main` | Il deploy: nome del progetto, `deploy/` come cartella, il file d'ambiente della macchina, il timeout |
 | `deploy/compose.yaml` | eseguito da doco-cd | Lo stack della release: PostgreSQL, `migrate`, l'API con l'immagine della versione. Non compila niente |
-| `deploy/doco-cd/compose.yaml` | `/opt/doco-cd/compose.yaml` sulla macchina | doco-cd stesso: il repository da guardare, il token, il login a ghcr.io |
+| `doco-cd/compose.yaml` | nel repository infra | doco-cd stesso: la voce di pallino-cloud nel `POLL_CONFIG`, il token, il login a ghcr.io, il file d'ambiente |
 | `deploy/pallino.env.example` | `/etc/pallino/pallino.env` sulla macchina | I valori fuori da git: password del database, `PUBLIC_URL`, `REGISTRATION_MODE`, FCM |
 
 Il progetto Compose si chiama `pallino-cloud-release`, diverso da quello di `compose.yaml` (`pallino-cloud`): sulla
@@ -33,8 +38,8 @@ stessa macchina non condividono i volumi. Usano però tutti e due la porta 8080 
 ## Preparare la macchina
 
 Serve Docker Engine con il plugin Compose. I comandi partono da una copia del repository (per i file di `deploy/`)
-e sono da root (`sudo`): i file con i segreti restano leggibili solo da root, e doco-cd gira come root senza
-capability.
+e sono da root (`sudo`): i file con i segreti restano leggibili solo da root, e doco-cd gira come root. doco-cd è
+già sulla macchina, avviato una volta con il `bootstrap.sh` del repository infra.
 
 1. **La configurazione di Pallino Cloud.**
 
@@ -47,37 +52,46 @@ capability.
    Imposta `POSTGRES_PASSWORD` (URL-safe: `openssl rand -hex 24`), `PUBLIC_URL` e `REGISTRATION_MODE`. Per FCM metti
    il JSON in `/etc/pallino/secrets` e imposta `FCM_CREDENTIALS_FILE=/run/secrets/<nome>.json`.
 
-2. **L'accesso al repository.** Il repository è privato. Crea un token *fine-grained* con accesso solo a
-   `pallino-cloud` e i permessi `Contents` e `Metadata` in sola lettura, poi salvalo:
-
-   ```bash
-   sudo install -d -m 700 /opt/doco-cd
-   sudo sh -c 'umask 077; cat > /opt/doco-cd/git-token'   # incolla il token, poi Ctrl-D
-   ```
+2. **L'accesso al repository.** Il repository è privato. Il token *fine-grained* di doco-cd,
+   `/opt/doco-cd/git-access-token`, è quello del repository infra: nelle sue impostazioni su GitHub aggiungi anche
+   `pallino-cloud`, con `Contents` e `Metadata` in sola lettura. Non serve un token nuovo.
 
 3. **L'accesso a ghcr.io.** Anche l'immagine è privata, e ghcr.io accetta solo token *classic*: creane uno con il
-   solo permesso `read:packages`, poi fai il login in una configurazione Docker solo per doco-cd. Il file
-   `config.json` deve esistere prima di avviare doco-cd, altrimenti Docker monta al suo posto una cartella vuota.
+   solo permesso `read:packages`, poi fai il login in una configurazione Docker solo per doco-cd:
 
    ```bash
    sudo docker --config /opt/doco-cd/docker login ghcr.io -u GabrieleGroppo   # il token come password
    ```
 
-4. **doco-cd.**
+4. **La voce di pallino-cloud nel repository infra**, in `doco-cd/compose.yaml`:
 
-   ```bash
-   sudo install -m 644 deploy/doco-cd/compose.yaml /opt/doco-cd/compose.yaml
-   sudo docker compose -f /opt/doco-cd/compose.yaml up -d
-   sudo docker logs -f doco-cd
+   ```yaml
+       environment:
+         POLL_CONFIG: |
+           - url: https://github.com/GabrieleGroppo/doco-cd.git       # doco-cd stesso
+             reference: main
+             interval: 300
+           - url: https://github.com/GabrieleGroppo/pallino-cloud.git
+             reference: refs/heads/main
+             interval: 120
+       volumes:
+         - /var/run/docker.sock:/var/run/docker.sock
+         - data:/data
+         - /opt/doco-cd/docker/config.json:/root/.docker/config.json:ro
+         - /etc/pallino/pallino.env:/etc/pallino/pallino.env:ro
    ```
 
+   Fai push solo dopo i passi 1 e 3. doco-cd esegue il suo compose da una copia del repository, quindi i percorsi
+   sono assoluti, e un file che sulla macchina manca diventa una cartella vuota creata da Docker. Al push doco-cd
+   vede il commit e si sostituisce con la configurazione nuova.
+
 Il primo deploy arriva con la prima release che contiene questi file. Fino ad allora `main` non ha `.doco-cd.yml`,
-e doco-cd non fa niente.
+e doco-cd scrive nei log a ogni controllo che non lo trova.
 
 ## Seguire un deploy
 
 ```bash
-sudo docker logs -f doco-cd                                   # i controlli di main e i deploy
+sudo docker compose -p doco-cd logs -f                        # i controlli di main e i deploy
 sudo docker compose -p pallino-cloud-release ps -a            # migrate uscito con 0, api e db healthy
 curl -s http://127.0.0.1:8080/health/live                     # la versione che risponde
 ```
@@ -94,15 +108,17 @@ sudo docker exec pallino-cloud-release-api-1 migrate rotate-epochs
 
 Da una release sbagliata si esce in avanti, con un hotfix (skill gitflow). Tornare alla release prima funziona solo
 se lo schema è ancora uno su cui quella versione gira: le migrazioni non tornano indietro (skill semver, «expand,
-migrate, contract»). Se si può, in `/opt/doco-cd/compose.yaml` metti in `POLL_CONFIG` `reference: refs/tags/vX.Y.Z`
-e riavvia doco-cd (`docker compose up -d`). Rimetti `refs/heads/main` quando l'hotfix è uscito. Vale solo per i
-tag che hanno `.doco-cd.yml`.
+migrate, contract»). Se si può, nel repository infra metti `reference: refs/tags/vX.Y.Z` nella voce di pallino-cloud
+del `POLL_CONFIG` e fai push: doco-cd si aggiorna e fa il deploy di quel tag. Rimetti `refs/heads/main` quando
+l'hotfix è uscito. Vale solo per i tag che hanno `.doco-cd.yml`.
 
 ## Aggiornare doco-cd
 
-L'immagine di doco-cd è fissata a una versione. doco-cd è in 0.x e cambia anche in modo incompatibile fra una minor
-e l'altra: leggi le [note di rilascio](https://github.com/kimdre/doco-cd/releases) prima di cambiare il tag in
-`deploy/doco-cd/compose.yaml`, poi ricopia il file sulla macchina.
+doco-cd si aggiorna dal suo repository infra, senza aspettare una release di Pallino Cloud. Lì l'immagine è fissata
+con tag e digest. doco-cd è in 0.x e cambia anche in modo incompatibile fra una minor e l'altra: leggi le
+[note di rilascio](https://github.com/kimdre/doco-cd/releases) prima di cambiare tag e digest in
+`doco-cd/compose.yaml`, poi fai push. doco-cd avvia la versione nuova accanto alla vecchia e la tiene solo se diventa
+healthy.
 
 ## Che cosa resta fuori
 
