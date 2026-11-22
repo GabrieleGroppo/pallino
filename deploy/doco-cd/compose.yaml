@@ -1,0 +1,33 @@
+# doco-cd itself, on the host that runs the releases (docs/DEPLOY.md): copy this file to /opt/doco-cd/compose.yaml
+# and start it with `docker compose up -d` there. It looks at main every two minutes and deploys what .doco-cd.yml
+# says. It connects out to GitHub only: no port is published, and GitHub holds no secret of the host.
+name: doco-cd
+services:
+  doco-cd:
+    image: ghcr.io/kimdre/doco-cd:0.136.0 # 0.x: read the release notes before moving it
+    container_name: doco-cd
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Rome
+      GIT_ACCESS_TOKEN_FILE: /run/secrets/git_token
+      GIT_AUTH_DOMAINS: |
+        - domains: [github.com]
+      POLL_CONFIG: |
+        - url: https://github.com/GabrieleGroppo/pallino-cloud.git
+          reference: refs/heads/main
+          interval: 120
+    secrets:
+      - git_token
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - data:/data
+      # the login to ghcr.io, made with: docker --config /opt/doco-cd/docker login ghcr.io
+      - ./docker/config.json:/root/.docker/config.json:ro
+      # read by .doco-cd.yml; the FCM credentials in /etc/pallino/secrets are mounted by Docker, from the host
+      - /etc/pallino/pallino.env:/etc/pallino/pallino.env:ro
+    cap_drop: [ALL]
+secrets:
+  git_token:
+    file: ./git-token # a fine-grained token: this repository only, Contents and Metadata read-only
+volumes:
+  data:

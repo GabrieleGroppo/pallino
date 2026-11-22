@@ -28,6 +28,9 @@ Tests, docs, refactors and CI get no line.
 - `/v1/agent/...`: what a key reads and writes, with filtered, paged listings of projects, notes and tasks and one
   route per change. What a key writes reaches the phones and the other members like any change of the account, and
   a note's text it replaces is kept as a version.
+- `deploy/`: the released server on a host of its own, kept up to date by doco-cd. When `main` gets a release, it
+  runs `migrate` and then the new API from that version's image, with the values that stay out of git in
+  `/etc/pallino/pallino.env` (docs/DEPLOY.md).
 - Completing a recurring task with a key completes its occurrence as the app does: it comes back on its next date,
   with its habit counted and its subtasks moved along.
 - `GET /v1/capabilities` announces `agent`: how many keys an account may have and the actions each kind may be
