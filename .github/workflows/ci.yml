@@ -123,17 +123,20 @@ jobs:
         if: always()
         run: docker compose --env-file .env.example down --volumes
       # The host's stack, deploy/compose.yaml, on this build tagged as the image it names: it is the one doco-cd runs.
+      # Its database is outside the host (Neon), so CI gives it a PostgreSQL of its own.
       - name: Start the release stack
+        env:
+          DATABASE_URL: postgres://pallino:pallino-ci@db:5432/pallino?sslmode=disable
         run: |
           docker tag pallino-cloud-api "$(sed -n 's/^x-image: &image //p' deploy/compose.yaml)"
-          docker compose -f deploy/compose.yaml --env-file .env.example up -d --wait --wait-timeout 120
+          docker compose -f deploy/compose.yaml -f .github/release-db.compose.yaml --env-file .env.example up -d --wait --wait-timeout 120
           curl --fail --silent --show-error http://localhost:8080/health/ready
       - name: Release stack logs on failure
         if: failure()
-        run: docker compose -f deploy/compose.yaml --env-file .env.example logs --no-color
+        run: docker compose -f deploy/compose.yaml -f .github/release-db.compose.yaml --env-file .env.example logs --no-color
       - name: Stop the release stack
         if: always()
-        run: docker compose -f deploy/compose.yaml --env-file .env.example down --volumes
+        run: docker compose -f deploy/compose.yaml -f .github/release-db.compose.yaml --env-file .env.example down --volumes
 
   release:
     needs: [verify, containers]

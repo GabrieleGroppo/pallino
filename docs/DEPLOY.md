@@ -10,6 +10,9 @@ l'[opzione A](https://doco.cd/latest/Getting-Started/) della sua guida (self-upd
 repository infra, `GabrieleGroppo/doco-cd`. Lì il `POLL_CONFIG` ha una voce per pallino-cloud. Qui ci sono solo i
 file della release.
 
+Il database non sta sulla macchina: è un PostgreSQL su [Neon](https://neon.tech), solo per la release e diverso da
+quello del server di sviluppo. Sulla macchina girano `migrate` e l'API; le immagini delle note restano in un volume.
+
 ## Come arriva una release
 
 1. `scripts/release.sh start X.Y.Z` scrive la versione in `internal/version` e nell'immagine di
@@ -28,12 +31,16 @@ nessun segreto della macchina.
 | File | Dove serve | Che cosa fa |
 | --- | --- | --- |
 | `.doco-cd.yml` | letto da doco-cd su `main` | Il deploy: nome del progetto, `deploy/` come cartella, il file d'ambiente della macchina, il timeout |
-| `deploy/compose.yaml` | eseguito da doco-cd | Lo stack della release: PostgreSQL, `migrate`, l'API con l'immagine della versione. Non compila niente |
+| `deploy/compose.yaml` | eseguito da doco-cd | Lo stack della release: `migrate` e l'API con l'immagine della versione, sul database di Neon. Non compila niente |
 | `doco-cd/compose.yaml` | nel repository infra | doco-cd stesso: la voce di pallino-cloud nel `POLL_CONFIG`, il token, il login a ghcr.io, il file d'ambiente |
-| `deploy/pallino.env.example` | `/etc/pallino/pallino.env` sulla macchina | I valori fuori da git: password del database, `PUBLIC_URL`, `REGISTRATION_MODE`, FCM |
+| `deploy/pallino.env.example` | `/etc/pallino/pallino.env` sulla macchina | I valori fuori da git: le due stringhe di Neon, `PUBLIC_URL`, `REGISTRATION_MODE`, FCM |
+| `.github/release-db.compose.yaml` | solo in CI | Un PostgreSQL per provare `deploy/compose.yaml` senza Neon. doco-cd non lo legge |
 
 Il progetto Compose si chiama `pallino-cloud-release`, diverso da quello di `compose.yaml` (`pallino-cloud`): sulla
 stessa macchina non condividono i volumi. Usano però tutti e due la porta 8080 di `127.0.0.1`.
+
+La CI prova `deploy/compose.yaml` su ogni branch con un PostgreSQL suo al posto di Neon
+(`.github/release-db.compose.yaml`): lo stack è lo stesso, cambia solo `DATABASE_URL`.
 
 ## Preparare la macchina
 
@@ -49,8 +56,15 @@ già sulla macchina, avviato una volta con il `bootstrap.sh` del repository infr
    sudoedit /etc/pallino/pallino.env
    ```
 
-   Imposta `POSTGRES_PASSWORD` (URL-safe: `openssl rand -hex 24`), `PUBLIC_URL` e `REGISTRATION_MODE`. Per FCM metti
-   il JSON in `/etc/pallino/secrets` e imposta `FCM_CREDENTIALS_FILE=/run/secrets/<nome>.json`.
+   Imposta `DATABASE_URL`, `DIRECT_DATABASE_URL`, `PUBLIC_URL` e `REGISTRATION_MODE`. Le due stringhe vengono dal
+   pannello di Neon, «Connect», sul database della release: `DATABASE_URL` con *Connection pooling* acceso (l'host
+   ha `-pooler`), `DIRECT_DATABASE_URL` con il pooling spento. La seconda serve alle migrazioni e a
+   `LISTEN/NOTIFY`, che il pooler non fa passare: senza, i telefoni non ricevono gli avvisi delle modifiche. Per FCM
+   metti il JSON in `/etc/pallino/secrets` e imposta `FCM_CREDENTIALS_FILE=/run/secrets/<nome>.json`.
+
+   Il database della release non è quello del server di sviluppo: `dev` riceve le migrazioni prima di una release,
+   gli account di prova finirebbero fra quelli veri, e le immagini delle note di un server non sono sul disco
+   dell'altro. Su Neon basta un database o un branch a parte.
 
 2. **L'accesso al repository.** Il repository è privato. Il token *fine-grained* di doco-cd,
    `/opt/doco-cd/git-access-token`, è quello del repository infra: nelle sue impostazioni su GitHub aggiungi anche
@@ -92,7 +106,7 @@ e doco-cd scrive nei log a ogni controllo che non lo trova.
 
 ```bash
 sudo docker compose -p doco-cd logs -f                        # i controlli di main e i deploy
-sudo docker compose -p pallino-cloud-release ps -a            # migrate uscito con 0, api e db healthy
+sudo docker compose -p pallino-cloud-release ps -a            # migrate uscito con 0, api healthy
 curl -s http://127.0.0.1:8080/health/live                     # la versione che risponde
 ```
 
@@ -124,4 +138,5 @@ healthy.
 
 - **Dominio e TLS.** L'API ascolta su `127.0.0.1:8080`: per i telefoni serve davanti un reverse proxy con HTTPS su
   `PUBLIC_URL` (backlog, punto 4).
-- **Backup.** I dati sono nei volumi `pallino-cloud-release_postgres_data` e `pallino-cloud-release_blob_data`.
+- **Backup.** Il database ha la point-in-time restore di Neon, per quanto la tiene il piano. Le immagini delle note
+  sono nel volume `pallino-cloud-release_blob_data`, e nessuno ne fa una copia.
