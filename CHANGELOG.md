@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-22
+
 ### Breaking
 
 - `deploy/compose.yaml` no longer runs a PostgreSQL of its own: the release runs on a database outside the host
