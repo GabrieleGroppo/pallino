@@ -71,5 +71,6 @@ func (a *API) capabilities() capabilitiesDTO {
 				NoteVersions: l.NoteVersions,
 			},
 		},
+		Agent: agentCapabilitiesDTO{Keys: l.AccountKeys, Page: l.KeyPage, Actions: grantDTO(cloud.KeyGrant{Actions: cloud.KeyActions}).Actions},
 	}
 }

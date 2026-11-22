@@ -30,11 +30,13 @@ What CI does with them (`.github/workflows/ci.yml`, on every branch push; tags d
 
 - **Every branch:** the quality gate runs in this order: secret scan (gitleaks), formatting, modules, `go vet`,
   lint (staticcheck), the tests with the race detector on a real PostgreSQL, the build, then the whole Compose stack
-  started and asked `/health/ready`. If one fails, nothing is published.
+  started and asked `/health/ready`, and the host's (`deploy/compose.yaml`) on the same build. The version check
+  also wants `deploy/compose.yaml` to name the image of `internal/version`'s number. If one fails, nothing is
+  published.
 - **`main`:** it publishes the version: the image `ghcr.io/<owner>/pallino-cloud:X.Y.Z` (and `:latest`) and the
   GitHub Release `vX.Y.Z` with that version's CHANGELOG section. It refuses a version in `internal/version` that
   isn't `X.Y.Z`, and a version whose tag is already on another commit (a release without a new number). Tags,
-  Releases and images all stay.
+  Releases and images all stay. The host deploys that image on its own (below).
 - **`dev`:** CI publishes nothing. The dev server (`pallino-cloud.onrender.com`) is built from `dev` by Render,
   outside this pipeline.
 
@@ -169,8 +171,10 @@ too.
 5. **Publish it:** `scripts/release.sh publish`. It pushes `main`, `dev` and the tag in one atomic push, deletes the
    remote release branch, and follows the run on `main` until the image and the GitHub Release exist.
 
-Deploying the image is a separate step, on the host that runs the server: `migrate` first, then the new API. The
-Release says which image it is.
+The host that runs the releases deploys the image on its own: doco-cd looks at `main` every two minutes and starts
+`deploy/compose.yaml`, `migrate` first, then the new API (`docs/DEPLOY.md`). Until CI has published the image, the
+deploy fails and doco-cd tries again, with the previous version still running. So publishing a release also deploys
+it: the go-ahead for `publish` is the go-ahead for the deploy.
 
 ## A hotfix
 
@@ -188,8 +192,8 @@ schema (see the semver skill) the previous version may not start. So:
 3. **Check it:** run the checks above and try the fix on the Compose stack.
 4. **Finish it:** `scripts/release.sh finish`. It works as for a release, but merges back into the open
    `release/*` branch if there is one, else into `dev`.
-   - Into a release branch, the version line and the CHANGELOG conflict. Keep the release's `Number`, and keep both
-     CHANGELOG sections.
+   - Into a release branch, the version lines and the CHANGELOG conflict. Keep the release's `Number` and its image
+     in `deploy/compose.yaml`, and keep both CHANGELOG sections.
 5. **Publish it:** `scripts/release.sh publish`, with the user's go-ahead.
 
 ## Where things stand

@@ -8,6 +8,15 @@ il web e il desktop devono scrivere e leggere gli stessi campi nello stesso modo
 Il server non valida nulla di ciò che segue, tranne che `data` sia un oggetto entro il limite (4 KiB per una nota,
 16 KiB per una task).
 
+**Con una [chiave API](API.md#chiavi-api) il server è un client anche lui.** La sincronizzazione continua a non
+guardare dentro `data`; le route `/v1/agent/…` invece leggono e scrivono i campi di questo documento
+(`internal/cloud/content.go`), perché i permessi di una chiave si dicono in quei termini (completare, rischedulare,
+fissare) e un programma non deve conoscere `data` per rispettarlo. Lo fanno con le regole qui sotto: ciò che non
+conoscono lo lasciano intatto, leggono con tolleranza, scrivono come scrive l'app, e fanno ciò che l'app fa quando
+salva una task (`fitTask`, `updateTask`) o la completa (`completeOccurrence`, `Recurrence.next`,
+`HabitProgress.completed`). **Un cambiamento di questo documento, o di quelle regole dell'app, va portato anche lì**,
+con i suoi test in `internal/cloud/keys_test.go`.
+
 ## Regole comuni
 
 - **`schema`** (intero) dice la versione di questo documento con cui `data` è stato scritto: oggi `1`.

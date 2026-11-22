@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"time"
 
 	"github.com/GabrieleGroppo/pallino-cloud/internal/cloud"
 )
@@ -70,4 +71,53 @@ type BlobIndex interface {
 	// between BlobRoom and here the member may have been removed, or the room taken. When it refuses, the file is
 	// left to the hourly cleanup.
 	AddBlob(ctx context.Context, token []byte, spaceID string, b cloud.BlobInfo, l cloud.Limits) error
+}
+
+// KeyStore: the API keys of an account (keys.go), managed with a session. The handler has checked the password
+// where one is asked for, and passes the hash it checked against: the store refuses with auth.ErrInvalidCredentials
+// when the password changed meanwhile.
+type KeyStore interface {
+	// CreateAPIKey makes a key whose secret has secretDigest, with k's name, expiry and grants, and returns it as
+	// APIKeys lists it. ErrTooManyKeys at l.AccountKeys keys; ErrNotFound for a granted space the account is not
+	// in; cloud.InvalidField "expires_at" for an expiry that is not in the future.
+	CreateAPIKey(ctx context.Context, token []byte, passwordHash string, k cloud.APIKey, secretDigest []byte, l cloud.Limits) (cloud.APIKey, error)
+	// APIKeys lists the account's keys, newest first, without secrets.
+	APIKeys(ctx context.Context, token []byte) ([]cloud.APIKey, error)
+	// UpdateAPIKey renames a key (name not nil) and replaces its grants (grants not nil, which asks for the
+	// password). ErrNotFound for a key of another account, or unknown.
+	UpdateAPIKey(ctx context.Context, token []byte, passwordHash, id string, name *string, grants *[]cloud.KeyGrant) (cloud.APIKey, error)
+	// RevokeAPIKey deletes a key: its next request is 401. ErrNotFound for a key of another account, or unknown.
+	RevokeAPIKey(ctx context.Context, token []byte, id string) error
+}
+
+// AgentStore: what an API key does with the content of the spaces it reaches (agent.go). Every method takes the
+// SHA-256 of the key's secret instead of a session's token, and checks the key, its grants and the account's
+// memberships inside the transaction of what it does. ErrNotFound for a space the key does not reach and for a
+// record it may not read; ErrForbidden for an action its grant lacks; ErrConflict for a change made from a
+// revision (not 0) the record no longer has; cloud.InvalidField for a value the record can't take. l are the
+// limits the server enforces.
+type AgentStore interface {
+	KeySpaces(ctx context.Context, key []byte) ([]cloud.ReachedSpace, error)
+
+	KeyProjects(ctx context.Context, key []byte, space string) ([]cloud.Project, error)
+	// KeyCreateProject: ErrNameTaken when the space has a project with that name.
+	KeyCreateProject(ctx context.Context, key []byte, space, name string, l cloud.Limits) (cloud.Project, error)
+	KeyRenameProject(ctx context.Context, key []byte, id, name string, revision int64, l cloud.Limits) (cloud.Project, error)
+	KeyDeleteProject(ctx context.Context, key []byte, id string, l cloud.Limits) error
+
+	// KeyNotes lists one page of notes without their bodies; more says whether another follows.
+	KeyNotes(ctx context.Context, key []byte, q cloud.NoteQuery) (notes []cloud.Note, more bool, err error)
+	// KeyNote returns one note with its text.
+	KeyNote(ctx context.Context, key []byte, id string) (cloud.Note, error)
+	KeyCreateNote(ctx context.Context, key []byte, space string, c cloud.NoteChange, l cloud.Limits) (cloud.Note, error)
+	KeyChangeNote(ctx context.Context, key []byte, id string, c cloud.NoteChange, revision int64, l cloud.Limits) (cloud.Note, error)
+	KeyDeleteNote(ctx context.Context, key []byte, id string, l cloud.Limits) error
+
+	KeyTasks(ctx context.Context, key []byte, q cloud.TaskQuery) (tasks []cloud.Task, more bool, err error)
+	KeyTask(ctx context.Context, key []byte, id string) (cloud.Task, error)
+	// KeyCreateTask and KeyChangeTask take the caller's day (zero: the database's, in UTC), which a recurring task
+	// is completed and scheduled on.
+	KeyCreateTask(ctx context.Context, key []byte, space string, c cloud.TaskChange, today time.Time, l cloud.Limits) (cloud.Task, error)
+	KeyChangeTask(ctx context.Context, key []byte, id string, c cloud.TaskChange, revision int64, today time.Time, l cloud.Limits) (cloud.Task, error)
+	KeyDeleteTask(ctx context.Context, key []byte, id string, l cloud.Limits) error
 }

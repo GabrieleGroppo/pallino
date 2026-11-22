@@ -29,8 +29,9 @@ these four, and only breaking one of them is a breaking change:
    `sharing`, `versions`, `blobs` and the `limits`. What earlier phones send is still accepted.
 4. **Whoever runs it.** An update needs no change to the deploy: the environment variables (`DATABASE_URL`,
    `DIRECT_DATABASE_URL`, `HTTP_ADDR`, `REGISTRATION_MODE`, `PUBLIC_URL`, `BLOB_DIR`, `FCM_CREDENTIALS_FILE`), the
-   commands (`api`, `migrate`, `migrate rotate-epochs`, `create-user`) and the Compose file's services and volumes
-   keep their meaning, and nothing new is required.
+   commands (`api`, `migrate`, `migrate rotate-epochs`, `create-user`) and the services and volumes of the Compose
+   files (`compose.yaml`, and `deploy/compose.yaml` with `/etc/pallino/pallino.env` on the host) keep their
+   meaning, and nothing new is required.
 
 Going back to an earlier version is not a promise, but it usually works: see "expand, migrate, contract" below.
 
@@ -64,7 +65,7 @@ The diff of the code also matters:
 - the migrations and the queries in `internal/postgres` (promise 1);
 - the routes and their DTOs in `internal/httpapi`, and `docs/API.md` (promise 2);
 - `internal/httpapi/capabilities.go`, the limits in `internal/cloud` and the sync round (promise 3);
-- `internal/config`, `cmd/`, the Dockerfile and `compose.yaml` (promise 4).
+- `internal/config`, `cmd/`, the Dockerfile, `compose.yaml` and `deploy/` (promise 4).
 
 A merged change with no line, or a break filed under Changed, gets fixed in the CHANGELOG on the release branch.
 
@@ -136,6 +137,8 @@ server of the phase before.
   the next version.
 - **The image.** `ghcr.io/<owner>/pallino-cloud:X.Y.Z`, published by CI with the Release; `:latest` is the newest
   release. A version's image is never pushed again once its Release exists.
+- **`x-image` in `deploy/compose.yaml`.** The image the host runs, the one of `Number`: `scripts/release.sh` writes
+  both, and CI refuses a branch where they differ. A release candidate set by hand goes in both.
 - **`CHANGELOG.md`.** Its `[X.Y.Z] - date` section is the version's description, and the GitHub Release `vX.Y.Z`
   shows it.
 

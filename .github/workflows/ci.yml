@@ -7,6 +7,8 @@ name: CI
 # ghcr.io/<owner>/pallino-cloud:X.Y.Z (and :latest), and a GitHub Release "vX.Y.Z" with that version's CHANGELOG.md
 # section. It stops if internal/version says something other than X.Y.Z, or if that tag is already on another commit
 # (a release without a new version). A version is never deleted: its tag, its Release and its image all stay.
+# The host deploys that image on its own: doco-cd looks at main and runs deploy/compose.yaml (docs/DEPLOY.md), so
+# every branch checks that the image it names is internal/version's, and starts that stack on its own build.
 on:
   push:
     branches: ["**"] # not tags: a version's tag arrives with its main, which is built anyway
@@ -58,6 +60,11 @@ jobs:
         run: |
           version=$(sed -n 's/^const Number = "\(.*\)"$/\1/p' internal/version/version.go)
           echo "version $version"
+          deployed=$(sed -n 's/^x-image: &image .*:\(.*\)$/\1/p' deploy/compose.yaml)
+          if [ "$deployed" != "$version" ]; then
+            echo "::error::deploy/compose.yaml runs '$deployed', internal/version says '$version': scripts/release.sh writes both"
+            exit 1
+          fi
           if [ "$ON_MAIN" = "true" ]; then
             if ! [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || [ "$version" = "0.0.0" ]; then
               echo "::error::main publishes releases: internal/version must say X.Y.Z, not '$version' (scripts/release.sh)"
@@ -100,7 +107,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate Compose
-        run: docker compose --env-file .env.example config --quiet
+        run: |
+          docker compose --env-file .env.example config --quiet
+          docker compose -f deploy/compose.yaml --env-file .env.example config --quiet
       - name: Build and start stack
         run: docker compose --env-file .env.example up --build -d --wait --wait-timeout 120
       - name: Check API readiness
@@ -113,6 +122,18 @@ jobs:
       - name: Stop stack
         if: always()
         run: docker compose --env-file .env.example down --volumes
+      # The host's stack, deploy/compose.yaml, on this build tagged as the image it names: it is the one doco-cd runs.
+      - name: Start the release stack
+        run: |
+          docker tag pallino-cloud-api "$(sed -n 's/^x-image: &image //p' deploy/compose.yaml)"
+          docker compose -f deploy/compose.yaml --env-file .env.example up -d --wait --wait-timeout 120
+          curl --fail --silent --show-error http://localhost:8080/health/ready
+      - name: Release stack logs on failure
+        if: failure()
+        run: docker compose -f deploy/compose.yaml --env-file .env.example logs --no-color
+      - name: Stop the release stack
+        if: always()
+        run: docker compose -f deploy/compose.yaml --env-file .env.example down --volumes
 
   release:
     needs: [verify, containers]

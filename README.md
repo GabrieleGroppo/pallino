@@ -206,7 +206,8 @@ compilazione, build e smoke test dell'intero Compose. Se uno di questi passi fal
 `ghcr.io/<owner>/pallino-cloud:X.Y.Z` (e `:latest`) e una **Release** "vX.Y.Z" del repository con la sezione di quella
 versione del CHANGELOG come note. Si ferma se `internal/version` non dice `X.Y.Z` o se quel tag è già su un altro
 commit, cioè una release senza versione nuova. Tag, Release e immagini restano tutti. Il server di sviluppo su Render
-è costruito da `dev`, fuori da questa pipeline; il deploy delle versioni resta nel backlog.
+è costruito da `dev`, fuori da questa pipeline. Le release le porta sulla loro macchina doco-cd, che guarda `main` e
+avvia `deploy/compose.yaml`, `migrate` prima della nuova API: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ### Branch, versioni e release
 
@@ -244,6 +245,12 @@ e ciò che esiste solo sul dispositivo viene caricato. L'owner invita altri acco
 con un link monouso; i membri modificano il contenuto, non lo space. Space, progetti,
 note e task si sincronizzano insieme, nella stessa transazione, con `POST /v1/sync`;
 le immagini hanno route proprie. Vedere [API](docs/API.md).
+
+Un account può creare **chiavi API** (`/v1/keys`, con la password) per un programma che agisce per lui, come un
+server MCP: per ogni space si sceglie a quali tipi di contenuto accede (progetti, note, task) e, per ogni tipo, che
+cosa può fare (leggere, creare, modificare, completare, rischedulare, eliminare…). La chiave usa solo le route
+`/v1/agent/…`, e ciò che scrive arriva ai telefoni come una modifica dell'account. Vedere
+[Chiavi API](docs/API.md#chiavi-api).
 
 Per struttura e scelte tecniche vedere [architettura](docs/architecture.md).
 

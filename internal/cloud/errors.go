@@ -10,8 +10,10 @@ var (
 	ErrUnauthorized = errors.New("unauthorized")
 	ErrForbidden    = errors.New("forbidden")
 	ErrNotFound     = errors.New("not_found")
-	ErrConflict     = errors.New("conflict")
-	ErrInvalid      = errors.New("invalid_input")
+	// ErrConflict: a space's version is past (PATCH /v1/spaces/{space}), or a key's change was made from a revision
+	// the record no longer has.
+	ErrConflict = errors.New("conflict")
+	ErrInvalid  = errors.New("invalid_input")
 
 	// ErrGone: an invitation that expired, was used or was revoked.
 	ErrGone = errors.New("gone")
@@ -28,10 +30,23 @@ var (
 	// ErrDisabled: a feature this server is not configured for (blobs without BLOB_DIR).
 	ErrDisabled = errors.New("disabled")
 
+	// API keys.
+	// ErrTooManyKeys: the account has Limits.AccountKeys keys already.
+	ErrTooManyKeys = errors.New("too_many_keys")
+	// ErrNameTaken: a project created or renamed by a key onto the name of another project of its space.
+	ErrNameTaken = errors.New("name_taken")
+
 	// ErrNotImplemented marks what the skeleton declares and nobody has written yet. No route may answer with it
 	// once its phase is done (docs/IMPLEMENTING.md).
 	ErrNotImplemented = errors.New("not_implemented")
 )
+
+// InvalidField is ErrInvalid naming the field at fault: a request of an API key (docs/API.md, "Chiavi API") says
+// which field it refused, for a program to tell the person, or the model, what to fix.
+type InvalidField struct{ Field string }
+
+func (e InvalidField) Error() string        { return "invalid " + e.Field }
+func (e InvalidField) Is(target error) bool { return target == ErrInvalid }
 
 // ResetRequired says the client's cursor or bases belong to another history of the account: a database restored
 // from a backup, or revisions the server never issued. Epoch is the one to start again with.
