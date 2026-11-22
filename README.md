@@ -206,7 +206,8 @@ compilazione, build e smoke test dell'intero Compose. Se uno di questi passi fal
 `ghcr.io/<owner>/pallino-cloud:X.Y.Z` (e `:latest`) e una **Release** "vX.Y.Z" del repository con la sezione di quella
 versione del CHANGELOG come note. Si ferma se `internal/version` non dice `X.Y.Z` o se quel tag è già su un altro
 commit, cioè una release senza versione nuova. Tag, Release e immagini restano tutti. Il server di sviluppo su Render
-è costruito da `dev`, fuori da questa pipeline; il deploy delle versioni resta nel backlog.
+è costruito da `dev`, fuori da questa pipeline. Le release le porta sulla loro macchina doco-cd, che guarda `main` e
+avvia `deploy/compose.yaml`, `migrate` prima della nuova API: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ### Branch, versioni e release
 

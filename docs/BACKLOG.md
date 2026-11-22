@@ -21,8 +21,9 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
 3. **Fixture di contratto** (`testdata/sync/`), registrate dal server vero e lette dai test dell'app e del web, e
    prova di convergenza fra due client simulati: dopo le fasi 3 e 4.
 4. **Deploy dev.**
-   - Host, dominio, TLS, credenziali e segreti. La CI pubblica già l'immagine di ogni versione (`ghcr.io`, da
-     `main`); manca chi la porta sull'host, con `migrate` prima della nuova API.
+   - Host, dominio, TLS (reverse proxy davanti a `127.0.0.1:8080`) e backup dei volumi. Chi porta ogni release
+     sull'host c'è: doco-cd guarda `main` e avvia `deploy/compose.yaml`, `migrate` prima della nuova API
+     ([DEPLOY.md](DEPLOY.md)).
    - Può procedere in parallelo ai punti 2-3; serve per provare il sync fra telefoni veri (oggi solo l'emulatore
      raggiunge il server di sviluppo).
 5. **Email.**

@@ -10,6 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 version_file=internal/version/version.go
+deploy_file=deploy/compose.yaml # the image the host runs (docs/DEPLOY.md)
 changelog=CHANGELOG.md
 workflow=ci.yml
 semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
@@ -18,6 +19,7 @@ die() { echo "release: $*" >&2; exit 1; }
 # the version a ref says; empty where internal/version doesn't exist yet (main before the first release)
 number_at() { { git show "$1:$version_file" 2>/dev/null || true; } | sed -n 's/^const Number = "\(.*\)"$/\1/p'; }
 number() { sed -n 's/^const Number = "\(.*\)"$/\1/p' "$version_file"; }
+deployed() { sed -n 's/^x-image: &image .*:\(.*\)$/\1/p' "$deploy_file"; }
 last_tag() { git describe --tags --abbrev=0 --match 'v[0-9]*' main 2>/dev/null || true; }
 is_above() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
 clean() { git diff --quiet && git diff --cached --quiet || die "uncommitted changes: commit or stash them first"; }
@@ -31,9 +33,16 @@ up_to_date() {  # the local branch has everything its copy on origin has
   git merge-base --is-ancestor "origin/$1" "$1" || die "$1 is behind origin/$1: git switch $1 && git merge --ff-only origin/$1"
 }
 
-bump() {  # Number = $1
+deploy_runs() {  # deploy/compose.yaml runs the image of $1; a branch from before deploy/ existed has nothing to write
+  [ -f "$deploy_file" ] || return 0
+  sed -i -E "s#^(x-image: &image [^ ]+:)[^:]*\$#\1$1#" "$deploy_file"
+  [ "$(deployed)" = "$1" ] || die "the version wasn't written in $deploy_file"
+}
+
+bump() {  # Number = $1, and deploy/compose.yaml runs its image
   sed -i -E "s/^(const Number = \")[^\"]*(\")$/\1$1\2/" "$version_file"
   [ "$(number)" = "$1" ] || die "the version wasn't written in $version_file"
+  deploy_runs "$1"
 }
 
 run_of() {  # run_of <branch> <sha>: the id of CI's run for that commit, once it shows up
@@ -100,6 +109,7 @@ finish() {
   version=${branch#*/}
   clean; up_to_date main; up_to_date dev
   [ "$(number)" = "$version" ] || die "$version_file says $(number), the branch says $version"
+  [ ! -f "$deploy_file" ] || [ "$(deployed)" = "$version" ] || die "$deploy_file runs $(deployed), the branch says $version"
   ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null || die "v$version exists already"
   has_entries "$version" || die "$changelog has nothing under [$version]"
   # Whatever main has must be in the branch already, so main ends up with exactly the tree CI is about to check.
@@ -129,9 +139,15 @@ finish() {
   git switch -q "$target"
   if ! git merge -q --no-ff "$branch" -m "Merge $branch into $target"; then
     echo "conflicts merging $branch into $target. Usually the CHANGELOG (keep both sides) and, into a release,"
-    echo "the version line in $version_file (keep the release's number)."
+    echo "the version lines in $version_file and $deploy_file (keep the release's number). In the end"
+    echo "$deploy_file must name the image of $version_file's number: CI checks it."
     echo "Resolve, git commit, git branch -d $branch, then: scripts/release.sh publish"
     exit 1
+  fi
+  # A hotfix from before deploy/ existed leaves $target's image on the last release: CI would refuse it.
+  if [ -f "$deploy_file" ] && [ "$(deployed)" != "$(number)" ]; then
+    deploy_runs "$(number)"
+    git commit -q -am "Version $(number) in $deploy_file"
   fi
   git branch -d "$branch" >/dev/null
   echo "$target: $branch merged back; $branch deleted. Next: scripts/release.sh publish"
