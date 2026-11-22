@@ -5,7 +5,7 @@
 name: pallino-cloud-release
 
 # The version this stack runs. scripts/release.sh writes it along with internal/version, and CI checks they agree.
-x-image: &image ghcr.io/gabrielegroppo/pallino-cloud:0.2.0
+x-image: &image ghcr.io/gabrielegroppo/pallino-cloud:0.3.0
 
 services:
   # Before every new API: the API starts only once the migrations have succeeded.
