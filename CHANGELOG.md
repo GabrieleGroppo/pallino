@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-22
+
 ### Added
 
 - API keys for programs that act for an account, such as an MCP server: `POST /v1/keys` (with the password), listed,
