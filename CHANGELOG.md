@@ -19,6 +19,13 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Breaking
+
+- `deploy/compose.yaml` no longer runs a PostgreSQL of its own: the release runs on a database outside the host
+  (Neon), named in `/etc/pallino/pallino.env` by `DATABASE_URL`, now required, and `DIRECT_DATABASE_URL`, the
+  direct connection for the migrations and LISTEN/NOTIFY. The `db` service and the `postgres_data` volume are gone,
+  and `POSTGRES_*` there is no longer read (deploy/pallino.env.example, docs/DEPLOY.md).
+
 ## [0.2.0] - 2026-11-22
 
 ### Added
