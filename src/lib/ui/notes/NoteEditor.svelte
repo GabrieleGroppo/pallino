@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import type { CursorListener, EditorPlace, NoteEditorHandle } from './codemirror';
+	import type { CursorListener, EditorPlace, FormatCommand, FormatState, NoteEditorHandle } from './codemirror';
 
 	/** The Markdown editor of a note; CodeMirror comes in its own chunk, the first time a note is edited. */
 	let {
@@ -9,7 +9,8 @@
 		placeholder = 'Write in Markdown…',
 		oncursor = undefined,
 		start = null,
-		onplace = undefined
+		onplace = undefined,
+		onformat = undefined
 	}: {
 		text: string;
 		onchange: (t: string) => void;
@@ -18,6 +19,8 @@
 		/** Where the cursor starts, and the line at the top (from 0). */
 		start?: { line: number; column: number; top: number } | null;
 		onplace?: (p: EditorPlace) => void;
+		/** What the cursor is in, for the bar (FormatBar). */
+		onformat?: (s: FormatState) => void;
 	} = $props();
 
 	let host = $state<HTMLDivElement>();
@@ -40,7 +43,8 @@
 			placeholder,
 			(before, head) => oncursor?.(before, head),
 			start,
-			(p) => onplace?.(p)
+			(p) => onplace?.(p),
+			(f) => onformat?.(f)
 		);
 		editor.focus();
 	});
@@ -53,6 +57,11 @@
 	/** Goes to [line] (from 0), the cursor at its start. */
 	export function goTo(line: number) {
 		editor?.goTo(line);
+	}
+
+	/** What the bar asks for, done where the cursor is. */
+	export function format(command: FormatCommand) {
+		editor?.format(command);
 	}
 
 	// a change from elsewhere (another tab, a to-do ticked) comes into the editor; its own echo doesn't

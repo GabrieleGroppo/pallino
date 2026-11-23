@@ -12,12 +12,13 @@
 	import { phone } from '$lib/ui/phone.svelte';
 	import { providePictures } from './pictures';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import FormatBar from './FormatBar.svelte';
 	import NoteEditor from './NoteEditor.svelte';
 	import NotePreview from './NotePreview.svelte';
 	import NoteTimeline from './NoteTimeline.svelte';
 	import { forgetPlaces, keepPlace, mark, placeIn, readPlace, type NotePlace } from './notePlace';
 	import { outline, type OutlinePoint } from '$lib/logic/notes/outline';
-	import type { EditorPlace } from './codemirror';
+	import type { EditorPlace, FormatCommand, FormatState } from './codemirror';
 	import { printNote } from './printNote';
 	import { NoteViewModel } from './NoteViewModel.svelte';
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
@@ -155,7 +156,9 @@
 		templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
 	});
 	onDestroy(stopTemplates);
-	let editor = $state<{ replace(from: number, to: number, insert: string): void; goTo(line: number): void }>();
+	let editor = $state<{ replace(from: number, to: number, insert: string): void; goTo(line: number): void; format(c: FormatCommand): void }>();
+	/** What the cursor is in, for the bar. */
+	let formatting = $state.raw<FormatState>({ line: 'text', marks: [] });
 	let shortcuts = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
 	function onCursor(before: string | null, head: number) {
 		const found = before == null ? null : noteShortcuts(before, templates, (id) => s.spaces.find((sp) => sp.id === id)?.name);
@@ -375,7 +378,7 @@
 					oninput={(e) => vm.setTitle(e.currentTarget.value)}
 				/>
 				<div class="rule"></div>
-				<NoteEditor bind:this={editor} text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} oncursor={onCursor} start={editorStart} onplace={onEditorPlace} />
+				<NoteEditor bind:this={editor} text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} oncursor={onCursor} start={editorStart} onplace={onEditorPlace} onformat={(f) => (formatting = f)} />
 				{#if shortcuts}
 					<div class="shortcuts" role="toolbar" aria-label="Shortcuts">
 						{#each shortcuts.choices as c (c.label)}
@@ -408,9 +411,10 @@
 
 		{#if points.length > 0}<NoteTimeline {points} top={seen.top} onpick={goTo} />{/if}
 
-		<div class="foot">
+		<div class="foot" class:editing>
 			<span class="edited">{s.note.type === 'template' ? 'Template · ' : s.note.archived ? 'Archived · ' : ''}{s.edited}</span>
 			{#if editing}
+				<div class="format"><FormatBar state={formatting} oncommand={(c) => editor?.format(c)} /></div>
 				<button class="edit" onclick={stopEditing}><Icon name="check" size={split ? 18 : 20} />Done</button>
 			{:else}
 				<button class="edit" onclick={startEditingHere}><Icon name="edit" size={split ? 18 : 20} />Edit</button>
@@ -759,6 +763,29 @@
 	.split .foot {
 		padding-top: 20px;
 	}
+	/* writing: the bar in the middle, or over the two where they don't fit in a row */
+	.foot.editing {
+		display: grid;
+		grid-template: 'edited format done' auto / minmax(0, 1fr) auto minmax(0, 1fr);
+	}
+	.format {
+		grid-area: format;
+		min-width: 0;
+		display: flex;
+		justify-content: center;
+	}
+	.editing .edited {
+		grid-area: edited;
+	}
+	.editing .edit {
+		grid-area: done;
+		justify-self: end;
+	}
+	@container pane (max-width: 800px) {
+		.foot.editing {
+			grid-template: 'format format' auto 'edited done' auto / minmax(0, 1fr) auto;
+		}
+	}
 	.edited {
 		font-size: 14px;
 		color: rgba(255, 255, 255, 0.86);
@@ -867,6 +894,19 @@
 		.edit {
 			height: 48px;
 			font-size: 16px;
+		}
+		/* over the keyboard: one row, the bar scrolling under a finger */
+		.foot.editing {
+			grid-template: 'format done' auto / minmax(0, 1fr) auto;
+			gap: 8px;
+			padding-top: 10px;
+		}
+		.editing .edited {
+			display: none;
+		}
+		.editing .edit {
+			padding: 0 16px 0 12px;
+			gap: 6px;
 		}
 		.edited {
 			font-size: 13px;
