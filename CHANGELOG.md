@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-23
+
 ### Changed
 
 - The release stack serves pallino-web 927501e. In a phone's window the web app has the Android app's frame: the
