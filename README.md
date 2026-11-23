@@ -41,6 +41,9 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   `==evidenziato==`, anche nei campi di Add); archivio, cestino, esporta
   `.md` / `.pallino` e **PDF** (menu ⋯ o `Ctrl P`: la nota come pagina HTML a sé, poi la stampa del browser, "Salva
   come PDF" in Chrome).
+- **Barra dell'editor**: titoli, to-do, liste (e rientri), grassetto, corsivo, evidenziato, sottolineato, barrato, codice,
+  link, tabella, citazione, callout, blocco di codice, formula, linea, annulla e ripeti, con un clic; acceso ciò in cui è
+  il cursore. In basso sul computer, sopra la tastiera sul telefono. `Ctrl B`, `I`, `U`. Le immagini non ancora.
 - **Template** come sul telefono: Library → *Templates* (sul telefono nel menu di Notes), *New template*, *Use template* (con `@date` e `@datetime` scritti
   come il giorno), *Save as template* dal menu di una nota, e nell'editor `@` seguito dal nome di un template.
 - **Immagini delle note** (`![parole](img/<sha256>.webp)`, quelle del telefono): disegnate dalla cache del browser o

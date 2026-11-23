@@ -32,6 +32,7 @@
 			[
 				['E', 'Edit the note shown'],
 				['Ctrl P', 'Export the note as PDF (print)'],
+				['Ctrl B / I / U', 'Bold, italic, underlined'],
 				['Select, then * _ = ~ ` $ [ (', 'Put the mark around the words (twice * for bold)'],
 				['Esc', 'Back to the preview, or out of full screen'],
 				['Ctrl Enter', 'Save in Add']

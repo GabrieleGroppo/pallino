@@ -1,9 +1,10 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab, isolateHistory } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands';
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { Annotation, EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
+import { blockEdit, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type Block, type LineKind, type Mark, type TextEdit } from '$lib/logic/notes/format';
 import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
 
 /*
@@ -78,6 +79,54 @@ const wrapOnType = EditorView.inputHandler.of((view, _from, _to, text) => {
 	return true;
 });
 
+/** What the bar over the keyboard asks for (FormatBar.svelte): a mark, what starts the lines, a block, and the rest. */
+export type FormatCommand =
+	| { mark: Mark }
+	| { line: LineKind }
+	| { block: Block }
+	| { do: 'link' | 'indent' | 'outdent' | 'undo' | 'redo' };
+
+/** Where the cursor is, for the bar: what its line is, and the marks it is in. */
+export interface FormatState {
+	line: LineKind;
+	marks: Mark[];
+}
+
+/** [command] done in [view], in one step that Ctrl Z takes back. Only the lines selected are read, however long the note. */
+function format(view: EditorView, command: FormatCommand): boolean {
+	if ('do' in command && command.do !== 'link') return { indent: indentMore, outdent: indentLess, undo, redo }[command.do](view);
+	const { state } = view;
+	const { from, to } = state.selection.main;
+	const first = state.doc.lineAt(from);
+	// a selection that ends at the start of a line doesn't take that line
+	const last = state.doc.lineAt(to > from && to === state.doc.lineAt(to).from ? to - 1 : to);
+	const text = state.doc.sliceString(first.from, last.to);
+	const a = from - first.from;
+	const b = Math.min(to, last.to) - first.from;
+	let edit: TextEdit;
+	if ('mark' in command) edit = toggleMark(text, a, b, command.mark);
+	else if ('line' in command) edit = toggleLines(text, a, b, command.line);
+	else if ('block' in command) {
+		const before = first.number > 1 ? state.doc.line(first.number - 1).text : null;
+		const after = last.number < state.doc.lines ? state.doc.line(last.number + 1).text : null;
+		edit = blockEdit(text, before, after, command.block);
+	} else edit = linkEdit(text, a, b);
+	view.dispatch({
+		changes: { from: first.from + edit.from, to: first.from + edit.to, insert: edit.insert },
+		selection: EditorSelection.range(first.from + edit.start, first.from + edit.end),
+		scrollIntoView: true,
+		userEvent: 'input',
+		annotations: isolateHistory.of('full')
+	});
+	return true;
+}
+
+const formatKeys = [
+	{ key: 'Mod-b', run: (view: EditorView) => format(view, { mark: 'bold' }), preventDefault: true },
+	{ key: 'Mod-i', run: (view: EditorView) => format(view, { mark: 'italic' }), preventDefault: true },
+	{ key: 'Mod-u', run: (view: EditorView) => format(view, { mark: 'underline' }), preventDefault: true }
+];
+
 /** A change that comes from elsewhere (another tab, the sync): it is not something written here, to be saved. */
 const fromElsewhere = Annotation.define<boolean>();
 
@@ -92,6 +141,8 @@ export interface NoteEditorHandle {
 	/** Goes to [line] (from 0): the cursor at its start, the line at the top. */
 	goTo(line: number): void;
 	place(): EditorPlace;
+	/** What the bar asks for, done where the cursor is, the focus back in the editor. */
+	format(command: FormatCommand): void;
 }
 
 /** Where the editor is: the cursor's line (from 0) and column, the first and last lines in sight. */
@@ -118,7 +169,9 @@ export function createEditor(
 	onCursor?: CursorListener,
 	/** Where the cursor starts, and the line at the top: where the note was left. */
 	start: { line: number; column: number; top: number } | null = null,
-	onPlace?: (place: EditorPlace) => void
+	onPlace?: (place: EditorPlace) => void,
+	/** What the cursor is in, told as it moves. */
+	onFormat?: (state: FormatState) => void
 ): NoteEditorHandle {
 	const doc = EditorState.create({ doc: text }).doc;
 	const lineAt = (n: number) => doc.line(Math.min(Math.max(0, n), doc.lines - 1) + 1);
@@ -140,13 +193,16 @@ export function createEditor(
 				markdown({ base: markdownLanguage, extensions: [{ remove: ['SetextHeading'] }] }),
 				syntaxHighlighting(highlight),
 				wrapOnType,
-				keymap.of([...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+				keymap.of([...formatKeys, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
 				placeholder(hint),
 				theme,
 				EditorView.contentAttributes.of({ 'aria-label': 'Note text', spellcheck: 'true' }),
 				EditorView.updateListener.of((u) => {
 					if (u.docChanged && !u.transactions.every((t) => !t.docChanged || t.annotation(fromElsewhere))) onChange(u.state.doc.toString());
-					if (u.docChanged || u.selectionSet) tellPlace();
+					if (u.docChanged || u.selectionSet) {
+						tellPlace();
+						tellFormat();
+					}
 					if (onCursor && (u.docChanged || u.selectionSet)) {
 						const sel = u.state.selection.main;
 						if (!sel.empty) onCursor(null, sel.head);
@@ -178,6 +234,19 @@ export function createEditor(
 			onPlace(place());
 		});
 	}
+	let tellingFormat = 0;
+	function tellFormat() {
+		if (!onFormat || tellingFormat) return;
+		tellingFormat = requestAnimationFrame(() => {
+			tellingFormat = 0;
+			const { doc, selection } = view.state;
+			const { from, to } = selection.main;
+			const line = doc.lineAt(from);
+			// a line of a whole page (a pasted blob) isn't read at each key
+			const marks = line.length > 4000 ? [] : marksAt(line.text, from - line.from, Math.min(to, line.to) - line.from);
+			onFormat({ line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text), marks });
+		});
+	}
 	view.scrollDOM.addEventListener('scroll', tellPlace, { passive: true });
 	// a keyboard that comes up takes half of the page: the line being written stays in sight
 	let height = 0;
@@ -189,15 +258,21 @@ export function createEditor(
 	});
 	resized.observe(view.scrollDOM);
 	tellPlace();
+	tellFormat();
 
 	return {
 		destroy: () => {
 			if (telling) cancelAnimationFrame(telling);
+			if (tellingFormat) cancelAnimationFrame(tellingFormat);
 			resized.disconnect();
 			view.destroy();
 		},
 		focus: () => view.focus(),
 		place,
+		format(command) {
+			format(view, command);
+			view.focus();
+		},
 		goTo(line) {
 			const to = view.state.doc.line(Math.min(Math.max(0, line), view.state.doc.lines - 1) + 1);
 			view.dispatch({ selection: { anchor: to.from }, effects: EditorView.scrollIntoView(to.from, { y: 'start', yMargin: 4 }) });

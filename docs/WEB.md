@@ -112,6 +112,10 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   un altro) torna quello di prima. I luoghi noti non si cambiano più dal web: quelli che ci sono valgono ancora.
 - **Add nello spazio e nel progetto mostrati** (23 novembre): si vedono e si cambiano nella sua testata; un `&progetto`
   scritto vince. Una bozza lasciata tiene i suoi finché è riaperta sulla stessa pagina, altrove prende quelli di lì.
+- **La barra dell'editor** (23 novembre): `ui/notes/FormatBar.svelte` sotto il testo, su `logic/notes/format.ts` (puro,
+  con i suoi test), che riceve solo le righe toccate e restituisce una modifica sola, un passo di Ctrl Z. I segni sono
+  quelli di Pallino (`_` è sottolineato). Un clic non toglie il fuoco all'editor, né la tastiera al telefono. Non aggiunge
+  immagini: sul web si disegnano soltanto.
 - **La nota che tornava indietro mentre si scriveva** (23 novembre): dopo il salvataggio il modello lasciava la bozza
   prima che il database la restituisse, e se il momento della modifica (`observeEdits`) arrivava prima della nota il
   testo tornava un istante quello vecchio; l'editor lo prendeva, lo salvava come scritto lì, e i due testi si
