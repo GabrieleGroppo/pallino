@@ -18,6 +18,8 @@
 	onMount(async () => {
 		const { createEditor } = await import('./codemirror');
 		if (!host) return;
+		// the text as it is now: it can have changed while the editor was loading
+		lastSent = text;
 		editor = createEditor(
 			host,
 			text,
@@ -39,7 +41,9 @@
 	// a change from elsewhere (another tab, a to-do ticked) comes into the editor; its own echo doesn't
 	$effect(() => {
 		const t = text;
-		if (editor && t !== lastSent && t !== editor.getText()) editor.setText(t);
+		if (!editor || t === lastSent) return;
+		lastSent = t;
+		editor.setText(t);
 	});
 
 	onDestroy(() => editor?.destroy());
