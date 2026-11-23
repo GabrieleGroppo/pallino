@@ -78,4 +78,23 @@
 	button:hover {
 		background: rgba(255, 255, 255, 0.1);
 	}
+	/* at the top, as on Android: the bottom has the navigation and the + */
+	@media (max-width: 860px) {
+		.toasts {
+			bottom: auto;
+			top: calc(84px + var(--safe-top));
+			width: calc(100vw - 32px);
+		}
+		.toast {
+			max-width: none;
+			min-height: 52px;
+			animation: drop 0.2s ease-out;
+		}
+		@keyframes drop {
+			from {
+				opacity: 0;
+				transform: translateY(-12px);
+			}
+		}
+	}
 </style>

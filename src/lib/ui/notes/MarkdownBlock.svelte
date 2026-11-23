@@ -150,13 +150,35 @@
 		text-align: right;
 		flex: none;
 	}
+	/* the phone's box: rounded, outlined in the text's colour, filled with it when ticked */
 	.todo input {
-		width: 22px;
-		height: 22px;
-		margin: 0.2em 0 0;
-		accent-color: currentColor;
+		appearance: none;
+		position: relative;
+		width: 20px;
+		height: 20px;
+		margin: 0.26em 2px 0 1px;
+		border: 2.25px solid currentColor;
+		border-radius: 6px;
+		background: transparent;
 		flex: none;
 		cursor: pointer;
+	}
+	.todo input:checked {
+		background: currentColor;
+	}
+	.todo input:checked::after {
+		content: '';
+		position: absolute;
+		left: 4.5px;
+		top: 0.5px;
+		width: 5px;
+		height: 10px;
+		border: solid var(--c-bg, var(--ground, var(--main)));
+		border-width: 0 2.5px 2.5px 0;
+		transform: rotate(43deg);
+	}
+	.todo input:disabled {
+		cursor: default;
 	}
 	.todo.done span {
 		text-decoration: line-through;

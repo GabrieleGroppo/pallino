@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import type { SpaceId } from '$lib/data/ids';
 	import type { NoteType } from '$lib/data/notes/Note';
@@ -7,7 +7,10 @@
 	import { bookmarkUrl, writeBookmark } from '$lib/logic/notes/bookmarks';
 	import { TaskParse } from '$lib/logic/tasks/TaskLanguage';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
+	import { grow } from '$lib/ui/components/grow';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import Wordmark from '$lib/ui/components/Wordmark.svelte';
+	import { phone } from '$lib/ui/phone.svelte';
 	import { wrapMarks } from '$lib/ui/components/wrapMarks';
 	import { shell } from '$lib/ui/context';
 	import { noteHref, type Scope } from '$lib/ui/navigation';
@@ -19,7 +22,7 @@
 
 	const { app, vm, toast } = shell();
 	const MODES: { id: Mode; label: string; icon: string }[] = [
-		{ id: 'task', label: 'Task', icon: 'tasks' },
+		{ id: 'task', label: 'Task', icon: 'taskCircle' },
 		{ id: 'note', label: 'Note', icon: 'notes' },
 		{ id: 'list', label: 'List', icon: 'lists' },
 		{ id: 'bookmark', label: 'Bookmark', icon: 'bookmark' }
@@ -128,11 +131,11 @@
 
 	const parse = $derived(current === 'task' && text.trim() ? new TaskParse(text, places, app.clock.now(), settingsFromRows(values).dayParts) : null);
 
-	function cycleSpace() {
-		if (spaces.length === 0) return;
-		const i = spaces.findIndex((s) => s.id === space?.id);
-		spaceId = spaces[(i + 1) % spaces.length].id;
-	}
+	/** The task just added, said in Add itself (a toast would be under it), with its Undo, until the next is written. */
+	let added = $state.raw<{ space: string; undo: () => Promise<void> } | null>(null);
+	$effect(() => {
+		if (hasWords({ text, title, body, url }) || !open) untrack(() => (added = null));
+	});
 
 	async function save() {
 		if (!space) return;
@@ -141,9 +144,13 @@
 			if (!parse) return;
 			const t = parse.toTask(space.id);
 			if (!parse.projectToken && scope.project && scope.space === space.id) t.projectId = scope.project;
-			const added = await app.tasks.add(t, parse.projectToken);
-			toast(`Added to ${space.name}`, async () => void (await app.tasks.deleteTree(added.id)));
+			const made = await app.tasks.add(t, parse.projectToken);
+			const undo = async () => void (await app.tasks.deleteTree(made.id));
 			text = '';
+			// emptying the field forgets the one before; this one comes after
+			await tick();
+			if (open) added = { space: space.name, undo };
+			else toast(`Added to ${space.name}`, undo);
 			return;
 		}
 		let noteBody = body;
@@ -196,7 +203,7 @@
 	);
 </script>
 
-<Dialog {open} label="Add" {onclose} width={640}>
+<Dialog {open} label="Add" {onclose} width={640} full>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Ctrl Enter saves from any field) -->
 	<form
 		class="add"
@@ -212,32 +219,51 @@
 			}
 		}}
 	>
+		{#if phone.current}
+			<div class="brand">
+				<img src="/icons/logo.svg" alt="" width="38" height="38" />
+				<Wordmark height={27} />
+				<button type="button" class="close" aria-label="Close" onclick={onclose}><Icon name="close" size={22} /></button>
+			</div>
+		{/if}
 		<div class="top">
+			<label class="space">
+				<span class="dot"></span><span class="space-name">{space?.name ?? ''}</span><Icon name="unfold" size={18} />
+				<select aria-label="Space" value={space?.id} onchange={(e) => (spaceId = e.currentTarget.value as SpaceId)}>
+					{#each spaces as sp (sp.id)}<option value={sp.id}>{sp.name}</option>{/each}
+				</select>
+			</label>
 			<div class="modes" role="radiogroup" aria-label="What to add">
 				{#each MODES as m (m.id)}
-					<button type="button" role="radio" aria-checked={current === m.id} onclick={() => (current = m.id)}>
-						<Icon name={m.icon} size={18} />{m.label}
+					<button type="button" role="radio" aria-checked={current === m.id} aria-label={m.label} title={m.label} onclick={() => (current = m.id)}>
+						<Icon name={m.icon} size={18} /><span class="mode-name">{m.label}</span>
 					</button>
 				{/each}
 			</div>
-			<button type="button" class="space" onclick={cycleSpace} title="Change space">
-				<span class="dot"></span>{space?.name ?? ''}<Icon name="chevronDown" size={16} />
-			</button>
 		</div>
 
 		<div class="body">
 			{#if current === 'task'}
 				<!-- svelte-ignore a11y_autofocus -->
-				<input
+				<textarea
 					class="big"
+					rows="1"
 					bind:value={text}
+					use:grow={text}
 					autofocus
 					aria-label="Task"
-					placeholder="Call the notary tomorrow at 5pm !!! #docs &paperwork"
+					enterkeyhint="send"
+					placeholder={phone.current ? 'What needs doing?' : 'Call the notary tomorrow at 5pm !!! #docs &paperwork'}
 					autocomplete="off"
-				/>
+					onkeydown={(e) => {
+						if (e.key === 'Enter' && !e.isComposing && !e.ctrlKey && !e.metaKey) {
+							e.preventDefault();
+							void save();
+						}
+					}}
+				></textarea>
 				<div class="chips">
-					{#each parse?.chips ?? [] as c, i (i)}<span>{c}</span>{:else}<span class="help"
+					{#each parse?.chips ?? [] as c, i (i)}<span><Icon name="check" size={15} />{c}</span>{:else}<span class="help"
 							>Dates, times, <b>!!!</b> priority, <b>#tags</b>, <b>&amp;project</b>, <b>@person</b>, <b>~1h</b> duration, <b>;tomorrow</b> reminder, <b>every monday</b></span
 						>{/each}
 				</div>
@@ -245,11 +271,12 @@
 				<!-- svelte-ignore a11y_autofocus -->
 				<input class="big" bind:value={url} autofocus aria-label="Link" placeholder="https://…" inputmode="url" />
 				<input class="line" bind:value={title} aria-label="Title" placeholder="Title (the page's, if you leave it empty)" />
-				<textarea use:wrapMarks bind:value={body} rows="5" aria-label="Notes" placeholder="Your notes"></textarea>
+				<textarea class="text" use:wrapMarks bind:value={body} rows="5" aria-label="Notes" placeholder="Your notes"></textarea>
 			{:else}
 				<!-- svelte-ignore a11y_autofocus -->
 				<input class="big" bind:value={title} autofocus aria-label="Title" placeholder={current === 'list' ? 'List title' : 'Title'} />
 				<textarea
+					class="text"
 					use:wrapMarks
 					bind:value={body}
 					rows="9"
@@ -260,11 +287,25 @@
 		</div>
 
 		<footer>
-			<span class="hint">{current === 'task' ? 'Enter adds it' : 'Ctrl Enter saves'}</span>
-			{#if hasWords({ text, title, body, url })}<button type="button" class="ghost" onclick={clear}>Clear</button>
+			{#if added}
+				<span class="added" role="status"><Icon name="check" size={18} />Added to {added.space}</span>
+				<button
+					type="button"
+					class="ghost"
+					onclick={() => {
+						void added?.undo();
+						added = null;
+					}}><Icon name="undo" size={16} />Undo</button
+				>
+			{:else}
+				<span class="hint">{current === 'task' ? 'Enter adds it' : 'Ctrl Enter saves'}</span>
+			{/if}
+			{#if hasWords({ text, title, body, url })}<button type="button" class="ghost" onclick={clear}><Icon name="trash" size={18} />Clear</button>
 			{:else if cleared}<button type="button" class="ghost" onclick={undoClear}><Icon name="undo" size={16} />Undo clear</button>{/if}
-			<button type="button" class="ghost" onclick={onclose}>Close</button>
-			<button type="submit" class="primary" disabled={!canSave}>{current === 'task' ? 'Add task' : 'Save'}</button>
+			{#if !phone.current}<button type="button" class="ghost" onclick={onclose}>Close</button>{/if}
+			<button type="submit" class="primary" disabled={!canSave} aria-label={current === 'task' ? 'Add task' : 'Save'}>
+				{#if phone.current}<Icon name="send" size={24} />{:else}{current === 'task' ? 'Add task' : 'Save'}{/if}
+			</button>
 		</footer>
 	</form>
 </Dialog>
@@ -282,10 +323,12 @@
 		flex-wrap: wrap;
 		gap: 10px;
 		align-items: center;
+		justify-content: space-between;
+		transition: background-color 0.25s ease;
 	}
 	.modes {
 		display: flex;
-		background: var(--pill);
+		background: rgba(0, 0, 0, 0.18);
 		border-radius: 999px;
 		padding: 3px;
 		gap: 2px;
@@ -299,31 +342,57 @@
 		border-radius: 999px;
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		justify-content: center;
+		gap: 7px;
 		font-weight: 500;
 	}
 	.modes button[aria-checked='true'] {
 		background: #fff;
-		color: var(--main);
+		color: var(--dark);
 	}
 	.space {
-		margin-left: auto;
+		position: relative;
 		height: 42px;
-		padding: 0 14px;
+		max-width: 240px;
+		padding: 0 12px 0 16px;
 		border-radius: 999px;
-		border: 0;
-		background: var(--pill);
+		background: rgba(0, 0, 0, 0.18);
 		color: #fff;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 9px;
+		font-size: 15px;
 		font-weight: 500;
+		cursor: pointer;
+	}
+	.space:focus-within {
+		outline: 2px solid #fff;
+		outline-offset: 1px;
+	}
+	.space-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	/* the whole pill opens the browser's own list */
+	.space select {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		opacity: 0;
+		cursor: pointer;
+		font-size: 16px;
+	}
+	.space option {
+		color: #1b1b21;
+		background: #fff;
 	}
 	.dot {
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
 		background: #fff;
+		flex: none;
 	}
 	.body {
 		padding: 20px 24px 8px;
@@ -331,8 +400,8 @@
 		flex-direction: column;
 		gap: 12px;
 	}
-	input,
-	textarea {
+	.body input,
+	.body textarea {
 		border: 0;
 		outline: none;
 		background: var(--chip);
@@ -342,17 +411,20 @@
 	}
 	.big {
 		font-size: 18px;
+		line-height: 1.4;
+		resize: none;
+		overflow: hidden;
 	}
 	.line {
 		font-size: 15px;
 	}
-	textarea {
+	.text {
 		font-size: 15px;
 		resize: vertical;
 		line-height: 1.5;
 	}
-	input:focus,
-	textarea:focus {
+	.body input:focus,
+	.body textarea:focus {
 		box-shadow: inset 0 0 0 2px var(--main);
 	}
 	.chips {
@@ -365,11 +437,15 @@
 		background: var(--tint);
 		color: var(--ink);
 		border-radius: 999px;
-		padding: 4px 12px;
+		padding: 4px 12px 4px 9px;
 		font-size: 13px;
 		font-weight: 500;
+		display: flex;
+		align-items: center;
+		gap: 6px;
 	}
 	.chips .help {
+		display: block;
 		background: none;
 		color: var(--faint);
 		padding: 4px 0;
@@ -382,17 +458,26 @@
 		gap: 10px;
 		padding: 12px 24px 22px;
 	}
-	.hint {
+	.hint,
+	.added {
 		margin-right: auto;
 		color: var(--faint);
 		font-size: 13px;
 	}
-	footer button {
+	.added {
 		display: flex;
 		align-items: center;
 		gap: 6px;
+		color: var(--ink);
+		font-weight: 500;
+	}
+	footer button {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
 		height: 44px;
-		padding: 0 22px;
+		padding: 0 20px;
 		border-radius: 999px;
 		border: 0;
 		font-weight: 500;
@@ -427,5 +512,169 @@
 	}
 	:global(:root[data-colour='low']) .dot {
 		background: var(--main);
+	}
+
+	/* a page of its own in the space's colour, written on in white, as Add is on Android (CaptureScreen.kt) */
+	@media (max-width: 860px) {
+		.add {
+			--fill: rgba(0, 0, 0, 0.18);
+			--on: #fff;
+			--on-faint: rgba(255, 255, 255, 0.62);
+			--strong: #fff;
+			--on-strong: var(--main);
+			min-height: 100%;
+			padding: calc(14px + var(--safe-top)) 20px calc(16px + var(--safe-bottom));
+			background: var(--main);
+			color: var(--on);
+			transition: background-color 0.25s ease;
+		}
+		:global(:root[data-colour='low']) .add {
+			--fill: var(--neutral-container);
+			--on: var(--text);
+			--on-faint: var(--faint);
+			--strong: var(--main);
+			--on-strong: #fff;
+			background: var(--backdrop);
+		}
+		.brand {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			padding-bottom: 14px;
+		}
+		.close {
+			margin-left: auto;
+			width: 44px;
+			height: 44px;
+			border: 0;
+			border-radius: 50%;
+			background: var(--fill);
+			color: var(--on);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.top,
+		:global(:root[data-colour='low']) .top {
+			flex-wrap: nowrap;
+			padding: 0;
+			background: none;
+			gap: 8px;
+		}
+		.space {
+			min-width: 0;
+			height: 44px;
+			padding: 0 9px 0 13px;
+			gap: 7px;
+			background: var(--fill);
+			color: var(--on);
+		}
+		.modes {
+			flex: none;
+			background: var(--fill);
+			padding: 3px;
+		}
+		.modes button {
+			height: 38px;
+			padding: 0 9px;
+			color: var(--on);
+		}
+		.modes button:not([aria-checked='true']) .mode-name {
+			display: none;
+		}
+		.modes button[aria-checked='true'] {
+			padding: 0 13px 0 11px;
+			gap: 6px;
+		}
+		.body {
+			flex: 1;
+			min-height: 0;
+			padding: 22px 0 12px;
+			gap: 14px;
+		}
+		.body input,
+		.body textarea {
+			padding: 0;
+			border-radius: 0;
+			background: none;
+			color: var(--on);
+			caret-color: var(--on);
+		}
+		.body input:focus,
+		.body textarea:focus {
+			box-shadow: none;
+		}
+		.body input::placeholder,
+		.body textarea::placeholder {
+			color: var(--on-faint);
+		}
+		.big {
+			font-size: 27px;
+			line-height: 1.28;
+			font-weight: 500;
+			letter-spacing: -0.3px;
+		}
+		.line {
+			font-size: 18px;
+		}
+		.text {
+			flex: 1;
+			min-height: 120px;
+			font-size: 18px;
+			resize: none;
+		}
+		.chips {
+			margin-top: auto;
+			gap: 8px;
+		}
+		.chips span {
+			min-height: 34px;
+			padding: 0 14px 0 11px;
+			background: var(--fill);
+			color: var(--on);
+			font-size: 14px;
+		}
+		.chips .help {
+			color: var(--on-faint);
+			background: none;
+			padding: 0;
+			font-size: 14px;
+		}
+		.chips .help b {
+			color: var(--on);
+			font-weight: 500;
+		}
+		footer {
+			padding: 0;
+			min-height: 60px;
+		}
+		.hint {
+			visibility: hidden;
+			flex: 1;
+			margin: 0;
+			order: 1;
+		}
+		.added {
+			color: var(--on);
+			font-size: 15px;
+		}
+		footer .ghost {
+			background: var(--fill);
+			color: var(--on);
+		}
+		footer .primary {
+			order: 2;
+			width: 56px;
+			height: 56px;
+			padding: 0;
+			flex: none;
+			background: var(--strong);
+			color: var(--on-strong);
+			box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+		}
+		footer .primary:disabled {
+			opacity: 0.5;
+			box-shadow: none;
+		}
 	}
 </style>

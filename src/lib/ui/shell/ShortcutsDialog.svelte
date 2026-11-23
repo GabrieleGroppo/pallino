@@ -9,6 +9,7 @@
 			[
 				['N', 'Add a task, note, list or bookmark'],
 				['Ctrl K  or  /', 'Search'],
+				['S', 'Choose the space'],
 				['G then T, N, L, B', 'Go to Tasks, Notes, Lists, Bookmarks'],
 				['G then P', 'Profile & settings'],
 				['?', 'These shortcuts']

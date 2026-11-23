@@ -4,7 +4,7 @@ import type { NoteHeader } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
 import type { Space } from '$lib/data/spaces/Space';
 import { NO_NOTE_FILTERS, noteMatches, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
-import type { Scope, Section } from '$lib/ui/navigation';
+import type { NoteKind, Scope } from '$lib/ui/navigation';
 
 export interface NoteQuick {
 	pinned: boolean;
@@ -29,6 +29,8 @@ export interface NotesUiState {
 	spaces: Map<string, Space>;
 	projects: Map<string, Project>;
 	tags: string[];
+	/** How many of each kind the scope has (in the archive, how many archived ones): what the tabs show. */
+	kinds: Record<NoteKind, number>;
 	space: Space | null;
 	quick: NoteQuick;
 	edits: Map<NoteId, number>;
@@ -36,22 +38,24 @@ export interface NotesUiState {
 
 /** Where a list was scrolled to, for the way back to it: the offset and the rows' measured sizes. */
 export interface NotesScroll {
-	/** The list it belongs to: its section and address (scope and filters). */
+	/** The list it belongs to: its address (kind, scope and filters). */
 	key: string;
 	offset: number;
 	measurements: unknown[];
 }
 
-const KIND: Record<Exclude<Section, 'tasks'>, NoteFilters['kind']> = { notes: 'Text', lists: 'Lists', bookmarks: 'Bookmarks' };
-const NOUN: Record<Exclude<Section, 'tasks'>, [string, string]> = {
+const KIND: Record<NoteKind, NoteFilters['kind']> = { all: 'Any', notes: 'Text', lists: 'Lists', bookmarks: 'Bookmarks' };
+const NOUN: Record<NoteKind, [string, string]> = {
+	all: ['note', 'notes'],
 	notes: ['note', 'notes'],
 	lists: ['list', 'lists'],
 	bookmarks: ['bookmark', 'bookmarks']
 };
 const TYPE: Record<NoteFilters['kind'], NoteHeader['type'] | null> = { Any: null, Text: 'note', Lists: 'list', Bookmarks: 'bookmark' };
+const KIND_OF: Partial<Record<NoteHeader['type'], NoteKind>> = { note: 'notes', list: 'lists', bookmark: 'bookmarks' };
 
 /**
- * Notes, Lists and Bookmarks (ui/notes/NotesViewModel.kt): the cards of a scope, pinned ones first. The frame keeps
+ * Notes, with its lists and bookmarks (ui/notes/NotesViewModel.kt): the cards of a scope, pinned ones first. The frame keeps
  * one for the app's life, so opening a note and coming back finds the list as it was; while no list is shown it
  * works out nothing, and only notes it what changed.
  */
@@ -65,6 +69,7 @@ export class NotesViewModel {
 		spaces: new Map(),
 		projects: new Map(),
 		tags: [],
+		kinds: { all: 0, notes: 0, lists: 0, bookmarks: 0 },
 		space: null,
 		quick: { pinned: false, open: false, archived: false, tag: null, content: 'Any' },
 		edits: new Map()
@@ -77,7 +82,7 @@ export class NotesViewModel {
 	private spaces: Space[] = [];
 	private projects: Project[] = [];
 	private edits = new Map<NoteId, number>();
-	private section: Exclude<Section, 'tasks'> = 'notes';
+	private kind: NoteKind = 'all';
 	private scope: Scope = { space: null, project: null };
 	private quick: NoteQuick = { pinned: false, open: false, archived: false, tag: null, content: 'Any' };
 	private seen = 0;
@@ -110,12 +115,12 @@ export class NotesViewModel {
 	}
 
 	/**
-	 * A list screen ([by]) shows [section] of [scope] with [quick]: the cards are worked out now, and again on each
-	 * change.
+	 * A list screen ([by]) shows the notes of [kind] in [scope] with [quick]: the cards are worked out now, and again on
+	 * each change.
 	 */
-	show(by: object, section: Exclude<Section, 'tasks'>, scope: Scope, quick: NoteQuick) {
+	show(by: object, kind: NoteKind, scope: Scope, quick: NoteQuick) {
 		this.shownBy = by;
-		this.section = section;
+		this.kind = kind;
 		this.scope = scope;
 		this.quick = quick;
 		this.watchContent(quick.open ? 'Open' : quick.content);
@@ -162,7 +167,7 @@ export class NotesViewModel {
 		const project = this.projects.find((p) => p.id === this.scope.project) ?? null;
 		const filters: NoteFilters = {
 			...NO_NOTE_FILTERS,
-			kind: KIND[this.section],
+			kind: KIND[this.kind],
 			pin: this.quick.pinned ? 'Pinned' : this.quick.unpinned ? 'Unpinned' : 'Any',
 			project: project?.id ?? this.quick.project ?? null,
 			tag: this.quick.tag,
@@ -177,8 +182,18 @@ export class NotesViewModel {
 			: inScope.filter((n) => noteMatches(filters, n, (x) => matches?.has(x.id) ?? true));
 		const tags = new Map<string, string>();
 		const type = templates ? 'template' : TYPE[filters.kind];
-		for (const n of inScope) if (n.type === type) for (const t of n.filterTags) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
-		const [one, many] = templates ? ['template', 'templates'] : NOUN[this.section];
+		const kinds: Record<NoteKind, number> = { all: 0, notes: 0, lists: 0, bookmarks: 0 };
+		for (const n of inScope) {
+			const of = KIND_OF[n.type];
+			// a template is not a note: the library counts its own
+			if (of == null && !templates) continue;
+			if (of && (!project || n.projectId === project.id)) {
+				kinds.all++;
+				kinds[of]++;
+			}
+			if (type == null || n.type === type) for (const t of n.filterTags) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
+		}
+		const [one, many] = templates ? ['template', 'templates'] : NOUN[this.kind];
 		const where = project ? ` · ${space?.name ?? ''}` : space ? '' : ' · all spaces';
 		this.uiState = {
 			loaded: true,
@@ -189,6 +204,7 @@ export class NotesViewModel {
 			spaces: new Map(this.spaces.map((s) => [s.id, s])),
 			projects: new Map(this.projects.map((p) => [p.id, p])),
 			tags: [...tags.values()].sort((a, b) => a.localeCompare(b)),
+			kinds,
 			space,
 			quick: this.quick,
 			edits: this.edits

@@ -9,10 +9,15 @@
 	import { noteHref, sectionHref } from '$lib/ui/navigation';
 	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 	import { first } from '$lib/data/Flow';
+	import { phone } from '$lib/ui/phone.svelte';
 	import { providePictures } from './pictures';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import NoteEditor from './NoteEditor.svelte';
 	import NotePreview from './NotePreview.svelte';
+	import NoteTimeline from './NoteTimeline.svelte';
+	import { forgetPlaces, keepPlace, mark, placeIn, readPlace, type NotePlace } from './notePlace';
+	import { outline, type OutlinePoint } from '$lib/logic/notes/outline';
+	import type { EditorPlace } from './codemirror';
 	import { printNote } from './printNote';
 	import { NoteViewModel } from './NoteViewModel.svelte';
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
@@ -77,6 +82,9 @@
 		menuOpen = false;
 		const title = s.note?.title ?? '';
 		const entry = await vm.delete();
+		if (keeping) clearTimeout(keeping);
+		keeping = null;
+		forgetPlaces(id);
 		onback();
 		if (entry != null) toast(`Deleted “${title}”`, async () => void (await app.trash.restore(entry)));
 	}
@@ -137,7 +145,7 @@
 		}
 		if (!inField && !editing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'e' && s.note) {
 			e.preventDefault();
-			editing = true;
+			startEditingHere();
 		}
 	}
 
@@ -147,7 +155,7 @@
 		templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
 	});
 	onDestroy(stopTemplates);
-	let editor = $state<{ replace(from: number, to: number, insert: string): void }>();
+	let editor = $state<{ replace(from: number, to: number, insert: string): void; goTo(line: number): void }>();
 	let shortcuts = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
 	function onCursor(before: string | null, head: number) {
 		const found = before == null ? null : noteShortcuts(before, templates, (id) => s.spaces.find((sp) => sp.id === id)?.name);
@@ -169,11 +177,92 @@
 		editor?.replace(at.from, at.to, insert);
 	}
 
+	// ---- where the note was left: it opens there, to read and to write (notePlace.ts) ----
+	// svelte-ignore state_referenced_locally (a pane is made again for another note: see {#key})
+	let place: NotePlace | null = readPlace(id);
+	/** The lines in sight, from 0, in the preview or the editor: what the timeline shows. */
+	let seen = $state.raw({ top: 0, bottom: 0 });
+	let keeping: ReturnType<typeof setTimeout> | null = null;
+	function keep(next: NotePlace) {
+		place = next;
+		if (keeping) clearTimeout(keeping);
+		keeping = setTimeout(keepNow, 500);
+	}
+	function keepNow() {
+		if (keeping) clearTimeout(keeping);
+		keeping = null;
+		if (place && !s.missing) keepPlace(id, place);
+	}
+	onDestroy(() => {
+		if (keeping) keepNow();
+	});
+	/** The place, in the text as it is now; null for a note never left anywhere. */
+	function here(): NotePlace | null {
+		return place ? placeIn(place, s.body.split('\n')) : null;
+	}
+	/** Where the preview opens. A bookmark's notes are only a part of its text: they open at their start. */
+	function previewStart(): number {
+		const p = s.note?.type === 'bookmark' ? null : here();
+		if (!p || p.top === 0) return 0;
+		// an empty line between two blocks: the one after it
+		const lines = s.body.split('\n');
+		let top = p.top;
+		while (top < lines.length - 1 && lines[top].trim() === '') top++;
+		return top;
+	}
+	function onPreviewPlace(top: number, bottom: number) {
+		seen = { top, bottom };
+		if (s.note?.type === 'bookmark') return;
+		if (place ? place.top !== top : top > 0) keep({ line: place?.line ?? top, column: place?.column ?? 0, mark: place?.mark ?? mark(s.body.split('\n')[top] ?? ''), top });
+	}
+	function onEditorPlace(p: EditorPlace) {
+		seen = { top: p.top, bottom: p.bottom };
+		keep({ line: p.line, column: p.column, top: p.top, mark: mark(p.words) });
+	}
+	/** Where the editor starts: where the cursor was, if that is in sight; or at the part being read. */
+	let editorStart = $state.raw<{ line: number; column: number; top: number } | null>(null);
+	function startEditingHere() {
+		const p = here();
+		if (s.note?.type === 'bookmark' || !p) editorStart = p;
+		else if (p.line >= seen.top && (seen.bottom === 0 || p.line <= seen.bottom)) editorStart = { ...p, top: seen.top };
+		else editorStart = { line: seen.top, column: 0, top: seen.top };
+		editing = true;
+	}
+	// svelte-ignore state_referenced_locally
+	if (startEditing) editorStart = place;
+
+	// ---- the timeline of a long note, on the computer ----
+	let points = $state.raw<OutlinePoint[]>([]);
+	let preview = $state<{ goTo(line: number, smooth?: boolean): void }>();
+	$effect(() => {
+		const body = s.body;
+		const skip = editing ? null : s.skipLine;
+		if (phone.current || split || s.note?.type === 'bookmark') {
+			points = [];
+			return;
+		}
+		// a moment after the last key (or the note's opening), when the page is at rest
+		let idle = 0;
+		const read = () => void (points = outline(body, skip));
+		const timer = setTimeout(() => {
+			if ('requestIdleCallback' in window) idle = requestIdleCallback(read, { timeout: 1500 });
+			else read();
+		}, 220);
+		return () => {
+			clearTimeout(timer);
+			if (idle) cancelIdleCallback(idle);
+		};
+	});
+	function goTo(line: number) {
+		if (editing) editor?.goTo(line);
+		else preview?.goTo(line);
+	}
+
 	const bookmark = $derived(s.note?.type === 'bookmark' ? readBookmark(s.body) : null);
 	const hint = $derived(s.note?.type === 'list' ? '- [ ] One item per line' : 'Write in Markdown: # heading, - list, - [ ] to-do, **bold**, ==highlight==, #tag');
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onpagehide={() => keeping && keepNow()} />
 
 {#if s.loaded && s.missing}
 	<article class="pane missing" class:split>
@@ -187,7 +276,7 @@
 				<button class="round" aria-label="Back to notes" title="Back" onclick={onback}><Icon name="back" /></button>
 			{/if}
 			<a class="crumb" href={sectionHref('notes', { space: s.note.space, project: s.note.projectId })}>
-				<span class="dot"></span>{s.space?.name ?? ''}{#if s.project}<Icon name="chevronRight" size={14} />{s.project.name}{/if}
+				<span class="dot"></span><span class="crumb-name">{s.space?.name ?? ''}</span>{#if s.project}<Icon name="chevronRight" size={14} /><span class="crumb-name">{s.project.name}</span>{/if}
 			</a>
 			<button class="round push" class:on={s.note.pinned} aria-pressed={s.note.pinned} aria-label={s.note.pinned ? 'Unpin' : 'Pin'} title={s.note.pinned ? 'Unpin' : 'Pin'} onclick={() => vm.togglePin()}
 				><Icon name="pin" size={split ? 18 : 20} /></button
@@ -252,7 +341,7 @@
 			{#if split}
 				<button class="round" aria-label="Keep only this note" title="Keep only this note" onclick={onkeep}><Icon name="expand" size={18} /></button>
 				<button class="round" aria-label="Close this note" title="Close this note" onclick={onclose}><Icon name="close" size={16} /></button>
-			{:else}
+			{:else if !phone.current}
 				<span class="sep"></span>
 				<button class="pill" title="Open another note side by side" onclick={onsideBySide}><Icon name="split" />Side by side</button>
 				<button
@@ -286,7 +375,7 @@
 					oninput={(e) => vm.setTitle(e.currentTarget.value)}
 				/>
 				<div class="rule"></div>
-				<NoteEditor bind:this={editor} text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} oncursor={onCursor} />
+				<NoteEditor bind:this={editor} text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} oncursor={onCursor} start={editorStart} onplace={onEditorPlace} />
 				{#if shortcuts}
 					<div class="shortcuts" role="toolbar" aria-label="Shortcuts">
 						{#each shortcuts.choices as c (c.label)}
@@ -307,6 +396,9 @@
 					</a>
 				{/if}
 				<NotePreview
+					bind:this={preview}
+					start={previewStart()}
+					onplace={onPreviewPlace}
 					body={bookmark ? bookmarkNotes(s.body) : s.body}
 					skipLine={bookmark ? null : s.skipLine}
 					ontodo={bookmark ? undefined : (line) => vm.toggleTodo(line)}
@@ -314,12 +406,14 @@
 			{/if}
 		</div>
 
+		{#if points.length > 0}<NoteTimeline {points} top={seen.top} onpick={goTo} />{/if}
+
 		<div class="foot">
 			<span class="edited">{s.note.type === 'template' ? 'Template · ' : s.note.archived ? 'Archived · ' : ''}{s.edited}</span>
 			{#if editing}
 				<button class="edit" onclick={stopEditing}><Icon name="check" size={split ? 18 : 20} />Done</button>
 			{:else}
-				<button class="edit" onclick={() => (editing = true)}><Icon name="edit" size={split ? 18 : 20} />Edit</button>
+				<button class="edit" onclick={startEditingHere}><Icon name="edit" size={split ? 18 : 20} />Edit</button>
 			{/if}
 		</div>
 	</article>
@@ -397,6 +491,8 @@
 		cursor: pointer;
 	}
 	.pane {
+		position: relative;
+		container: pane / inline-size;
 		flex: 1;
 		min-width: 0;
 		min-height: 0;
@@ -408,7 +504,8 @@
 		flex-direction: column;
 		max-width: var(--pane-max, 900px);
 		box-shadow: var(--pane-shadow, 0 18px 48px rgba(0, 0, 0, 0.35));
-		--md-size: 20px;
+		--ground: var(--main);
+		--md-size: 19px;
 		--md-gap: 6px;
 	}
 	.pane.edge {
@@ -484,6 +581,11 @@
 		color: #fff;
 		min-width: 0;
 		white-space: nowrap;
+	}
+	.crumb-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.split .crumb {
 		height: 36px;
@@ -686,6 +788,7 @@
 	 * the space's ink; its dot, a chosen button and Edit keep the space's colour.
 	 */
 	:global(:root[data-colour='low']) .pane {
+		--ground: var(--backdrop);
 		background: var(--backdrop);
 		color: var(--text);
 		box-shadow: var(--pane-shadow, 0 12px 36px rgba(0, 0, 0, 0.14));
@@ -733,14 +836,40 @@
 	}
 	@media (max-width: 860px) {
 		.pane {
-			padding: 16px;
+			padding: calc(16px + var(--safe-top)) 20px calc(18px + var(--safe-bottom));
+			border-radius: 0;
+			max-width: none;
+			box-shadow: none;
+			--md-size: 17px;
+		}
+		.bar {
+			flex-wrap: nowrap;
+			gap: 8px;
+		}
+		.crumb {
+			height: 40px;
+			padding: 0 14px;
+			gap: 7px;
+			font-size: 14px;
 		}
 		.page {
-			margin-top: 24px;
+			margin-top: 18px;
+			gap: 14px;
 		}
 		h1,
 		.title-input {
-			font-size: 32px;
+			font-size: 28px;
+			letter-spacing: -0.4px;
+		}
+		.foot {
+			padding-top: 14px;
+		}
+		.edit {
+			height: 48px;
+			font-size: 16px;
+		}
+		.edited {
+			font-size: 13px;
 		}
 	}
 </style>

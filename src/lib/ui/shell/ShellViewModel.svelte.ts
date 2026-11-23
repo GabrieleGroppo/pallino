@@ -1,6 +1,6 @@
 import type { AppContainer } from '$lib/app/AppContainer';
 import type { ProjectId, SpaceId } from '$lib/data/ids';
-import type { Note, NoteCount } from '$lib/data/notes/Note';
+import type { NoteCount } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
 import { initialsOf, type AppSettings, DEFAULT_SETTINGS } from '$lib/data/settings/AppSettings';
 import type { Space } from '$lib/data/spaces/Space';
@@ -15,7 +15,10 @@ export interface SidebarProject {
 
 export interface SidebarSpace {
 	space: Space;
+	/** What the section shown has in it. */
 	count: number;
+	/** Its open tasks and its notes, whatever is shown. */
+	counts: Record<Section, number>;
 	projects: SidebarProject[];
 }
 
@@ -27,7 +30,7 @@ export interface ShellUiState {
 	settings: AppSettings;
 	userName: string;
 	initials: string;
-	/** Open tasks; notes, lists and bookmarks out of the archive. */
+	/** Open tasks; notes of every kind (lists and bookmarks too) out of the archive. */
 	counts: Record<Section, number>;
 	/** The spaces with what the section shown has in each. */
 	spaces: SidebarSpace[];
@@ -35,8 +38,6 @@ export interface ShellUiState {
 	/** Pallino Cloud, in a word under the name: null when signed out. */
 	cloud: string | null;
 }
-
-const NOTE_TYPE: Record<Exclude<Section, 'tasks'>, Note['type']> = { notes: 'note', lists: 'list', bookmarks: 'bookmark' };
 
 /** The frame of every screen: who the user is, the sections and the spaces with their counts. */
 export class ShellViewModel {
@@ -47,7 +48,7 @@ export class ShellViewModel {
 		settings: DEFAULT_SETTINGS,
 		userName: '',
 		initials: '?',
-		counts: { tasks: 0, notes: 0, lists: 0, bookmarks: 0 },
+		counts: { tasks: 0, notes: 0 },
 		spaces: [],
 		allCount: 0,
 		cloud: null
@@ -119,24 +120,19 @@ export class ShellViewModel {
 
 	private recompute() {
 		if (!Object.values(this.got).every(Boolean)) return;
-		const counts: Record<Section, number> = { tasks: 0, notes: 0, lists: 0, bookmarks: 0 };
-		const bySpace = new Map<string, number>();
+		const counts: Record<Section, number> = { tasks: 0, notes: 0 };
+		const bySpace = new Map<string, Record<Section, number>>();
 		const byProject = new Map<string, number>();
-		const count = (space: string, project: string | null, n: number) => {
-			bySpace.set(space, (bySpace.get(space) ?? 0) + n);
-			if (project) byProject.set(project, (byProject.get(project) ?? 0) + n);
+		const count = (section: Section, space: string, project: string | null, n: number) => {
+			counts[section] += n;
+			const of = bySpace.get(space) ?? { tasks: 0, notes: 0 };
+			of[section] += n;
+			bySpace.set(space, of);
+			if (project && section === this.section) byProject.set(project, (byProject.get(project) ?? 0) + n);
 		};
-		for (const c of this.taskCounts) {
-			counts.tasks += c.count;
-			if (this.section === 'tasks') count(c.space, c.project, c.count);
-		}
-		const wanted = this.section === 'tasks' ? null : NOTE_TYPE[this.section];
-		for (const c of this.noteCounts) {
-			if (c.type === 'note') counts.notes += c.count;
-			else if (c.type === 'list') counts.lists += c.count;
-			else if (c.type === 'bookmark') counts.bookmarks += c.count;
-			if (wanted && c.type === wanted) count(c.space, c.project, c.count);
-		}
+		for (const c of this.taskCounts) count('tasks', c.space, c.project, c.count);
+		// the templates have their library: they aren't notes to count
+		for (const c of this.noteCounts) if (c.type !== 'template') count('notes', c.space, c.project, c.count);
 		const s = this.settings;
 		this.uiState = {
 			...this.uiState,
@@ -145,10 +141,11 @@ export class ShellViewModel {
 			userName: [s.firstName, s.lastName].filter(Boolean).join(' '),
 			initials: initialsOf(s),
 			counts,
-			allCount: this.section === 'tasks' ? counts.tasks : counts[this.section],
+			allCount: counts[this.section],
 			spaces: this.spaces.map((space) => ({
 				space,
-				count: bySpace.get(space.id) ?? 0,
+				count: bySpace.get(space.id)?.[this.section] ?? 0,
+				counts: bySpace.get(space.id) ?? { tasks: 0, notes: 0 },
 				projects: this.projects
 					.filter((p) => p.space === space.id)
 					.map((p) => ({ id: p.id, name: p.name, count: byProject.get(p.id) ?? 0 }))

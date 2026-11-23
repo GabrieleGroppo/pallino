@@ -56,8 +56,13 @@ export class NoteViewModel {
 	private tasksArrived!: () => void;
 	private edits = new Map<NoteId, number>();
 	private draft: { title?: string; body?: string } = {};
-	/** What [flush] is writing now, until the database has it: if the page goes meanwhile, it goes in the journal. */
+	/**
+	 * What [flush] is writing now, until the database has it: the page shows it (the note it has is still the one before),
+	 * and if the page goes meanwhile, it goes in the journal.
+	 */
 	private saving: { title?: string; body?: string } | null = null;
+	/** The title as it was last typed here: the note's own is trimmed, the field keeps its space while one writes. */
+	private typedTitle: string | null = null;
 	private savesUnderway = 0;
 	private timer: ReturnType<typeof setTimeout> | null = null;
 	private seen = 0;
@@ -135,12 +140,14 @@ export class NoteViewModel {
 	}
 
 	setTitle(title: string) {
+		this.typedTitle = title;
 		this.draft.title = title;
 		this.schedule();
 	}
 
 	/** Leaving the editor: what was written is saved, and its #tags and &project settle. */
 	async finishEditing() {
+		this.typedTitle = null;
 		await this.flush();
 		if (this.dirty) {
 			this.dirty = false;
@@ -167,11 +174,15 @@ export class NoteViewModel {
 		const written = this.written(n, d);
 		try {
 			// written at once, from the note this page has: no reading it first
-			await this.app.notes.update({ ...n, ...written }, n);
+			const saved = await this.app.notes.update({ ...n, ...written }, n);
+			// the note is now what was written: the database gives it back a moment later, and until then the one before
+			// must not come back on the page (the editor would take it, and save it over what was written)
+			if (saved && this.note) this.note = { ...this.note, title: saved.title, body: saved.body };
 			// in the database: the journal can let it go, unless a newer draft was written down meanwhile
 			dropDraft(localDrafts(), this.id, written);
 		} finally {
 			if (--this.savesUnderway === 0) this.saving = null;
+			this.compute();
 		}
 	}
 
@@ -195,7 +206,7 @@ export class NoteViewModel {
 	async toggleTodo(line: number) {
 		await this.flush();
 		const n = this.note;
-		if (n) await this.app.notes.toggleTodo({ ...n, body: this.draft.body ?? n.body }, line);
+		if (n) await this.app.notes.toggleTodo({ ...n, body: this.draft.body ?? this.saving?.body ?? n.body }, line);
 	}
 
 	/** Puts the note in project [project] of its space, or in none. */
@@ -239,9 +250,10 @@ export class NoteViewModel {
 			this.uiState = { ...this.uiState, loaded: true, missing: true, note: null };
 			return;
 		}
-		const body = this.draft.body ?? n.body;
-		const title = this.draft.title ?? (hasAutoTitle(n) ? '' : n.title);
-		const auto = this.draft.title == null ? hasAutoTitle(n) : this.draft.title.trim() === '';
+		const body = this.draft.body ?? this.saving?.body ?? n.body;
+		const written = this.draft.title ?? this.saving?.title ?? (this.typedTitle != null && this.typedTitle.trim() === n.title ? this.typedTitle : null);
+		const title = written ?? (hasAutoTitle(n) ? '' : n.title);
+		const auto = written == null ? hasAutoTitle(n) : written.trim() === '';
 		// the title the note has as it is being written: its text's, or the one written
 		const shownTitle = auto ? autoTitle(n.type, body) : title.trim();
 		const today = this.app.clock.today();

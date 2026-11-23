@@ -5,10 +5,16 @@
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
 	import { provideShell } from '$lib/ui/context';
-	import { rememberSection, scopeFrom, sectionOf, type Section } from '$lib/ui/navigation';
+	import { ALL, kindFrom, lastSpace, rememberPlace, scopeFrom, sectionOf, type Scope, type Section } from '$lib/ui/navigation';
+	import { phone } from '$lib/ui/phone.svelte';
+	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import type { Space } from '$lib/data/spaces/Space';
+	import type { SpaceId } from '$lib/data/ids';
+	import Icon from '$lib/ui/components/Icon.svelte';
 	import { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
 	import { NotesViewModel } from '$lib/ui/notes/NotesViewModel.svelte';
 	import Sidebar from '$lib/ui/shell/Sidebar.svelte';
+	import BottomNav from '$lib/ui/shell/BottomNav.svelte';
 	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
 	import AddDialog from '$lib/ui/add/AddDialog.svelte';
 	import SearchDialog from '$lib/ui/search/SearchDialog.svelte';
@@ -42,7 +48,8 @@
 	let searchText = $state('');
 	let newSpaceOpen = $state(false);
 	let shortcutsOpen = $state(false);
-	let menuOpen = $state(false);
+	const selector = $state<{ open: boolean; space: SpaceId | null }>({ open: false, space: null });
+	let pageTint = $state.raw<Space | null>(null);
 
 	function toast(message: string, undo?: () => void | Promise<void>, label?: string) {
 		const id = nextToast++;
@@ -62,21 +69,40 @@
 			searchText = text;
 			searchOpen = true;
 		},
+		openNewSpace() {
+			newSpaceOpen = true;
+		},
 		toast,
-		toggleMenu() {
-			menuOpen = !menuOpen;
-		}
+		tint(space) {
+			pageTint = space;
+		},
+		selector
 	});
 
 	const section = $derived<Section | null>(sectionOf(page.url.pathname));
-	const scope = $derived(scopeFrom(page.url));
-	$effect(() => vm.setSection(section ?? 'notes'));
+	const ui = $derived(vm.uiState);
+	// a note, Profile and the trash say no space: the one chosen before stays (the project too), and at the first page
+	// the one chosen last on this computer
+	let before = $state.raw<Scope>({ space: lastSpace(), project: null });
+	const wanted = $derived(section ? scopeFrom(page.url) : before);
+	const scope = $derived<Scope>(!ui.loaded || wanted.space == null || ui.spaces.some((r) => r.space.id === wanted.space) ? wanted : ALL);
+	$effect(() => {
+		if (section) before = scopeFrom(page.url);
+	});
+	$effect(() => {
+		selector.space = scope.space;
+	});
+	$effect(() => vm.setSection(section ?? (page.url.pathname.startsWith('/note') ? 'notes' : 'tasks')));
 	// the next start opens here
 	$effect(() => {
-		if (section) rememberSection(section);
+		if (section && ui.loaded) rememberPlace(section, kindFrom(page.url), scope.space);
 	});
 
-	const ui = $derived(vm.uiState);
+	// the frame is in the colour of the space chosen; on a phone, where a note is the whole screen, of the note's, and
+	// Profile has the charcoal of all spaces
+	const chosen = $derived(ui.spaces.find((r) => r.space.id === scope.space)?.space ?? null);
+	const tint = $derived(!phone.current ? chosen : pageTint ?? (section ? chosen : null));
+	const fullscreen = $derived(phone.current && page.url.pathname.startsWith('/note/'));
 	const welcome = $derived(ui.loaded && ui.settings.firstName.trim() === '');
 
 	// the theme: the user's choice, or the computer's
@@ -98,6 +124,65 @@
 		else delete document.documentElement.dataset.colour;
 	});
 
+	// the browser's bar (the phone's status bar, installed) goes with the header
+	let frameEl = $state<HTMLDivElement>();
+	$effect(() => {
+		// what the frame's colour comes from
+		void [tint, ui.settings.lowColour, ui.settings.theme, phone.current];
+		const el = frameEl;
+		if (!el) return;
+		const media = matchMedia('(prefers-color-scheme: dark)');
+		const paint = () =>
+			requestAnimationFrame(() => {
+				const probe = document.createElement('span');
+				probe.style.cssText = 'position:absolute;visibility:hidden;background:var(--frame)';
+				el.append(probe);
+				const colour = getComputedStyle(probe).backgroundColor;
+				document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colour);
+				// newer Safari takes its bar's colour from the page
+				document.documentElement.style.setProperty('--frame-now', colour);
+				probe.remove();
+			});
+		paint();
+		media.addEventListener('change', paint);
+		return () => media.removeEventListener('change', paint);
+	});
+
+	// Safari's keyboard covers the page instead of making it shorter, and moves it up: the frame takes what is left of
+	// the screen, so that the line being written and the buttons under it stay in sight (elsewhere the page itself gets
+	// shorter: app.html, interactive-widget)
+	$effect(() => {
+		const view = window.visualViewport;
+		if (!view || !phone.current) return;
+		const root = document.documentElement.style;
+		const fit = () => {
+			const covered = window.innerHeight - view.height;
+			if (view.scale < 1.05 && covered > 120) {
+				root.setProperty('--app-height', `${Math.round(view.height)}px`);
+				root.setProperty('--app-top', `${Math.max(0, Math.round(view.offsetTop))}px`);
+			} else {
+				root.removeProperty('--app-height');
+				root.removeProperty('--app-top');
+			}
+		};
+		fit();
+		view.addEventListener('resize', fit);
+		view.addEventListener('scroll', fit);
+		return () => {
+			view.removeEventListener('resize', fit);
+			view.removeEventListener('scroll', fit);
+			root.removeProperty('--app-height');
+			root.removeProperty('--app-top');
+		};
+	});
+
+	/** Add in what is shown: a task in Tasks, and in Notes what its tab has. */
+	function addHere() {
+		const kind = kindFrom(page.url);
+		addMode = section === 'tasks' ? 'task' : kind === 'lists' ? 'list' : kind === 'bookmarks' ? 'bookmark' : 'note';
+		addOpen = true;
+	}
+
 	const anyDialog = $derived(addOpen || searchOpen || newSpaceOpen || shortcutsOpen || welcome);
 
 	function typing(target: EventTarget | null): boolean {
@@ -116,7 +201,7 @@
 		if (anyDialog || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (pendingG) {
 			pendingG = false;
-			const to = { t: '/tasks', n: '/notes', l: '/lists', b: '/bookmarks', p: '/profile' }[e.key];
+			const to = { t: '/tasks', n: '/notes', l: '/notes?kind=lists', b: '/notes?kind=bookmarks', p: '/profile' }[e.key];
 			if (to) {
 				e.preventDefault();
 				goto(to);
@@ -139,6 +224,12 @@
 				e.preventDefault();
 				shortcutsOpen = true;
 				break;
+			case 's':
+				// the space selector is in the sidebar, or in a phone's header
+				if (phone.current && section == null) break;
+				e.preventDefault();
+				selector.open = true;
+				break;
 			case 'g':
 				pendingG = true;
 				setTimeout(() => (pendingG = false), 1200);
@@ -149,26 +240,24 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="frame" class:menu-open={menuOpen}>
-	<div class="side">
-		<Sidebar
-			{ui}
-			{section}
-			{scope}
-			onAdd={() => {
-				addMode = null;
-				addOpen = true;
-			}}
-			onSearch={(t) => {
-				searchText = t;
-				searchOpen = true;
-			}}
-			onNewSpace={() => (newSpaceOpen = true)}
-			onNavigate={() => (menuOpen = false)}
-		/>
-	</div>
-	<!-- a click outside the sidebar closes it on a narrow window -->
-	<button class="menu-scrim" aria-label="Close the menu" tabindex="-1" onclick={() => (menuOpen = false)}></button>
+<div class="frame" bind:this={frameEl} data-tint={tint ? '' : undefined} style={tint ? spaceStyle(tint) : undefined}>
+	{#if !phone.current}
+		<div class="side">
+			<Sidebar
+				{ui}
+				{section}
+				{scope}
+				onAdd={() => {
+					addMode = null;
+					addOpen = true;
+				}}
+				onSearch={(t) => {
+					searchText = t;
+					searchOpen = true;
+				}}
+			/>
+		</div>
+	{/if}
 	<div class="main">
 		{#if ui.error}
 			<div class="banner error" role="alert">Pallino couldn't open its data: {ui.error}</div>
@@ -182,7 +271,22 @@
 		{:else if !ui.error}
 			<div class="loading" aria-busy="true"></div>
 		{/if}
+		{#if phone.current && section && ui.loaded && page.url.searchParams.get('templates') !== '1' && page.url.searchParams.get('archived') !== '1'}
+			<!-- a small + over the end of the list, in its space's colour (common/ListButtons.kt) -->
+			<button class="fab" class:neutral={!tint} aria-label="Add" onclick={addHere}><Icon name="plus" size={24} /></button>
+		{/if}
 	</div>
+	{#if phone.current && !fullscreen}
+		<BottomNav
+			{section}
+			{scope}
+			space={tint}
+			onSearch={() => {
+				searchText = '';
+				searchOpen = true;
+			}}
+		/>
+	{/if}
 </div>
 
 <AddDialog open={addOpen} mode={addMode} {scope} onclose={() => (addOpen = false)} />
@@ -198,23 +302,25 @@
 <style>
 	.frame {
 		display: grid;
-		grid-template-columns: 268px minmax(0, 1fr);
+		grid-template-columns: 264px minmax(0, 1fr);
 		height: 100vh;
 		height: 100dvh;
 		background: var(--frame);
+		transition: background-color 0.3s ease;
 	}
 	.side {
 		min-height: 0;
+		/* the space selector's list goes over the page */
+		position: relative;
+		z-index: 5;
 	}
 	.main {
+		position: relative;
 		min-width: 0;
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
-	}
-	.menu-scrim {
-		display: none;
 	}
 	/* a note in full screen: no frame around it */
 	:global(:root[data-fullscreen='true']) .frame {
@@ -224,7 +330,7 @@
 		display: none;
 	}
 	.banner {
-		margin: 12px 24px 0;
+		margin: 12px 24px 0 20px;
 		padding: 10px 16px;
 		border-radius: 14px;
 		background: #4a3a14;
@@ -238,30 +344,46 @@
 	.loading {
 		flex: 1;
 	}
+	.fab {
+		position: absolute;
+		right: 16px;
+		bottom: 16px;
+		z-index: 4;
+		width: 52px;
+		height: 52px;
+		border: 0;
+		border-radius: 16px;
+		background: var(--main);
+		color: #fff;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-shadow: var(--shadow-float);
+		transition:
+			background-color 0.3s ease,
+			transform 0.12s ease;
+	}
+	.fab.neutral {
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+	.fab:active {
+		transform: scale(0.94);
+	}
 	@media (max-width: 860px) {
 		.frame {
+			position: relative;
+			top: var(--app-top, 0);
+			height: var(--app-height, 100dvh);
 			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: minmax(0, 1fr) auto;
 		}
-		.side {
-			position: fixed;
-			inset: 0 auto 0 0;
-			width: 280px;
-			z-index: 30;
-			background: var(--frame);
-			transform: translateX(-100%);
-			transition: transform 0.2s ease;
-			box-shadow: 0 0 40px rgba(0, 0, 0, 0.4);
+		/* while a field of the page is being written, the keyboard has the bottom */
+		:global(.frame:has(.main input:not([type='checkbox']):focus, .main textarea:focus) > .bottom) {
+			display: none;
 		}
-		.menu-open .side {
-			transform: none;
-		}
-		.menu-open .menu-scrim {
-			display: block;
-			position: fixed;
-			inset: 0;
-			z-index: 29;
-			border: 0;
-			background: var(--scrim);
+		.banner {
+			margin: calc(12px + var(--safe-top)) 16px 0;
 		}
 	}
 </style>

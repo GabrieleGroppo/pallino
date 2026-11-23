@@ -1,14 +1,24 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import type { CursorListener, NoteEditorHandle } from './codemirror';
+	import type { CursorListener, EditorPlace, NoteEditorHandle } from './codemirror';
 
 	/** The Markdown editor of a note; CodeMirror comes in its own chunk, the first time a note is edited. */
 	let {
 		text,
 		onchange,
 		placeholder = 'Write in Markdown…',
-		oncursor = undefined
-	}: { text: string; onchange: (t: string) => void; placeholder?: string; oncursor?: CursorListener } = $props();
+		oncursor = undefined,
+		start = null,
+		onplace = undefined
+	}: {
+		text: string;
+		onchange: (t: string) => void;
+		placeholder?: string;
+		oncursor?: CursorListener;
+		/** Where the cursor starts, and the line at the top (from 0). */
+		start?: { line: number; column: number; top: number } | null;
+		onplace?: (p: EditorPlace) => void;
+	} = $props();
 
 	let host = $state<HTMLDivElement>();
 	let editor: NoteEditorHandle | null = null;
@@ -18,6 +28,8 @@
 	onMount(async () => {
 		const { createEditor } = await import('./codemirror');
 		if (!host) return;
+		// the text as it is now: it can have changed while the editor was loading
+		lastSent = text;
 		editor = createEditor(
 			host,
 			text,
@@ -26,7 +38,9 @@
 				onchange(t);
 			},
 			placeholder,
-			(before, head) => oncursor?.(before, head)
+			(before, head) => oncursor?.(before, head),
+			start,
+			(p) => onplace?.(p)
 		);
 		editor.focus();
 	});
@@ -36,10 +50,17 @@
 		editor?.replace(from, to, insert);
 	}
 
+	/** Goes to [line] (from 0), the cursor at its start. */
+	export function goTo(line: number) {
+		editor?.goTo(line);
+	}
+
 	// a change from elsewhere (another tab, a to-do ticked) comes into the editor; its own echo doesn't
 	$effect(() => {
 		const t = text;
-		if (editor && t !== lastSent && t !== editor.getText()) editor.setText(t);
+		if (!editor || t === lastSent) return;
+		lastSent = t;
+		editor.setText(t);
 	});
 
 	onDestroy(() => editor?.destroy());

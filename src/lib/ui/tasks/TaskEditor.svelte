@@ -11,7 +11,8 @@
 	import { parentCandidates, childrenOf } from '$lib/logic/tasks/tasks';
 	import { isoDate, isoTime, parseIsoDate, parseIsoDateTime, partsOf } from '$lib/logic/time';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
-	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import { shell } from '$lib/ui/context';
+	import { paletteOf, spaceStyle } from '$lib/ui/theme/palettes';
 
 	let {
 		task,
@@ -34,6 +35,7 @@
 		onsave: (t: Task) => void;
 		onclose: () => void;
 	} = $props();
+	const { vm: shellVm } = shell();
 
 	// the form starts from the task as it is; nothing is saved until Save
 	// svelte-ignore state_referenced_locally (the form starts from the task as it was opened)
@@ -123,7 +125,7 @@
 	}
 </script>
 
-<Dialog open label="Edit task" {onclose} width={720}>
+<Dialog open label="Edit task" {onclose} width={720} tone={shellVm.uiState.settings.lowColour ? undefined : paletteOf(spaceObj).main}>
 	<form class="editor" onsubmit={save} style={spaceStyle(spaceObj)}>
 		<header>
 			<h2>Edit task</h2>
@@ -215,7 +217,7 @@
 				<label>Every<input type="number" min="1" max="999" bind:value={interval} /></label>
 			{/if}
 			{#if repeat}
-				<label class="check"><input type="checkbox" bind:checked={fromCompletion} />Count from the completion date</label>
+				<label class="check">Count from the completion date<input class="toggle" type="checkbox" bind:checked={fromCompletion} /></label>
 			{/if}
 			{#if !hasChildren}
 				<label
@@ -273,13 +275,13 @@
 	.hint {
 		display: inline;
 	}
-	input,
+	input:not(.toggle),
 	select,
 	textarea {
-		border: 1px solid var(--line);
-		background: var(--surface);
+		border: 1px solid transparent;
+		background: var(--chip);
 		border-radius: 12px;
-		padding: 9px 12px;
+		padding: 10px 14px;
 		font-size: 15px;
 		color: var(--text);
 		min-width: 0;
@@ -324,8 +326,11 @@
 	.check {
 		flex-direction: row;
 		align-items: center;
+		justify-content: space-between;
 		color: var(--text);
 		font-size: 14px;
+		--pick: var(--main);
+		--on-pick: #fff;
 	}
 	footer {
 		display: flex;
@@ -354,9 +359,33 @@
 		height: 36px;
 		background: var(--chip);
 	}
-	@media (max-width: 600px) {
+	@media (max-width: 860px) {
+		header {
+			padding: 0 24px 16px;
+		}
 		.grid {
-			grid-template-columns: minmax(0, 1fr);
+			padding: 20px 20px 16px;
+			gap: 14px 12px;
+		}
+		input:not(.toggle),
+		select,
+		textarea {
+			min-height: 46px;
+			border-radius: 14px;
+			font-size: 16px;
+		}
+		/* Save stays in sight, under the fields that scroll */
+		footer {
+			position: sticky;
+			bottom: 0;
+			z-index: 1;
+			padding: 12px 20px 16px;
+			background: var(--elevated);
+			border-top: 1px solid var(--line);
+		}
+		footer button {
+			flex: 1;
+			height: 50px;
 		}
 	}
 	/* low colour: the header on the page's grey, its title in the space's ink */

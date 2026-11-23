@@ -339,10 +339,10 @@
 	}
 	input:not([type='checkbox']),
 	select {
-		border: 1px solid var(--line);
-		background: var(--surface);
+		border: 1px solid transparent;
+		background: var(--chip);
 		border-radius: 12px;
-		padding: 9px 12px;
+		padding: 10px 14px;
 		font-size: 15px;
 		color: var(--text);
 	}

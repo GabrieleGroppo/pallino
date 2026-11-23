@@ -55,4 +55,14 @@
 		background: transparent;
 		color: #fff;
 	}
+	@media (max-width: 860px) {
+		.update {
+			left: 16px;
+			right: 16px;
+			bottom: calc(88px + var(--safe-bottom));
+		}
+		.update span {
+			flex: 1;
+		}
+	}
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
 	import { measureLater } from '$lib/ui/components/measureLater';
 	import { drawBlock, referencesOf, type DrawnBlock, type ParsedBlock, type ParsedNote } from '$lib/logic/notes/preview';
@@ -17,8 +17,19 @@
 		body,
 		skipLine = null,
 		ontodo = undefined,
-		ontag = undefined
-	}: { body: string; skipLine?: number | null; ontodo?: (line: number) => void; ontag?: (tag: string) => void } = $props();
+		ontag = undefined,
+		start = 0,
+		onplace = undefined
+	}: {
+		body: string;
+		skipLine?: number | null;
+		ontodo?: (line: number) => void;
+		ontag?: (tag: string) => void;
+		/** The line of the text (from 0) it opens on: where the note was left. */
+		start?: number;
+		/** The first and last lines in sight, as it scrolls. */
+		onplace?: (top: number, bottom: number) => void;
+	} = $props();
 
 	/** Up to this many blocks all of them are drawn (finding in the page works); beyond, the ones in view. */
 	const VIRTUAL_FROM = 150;
@@ -208,9 +219,99 @@
 
 	// measured together after each batch of rows, so the page is laid out once (measureLater)
 	const measure = measureLater((node) => $virtualizer.measureElement(node as HTMLDivElement));
+
+	// ---- where the text is: the lines in sight, the line it opens on, a line to go to ----
+
+	/** The last of the [lines] (in order) that isn't after [line], or the first. */
+	function lastUpTo(count: number, lineOf: (i: number) => number, line: number): number {
+		let lo = 0;
+		let hi = count - 1;
+		while (lo < hi) {
+			const mid = (lo + hi + 1) >> 1;
+			if (lineOf(mid) <= line) lo = mid;
+			else hi = mid - 1;
+		}
+		return lo;
+	}
+
+	const drawn = () => [...(scrollEl?.querySelectorAll<HTMLElement>(':scope > .flow > .block') ?? [])];
+
+	/** Puts the block of [line] at the top; [smooth] shows the way there. */
+	export function goTo(line: number, smooth = true) {
+		const el = scrollEl;
+		if (!el) return;
+		const behavior = smooth ? 'smooth' : 'instant';
+		// the start of the text is the top of the page, whatever the first block
+		if (blocks.length === 0 || line <= blocks[0].line) el.scrollTo({ top: 0, behavior });
+		else if (virtual) {
+			const i = lastUpTo(items.length, (k) => blockOf(items[k]).line, line);
+			// far away, the rows between aren't measured: the way there can't be shown
+			$virtualizer.scrollToIndex(i, { align: 'start', behavior: 'auto' });
+		} else {
+			const rows = drawn();
+			const row = rows[lastUpTo(rows.length, (k) => Number(rows[k].dataset.line), line)];
+			if (row) el.scrollTo({ top: row.offsetTop, behavior });
+		}
+	}
+
+	function tellPlace() {
+		const el = scrollEl;
+		if (!el || !onplace || waiting || blocks.length === 0) return;
+		const from = el.scrollTop + 4;
+		const to = el.scrollTop + el.clientHeight - 4;
+		if (virtual) {
+			const rows = $virtualizer.getVirtualItems();
+			const top = rows.find((r) => r.end > from) ?? rows[0];
+			const bottom = rows.findLast((r) => r.start < to) ?? top;
+			if (top) onplace(el.scrollTop <= 4 ? 0 : blockOf(items[top.index]).line, blockOf(items[bottom.index]).line);
+		} else {
+			const rows = drawn();
+			const top = rows.find((r) => r.offsetTop + r.offsetHeight > from) ?? rows[0];
+			const bottom = rows.findLast((r) => r.offsetTop < to) ?? top;
+			if (top) onplace(el.scrollTop <= 4 ? 0 : Number(top.dataset.line), Number(bottom.dataset.line));
+		}
+	}
+	let telling = 0;
+	function onscroll() {
+		if (telling) return;
+		telling = requestAnimationFrame(() => {
+			telling = 0;
+			tellPlace();
+		});
+	}
+
+	/** Until the text is read as far as the line it opens on, its start isn't shown: it would jump from there. */
+	// svelte-ignore state_referenced_locally (where it opens; a preview is made again for another note)
+	let waiting = $state(start > 0);
+	$effect(() => {
+		if (blocks.length === 0) return;
+		const read = !reading || blocks[blocks.length - 1].line >= start + 40;
+		if (!read) return;
+		untrack(() => {
+			if (!waiting) {
+				// the lines in sight, once they are drawn (and again as the text changes)
+				void tick().then(onscroll);
+				return;
+			}
+			void tick().then(() => {
+				goTo(start, false);
+				// a virtual list measures the rows it lands on, and settles in the next frames
+				requestAnimationFrame(() => {
+					goTo(start, false);
+					waiting = false;
+					onscroll();
+				});
+			});
+		});
+	});
+	// whatever happens to the reading, the text shows
+	$effect(() => {
+		const timer = setTimeout(() => (waiting = false), 1200);
+		return () => clearTimeout(timer);
+	});
 </script>
 
-<div class="preview" bind:this={scrollEl} aria-busy={reading} data-blocks={blocks.length}>
+<div class="preview" class:waiting bind:this={scrollEl} {onscroll} aria-busy={reading} data-blocks={blocks.length}>
 	{#if virtual}
 		<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
 			{#each $virtualizer.getVirtualItems() as row (row.key)}
@@ -231,7 +332,9 @@
 		<div class="flow">
 			{#if !reading && blocks.length === 0}<p class="nothing">Nothing to preview yet.</p>{/if}
 			{#each blocks as b (b.line)}
-				<MarkdownBlock block={drawBlock(b, refs)} folded={isFolded(b)} onfold={() => (folded = { ...folded, [b.line]: !isFolded(b) })} {ontodo} {ontag} />
+				<div class="block" data-line={b.line}>
+					<MarkdownBlock block={drawBlock(b, refs)} folded={isFolded(b)} onfold={() => (folded = { ...folded, [b.line]: !isFolded(b) })} {ontodo} {ontag} />
+				</div>
 			{/each}
 		</div>
 	{/if}
@@ -249,8 +352,14 @@
 		scrollbar-width: thin;
 		scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent;
 		contain: strict;
+		overscroll-behavior: contain;
+	}
+	/* opening where it was left: its start isn't shown on the way there */
+	.waiting > * {
+		visibility: hidden;
 	}
 	.flow {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--md-gap, 14px);
