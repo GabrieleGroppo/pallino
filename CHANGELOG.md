@@ -19,6 +19,11 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- The web app: with `WEB_DIR` set to pallino-web's build, the server serves it from its own origin, next to the API,
+  so an invitation's link opened in a browser opens the app. Without `WEB_DIR` nothing changes.
+
 ## [0.3.0] - 2026-11-22
 
 ### Breaking

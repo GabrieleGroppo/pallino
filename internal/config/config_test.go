@@ -74,3 +74,17 @@ func TestPublicURL(t *testing.T) {
 		}
 	}
 }
+
+// The web app is served only with a build to serve.
+func TestWebDir(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/pallino")
+	t.Setenv("HTTP_ADDR", ":8080")
+	t.Setenv("WEB_DIR", "")
+	if c, err := Load(); err != nil || c.WebDir != "" {
+		t.Fatalf("web app without WEB_DIR: %+v %v", c, err)
+	}
+	t.Setenv("WEB_DIR", "/srv/pallino-web")
+	if c, err := Load(); err != nil || c.WebDir != "/srv/pallino-web" {
+		t.Fatalf("WEB_DIR not read: %+v %v", c, err)
+	}
+}

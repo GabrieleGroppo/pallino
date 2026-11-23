@@ -138,6 +138,86 @@ jobs:
         if: always()
         run: docker compose -f deploy/compose.yaml -f .github/release-db.compose.yaml --env-file .env.example down --volumes
 
+  # pallino-web against this server: its sync engine from Node and two browsers, with the web app served by the API
+  # (WEB_DIR). The web repository's dev branch, or the ref in the variable PALLINO_WEB_REF. Not part of the gate: a
+  # release of the server doesn't wait for the web. Needs a read token for GabrieleGroppo/pallino-web in the secret
+  # PALLINO_WEB_TOKEN; skipped without it.
+  web:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HAS_TOKEN: ${{ secrets.PALLINO_WEB_TOKEN != '' }}
+      DATABASE_URL: postgres://postgres:pallino-ci@localhost:5432/pallino?sslmode=disable
+      TEST_CLOUD_URL: http://127.0.0.1:8080
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pallino-ci
+          POSTGRES_DB: pallino
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pallino"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: GabrieleGroppo/pallino-web
+          ref: ${{ vars.PALLINO_WEB_REF || 'dev' }}
+          token: ${{ secrets.PALLINO_WEB_TOKEN }}
+          path: pallino-web
+          persist-credentials: false
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: '1.27.3'
+          cache: true
+      - if: env.HAS_TOKEN == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - if: env.HAS_TOKEN == 'true'
+        name: Build the web app
+        working-directory: pallino-web
+        run: npm ci && npm run build
+      - if: env.HAS_TOKEN == 'true'
+        name: Start this server, serving the web app
+        run: |
+          go build -o "$RUNNER_TEMP/api" ./cmd/api
+          go run ./cmd/migrate
+          mkdir -p "$RUNNER_TEMP/blobs"
+          HTTP_ADDR=127.0.0.1:8080 REGISTRATION_MODE=open PUBLIC_URL=$TEST_CLOUD_URL BLOB_DIR="$RUNNER_TEMP/blobs" \
+            WEB_DIR="$GITHUB_WORKSPACE/pallino-web/build" nohup "$RUNNER_TEMP/api" > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf "$TEST_CLOUD_URL/health/ready" && break; sleep 1; done
+          curl -sf "$TEST_CLOUD_URL/tasks" > /dev/null
+      - if: env.HAS_TOKEN == 'true'
+        name: The web's sync engine against this server
+        working-directory: pallino-web
+        run: npm run test:sync
+      - if: env.HAS_TOKEN == 'true'
+        working-directory: pallino-web
+        run: npx playwright install --with-deps chromium
+      # the engine's tests signed up and in many times from this address: the public routes allow 20 a minute
+      - if: env.HAS_TOKEN == 'true'
+        name: Wait for the sign-up limit to start again
+        run: sleep 61
+      - if: env.HAS_TOKEN == 'true'
+        name: Two browsers against this server
+        working-directory: pallino-web
+        run: npm run test:cloud
+      - if: failure() && env.HAS_TOKEN == 'true'
+        run: cat "$RUNNER_TEMP/api.log"
+
   release:
     needs: [verify, containers]
     if: github.ref == 'refs/heads/main'
