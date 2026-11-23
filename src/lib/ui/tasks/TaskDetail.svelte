@@ -8,6 +8,7 @@
 	import { prioLabel } from '$lib/logic/tasks/TaskLanguage';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { noteHref } from '$lib/ui/navigation';
+	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { TaskDetailState } from './TasksViewModel.svelte';
 
@@ -83,18 +84,21 @@
 <article class="card" class:center={mode === 'center'} style={spaceStyle(detail.space)} aria-label={t.title}>
 	<div class="top">
 		<div class="bar">
-			<span class="pill"><span class="dot"></span>{detail.space.name}{detail.project ? ` · ${detail.project.name}` : ''}</span>
-			<div class="seg" role="group" aria-label="Open tasks">
-				<button aria-pressed={mode === 'side'} aria-label="Open on the side" title="On the side" onclick={() => onmode('side')}
-					><Icon name="sidePanel" size={18} /></button
-				>
-				<button aria-pressed={mode === 'center'} aria-label="Open in the center" title="In the center" onclick={() => onmode('center')}
-					><Icon name="centerPanel" size={18} /></button
-				>
-			</div>
-			<button class="round" aria-label="Edit task" title="Edit (E)" onclick={onedit}><Icon name="edit" /></button>
+			{#if phone.current}<button class="round" aria-label="Back to tasks" onclick={onclose}><Icon name="back" size={22} /></button>{/if}
+			<span class="pill"><span class="dot"></span><span class="where">{detail.space.name}{detail.project ? ` · ${detail.project.name}` : ''}</span></span>
+			{#if !phone.current}
+				<div class="seg" role="group" aria-label="Open tasks">
+					<button aria-pressed={mode === 'side'} aria-label="Open on the side" title="On the side" onclick={() => onmode('side')}
+						><Icon name="sidePanel" size={18} /></button
+					>
+					<button aria-pressed={mode === 'center'} aria-label="Open in the center" title="In the center" onclick={() => onmode('center')}
+						><Icon name="centerPanel" size={18} /></button
+					>
+				</div>
+			{/if}
+			<button class="round edit" aria-label="Edit task" title="Edit (E)" onclick={onedit}><Icon name="edit" /></button>
 			<button class="round" aria-label="Delete task" title="Delete" onclick={ondelete}><Icon name="trash" /></button>
-			<button class="round" aria-label="Close (Esc)" title="Close (Esc)" onclick={onclose}><Icon name="close" /></button>
+			{#if !phone.current}<button class="round" aria-label="Close (Esc)" title="Close (Esc)" onclick={onclose}><Icon name="close" /></button>{/if}
 		</div>
 		<div class="headline">
 			<button class="tick" class:done={t.done} aria-label={t.done ? 'Reopen task' : 'Complete task'} onclick={ontoggle}>
@@ -110,6 +114,7 @@
 		</div>
 	</div>
 
+	<div class="sheet">
 	{#if fields.length > 0}
 		<div class="fields">
 			{#each fields as f (f.label)}
@@ -156,6 +161,7 @@
 			</form>
 		</section>
 	{/if}
+	</div>
 </article>
 
 <style>
@@ -201,6 +207,12 @@
 		border-radius: 50%;
 		background: #fff;
 		flex: none;
+	}
+	.where {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.seg {
 		margin-left: auto;
@@ -443,5 +455,82 @@
 	:global(:root[data-colour='low']) .top p,
 	:global(:root[data-colour='low']) .parent {
 		color: var(--muted);
+	}
+	/* a page of its own, as on Android (TaskScreen.kt): the space's colour above, the task on the white sheet */
+	@media (max-width: 860px) {
+		.card {
+			min-height: 100%;
+			display: flex;
+			flex-direction: column;
+			border: 0;
+			border-radius: 0;
+			background: var(--main);
+		}
+		:global(:root[data-colour='low']) .card {
+			background: var(--backdrop);
+		}
+		.top {
+			padding: calc(16px + var(--safe-top)) 20px 26px;
+			gap: 18px;
+		}
+		.bar {
+			flex-wrap: nowrap;
+			gap: 8px;
+		}
+		.round {
+			width: 44px;
+			height: 44px;
+			flex: none;
+		}
+		.pill {
+			min-width: 0;
+			white-space: nowrap;
+		}
+		.round.edit {
+			margin-left: auto;
+		}
+		.headline {
+			gap: 14px;
+		}
+		.center h2 {
+			font-size: 27px;
+			line-height: 1.22;
+			letter-spacing: -0.3px;
+		}
+		.tick {
+			margin-top: 0;
+		}
+		.sheet {
+			flex: 1;
+			border-radius: 32px 32px 0 0;
+			background: var(--surface);
+			padding: 10px 4px calc(24px + var(--safe-bottom));
+		}
+		.center .fields {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 20px;
+			padding: 22px 20px;
+		}
+		.field {
+			gap: 18px;
+		}
+		.value {
+			margin-top: 2px;
+		}
+		.quick {
+			padding: 2px 20px 20px;
+		}
+		.quick button {
+			height: 42px;
+			padding: 0 18px;
+			font-size: 15px;
+		}
+		.subs {
+			border-top: 0;
+			padding: 8px 20px 20px;
+		}
+		.sub {
+			padding: 11px 0;
+		}
 	}
 </style>

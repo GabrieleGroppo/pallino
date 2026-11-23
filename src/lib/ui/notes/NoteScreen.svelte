@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { NoteId } from '$lib/data/ids';
@@ -15,7 +16,7 @@
 	 * without the sidebar; or two notes side by side, with a handle between them.
 	 */
 	let { id, other }: { id: NoteId; other: NoteId | null } = $props();
-	const { app } = shell();
+	const { app, notesList, tint } = shell();
 
 	type View = 'center' | 'wide' | 'full';
 	const view = $derived<View>((page.url.searchParams.get('view') as View | null) ?? 'center');
@@ -33,11 +34,19 @@
 	}
 
 	function back() {
-		const section = me?.type === 'list' ? 'lists' : me?.type === 'bookmark' ? 'bookmarks' : 'notes';
-		void goto(sectionHref(section, { space: null, project: null }, { templates: me?.type === 'template' ? '1' : null }));
+		// the list it was opened from, with its tab, space and filters (the templates have theirs); or all the notes
+		const template = me?.type === 'template';
+		const last = notesList().scroll?.key;
+		if (last != null && (new URLSearchParams(last).get('templates') === '1') === template) void goto(`/notes${last}`);
+		else void goto(sectionHref('notes', { space: null, project: null }, { templates: template ? '1' : null }));
 	}
 	// a note just made (a template used, a new template) opens ready to write
 	const startEditing = page.url.searchParams.get('edit') === '1';
+
+	// the frame around it is in its space's colour
+	const space = $derived(spaces.find((r) => r.space.id === me?.space)?.space ?? null);
+	$effect(() => tint(space));
+	onDestroy(() => tint(null));
 
 	// full screen hides the frame
 	$effect(() => {
@@ -116,7 +125,7 @@
 		</div>
 	</div>
 {:else}
-	<div class="area {view}" style={spaceStyle(spaces.find((s) => s.space.id === me?.space)?.space)} style:--pane-bg={paletteOf(spaces.find((s) => s.space.id === me?.space)?.space).main}>
+	<div class="area {view}" style={spaceStyle(space)} style:--pane-bg={paletteOf(space).main}>
 		<NotePane {id} {view} {startEditing} onview={setView} onback={back} onsideBySide={() => (pickerOpen = true)} />
 	</div>
 {/if}
@@ -156,17 +165,18 @@
 		min-height: 0;
 		display: flex;
 		justify-content: center;
-		margin-top: 20px;
-		border-radius: 24px 0 0 0;
+		margin: 12px 12px 12px 0;
+		border-radius: var(--radius-page);
 		background: var(--frame-deep);
-		padding: 32px;
+		padding: 28px;
+		overflow: hidden;
 	}
 	.area.wide {
 		padding: 0;
 		background: var(--pane-bg);
 	}
 	.area.full {
-		margin-top: 0;
+		margin: 0;
 		padding: 0;
 		border-radius: 0;
 		background: var(--pane-bg);
@@ -180,9 +190,9 @@
 		flex: 1;
 		min-height: 0;
 		display: flex;
-		margin-top: 20px;
+		margin: 12px 12px 12px 0;
 		background: var(--frame-deep);
-		border-radius: 24px 0 0 0;
+		border-radius: var(--radius-page);
 		padding: 14px;
 	}
 	.half {
@@ -270,11 +280,19 @@
 		font-size: 13px;
 	}
 	@media (max-width: 860px) {
-		.area {
-			padding: 12px;
+		/* a page of its own, to the edges, as on Android */
+		.area,
+		.area.wide,
+		.area.full {
+			margin: 0;
+			padding: 0;
+			border-radius: 0;
+			background: var(--pane-bg);
 		}
 		.split-area {
 			flex-direction: column;
+			margin: 0;
+			border-radius: 0;
 		}
 		.handle {
 			display: none;

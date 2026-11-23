@@ -58,19 +58,12 @@
 </div>
 
 <style>
-	.panel {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		background: var(--surface);
-		border-radius: var(--radius-page) 0 0 0;
-		padding: 28px 40px;
-	}
 	ul {
+		flex: 1;
 		list-style: none;
 		margin: 0;
-		padding: 0;
-		max-width: 760px;
+		padding: 20px max(28px, calc(50% - 380px));
+		overflow-y: auto;
 	}
 	li {
 		display: flex;
@@ -114,10 +107,15 @@
 		border: 0;
 	}
 	.empty-btn {
-		height: 44px;
+		height: 36px;
 		border: 0;
 		background: var(--frame-strong);
 		color: var(--frame-title);
 		padding: 0 18px;
+	}
+	@media (max-width: 860px) {
+		ul {
+			padding: 12px 20px;
+		}
 	}
 </style>

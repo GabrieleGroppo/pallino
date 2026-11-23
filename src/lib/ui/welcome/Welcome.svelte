@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { shell } from '$lib/ui/context';
+	import { phone } from '$lib/ui/phone.svelte';
 
 	/**
 	 * The first start on this browser (ui/welcome on Android): who you are, and whether to begin with the demo, empty,
@@ -74,7 +75,7 @@
 	>
 		<img src="/icons/icon-192.png" alt="" width="72" height="72" />
 		<h1>Welcome to Pallino</h1>
-		<p>Tasks and notes on your computer. They stay in this browser, and work offline.</p>
+		<p>Tasks and notes on your {phone.current ? 'phone' : 'computer'}. They stay in this browser, and work offline.</p>
 		<div class="names">
 			<!-- svelte-ignore a11y_autofocus -->
 			<input bind:value={first} placeholder="First name" aria-label="First name" autofocus autocomplete="given-name" />
@@ -199,5 +200,52 @@
 	}
 	.error {
 		color: var(--danger);
+	}
+	/* a page of its own in the brand's colours, as the Android app's first one */
+	@media (max-width: 860px) {
+		.welcome {
+			padding: 0;
+			align-items: flex-end;
+			background: #cbae8b;
+			overflow-y: auto;
+		}
+		.card {
+			width: 100%;
+			min-height: 64%;
+			border-radius: 32px 32px 0 0;
+			padding: 60px 24px calc(28px + var(--safe-bottom));
+			box-shadow: none;
+			position: relative;
+		}
+		img {
+			position: absolute;
+			top: -44px;
+			width: 88px;
+			height: 88px;
+			border-radius: 26px;
+			box-shadow: 0 8px 24px rgba(46, 32, 20, 0.28);
+		}
+		h1 {
+			margin: 0;
+			font-size: 28px;
+		}
+		.names {
+			flex-direction: column;
+		}
+		input {
+			min-height: 52px;
+			border-radius: 16px;
+		}
+		.actions {
+			flex-direction: column;
+		}
+		.actions button {
+			flex: none;
+			height: 52px;
+			font-size: 16px;
+		}
+		.link {
+			min-height: 40px;
+		}
 	}
 </style>

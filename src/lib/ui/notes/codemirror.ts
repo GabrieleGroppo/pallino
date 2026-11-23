@@ -29,7 +29,15 @@ const highlight = HighlightStyle.define([
 const theme = EditorView.theme({
 	'&': { color: 'inherit', backgroundColor: 'transparent', fontSize: 'var(--md-size, 19px)', height: '100%' },
 	'&.cm-focused': { outline: 'none' },
-	'.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.55', overflow: 'auto' },
+	'.cm-scroller': {
+		fontFamily: 'inherit',
+		lineHeight: '1.55',
+		overflow: 'auto',
+		scrollbarWidth: 'thin',
+		scrollbarColor: 'color-mix(in srgb, currentColor 35%, transparent) transparent',
+		// the page doesn't move when the text is at its end
+		overscrollBehavior: 'contain'
+	},
 	'.cm-content': { caretColor: 'currentColor', padding: '0 0 40vh' },
 	'.cm-cursor, .cm-dropCursor': { borderLeftColor: 'currentColor', borderLeftWidth: '2px' },
 	'&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection': {
@@ -81,6 +89,19 @@ export interface NoteEditorHandle {
 	getText(): string;
 	/** Puts [insert] in place of [from]..[to], the cursor after it, and the focus back in the editor. */
 	replace(from: number, to: number, insert: string): void;
+	/** Goes to [line] (from 0): the cursor at its start, the line at the top. */
+	goTo(line: number): void;
+	place(): EditorPlace;
+}
+
+/** Where the editor is: the cursor's line (from 0) and column, the first and last lines in sight. */
+export interface EditorPlace {
+	line: number;
+	column: number;
+	top: number;
+	bottom: number;
+	/** The words of the cursor's line. */
+	words: string;
 }
 
 /**
@@ -89,11 +110,27 @@ export interface NoteEditorHandle {
  */
 export type CursorListener = (lineBefore: string | null, head: number) => void;
 
-export function createEditor(parent: HTMLElement, text: string, onChange: (text: string) => void, hint: string, onCursor?: CursorListener): NoteEditorHandle {
-	const view = new EditorView({
+export function createEditor(
+	parent: HTMLElement,
+	text: string,
+	onChange: (text: string) => void,
+	hint: string,
+	onCursor?: CursorListener,
+	/** Where the cursor starts, and the line at the top: where the note was left. */
+	start: { line: number; column: number; top: number } | null = null,
+	onPlace?: (place: EditorPlace) => void
+): NoteEditorHandle {
+	const doc = EditorState.create({ doc: text }).doc;
+	const lineAt = (n: number) => doc.line(Math.min(Math.max(0, n), doc.lines - 1) + 1);
+	const from = start ? lineAt(start.line) : null;
+	const cursor = from ? Math.min(from.from + start!.column, from.to) : 0;
+	const scroll = start && start.top > 0 ? EditorView.scrollIntoView(lineAt(start.top).from, { y: 'start' }) : undefined;
+	const view: EditorView = new EditorView({
 		parent,
+		scrollTo: scroll,
 		state: EditorState.create({
-			doc: text,
+			doc,
+			selection: { anchor: cursor },
 			extensions: [
 				history(),
 				drawSelection(),
@@ -109,6 +146,7 @@ export function createEditor(parent: HTMLElement, text: string, onChange: (text:
 				EditorView.contentAttributes.of({ 'aria-label': 'Note text', spellcheck: 'true' }),
 				EditorView.updateListener.of((u) => {
 					if (u.docChanged && !u.transactions.every((t) => !t.docChanged || t.annotation(fromElsewhere))) onChange(u.state.doc.toString());
+					if (u.docChanged || u.selectionSet) tellPlace();
 					if (onCursor && (u.docChanged || u.selectionSet)) {
 						const sel = u.state.selection.main;
 						if (!sel.empty) onCursor(null, sel.head);
@@ -121,9 +159,50 @@ export function createEditor(parent: HTMLElement, text: string, onChange: (text:
 			]
 		})
 	});
+
+	function place(): EditorPlace {
+		const { state } = view;
+		const head = state.selection.main.head;
+		const line = state.doc.lineAt(head);
+		const box = view.scrollDOM.getBoundingClientRect();
+		// the heights of the lines in sight, from the top of the text; a bit in, so that a line barely cut isn't the top one
+		const at = (y: number) => state.doc.lineAt(view.lineBlockAtHeight(Math.max(0, y - view.documentTop)).from).number - 1;
+		return { line: line.number - 1, column: head - line.from, top: at(box.top + 12), bottom: at(box.bottom - 8), words: line.text };
+	}
+	// told once a frame, however many keys or pixels
+	let telling = 0;
+	function tellPlace() {
+		if (!onPlace || telling) return;
+		telling = requestAnimationFrame(() => {
+			telling = 0;
+			onPlace(place());
+		});
+	}
+	view.scrollDOM.addEventListener('scroll', tellPlace, { passive: true });
+	// a keyboard that comes up takes half of the page: the line being written stays in sight
+	let height = 0;
+	const resized = new ResizeObserver(() => {
+		const now = view.scrollDOM.clientHeight;
+		const shorter = now < height;
+		height = now;
+		if (shorter && view.hasFocus) view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main, { y: 'nearest', yMargin: 24 }) });
+	});
+	resized.observe(view.scrollDOM);
+	tellPlace();
+
 	return {
-		destroy: () => view.destroy(),
+		destroy: () => {
+			if (telling) cancelAnimationFrame(telling);
+			resized.disconnect();
+			view.destroy();
+		},
 		focus: () => view.focus(),
+		place,
+		goTo(line) {
+			const to = view.state.doc.line(Math.min(Math.max(0, line), view.state.doc.lines - 1) + 1);
+			view.dispatch({ selection: { anchor: to.from }, effects: EditorView.scrollIntoView(to.from, { y: 'start', yMargin: 4 }) });
+			view.focus();
+		},
 		getText: () => view.state.doc.toString(),
 		replace(from, to, insert) {
 			const length = view.state.doc.length;

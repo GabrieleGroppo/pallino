@@ -8,6 +8,7 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { noteHref, taskHref } from '$lib/ui/navigation';
+	import { phone } from '$lib/ui/phone.svelte';
 	import { paletteOf } from '$lib/ui/theme/palettes';
 	import { onDestroy } from 'svelte';
 	import type { SpaceId } from '$lib/data/ids';
@@ -142,7 +143,7 @@
 			<input
 				bind:value={query}
 				autofocus
-				placeholder="Search tasks and notes — “due this week”, “assigned to me”, a space…"
+				placeholder={phone.current ? 'Search tasks and notes' : 'Search tasks and notes — “due this week”, “assigned to me”, a space…'}
 				aria-label="Search"
 				oninput={() => (active = 0)}
 				onkeydown={(e) => {
@@ -353,5 +354,43 @@
 		background: color-mix(in srgb, var(--accent) 28%, transparent);
 		color: inherit;
 		border-radius: 3px;
+	}
+	@media (max-width: 860px) {
+		.search {
+			padding: 2px 16px 0;
+			height: 84dvh;
+		}
+		.field {
+			height: 52px;
+			border-radius: 26px;
+			flex: none;
+		}
+		.types {
+			flex: none;
+			flex-wrap: nowrap;
+			overflow-x: auto;
+			scrollbar-width: none;
+			margin: 0 -16px;
+			padding: 0 16px;
+		}
+		.types button {
+			flex: none;
+			padding: 8px 16px;
+		}
+		.hits {
+			flex: 1;
+			min-height: 0;
+			max-height: none;
+			margin: 0 -4px;
+			padding-bottom: 12px;
+		}
+		.mark {
+			width: 38px;
+			height: 38px;
+			border-radius: 12px;
+		}
+		.title {
+			font-size: 16px;
+		}
 	}
 </style>

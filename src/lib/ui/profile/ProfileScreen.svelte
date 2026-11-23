@@ -11,6 +11,7 @@
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
 	import { askNotificationPermission } from '$lib/ui/notify/reminders';
+	import { phone } from '$lib/ui/phone.svelte';
 	import { PALETTES, PALETTE_NAMES } from '$lib/ui/theme/palettes';
 	import { ProfileViewModel } from './ProfileViewModel.svelte';
 	import CloudSection from '$lib/ui/cloud/CloudSection.svelte';
@@ -21,7 +22,7 @@
 	import { ME } from '$lib/data/tasks/Task';
 	import type { SharedSpace } from '$lib/data/sync/local/SqliteSyncStore';
 
-	const { app, toast } = shell();
+	const { app, toast, vm: shellVm } = shell();
 	const vm = new ProfileViewModel(app);
 	onDestroy(() => vm.dispose());
 	const s = $derived(vm.uiState);
@@ -88,7 +89,23 @@
 	}
 </script>
 
-<PageHeader title="Profile" subtitle="Settings, spaces and your data" />
+<PageHeader
+	title={phone.current ? shellVm.uiState.userName || 'Profile' : 'Profile'}
+	subtitle={phone.current ? (shellVm.uiState.cloud ?? 'On this browser only') : 'Settings, spaces and your data'}
+>
+	{#snippet lead()}
+		{#if phone.current}<span class="lead avatar">{shellVm.uiState.initials}</span>{/if}
+	{/snippet}
+	{#snippet rows()}
+		{#if phone.current}
+			<div class="stats">
+				<div><b>{shellVm.uiState.counts.tasks}</b>open</div>
+				<div><b>{shellVm.uiState.counts.notes}</b>{shellVm.uiState.counts.notes === 1 ? 'note' : 'notes'}</div>
+				<div><b>{shellVm.uiState.spaces.length}</b>{shellVm.uiState.spaces.length === 1 ? 'space' : 'spaces'}</div>
+			</div>
+		{/if}
+	{/snippet}
+</PageHeader>
 
 <div class="panel">
 	<div class="scroll">
@@ -110,12 +127,13 @@
 		<section>
 			<h2>Appearance</h2>
 			<div class="seg" role="radiogroup" aria-label="Theme">
-				{#each [['system', 'Like the computer'], ['light', 'Light'], ['dark', 'Dark']] as [id, label] (id)}
+				{#each [['system', phone.current ? 'Like the phone' : 'Like the computer'], ['light', 'Light'], ['dark', 'Dark']] as [id, label] (id)}
 					<button role="radio" aria-checked={s.settings.theme === id} onclick={() => vm.update((x) => ({ ...x, theme: id as ThemeMode }))}>{label}</button>
 				{/each}
 			</div>
 			<label class="switch"
-				><input
+				>Low colour<input
+					class="toggle"
 					type="checkbox"
 					checked={s.settings.lowColour}
 					onchange={(e) => {
@@ -123,7 +141,7 @@
 						const on = e.currentTarget.checked;
 						void vm.update((x) => ({ ...x, lowColour: on }));
 					}}
-				/>Low colour</label
+				/></label
 			>
 			<p class="help">Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.</p>
 		</section>
@@ -150,8 +168,12 @@
 		<section>
 			<h2>Reminders</h2>
 			<label class="switch"
-				><input type="checkbox" checked={s.settings.webReminders} onchange={(e) => toggleReminders(e.currentTarget.checked)} />Show reminders on this computer
-				while Pallino is open</label
+				><span>Show reminders on this {phone.current ? 'phone' : 'computer'} while Pallino is open</span><input
+					class="toggle"
+					type="checkbox"
+					checked={s.settings.webReminders}
+					onchange={(e) => toggleReminders(e.currentTarget.checked)}
+				/></label
 			>
 			<label
 				>For a task with a time<select
@@ -171,7 +193,7 @@
 			</p>
 		</section>
 
-		<section>
+		<section id="spaces">
 			<h2>Spaces</h2>
 			{#each s.spaces as space, i (space.id)}
 				<div class="space-card" style:--c={PALETTES[space.palette]?.main ?? PALETTES[0].main}>
@@ -511,28 +533,54 @@
 {/if}
 
 <style>
-	.panel {
-		flex: 1;
-		min-height: 0;
-		background: var(--surface);
-		border-radius: var(--radius-page) 0 0 0;
-		display: flex;
-	}
 	.scroll {
 		flex: 1;
 		overflow-y: auto;
-		padding: 28px 40px 60px;
+		padding: 30px max(28px, calc(50% - 380px)) 60px;
+		scrollbar-width: thin;
 	}
 	section {
-		max-width: 760px;
 		margin-bottom: 36px;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+		scroll-margin-top: 20px;
 	}
 	h2 {
 		margin: 0;
-		font-size: 20px;
+		font-size: 18px;
+	}
+	.avatar {
+		width: 68px;
+		height: 68px;
+		border-radius: 50%;
+		background: var(--frame-pill);
+		color: var(--frame-on-pill);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 26px;
+		font-weight: 700;
+	}
+	.stats {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 10px;
+		padding: 16px 20px 0;
+	}
+	.stats div {
+		display: flex;
+		flex-direction: column;
+		padding: 12px 14px;
+		border-radius: 18px;
+		background: var(--frame-raised);
+		color: var(--frame-muted);
+		font-size: 13px;
+	}
+	.stats b {
+		font-size: 22px;
+		line-height: 1.2;
+		color: var(--frame-title);
 	}
 	.help {
 		margin: 0;
@@ -546,15 +594,16 @@
 		font-size: 13px;
 		color: var(--faint);
 	}
-	input,
+	input:not(.toggle),
 	select,
 	textarea {
-		border: 1px solid var(--line);
-		background: var(--surface);
+		border: 1px solid transparent;
+		background: var(--chip);
 		border-radius: 12px;
-		padding: 9px 12px;
+		padding: 10px 14px;
 		font-size: 15px;
 		color: var(--text);
+		outline-offset: -1px;
 	}
 	textarea {
 		resize: vertical;
@@ -571,9 +620,12 @@
 	.switch {
 		flex-direction: row;
 		align-items: center;
-		gap: 10px;
+		justify-content: space-between;
+		gap: 16px;
+		min-height: 44px;
 		color: var(--text);
-		font-size: 15px;
+		font-size: 15.5px;
+		cursor: pointer;
 	}
 	.seg {
 		display: flex;
@@ -594,9 +646,9 @@
 	}
 	.space-card {
 		border: 1px solid var(--line);
-		border-left: 6px solid var(--c);
-		border-radius: 18px;
-		padding: 14px 16px;
+		border-radius: 20px;
+		padding: 16px 18px;
+		box-shadow: inset 5px 0 0 var(--c);
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
@@ -607,7 +659,7 @@
 		gap: 8px;
 		flex-wrap: wrap;
 	}
-	.space-name {
+	input.space-name:not(.toggle) {
 		font-size: 17px;
 		font-weight: 700;
 		flex: 1 1 160px;
@@ -679,15 +731,17 @@
 		font-size: 16px;
 		color: var(--muted);
 	}
-	.inline {
+	input.inline:not(.toggle) {
 		border: 0;
 		background: transparent;
 		padding: 0;
 		width: 9em;
 		font-size: 14px;
 	}
-	.small {
-		padding: 5px 12px;
+	input.small:not(.toggle) {
+		padding: 5px 14px;
+		border: 1px dashed color-mix(in srgb, var(--outline) 55%, transparent);
+		background: transparent;
 		border-radius: 999px;
 		font-size: 14px;
 		width: 160px;
@@ -745,7 +799,37 @@
 	}
 	@media (max-width: 860px) {
 		.scroll {
-			padding: 20px 16px 40px;
+			padding: 28px 20px 48px;
+			scrollbar-width: none;
+		}
+		input:not(.toggle),
+		select,
+		textarea {
+			min-height: 46px;
+			border-radius: 14px;
+			font-size: 16px;
+		}
+		.buttons .secondary {
+			flex: 1 1 100%;
+			justify-content: flex-start;
+			height: 50px;
+			border: 0;
+			border-radius: 16px;
+			background: var(--chip);
+		}
+		.import {
+			flex: 1 1 100%;
+			flex-wrap: wrap;
+		}
+		.import select {
+			flex: 1;
+		}
+		input.small:not(.toggle),
+		input.inline:not(.toggle) {
+			min-height: 0;
+		}
+		input.small:not(.toggle) {
+			min-height: 36px;
 		}
 		.row3,
 		.row2 {

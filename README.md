@@ -16,8 +16,16 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   centro**, con sottotask, In progress, Tomorrow; editor con tutti i campi (giorno, ora, scadenza, promemoria,
   ripetizione, durata, persona, luogo, tag, nota, task genitore); completamento delle abitudini alla data seguente;
   Undo.
-- **Notes, Lists, Bookmarks**: schede come nel design (Pinned e Others), filtri Pinned, With unchecked items,
-  Archived, tag e checklist; la **nota** centrata, espansa, a schermo intero o **due note affiancate** con la maniglia
+- **Due sezioni**, Tasks e Notes. Le liste e i bookmark sono note, come sul telefono: le schede di Notes (*All*,
+  *Notes*, *Lists*, *Bookmarks*, con i conteggi) le filtrano; `/lists` e `/bookmarks` portano lì.
+- **Selettore degli spazi** (`S`): in cima alla barra laterale, e nella testata sul telefono. La vista (Today, Lists,
+  l'archivio…) resta cambiando spazio; lo spazio scelto resta aprendo una nota o il Profilo, e al prossimo avvio. La
+  cornice prende una sfumatura del suo colore. Nella barra i progetti dello spazio e *Library* (Templates, Archive,
+  Trash).
+- **Sul telefono** (finestra fino a 860 px) è l'app Android: testata nel colore dello spazio con il titolo che va via
+  scorrendo, sezioni in basso, un **+** piccolo sopra la lista (Add a pagina piena, nel colore dello spazio), fogli dal
+  basso, task e note a pagina piena, schede su due colonne. Tiene conto di notch, tastiera e zoom dei campi di Safari.
+- **Notes**: schede (Pinned e Others), filtri Pinned, With unchecked items, tag e checklist; la **nota** centrata, espansa, a schermo intero o **due note affiancate** con la maniglia
   per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
   scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; to-do
@@ -27,11 +35,14 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   `==evidenziato==`, anche nei campi di Add); archivio, cestino, esporta
   `.md` / `.pallino` e **PDF** (menu ⋯ o `Ctrl P`: la nota come pagina HTML a sé, poi la stampa del browser, "Salva
   come PDF" in Chrome).
-- **Template** come sul telefono: Notes → *Templates*, *New template*, *Use template* (con `@date` e `@datetime` scritti
+- **Template** come sul telefono: Library → *Templates* (sul telefono nel menu di Notes), *New template*, *Use template* (con `@date` e `@datetime` scritti
   come il giorno), *Save as template* dal menu di una nota, e nell'editor `@` seguito dal nome di un template.
 - **Immagini delle note** (`![parole](img/<sha256>.webp)`, quelle del telefono): disegnate dalla cache del browser o
   scaricate dallo spazio della nota su Pallino Cloud, controllate sull'impronta; aggiungerne dal computer non c'è ancora.
-- **Spazi e progetti** nella barra laterale, con i conteggi; nuovo spazio; persone, progetti, luoghi noti nel Profilo.
+- **Una nota si riapre dov'era**: il cursore e il punto a cui si stava leggendo, in questo browser; *Edit* riparte dal
+  cursore se è in vista, altrimenti da ciò che si sta leggendo. Sul computer una nota lunga ha la **timeline**: un punto
+  per titolo (o ogni tanto una riga, se non ne ha), la parte letta piena, un clic ci va, leggendo e scrivendo.
+- **Persone, progetti, luoghi noti** e gli spazi nel Profilo.
 - **Add** (`N`): task, nota, lista o bookmark, nello spazio scelto; quello che è scritto resta finché non lo salvi
   (anche chiudendo Add o ricaricando), **Clear** lo svuota. **Search** (`Ctrl K` o `/`): task e note, anche
   "due this week", "assigned to me", il nome di uno spazio; sotto ogni nota trovata, la riga dove compare la parola.
