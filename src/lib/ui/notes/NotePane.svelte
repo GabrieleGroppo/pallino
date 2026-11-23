@@ -9,6 +9,7 @@
 	import { noteHref, sectionHref } from '$lib/ui/navigation';
 	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 	import { first } from '$lib/data/Flow';
+	import { imageLine } from '$lib/logic/notes/noteImages';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { providePictures } from './pictures';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
@@ -159,6 +160,23 @@
 	let editor = $state<{ replace(from: number, to: number, insert: string): void; goTo(line: number): void; format(c: FormatCommand): void }>();
 	/** What the cursor is in, for the bar. */
 	let formatting = $state.raw<FormatState>({ line: 'text', marks: [] });
+	// ---- pictures: chosen, pasted or dropped, each on its own line where the cursor is (NotesScreen.kt, pickPicture) ----
+	let adding = $state(false);
+	async function addPictures(files: File[]) {
+		if (adding) return;
+		adding = true;
+		let unread = 0;
+		try {
+			for (const f of files) {
+				const picture = await app.attachments.addImage(f);
+				if (picture && editing) editor?.format({ insert: imageLine(picture.file) });
+				else if (!picture) unread++;
+			}
+		} finally {
+			adding = false;
+		}
+		if (unread > 0) toast(unread === 1 ? 'Couldn’t add that picture' : `Couldn’t add ${unread} pictures`);
+	}
 	let shortcuts = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
 	function onCursor(before: string | null, head: number) {
 		const found = before == null ? null : noteShortcuts(before, templates, (id) => s.spaces.find((sp) => sp.id === id)?.name);
@@ -267,6 +285,11 @@
 
 <svelte:window onkeydown={onKeydown} onpagehide={() => keeping && keepNow()} />
 
+{#snippet edited()}
+	{@const words = [s.note?.type === 'template' ? 'Template' : s.note?.archived ? 'Archived' : '', s.edited].filter(Boolean).join(' · ')}
+	{#if words}<span class="edited">{words}</span>{/if}
+{/snippet}
+
 {#if s.loaded && s.missing}
 	<article class="pane missing" class:split>
 		<p>This note isn't here any more.</p>
@@ -370,15 +393,64 @@
 
 		<div class="page" class:editing>
 			{#if editing}
-				<input
-					class="title-input"
-					value={s.title}
-					placeholder={s.autoTitle ? (s.note.title || 'Title') : 'Title'}
-					aria-label="Title"
-					oninput={(e) => vm.setTitle(e.currentTarget.value)}
-				/>
-				<div class="rule"></div>
-				<NoteEditor bind:this={editor} text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} oncursor={onCursor} start={editorStart} onplace={onEditorPlace} onformat={(f) => (formatting = f)} />
+				<!-- the title goes with the text: the two scroll together, the editor's text being as tall as it is -->
+				<div class="write" data-scroller>
+					<div class="head">
+						<input
+							class="title-input"
+							value={s.title}
+							placeholder={s.autoTitle ? (s.note.title || 'Title') : 'Title'}
+							aria-label="Title"
+							oninput={(e) => vm.setTitle(e.currentTarget.value)}
+						/>
+						{@render edited()}
+						<div class="rule"></div>
+					</div>
+					<NoteEditor
+						bind:this={editor}
+						text={s.body}
+						onchange={(t) => vm.setBody(t)}
+						placeholder={hint}
+						oncursor={onCursor}
+						start={editorStart}
+						onplace={onEditorPlace}
+						onformat={(f) => (formatting = f)}
+						onpictures={addPictures}
+					/>
+				</div>
+			{:else}
+				<NotePreview
+					bind:this={preview}
+					start={previewStart()}
+					onplace={onPreviewPlace}
+					body={bookmark ? bookmarkNotes(s.body) : s.body}
+					skipLine={bookmark ? null : s.skipLine}
+					ontodo={bookmark ? undefined : (line) => vm.toggleTodo(line)}
+				>
+					{#snippet head()}
+						<div class="head">
+							<h1>{s.note?.title}</h1>
+							{@render edited()}
+							<div class="rule"></div>
+							{#if bookmark}
+								<a class="bookmark" href={bookmark.url} target="_blank" rel="noopener noreferrer nofollow">
+									{#if bookmark.imageUrl}<img src={bookmark.imageUrl} alt="" referrerpolicy="no-referrer" />{/if}
+									<span class="b-title">{bookmark.title}</span>
+									{#if bookmark.description}<span class="b-desc">{bookmark.description}</span>{/if}
+									<span class="b-url"><Icon name="link" size={14} />{bookmark.url}</span>
+								</a>
+							{/if}
+						</div>
+					{/snippet}
+				</NotePreview>
+			{/if}
+		</div>
+
+		{#if points.length > 0}<NoteTimeline {points} top={seen.top} onpick={goTo} />{/if}
+
+		<!-- over the end of the text, that goes on under it -->
+		<div class="foot" class:editing>
+			{#if editing}
 				{#if shortcuts}
 					<div class="shortcuts" role="toolbar" aria-label="Shortcuts">
 						{#each shortcuts.choices as c (c.label)}
@@ -387,34 +459,7 @@
 						{/each}
 					</div>
 				{/if}
-			{:else}
-				<h1>{s.note.title}</h1>
-				<div class="rule"></div>
-				{#if bookmark}
-					<a class="bookmark" href={bookmark.url} target="_blank" rel="noopener noreferrer nofollow">
-						{#if bookmark.imageUrl}<img src={bookmark.imageUrl} alt="" referrerpolicy="no-referrer" />{/if}
-						<span class="b-title">{bookmark.title}</span>
-						{#if bookmark.description}<span class="b-desc">{bookmark.description}</span>{/if}
-						<span class="b-url"><Icon name="link" size={14} />{bookmark.url}</span>
-					</a>
-				{/if}
-				<NotePreview
-					bind:this={preview}
-					start={previewStart()}
-					onplace={onPreviewPlace}
-					body={bookmark ? bookmarkNotes(s.body) : s.body}
-					skipLine={bookmark ? null : s.skipLine}
-					ontodo={bookmark ? undefined : (line) => vm.toggleTodo(line)}
-				/>
-			{/if}
-		</div>
-
-		{#if points.length > 0}<NoteTimeline {points} top={seen.top} onpick={goTo} />{/if}
-
-		<div class="foot" class:editing>
-			<span class="edited">{s.note.type === 'template' ? 'Template · ' : s.note.archived ? 'Archived · ' : ''}{s.edited}</span>
-			{#if editing}
-				<div class="format"><FormatBar state={formatting} oncommand={(c) => editor?.format(c)} /></div>
+				<div class="format"><FormatBar state={formatting} busy={adding} oncommand={(c) => editor?.format(c)} onpictures={addPictures} /></div>
 				<button class="edit" onclick={stopEditing}><Icon name="check" size={split ? 18 : 20} />Done</button>
 			{:else}
 				<button class="edit" onclick={startEditingHere}><Icon name="edit" size={split ? 18 : 20} />Edit</button>
@@ -437,10 +482,16 @@
 
 <style>
 	.shortcuts {
+		grid-area: shortcuts;
+		justify-self: center;
+		max-width: 100%;
 		display: flex;
 		gap: 6px;
 		overflow-x: auto;
-		padding: 8px 0 2px;
+		padding: 6px;
+		border-radius: 20px;
+		background: var(--float);
+		box-shadow: var(--shadow-float);
 		scrollbar-width: thin;
 	}
 	.shortcuts button {
@@ -457,6 +508,9 @@
 	}
 	.shortcuts button:hover {
 		background: rgba(255, 255, 255, 0.26);
+	}
+	:global(:root[data-colour='low']) .shortcuts button {
+		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
 	}
 	.template {
 		display: flex;
@@ -503,7 +557,10 @@
 		border-radius: 28px;
 		background: var(--main);
 		color: #fff;
-		padding: 22px 28px 26px;
+		/* the text goes to the bottom edge, under what floats there */
+		padding: 22px 28px 0;
+		--float: color-mix(in srgb, var(--main) 78%, black);
+		--foot: 112px;
 		display: flex;
 		flex-direction: column;
 		max-width: var(--pane-max, 900px);
@@ -519,7 +576,8 @@
 	}
 	.pane.split {
 		border-radius: 22px;
-		padding: 16px 20px 22px;
+		padding: 16px 20px 0;
+		--foot: 96px;
 		max-width: none;
 		box-shadow: none;
 		--md-size: 19px;
@@ -676,17 +734,39 @@
 	.page {
 		width: 100%;
 		max-width: 680px;
-		margin: 56px auto 0;
+		margin: 10px auto 0;
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
 		flex: 1;
 		min-height: 0;
 	}
 	.split .page {
 		max-width: 560px;
-		margin-top: 44px;
+	}
+	/* the title and its line, over the text: they go with it */
+	.head {
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+		padding: 46px 0 18px;
+	}
+	.split .head {
 		gap: 16px;
+		padding: 34px 0 16px;
+	}
+	.write {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent;
+		/* the page doesn't move when the text is at its end */
+		overscroll-behavior: contain;
+	}
+	.write .head {
+		flex: none;
 	}
 	.edge .page {
 		max-width: 760px;
@@ -753,29 +833,38 @@
 		overflow-wrap: anywhere;
 	}
 	.foot {
-		margin-top: auto;
-		padding-top: 24px;
+		position: absolute;
+		z-index: 4;
+		left: 28px;
+		right: 28px;
+		bottom: 24px;
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 12px;
+		justify-content: flex-end;
+		/* what is under it can be touched where there is nothing of its own */
+		pointer-events: none;
+	}
+	.foot > :global(*) {
+		pointer-events: auto;
 	}
 	.split .foot {
-		padding-top: 20px;
+		left: 20px;
+		right: 20px;
+		bottom: 18px;
 	}
-	/* writing: the bar in the middle, or over the two where they don't fit in a row */
+	/* writing: the bar in the middle; where there isn't room for it there, beside Done, scrolling */
 	.foot.editing {
 		display: grid;
-		grid-template: 'edited format done' auto / minmax(0, 1fr) auto minmax(0, 1fr);
+		grid-template: 'shortcuts shortcuts shortcuts' auto '. format done' auto / minmax(0, 1fr) auto minmax(0, 1fr);
+		align-items: center;
+		gap: 10px 12px;
 	}
 	.format {
 		grid-area: format;
 		min-width: 0;
 		display: flex;
-		justify-content: center;
-	}
-	.editing .edited {
-		grid-area: edited;
+		border-radius: 16px;
+		background: var(--float);
+		box-shadow: var(--shadow-float);
 	}
 	.editing .edit {
 		grid-area: done;
@@ -783,15 +872,20 @@
 	}
 	@container pane (max-width: 800px) {
 		.foot.editing {
-			grid-template: 'format format' auto 'edited done' auto / minmax(0, 1fr) auto;
+			grid-template: 'shortcuts shortcuts' auto 'format done' auto / minmax(0, 1fr) auto;
+		}
+		.format {
+			justify-self: start;
+			max-width: 100%;
 		}
 	}
 	.edited {
 		font-size: 14px;
-		color: rgba(255, 255, 255, 0.86);
+		line-height: 1.3;
+		margin-top: -10px;
+		color: rgba(255, 255, 255, 0.8);
 	}
 	.edit {
-		margin-left: auto;
 		height: 52px;
 		padding: 0 24px;
 		border-radius: 999px;
@@ -803,6 +897,7 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		box-shadow: var(--shadow-float);
 	}
 	.split .edit {
 		height: 46px;
@@ -816,6 +911,7 @@
 	 */
 	:global(:root[data-colour='low']) .pane {
 		--ground: var(--backdrop);
+		--float: var(--neutral-container);
 		background: var(--backdrop);
 		color: var(--text);
 		box-shadow: var(--pane-shadow, 0 12px 36px rgba(0, 0, 0, 0.14));
@@ -863,7 +959,8 @@
 	}
 	@media (max-width: 860px) {
 		.pane {
-			padding: calc(16px + var(--safe-top)) 20px calc(18px + var(--safe-bottom));
+			padding: calc(16px + var(--safe-top)) 20px 0;
+			--foot: calc(88px + var(--safe-bottom));
 			border-radius: 0;
 			max-width: none;
 			box-shadow: none;
@@ -880,8 +977,11 @@
 			font-size: 14px;
 		}
 		.page {
-			margin-top: 18px;
+			margin-top: 8px;
+		}
+		.head {
 			gap: 14px;
+			padding: 10px 0 14px;
 		}
 		h1,
 		.title-input {
@@ -889,7 +989,9 @@
 			letter-spacing: -0.4px;
 		}
 		.foot {
-			padding-top: 14px;
+			left: 16px;
+			right: 16px;
+			bottom: calc(14px + var(--safe-bottom));
 		}
 		.edit {
 			height: 48px;
@@ -897,12 +999,12 @@
 		}
 		/* over the keyboard: one row, the bar scrolling under a finger */
 		.foot.editing {
-			grid-template: 'format done' auto / minmax(0, 1fr) auto;
+			grid-template: 'shortcuts shortcuts' auto 'format done' auto / minmax(0, 1fr) auto;
 			gap: 8px;
-			padding-top: 10px;
 		}
-		.editing .edited {
-			display: none;
+		.format {
+			max-width: 100%;
+			justify-self: start;
 		}
 		.editing .edit {
 			padding: 0 16px 0 12px;
@@ -910,6 +1012,7 @@
 		}
 		.edited {
 			font-size: 13px;
+			margin-top: -8px;
 		}
 	}
 </style>

@@ -1,5 +1,6 @@
 import type { Database } from '@sqlite.org/sqlite-wasm';
-import { imageFiles, imageHash } from '$lib/logic/notes/noteImages';
+import { imageFiles, imageHash, pictureExtension } from '$lib/logic/notes/noteImages';
+import type { BlobItem } from '$lib/data/blobs/BlobTransfer';
 import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 import { NOTE_SELECT, TASK_SELECT, deleteNote, deleteTask, insertNote, insertTask, noteFromRow, taskFromRow, updateNote, updateTask } from '$lib/data/local/codecs';
 import type { SqlValue, Statement } from '$lib/data/local/protocol';
@@ -951,8 +952,10 @@ export class SqliteSyncStore {
 		const shown = new Map<string, NoteBlob>();
 		for (const f of imageFiles(body)) shown.set(imageHash(f), declared.get(imageHash(f)) ?? { file: f, width: 0, height: 0, bytes: 0 });
 		for (const b of blobs) if (!shown.has(imageHash(b.file))) shown.set(imageHash(b.file), b);
+		// one added here isn't the account's to give: it is for this browser to send
+		const here = new Set(this.chunked<{ hash: string }>('SELECT hash FROM attachments WHERE hash IN (#)', [...shown.keys()]).map((r) => r.hash));
 		for (const [hash, b] of shown) {
-			if (!/^[0-9a-f]{64}$/.test(hash)) continue;
+			if (!/^[0-9a-f]{64}$/.test(hash) || here.has(hash)) continue;
 			this.run(
 				`INSERT INTO blob_sync (hash, space_id, file, state, wanted, width, height, bytes, error, updated_at) VALUES (?, ?, ?, 'remote', 0, ?, ?, ?, NULL, ?)
 				 ON CONFLICT(hash, space_id) DO UPDATE SET width = excluded.width, height = excluded.height, bytes = excluded.bytes
@@ -960,6 +963,41 @@ export class SqliteSyncStore {
 				[hash, space, b.file, Math.max(0, b.width), Math.max(0, b.height), Math.max(0, b.bytes), this.now()]
 			);
 		}
+	}
+
+	// ---- the pictures added here (the app's BlobStore)
+
+	/** The pictures to upload: shown by a note in a space on the account, added in this browser, not known in that space. */
+	uploads(): BlobItem[] {
+		return this.arrays(
+			`SELECT DISTINCT n.space_id, s.remote_id, a.hash, f.mime FROM note_attachments a
+			 JOIN notes n ON n.id = a.note_id JOIN space_sync s ON s.space_id = n.space_id JOIN attachments f ON f.hash = a.hash
+			 WHERE s.remote_id IS NOT NULL AND s.deleted_at IS NULL
+			 AND NOT EXISTS (SELECT 1 FROM blob_sync b WHERE b.hash = a.hash AND b.space_id = n.space_id)`
+		).map(([space, remoteSpace, hash, mime]) => ({ space: String(space), remoteSpace: String(remoteSpace), file: `${hash}.${pictureExtension(String(mime))}` }));
+	}
+
+	private picture(item: BlobItem, state: 'held' | 'refused' | 'remote', error: string | null) {
+		this.run(
+			`INSERT INTO blob_sync (hash, space_id, file, state, wanted, width, height, bytes, error, updated_at) VALUES (?, ?, ?, ?, 0, 0, 0, 0, ?, ?)
+			 ON CONFLICT(hash, space_id) DO UPDATE SET state = excluded.state, wanted = 0, error = excluded.error, updated_at = excluded.updated_at`,
+			[imageHash(item.file), item.space, item.file, state, error, this.now()]
+		);
+	}
+
+	/** The space on the account has [item]. */
+	pictureHeld(item: BlobItem) {
+		this.picture(item, 'held', null);
+	}
+
+	/** The account won't take [item] ([why]: its error's code); not tried again. */
+	pictureRefused(item: BlobItem, why: string) {
+		this.picture(item, 'refused', why);
+	}
+
+	/** [item] isn't here any more: the account's to give. */
+	pictureAway(item: BlobItem) {
+		this.picture(item, 'remote', null);
 	}
 
 	private spaceRemoteIds(): Map<string, string> {
@@ -1301,7 +1339,7 @@ export class SqliteSyncStore {
 
 		for (const o of outcomes) {
 			const row = rows.get(o.id);
-			// pictures its text shows that its space on the account hasn't: to upload again (none from here yet)
+			// pictures its text shows that its space on the account hasn't: to upload again
 			if (o.missingBlobs.length > 0) {
 				const space = spaceHere(o.note?.spaceId ?? null) ?? here.get(o.id)?.space ?? null;
 				if (space) {

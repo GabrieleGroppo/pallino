@@ -292,10 +292,20 @@ export function blockEdit(line: string, before: string | null, after: string | n
 			at(fence.length + 1, fence.length + 1 + words.length);
 		}
 	}
-	const replaces = empty || takes;
+	return around(line, before, after, body, [start!, end!], empty || takes, block === 'rule');
+}
+
+/** [body] (a picture's line) as a block of its own at [line], as [blockEdit] puts its blocks; the cursor after it. */
+export function insertBlock(line: string, before: string | null, after: string | null, body: string): TextEdit {
+	const empty = !line.includes('\n') && partsOf(line).words.trim() === '';
+	return around(line, before, after, `${body}\n`, [body.length + 1, body.length + 1], empty, true);
+}
+
+/** [body] in place of [line], or after it, with the empty lines it needs; [select] counts in it. */
+function around(line: string, before: string | null, after: string | null, body: string, select: [number, number], replaces: boolean, ended: boolean): TextEdit {
 	// a table or a line under the words written: after them, with a line between
 	const lead = replaces ? (before != null && before.trim() !== '' ? '\n' : '') : '\n\n';
-	const tail = after == null ? (block === 'rule' ? '' : '\n') : after.trim() !== '' ? '\n' : '';
+	const tail = after == null ? (ended ? '' : '\n') : after.trim() !== '' ? '\n' : '';
 	const from = replaces ? 0 : line.length;
-	return { from, to: line.length, insert: lead + body + tail, start: from + lead.length + start, end: from + lead.length + end };
+	return { from, to: line.length, insert: lead + body + tail, start: from + lead.length + select[0], end: from + lead.length + select[1] };
 }

@@ -4,7 +4,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { Annotation, EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
-import { blockEdit, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type Block, type LineKind, type Mark, type TextEdit } from '$lib/logic/notes/format';
+import { blockEdit, insertBlock, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type Block, type LineKind, type Mark, type TextEdit } from '$lib/logic/notes/format';
 import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
 
 /*
@@ -28,18 +28,11 @@ const highlight = HighlightStyle.define([
 ]);
 
 const theme = EditorView.theme({
-	'&': { color: 'inherit', backgroundColor: 'transparent', fontSize: 'var(--md-size, 19px)', height: '100%' },
+	'&': { color: 'inherit', backgroundColor: 'transparent', fontSize: 'var(--md-size, 19px)' },
 	'&.cm-focused': { outline: 'none' },
-	'.cm-scroller': {
-		fontFamily: 'inherit',
-		lineHeight: '1.55',
-		overflow: 'auto',
-		scrollbarWidth: 'thin',
-		scrollbarColor: 'color-mix(in srgb, currentColor 35%, transparent) transparent',
-		// the page doesn't move when the text is at its end
-		overscrollBehavior: 'contain'
-	},
-	'.cm-content': { caretColor: 'currentColor', padding: '0 0 40vh' },
+	// as tall as the text: what is around it scrolls, the title with it (NotePane), and only the lines in view are drawn
+	'.cm-scroller': { fontFamily: 'inherit', lineHeight: '1.55', overflow: 'visible' },
+	'.cm-content': { caretColor: 'currentColor', padding: '0 0 40vh', minHeight: '60vh' },
 	'.cm-cursor, .cm-dropCursor': { borderLeftColor: 'currentColor', borderLeftWidth: '2px' },
 	'&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection': {
 		backgroundColor: 'color-mix(in srgb, currentColor 28%, transparent) !important'
@@ -79,11 +72,18 @@ const wrapOnType = EditorView.inputHandler.of((view, _from, _to, text) => {
 	return true;
 });
 
+/** The pictures among what is pasted or dropped. */
+function picturesOf(data: DataTransfer | null): File[] {
+	return [...(data?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+}
+
 /** What the bar over the keyboard asks for (FormatBar.svelte): a mark, what starts the lines, a block, and the rest. */
 export type FormatCommand =
 	| { mark: Mark }
 	| { line: LineKind }
 	| { block: Block }
+	/** A line of its own (a picture's). */
+	| { insert: string }
 	| { do: 'link' | 'indent' | 'outdent' | 'undo' | 'redo' };
 
 /** Where the cursor is, for the bar: what its line is, and the marks it is in. */
@@ -106,10 +106,10 @@ function format(view: EditorView, command: FormatCommand): boolean {
 	let edit: TextEdit;
 	if ('mark' in command) edit = toggleMark(text, a, b, command.mark);
 	else if ('line' in command) edit = toggleLines(text, a, b, command.line);
-	else if ('block' in command) {
+	else if ('block' in command || 'insert' in command) {
 		const before = first.number > 1 ? state.doc.line(first.number - 1).text : null;
 		const after = last.number < state.doc.lines ? state.doc.line(last.number + 1).text : null;
-		edit = blockEdit(text, before, after, command.block);
+		edit = 'block' in command ? blockEdit(text, before, after, command.block) : insertBlock(text, before, after, command.insert);
 	} else edit = linkEdit(text, a, b);
 	view.dispatch({
 		changes: { from: first.from + edit.from, to: first.from + edit.to, insert: edit.insert },
@@ -171,8 +171,12 @@ export function createEditor(
 	start: { line: number; column: number; top: number } | null = null,
 	onPlace?: (place: EditorPlace) => void,
 	/** What the cursor is in, told as it moves. */
-	onFormat?: (state: FormatState) => void
+	onFormat?: (state: FormatState) => void,
+	/** Pictures pasted or dropped. */
+	onPictures?: (files: File[]) => void
 ): NoteEditorHandle {
+	/** What scrolls the text: the title is in it, over the text. */
+	const scroller = parent.closest<HTMLElement>('[data-scroller]');
 	const doc = EditorState.create({ doc: text }).doc;
 	const lineAt = (n: number) => doc.line(Math.min(Math.max(0, n), doc.lines - 1) + 1);
 	const from = start ? lineAt(start.line) : null;
@@ -188,11 +192,32 @@ export function createEditor(
 				history(),
 				drawSelection(),
 				EditorView.lineWrapping,
+				// the line being written stays over what floats at the bottom of the note (NotePane, .foot)
+				EditorView.scrollMargins.of(() => ({ bottom: 96 })),
 				// no Setext headings, as on the phone (docs/MARKDOWN.md): "Words" with "-" or "---" typed under it
 				// stays words, and "---" is a line
 				markdown({ base: markdownLanguage, extensions: [{ remove: ['SetextHeading'] }] }),
 				syntaxHighlighting(highlight),
 				wrapOnType,
+				EditorView.domEventHandlers({
+					paste(e) {
+						const files = picturesOf(e.clipboardData);
+						// words copied with a picture of them (from a spreadsheet, a page) are words
+						if (!onPictures || files.length === 0 || e.clipboardData?.getData('text/plain')) return false;
+						e.preventDefault();
+						onPictures(files);
+						return true;
+					},
+					drop(e, view) {
+						const files = picturesOf(e.dataTransfer);
+						if (!onPictures || files.length === 0) return false;
+						e.preventDefault();
+						const at = view.posAtCoords({ x: e.clientX, y: e.clientY });
+						if (at != null) view.dispatch({ selection: { anchor: at } });
+						onPictures(files);
+						return true;
+					}
+				}),
 				keymap.of([...formatKeys, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
 				placeholder(hint),
 				theme,
@@ -216,11 +241,12 @@ export function createEditor(
 		})
 	});
 
+	const scrollBox = () => scroller ?? view.scrollDOM;
 	function place(): EditorPlace {
 		const { state } = view;
 		const head = state.selection.main.head;
 		const line = state.doc.lineAt(head);
-		const box = view.scrollDOM.getBoundingClientRect();
+		const box = scrollBox().getBoundingClientRect();
 		// the heights of the lines in sight, from the top of the text; a bit in, so that a line barely cut isn't the top one
 		const at = (y: number) => state.doc.lineAt(view.lineBlockAtHeight(Math.max(0, y - view.documentTop)).from).number - 1;
 		return { line: line.number - 1, column: head - line.from, top: at(box.top + 12), bottom: at(box.bottom - 8), words: line.text };
@@ -247,16 +273,16 @@ export function createEditor(
 			onFormat({ line: lineKind(line.length > 4000 ? line.text.slice(0, 40) : line.text), marks });
 		});
 	}
-	view.scrollDOM.addEventListener('scroll', tellPlace, { passive: true });
+	scrollBox().addEventListener('scroll', tellPlace, { passive: true });
 	// a keyboard that comes up takes half of the page: the line being written stays in sight
 	let height = 0;
 	const resized = new ResizeObserver(() => {
-		const now = view.scrollDOM.clientHeight;
+		const now = scrollBox().clientHeight;
 		const shorter = now < height;
 		height = now;
 		if (shorter && view.hasFocus) view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main, { y: 'nearest', yMargin: 24 }) });
 	});
-	resized.observe(view.scrollDOM);
+	resized.observe(scrollBox());
 	tellPlace();
 	tellFormat();
 
@@ -264,6 +290,7 @@ export function createEditor(
 		destroy: () => {
 			if (telling) cancelAnimationFrame(telling);
 			if (tellingFormat) cancelAnimationFrame(tellingFormat);
+			scrollBox().removeEventListener('scroll', tellPlace);
 			resized.disconnect();
 			view.destroy();
 		},
@@ -275,7 +302,10 @@ export function createEditor(
 		},
 		goTo(line) {
 			const to = view.state.doc.line(Math.min(Math.max(0, line), view.state.doc.lines - 1) + 1);
-			view.dispatch({ selection: { anchor: to.from }, effects: EditorView.scrollIntoView(to.from, { y: 'start', yMargin: 4 }) });
+			// the first line is the top of the page, with the title over it
+			const first = to.number === 1;
+			view.dispatch({ selection: { anchor: to.from }, effects: first ? [] : EditorView.scrollIntoView(to.from, { y: 'start', yMargin: 4 }) });
+			if (first) scrollBox().scrollTop = 0;
 			view.focus();
 		},
 		getText: () => view.state.doc.toString(),

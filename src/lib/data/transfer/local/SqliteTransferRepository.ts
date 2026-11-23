@@ -1,3 +1,5 @@
+import type { AttachmentRepository } from '$lib/data/attachments/AttachmentRepository';
+import { IMAGE_DIR, imageFiles } from '$lib/logic/notes/noteImages';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { newSpaceId, type SpaceId } from '$lib/data/ids';
 import type { LocalStore } from '$lib/data/local/LocalStore';
@@ -49,7 +51,8 @@ export class SqliteTransferRepository implements TransferRepository {
 	constructor(
 		private readonly store: LocalStore,
 		private readonly notes: NoteRepository,
-		private readonly projects: ProjectRepository
+		private readonly projects: ProjectRepository,
+		private readonly attachments: AttachmentRepository
 	) {}
 
 	async exportBackup(): Promise<string> {
@@ -136,6 +139,11 @@ export class SqliteTransferRepository implements TransferRepository {
 			const project = projects.find((p) => p.id === n.projectId)?.name ?? null;
 			files[name] = strToU8(noteExport(n, tasks, project, format));
 		}
+		// their pictures, next to them, as the phone's zip has them: those this browser has
+		for (const file of new Set(notes.flatMap((n) => imageFiles(n.body)))) {
+			const bytes = await this.attachments.bytes(file);
+			if (bytes) files[`${IMAGE_DIR}/${file}`] = bytes;
+		}
 		return zipSync(files, { level: 6 });
 	}
 
@@ -144,7 +152,12 @@ export class SqliteTransferRepository implements TransferRepository {
 		for (const f of files) {
 			if (/\.zip$/i.test(f.name)) {
 				const entries = unzipSync(f.bytes);
-				for (const [name, bytes] of Object.entries(entries)) if (!name.endsWith('/') && isNoteFile(name)) texts.push({ name, text: strFromU8(bytes) });
+				for (const [name, bytes] of Object.entries(entries)) {
+					if (name.endsWith('/')) continue;
+					const picture = /(?:^|\/)img\/([0-9a-f]{64}\.(?:webp|png|jpe?g|gif))$/.exec(name);
+					if (picture) await this.attachments.addFile(picture[1], bytes);
+					else if (isNoteFile(name)) texts.push({ name, text: strFromU8(bytes) });
+				}
 			} else if (isNoteFile(f.name)) texts.push({ name: f.name, text: strFromU8(f.bytes) });
 		}
 		let count = 0;

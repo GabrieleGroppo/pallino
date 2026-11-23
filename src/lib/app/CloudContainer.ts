@@ -1,3 +1,5 @@
+import { BlobTransfer } from '$lib/data/blobs/BlobTransfer';
+import { cachedPicture } from '$lib/data/blobs/PictureCache';
 import { CloudSession, browserLock } from '$lib/data/account/CloudSession';
 import { LocalStorageVault } from '$lib/data/account/SessionVault';
 import { CloudApi, type Registration } from '$lib/data/account/remote/CloudApi';
@@ -129,6 +131,14 @@ export function cloudContainer(db: Database, settings: SettingsRepository, serve
 		return r.value;
 	};
 	const engine = new ContentSync(session, syncApi, store, capabilities);
+	const pictures = new BlobTransfer({
+		account: () => session.account,
+		authorized: (call) => session.authorized(call),
+		put: (s, t, space, hash, type, picture) => blobsApi.put(s, t, space, hash, type, picture),
+		capabilities,
+		store,
+		picture: cachedPicture
+	});
 	const status = new StateFlow<SyncStatus>(OFF, (a, b) => JSON.stringify(a) === JSON.stringify(b));
 	const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('pallino-sync') : null;
 	let keeper: KeepInSync | null = null;
@@ -153,14 +163,33 @@ export function cloudContainer(db: Database, settings: SettingsRepository, serve
 		}
 	};
 
+	/** The pictures added here go: a moment after one is in a note, after each sync, and again later when they couldn't. */
+	let sending: ReturnType<typeof setTimeout> | null = null;
+	const sendPictures = (ms: number) => {
+		if (sending) clearTimeout(sending);
+		sending = setTimeout(() => {
+			sending = null;
+			void pictures.transfer().then(
+				(r) => r === 'retry' && session.account.kind === 'signedIn' && sendPictures(60_000),
+				(e) => console.error('Pallino: the pictures were not sent', e)
+			);
+		}, ms);
+	};
+
 	db.onLeader(() => {
+		db.onChange((tables) => {
+			if (session.account.kind === 'signedIn' && (tables.has('note_attachments') || tables.has('attachments'))) sendPictures(1_000);
+		});
 		keeper = new KeepInSync({
 			account: session.observe(),
 			currentAccount: () => session.account,
 			sync: () => engine.sync(),
 			pending: () => engine.pending(),
 			cursor: () => store.cursor(),
-			afterSync: syncProfile,
+			afterSync: async () => {
+				sendPictures(0);
+				await syncProfile();
+			},
 			listen: async (onEvent, signal) => {
 				const t = await session.token();
 				if (!t.ok) {
