@@ -1,5 +1,5 @@
 import type { AppContainer } from '$lib/app/AppContainer';
-import type { NoteId, SpaceId } from '$lib/data/ids';
+import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
 import type { Note } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
 import type { Space } from '$lib/data/spaces/Space';
@@ -23,6 +23,8 @@ export interface NoteUiState {
 	linkedTasks: number;
 	skipLine: number | null;
 	spaces: Space[];
+	/** The projects of the note's space, for its project to be chosen. */
+	projects: Project[];
 }
 
 const SAVE_DELAY = 350;
@@ -41,7 +43,8 @@ export class NoteViewModel {
 		edited: '',
 		linkedTasks: 0,
 		skipLine: null,
-		spaces: []
+		spaces: [],
+		projects: []
 	});
 
 	private note: Note | null = null;
@@ -195,6 +198,13 @@ export class NoteViewModel {
 		if (n) await this.app.notes.toggleTodo({ ...n, body: this.draft.body ?? n.body }, line);
 	}
 
+	/** Puts the note in project [project] of its space, or in none. */
+	setProject(project: ProjectId | null) {
+		const n = this.note;
+		if (n && n.projectId !== project && (project == null || this.projects.some((p) => p.id === project && p.space === n.space)))
+			void this.app.notes.update({ ...n, projectId: project }, n);
+	}
+
 	moveTo(space: SpaceId) {
 		const n = this.note;
 		if (n && n.space !== space) void this.app.notes.update({ ...n, space, projectId: null }, n);
@@ -248,7 +258,8 @@ export class NoteViewModel {
 			edited,
 			linkedTasks: this.tasks.length,
 			skipLine: titleHeadingLine({ ...n, body, title: shownTitle }),
-			spaces: this.spaces
+			spaces: this.spaces,
+			projects: this.projects.filter((p) => p.space === n.space)
 		};
 	}
 }

@@ -217,6 +217,21 @@
 								}}><Icon name="history" size={18} />History…</button
 							>
 						{/if}
+						{#if s.projects.length > 0}
+							<label class="move"
+								><span>Project</span><select
+									aria-label="Project"
+									value={s.note.projectId ?? ''}
+									onchange={(e) => {
+										vm.setProject((e.currentTarget.value || null) as never);
+										menuOpen = false;
+									}}
+								>
+									<option value="">No project</option>
+									{#each s.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+								</select></label
+							>
+						{/if}
 						{#if s.spaces.length > 1}
 							<label class="move"
 								><span>Move to</span><select

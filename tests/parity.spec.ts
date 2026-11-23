@@ -98,3 +98,21 @@ test.describe('Search', () => {
 		await expect(page.getByRole('article', { name: 'Call the dentist' })).toBeVisible();
 	});
 });
+
+test.describe('A note’s page', () => {
+	test('chooses the note’s project among those of its space, or none', async ({ page }) => {
+		await start(page);
+		await page.goto('/notes');
+		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
+		const crumb = page.locator('.pane .crumb');
+		await expect(crumb).toHaveText(/Personal.*Paperwork/);
+		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByLabel('Project', { exact: true }).selectOption({ label: 'No project' });
+		await expect(crumb).toHaveText('Personal');
+		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Paperwork' });
+		await expect(crumb).toHaveText(/Personal.*Paperwork/);
+		await page.reload();
+		await expect(page.locator('.pane .crumb')).toHaveText(/Personal.*Paperwork/);
+	});
+});
