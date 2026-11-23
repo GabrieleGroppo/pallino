@@ -7,6 +7,7 @@ import type { Task } from '$lib/data/tasks/Task';
 import { noteExport, noteFileName } from '$lib/data/transfer/NoteFiles';
 import { createdLabel, editedLabel } from '$lib/logic/dates';
 import { hasAutoTitle, titleHeadingLine, autoTitle } from '$lib/logic/notes/NoteLanguage';
+import { dropDraft, keepDraft, localDrafts, textHash } from './draftJournal';
 
 export interface NoteUiState {
 	loaded: boolean;
@@ -52,6 +53,9 @@ export class NoteViewModel {
 	private tasksArrived!: () => void;
 	private edits = new Map<NoteId, number>();
 	private draft: { title?: string; body?: string } = {};
+	/** What [flush] is writing now, until the database has it: if the page goes meanwhile, it goes in the journal. */
+	private saving: { title?: string; body?: string } | null = null;
+	private savesUnderway = 0;
 	private timer: ReturnType<typeof setTimeout> | null = null;
 	private seen = 0;
 	private dirty = false;
@@ -83,6 +87,17 @@ export class NoteViewModel {
 		);
 		// "Edited 2 min ago" moves on by itself
 		this.clockTimer = setInterval(() => this.compute(), 30_000);
+		// the page going out of sight (a tab closed, another in front) writes down what isn't saved, then saves it
+		if (typeof window !== 'undefined') {
+			const hidden = () => this.leaving();
+			const visibility = () => document.visibilityState === 'hidden' && this.leaving();
+			window.addEventListener('pagehide', hidden);
+			document.addEventListener('visibilitychange', visibility);
+			this.stops.push(() => {
+				window.removeEventListener('pagehide', hidden);
+				document.removeEventListener('visibilitychange', visibility);
+			});
+		}
 	}
 
 	async dispose() {
@@ -90,6 +105,25 @@ export class NoteViewModel {
 		this.stops.forEach((s) => s());
 		await this.flush();
 		if (this.dirty) await this.app.notes.commit(this.id);
+	}
+
+	/**
+	 * The page may be about to go: what is written and not yet in the database goes in the journal (draftJournal.ts),
+	 * at once, and the save starts without waiting for the 350 ms.
+	 */
+	private leaving() {
+		const n = this.note;
+		const d = { ...this.saving, ...this.draft };
+		if (!n || (d.body == null && d.title == null)) return;
+		keepDraft(localDrafts(), this.id, { ...this.written(n, d), baseTitle: n.title, baseBody: textHash(n.body), at: Date.now() });
+		void this.flush();
+	}
+
+	/** The title and text [d] makes of note [n]: an empty title is the text's, and follows it. */
+	private written(n: Note, d: { title?: string; body?: string }): { title: string; body: string } {
+		const body = d.body ?? n.body;
+		const title = d.title == null ? n.title : d.title.trim() === '' ? autoTitle(n.type, body) : d.title.trim();
+		return { title, body };
 	}
 
 	setBody(body: string) {
@@ -125,11 +159,17 @@ export class NoteViewModel {
 		const d = this.draft;
 		if (!n || (d.body == null && d.title == null)) return;
 		this.draft = {};
-		const body = d.body ?? n.body;
-		// an empty title is the text's: it follows it
-		const title = d.title == null ? n.title : d.title.trim() === '' ? autoTitle(n.type, body) : d.title.trim();
-		// written at once, from the note this page has: no reading it first
-		await this.app.notes.update({ ...n, body, title }, n);
+		this.saving = { ...this.saving, ...d };
+		this.savesUnderway++;
+		const written = this.written(n, d);
+		try {
+			// written at once, from the note this page has: no reading it first
+			await this.app.notes.update({ ...n, ...written }, n);
+			// in the database: the journal can let it go, unless a newer draft was written down meanwhile
+			dropDraft(localDrafts(), this.id, written);
+		} finally {
+			if (--this.savesUnderway === 0) this.saving = null;
+		}
 	}
 
 	togglePin() {
@@ -145,6 +185,7 @@ export class NoteViewModel {
 		if (this.timer) clearTimeout(this.timer);
 		this.draft = {};
 		this.dirty = false;
+		dropDraft(localDrafts(), this.id);
 		return this.app.notes.delete(this.id);
 	}
 

@@ -17,6 +17,7 @@
 	import ShortcutsDialog from '$lib/ui/shell/ShortcutsDialog.svelte';
 	import UpdatePrompt from '$lib/ui/shell/UpdatePrompt.svelte';
 	import { startReminders } from '$lib/ui/notify/reminders';
+	import { recoverNoteDrafts } from '$lib/ui/notes/recoverDrafts';
 
 	let { children } = $props();
 
@@ -24,10 +25,13 @@
 	const vm = new ShellViewModel(container);
 	let notesList: NotesViewModel | null = null;
 	const stopReminders = startReminders(container);
+	// what a note page wrote down and never saved (a tab closed at once) goes into its note
+	const stopDrafts = recoverNoteDrafts(container);
 	onDestroy(() => {
 		vm.dispose();
 		notesList?.dispose();
 		stopReminders();
+		stopDrafts();
 	});
 
 	let toasts = $state.raw<Toast[]>([]);
