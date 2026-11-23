@@ -19,6 +19,17 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-23
+
+### Added
+
+- The web app: with `WEB_DIR` set to pallino-web's build, the server serves it from its own origin, next to the API,
+  so an invitation's link opened in a browser opens the app. Without `WEB_DIR` nothing changes.
+- The release stack serves the web app: `deploy/compose.yaml` runs pallino-web's image, the one of the commit named in
+  `x-web-image`, before the API, and it puts the build in the volume `web_app`, which the API serves with `WEB_DIR`.
+  A browser at `PUBLIC_URL` opens the app. The host pulls it with its ghcr.io login, as the server's image; a new web
+  app reaches it with a release that names its commit (docs/DEPLOY.md, «App web»).
+
 ## [0.3.0] - 2026-11-22
 
 ### Breaking

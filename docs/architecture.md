@@ -40,7 +40,8 @@ cmd/api ─────────────▶ internal/httpapi ──▶ in
         │                      │                                      ▲
         │                      └── interfacce in store.go ────────────┘  implementate da *postgres.Store
         ├──▶ internal/blob   (file delle immagini)
-        └──▶ internal/push   (FCM, facoltativo)
+        ├──▶ internal/push   (FCM, facoltativo)
+        └──▶ internal/webapp (l'app web, facoltativa: WEB_DIR)
 ```
 
 | Package | Che cosa sa | Che cosa non sa |
@@ -51,6 +52,7 @@ cmd/api ─────────────▶ internal/httpapi ──▶ in
 | `internal/blob` | Tenere file nominati dal loro SHA-256 | Space, membri, quote |
 | `internal/auth` | Password, token, regole di username e profilo | Tutto il resto |
 | `internal/push` | Mandare avvisi FCM dopo un commit | Contenuti |
+| `internal/webapp` | Servire la build di pallino-web e smistare fra app e API | API, account, contenuti |
 
 Regole di dipendenza, che il compilatore fa già rispettare e che vanno mantenute:
 
@@ -71,7 +73,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 
 | File | Responsabilità | Stato |
 | --- | --- | --- |
-| `cmd/api/main.go` | Legge la configurazione, apre lo store e la directory delle immagini, avvia listener degli avvisi, mittente FCM e server HTTP; pulizia oraria (sessioni; immagini inutilizzate); spegnimento ordinato | fatto, con `PublicURL` e `BlobDir`. Le scadenze di 60 s non sono qui: le sposta `httpapi/api.go` per le sole route che le hanno |
+| `cmd/api/main.go` | Legge la configurazione, apre lo store e la directory delle immagini, avvia listener degli avvisi, mittente FCM e server HTTP (con l'app web davanti, se c'è `WEB_DIR`); pulizia oraria (sessioni; immagini inutilizzate); spegnimento ordinato | fatto, con `PublicURL` e `BlobDir`. Le scadenze di 60 s non sono qui: le sposta `httpapi/api.go` per le sole route che le hanno |
 | `cmd/migrate/main.go` | Applica le migrazioni; `rotate-epochs` dopo il ripristino di un backup | fatto |
 | `cmd/create-user/main.go` | Crea un account da riga di comando, con la password da stdin | fatto |
 
@@ -170,6 +172,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `internal/blob/blob.go` | `Store`: salvare, aprire ed eliminare un file per hash | fatto (interfaccia) |
 | `internal/blob/dir.go` | `Dir`: l'implementazione su una directory, con scrittura atomica | fatto |
 | `internal/push/fcm.go` | Mittente FCM: ascolta gli avvisi dopo il commit e li accorpa | fatto |
+| `internal/webapp/webapp.go` | `New`: la build di pallino-web (`WEB_DIR`), file com'è e `index.html` per ogni altro percorso, cache e intestazioni, niente file nascosti; `Routes`: `/v1/` e `/health/` all'API, il resto all'app | fatto |
 | `migrations/*.sql` | Lo schema, una migrazione per file, incorporate nel binario | fatto fino a `015` |
 
 ## 4. Due modi di chiamare lo store

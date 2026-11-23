@@ -17,6 +17,7 @@ import (
 	"github.com/GabrieleGroppo/pallino-cloud/internal/postgres"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/push"
 	"github.com/GabrieleGroppo/pallino-cloud/internal/version"
+	"github.com/GabrieleGroppo/pallino-cloud/internal/webapp"
 )
 
 func main() {
@@ -63,10 +64,18 @@ func run(logger *slog.Logger) error {
 		}
 		options.Blobs = files
 	}
+	// pallino-web's build, from the same origin as the API (WEB_DIR): no CORS, and invitation links open the app
+	var web http.Handler
+	if cfg.WebDir != "" {
+		if web, err = webapp.New(cfg.WebDir); err != nil {
+			return err
+		}
+		logger.Info("web app served", "directory", cfg.WebDir)
+	}
 	// ReadTimeout and WriteTimeout hold for every route but the longer ones: POST /v1/sync and the images move both
 	// deadlines of their own request past their 60 seconds (httpapi/api.go), and the event stream moves the write
 	// deadline at every event.
-	server := &http.Server{Addr: cfg.Address, Handler: httpapi.NewWithOptions(store, logger, options), ReadHeaderTimeout: 5 * time.Second,
+	server := &http.Server{Addr: cfg.Address, Handler: webapp.Routes(httpapi.NewWithOptions(store, logger, options), web), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024, BaseContext: func(net.Listener) context.Context { return ctx }}
 	result := make(chan error, 1)
 	go func() { result <- server.ListenAndServe() }()

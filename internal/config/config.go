@@ -20,11 +20,13 @@ type Config struct {
 	// BlobDir (BLOB_DIR) is the directory of the images, created when missing. Empty: the server keeps no images,
 	// and says so in its capabilities.
 	BlobDir string
+	// WebDir (WEB_DIR) is pallino-web's build, served at the server's origin next to the API. Empty: no web app.
+	WebDir string
 }
 
 func Load() (Config, error) {
 	c := Config{FCMCredentialsFile: os.Getenv("FCM_CREDENTIALS_FILE"), Address: os.Getenv("HTTP_ADDR"), DatabaseURL: os.Getenv("DATABASE_URL"), DirectDatabaseURL: os.Getenv("DIRECT_DATABASE_URL"),
-		BlobDir: os.Getenv("BLOB_DIR")}
+		BlobDir: os.Getenv("BLOB_DIR"), WebDir: os.Getenv("WEB_DIR")}
 	if c.Address == "" {
 		c.Address = ":8080"
 	}
