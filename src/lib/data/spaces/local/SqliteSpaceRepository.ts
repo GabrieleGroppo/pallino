@@ -73,7 +73,7 @@ export class SqliteSpaceRepository implements SpaceRepository {
 		const target = moveTo && moveTo !== id ? spaces.find((s) => s.id === moveTo) : undefined;
 		if (moveTo && !target) return null;
 		if (target) return this.moveAndDelete(space, target);
-		const [tasks, notes, projects] = await Promise.all([this.store.tasks.current(), this.store.notes.current(), this.store.projects.current()]);
+		const [tasks, notes, projects] = await Promise.all([this.store.tasks.current(), this.store.readNotes('n.space_id = ?', [id]), this.store.projects.current()]);
 		const gone = {
 			tasks: tasks.filter((t) => t.space === id),
 			notes: notes.filter((n) => n.space === id),

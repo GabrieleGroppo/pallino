@@ -1,6 +1,6 @@
 import type { AppContainer } from '$lib/app/AppContainer';
 import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
-import type { Note } from '$lib/data/notes/Note';
+import type { NoteHeader } from '$lib/data/notes/Note';
 import type { Place } from '$lib/data/places/Place';
 import type { Project } from '$lib/data/projects/Project';
 import { DEFAULT_SETTINGS, settingsFromRows, type AppSettings } from '$lib/data/settings/AppSettings';
@@ -39,7 +39,7 @@ export interface TaskDetailState {
 	project: Project | null;
 	parent: Task | null;
 	subtasks: Task[];
-	note: Note | null;
+	note: NoteHeader | null;
 }
 
 export interface TasksUiState {
@@ -57,7 +57,7 @@ export interface TasksUiState {
 	spaces: Space[];
 	projects: Project[];
 	places: Place[];
-	notes: Note[];
+	notes: NoteHeader[];
 	settings: AppSettings;
 	allTasks: Task[];
 	/** What the quick-add field reads, as chips. */
@@ -92,7 +92,7 @@ export class TasksViewModel {
 	private spaces: Space[] = [];
 	private projects: Project[] = [];
 	private places: Place[] = [];
-	private notes: Note[] = [];
+	private notes: NoteHeader[] = [];
 	private values: Record<string, string> = {};
 	private scope: Scope = { space: null, project: null };
 	private quick: QuickFilter | null = null;
@@ -126,7 +126,7 @@ export class TasksViewModel {
 			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
 			app.places.observePlaces().subscribe((v) => got(3, () => (this.places = v))),
-			app.notes.observeNotes().subscribe((v) => got(4, () => (this.notes = v))),
+			app.notes.observeNoteHeaders().subscribe((v) => got(4, () => (this.notes = v))),
 			app.settings.observeValues().subscribe((v) => got(5, () => (this.values = v)))
 		);
 	}

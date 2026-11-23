@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Note } from '$lib/data/notes/Note';
+	import type { NoteHeader } from '$lib/data/notes/Note';
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Space } from '$lib/data/spaces/Space';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -11,13 +11,13 @@
 	import { calloutLook } from '$lib/logic/notes/callouts';
 	import { listStyle, noteStats } from '$lib/logic/notes/NoteLanguage';
 
-	let { note, space, project, showSpace }: { note: Note; space: Space | undefined; project: Project | undefined; showSpace: boolean } = $props();
+	let { note, space, project, showSpace }: { note: NoteHeader; space: Space | undefined; project: Project | undefined; showSpace: boolean } = $props();
 
 	const preview = $derived(cardPreview(note));
-	/** A list with ticks: how many are ticked, of how many (NoteViews.kt). */
+	/** A list with ticks: how many are ticked, of how many (NoteViews.kt). A list's header has its whole text. */
 	const progress = $derived.by(() => {
-		if (note.type !== 'list' || listStyle(note.body) !== 'Checks') return null;
-		const st = noteStats(note.body);
+		if (note.type !== 'list' || listStyle(note.preview) !== 'Checks') return null;
+		const st = noteStats(note.preview);
 		return st.todos > 0 ? `${st.todos - st.todosOpen}/${st.todos}` : null;
 	});
 	let host = $derived(preview.bookmark ? new URL(preview.bookmark.url).hostname.replace(/^www\./, '') : '');

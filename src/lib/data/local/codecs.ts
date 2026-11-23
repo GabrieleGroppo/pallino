@@ -1,6 +1,7 @@
 import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
-import { noteTypeOf, type Note } from '$lib/data/notes/Note';
+import { noteTypeOf, type Note, type NoteHeader } from '$lib/data/notes/Note';
 import { NO_HABIT, type HabitProgress, type Reminder, type Task } from '$lib/data/tasks/Task';
+import { filterTags } from '$lib/logic/notes/NoteLanguage';
 import { decodeRecurrence, encodeRecurrence } from '$lib/logic/tasks/recurrence';
 import { decodeReminder } from '$lib/logic/tasks/reminders';
 import { isoDate, isoDateTime, parseIsoDate } from '$lib/logic/time';
@@ -198,6 +199,20 @@ export function noteFromRow(r: SqlValue[]): Note {
 	};
 }
 
+/**
+ * A note's header: the columns of notes, its tags, the tags it is listed under (note_filter_tags) and the start of its
+ * text, kept apart in web_note_previews (webSchema.ts). The text itself, in note_bodies, isn't read at all.
+ */
+export const NOTE_HEADER_SELECT = `SELECT n.id, n.space_id, n.title, coalesce(p.preview, ''), n.pinned, n.project_id, n.type, n.archived, n.created_at,
+ (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_tags WHERE note_id = n.id) AS tags,
+ (SELECT group_concat(tag, char(31) ORDER BY position) FROM note_filter_tags WHERE note_id = n.id) AS filter_tags
+ FROM notes n LEFT JOIN web_note_previews p ON p.note_id = n.id`;
+
+export function noteHeaderFromRow(r: SqlValue[]): NoteHeader {
+	const { body, ...rest } = noteFromRow(r);
+	return { ...rest, preview: body, filterTags: split(r[10]) };
+}
+
 /** A note's text lives in note_bodies (Room 10): written only when it differs. */
 function noteBody(n: Note): Statement {
 	return {
@@ -206,8 +221,17 @@ function noteBody(n: Note): Statement {
 	};
 }
 
+/**
+ * A note's text, its tags, and the tags it is listed under: its own and the #tags written in it (Room's
+ * note_filter_tags, which the phone also works out as it saves a note, NoteDerived.kt), so that a list filters by tag
+ * without reading the text. Every way a note is written (here, the sync, a restore, the trash) goes through this.
+ */
 function noteChildren(n: Note): Statement[] {
-	return [noteBody(n), ...childRows('note_tags', 'note_id', n.id, ['tag'], n.tags.map((tag) => [tag]))];
+	return [
+		noteBody(n),
+		...childRows('note_tags', 'note_id', n.id, ['tag'], n.tags.map((tag) => [tag])),
+		...childRows('note_filter_tags', 'note_id', n.id, ['tag'], filterTags(n).map((tag) => [tag]))
+	];
 }
 
 const NOTE_COLUMNS = ['space_id', 'title', 'pinned', 'project_id', 'type', 'archived', 'created_at'];

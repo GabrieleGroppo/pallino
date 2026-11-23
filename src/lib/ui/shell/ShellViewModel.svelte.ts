@@ -1,10 +1,10 @@
 import type { AppContainer } from '$lib/app/AppContainer';
 import type { ProjectId, SpaceId } from '$lib/data/ids';
-import type { Note } from '$lib/data/notes/Note';
+import type { Note, NoteCount } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
 import { initialsOf, type AppSettings, DEFAULT_SETTINGS } from '$lib/data/settings/AppSettings';
 import type { Space } from '$lib/data/spaces/Space';
-import type { Task } from '$lib/data/tasks/Task';
+import type { TaskCount } from '$lib/data/tasks/Task';
 import type { Section } from '$lib/ui/navigation';
 
 export interface SidebarProject {
@@ -55,13 +55,13 @@ export class ShellViewModel {
 	private signedIn: 'in' | 'out' | 'expired' = 'out';
 	private syncWord = 'Synced';
 
-	private tasks: Task[] = [];
-	private notes: Note[] = [];
+	private taskCounts: TaskCount[] = [];
+	private noteCounts: NoteCount[] = [];
 	private spaces: Space[] = [];
 	private projects: Project[] = [];
 	private settings: AppSettings = DEFAULT_SETTINGS;
 	private section: Section = 'tasks';
-	private got = { tasks: false, notes: false, spaces: false, projects: false, settings: false };
+	private got = { taskCounts: false, noteCounts: false, spaces: false, projects: false, settings: false };
 	private readonly stops: (() => void)[] = [];
 
 	constructor(private readonly app: AppContainer) {
@@ -81,13 +81,13 @@ export class ShellViewModel {
 				cloudWord();
 			})
 		);
-		// the worker answers in order: the small queries and the tasks first, the notes (their whole text) last
+		// the counts come from the database as counts: the frame waits for neither the tasks nor the notes
 		this.stops.push(
 			app.settings.observeSettings().subscribe((v) => this.got1('settings', () => (this.settings = v))),
 			app.spaces.observeSpaces().subscribe((v) => this.got1('spaces', () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => this.got1('projects', () => (this.projects = v))),
-			app.tasks.observeTasks().subscribe((v) => this.got1('tasks', () => (this.tasks = v))),
-			app.notes.observeNotes().subscribe((v) => this.got1('notes', () => (this.notes = v)))
+			app.tasks.observeTaskCounts().subscribe((v) => this.got1('taskCounts', () => (this.taskCounts = v))),
+			app.notes.observeNoteCounts().subscribe((v) => this.got1('noteCounts', () => (this.noteCounts = v)))
 		);
 	}
 
@@ -122,22 +122,20 @@ export class ShellViewModel {
 		const counts: Record<Section, number> = { tasks: 0, notes: 0, lists: 0, bookmarks: 0 };
 		const bySpace = new Map<string, number>();
 		const byProject = new Map<string, number>();
-		const count = (space: string, project: string | null) => {
-			bySpace.set(space, (bySpace.get(space) ?? 0) + 1);
-			if (project) byProject.set(project, (byProject.get(project) ?? 0) + 1);
+		const count = (space: string, project: string | null, n: number) => {
+			bySpace.set(space, (bySpace.get(space) ?? 0) + n);
+			if (project) byProject.set(project, (byProject.get(project) ?? 0) + n);
 		};
-		for (const t of this.tasks) {
-			if (t.done) continue;
-			counts.tasks++;
-			if (this.section === 'tasks') count(t.space, t.projectId);
+		for (const c of this.taskCounts) {
+			counts.tasks += c.count;
+			if (this.section === 'tasks') count(c.space, c.project, c.count);
 		}
 		const wanted = this.section === 'tasks' ? null : NOTE_TYPE[this.section];
-		for (const n of this.notes) {
-			if (n.archived || n.type === 'template') continue;
-			if (n.type === 'note') counts.notes++;
-			else if (n.type === 'list') counts.lists++;
-			else if (n.type === 'bookmark') counts.bookmarks++;
-			if (wanted && n.type === wanted) count(n.space, n.projectId);
+		for (const c of this.noteCounts) {
+			if (c.type === 'note') counts.notes += c.count;
+			else if (c.type === 'list') counts.lists += c.count;
+			else if (c.type === 'bookmark') counts.bookmarks += c.count;
+			if (wanted && c.type === wanted) count(c.space, c.project, c.count);
 		}
 		const s = this.settings;
 		this.uiState = {

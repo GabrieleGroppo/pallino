@@ -17,8 +17,11 @@ export async function start(page: Page, demo = true) {
 	await expect(page.locator('.scroller[data-ready="true"]')).toBeVisible();
 }
 
-/** The dataset of docs/WEB.md §2 (10,000 tasks, 2,000 notes), made once. */
-export function datasetPath(name: 'dataset' | 'heavy-notes' = 'dataset'): string {
+/**
+ * The dataset of docs/WEB.md §2 (10,000 tasks, 2,000 notes), made once; with it, the heavy notes alone, and the same
+ * tasks with 3,000 long notes (realistic, about 15 MB of text).
+ */
+export function datasetPath(name: 'dataset' | 'heavy-notes' | 'realistic' = 'dataset'): string {
 	const dir = join(process.cwd(), 'tests', '.cache');
 	const path = join(dir, `${name}.json`);
 	if (!existsSync(path)) execFileSync('node', ['scripts/gen-dataset.mjs', join(dir, 'dataset.json')], { stdio: 'inherit' });

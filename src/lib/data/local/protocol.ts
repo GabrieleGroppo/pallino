@@ -55,3 +55,9 @@ export interface Changed {
 }
 
 export type WorkerMessage = Response | Changed;
+
+/**
+ * The search index of the notes' text (web_note_search, made by the worker): what web_meta says under 'search' once it
+ * is complete. A change to how it is made changes the name, and the worker makes it again.
+ */
+export const SEARCH_INDEX = 'trigrams-3';

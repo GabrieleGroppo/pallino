@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import type { Note } from '$lib/data/notes/Note';
 	import type { Task } from '$lib/data/tasks/Task';
 	import { whenLabel } from '$lib/logic/dates';
-	import { search, type SearchType } from '$lib/logic/search/Search';
+	import { readSearch, searchResults, searchTasks, searchesNotes, type NoteHit, type SearchResults, type SearchType } from '$lib/logic/search/Search';
+	import { snippetPieces } from '$lib/logic/search/snippet';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
@@ -14,6 +14,11 @@
 
 	let { open, text, onclose }: { open: boolean; text: string; onclose: () => void } = $props();
 	const { app, vm } = shell();
+
+	/** How long after the last key the search runs: typing never waits for it. */
+	const WAIT_MS = 100;
+	/** The results shown of each kind. */
+	const SHOWN = 40;
 
 	let query = $state('');
 	let type = $state<SearchType>('all');
@@ -44,30 +49,56 @@
 		if (pause) clearTimeout(pause);
 		if (open && q.trim()) pause = setTimeout(() => remember(q), 1500);
 	});
-	let tasks = $state.raw<Task[]>([]);
-	let notes = $state.raw<Note[]>([]);
+	let tasks = $state.raw<Task[] | null>(null);
+	let results = $state.raw<SearchResults | null>(null);
 	let active = $state(0);
 
 	$effect(() => {
 		if (!open) return;
 		query = text;
 		active = 0;
-		const a = app.tasks.observeTasks().subscribe((v) => (tasks = v));
-		const b = app.notes.observeNotes().subscribe((v) => (notes = v));
+		results = null;
+		const stop = app.tasks.observeTasks().subscribe((v) => (tasks = v));
 		return () => {
-			a();
-			b();
+			stop();
+			tasks = null;
 		};
 	});
 
 	const spaces = $derived(vm.uiState.spaces.map((r) => r.space));
-	const results = $derived(open ? search(query, type, spaceChoice, tasks, notes, spaces, app.clock.today()) : null);
-	type Hit = { kind: 'task'; task: Task } | { kind: 'note'; note: Note };
+
+	// the search runs a moment after the last key (at once when the dialog opens): the notes are looked up where
+	// their text is, in the database's worker; an answer that comes after a newer question is dropped
+	let asked = 0;
+	let first = true;
+	$effect(() => {
+		if (!open) {
+			first = true;
+			return;
+		}
+		const q = readSearch(query, type, spaceChoice, spaces, app.clock.today());
+		// the notes don't wait for the tasks to be read: the tasks join the results when they are
+		const all = tasks ?? [];
+		const id = ++asked;
+		const run = async () => {
+			const notes: NoteHit[] = searchesNotes(q) ? await app.notes.search(q.words, q.space, SHOWN) : [];
+			if (id === asked) results = searchResults(q, searchTasks(q, all).slice(0, SHOWN), notes);
+		};
+		if (first) {
+			first = false;
+			void run();
+			return;
+		}
+		const timer = setTimeout(() => void run(), WAIT_MS);
+		return () => clearTimeout(timer);
+	});
+
+	type Hit = { kind: 'task'; task: Task } | { kind: 'note'; note: NoteHit };
 	const hits = $derived.by<Hit[]>(() => {
 		if (!results) return [];
 		const out: Hit[] = [];
-		if (results.showTasks) for (const t of results.taskMatches.slice(0, 40)) out.push({ kind: 'task', task: t });
-		if (results.showNotes) for (const n of results.noteMatches.slice(0, 40)) out.push({ kind: 'note', note: n });
+		if (results.showTasks) for (const t of results.taskMatches) out.push({ kind: 'task', task: t });
+		if (results.showNotes) for (const n of results.noteMatches) out.push({ kind: 'note', note: n });
 		return out;
 	});
 
@@ -130,7 +161,7 @@
 				{/each}
 			</div>
 		{/if}
-		{#if results?.interpretation}<p class="hint">{results.interpretation}</p>{/if}
+		{#if results?.query.interpretation}<p class="hint">{results.query.interpretation}</p>{/if}
 		<ul class="hits" role="listbox" aria-label="Results">
 			{#each hits as hit, i (hit.kind === 'task' ? hit.task.id : hit.note.id)}
 				{@const sp = spaceOf(hit.kind === 'task' ? hit.task.space : hit.note.space)}
@@ -147,6 +178,11 @@
 									? ' · archived'
 									: ''}</span
 							>
+							{#if hit.kind === 'note' && hit.note.snippet}
+								<span class="snippet"
+									>{#each snippetPieces(hit.note.snippet) as p, pi (pi)}{#if p.marked}<mark>{p.text}</mark>{:else}{p.text}{/if}{/each}</span
+								>
+							{/if}
 						</span>
 					</button>
 				</li>
@@ -283,5 +319,18 @@
 	.sub {
 		font-size: 13px;
 		color: var(--faint);
+	}
+	/* where a word was found in the note's text */
+	.snippet {
+		font-size: 13px;
+		color: var(--muted);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.snippet mark {
+		background: color-mix(in srgb, var(--accent) 28%, transparent);
+		color: inherit;
+		border-radius: 3px;
 	}
 </style>

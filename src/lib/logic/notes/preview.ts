@@ -1,4 +1,4 @@
-import type { Note } from '$lib/data/notes/Note';
+import { NOTE_PREVIEW_CHARS, type NoteHeader } from '$lib/data/notes/Note';
 import { bookmarkNotes, readBookmark, type BookmarkPreview } from './bookmarks';
 import { calloutTitle, quoteLine } from './callouts';
 import { parseBlocks, type Block, type BlockKind, type ColumnAlign } from './markdownBlocks';
@@ -104,12 +104,28 @@ export interface CardPreview {
 	tags: string[];
 }
 
-const CARD_CHARS = 700;
+/** A header carries one character more than this: the card knows when the text goes on. */
+const CARD_CHARS = NOTE_PREVIEW_CHARS - 1;
 const CARD_BLOCKS = 6;
 
-export function cardPreview(note: Note): CardPreview {
-	const bookmark = note.type === 'bookmark' ? readBookmark(note.body) : null;
-	const text = bookmark ? bookmarkNotes(note.body) : note.body;
+/**
+ * The cards already read, by header: a header is a new object only when its note changes, so a card drawn again (the
+ * list coming back from a note, a row scrolled into view) doesn't read its text again.
+ */
+const cards = new WeakMap<NoteHeader, CardPreview>();
+
+export function cardPreview(note: NoteHeader): CardPreview {
+	let card = cards.get(note);
+	if (!card) {
+		card = readCard(note);
+		cards.set(note, card);
+	}
+	return card;
+}
+
+function readCard(note: NoteHeader): CardPreview {
+	const bookmark = note.type === 'bookmark' ? readBookmark(note.preview) : null;
+	const text = bookmark ? bookmarkNotes(note.preview) : note.preview;
 	let head = text.length > CARD_CHARS ? text.slice(0, CARD_CHARS) : text;
 	if (head.length < text.length && head.includes('\n')) head = head.slice(0, head.lastIndexOf('\n'));
 	const skip = bookmark ? null : titleHeadingLine({ ...note, body: head });

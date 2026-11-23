@@ -59,7 +59,7 @@ export class SqliteTransferRepository implements TransferRepository {
 			s.projects.current(),
 			s.places.current(),
 			s.tasks.current(),
-			s.notes.current(),
+			s.readNotes(),
 			s.settings.current(),
 			s.trash.current()
 		]);
@@ -74,7 +74,7 @@ export class SqliteTransferRepository implements TransferRepository {
 			s.projects.current(),
 			s.places.current(),
 			s.tasks.current(),
-			s.notes.current(),
+			s.readNotes(),
 			s.trash.current(),
 			s.settings.current()
 		]);
@@ -128,7 +128,7 @@ export class SqliteTransferRepository implements TransferRepository {
 	}
 
 	async exportNotes(format: NoteFormat): Promise<Uint8Array> {
-		const [notes, tasks, projects] = await Promise.all([this.store.notes.current(), this.store.tasks.current(), this.store.projects.current()]);
+		const [notes, tasks, projects] = await Promise.all([this.store.readNotes(), this.store.tasks.current(), this.store.projects.current()]);
 		const files: Record<string, Uint8Array> = {};
 		for (const n of notes) {
 			let name = noteFileName(n, format);
