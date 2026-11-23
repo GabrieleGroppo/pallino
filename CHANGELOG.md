@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-24
+
 ### Added
 
 - The release stack serves pallino-web f10b49d. In the web app pictures are added to a note (chosen, pasted or dropped) and
