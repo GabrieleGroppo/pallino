@@ -10,7 +10,8 @@
 		oncursor = undefined,
 		start = null,
 		onplace = undefined,
-		onformat = undefined
+		onformat = undefined,
+		onpictures = undefined
 	}: {
 		text: string;
 		onchange: (t: string) => void;
@@ -21,6 +22,8 @@
 		onplace?: (p: EditorPlace) => void;
 		/** What the cursor is in, for the bar (FormatBar). */
 		onformat?: (s: FormatState) => void;
+		/** Pictures pasted or dropped in the text. */
+		onpictures?: (files: File[]) => void;
 	} = $props();
 
 	let host = $state<HTMLDivElement>();
@@ -44,7 +47,8 @@
 			(before, head) => oncursor?.(before, head),
 			start,
 			(p) => onplace?.(p),
-			(f) => onformat?.(f)
+			(f) => onformat?.(f),
+			onpictures ? (files) => onpictures?.(files) : undefined
 		);
 		editor.focus();
 	});

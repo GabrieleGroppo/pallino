@@ -70,6 +70,7 @@
 		formula: '<path d="M18 6V4H6l6 8-6 8h12v-2"/>',
 		table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M12 4v16"/>',
 		rule: '<path d="M4 12h16"/>',
+		image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 18l5.5-5.5 3.5 3.5 3-3 4.5 4.5"/>',
 		checkbox: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
 		numbers: '<path d="M10 6h10M10 12h10M10 18h10M4 4.5l1.5-.5v4M3.8 11h2.4l-2.4 3h2.4M3.8 16.5h2.4L5 18.2c.8 0 1.3.5 1.3 1.1S5.7 20.5 5 20.5s-1-.2-1.2-.5"/>',
 		indent: '<path d="M4 5h16M11 10h9M11 14h9M4 19h16M4 9l3 3-3 3"/>',

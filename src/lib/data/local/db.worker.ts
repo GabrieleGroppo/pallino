@@ -199,7 +199,11 @@ const SYNC_CALLS = new Set([
 	'prepareProjects',
 	'prepareNotes',
 	'prepareTasks',
-	'apply'
+	'apply',
+	'uploads',
+	'pictureHeld',
+	'pictureRefused',
+	'pictureAway'
 ]);
 
 function sync(call: string, args: unknown[]): unknown {

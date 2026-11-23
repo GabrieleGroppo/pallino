@@ -9,6 +9,7 @@
 	import { noteHref, sectionHref } from '$lib/ui/navigation';
 	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 	import { first } from '$lib/data/Flow';
+	import { imageLine } from '$lib/logic/notes/noteImages';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { providePictures } from './pictures';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
@@ -159,6 +160,23 @@
 	let editor = $state<{ replace(from: number, to: number, insert: string): void; goTo(line: number): void; format(c: FormatCommand): void }>();
 	/** What the cursor is in, for the bar. */
 	let formatting = $state.raw<FormatState>({ line: 'text', marks: [] });
+	// ---- pictures: chosen, pasted or dropped, each on its own line where the cursor is (NotesScreen.kt, pickPicture) ----
+	let adding = $state(false);
+	async function addPictures(files: File[]) {
+		if (adding) return;
+		adding = true;
+		let unread = 0;
+		try {
+			for (const f of files) {
+				const picture = await app.attachments.addImage(f);
+				if (picture && editing) editor?.format({ insert: imageLine(picture.file) });
+				else if (!picture) unread++;
+			}
+		} finally {
+			adding = false;
+		}
+		if (unread > 0) toast(unread === 1 ? 'Couldn’t add that picture' : `Couldn’t add ${unread} pictures`);
+	}
 	let shortcuts = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
 	function onCursor(before: string | null, head: number) {
 		const found = before == null ? null : noteShortcuts(before, templates, (id) => s.spaces.find((sp) => sp.id === id)?.name);
@@ -378,7 +396,7 @@
 					oninput={(e) => vm.setTitle(e.currentTarget.value)}
 				/>
 				<div class="rule"></div>
-				<NoteEditor bind:this={editor} text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} oncursor={onCursor} start={editorStart} onplace={onEditorPlace} onformat={(f) => (formatting = f)} />
+				<NoteEditor bind:this={editor} text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} oncursor={onCursor} start={editorStart} onplace={onEditorPlace} onformat={(f) => (formatting = f)} onpictures={addPictures} />
 				{#if shortcuts}
 					<div class="shortcuts" role="toolbar" aria-label="Shortcuts">
 						{#each shortcuts.choices as c (c.label)}
@@ -414,7 +432,7 @@
 		<div class="foot" class:editing>
 			<span class="edited">{s.note.type === 'template' ? 'Template · ' : s.note.archived ? 'Archived · ' : ''}{s.edited}</span>
 			{#if editing}
-				<div class="format"><FormatBar state={formatting} oncommand={(c) => editor?.format(c)} /></div>
+				<div class="format"><FormatBar state={formatting} busy={adding} oncommand={(c) => editor?.format(c)} onpictures={addPictures} /></div>
 				<button class="edit" onclick={stopEditing}><Icon name="check" size={split ? 18 : 20} />Done</button>
 			{:else}
 				<button class="edit" onclick={startEditingHere}><Icon name="edit" size={split ? 18 : 20} />Edit</button>

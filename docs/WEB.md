@@ -114,8 +114,14 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   scritto vince. Una bozza lasciata tiene i suoi finché è riaperta sulla stessa pagina, altrove prende quelli di lì.
 - **La barra dell'editor** (23 novembre): `ui/notes/FormatBar.svelte` sotto il testo, su `logic/notes/format.ts` (puro,
   con i suoi test), che riceve solo le righe toccate e restituisce una modifica sola, un passo di Ctrl Z. I segni sono
-  quelli di Pallino (`_` è sottolineato). Un clic non toglie il fuoco all'editor, né la tastiera al telefono. Non aggiunge
-  immagini: sul web si disegnano soltanto.
+  quelli di Pallino (`_` è sottolineato). Un clic non toglie il fuoco all'editor, né la tastiera al telefono.
+- **Immagini dal web** (23 novembre), come `data/attachments` e `data/blobs` del telefono. `ImageReduction` le riduce
+  (WebP; in Safari, che non lo scrive, JPEG, o PNG se c'è trasparenza), `BrowserAttachmentRepository` le tiene in Cache
+  Storage con la riga in `attachments`; `note_attachments` segue il testo a ogni scrittura (`codecs.ts`). `BlobTransfer`
+  manda ciò che il suo space non ha (`SqliteSyncStore.uploads`): un secondo dopo, e dopo ogni sync, così di solito prima
+  del testo, che riposa 15 s; ciò che il server dice mancante (`missing_blobs`) riparte, ciò che rifiuta no. Una aggiunta
+  qui non è mai presa per una che l'account deve dare (`picturesCame`). Quelle che nessuna nota mostra più se ne vanno
+  dopo 3 giorni, e tutte con Erase.
 - **La nota che tornava indietro mentre si scriveva** (23 novembre): dopo il salvataggio il modello lasciava la bozza
   prima che il database la restituisse, e se il momento della modifica (`observeEdits`) arrivava prima della nota il
   testo tornava un istante quello vecchio; l'editor lo prendeva, lo salvava come scritto lì, e i due testi si
@@ -293,13 +299,13 @@ Nessun errore in console nei giri provati, a parte quello del service worker (co
 ### Cosa c'è sul telefono e non qui
 
 Esclusi su richiesta: **Focus** e **Review**, le funzioni **AI**. Fatti dopo la sessione dell'8 novembre: account e
-sync (sezione «Pallino Cloud»), template, immagini delle note (vederle), chiavi API, backup aggiunto e non sostituito
+sync (sezione «Pallino Cloud»), template, immagini delle note (vederle e aggiungerle), chiavi API, backup aggiunto e non sostituito
 (come *Import* del telefono), eliminazione di uno spazio con lo spostamento del suo contenuto, ruolo delle persone,
 filtri *Not pinned*, *Project* e *No project*, filtro per spazio e ultime tre ricerche, progetto di una nota dalla sua
 pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di eliminare una nota. Resta, dal più utile:
 
-- **Aggiungere immagini** dal computer: qui si vedono quelle del telefono, ma non se ne aggiungono (caricarle
-  nello spazio prima della nota, `PUT /v1/spaces/{space}/blobs/{sha256}`, e dichiararle in `text.blobs`).
+- **Il backup con le immagini**: sul telefono è uno zip con il `.json` e `img/`; qui è il solo `.json`, e le immagini
+  vanno e tornano con le note nello `.zip` (o dall'account).
 - **Editor delle liste**: qui una lista si modifica come testo in CodeMirror; sul telefono ha l'editor a elementi
   (stile caselle/puntini, *Indent*/*Outdent*, riordino trascinando, *Clear done*).
 - **Selezione multipla** in Notes e nell'archivio (archivia ed elimina più note).
@@ -424,7 +430,7 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
 
 - Le soglie di performance su Chromium tornate fuori dopo il sync (qui sopra, «Differenze e limiti»).
 
-- Fase 3, il resto: caricare le immagini aggiunte qui, QR degli inviti, scegliere che cosa fare di due spazi con lo
+- Fase 3, il resto: QR degli inviti, scegliere che cosa fare di due spazi con lo
   stesso nome; le fixture di contratto condivise quando il server le avrà.
 - Il resto di «Cosa c'è sul telefono e non qui», dal più utile.
 - Fase 4: Web Push (il service worker ha già `push` e `notificationclick`).

@@ -186,6 +186,78 @@ test('a picture of a note comes from the account: drawn once its bytes are the o
 	await expect(a.getByRole('link', { name: /Pictures/ })).toContainText('A pixel');
 });
 
+test('a picture added on one computer is drawn on another of the account', async ({ browser }) => {
+	const who = unique('add');
+	const a = await computer(browser);
+	await startEmpty(a, 'Ida');
+	// added before signing in: it goes with its note, once its space is on the account
+	await a.goto(`/notes?today=${TODAY}`);
+	await expect(a.getByRole('heading', { level: 1 })).toBeVisible();
+	await a.keyboard.press('n');
+	const add = a.getByRole('dialog', { name: 'Add' });
+	await add.getByRole('radio', { name: 'Note' }).click();
+	await add.getByLabel('Title').fill('Holiday');
+	await add.getByLabel('Text').fill('At the sea');
+	await add.getByRole('button', { name: 'Save' }).click();
+	await a.getByRole('button', { name: 'Edit', exact: true }).click();
+	await a.locator('.cm-content').click();
+	await a.keyboard.press('Control+End');
+	const png = await a.evaluate(async () => {
+		const canvas = new OffscreenCanvas(60, 30);
+		const ctx = canvas.getContext('2d')!;
+		ctx.fillStyle = '#08c';
+		ctx.fillRect(0, 0, 60, 30);
+		return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())];
+	});
+	const pick = async (page: Page, bytes: number[]) => {
+		const chooser = page.waitForEvent('filechooser');
+		await page.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Picture' }).click();
+		await (await chooser).setFiles({ name: 'sea.png', mimeType: 'image/png', buffer: Buffer.from(bytes) });
+	};
+	await pick(a, png);
+	await expect(a.locator('.cm-line').filter({ hasText: '![](img/' })).toHaveCount(1);
+	await a.getByRole('button', { name: 'Done' }).click();
+	await expect(a.locator('.preview figure img')).toBeVisible();
+	await register(a, who, 'Ida');
+
+	const b = await computer(browser);
+	await b.goto(`/tasks?today=${TODAY}`);
+	await b.getByRole('button', { name: /I have a Pallino Cloud account/ }).click();
+	await b.getByLabel('Username or email').fill(who);
+	await b.getByLabel('Password').fill(PASSWORD);
+	await b.getByRole('button', { name: 'Sign in to Pallino Cloud' }).click();
+	await expect(b.getByRole('dialog', { name: 'Welcome to Pallino' })).toBeHidden();
+	await b.goto(`/notes?today=${TODAY}`);
+	const card = b.locator('[data-note]').filter({ hasText: 'Holiday' });
+	await expect(card).toBeVisible({ timeout: 45_000 });
+	await expect(async () => {
+		await b.goto(`/notes?today=${TODAY}`);
+		await card.click();
+		await expect(b.locator('.preview figure img')).toBeVisible({ timeout: 8_000 });
+	}).toPass({ timeout: 60_000 });
+	await expect.poll(() => b.locator('.preview figure img').evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(60);
+
+	// one added to a note already there, from the other side: the account has it before the note says so
+	await b.getByRole('button', { name: 'Edit', exact: true }).click();
+	await b.locator('.cm-content').click();
+	await b.keyboard.press('Control+End');
+	const sent = b.waitForResponse((r) => r.request().method() === 'PUT' && /\/v1\/spaces\/[^/]+\/blobs\/[0-9a-f]{64}$/.test(r.url()));
+	const other = await b.evaluate(async () => {
+		const canvas = new OffscreenCanvas(25, 50);
+		canvas.getContext('2d')!.fillRect(0, 0, 25, 50);
+		return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())];
+	});
+	await pick(b, other);
+	expect((await sent).status()).toBe(204);
+	await b.getByRole('button', { name: 'Done' }).click();
+	await expect(async () => {
+		await a.goto(`/notes?today=${TODAY}`);
+		await a.locator('[data-note]').filter({ hasText: 'Holiday' }).click();
+		await expect(a.locator('.preview figure img')).toHaveCount(2, { timeout: 6_000 });
+	}).toPass({ timeout: 60_000 });
+	await expect.poll(() => a.locator('.preview figure img').nth(1).evaluate((img) => (img as HTMLImageElement).naturalHeight)).toBe(50);
+});
+
 test('an API key made in Profile does what it was allowed, is renamed, changed with the password, and revoked', async ({ browser }) => {
 	const who = unique('key');
 	const a = await computer(browser);

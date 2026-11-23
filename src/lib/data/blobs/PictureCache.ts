@@ -31,16 +31,42 @@ export async function cachedPicture(file: string): Promise<Blob | null> {
 	}
 }
 
-/** Keeps picture [file] in this browser. */
-export async function keepPicture(file: string, picture: Blob, type: string): Promise<void> {
+/**
+ * Keeps picture [file] in this browser. False when the browser refused to (its storage is full): it stays in memory, for
+ * this page. Where there is no Cache Storage nothing is kept longer than that, and it says so to whoever opens the app.
+ */
+export async function keepPicture(file: string, picture: Blob, type: string): Promise<boolean> {
 	memory.set(file, picture);
 	const cache = await open();
 	try {
 		await cache?.put(keyOf(file), new Response(picture, { headers: { 'Content-Type': type, 'Content-Length': String(picture.size) } }));
 		// kept by the cache now: the page needn't hold it twice
 		if (cache) memory.delete(file);
+		return true;
 	} catch {
 		// full, or refused: it stays in memory for this page
+		return false;
+	}
+}
+
+/** Picture [file] goes from this browser. */
+export async function forgetPicture(file: string): Promise<void> {
+	memory.delete(file);
+	const cache = await open();
+	try {
+		await cache?.delete(keyOf(file));
+	} catch {
+		// not there to go
+	}
+}
+
+/** Every picture goes from this browser. */
+export async function forgetPictures(): Promise<void> {
+	memory.clear();
+	try {
+		if (typeof caches !== 'undefined') await caches.delete(CACHE);
+	} catch {
+		// not there to go
 	}
 }
 

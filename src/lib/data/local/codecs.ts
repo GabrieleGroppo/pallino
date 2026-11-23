@@ -1,3 +1,4 @@
+import { imageHashes } from '$lib/logic/notes/noteImages';
 import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 import { noteTypeOf, type Note, type NoteHeader } from '$lib/data/notes/Note';
 import { NO_HABIT, type HabitProgress, type Reminder, type Task } from '$lib/data/tasks/Task';
@@ -230,7 +231,18 @@ function noteChildren(n: Note): Statement[] {
 	return [
 		noteBody(n),
 		...childRows('note_tags', 'note_id', n.id, ['tag'], n.tags.map((tag) => [tag])),
-		...childRows('note_filter_tags', 'note_id', n.id, ['tag'], filterTags(n).map((tag) => [tag]))
+		...childRows('note_filter_tags', 'note_id', n.id, ['tag'], filterTags(n).map((tag) => [tag])),
+		...notePictures(n)
+	];
+}
+
+/** The pictures the note's text shows (the app's NoteRowsWriter): what is to go to the account with it, and to be kept. */
+function notePictures(n: Note): Statement[] {
+	const hashes = imageHashes(n.body);
+	const others = hashes.length > 0 ? ` AND hash NOT IN (${hashes.map(() => '?').join(', ')})` : '';
+	return [
+		{ sql: `DELETE FROM note_attachments WHERE note_id = ?${others}`, bind: [n.id, ...hashes] },
+		...hashes.map((hash) => ({ sql: 'INSERT OR IGNORE INTO note_attachments (note_id, hash) VALUES (?, ?)', bind: [n.id, hash] }))
 	];
 }
 

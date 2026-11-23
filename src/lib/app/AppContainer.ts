@@ -1,3 +1,5 @@
+import type { AttachmentRepository } from '$lib/data/attachments/AttachmentRepository';
+import { BrowserAttachmentRepository } from '$lib/data/attachments/local/BrowserAttachmentRepository';
 import { database, type Database } from '$lib/data/local/Database';
 import { LocalStore } from '$lib/data/local/LocalStore';
 import type { NoteRepository } from '$lib/data/notes/NoteRepository';
@@ -37,6 +39,8 @@ export interface AppContainer {
 	settings: SettingsRepository;
 	trash: TrashRepository;
 	transfer: TransferRepository;
+	/** The pictures added to the notes in this browser. */
+	attachments: AttachmentRepository;
 	/** Pallino Cloud: the account, the sync, sharing, the versions of notes. */
 	cloud: CloudContainer;
 	/** Where the data is kept, once the database is open. */
@@ -78,6 +82,9 @@ export function app(): AppContainer {
 		return info;
 	})();
 	const settings = new SqliteSettingsRepository(store);
+	const attachments = new BrowserAttachmentRepository(store);
+	// what no note shows any more, once the app is at rest; one tab does it
+	db.onLeader(() => void setTimeout(() => void attachments.forgetUnused().catch(() => 0), 30_000));
 	container = {
 		db,
 		clock,
@@ -88,7 +95,8 @@ export function app(): AppContainer {
 		places: new SqlitePlaceRepository(store),
 		settings,
 		trash,
-		transfer: new SqliteTransferRepository(store, notes, projects),
+		transfer: new SqliteTransferRepository(store, notes, projects, attachments),
+		attachments,
 		cloud: cloudContainer(db, settings),
 		ready
 	};
