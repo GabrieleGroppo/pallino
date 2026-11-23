@@ -70,6 +70,11 @@
 	// the search runs a moment after the last key (at once when the dialog opens): the notes are looked up where
 	// their text is, in the database's worker; an answer that comes after a newer question is dropped
 	let asked = 0;
+	/** The question the results shown answer, and the last one asked, to run at once when Enter can't wait for it. */
+	let answered = 0;
+	let latest: (() => Promise<void>) | null = null;
+	/** The words, kind and space the results shown are for: new ones start the choice at the first result again. */
+	let answeredFor = '';
 	let first = true;
 	$effect(() => {
 		if (!open) {
@@ -80,10 +85,20 @@
 		// the notes don't wait for the tasks to be read: the tasks join the results when they are
 		const all = tasks ?? [];
 		const id = ++asked;
+		const question = JSON.stringify([query, type, spaceChoice]);
 		const run = async () => {
 			const notes: NoteHit[] = searchesNotes(q) ? await app.notes.search(q.words, q.space, SHOWN) : [];
-			if (id === asked) results = searchResults(q, searchTasks(q, all).slice(0, SHOWN), notes);
+			if (id === asked) {
+				results = searchResults(q, searchTasks(q, all).slice(0, SHOWN), notes);
+				answered = id;
+				// the result chosen (by the arrows, or the mouse over the list) was one of the answers to other words
+				if (question !== answeredFor) {
+					answeredFor = question;
+					active = 0;
+				}
+			}
 		};
+		latest = run;
 		if (first) {
 			first = false;
 			void run();
@@ -101,6 +116,12 @@
 		if (results.showNotes) for (const n of results.noteMatches) out.push({ kind: 'note', note: n });
 		return out;
 	});
+
+	/** Enter: the result chosen among the answers to what is written now, even typed a moment ago. */
+	async function enter() {
+		if (answered !== asked && latest) await latest();
+		go(hits[Math.min(active, hits.length - 1)]);
+	}
 
 	function go(hit: Hit | undefined) {
 		if (!hit) return;
@@ -133,7 +154,7 @@
 						active = Math.max(0, active - 1);
 					} else if (e.key === 'Enter') {
 						e.preventDefault();
-						go(hits[active]);
+						void enter();
 					}
 				}}
 			/>

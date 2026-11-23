@@ -63,6 +63,9 @@ test.describe('As on the phone', () => {
 		await dialog.getByRole('textbox', { name: 'Search' }).fill('dentist');
 		await expect(dialog.getByRole('option').first()).toBeVisible();
 		await dialog.getByRole('textbox', { name: 'Search' }).press('Enter');
+		// Enter opens what answers the words typed, even a moment ago: the dentist's task, not an earlier result
+		await expect(dialog).toBeHidden();
+		await expect(page.getByRole('article', { name: 'Call the dentist' })).toBeVisible();
 		await page.keyboard.press('Control+k');
 		await expect(dialog.getByLabel('Recent').getByRole('button', { name: 'dentist' })).toBeVisible();
 	});
@@ -79,5 +82,19 @@ test.describe('As on the phone', () => {
 		await page.locator('[data-note]').first().click();
 		await expect(page.getByText('[^1]: the source')).toBeVisible();
 		await expect(page.getByText('A claim[^1]')).toBeVisible();
+	});
+});
+
+test.describe('Search', () => {
+	test('Enter right after the last key opens what answers it, not what answered the words before', async ({ page }) => {
+		await start(page);
+		await page.keyboard.press('Control+k');
+		const dialog = page.getByRole('dialog', { name: 'Search' });
+		const field = dialog.getByRole('textbox', { name: 'Search' });
+		// the results of an empty search are there: the first one is a pinned note
+		await expect(dialog.getByRole('option').first()).toBeVisible();
+		await field.pressSequentially('dentist', { delay: 0 });
+		await field.press('Enter');
+		await expect(page.getByRole('article', { name: 'Call the dentist' })).toBeVisible();
 	});
 });
