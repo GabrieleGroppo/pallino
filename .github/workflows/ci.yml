@@ -207,6 +207,10 @@ jobs:
       - if: env.HAS_TOKEN == 'true'
         working-directory: pallino-web
         run: npx playwright install --with-deps chromium
+      # the engine's tests signed up and in many times from this address: the public routes allow 20 a minute
+      - if: env.HAS_TOKEN == 'true'
+        name: Wait for the sign-up limit to start again
+        run: sleep 61
       - if: env.HAS_TOKEN == 'true'
         name: Two browsers against this server
         working-directory: pallino-web
