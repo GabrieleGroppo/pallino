@@ -9,7 +9,7 @@
 	import { shell } from '$lib/ui/context';
 
 	/**
-	 * How a space is shared on Pallino Cloud, in its card in Profile (the app's ui/sharing): the owner invites with a
+	 * How a space is shared on Pallino Cloud, in its card in Spaces (the app's ui/sharing): the owner invites with a
 	 * link and removes members; a member sees who owns it and can leave. Only for a signed-in account whose server shares.
 	 */
 	let { space, shared }: { space: Space; shared: SharedSpace | null } = $props();

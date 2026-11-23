@@ -1,7 +1,7 @@
 <script lang="ts">
 	import '../app.css';
-	import { onDestroy } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { onDestroy, untrack } from 'svelte';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
 	import { provideShell } from '$lib/ui/context';
@@ -14,6 +14,7 @@
 	import { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
 	import { NotesViewModel } from '$lib/ui/notes/NotesViewModel.svelte';
 	import Sidebar from '$lib/ui/shell/Sidebar.svelte';
+	import SideMenu from '$lib/ui/shell/SideMenu.svelte';
 	import BottomNav from '$lib/ui/shell/BottomNav.svelte';
 	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
 	import AddDialog from '$lib/ui/add/AddDialog.svelte';
@@ -48,7 +49,8 @@
 	let searchText = $state('');
 	let newSpaceOpen = $state(false);
 	let shortcutsOpen = $state(false);
-	const selector = $state<{ open: boolean; space: SpaceId | null }>({ open: false, space: null });
+	const selector = $state<{ open: boolean; space: SpaceId | null }>({ open: false, space: lastSpace() });
+	const menu = $state({ open: false });
 	let pageTint = $state.raw<Space | null>(null);
 
 	function toast(message: string, undo?: () => void | Promise<void>, label?: string) {
@@ -76,7 +78,8 @@
 		tint(space) {
 			pageTint = space;
 		},
-		selector
+		selector,
+		menu
 	});
 
 	const section = $derived<Section | null>(sectionOf(page.url.pathname));
@@ -85,17 +88,30 @@
 	// the one chosen last on this computer
 	let before = $state.raw<Scope>({ space: lastSpace(), project: null });
 	const wanted = $derived(section ? scopeFrom(page.url) : before);
-	const scope = $derived<Scope>(!ui.loaded || wanted.space == null || ui.spaces.some((r) => r.space.id === wanted.space) ? wanted : ALL);
+	const known = (space: SpaceId | null) => !ui.loaded || space == null || ui.spaces.some((r) => r.space.id === space);
+	const scope = $derived<Scope>(known(wanted.space) ? wanted : ALL);
 	$effect(() => {
 		if (section) before = scopeFrom(page.url);
 	});
+	// with a space in the selector, the selector says the one shown, wherever it was opened from; with all of them, what
+	// is shown is chosen in the sidebar's tree, and the selector stays
 	$effect(() => {
-		selector.space = scope.space;
+		const space = wanted.space;
+		untrack(() => {
+			if (selector.space != null) selector.space = space;
+		});
 	});
 	$effect(() => vm.setSection(section ?? (page.url.pathname.startsWith('/note') ? 'notes' : 'tasks')));
+	// another page (the browser's Back too), or a window that has the sidebar: the side menu goes
+	const closeMenu = () => (menu.open = false);
+	afterNavigate(closeMenu);
+	$effect(() => {
+		if (!phone.current) closeMenu();
+	});
 	// the next start opens here
 	$effect(() => {
-		if (section && ui.loaded) rememberPlace(section, kindFrom(page.url), scope.space);
+		if (!section || !ui.loaded) return;
+		rememberPlace(section, kindFrom(page.url), phone.current ? scope.space : known(selector.space) ? selector.space : null);
 	});
 
 	// the frame is in the colour of the space chosen; on a phone, where a note is the whole screen, of the note's, and
@@ -183,7 +199,7 @@
 		addOpen = true;
 	}
 
-	const anyDialog = $derived(addOpen || searchOpen || newSpaceOpen || shortcutsOpen || welcome);
+	const anyDialog = $derived(addOpen || searchOpen || newSpaceOpen || shortcutsOpen || menu.open || welcome);
 
 	function typing(target: EventTarget | null): boolean {
 		const el = target as HTMLElement | null;
@@ -225,10 +241,11 @@
 				shortcutsOpen = true;
 				break;
 			case 's':
-				// the space selector is in the sidebar, or in a phone's header
-				if (phone.current && section == null) break;
+				// the spaces are in the sidebar's selector, or in a phone's side menu
+				if (fullscreen) break;
 				e.preventDefault();
-				selector.open = true;
+				if (phone.current) menu.open = true;
+				else selector.open = true;
 				break;
 			case 'g':
 				pendingG = true;
@@ -243,19 +260,7 @@
 <div class="frame" bind:this={frameEl} data-tint={tint ? '' : undefined} style={tint ? spaceStyle(tint) : undefined}>
 	{#if !phone.current}
 		<div class="side">
-			<Sidebar
-				{ui}
-				{section}
-				{scope}
-				onAdd={() => {
-					addMode = null;
-					addOpen = true;
-				}}
-				onSearch={(t) => {
-					searchText = t;
-					searchOpen = true;
-				}}
-			/>
+			<Sidebar {ui} {section} {scope} />
 		</div>
 	{/if}
 	<div class="main">
@@ -277,18 +282,15 @@
 		{/if}
 	</div>
 	{#if phone.current && !fullscreen}
-		<BottomNav
-			{section}
-			{scope}
-			space={tint}
-			onSearch={() => {
-				searchText = '';
-				searchOpen = true;
-			}}
-		/>
+		<BottomNav {section} {scope} space={tint} />
 	{/if}
 </div>
 
+{#if phone.current}
+	<SideMenu open={menu.open} onclose={closeMenu}>
+		<Sidebar {ui} {section} {scope} onclose={closeMenu} />
+	</SideMenu>
+{/if}
 <AddDialog open={addOpen} mode={addMode} {scope} onclose={() => (addOpen = false)} />
 <SearchDialog open={searchOpen} text={searchText} onclose={() => (searchOpen = false)} />
 <NewSpaceDialog open={newSpaceOpen} onclose={() => (newSpaceOpen = false)} />

@@ -12,9 +12,10 @@
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
-	import { scopeFrom, sectionHref, taskHref } from '$lib/ui/navigation';
+	import { scopeFrom, taskHref } from '$lib/ui/navigation';
 	import { phone, titleGone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import TaskDetail from './TaskDetail.svelte';
@@ -302,9 +303,6 @@
 			quickInput.focus();
 		}
 	});
-
-	/** The projects of the space shown, as chips under the header on a phone (the sidebar has them on the computer). */
-	const spaceProjects = $derived(scope.space ? s.projects.filter((p) => p.space === scope.space) : []);
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -318,16 +316,7 @@
 	{/snippet}
 	{#snippet actions()}
 		<Chip solid round={phone.current} icon="filters" label={phone.current ? (s.moreFilters ? 'Filters (active)' : 'Filters') : undefined} badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)}>Filters</Chip>
-	{/snippet}
-	{#snippet rows()}
-		{#if phone.current && spaceProjects.length > 0}
-			<div class="projects scroll-row" role="group" aria-label="Projects">
-				<Chip small pressed={scope.project == null} onclick={() => goto(sectionHref('tasks', { space: scope.space, project: null }, { when: quick }))}>All projects</Chip>
-				{#each spaceProjects as p (p.id)}
-					<Chip small pressed={scope.project === p.id} onclick={() => goto(sectionHref('tasks', { space: scope.space, project: p.id }, { when: quick }))}>{p.name}</Chip>
-				{/each}
-			</div>
-		{/if}
+		{#if phone.current}<MoreMenu items={[{ label: 'Trash', icon: 'trash', href: '/trash' }]} />{/if}
 	{/snippet}
 </PageHeader>
 
@@ -504,9 +493,6 @@
 	.list-col:only-child > .scroller {
 		padding-left: max(0px, calc(50% - 500px));
 		padding-right: max(0px, calc(50% - 500px));
-	}
-	.projects {
-		padding: 10px 20px 0;
 	}
 	.quick-add {
 		margin-bottom: 14px;

@@ -96,6 +96,22 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   (`ui/phone.svelte.ts`) la cornice è quella dell'app Android: `BottomNav`, il + (`routes/+layout.svelte`), i dialoghi
   come fogli o pagine (`Dialog`, `full`), la testata che si chiude (`titleGone`). Il `theme-color` segue la testata.
   Safari copre la pagina con la tastiera invece di accorciarla: la cornice prende ciò che resta (`--app-height`).
+- **Il menù laterale del telefono** (23 novembre, dopo le prove di un amico che preferiva la gerarchia di prima): fino a
+  860 px gli spazi e i progetti stanno in `ui/shell/SpaceTree.svelte`, dentro `SideMenu.svelte` (un `<dialog>` nativo:
+  Esc e Indietro del telefono lo chiudono, come un tocco fuori, un dito verso sinistra o un collegamento scelto), con il
+  Profilo in fondo; i progetti non sono più anche sotto la testata. In basso restano solo Tasks e Notes; nella testata
+  (`PageHeader`) ci sono il pulsante del menù, la ricerca e ⋯ (`MoreMenu`), con il cestino. Sul computer il selettore in
+  cima alla barra (`SpaceSelector`) resta, ed è solo suo; con tutti gli spazi la barra ha lo stesso albero, con uno
+  spazio i suoi progetti. Lo spazio del selettore (`selector.space`) è altra cosa da ciò che la pagina mostra: con tutti
+  gli spazi resta così mentre l'albero sceglie (e così si riapre), con uno spazio segue quello mostrato
+  (`routes/+layout.svelte`).
+- **Inbox di uno spazio** (23 novembre): ciò che non è in nessun progetto, come un progetto vuoto (`Scope.inbox`,
+  `?noProject=1`, che nelle note di tutti gli spazi resta un filtro). Ciò che si scrive lì non ha progetto.
+- **La pagina degli spazi** (23 novembre): `ui/spaces/SpacesScreen.svelte` (`/spaces`), fuori dal Profilo. È una pagina e non
+  una finestra: i messaggi con Undo le stanno sopra, e sul telefono Indietro la lascia. Un nome non accettato (vuoto, o di
+  un altro) torna quello di prima. I luoghi noti non si cambiano più dal web: quelli che ci sono valgono ancora.
+- **Add nello spazio e nel progetto mostrati** (23 novembre): si vedono e si cambiano nella sua testata; un `&progetto`
+  scritto vince. Una bozza lasciata tiene i suoi finché è riaperta sulla stessa pagina, altrove prende quelli di lì.
 - **La nota che tornava indietro mentre si scriveva** (23 novembre): dopo il salvataggio il modello lasciava la bozza
   prima che il database la restituisse, e se il momento della modifica (`observeEdits`) arrivava prima della nota il
   testo tornava un istante quello vecchio; l'editor lo prendeva, lo salvava come scritto lì, e i due testi si

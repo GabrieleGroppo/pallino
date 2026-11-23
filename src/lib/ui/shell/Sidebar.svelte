@@ -1,25 +1,35 @@
 <script lang="ts">
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import Wordmark from '$lib/ui/components/Wordmark.svelte';
 	import { page } from '$app/state';
-	import { sectionHref, type Scope, type Section } from '$lib/ui/navigation';
+	import { shell } from '$lib/ui/context';
+	import { keptView, sectionHref, type Scope, type Section } from '$lib/ui/navigation';
 	import { paletteOf } from '$lib/ui/theme/palettes';
 	import type { ShellUiState } from './ShellViewModel.svelte';
 	import SpaceSelector from './SpaceSelector.svelte';
+	import SpaceTile from './SpaceTile.svelte';
+	import SpaceTree from './SpaceTree.svelte';
 
+	/**
+	 * The navigation beside the page: the space selector, the sections, and under them the projects of the space chosen
+	 * there, or with all of them every space and its projects, whichever of them is shown. With [onclose] it is a phone's
+	 * side menu, that closes: the spaces and their projects, and the settings. The rest is around the page there: Search
+	 * and the trash in the header, the sections at the bottom, the + over the list.
+	 */
 	let {
 		ui,
 		section,
 		scope,
-		onAdd,
-		onSearch
+		onclose
 	}: {
 		ui: ShellUiState;
 		/** The section shown, or null on a page of its own (a note, Profile). */
 		section: Section | null;
 		scope: Scope;
-		onAdd: () => void;
-		onSearch: (text: string) => void;
+		onclose?: () => void;
 	} = $props();
+
+	const { openAdd, openSearch, openNewSpace, selector } = shell();
 
 	const SECTIONS: { id: Section; label: string; icon: string }[] = [
 		{ id: 'tasks', label: 'Tasks', icon: 'tasks' },
@@ -32,60 +42,92 @@
 	);
 	// the projects are links of the section shown: on a note's page, Notes
 	const target = $derived<Section>(section ?? (page.url.pathname.startsWith('/note') ? 'notes' : 'tasks'));
-	const shown = $derived(ui.spaces.filter((r) => scope.space == null || r.space.id === scope.space));
-	/** The tasks and notes of the space chosen, or of them all. */
+	/** The space chosen in the selector. */
+	const chosen = $derived(ui.spaces.find((r) => r.space.id === selector.space) ?? null);
+	const tree = $derived(onclose != null || selector.space == null || (ui.loaded && !chosen));
+	/** The tasks and notes of the space shown, or of them all. */
 	const counts = $derived(ui.spaces.find((r) => r.space.id === scope.space)?.counts ?? ui.counts);
-	const projects = $derived(shown.flatMap((r) => r.projects.map((p) => ({ ...p, space: r.space }))));
+
+	/** Where the tree leads: the page stays the same (its tab, its archive) in what is chosen, as with the selector. */
+	const href = (to: Scope) => sectionHref(target, to, keptView(page.url));
 </script>
 
-<nav aria-label="Main" class="sidebar">
-	<SpaceSelector look="sidebar" />
+<nav aria-label={onclose ? 'Spaces' : 'Main'} class="sidebar" class:menu={onclose}>
+	{#if onclose}
+		<div class="brand">
+			<SpaceTile space={null} size={40} />
+			<Wordmark height={30} />
+			<button class="close" aria-label="Close the menu" onclick={onclose}><Icon name="close" size={22} /></button>
+		</div>
+	{:else}
+		<SpaceSelector />
 
-	<div class="quick">
-		<button class="add" onclick={onAdd} aria-keyshortcuts="n">
-			<Icon name="plus" />Add<span class="hint">N</span>
-		</button>
-		<button class="search" aria-label="Search" title="Search (Ctrl K)" aria-keyshortcuts="Control+k" onclick={() => onSearch('')}><Icon name="search" /></button>
-	</div>
+		<div class="quick">
+			<button class="add" onclick={() => openAdd()} aria-keyshortcuts="n">
+				<Icon name="plus" />Add<span class="hint">N</span>
+			</button>
+			<button class="search" aria-label="Search" title="Search (Ctrl K)" aria-keyshortcuts="Control+k" onclick={() => openSearch()}><Icon name="search" /></button>
+		</div>
 
-	<div class="sections">
-		{#each SECTIONS as s (s.id)}
-			<a class="section" href={sectionHref(s.id, scope)} aria-current={section === s.id && library == null ? 'page' : undefined}>
-				<Icon name={s.icon} size={22} />
-				<span class="label">{s.label}</span>
-				<span class="count">{counts[s.id]}</span>
-			</a>
-		{/each}
-	</div>
+		<div class="sections">
+			{#each SECTIONS as s (s.id)}
+				<a class="section" href={sectionHref(s.id, scope)} aria-current={section === s.id && library == null ? 'page' : undefined}>
+					<Icon name={s.icon} size={22} />
+					<span class="label">{s.label}</span>
+					<span class="count">{counts[s.id]}</span>
+				</a>
+			{/each}
+		</div>
+	{/if}
 
 	<div class="scroll">
-		{#if projects.length > 0}
+		{#if tree}
+			<SpaceTree
+				{ui}
+				{section}
+				{scope}
+				{href}
+				large={onclose != null}
+				onNewSpace={() => {
+					onclose?.();
+					openNewSpace();
+				}}
+			/>
+		{:else if chosen && chosen.projects.length > 0}
 			<div class="group">
 				<h2>Projects</h2>
-				{#each projects as p (p.id)}
-					<a
-						class="row"
-						href={sectionHref(target, { space: p.space.id, project: p.id })}
-						aria-current={section != null && scope.project === p.id ? 'true' : undefined}
-						title={scope.space == null ? p.space.name : undefined}
-					>
-						<span class="folder" style:--tone={paletteOf(p.space).container} style:--tone-low={paletteOf(p.space).main}><Icon name="folder" size={18} /></span>
+				<a
+					class="row"
+					href={sectionHref(target, { space: chosen.space.id, project: null })}
+					aria-current={section != null && scope.project == null && !scope.inbox ? 'true' : undefined}
+				>
+					<Icon name="layers" size={18} /><span class="name">All projects</span><span class="count">{chosen.count}</span>
+				</a>
+				<a class="row" href={sectionHref(target, { space: chosen.space.id, project: null, inbox: true })} aria-current={section != null && scope.inbox ? 'true' : undefined}>
+					<Icon name="inbox" size={18} /><span class="name">Inbox</span><span class="count">{chosen.inbox}</span>
+				</a>
+				{#each chosen.projects as p (p.id)}
+					<a class="row" href={sectionHref(target, { space: chosen.space.id, project: p.id })} aria-current={section != null && scope.project === p.id ? 'true' : undefined}>
+						<span class="folder" style:--tone={paletteOf(chosen.space).container} style:--tone-low={paletteOf(chosen.space).main}><Icon name="folder" size={18} /></span>
 						<span class="name">{p.name}</span><span class="count">{p.count}</span>
 					</a>
 				{/each}
 			</div>
 		{/if}
 
-		<div class="group">
-			<h2>Library</h2>
-			<a class="row" href={sectionHref('notes', scope, { templates: '1' })} aria-current={library === 'templates' ? 'true' : undefined}
-				><Icon name="template" size={18} /><span class="name">Templates</span></a
-			>
-			<a class="row" href={sectionHref('notes', scope, { archived: '1' })} aria-current={library === 'archive' ? 'true' : undefined}
-				><Icon name="archive" size={18} /><span class="name">Archive</span></a
-			>
-			<a class="row" href="/trash" aria-current={page.url.pathname === '/trash' ? 'true' : undefined}><Icon name="trash" size={18} /><span class="name">Trash</span></a>
-		</div>
+		<!-- a phone has them in the header's menu -->
+		{#if !onclose}
+			<div class="group">
+				<h2>Library</h2>
+				<a class="row" href={sectionHref('notes', scope, { templates: '1' })} aria-current={library === 'templates' ? 'true' : undefined}
+					><Icon name="template" size={18} /><span class="name">Templates</span></a
+				>
+				<a class="row" href={sectionHref('notes', scope, { archived: '1' })} aria-current={library === 'archive' ? 'true' : undefined}
+					><Icon name="archive" size={18} /><span class="name">Archive</span></a
+				>
+				<a class="row" href="/trash" aria-current={page.url.pathname === '/trash' ? 'true' : undefined}><Icon name="trash" size={18} /><span class="name">Trash</span></a>
+			</div>
+		{/if}
 	</div>
 
 	<a class="profile" href="/profile" aria-current={page.url.pathname === '/profile' ? 'page' : undefined}>
@@ -109,6 +151,33 @@
 	}
 	a {
 		text-decoration: none;
+	}
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 0 0 2px 8px;
+		color: var(--frame-title);
+	}
+	.brand :global(svg[role='img']) {
+		/* the words' middle, not the box's with the tail of its p, is the tile's */
+		margin-top: 6px;
+	}
+	.close {
+		margin-left: auto;
+		width: 44px;
+		height: 44px;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		color: var(--frame-muted);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+	}
+	.close:active {
+		background: var(--frame-raised);
 	}
 	.quick {
 		display: flex;
@@ -303,5 +372,19 @@
 	.profile > :global(.ico) {
 		margin-left: auto;
 		color: var(--frame-faint);
+	}
+	/* a phone's: rows for a finger, and the room the phone keeps for itself */
+	.menu {
+		padding: calc(16px + var(--safe-top)) 12px calc(12px + var(--safe-bottom)) calc(12px + env(safe-area-inset-left, 0px));
+	}
+	.menu .scroll {
+		margin: 0 -12px;
+		padding: 4px 12px 12px;
+		border-bottom: 1px solid color-mix(in srgb, var(--frame-outline) 35%, transparent);
+		overscroll-behavior: contain;
+	}
+	.menu .profile {
+		min-height: 60px;
+		margin-top: -6px;
 	}
 </style>

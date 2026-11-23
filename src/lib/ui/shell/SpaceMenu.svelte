@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
+	import { spacesHref } from '$lib/ui/navigation';
 	import type { SpaceId } from '$lib/data/ids';
 	import SpaceTile from './SpaceTile.svelte';
 
@@ -8,20 +9,26 @@
 	let {
 		current,
 		href,
-		onpick,
-		large = false
+		onchoose,
+		onpick
 	}: {
 		current: SpaceId | null;
 		/** Where a choice leads: the page shown, in that space. */
 		href: (space: SpaceId | null) => string;
+		/** A space (or all of them) was chosen: its link leads there. */
+		onchoose: (space: SpaceId | null) => void;
+		/** Something was chosen: the list goes. */
 		onpick: () => void;
-		/** On a phone: rows for a finger. */
-		large?: boolean;
 	} = $props();
 
 	const { vm, openNewSpace } = shell();
 	const ui = $derived(vm.uiState);
-	const tile = $derived(large ? 36 : 28);
+
+	function choose(e: MouseEvent, space: SpaceId | null) {
+		// in another tab, this one's choice stays
+		if (!e.ctrlKey && !e.metaKey && !e.shiftKey) onchoose(space);
+		onpick();
+	}
 
 	let box = $state<HTMLDivElement>();
 	/** The arrows go through the rows, round and round. */
@@ -36,17 +43,17 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (the arrows move between its links) -->
-<div class="menu" class:large bind:this={box} {onkeydown}>
+<div class="menu" bind:this={box} {onkeydown}>
 	<div class="spaces" role="group" aria-label="Spaces">
-		<a href={href(null)} aria-current={current == null ? 'true' : undefined} onclick={onpick}>
-			<SpaceTile space={null} size={tile} />
+		<a href={href(null)} aria-current={current == null ? 'true' : undefined} onclick={(e) => choose(e, null)}>
+			<SpaceTile space={null} size={28} />
 			<span class="name">All spaces</span>
 			<span class="count">{ui.allCount}</span>
 			<span class="mark">{#if current == null}<Icon name="check" size={18} />{/if}</span>
 		</a>
 		{#each ui.spaces as row (row.space.id)}
-			<a href={href(row.space.id)} aria-current={current === row.space.id ? 'true' : undefined} onclick={onpick}>
-				<SpaceTile space={row.space} size={tile} />
+			<a href={href(row.space.id)} aria-current={current === row.space.id ? 'true' : undefined} onclick={(e) => choose(e, row.space.id)}>
+				<SpaceTile space={row.space} size={28} />
 				<span class="name">{row.space.name}</span>
 				<span class="count">{row.count}</span>
 				<span class="mark">{#if current === row.space.id}<Icon name="check" size={18} />{/if}</span>
@@ -60,7 +67,7 @@
 				openNewSpace();
 			}}><span class="icon"><Icon name="plus" size={18} /></span>New space</button
 		>
-		<a href="/profile#spaces" onclick={onpick}><span class="icon"><Icon name="settings" size={18} /></span>Manage spaces</a>
+		<a href={spacesHref(current)} onclick={onpick}><span class="icon"><Icon name="edit" size={18} /></span>Manage spaces</a>
 	</div>
 </div>
 
@@ -132,22 +139,5 @@
 	.more button {
 		color: var(--muted);
 		min-height: 38px;
-	}
-	.large a,
-	.large button {
-		min-height: 54px;
-		gap: 16px;
-		padding: 8px 12px;
-		font-size: 16px;
-		border-radius: 16px;
-	}
-	.large [aria-current] {
-		background: var(--chip);
-	}
-	.large .icon {
-		width: 36px;
-	}
-	.large .count {
-		font-size: 14px;
 	}
 </style>

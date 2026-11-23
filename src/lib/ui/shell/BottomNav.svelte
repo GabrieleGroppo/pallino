@@ -1,13 +1,11 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { sectionHref, type Scope, type Section } from '$lib/ui/navigation';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { Space } from '$lib/data/spaces/Space';
 
-	/** A phone's navigation, at the bottom as in the Android app (Components.kt, BottomNav): the sections, Search, Profile. */
-	let { section, scope, space, onSearch }: { section: Section | null; scope: Scope; space: Space | null; onSearch: () => void } = $props();
-	const profile = $derived(page.url.pathname === '/profile' || page.url.pathname === '/trash');
+	/** The two sections, at the bottom of a phone. The spaces and the settings are in the side menu, Search in the header. */
+	let { section, scope, space }: { section: Section | null; scope: Scope; space: Space | null } = $props();
 </script>
 
 <nav aria-label="Main" class="bottom" class:neutral={!space} style={space ? spaceStyle(space) : undefined}>
@@ -17,34 +15,29 @@
 	<a href={sectionHref('notes', scope)} aria-current={section === 'notes' ? 'page' : undefined}>
 		<span class="spot"><Icon name="notes" size={24} /></span>Notes
 	</a>
-	<button onclick={onSearch}><span class="spot"><Icon name="search" size={24} /></span>Search</button>
-	<a href="/profile" aria-current={profile ? 'page' : undefined}><span class="spot"><Icon name="person" size={24} /></span>Profile</a>
 </nav>
 
 <style>
 	.bottom {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		grid-template-columns: repeat(2, minmax(0, 200px));
+		justify-content: center;
 		padding: 8px 4px calc(8px + var(--safe-bottom));
 		background: var(--surface);
 		border-top: 1px solid var(--line);
 	}
-	a,
-	button {
+	a {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		gap: 3px;
-		padding: 0;
-		border: 0;
-		background: none;
 		color: var(--muted);
 		font-size: 12px;
 		font-weight: 500;
 		text-decoration: none;
 	}
 	.spot {
-		width: 60px;
+		width: 64px;
 		height: 32px;
 		border-radius: 16px;
 		display: flex;
@@ -63,8 +56,5 @@
 	.neutral [aria-current] .spot {
 		background: var(--neutral-container);
 		color: var(--text);
-	}
-	button:active .spot {
-		background: var(--chip);
 	}
 </style>

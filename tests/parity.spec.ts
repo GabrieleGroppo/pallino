@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { TODAY, start } from './helpers';
+import { openSpace, start, TODAY } from './helpers';
 
 /* What the web does as the phone does (the Android app is the reference where the two differed). */
 
@@ -33,8 +33,8 @@ test.describe('As on the phone', () => {
 
 	test('a space deleted with Move and delete gives its tasks to the other space, its projects joining by name', async ({ page }) => {
 		await start(page);
-		await page.goto('/profile');
-		await page.getByRole('button', { name: 'Delete Rotaract' }).click();
+		const card = await openSpace(page, 'Rotaract');
+		await card.getByRole('button', { name: 'Delete Rotaract' }).click();
 		const ask = page.getByRole('dialog', { name: 'Delete Rotaract' });
 		await ask.getByLabel('Move its tasks, notes and projects to').selectOption({ label: 'Personal' });
 		await expect(ask.getByText(/Rotaract\.\S.* (moves to|joins) Personal\./).first()).toBeVisible();
@@ -46,8 +46,8 @@ test.describe('As on the phone', () => {
 
 	test('a person of a space gets a role', async ({ page }) => {
 		await start(page);
-		await page.goto('/profile');
-		const first = page.getByRole('button', { name: /^Edit / }).first();
+		const card = await openSpace(page, 'Rotaract');
+		const first = card.getByRole('button', { name: /^Edit / }).first();
 		const name = (await first.getAttribute('aria-label'))!.replace(/^Edit /, '');
 		await first.click();
 		const sheet = page.getByRole('dialog', { name });
