@@ -102,8 +102,8 @@ android {
             // the same key for every release APK, so each one installs over the one before
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // the public Pallino Cloud; the sign-in sheet can still point elsewhere (a server of one's own)
-            buildConfigField("String", "CLOUD_URL", "\"https://pallino-cloud.onrender.com\"")
-            manifestPlaceholders["cloudHost"] = "pallino-cloud.onrender.com"
+            buildConfigField("String", "CLOUD_URL", "\"https://cloud.pallino.me\"")
+            manifestPlaceholders["cloudHost"] = "cloud.pallino.me"
             manifestPlaceholders["cloudLinksVerified"] = "true"
         }
     }
