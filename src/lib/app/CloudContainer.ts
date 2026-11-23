@@ -7,6 +7,8 @@ import type { Database } from '$lib/data/local/Database';
 import { LiveQuery } from '$lib/data/local/LiveQuery';
 import { VersionsApi, type NoteVersion } from '$lib/data/notes/remote/VersionsApi';
 import { BlobsApi } from '$lib/data/blobs/remote/BlobsApi';
+import { KEY_KINDS, type ApiKey, type KeyAccess, type KeyKind, type KeyOffer } from '$lib/data/keys/ApiKey';
+import { ApiKeysApi, type KeyDto, type KeyGrantDto } from '$lib/data/keys/remote/ApiKeysApi';
 import type { SettingsRepository } from '$lib/data/settings/SettingsRepository';
 import { ContentSync, type SyncResult } from '$lib/data/sync/ContentSync';
 import type { SharedSpace, SyncState } from '$lib/data/sync/local/SqliteSyncStore';
@@ -53,6 +55,37 @@ export interface CloudContainer {
 	 * it yet (on its way from another device), or isn't on the account.
 	 */
 	picture(spaceId: string, file: string): Promise<CloudResult<Blob | null>>;
+	/** What API keys the server offers; null signed out or on a server without them. */
+	keyOffer(): Promise<KeyOffer | null>;
+	/** The spaces here a key can be given: those on the account. */
+	keySpaces(): Promise<string[]>;
+	/** The account's API keys, newest first. */
+	keys(): Promise<CloudResult<ApiKey[]>>;
+	/** A new key with what it may do, and its secret, shown once: the server keeps only its fingerprint. */
+	createKey(name: string, expiresAt: string | null, access: KeyAccess, password: string): Promise<CloudResult<{ key: ApiKey; secret: string }>>;
+	/** Renames key [id] ([name]), or gives it [access] on the spaces here with the [password]; its other spaces stay. */
+	editKey(id: string, change: { name?: string; access?: KeyAccess; password?: string }): Promise<CloudResult<ApiKey>>;
+	revokeKey(id: string): Promise<CloudResult<void>>;
+}
+
+/** The kinds of the server's names that this app knows, in its order. */
+const isKind = (k: string): k is KeyKind => (KEY_KINDS as string[]).includes(k);
+
+/** [dto] with its spaces named as in this browser ([local]: the account's id, in lower case, to this browser's). */
+function keyFrom(dto: KeyDto, local: Map<string, string>): ApiKey {
+	const access: KeyAccess = {};
+	let otherSpaces = 0;
+	for (const g of dto.grants) {
+		const here = local.get(g.space_id.toLowerCase());
+		if (!here) {
+			otherSpaces++;
+			continue;
+		}
+		const kinds: KeyAccess[string] = {};
+		for (const [k, actions] of Object.entries(g.actions)) if (isKind(k) && actions.length > 0) kinds[k] = actions;
+		if (Object.keys(kinds).length > 0) access[here] = kinds;
+	}
+	return { id: dto.id, name: dto.name, createdAt: dto.created_at, expiresAt: dto.expires_at, lastUsedAt: dto.last_used_at, expired: dto.expired, access, otherSpaces };
 }
 
 type Broadcast = { type: 'status'; status: SyncStatus } | { type: 'sync-now' } | { type: 'ask-status' };
@@ -66,6 +99,25 @@ export function cloudContainer(db: Database, settings: SettingsRepository, serve
 	const sharingApi = new SharingApi();
 	const versionsApi = new VersionsApi();
 	const blobsApi = new BlobsApi();
+	const keysApi = new ApiKeysApi();
+	/** The spaces here that are on the account: this browser's id to the account's, and back (in lower case). */
+	const onAccount = async () => {
+		const shared = await store.sharing();
+		return { remote: new Map(shared.map((s) => [s.spaceId, s.remoteId])), local: new Map(shared.map((s) => [s.remoteId.toLowerCase(), s.spaceId])) };
+	};
+	/** [access] as the account names it; null when a space of it isn't on the account (yet). */
+	const grantsOf = (access: KeyAccess, remote: Map<string, string>): KeyGrantDto[] | null => {
+		const out: KeyGrantDto[] = [];
+		for (const [space, kinds] of Object.entries(access)) {
+			const actions = Object.fromEntries(Object.entries(kinds).filter(([, a]) => (a ?? []).length > 0)) as Record<string, string[]>;
+			if (Object.keys(actions).length === 0) continue;
+			const id = remote.get(space);
+			if (!id) return null;
+			out.push({ space_id: id, actions });
+		}
+		return out;
+	};
+	const notOnAccount = failed<never>({ kind: 'rejected', status: 0, code: 'not_on_account', message: 'A space reaches your account at the next sync: try again in a moment.' });
 	const session = new CloudSession(api, new LocalStorageVault(), browserLock);
 	const store = workerSyncStore(db);
 	let known: { server: string; value: ServerCapabilities } | null = null;
@@ -244,6 +296,48 @@ export function cloudContainer(db: Database, settings: SettingsRepository, serve
 			if (r.ok) await this.syncNow();
 			return r;
 		},
+		async keyOffer() {
+			if (session.account.kind !== 'signedIn') return null;
+			const agent = (await capabilities())?.agent;
+			if (!agent) return null;
+			const actions: KeyOffer['actions'] = {};
+			for (const k of KEY_KINDS) if (agent.actions[k]?.length) actions[k] = agent.actions[k];
+			return { maxKeys: agent.keys, actions };
+		},
+		async keySpaces() {
+			return [...(await onAccount()).remote.keys()];
+		},
+		async keys() {
+			const { local } = await onAccount();
+			const r = await session.authorized((sv, t) => keysApi.list(sv, t));
+			return r.ok ? ok(r.value.map((k) => keyFrom(k, local))) : r;
+		},
+		async createKey(name, expiresAt, access, password) {
+			const { remote, local } = await onAccount();
+			const grants = grantsOf(access, remote);
+			if (!grants) return notOnAccount;
+			const r = await session.authorized((sv, t) => keysApi.create(sv, t, { name: name.trim(), password, expires_at: expiresAt, grants }));
+			return r.ok ? ok({ key: keyFrom(r.value, local), secret: r.value.secret ?? '' }) : r;
+		},
+		async editKey(id, change) {
+			const { remote, local } = await onAccount();
+			const body: { name?: string; password?: string; grants?: KeyGrantDto[] } = {};
+			if (change.name != null) body.name = change.name.trim();
+			if (change.access) {
+				const mine = grantsOf(change.access, remote);
+				if (!mine) return notOnAccount;
+				// the grants on spaces not in this browser stay: read from the key as the account has it now
+				const now = await session.authorized((sv, t) => keysApi.list(sv, t));
+				if (!now.ok) return now;
+				const key = now.value.find((k) => k.id.toLowerCase() === id.toLowerCase());
+				if (!key) return failed({ kind: 'rejected', status: 404, code: 'not_found', message: 'This key isn’t on the account any more.' });
+				body.grants = [...mine, ...key.grants.filter((g) => !local.has(g.space_id.toLowerCase()))];
+				body.password = change.password ?? '';
+			}
+			const r = await session.authorized((sv, t) => keysApi.edit(sv, t, id, body));
+			return r.ok ? ok(keyFrom(r.value, local)) : r;
+		},
+		revokeKey: (id) => session.authorized((sv, t) => keysApi.revoke(sv, t, id)),
 		async picture(spaceId, file) {
 			if (session.account.kind !== 'signedIn') return ok(null);
 			const caps = await capabilities();

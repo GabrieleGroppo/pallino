@@ -177,3 +177,55 @@ test('a picture of a note comes from the account: drawn once its bytes are the o
 	await a.goto(`/notes?today=${TODAY}`);
 	await expect(a.getByRole('link', { name: /Pictures/ })).toContainText('A pixel');
 });
+
+test('an API key made in Profile does what it was allowed, is renamed, changed with the password, and revoked', async ({ browser }) => {
+	const who = unique('key');
+	const a = await computer(browser);
+	await startEmpty(a, 'Kai');
+	await register(a, who, 'Kai');
+	await expect(cloud(a).getByText(/In step with your account/)).toBeVisible();
+	await cloud(a).getByRole('button', { name: 'API keys…' }).click();
+	const keys = a.getByRole('dialog', { name: 'API keys' });
+	await expect(keys.getByText('No keys yet.')).toBeVisible();
+	await keys.getByRole('button', { name: 'New key' }).click();
+	await keys.getByLabel('Name', { exact: true }).fill('Claude Desktop');
+	const tasks = keys.getByRole('group', { name: 'Tasks in Personal' });
+	await tasks.getByLabel('Complete', { exact: true }).check();
+	// completing brings reading with it
+	await expect(tasks.getByLabel('Read', { exact: true })).toBeChecked();
+	await keys.getByLabel('Your password').fill(PASSWORD);
+	await keys.getByRole('button', { name: 'Create the key' }).click();
+	const secret = (await keys.getByLabel('The new key').textContent())!.trim();
+	expect(secret).toMatch(/^pallino_[A-Za-z0-9_-]{43}$/);
+	await keys.getByRole('button', { name: 'Done' }).click();
+	await expect(keys.getByRole('button', { name: 'Edit Claude Desktop' })).toContainText('Personal: tasks');
+	await expect(keys.getByRole('button', { name: 'Edit Claude Desktop' })).toContainText('Never used');
+
+	const agent = (path: string) =>
+		a.evaluate(async ({ path, secret }) => (await fetch(path, { headers: { Authorization: `Bearer ${secret}` } })).status, { path, secret });
+	expect(await agent('/v1/agent/spaces')).toBe(200);
+
+	// renamed: no password
+	await keys.getByRole('button', { name: 'Edit Claude Desktop' }).click();
+	await keys.getByLabel('Name', { exact: true }).fill('Claude');
+	await expect(keys.getByLabel('Your password')).toBeHidden();
+	await keys.getByRole('button', { name: 'Save' }).click();
+	await expect(a.getByText('“Claude” saved')).toBeVisible();
+
+	// what it may do changes with the password, and a wrong one is said
+	await keys.getByRole('button', { name: 'Edit Claude' }).click();
+	await keys.getByRole('group', { name: 'Notes in Personal' }).getByLabel('Read', { exact: true }).check();
+	await keys.getByLabel('Your password').fill('not the password at all');
+	await keys.getByRole('button', { name: 'Save' }).click();
+	await expect(keys.getByRole('alert')).toHaveText('Wrong password');
+	await keys.getByLabel('Your password').fill(PASSWORD);
+	await keys.getByRole('button', { name: 'Save' }).click();
+	await expect(keys.getByRole('button', { name: 'Edit Claude' })).toContainText('Personal: tasks, notes');
+
+	// revoked: refused from its next request
+	await keys.getByRole('button', { name: 'Edit Claude' }).click();
+	await keys.getByRole('button', { name: 'Revoke…' }).click();
+	await a.getByRole('dialog', { name: 'Revoke “Claude”?' }).getByRole('button', { name: 'Revoke' }).click();
+	await expect(keys.getByText('No keys yet.')).toBeVisible();
+	expect(await agent('/v1/agent/spaces')).toBe(401);
+});

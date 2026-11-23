@@ -29,6 +29,8 @@ export interface ServerCapabilities {
 	versions: boolean;
 	blobs: boolean;
 	limits: { bodyBytes: number; writes: number; noteBlobs: number; noteTextBytes: number; noteTitleChars: number; blobBytes: number };
+	/** API keys (capabilities.agent): how many an account may have and the actions of each kind; null without them. */
+	agent: { keys: number; actions: Record<string, string[]> } | null;
 }
 
 export const PROTOCOL_1: ServerCapabilities = {
@@ -37,8 +39,19 @@ export const PROTOCOL_1: ServerCapabilities = {
 	sharing: false,
 	versions: false,
 	blobs: false,
-	limits: { bodyBytes: 4 << 20, writes: 200, noteBlobs: 100, noteTextBytes: 1 << 20, noteTitleChars: 500, blobBytes: 10 << 20 }
+	limits: { bodyBytes: 4 << 20, writes: 200, noteBlobs: 100, noteTextBytes: 1 << 20, noteTitleChars: 500, blobBytes: 10 << 20 },
+	agent: null
 };
+
+function agentOf(o: unknown): ServerCapabilities['agent'] {
+	const a = (o as Record<string, unknown>)?.agent as Record<string, unknown> | undefined;
+	if (!a || typeof a !== 'object' || typeof a.keys !== 'number' || a.keys <= 0) return null;
+	const actions = (a.actions ?? {}) as Record<string, unknown>;
+	return {
+		keys: a.keys,
+		actions: Object.fromEntries(Object.entries(actions).map(([k, v]) => [k, Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []]))
+	};
+}
 
 const SYNC_TIMEOUT = 60_000;
 
@@ -230,7 +243,7 @@ export function requestBody(r: SyncRequest): Record<string, unknown> {
 
 export function capabilitiesOf(o: unknown): ServerCapabilities {
 	const sync = (o as Record<string, unknown>)?.sync as Record<string, unknown> | undefined;
-	if (!sync || typeof sync !== 'object') return PROTOCOL_1;
+	if (!sync || typeof sync !== 'object') return { ...PROTOCOL_1, agent: agentOf(o) };
 	const limits = (sync.limits ?? {}) as Record<string, unknown>;
 	const n = (key: string, fallback: number) => (typeof limits[key] === 'number' && (limits[key] as number) > 0 ? (limits[key] as number) : fallback);
 	return {
@@ -246,7 +259,8 @@ export function capabilitiesOf(o: unknown): ServerCapabilities {
 			noteTextBytes: n('note_text_bytes', PROTOCOL_1.limits.noteTextBytes),
 			noteTitleChars: n('note_title_chars', PROTOCOL_1.limits.noteTitleChars),
 			blobBytes: n('blob_bytes', PROTOCOL_1.limits.blobBytes)
-		}
+		},
+		agent: agentOf(o)
 	};
 }
 
