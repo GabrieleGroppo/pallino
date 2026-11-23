@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DRAFTS_KEY, textHash } from '../src/lib/ui/notes/draftJournal';
-import { start } from './helpers';
+import { TODAY, start } from './helpers';
 
 /* What must never be lost, however the page goes. */
 
@@ -43,6 +43,31 @@ test.describe('Nothing written is lost', () => {
 		// and it stays: the database has it
 		await page.reload();
 		await expect(page.locator('.pane')).toContainText('The keys of the last moment');
+	});
+
+	test('a note saved from Add with the page reloaded at once is in Notes, or still in Add', async ({ page }) => {
+		await start(page, false);
+		await page.keyboard.press('n');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('radio', { name: 'Note' }).click();
+		await add.getByLabel('Title').fill('Saved as the page went');
+		await add.getByLabel('Text').fill('Not to be lost');
+		await add.getByRole('button', { name: 'Save' }).click();
+		// at once, while the note may still be on its way to the database (in Firefox it often is)
+		await page.goto(`/notes?today=${TODAY}`);
+		const card = page.locator('[data-note]').filter({ hasText: 'Saved as the page went' });
+		// Add's draft (AddDialog.svelte, DRAFT_KEY): it goes only once the note is saved
+		const where = async () => {
+			if (await card.count()) return 'in Notes';
+			const draft = await page.evaluate(() => localStorage.getItem('pallino.addDraft'));
+			return draft?.includes('Saved as the page went') ? 'in Add' : 'nowhere yet';
+		};
+		await expect.poll(where, { timeout: 15_000 }).not.toBe('nowhere yet');
+		if ((await where()) === 'in Add') {
+			await page.keyboard.press('n');
+			await expect(add.getByLabel('Title')).toHaveValue('Saved as the page went');
+			await expect(add.getByLabel('Text')).toHaveValue('Not to be lost');
+		}
 	});
 
 	test('a draft older than its note is let go, and never takes the place of what is there', async ({ page }) => {
