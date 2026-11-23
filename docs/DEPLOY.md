@@ -140,3 +140,8 @@ healthy.
   `PUBLIC_URL` (backlog, punto 4).
 - **Backup.** Il database ha la point-in-time restore di Neon, per quanto la tiene il piano. Le immagini delle note
   sono nel volume `pallino-cloud-release_blob_data`, e nessuno ne fa una copia.
+- **App web.** Il server sa servire pallino-web (`WEB_DIR`, README «App web»), ma lo stack della release non lo fa:
+  l'immagine non contiene la build e `deploy/compose.yaml` non imposta `WEB_DIR`, così una release del server non
+  dipende da una build del web. Per accenderla sulla macchina: la build in una cartella (per esempio
+  `/opt/pallino-web/build`, con `index.html`), montata in sola lettura nel servizio `api` e `WEB_DIR` che la nomina.
+  Una `WEB_DIR` senza `index.html` ferma l'API all'avvio, e doco-cd tiene la versione prima.

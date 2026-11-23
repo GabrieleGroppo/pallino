@@ -30,6 +30,7 @@ di uno dei due: va corretto, non interpretato.
 | `POST`, `GET /v1/keys`; `PATCH`, `DELETE /v1/keys/{key}` | Chiavi API dell'account, con la sessione | fatto |
 | `GET /v1/agent/spaces`; `GET`, `POST /v1/agent/spaces/{space}/projects`, `…/notes`, `…/tasks` | Ciò che una chiave raggiunge; elenchi e creazioni | fatto |
 | `PATCH`, `DELETE /v1/agent/projects/{project}`; `GET`, `PATCH`, `DELETE /v1/agent/notes/{note}`, `/v1/agent/tasks/{task}` | Un record, con una chiave | fatto |
+| `GET` ogni altro percorso (`/`, `/tasks`, `/invite`…) | L'app web, se il server ha `WEB_DIR` (README, «App web»); altrimenti `404` | fatto |
 
 ## Convenzioni
 

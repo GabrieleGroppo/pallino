@@ -18,6 +18,8 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
    ha già il suo test, saltato, con la descrizione ([TESTS.md](TESTS.md)).
    - Sul testo delle note vince l'ultima modifica e il server conserva le versioni.
    - I contatori dell'abitudine restano il punto debole dell'ultima modifica vincente sulle task.
+   - **App web**: pallino-web sincronizza spazi, progetti, note e task con le regole dell'app Android, e il server la
+     serve dalla propria origine (`WEB_DIR`, README «App web»). Restano, lato web, le immagini e il QR degli inviti.
 3. **Fixture di contratto** (`testdata/sync/`), registrate dal server vero e lette dai test dell'app e del web, e
    prova di convergenza fra due client simulati: dopo le fasi 3 e 4.
 4. **Deploy dev.**
