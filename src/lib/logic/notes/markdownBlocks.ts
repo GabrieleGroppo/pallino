@@ -1,4 +1,5 @@
 import { inlinePieces, opaqueRanges, referenceKey, webAddress, type References, NO_REFERENCES } from './markdownInline';
+import { imageLineRe, unescapeCaption } from './noteImages';
 
 /*
  * The Markdown notes understand, line by line (logic/notes/MarkdownBlocks.kt and MarkdownTables.kt): # headings,
@@ -21,7 +22,8 @@ export type BlockKind =
 	| 'Math'
 	| 'Rule'
 	| 'Table'
-	| 'Footnote';
+	| 'Footnote'
+	| 'Image';
 
 export type ColumnAlign = 'Start' | 'Center' | 'End';
 
@@ -319,6 +321,9 @@ function lineBlock(l: string, i: number): Block | null {
 	if (num) return { kind: 'Numbered', text: num[3], line: i, marker: num[1] + num[2], level: listLevel(l) };
 	const q = l.length < 20000 ? quoteLineRe.exec(l) : null;
 	if (q) return { kind: 'Quote', text: q[2], line: i, level: (q[1].match(/>/g)?.length ?? 1) - 1 };
+	// a picture of the note alone on its line: its words are the caption, its path the marker ("img/…")
+	const img = l.length < 2000 && l.includes('](img/') ? imageLineRe.exec(l) : null;
+	if (img) return { kind: 'Image', text: unescapeCaption(img[1]), line: i, marker: img[2] };
 	return { kind: 'Paragraph', text: l, line: i };
 }
 

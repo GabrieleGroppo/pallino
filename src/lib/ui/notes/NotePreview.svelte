@@ -180,6 +180,8 @@
 				return (lines(b.text) + 1) * 21 + gap;
 			case 'Table':
 				return ((b.table?.rows.length ?? 0) + 1) * 34 + gap;
+			case 'Image':
+				return 360 + gap;
 			case 'Quote':
 				return lines(b.text) * line + (b.callout ? 30 : 0) + gap;
 			default:

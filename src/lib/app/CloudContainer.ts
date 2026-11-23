@@ -6,6 +6,7 @@ import { StateFlow, first, type Flow } from '$lib/data/Flow';
 import type { Database } from '$lib/data/local/Database';
 import { LiveQuery } from '$lib/data/local/LiveQuery';
 import { VersionsApi, type NoteVersion } from '$lib/data/notes/remote/VersionsApi';
+import { BlobsApi } from '$lib/data/blobs/remote/BlobsApi';
 import type { SettingsRepository } from '$lib/data/settings/SettingsRepository';
 import { ContentSync, type SyncResult } from '$lib/data/sync/ContentSync';
 import type { SharedSpace, SyncState } from '$lib/data/sync/local/SqliteSyncStore';
@@ -47,6 +48,11 @@ export interface CloudContainer {
 	versions(noteId: string): Promise<CloudResult<NoteVersion[]>>;
 	version(noteId: string, versionId: string): Promise<CloudResult<NoteVersion>>;
 	restoreVersion(noteId: string, versionId: string): Promise<CloudResult<void>>;
+	/**
+	 * Picture [file] ("<sha256>.webp") of a note of space [spaceId], from the account: null when the space there hasn't
+	 * it yet (on its way from another device), or isn't on the account.
+	 */
+	picture(spaceId: string, file: string): Promise<CloudResult<Blob | null>>;
 }
 
 type Broadcast = { type: 'status'; status: SyncStatus } | { type: 'sync-now' } | { type: 'ask-status' };
@@ -59,6 +65,7 @@ export function cloudContainer(db: Database, settings: SettingsRepository, serve
 	const syncApi = new SyncApi();
 	const sharingApi = new SharingApi();
 	const versionsApi = new VersionsApi();
+	const blobsApi = new BlobsApi();
 	const session = new CloudSession(api, new LocalStorageVault(), browserLock);
 	const store = workerSyncStore(db);
 	let known: { server: string; value: ServerCapabilities } | null = null;
@@ -236,6 +243,14 @@ export function cloudContainer(db: Database, settings: SettingsRepository, serve
 			const r = await session.authorized((sv, t) => versionsApi.restore(sv, t, noteId, versionId));
 			if (r.ok) await this.syncNow();
 			return r;
+		},
+		async picture(spaceId, file) {
+			if (session.account.kind !== 'signedIn') return ok(null);
+			const caps = await capabilities();
+			if (caps?.blobs === false) return ok(null);
+			const s = await remoteOf(spaceId);
+			if (!s) return ok(null);
+			return session.authorized((sv, t) => blobsApi.get(sv, t, s.remoteId, file.split('.')[0]));
 		}
 	};
 }

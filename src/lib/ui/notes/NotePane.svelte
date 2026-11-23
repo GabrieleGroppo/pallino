@@ -9,6 +9,7 @@
 	import { noteHref, sectionHref } from '$lib/ui/navigation';
 	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 	import { first } from '$lib/data/Flow';
+	import { providePictures } from './pictures';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import NoteEditor from './NoteEditor.svelte';
 	import NotePreview from './NotePreview.svelte';
@@ -49,6 +50,8 @@
 	const vm = new NoteViewModel(app, id);
 	onDestroy(() => void vm.dispose());
 	const s = $derived(vm.uiState);
+	// its pictures come from its space on Pallino Cloud, when this browser hasn't them
+	providePictures(app, () => s.note?.space ?? null);
 	// svelte-ignore state_referenced_locally (how the pane starts; a pane is made again for another note)
 	let editing = $state(startEditing);
 	let menuOpen = $state(false);

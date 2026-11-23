@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 /*
@@ -131,4 +132,48 @@ test('a space shared by link: the other account joins, and sees what is in it', 
 	await expect(m.locator('.chip').filter({ hasText: 'Olga Test' })).toBeVisible();
 	// a member neither renames nor deletes the owner's space
 	await expect(m.getByRole('button', { name: 'Delete Personal', exact: true })).toHaveCount(0);
+});
+
+test('a picture of a note comes from the account: drawn once its bytes are the ones its name says, its room until then', async ({ browser }) => {
+	const who = unique('pic');
+	const a = await computer(browser);
+	await startEmpty(a, 'Pia');
+	await register(a, who, 'Pia');
+	await expect(cloud(a).getByText(/In step with your account/)).toBeVisible();
+	// a picture the phone uploaded to the space: a PNG of one pixel, named by its SHA-256
+	const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+	const hash = createHash('sha256').update(png).digest('hex');
+	const missing = 'a'.repeat(64);
+	const status = await a.evaluate(
+		async ({ bytes, hash }) => {
+			const session = JSON.parse(localStorage.getItem('pallino.cloud.session')!);
+			const auth = { Authorization: `Bearer ${session.access}` };
+			const list = await (await fetch('/v1/spaces', { headers: auth })).json();
+			const space = (Array.isArray(list) ? list : list.spaces)[0].id;
+			const put = await fetch(`/v1/spaces/${space}/blobs/${hash}`, { method: 'PUT', headers: { ...auth, 'Content-Type': 'image/png' }, body: new Uint8Array(bytes) });
+			return put.status;
+		},
+		{ bytes: [...png], hash }
+	);
+	expect(status).toBe(204);
+	await a.goto(`/notes?today=${TODAY}`);
+	await expect(a.getByRole('heading', { level: 1 })).toBeVisible();
+	await a.keyboard.press('n');
+	const add = a.getByRole('dialog', { name: 'Add' });
+	await add.getByRole('radio', { name: 'Note' }).click();
+	await add.getByLabel('Title').fill('Pictures');
+	await add.getByLabel('Text').fill(`Before\n\n![A pixel](img/${hash}.png)\n\n![Not there yet](img/${missing}.webp)`);
+	await add.getByRole('button', { name: 'Save' }).click();
+	await a.getByRole('article', { name: 'Pictures' }).click();
+	const picture = a.getByRole('img', { name: 'A pixel', exact: true });
+	await expect(picture).toBeVisible();
+	await expect.poll(() => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(1);
+	await expect(a.getByText('A pixel', { exact: true })).toBeVisible();
+	await expect(a.getByRole('img', { name: 'Not there yet, on its way' })).toBeVisible();
+	// kept in this browser: shown again without the account
+	await a.reload();
+	await expect(a.getByRole('img', { name: 'A pixel', exact: true })).toBeVisible();
+	// the card says there is a picture, by its words
+	await a.goto(`/notes?today=${TODAY}`);
+	await expect(a.getByRole('link', { name: /Pictures/ })).toContainText('A pixel');
 });

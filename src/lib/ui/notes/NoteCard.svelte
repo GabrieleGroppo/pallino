@@ -55,6 +55,7 @@
 								>{/each}</span
 						>
 					{:else if b.kind === 'Rule'}<span class="hr"></span>
+					{:else if b.kind === 'Image'}<span class="pic"><Icon name="fill" size={14} />{b.segs.map((x) => x.text).join('') || 'Picture'}</span>
 					{:else}<Inline segs={b.segs} />{/if}
 				</div>
 			{/each}
@@ -68,6 +69,12 @@
 </a>
 
 <style>
+	.pic {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		opacity: 0.8;
+	}
 	.card {
 		text-decoration: none;
 		background: var(--tint);

@@ -3,6 +3,7 @@
 	import { calloutLook } from '$lib/logic/notes/callouts';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import Inline from './Inline.svelte';
+	import NotePicture from './NotePicture.svelte';
 	import { formula } from './math';
 
 	/** One block of a note's preview, as nodes: a heading, an item, a to-do, a quote or callout, code, a table… */
@@ -85,6 +86,8 @@
 			</tbody>
 		</table>
 	</div>
+{:else if b.kind === 'Image'}
+	<NotePicture path={b.marker} caption={b.segs.map((x) => x.text).join('')} />
 {:else if b.kind === 'Footnote'}
 	<div class="footnote"><sup>{b.level || b.marker}</sup> <Inline segs={b.segs} /></div>
 {:else}

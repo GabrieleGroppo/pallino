@@ -1,4 +1,5 @@
 import type { Database } from '@sqlite.org/sqlite-wasm';
+import { imageFiles, imageHash } from '$lib/logic/notes/noteImages';
 import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 import { NOTE_SELECT, TASK_SELECT, deleteNote, deleteTask, insertNote, insertTask, noteFromRow, taskFromRow, updateNote, updateTask } from '$lib/data/local/codecs';
 import type { SqlValue, Statement } from '$lib/data/local/protocol';
@@ -41,15 +42,7 @@ import { ACCOUNT, CURSOR, EPOCH, INITIALIZED, KINDS, PICTURES, SPACE_CONFLICTS, 
  */
 
 const WRITE_RE = /^\s*(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+[`"]?(\w+)/i;
-const IMAGE_RE = /\bimg\/(([0-9a-f]{64})\.(?:webp|png|jpe?g|gif))/g;
-
-/** The pictures a text shows, by file name ("<sha256>.webp"), each once. */
-export function imageFiles(body: string): string[] {
-	if (!body.includes('img/')) return [];
-	return [...new Set([...body.matchAll(IMAGE_RE)].map((m) => m[1]))];
-}
-
-const imageHash = (file: string) => file.split('.')[0];
+export { imageFiles } from '$lib/logic/notes/noteImages';
 
 interface SpaceSyncRow {
 	space_id: string;
