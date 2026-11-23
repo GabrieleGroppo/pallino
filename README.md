@@ -18,13 +18,19 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   Undo.
 - **Due sezioni**, Tasks e Notes. Le liste e i bookmark sono note, come sul telefono: le schede di Notes (*All*,
   *Notes*, *Lists*, *Bookmarks*, con i conteggi) le filtrano; `/lists` e `/bookmarks` portano lì.
-- **Selettore degli spazi** (`S`): in cima alla barra laterale, e nella testata sul telefono. La vista (Today, Lists,
-  l'archivio…) resta cambiando spazio; lo spazio scelto resta aprendo una nota o il Profilo, e al prossimo avvio. La
-  cornice prende una sfumatura del suo colore. Nella barra i progetti dello spazio e *Library* (Templates, Archive,
-  Trash).
-- **Sul telefono** (finestra fino a 860 px) è l'app Android: testata nel colore dello spazio con il titolo che va via
-  scorrendo, sezioni in basso, un **+** piccolo sopra la lista (Add a pagina piena, nel colore dello spazio), fogli dal
-  basso, task e note a pagina piena, schede su due colonne. Tiene conto di notch, tastiera e zoom dei campi di Safari.
+- **Selettore degli spazi** (`S`): in cima alla barra laterale. La vista (Today, Lists, l'archivio…) resta cambiando
+  spazio; lo spazio scelto resta aprendo una nota o il Profilo, e al prossimo avvio. La cornice prende una sfumatura del
+  suo colore. Nella barra i progetti dello spazio scelto lì; con *All spaces* ogni spazio con i suoi progetti sotto (si
+  chiude con la sua freccia e resta chiuso), e l'elenco resta anche aprendone uno: il selettore cambia solo da sé.
+  Sopra i progetti di uno spazio c'è **Inbox**, ciò che non è in nessuno di loro, e con lo spazio scelto *All projects*,
+  che torna a tutti. Poi *Library* (Templates, Archive, Trash).
+- **Sul telefono** (finestra fino a 860 px) l'aspetto è quello dell'app Android, la navigazione è sua: un **menù
+  laterale** che si apre e si chiude, con gli spazi e i loro progetti in gerarchia (quanti elementi hanno nella sezione
+  mostrata; uno spazio si chiude con la sua freccia e resta chiuso) e in fondo le impostazioni; in alto il pulsante del
+  menù, la ricerca, i filtri e ⋯ (il cestino, e in Notes anche Templates e Archive); in basso Tasks e Notes. Testata nel colore dello spazio, con il titolo che
+  scorrendo diventa piccolo nella barra in alto, un **+** piccolo sopra la lista (Add a pagina piena, nel colore dello
+  spazio), fogli dal basso, task e note a pagina piena, schede su due colonne. Tiene conto di notch, tastiera e zoom dei
+  campi di Safari.
 - **Notes**: schede (Pinned e Others), filtri Pinned, With unchecked items, tag e checklist; la **nota** centrata, espansa, a schermo intero o **due note affiancate** con la maniglia
   per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
@@ -42,14 +48,15 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Una nota si riapre dov'era**: il cursore e il punto a cui si stava leggendo, in questo browser; *Edit* riparte dal
   cursore se è in vista, altrimenti da ciò che si sta leggendo. Sul computer una nota lunga ha la **timeline**: un punto
   per titolo (o ogni tanto una riga, se non ne ha), la parte letta piena, un clic ci va, leggendo e scrivendo.
-- **Persone, progetti, luoghi noti** e gli spazi nel Profilo.
-- **Add** (`N`): task, nota, lista o bookmark, nello spazio scelto; quello che è scritto resta finché non lo salvi
+- **Spaces** (`/spaces`, dalla matita nella barra o da *Manage spaces* nel selettore): gli spazi uno sotto l'altro; aprendone
+  uno, nome, colore, cosa conta, progetti, persone, condivisione, ordine, cancellazione.
+- **Add** (`N`): task, nota, lista o bookmark, nello spazio e nel progetto mostrati (si cambiano lì); quello che è scritto resta finché non lo salvi
   (anche chiudendo Add o ricaricando), **Clear** lo svuota. **Search** (`Ctrl K` o `/`): task e note, anche
   "due this week", "assigned to me", il nome di uno spazio; sotto ogni nota trovata, la riga dove compare la parola.
   Le note si cercano in un indice FTS5 (trigrammi: una parola si trova anche dentro un'altra, come sul telefono).
 - **Profile**: nome, tema chiaro/scuro, **Low colour** (cornice e intestazioni grigie, il colore dello spazio resta
   su nome, pallini e pulsanti principali, come sul telefono), mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
-  con l'app aperta), spazi (al massimo 5, 10 progetti ciascuno; un progetto eliminato va nel cestino), backup e
+  con l'app aperta), backup e
   ripristino nel formato del telefono, note in `.zip` (Markdown o `.pallino`), demo, cancella tutto,
   stato dello storage. **Trash** per 30 giorni.
 - **Offline**: l'app si apre dalla cache del service worker, sulla sezione usata l'ultima volta; i dati restano nel

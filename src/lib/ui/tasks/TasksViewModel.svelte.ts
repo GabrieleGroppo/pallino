@@ -8,6 +8,7 @@ import type { Space } from '$lib/data/spaces/Space';
 import { ME, type Task } from '$lib/data/tasks/Task';
 import { TaskParse } from '$lib/logic/tasks/TaskLanguage';
 import {
+	NO_PROJECT,
 	NO_TASK_FILTERS,
 	anyTaskFilter,
 	taskFiltersFromRows,
@@ -137,7 +138,8 @@ export class TasksViewModel {
 
 	/** Where the list is (from the address): its scope, quick filter, the task open and a note's tasks. */
 	show(scope: Scope, quick: QuickFilter | null, selected: TaskId | null, note: NoteId | null) {
-		const listChanged = scope.space !== this.scope.space || scope.project !== this.scope.project || quick !== this.quick || note !== this.noteFilter;
+		const listChanged =
+			scope.space !== this.scope.space || scope.project !== this.scope.project || scope.inbox !== this.scope.inbox || quick !== this.quick || note !== this.noteFilter;
 		if (!listChanged && selected === this.selectedId) return;
 		if (listChanged) this.listDirty = true;
 		this.scope = scope;
@@ -262,10 +264,11 @@ export class TasksViewModel {
 		}
 		const { filters, space, project, rows, openCount } = this.list;
 		const note = this.noteFilter ? this.notes.find((n) => n.id === this.noteFilter) : null;
-		const title = note ? note.title : project ? project.name : space ? space.name : 'All tasks';
+		const inbox = this.scope.inbox === true && space != null;
+		const title = note ? note.title : project ? project.name : inbox ? 'Inbox' : space ? space.name : 'All tasks';
 		const subtitle =
 			`${openCount} open` +
-			(note ? ' · from this note' : project ? ` · ${space?.name ?? ''}` : space ? '' : ' · all spaces');
+			(note ? ' · from this note' : project || inbox ? ` · ${space?.name ?? ''}` : space ? '' : ' · all spaces');
 		const selectedTask = this.selectedId ? this.tasks.find((t) => t.id === this.selectedId) : undefined;
 		let selected: TaskDetailState | null = null;
 		if (selectedTask) {
@@ -321,7 +324,7 @@ export class TasksViewModel {
 		};
 		const effective: TaskFilters = {
 			...filters,
-			project: project ? project.id : filters.project,
+			project: project ? project.id : this.scope.inbox ? NO_PROJECT : filters.project,
 			day: this.quick === 'today' ? 'Today' : this.quick === 'week' ? 'Week' : filters.day,
 			who: this.quick === 'mine' ? ME : filters.who
 		};
@@ -337,7 +340,7 @@ export class TasksViewModel {
 			spaces: new Map(this.spaces.map((s) => [s.id, s])),
 			projectNames: new Map(this.projects.map((p) => [p.id, p.name])),
 			space: space?.id ?? null,
-			projectPicked: project != null,
+			projectPicked: project != null || this.scope.inbox === true,
 			expanded: this.expanded,
 			today,
 			now: nowMoment

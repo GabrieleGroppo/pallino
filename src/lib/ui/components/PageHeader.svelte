@@ -1,14 +1,14 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { sectionOf } from '$lib/ui/navigation';
+	import { shell } from '$lib/ui/context';
 	import { phone } from '$lib/ui/phone.svelte';
-	import SpaceSelector from '$lib/ui/shell/SpaceSelector.svelte';
+	import Icon from './Icon.svelte';
 
 	/**
 	 * The top of a page, on the frame: its title, its [actions], the [tabs] of its views, and [rows] of more chips. On a
-	 * phone it is the Android app's header: the big title goes out of the way as the list scrolls ([collapsed]), and the
-	 * space selector stays with the tabs.
+	 * phone a bar over it has the side menu's button, Search and the [actions]; the big title under it goes out of the way
+	 * as the list scrolls ([collapsed]), and the bar has it then, small.
 	 */
 	let {
 		title,
@@ -19,6 +19,8 @@
 		actions,
 		rows
 	}: { title: string; subtitle?: string; collapsed?: boolean; lead?: Snippet; tabs?: Snippet; actions?: Snippet; rows?: Snippet } = $props();
+
+	const { menu, openSearch } = shell();
 
 	// on a phone the tabs scroll: the one chosen comes into sight
 	let tabsEl = $state<HTMLDivElement>();
@@ -32,11 +34,23 @@
 		});
 		return () => cancelAnimationFrame(raf);
 	});
-
-	const selector = $derived(phone.current && sectionOf(page.url.pathname) != null);
 </script>
 
+{#snippet pageActions()}
+	{#if actions}
+		<div class="actions" role="group" aria-label="Filters">{@render actions()}</div>
+	{/if}
+{/snippet}
+
 <header class="head" class:collapsed>
+	{#if phone.current}
+		<div class="appbar">
+			<button class="round" aria-label="Menu" aria-haspopup="dialog" aria-expanded={menu.open} onclick={() => (menu.open = !menu.open)}><Icon name="menu" size={22} /></button>
+			<span class="small" aria-hidden={!collapsed}>{title}</span>
+			<button class="round" aria-label="Search" onclick={() => openSearch()}><Icon name="search" size={22} /></button>
+			{@render pageActions()}
+		</div>
+	{/if}
 	<div class="fold">
 		<div class="top" class:with-lead={lead}>
 			{#if lead}{@render lead()}{/if}
@@ -44,15 +58,12 @@
 				<h1>{title}</h1>
 				{#if subtitle}<p>{subtitle}</p>{/if}
 			</div>
-			{#if actions}
-				<div class="actions" role="group" aria-label="Filters">{@render actions()}</div>
-			{/if}
+			{#if !phone.current}{@render pageActions()}{/if}
 		</div>
 	</div>
-	{#if tabs || selector}
+	{#if tabs}
 		<div class="bar">
-			{#if selector}<SpaceSelector look="pill" />{/if}
-			{#if tabs}<div class="tabs scroll-row" role="group" aria-label="Views" bind:this={tabsEl}>{@render tabs()}</div>{/if}
+			<div class="tabs scroll-row" role="group" aria-label="Views" bind:this={tabsEl}>{@render tabs()}</div>
 		</div>
 	{/if}
 	{#if rows}{@render rows()}{/if}
@@ -114,9 +125,51 @@
 		flex: 1;
 		min-width: 0;
 	}
+	.appbar {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 0 20px;
+	}
+	.round {
+		width: 44px;
+		height: 44px;
+		border: 0;
+		border-radius: 50%;
+		background: var(--frame-strong);
+		color: var(--frame-title);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+	}
+	.round:hover {
+		background: var(--frame-strong-hover);
+	}
+	/* the title, once the big one is out of the way */
+	.small {
+		flex: 1;
+		min-width: 0;
+		padding: 0 6px;
+		font-size: 20px;
+		font-weight: 700;
+		color: var(--frame-title);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		opacity: 0;
+		transform: translateY(6px);
+		transition:
+			opacity 0.16s ease,
+			transform 0.22s ease;
+	}
+	.collapsed .small {
+		opacity: 1;
+		transform: none;
+	}
 	@media (max-width: 860px) {
 		.head {
-			padding: calc(16px + var(--safe-top)) 0 20px;
+			padding: calc(10px + var(--safe-top)) 0 18px;
 			gap: 0;
 		}
 		/* the title's room closes from the bottom, its words fading as they go */
@@ -141,8 +194,11 @@
 			overflow: hidden;
 			flex-wrap: nowrap;
 			align-items: flex-start;
-			padding: 0 20px 0 24px;
+			padding: 10px 20px 0 24px;
 			gap: 12px;
+		}
+		.collapsed .top {
+			padding-top: 0;
 		}
 		.head :global(.lead) {
 			flex: none;
@@ -181,19 +237,14 @@
 			flex: none;
 		}
 		.bar {
-			padding-left: 20px;
-			padding-top: 18px;
+			padding-top: 16px;
 			transition: padding-top 0.22s ease;
 		}
 		.collapsed .bar {
-			padding-top: 0;
+			padding-top: 10px;
 		}
 		.tabs {
-			padding-right: 20px;
-			/* what is under the selector's side fades instead of being cut */
-			mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 24px), transparent 100%);
-			margin-left: -8px;
-			padding-left: 8px;
+			padding: 0 20px;
 		}
 	}
 </style>

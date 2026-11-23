@@ -2,8 +2,6 @@
 	import { onDestroy } from 'svelte';
 	import type { SpaceId } from '$lib/data/ids';
 	import { DAY_PART_ORDER, type DayPart, type ThemeMode } from '$lib/data/settings/AppSettings';
-	import { MAX_PROJECTS } from '$lib/data/projects/Project';
-	import { MAX_SPACES, type Space } from '$lib/data/spaces/Space';
 	import { isoTime, parseIsoTime } from '$lib/logic/time';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -12,52 +10,23 @@
 	import { download } from '$lib/ui/download';
 	import { askNotificationPermission } from '$lib/ui/notify/reminders';
 	import { phone } from '$lib/ui/phone.svelte';
-	import { PALETTES, PALETTE_NAMES } from '$lib/ui/theme/palettes';
 	import { ProfileViewModel } from './ProfileViewModel.svelte';
 	import CloudSection from '$lib/ui/cloud/CloudSection.svelte';
-	import SpaceSharing from '$lib/ui/cloud/SpaceSharing.svelte';
-	import DeleteSpaceDialog from '$lib/ui/spaces/DeleteSpaceDialog.svelte';
-	import PersonDialog from '$lib/ui/spaces/PersonDialog.svelte';
-	import type { Person } from '$lib/data/spaces/Space';
-	import { ME } from '$lib/data/tasks/Task';
-	import type { SharedSpace } from '$lib/data/sync/local/SqliteSyncStore';
 
 	const { app, toast, vm: shellVm } = shell();
 	const vm = new ProfileViewModel(app);
 	onDestroy(() => vm.dispose());
 	const s = $derived(vm.uiState);
 
-	// how each space is shared on Pallino Cloud, when the server shares
-	let sharing = $state.raw<SharedSpace[]>([]);
-	let sharingOn = $state(false);
-	const stopSharing = app.cloud.observeSharing().subscribe((v) => (sharing = v));
-	void app.cloud.capabilities().then((c) => (sharingOn = c?.sharing === true));
-	onDestroy(stopSharing);
 	// signed in, what is written here goes to the account: the demo would go to every device, Erase would come back
 	let signedIn = $state(false);
 	onDestroy(app.cloud.observeAccount().subscribe((a) => (signedIn = a.kind === 'signedIn')));
-	const sharedOf = (id: SpaceId) => (sharingOn ? (sharing.find((x) => x.spaceId === id) ?? null) : null);
-	const memberOf = (id: SpaceId) => sharedOf(id)?.role === 'member';
 
 	let confirm = $state<null | { title: string; message: string; label: string; action: () => void }>(null);
 	let backupInput = $state<HTMLInputElement>();
 	let notesInput = $state<HTMLInputElement>();
 	let notesSpace = $state<SpaceId | ''>('');
-	let newPlace = $state('');
-	let newPerson = $state<Record<string, string>>({});
-	let newProject = $state<Record<string, string>>({});
 	let busy = $state(false);
-	let deleting = $state<Space | null>(null);
-	let editingPerson = $state<{ space: SpaceId; person: Person } | null>(null);
-	// open tasks per person, for People (as the phone shows "Prefect · 2 open tasks")
-	let openByPerson = $state.raw<Map<string, number>>(new Map());
-	onDestroy(
-		app.tasks.observeTasks().subscribe((ts) => {
-			const m = new Map<string, number>();
-			for (const t of ts) if (!t.done && t.who && t.who !== ME) m.set(`${t.space}|${t.who}`, (m.get(`${t.space}|${t.who}`) ?? 0) + 1);
-			openByPerson = m;
-		})
-	);
 
 	const DAY_PART_LABEL: Record<DayPart, string> = { Morning: 'Morning', Afternoon: 'Afternoon', Evening: 'Evening' };
 	const partKey = (p: DayPart) => (p === 'Morning' ? 'morning' : p === 'Afternoon' ? 'afternoon' : 'evening') as 'morning' | 'afternoon' | 'evening';
@@ -81,17 +50,11 @@
 		}
 		await vm.update((x) => ({ ...x, webReminders: on }));
 	}
-
-	function saveSpace(space: Space, patch: Partial<Space>) {
-		void vm.updateSpace({ ...space, ...patch }).then((ok) => {
-			if (!ok) toast('Another space has that name');
-		});
-	}
 </script>
 
 <PageHeader
 	title={phone.current ? shellVm.uiState.userName || 'Profile' : 'Profile'}
-	subtitle={phone.current ? (shellVm.uiState.cloud ?? 'On this browser only') : 'Settings, spaces and your data'}
+	subtitle={phone.current ? (shellVm.uiState.cloud ?? 'On this browser only') : 'Settings and your data'}
 >
 	{#snippet lead()}
 		{#if phone.current}<span class="lead avatar">{shellVm.uiState.initials}</span>{/if}
@@ -191,156 +154,6 @@
 				Browsers show notifications only while they are open. The reminders you can count on stay on the phone; with an account, the server
 				will send them here too.
 			</p>
-		</section>
-
-		<section id="spaces">
-			<h2>Spaces</h2>
-			{#each s.spaces as space, i (space.id)}
-				<div class="space-card" style:--c={PALETTES[space.palette]?.main ?? PALETTES[0].main}>
-					<div class="space-head">
-						<input
-							class="space-name"
-							value={space.name}
-							aria-label="Space name"
-							disabled={memberOf(space.id)}
-							onchange={(e) => saveSpace(space, { name: e.currentTarget.value })}
-						/>
-						<div class="colours" role="radiogroup" aria-label="Colour" class:locked={memberOf(space.id)}>
-							{#each PALETTES as p, pi (pi)}
-								<button
-									role="radio"
-									aria-checked={space.palette === pi}
-									aria-label={PALETTE_NAMES[pi]}
-									title={PALETTE_NAMES[pi]}
-									style:background={p.main}
-									disabled={memberOf(space.id)}
-									onclick={() => saveSpace(space, { palette: pi })}
-								></button>
-							{/each}
-						</div>
-						<button class="icon" aria-label="Move up" disabled={i === 0} onclick={() => vm.moveSpace(i, i - 1)}><Icon name="chevronUp" size={18} /></button>
-						<button class="icon" aria-label="Move down" disabled={i === s.spaces.length - 1} onclick={() => vm.moveSpace(i, i + 1)}
-							><Icon name="chevronDown" size={18} /></button
-						>
-						{#if !memberOf(space.id)}
-							<button
-								class="icon danger"
-								aria-label={`Delete ${space.name}`}
-								disabled={s.spaces.length <= 1}
-								onclick={() => (deleting = space)}><Icon name="trash" size={18} /></button
-							>
-						{/if}
-					</div>
-					<label
-						>What matters here<textarea
-							rows="2"
-							disabled={memberOf(space.id)}
-							value={space.prompt}
-							placeholder="The thesis comes first. Exams matter in the weeks before them."
-							onchange={(e) => saveSpace(space, { prompt: e.currentTarget.value })}
-						></textarea></label
-					>
-					<SpaceSharing {space} shared={sharedOf(space.id)} />
-					<div class="people">
-						<span class="label">People</span>
-						{#each space.people as p (p.name)}
-							<span class="chip"
-								><button class="person" aria-label={`Edit ${p.name}`} onclick={() => (editingPerson = { space: space.id, person: p })}
-									>{p.name}{p.role ? ` · ${p.role}` : ''}</button
-								><button aria-label={`Remove ${p.name}`} onclick={() => vm.removePerson(space.id, p.name)}>×</button></span
-							>
-						{/each}
-						<form
-							onsubmit={(e) => {
-								e.preventDefault();
-								const name = (newPerson[space.id] ?? '').trim();
-								if (name) void vm.addPerson(space.id, { name, role: '' }).then((ok) => !ok && toast('Someone here has that name'));
-								newPerson = { ...newPerson, [space.id]: '' };
-							}}
-						>
-							<input
-								class="small"
-								placeholder="Add a person"
-								aria-label="Add a person"
-								value={newPerson[space.id] ?? ''}
-								oninput={(e) => (newPerson = { ...newPerson, [space.id]: e.currentTarget.value })}
-							/>
-						</form>
-					</div>
-					<div class="people">
-						<span class="label">Projects</span>
-						{#each s.projects.filter((p) => p.space === space.id) as p (p.id)}
-							<span class="chip"
-								><input
-									class="inline"
-									value={p.name}
-									aria-label="Project name"
-									onchange={(e) => {
-										const field = e.currentTarget;
-										const typed = field.value;
-										void vm.renameProject(p.id, typed).then((ok) => {
-											if (ok) return;
-											// an empty name, or one the space has: the project keeps its own
-											field.value = p.name;
-											toast(typed.trim() === '' ? 'A project needs a name' : 'This space has a project with that name');
-										});
-									}}
-								/><button
-									aria-label={`Delete ${p.name}`}
-									onclick={() =>
-										void vm.deleteProject(p.id).then((entry) => {
-											if (entry != null) toast(`Deleted “${p.name}”`, () => void vm.putBack(entry));
-										})}>×</button
-								></span
-							>
-						{/each}
-						<form
-							onsubmit={(e) => {
-								e.preventDefault();
-								const name = (newProject[space.id] ?? '').trim();
-								if (name) void vm.addProject(space.id, name).then((ok) => !ok && toast(`Up to ${MAX_PROJECTS} projects in a space: delete one to make a new one`));
-								newProject = { ...newProject, [space.id]: '' };
-							}}
-						>
-							<input
-								class="small"
-								placeholder="Add a project"
-								aria-label="Add a project"
-								value={newProject[space.id] ?? ''}
-								oninput={(e) => (newProject = { ...newProject, [space.id]: e.currentTarget.value })}
-							/>
-						</form>
-					</div>
-				</div>
-			{/each}
-			{#if s.spaces.length < MAX_SPACES}
-				<button
-					class="secondary"
-					onclick={() => {
-						const used = new Set(s.spaces.map((x) => x.palette));
-						void vm.addSpace('New space', Math.max(0, PALETTES.findIndex((_, i) => !used.has(i))));
-					}}><Icon name="plus" size={18} />New space</button
-				>
-			{/if}
-		</section>
-
-		<section>
-			<h2>Known locations</h2>
-			<p class="help">“at the main library” in a task finds them, even with more words.</p>
-			<div class="people">
-				{#each s.places as p (p.id)}
-					<span class="chip">{p.name}<button aria-label={`Remove ${p.name}`} onclick={() => vm.removePlace(p.id)}>×</button></span>
-				{/each}
-				<form
-					onsubmit={(e) => {
-						e.preventDefault();
-						void vm.addPlace(newPlace);
-						newPlace = '';
-					}}
-				>
-					<input class="small" placeholder="Add a place" aria-label="Add a place" bind:value={newPlace} />
-				</form>
-			</div>
 		</section>
 
 		<section>
@@ -485,43 +298,6 @@
 	</div>
 </div>
 
-{#if deleting}
-	{@const sp = deleting}
-	<DeleteSpaceDialog
-		space={sp}
-		spaces={s.spaces}
-		shared={(sharedOf(sp.id)?.members.length ?? 0) > 1}
-		plan={(to) => vm.movePlan(sp.id, to)}
-		onclose={() => (deleting = null)}
-		ondelete={(moveTo) => {
-			// @const follows `deleting`: what it is now, before it goes
-			const { id, name } = sp;
-			deleting = null;
-			void run('Delete', async () => {
-				const entry = await vm.deleteSpace(id, moveTo);
-				if (entry == null) return undefined;
-				toast(`Deleted “${name}”`, () => void vm.putBack(entry));
-				return undefined;
-			});
-		}}
-	/>
-{/if}
-
-{#if editingPerson}
-	{@const e = editingPerson}
-	<PersonDialog
-		person={e.person}
-		openTasks={openByPerson.get(`${e.space}|${e.person.name}`) ?? 0}
-		onsave={(p) => vm.updatePerson(e.space, e.person.name, p)}
-		onremove={() => {
-			const { space, person } = e;
-			editingPerson = null;
-			void vm.removePerson(space, person.name);
-		}}
-		onclose={() => (editingPerson = null)}
-	/>
-{/if}
-
 {#if confirm}
 	<ConfirmDialog
 		open
@@ -595,8 +371,7 @@
 		color: var(--faint);
 	}
 	input:not(.toggle),
-	select,
-	textarea {
+	select {
 		border: 1px solid transparent;
 		background: var(--chip);
 		border-radius: 12px;
@@ -604,9 +379,6 @@
 		font-size: 15px;
 		color: var(--text);
 		outline-offset: -1px;
-	}
-	textarea {
-		resize: vertical;
 	}
 	.row2,
 	.row3 {
@@ -643,108 +415,6 @@
 		background: var(--accent);
 		border-color: var(--accent);
 		color: var(--on-accent);
-	}
-	.space-card {
-		border: 1px solid var(--line);
-		border-radius: 20px;
-		padding: 16px 18px;
-		box-shadow: inset 5px 0 0 var(--c);
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-	}
-	.space-head {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		flex-wrap: wrap;
-	}
-	input.space-name:not(.toggle) {
-		font-size: 17px;
-		font-weight: 700;
-		flex: 1 1 160px;
-	}
-	.colours.locked {
-		opacity: 0.5;
-	}
-	.colours {
-		display: flex;
-		gap: 4px;
-	}
-	.colours button {
-		width: 22px;
-		height: 22px;
-		border-radius: 50%;
-		border: 2px solid transparent;
-		padding: 0;
-	}
-	.colours button[aria-checked='true'] {
-		box-shadow: 0 0 0 2px var(--text);
-	}
-	.icon {
-		width: 34px;
-		height: 34px;
-		border-radius: 50%;
-		border: 0;
-		background: var(--chip);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-	.icon:disabled {
-		opacity: 0.35;
-	}
-	.person {
-		border: 0;
-		background: none;
-		padding: 0;
-		font: inherit;
-		color: inherit;
-		cursor: pointer;
-	}
-	.people {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		align-items: center;
-	}
-	.label {
-		font-size: 13px;
-		color: var(--faint);
-		margin-right: 4px;
-	}
-	.chip {
-		display: flex;
-		align-items: center;
-		gap: 2px;
-		background: var(--chip);
-		border-radius: 999px;
-		padding: 3px 4px 3px 12px;
-		font-size: 14px;
-	}
-	.chip button {
-		border: 0;
-		background: none;
-		width: 22px;
-		height: 22px;
-		border-radius: 50%;
-		font-size: 16px;
-		color: var(--muted);
-	}
-	input.inline:not(.toggle) {
-		border: 0;
-		background: transparent;
-		padding: 0;
-		width: 9em;
-		font-size: 14px;
-	}
-	input.small:not(.toggle) {
-		padding: 5px 14px;
-		border: 1px dashed color-mix(in srgb, var(--outline) 55%, transparent);
-		background: transparent;
-		border-radius: 999px;
-		font-size: 14px;
-		width: 160px;
 	}
 	.buttons {
 		display: flex;
@@ -803,8 +473,7 @@
 			scrollbar-width: none;
 		}
 		input:not(.toggle),
-		select,
-		textarea {
+		select {
 			min-height: 46px;
 			border-radius: 14px;
 			font-size: 16px;
@@ -823,13 +492,6 @@
 		}
 		.import select {
 			flex: 1;
-		}
-		input.small:not(.toggle),
-		input.inline:not(.toggle) {
-			min-height: 0;
-		}
-		input.small:not(.toggle) {
-			min-height: 36px;
 		}
 		.row3,
 		.row2 {

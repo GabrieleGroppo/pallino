@@ -20,6 +20,8 @@ export interface SidebarSpace {
 	/** Its open tasks and its notes, whatever is shown. */
 	counts: Record<Section, number>;
 	projects: SidebarProject[];
+	/** What the section shown has in none of its projects. */
+	inbox: number;
 }
 
 export interface ShellUiState {
@@ -123,12 +125,15 @@ export class ShellViewModel {
 		const counts: Record<Section, number> = { tasks: 0, notes: 0 };
 		const bySpace = new Map<string, Record<Section, number>>();
 		const byProject = new Map<string, number>();
+		const inbox = new Map<string, number>();
 		const count = (section: Section, space: string, project: string | null, n: number) => {
 			counts[section] += n;
 			const of = bySpace.get(space) ?? { tasks: 0, notes: 0 };
 			of[section] += n;
 			bySpace.set(space, of);
-			if (project && section === this.section) byProject.set(project, (byProject.get(project) ?? 0) + n);
+			if (section !== this.section) return;
+			if (project) byProject.set(project, (byProject.get(project) ?? 0) + n);
+			else inbox.set(space, (inbox.get(space) ?? 0) + n);
 		};
 		for (const c of this.taskCounts) count('tasks', c.space, c.project, c.count);
 		// the templates have their library: they aren't notes to count
@@ -148,7 +153,8 @@ export class ShellViewModel {
 				counts: bySpace.get(space.id) ?? { tasks: 0, notes: 0 },
 				projects: this.projects
 					.filter((p) => p.space === space.id)
-					.map((p) => ({ id: p.id, name: p.name, count: byProject.get(p.id) ?? 0 }))
+					.map((p) => ({ id: p.id, name: p.name, count: byProject.get(p.id) ?? 0 })),
+				inbox: inbox.get(space.id) ?? 0
 			}))
 		};
 	}

@@ -85,7 +85,10 @@
 	class:dragging={drag != null}
 	style:--width={`${width}px`}
 	style:--drag={drag ? `${drag}px` : undefined}
-	onclose={onclose}
+	onclose={() => {
+		// the event comes a moment after: the dialog may have been opened again
+		if (!el?.open) onclose();
+	}}
 	onclick={(e) => {
 		// a click on the backdrop (the dialog itself, outside its content) closes it
 		if (e.target === el) onclose();
