@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { openSpace } from './helpers';
 
 /*
  * The web app signed in to Pallino Cloud, in a real browser, as the server serves it (playwright.cloud.config.ts):
@@ -104,7 +105,7 @@ test('a space shared by link: the other account joins, and sees what is in it', 
 	await addTask(o, 'Buy bread for everyone');
 	await o.goto('/profile');
 	await expect(cloud(o).getByText(/In step with your account/)).toBeVisible();
-	await o.getByRole('button', { name: 'Invite…' }).first().click();
+	await (await openSpace(o, 'Personal')).getByRole('button', { name: 'Invite…' }).click();
 	const link = await o.getByLabel('Link of the invitation').inputValue();
 	expect(link).toMatch(/\/invite#[A-Za-z0-9_-]{43}$/);
 
@@ -125,13 +126,20 @@ test('a space shared by link: the other account joins, and sees what is in it', 
 	await expect(m.getByRole('heading', { name: 'Personal' })).toBeVisible();
 	await m.getByRole('button', { name: /Join “Personal”/ }).click();
 	await expect(m.locator('[data-task]').filter({ hasText: 'Buy bread for everyone' })).toBeVisible();
-	await m.goto('/profile');
-	await expect(m.getByText(/Owned by @/)).toBeVisible();
-	await expect(m.getByRole('button', { name: 'Leave' })).toBeVisible();
+	const joined = m.getByRole('article', { name: /^Personal/ }).filter({ has: m.getByText(/Owned by @/) });
+	await m.goto('/spaces');
+	// the member's own Personal may be there too: the one shared is the one that says whose it is
+	for (const head of await m.getByRole('article').getByRole('button', { expanded: false }).all()) {
+		await head.click();
+		if (await joined.count()) break;
+	}
+	await expect(joined.getByText(/Owned by @/)).toBeVisible();
+	await expect(joined.getByRole('button', { name: 'Leave' })).toBeVisible();
 	// the owner was named in the space with the profile's name at the first invitation, not by the username
-	await expect(m.locator('.chip').filter({ hasText: 'Olga Test' })).toBeVisible();
+	await expect(joined.getByRole('button', { name: 'Edit Olga Test' })).toBeVisible();
 	// a member neither renames nor deletes the owner's space
-	await expect(m.getByRole('button', { name: 'Delete Personal', exact: true })).toHaveCount(0);
+	await expect(joined.getByLabel('Space name')).toBeDisabled();
+	await expect(joined.getByRole('button', { name: /^Delete Personal/ })).toHaveCount(0);
 });
 
 test('a picture of a note comes from the account: drawn once its bytes are the ones its name says, its room until then', async ({ browser }) => {

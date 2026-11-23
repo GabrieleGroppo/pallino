@@ -1,11 +1,9 @@
 import { forgetPlaces } from '$lib/ui/notes/notePlace';
 import type { AppContainer } from '$lib/app/AppContainer';
-import type { PlaceId, ProjectId, SpaceId } from '$lib/data/ids';
-import type { Place } from '$lib/data/places/Place';
-import type { Project } from '$lib/data/projects/Project';
+import type { SpaceId } from '$lib/data/ids';
 import { DEFAULT_SETTINGS, type AppSettings } from '$lib/data/settings/AppSettings';
 import type { ImportSummary } from '$lib/data/transfer/TransferRepository';
-import type { Person, Space } from '$lib/data/spaces/Space';
+import type { Space } from '$lib/data/spaces/Space';
 import { isoDate } from '$lib/logic/time';
 import type { NoteFormat } from '$lib/data/transfer/NoteFiles';
 
@@ -20,23 +18,19 @@ export interface StorageInfo {
 export interface ProfileUiState {
 	settings: AppSettings;
 	spaces: Space[];
-	projects: Project[];
-	places: Place[];
 	storage: StorageInfo | null;
 }
 
-/** Profile & settings (ui/profile/ProfileViewModel.kt): who you are, preferences, spaces, data in and out. */
+/** Profile & settings (ui/profile/ProfileViewModel.kt): who you are, preferences, data in and out. */
 export class ProfileViewModel {
-	uiState = $state.raw<ProfileUiState>({ settings: DEFAULT_SETTINGS, spaces: [], projects: [], places: [], storage: null });
+	uiState = $state.raw<ProfileUiState>({ settings: DEFAULT_SETTINGS, spaces: [], storage: null });
 	private readonly stops: (() => void)[] = [];
 
 	constructor(private readonly app: AppContainer) {
 		const set = (patch: Partial<ProfileUiState>) => (this.uiState = { ...this.uiState, ...patch });
 		this.stops.push(
 			app.settings.observeSettings().subscribe((settings) => set({ settings })),
-			app.spaces.observeSpaces().subscribe((spaces) => set({ spaces })),
-			app.projects.observeProjects().subscribe((projects) => set({ projects })),
-			app.places.observePlaces().subscribe((places) => set({ places }))
+			app.spaces.observeSpaces().subscribe((spaces) => set({ spaces }))
 		);
 		void this.loadStorage();
 	}
@@ -68,65 +62,6 @@ export class ProfileViewModel {
 
 	update(change: (s: AppSettings) => AppSettings) {
 		return this.app.settings.update(change);
-	}
-
-	addSpace(name: string, palette: number) {
-		return this.app.spaces.add(name, palette);
-	}
-
-	updateSpace(space: Space) {
-		return this.app.spaces.update(space);
-	}
-
-	moveSpace(from: number, to: number) {
-		return this.app.spaces.move(from, to);
-	}
-
-	updatePerson(space: SpaceId, name: string, person: Person) {
-		return this.app.spaces.updatePerson(space, name, person);
-	}
-
-	/** What Move and delete does to the projects of [from], into [to]. */
-	movePlan(from: SpaceId, to: SpaceId) {
-		return this.app.spaces.movePlan(from, to);
-	}
-
-	deleteSpace(id: SpaceId, moveTo: SpaceId | null = null) {
-		return this.app.spaces.delete(id, moveTo);
-	}
-
-	addPerson(space: SpaceId, person: Person) {
-		return this.app.spaces.addPerson(space, person);
-	}
-
-	removePerson(space: SpaceId, name: string) {
-		return this.app.spaces.removePerson(space, name);
-	}
-
-	renameProject(id: ProjectId, name: string) {
-		return this.app.projects.rename(id, name);
-	}
-
-	deleteProject(id: ProjectId) {
-		return this.app.projects.delete(id);
-	}
-
-	/** False when the space has its ten projects already. */
-	async addProject(space: SpaceId, name: string): Promise<boolean> {
-		return (await this.app.projects.ensure(space, name)) != null;
-	}
-
-	/** Puts back what went to the trash (a project, from its toast). */
-	putBack(entry: number) {
-		return this.app.trash.restore(entry);
-	}
-
-	addPlace(name: string) {
-		return this.app.places.add(name);
-	}
-
-	removePlace(id: PlaceId) {
-		return this.app.places.remove(id);
 	}
 
 	async backup(): Promise<{ name: string; text: string }> {

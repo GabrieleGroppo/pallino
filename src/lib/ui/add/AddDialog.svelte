@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
-	import type { SpaceId } from '$lib/data/ids';
+	import type { ProjectId, SpaceId } from '$lib/data/ids';
 	import type { NoteType } from '$lib/data/notes/Note';
 	import { settingsFromRows } from '$lib/data/settings/AppSettings';
 	import { bookmarkUrl, writeBookmark } from '$lib/logic/notes/bookmarks';
-	import { TaskParse } from '$lib/logic/tasks/TaskLanguage';
+	import { TaskParse, projectSlug } from '$lib/logic/tasks/TaskLanguage';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { grow } from '$lib/ui/components/grow';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -30,6 +30,7 @@
 
 	let current = $state<Mode>('task');
 	let spaceId = $state<SpaceId | null>(null);
+	let projectId = $state<ProjectId | null>(null);
 	let text = $state('');
 	let title = $state('');
 	let body = $state('');
@@ -42,16 +43,31 @@
 
 	const spaces = $derived(vm.uiState.spaces.map((r) => r.space));
 	const space = $derived(spaces.find((s) => s.id === spaceId) ?? spaces[0] ?? null);
+	/** The projects of the space it goes to, and the one it goes in (none: the space's inbox). */
+	const projects = $derived(vm.uiState.spaces.find((r) => r.space.id === space?.id)?.projects ?? []);
+	const project = $derived(projects.find((p) => p.id === projectId) ?? null);
+
+	/** What is shown behind Add: where it opens. */
+	const shown = $derived(`${scope.space ?? ''}/${scope.project ?? ''}`);
+
+	/** Another space: its own project when it is the one shown, else its inbox. */
+	function chooseSpace(id: SpaceId) {
+		spaceId = id;
+		projectId = scope.space === id ? scope.project : null;
+	}
 
 	/*
 	 * What is written stays until it is saved, as on the phone: closing Add (Esc, a click outside) or reloading the
-	 * page keeps it, in its mode and space. Kept in this browser only (localStorage), a convenience: without it Add
-	 * starts empty.
+	 * page keeps it, in its mode, space and project. Kept in this browser only (localStorage), a convenience: without it
+	 * Add starts empty.
 	 */
 	const DRAFT_KEY = 'pallino.addDraft';
 	interface Draft {
 		mode: Mode;
 		space: SpaceId | null;
+		project?: ProjectId | null;
+		/** What was shown as it was written ([shown]): opened over something else, Add goes there. */
+		from?: string;
 		text: string;
 		title: string;
 		body: string;
@@ -69,12 +85,15 @@
 		}
 	}
 
+	/** What was shown when Add was opened last. */
+	let from = $state('');
+
 	// a note on its way to the database: until it is there, the draft stays as it was (save)
 	let saving = $state(false);
 
 	// written as it changes; an empty form leaves nothing behind
 	$effect(() => {
-		const d: Draft = { mode: current, space: spaceId, text, title, body, url };
+		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, title, body, url };
 		if (!restored || saving) return;
 		try {
 			if (hasWords(d)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -84,7 +103,8 @@
 		}
 	});
 
-	// each opening finds what was left, or starts in the space shown (or the one Add used last)
+	// each opening finds what was left, and is in the space and the project shown (or in the space Add used last): what
+	// was chosen here for something left stays, opened again over the same page
 	$effect(() => {
 		if (!open) return;
 		const wanted = mode;
@@ -100,14 +120,19 @@
 					body = d.body;
 					url = d.url;
 					spaceId = d.space;
+					projectId = d.project ?? null;
+					from = d.from ?? shown;
 				}
 			}
 			const draft = hasWords({ text, title, body, url });
 			if (wanted) current = wanted;
-			if (!draft || !spaces.some((s) => s.id === spaceId)) {
+			const elsewhere = scope.space != null && from !== shown;
+			if (!draft || elsewhere || !spaces.some((s) => s.id === spaceId)) {
 				const last = settingsFromRows(values).currentSpace;
 				spaceId = scope.space ?? (spaces.some((s) => s.id === last) ? last : (spaces[0]?.id ?? null));
+				projectId = scope.project;
 			}
+			from = shown;
 		});
 	});
 
@@ -132,7 +157,7 @@
 	const parse = $derived(current === 'task' && text.trim() ? new TaskParse(text, places, app.clock.now(), settingsFromRows(values).dayParts) : null);
 
 	/** The task just added, said in Add itself (a toast would be under it), with its Undo, until the next is written. */
-	let added = $state.raw<{ space: string; undo: () => Promise<void> } | null>(null);
+	let added = $state.raw<{ where: string; undo: () => Promise<void> } | null>(null);
 	$effect(() => {
 		if (hasWords({ text, title, body, url }) || !open) untrack(() => (added = null));
 	});
@@ -143,14 +168,15 @@
 		if (current === 'task') {
 			if (!parse) return;
 			const t = parse.toTask(space.id);
-			if (!parse.projectToken && scope.project && scope.space === space.id) t.projectId = scope.project;
+			if (!parse.projectToken) t.projectId = project?.id ?? null;
+			const where = `Added to ${space.name}${project && !parse.projectToken ? ` · ${project.name}` : ''}`;
 			const made = await app.tasks.add(t, parse.projectToken);
 			const undo = async () => void (await app.tasks.deleteTree(made.id));
 			text = '';
 			// emptying the field forgets the one before; this one comes after
 			await tick();
-			if (open) added = { space: space.name, undo };
-			else toast(`Added to ${space.name}`, undo);
+			if (open) added = { where, undo };
+			else toast(where, undo);
 			return;
 		}
 		let noteBody = body;
@@ -184,7 +210,7 @@
 				title: current === 'bookmark' ? '' : kept.title,
 				body: noteBody,
 				pinned: false,
-				projectId: scope.project && scope.space === space.id ? scope.project : null,
+				projectId: project?.id ?? null,
 				type,
 				archived: false
 			})
@@ -198,12 +224,19 @@
 		void goto(noteHref(n.id));
 	}
 
+	/** An &project written in the task is the one it goes in: the space's, or one made for it. */
+	const written = $derived.by(() => {
+		const token = parse?.projectToken;
+		if (token == null) return null;
+		return projects.find((p) => projectSlug(p.name).toLowerCase() === token.toLowerCase())?.name ?? `&${token}`;
+	});
+
 	const canSave = $derived(
 		current === 'task' ? !!parse : current === 'bookmark' ? bookmarkUrl(url) != null : title.trim() !== '' || body.trim() !== ''
 	);
 </script>
 
-<Dialog {open} label="Add" {onclose} width={640} full>
+<Dialog {open} label="Add" {onclose} width={780} full>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Ctrl Enter saves from any field) -->
 	<form
 		class="add"
@@ -229,10 +262,19 @@
 		<div class="top">
 			<label class="space">
 				<span class="dot"></span><span class="space-name">{space?.name ?? ''}</span><Icon name="unfold" size={18} />
-				<select aria-label="Space" value={space?.id} onchange={(e) => (spaceId = e.currentTarget.value as SpaceId)}>
+				<select aria-label="Space" value={space?.id} onchange={(e) => chooseSpace(e.currentTarget.value as SpaceId)}>
 					{#each spaces as sp (sp.id)}<option value={sp.id}>{sp.name}</option>{/each}
 				</select>
 			</label>
+			{#if projects.length > 0 || written}
+				<label class="space project">
+					<Icon name={project || written ? 'folder' : 'inbox'} size={18} /><span class="space-name">{written ?? project?.name ?? 'Inbox'}</span><Icon name="unfold" size={18} />
+					<select aria-label="Project" value={project?.id ?? ''} onchange={(e) => (projectId = (e.currentTarget.value || null) as ProjectId | null)}>
+						<option value="">Inbox</option>
+						{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+					</select>
+				</label>
+			{/if}
 			<div class="modes" role="radiogroup" aria-label="What to add">
 				{#each MODES as m (m.id)}
 					<button type="button" role="radio" aria-checked={current === m.id} aria-label={m.label} title={m.label} onclick={() => (current = m.id)}>
@@ -288,7 +330,7 @@
 
 		<footer>
 			{#if added}
-				<span class="added" role="status"><Icon name="check" size={18} />Added to {added.space}</span>
+				<span class="added" role="status"><Icon name="check" size={18} />{added.where}</span>
 				<button
 					type="button"
 					class="ghost"
@@ -323,10 +365,10 @@
 		flex-wrap: wrap;
 		gap: 10px;
 		align-items: center;
-		justify-content: space-between;
 		transition: background-color 0.25s ease;
 	}
 	.modes {
+		margin-left: auto;
 		display: flex;
 		background: rgba(0, 0, 0, 0.18);
 		border-radius: 999px;
@@ -353,7 +395,7 @@
 	.space {
 		position: relative;
 		height: 42px;
-		max-width: 240px;
+		max-width: 168px;
 		padding: 0 12px 0 16px;
 		border-radius: 999px;
 		background: rgba(0, 0, 0, 0.18);
@@ -556,13 +598,22 @@
 		}
 		.top,
 		:global(:root[data-colour='low']) .top {
-			flex-wrap: nowrap;
+			display: grid;
+			grid-template: 'space modes' auto 'project project' auto / minmax(0, 1fr) auto;
+			justify-items: start;
 			padding: 0;
 			background: none;
 			gap: 8px;
 		}
+		.modes {
+			grid-area: modes;
+		}
+		.project {
+			grid-area: project;
+		}
 		.space {
 			min-width: 0;
+			max-width: 100%;
 			height: 44px;
 			padding: 0 9px 0 13px;
 			gap: 7px;

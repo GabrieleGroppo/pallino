@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { MAX_SPACES } from '$lib/data/spaces/Space';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { shell } from '$lib/ui/context';
@@ -29,8 +30,9 @@
 		if (!name.trim()) return;
 		const id = await vm.addSpace(name, palette);
 		onclose();
-		if (id) void goto(sectionHref('tasks', { space: id, project: null }));
-		else toast(`There can be ${MAX_SPACES} spaces at most`);
+		// from the page of the spaces, it opens there
+		if (id && page.url.pathname !== '/spaces') void goto(sectionHref('tasks', { space: id, project: null }));
+		else if (!id) toast(`There can be ${MAX_SPACES} spaces at most`);
 	}
 </script>
 
@@ -38,7 +40,7 @@
 	<form class="box" onsubmit={create}>
 		<h2>New space</h2>
 		{#if count >= MAX_SPACES}
-			<p>There are already {MAX_SPACES} spaces, the most there can be. Delete one in Profile to make another.</p>
+			<p>There are already {MAX_SPACES} spaces, the most there can be. Delete one in Spaces to make another.</p>
 		{:else}
 			<!-- svelte-ignore a11y_autofocus -->
 			<input bind:value={name} placeholder="University, Work, Home…" aria-label="Name" autofocus />

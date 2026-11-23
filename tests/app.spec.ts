@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { TODAY, start } from './helpers';
+import { openSpace, start, TODAY } from './helpers';
 
 test.describe('Tasks', () => {
 	test('shows the demo grouped by day, like the design', async ({ page }) => {
@@ -62,7 +62,7 @@ test.describe('Tasks', () => {
 		await page.getByRole('button', { name: 'Today', exact: true }).click();
 		await expect(page.getByRole('listbox', { name: 'Tasks' }).getByRole('heading', { name: /Inbox/ })).toBeHidden();
 		await page.getByRole('button', { name: 'Space: All spaces' }).click();
-		await page.getByRole('group', { name: 'Spaces' }).getByRole('link', { name: /Rotaract/ }).click();
+		await page.getByRole('group', { name: 'Spaces', exact: true }).getByRole('link', { name: /Rotaract/ }).click();
 		await expect(page.getByRole('heading', { name: 'Rotaract', level: 1 })).toBeVisible();
 		// the view stays, in the space chosen
 		await expect(page.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -72,10 +72,152 @@ test.describe('Tasks', () => {
 		await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Thesis/ })).toHaveCount(0);
 	});
 
+	test('with all spaces the sidebar has each one and its projects, and keeps them when one is chosen', async ({ page }) => {
+		await start(page);
+		const main = page.getByRole('navigation', { name: 'Main' });
+		const tree = main.getByRole('group', { name: 'Spaces and projects' });
+		const rows = [/All spaces\s*16$/, /University\s*7$/, /Inbox\s*1$/, /Thesis\s*2$/, /Exams\s*4$/, /Personal\s*3$/, /Inbox\s*2$/, /Paperwork\s*1$/, /Rotaract\s*6$/, /Inbox\s*1$/, /Charity dinner\s*5$/];
+		await expect(tree.getByRole('link')).toHaveText(rows);
+		await expect(main.getByRole('link', { name: 'Templates' })).toBeVisible();
+
+		// a project, then a space: the page is theirs, the selector and the tree stay
+		await tree.getByRole('link', { name: /^Thesis/ }).click();
+		await expect(page.getByRole('heading', { name: 'Thesis', level: 1 })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Space: All spaces' })).toBeVisible();
+		await expect(tree.getByRole('link')).toHaveText(rows);
+		await expect(tree.getByRole('link', { name: /^Thesis/ })).toHaveAttribute('aria-current', 'true');
+		await tree.getByRole('link', { name: /^Rotaract/ }).click();
+		await expect(page.getByRole('heading', { name: 'Rotaract', level: 1 })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Space: All spaces' })).toBeVisible();
+		await expect(tree.getByRole('link')).toHaveText(rows);
+		// after a reload too, and in Notes; all spaces are back from the tree
+		await page.reload();
+		await expect(page.getByRole('heading', { name: 'Rotaract', level: 1 })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Space: All spaces' })).toBeVisible();
+		await main.getByRole('link', { name: /^Notes/ }).click();
+		await expect(page.getByRole('heading', { name: 'Rotaract', level: 1 })).toBeVisible();
+		await expect(tree.getByRole('link', { name: /^Rotaract/ })).toHaveAttribute('aria-current', 'true');
+		await tree.getByRole('link', { name: /All spaces/ }).click();
+		await expect(page.getByRole('heading', { name: 'All notes', level: 1 })).toBeVisible();
+
+		// the selector has the last word: a space chosen there has its projects alone, and all of them the tree again
+		await tree.getByRole('link', { name: /^University/ }).click();
+		await page.getByRole('button', { name: 'Space: All spaces' }).click();
+		await page.getByRole('group', { name: 'Spaces', exact: true }).getByRole('link', { name: /University/ }).click();
+		await expect(page.getByRole('button', { name: 'Space: University' })).toBeVisible();
+		await expect(tree).toHaveCount(0);
+		await expect(main.getByRole('heading', { name: 'Projects' })).toBeVisible();
+		await main.getByRole('link', { name: /^Exams/ }).click();
+		await expect(page.getByRole('heading', { name: 'Exams', level: 1 })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Space: University' })).toBeVisible();
+		await page.getByRole('button', { name: 'Space: University' }).click();
+		await page.getByRole('group', { name: 'Spaces', exact: true }).getByRole('link', { name: /All spaces/ }).click();
+		await expect(tree.getByRole('link')).toHaveCount(11);
+	});
+
+	test('a space has all its projects, and an inbox for what is in none', async ({ page }) => {
+		await start(page);
+		const main = page.getByRole('navigation', { name: 'Main' });
+		const tasks = page.locator('[data-task]');
+		await page.keyboard.press('s');
+		await page.getByRole('group', { name: 'Spaces', exact: true }).getByRole('link', { name: /University/ }).click();
+		const projects = main.locator('.group').filter({ has: page.getByRole('heading', { name: 'Projects' }) });
+		await expect(projects.getByRole('link')).toHaveText([/All projects\s*7$/, /Inbox\s*1$/, /Thesis\s*2$/, /Exams\s*4$/]);
+		await expect(projects.getByRole('link', { name: /All projects/ })).toHaveAttribute('aria-current', 'true');
+
+		// the inbox, as a project; what is written there is in no project
+		await projects.getByRole('link', { name: /Inbox/ }).click();
+		await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
+		await expect(page.getByText('1 open · University')).toBeVisible();
+		await expect(tasks).toHaveCount(1);
+		await page.getByPlaceholder(/Add a task/).fill('Return the library books');
+		await page.getByPlaceholder(/Add a task/).press('Enter');
+		await expect(tasks).toHaveCount(2);
+		await expect(projects.getByRole('link', { name: /Inbox/ })).toHaveText(/2$/);
+		// its notes too, and after a reload
+		await main.getByRole('link', { name: /^Notes/ }).click();
+		await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
+		await page.reload();
+		await expect(projects.getByRole('link', { name: /Inbox/ })).toHaveAttribute('aria-current', 'true');
+		await main.getByRole('link', { name: /^Tasks/ }).click();
+		await expect(tasks).toHaveCount(2);
+
+		// out of a project, all of them
+		await projects.getByRole('link', { name: /Thesis/ }).click();
+		await expect(page.getByRole('heading', { name: 'Thesis', level: 1 })).toBeVisible();
+		await projects.getByRole('link', { name: /All projects/ }).click();
+		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
+		await expect(page.getByText('8 open')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Space: University' })).toBeVisible();
+	});
+
+	test('Add opens in the space and the project shown, and both can be changed there', async ({ page }) => {
+		await start(page);
+		const main = page.getByRole('navigation', { name: 'Main' });
+		const add = page.getByRole('dialog', { name: 'Add' });
+		const space = add.getByLabel('Space', { exact: true });
+		const project = add.getByLabel('Project', { exact: true });
+		const says = async (s: string, p: string) => {
+			await expect(space.locator('option:checked')).toHaveText(s);
+			await expect(project.locator('option:checked')).toHaveText(p);
+		};
+		await main.getByRole('link', { name: /^Exams/ }).click();
+		await expect(page.getByRole('heading', { name: 'Exams', level: 1 })).toBeVisible();
+		await page.keyboard.press('n');
+		await says('University', 'Exams');
+		// another project, and another space, whose inbox it goes to
+		await project.selectOption({ label: 'Thesis' });
+		await add.getByRole('textbox', { name: 'Task' }).fill('Write the abstract');
+		await page.keyboard.press('Enter');
+		await expect(add.getByRole('status')).toContainText('Added to University · Thesis');
+		await space.selectOption({ label: 'Rotaract' });
+		await says('Rotaract', 'Inbox');
+		await add.getByRole('button', { name: 'Close' }).click();
+
+		// a project written in the task is the one it goes in
+		await page.keyboard.press('n');
+		await says('University', 'Exams');
+		await add.getByRole('textbox', { name: 'Task' }).fill('Read chapter 5 &thesis');
+		await expect(add.locator('.project')).toContainText('Thesis');
+
+		// what is left there stays as it was chosen, opened again here; over another project, it is that one's
+		await project.selectOption({ label: 'Inbox' });
+		await add.getByRole('textbox', { name: 'Task' }).fill('Left here');
+		await add.getByRole('button', { name: 'Close' }).click();
+		await page.keyboard.press('n');
+		await says('University', 'Inbox');
+		await add.getByRole('button', { name: 'Close' }).click();
+		await main.getByRole('link', { name: /^Charity dinner/ }).click();
+		await expect(page.getByRole('heading', { name: 'Charity dinner', level: 1 })).toBeVisible();
+		await page.keyboard.press('n');
+		await says('Rotaract', 'Charity dinner');
+		await expect(add.getByRole('textbox', { name: 'Task' })).toHaveValue('Left here');
+		// a note too
+		await add.getByRole('radio', { name: 'Note' }).click();
+		await add.getByLabel('Title').fill('Tables');
+		await add.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByRole('article', { name: 'Tables' })).toBeVisible();
+		await main.getByRole('link', { name: /^Notes/ }).click();
+		await expect(page.getByRole('heading', { name: 'Charity dinner', level: 1 })).toBeVisible();
+		await expect(page.locator('[data-note]').filter({ hasText: 'Tables' })).toBeVisible();
+	});
+
+	test('a space of the sidebar closes, and stays closed', async ({ page }) => {
+		await start(page);
+		const tree = page.getByRole('navigation', { name: 'Main' }).getByRole('group', { name: 'Spaces and projects' });
+		await tree.getByRole('button', { name: 'Close University' }).click();
+		await expect(tree.getByRole('link', { name: /Thesis/ })).toHaveCount(0);
+		await page.reload();
+		await expect(tree.getByRole('link', { name: /Paperwork/ })).toBeVisible();
+		await expect(tree.getByRole('link', { name: /Thesis/ })).toHaveCount(0);
+		await tree.getByRole('button', { name: 'Open University' }).click();
+		await expect(tree.getByRole('link', { name: /Thesis/ })).toBeVisible();
+	});
+
 	test('the space selector: S opens it, the arrows choose, Esc closes; the space stays at the next start', async ({ page }) => {
 		await start(page);
 		await page.keyboard.press('s');
-		const spaces = page.getByRole('group', { name: 'Spaces' });
+		const spaces = page.getByRole('group', { name: 'Spaces', exact: true });
 		await expect(spaces.getByRole('link', { name: /All spaces/ })).toBeFocused();
 		await page.keyboard.press('Escape');
 		await expect(spaces).toBeHidden();
@@ -381,11 +523,74 @@ test.describe('Notes, as on the phone', () => {
 	});
 });
 
+test.describe('Spaces', () => {
+	test('have a page of their own, out of the settings', async ({ page }) => {
+		await start(page);
+		await page.goto('/profile');
+		await expect(page.getByRole('heading', { name: 'Your data' })).toBeVisible();
+		await expect(page.locator('.panel').getByRole('heading', { name: /^(Spaces|Known locations)$/ })).toHaveCount(0);
+
+		// from the selector, with the space chosen open; from the sidebar, all of them a line each
+		await page.goto('/tasks');
+		await page.getByRole('link', { name: 'Manage spaces' }).click();
+		await expect(page.getByRole('heading', { name: 'Spaces', level: 1 })).toBeVisible();
+		await expect(page.getByRole('article')).toHaveCount(3);
+		await expect(page.getByLabel('Space name')).toHaveCount(0);
+		await page.keyboard.press('s');
+		await page.getByRole('group', { name: 'Spaces', exact: true }).getByRole('link', { name: /Personal/ }).click();
+		await page.keyboard.press('s');
+		await page.getByRole('link', { name: 'Manage spaces' }).click();
+		await expect(page.getByLabel('Space name')).toHaveValue('Personal');
+	});
+
+	test('are renamed, coloured, moved and filled where they are written', async ({ page }) => {
+		await start(page);
+		const card = await openSpace(page, 'Personal');
+		// a name another has isn't taken: the field has its own again
+		await card.getByLabel('Space name').fill('Rotaract');
+		await page.keyboard.press('Enter');
+		await expect(page.getByText('Another space has that name')).toBeVisible();
+		await expect(card.getByLabel('Space name')).toHaveValue('Personal');
+		await card.getByLabel('Space name').fill('');
+		await page.keyboard.press('Enter');
+		await expect(page.getByText('A space needs a name')).toBeVisible();
+		await expect(card.getByLabel('Space name')).toHaveValue('Personal');
+
+		await card.getByRole('radio', { name: 'Teal' }).click();
+		await expect(card.getByRole('radio', { name: 'Teal' })).toBeChecked();
+		const add = card.getByRole('textbox', { name: 'Add a project' });
+		await add.fill('Garden');
+		await add.press('Enter');
+		await expect(card.getByLabel('Project name')).toHaveCount(2);
+		await expect(add).toHaveValue('');
+		const person = card.getByRole('textbox', { name: 'Add a person' });
+		await person.fill('Anna');
+		await person.press('Enter');
+		await expect(card.getByRole('button', { name: 'Edit Anna' })).toBeVisible();
+		await expect(card).toContainText('2 projects · 1 person');
+		// a project with a name there already is refused, and keeps its own
+		await card.getByLabel('Project name').nth(1).fill('Paperwork');
+		await page.keyboard.press('Enter');
+		await expect(page.getByText('This space has a project with that name')).toBeVisible();
+		await expect(card.getByLabel('Project name').nth(1)).toHaveValue('Garden');
+
+		await card.getByRole('button', { name: 'Move up' }).click();
+		await expect(page.getByRole('article').first()).toHaveAccessibleName('Personal');
+		await page.reload();
+		await expect(page.getByRole('article').first()).toHaveAccessibleName('Personal');
+		// one made here opens here
+		await page.getByRole('button', { name: 'New space' }).last().click();
+		await page.getByRole('dialog', { name: 'New space' }).getByLabel('Name').fill('Home');
+		await page.getByRole('dialog', { name: 'New space' }).getByRole('button', { name: 'Create' }).click();
+		await expect(page.getByLabel('Space name')).toHaveValue('Home');
+		await expect(page).toHaveURL(/\/spaces/);
+	});
+});
+
 test.describe('Projects and the keyboard', () => {
 	test('a deleted project goes to the trash, and Undo gives it back to its tasks', async ({ page }) => {
 		await start(page);
-		await page.goto('/profile');
-		const uni = page.locator('.space-card').first();
+		const uni = await openSpace(page, 'University');
 		await uni.getByRole('button', { name: 'Delete Thesis' }).click();
 		await expect(uni.getByLabel('Project name')).toHaveCount(1);
 		await page.getByRole('button', { name: 'Undo' }).click();

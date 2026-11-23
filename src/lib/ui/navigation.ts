@@ -6,10 +6,12 @@ export type Section = 'tasks' | 'notes';
 /** What Notes shows: everything written, as on the phone, or one kind of it (its tabs). */
 export type NoteKind = 'all' | 'notes' | 'lists' | 'bookmarks';
 
-/** What part of the data a list shows: everything, a space, or a project of a space. */
+/** What part of the data a list shows: everything, a space, a project of a space, or its inbox. */
 export interface Scope {
 	space: SpaceId | null;
 	project: ProjectId | null;
+	/** What is in none of the space's projects. */
+	inbox?: boolean;
 }
 
 export const ALL: Scope = { space: null, project: null };
@@ -79,10 +81,10 @@ export function rememberPlace(section: Section, kind: NoteKind, space: SpaceId |
 }
 
 export function scopeFrom(url: URL): Scope {
-	return {
-		space: (url.searchParams.get('space') as SpaceId | null) || null,
-		project: (url.searchParams.get('project') as ProjectId | null) || null
-	};
+	const space = (url.searchParams.get('space') as SpaceId | null) || null;
+	const project = (url.searchParams.get('project') as ProjectId | null) || null;
+	// of all spaces together, "no project" is a filter of Notes: an inbox is a space's
+	return { space, project, inbox: space != null && project == null && url.searchParams.get('noProject') === '1' };
 }
 
 function query(params: Record<string, string | null | undefined>): string {
@@ -93,7 +95,16 @@ function query(params: Record<string, string | null | undefined>): string {
 }
 
 export function sectionHref(section: Section, scope: Scope = ALL, extra: Record<string, string | null> = {}): string {
-	return `/${section}${query({ space: scope.space, project: scope.project, ...extra })}`;
+	return `/${section}${query({ space: scope.space, project: scope.project, noProject: scope.inbox ? '1' : null, ...extra })}`;
+}
+
+/** What of [url]'s page stays when the space or the project changes: the days of Tasks; the tab, the archive, the templates of Notes. */
+export function keptView(url: URL): Record<string, string | null> {
+	const p = url.searchParams;
+	const section = sectionOf(url.pathname);
+	if (section === 'tasks') return { when: p.get('when') };
+	if (section === 'notes') return { kind: kindParam(kindFrom(url)), archived: p.get('archived'), templates: p.get('templates') };
+	return {};
 }
 
 export function taskHref(scope: Scope, task: TaskId | null, extra: Record<string, string | null> = {}): string {
@@ -102,4 +113,9 @@ export function taskHref(scope: Scope, task: TaskId | null, extra: Record<string
 
 export function noteHref(id: NoteId, extra: Record<string, string | null> = {}): string {
 	return `/note/${id}${query(extra)}`;
+}
+
+/** The page of the spaces, with [space] open in it. */
+export function spacesHref(space: SpaceId | null = null): string {
+	return `/spaces${query({ space })}`;
 }

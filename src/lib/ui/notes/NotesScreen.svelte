@@ -12,6 +12,7 @@
 	import Choices from '$lib/ui/components/Choices.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
 	import { kindParam, noteHref, scopeFrom, sectionHref, type NoteKind } from '$lib/ui/navigation';
@@ -137,12 +138,10 @@
 		(quick.tag != null ? 1 : 0) +
 			(quick.content !== 'Any' ? 1 : 0) +
 			(quick.unpinned ? 1 : 0) +
-			(quick.project != null ? 1 : 0) +
+			(quick.project != null && !scope.inbox ? 1 : 0) +
 			// on a phone these two are in Filters only
 			(phone.current ? (quick.pinned ? 1 : 0) + (quick.open ? 1 : 0) : 0)
 	);
-	const spaceProjects = $derived(s.space ? [...s.projects.values()].filter((p) => p.space === s.space!.id) : []);
-	let menuOpen = $state(false);
 
 	// ---- the header of a phone, its title going as the notes scroll ----
 	let collapsed = $state(false);
@@ -162,12 +161,6 @@
 		void goto(noteHref(made.id, { edit: '1' }));
 	}
 </script>
-
-<svelte:window
-	onpointerdown={(e) => {
-		if (menuOpen && !(e.target as HTMLElement).closest?.('.menu-wrap')) menuOpen = false;
-	}}
-/>
 
 <PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} {collapsed}>
 	{#snippet tabs()}
@@ -190,16 +183,13 @@
 			{#if quick.templates || quick.archived}
 				<Chip round icon="close" label={quick.templates ? 'Close templates' : 'Close the archive'} onclick={() => goto(sectionHref('notes', scope))} />
 			{:else}
-				<div class="menu-wrap">
-					<Chip round icon="more" label="More: templates, archive, trash" onclick={() => (menuOpen = !menuOpen)} />
-					{#if menuOpen}
-						<div class="menu" role="menu">
-							<a role="menuitem" href={sectionHref('notes', scope, { templates: '1' })} onclick={() => (menuOpen = false)}><Icon name="template" />Templates</a>
-							<a role="menuitem" href={sectionHref('notes', scope, { archived: '1' })} onclick={() => (menuOpen = false)}><Icon name="archive" />Archive</a>
-							<a role="menuitem" href="/trash"><Icon name="trash" />Trash</a>
-						</div>
-					{/if}
-				</div>
+				<MoreMenu
+					items={[
+						{ label: 'Templates', icon: 'template', href: sectionHref('notes', scope, { templates: '1' }) },
+						{ label: 'Archive', icon: 'archive', href: sectionHref('notes', scope, { archived: '1' }) },
+						{ label: 'Trash', icon: 'trash', href: '/trash' }
+					]}
+				/>
 			{/if}
 		{:else}
 			{#if !quick.templates}
@@ -210,14 +200,8 @@
 		{/if}
 	{/snippet}
 	{#snippet rows()}
-		{#if phone.current && (spaceProjects.length > 0 || s.tags.length > 0)}
-			<div class="more scroll-row" role="group" aria-label="Projects and tags">
-				{#if spaceProjects.length > 0}
-					<Chip small pressed={scope.project == null} onclick={() => goto(sectionHref('notes', { space: scope.space, project: null }, keep))}>All projects</Chip>
-					{#each spaceProjects as p (p.id)}
-						<Chip small pressed={scope.project === p.id} onclick={() => goto(sectionHref('notes', { space: scope.space, project: p.id }, keep))}>{p.name}</Chip>
-					{/each}
-				{/if}
+		{#if phone.current && s.tags.length > 0}
+			<div class="more scroll-row" role="group" aria-label="Tags">
 				{#each s.tags as t (t)}
 					<Chip small solid pressed={quick.tag === t} onclick={() => setParam('tag', quick.tag === t ? null : t)}><b>#{t}</b></Chip>
 				{/each}
@@ -231,7 +215,7 @@
 		{#if s.loaded && rows.length === 0}
 			<div class="empty">
 				<p>
-					{quick.pinned || quick.unpinned || quick.project != null || quick.open || quick.tag || quick.content !== 'Any'
+					{quick.pinned || quick.unpinned || (quick.project != null && !scope.inbox) || quick.open || quick.tag || quick.content !== 'Any'
 						? 'Nothing matches these filters.'
 						: quick.templates
 							? 'No templates here yet: make one with New template, or save a note as a template from its menu.'
@@ -341,39 +325,6 @@
 	}
 	.more {
 		padding: 10px 20px 0;
-	}
-	.menu-wrap {
-		position: relative;
-	}
-	.menu {
-		position: fixed;
-		right: 16px;
-		margin-top: 8px;
-		z-index: 10;
-		min-width: 210px;
-		padding: 8px;
-		border-radius: 18px;
-		background: var(--elevated);
-		color: var(--text);
-		box-shadow: var(--shadow-menu);
-		display: flex;
-		flex-direction: column;
-	}
-	.menu a {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		min-height: 48px;
-		padding: 0 14px;
-		border-radius: 12px;
-		font-size: 16px;
-		text-decoration: none;
-	}
-	.menu a:active {
-		background: var(--chip);
-	}
-	.menu :global(.ico) {
-		color: var(--muted);
 	}
 	.sizer {
 		position: relative;

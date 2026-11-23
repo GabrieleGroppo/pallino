@@ -37,3 +37,14 @@ export async function restoreBackup(page: Page, file: string) {
 	await page.getByRole('button', { name: 'Import', exact: true }).click();
 	await expect(page.getByText(/Added \d+ tasks/)).toBeVisible({ timeout: 60_000 });
 }
+
+/** The card of a space in Spaces, opened. */
+export async function openSpace(page: Page, name: string) {
+	await page.goto('/spaces');
+	const card = page.getByRole('article', { name, exact: true });
+	const head = card.getByRole('button', { name: new RegExp(`^${name}`) });
+	await expect(head).toBeVisible();
+	if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+	await expect(card.getByLabel('Space name')).toBeVisible();
+	return card;
+}

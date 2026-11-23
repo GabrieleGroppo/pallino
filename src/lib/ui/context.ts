@@ -18,8 +18,13 @@ export interface Shell {
 	toast(message: string, undo?: () => void | Promise<void>, label?: string): void;
 	/** The space of the page shown (a note's), in whose colour a phone's frame is drawn; null where the address says it. */
 	tint(space: Space | null): void;
-	/** The space selector: whether it is open (S opens it), and the space chosen, kept on pages that say none. */
+	/**
+	 * The space selector of the sidebar: whether it is open (S opens it), and the space chosen in it. With null, all of
+	 * them, the page may show a space or a project chosen in the sidebar's tree.
+	 */
 	selector: { open: boolean; space: SpaceId | null };
+	/** A phone's side menu: whether it is open. */
+	menu: { open: boolean };
 }
 
 const KEY = Symbol('pallino.shell');
