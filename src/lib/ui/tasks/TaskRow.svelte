@@ -6,6 +6,7 @@
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { TaskListRow } from './taskRows';
 
@@ -37,7 +38,7 @@
 	class:selected
 	class:done={t.done}
 	style={spaceStyle(row.space)}
-	style:margin-left={`${row.level * 44}px`}
+	style:margin-left={`${row.level * (phone.current ? 24 : 38)}px`}
 	role="option"
 	aria-selected={selected}
 	tabindex="-1"
@@ -56,7 +57,7 @@
 			ontoggle();
 		}}
 	>
-		{#if t.done}<Icon name="check" size={16} strokeWidth={3} />{/if}
+		{#if t.done}<Icon name="check" size={14} strokeWidth={3} />{/if}
 	</button>
 	<div class="body">
 		{#if row.parentTitle}<div class="parent"><Icon name="subtask" size={14} />{row.parentTitle}</div>{/if}
@@ -64,20 +65,21 @@
 		{#if t.desc}<div class="desc">{t.desc.split('\n')[0]}</div>{/if}
 		<div class="meta">
 			{#if row.showSpace}<span class="space"><span class="dot"></span>{row.space.name}</span>{/if}
-			{#if row.projectName}<span class="space"><Icon name="folder" size={16} />{row.projectName}</span>{/if}
-			{#if row.showDay && t.day != null}<span><Icon name="calendar" size={16} />{dayLabel(t.day, today)}</span>{/if}
-			{#if t.time}<span><Icon name="clock" size={16} />{t.time}{t.durationMinutes ? ` · ${durationLabel(t.durationMinutes)}` : ''}</span
-				>{:else if t.durationMinutes}<span><Icon name="hourglass" size={16} />{durationLabel(t.durationMinutes)}</span>{/if}
-			{#if t.deadline != null}<span class:late={!t.done && t.deadline < today}><Icon name="calendar" size={16} />Deadline {deadlineLabel(t)}</span>{/if}
-			{#if t.prio < 4}<span class="prio"><Icon name="flag" size={16} />{prioMarks(t.prio)}</span>{/if}
-			{#if t.recurrence}<span><Icon name="repeat" size={16} />{recurrenceLabel(t.recurrence)}</span>{/if}
-			{#if t.location}<span><Icon name="place" size={16} />{t.location}</span>{/if}
+			{#if row.projectName}<span class="space"><Icon name="folder" size={15} />{row.projectName}</span>{/if}
+			{#if row.showDay && t.day != null}<span><Icon name="calendar" size={15} />{dayLabel(t.day, today)}</span>{/if}
+			{#if t.time}<span><Icon name="clock" size={15} />{t.time}{t.durationMinutes ? ` · ${durationLabel(t.durationMinutes)}` : ''}</span
+				>{:else if t.durationMinutes}<span><Icon name="hourglass" size={15} />{durationLabel(t.durationMinutes)}</span>{/if}
+			{#if t.deadline != null}<span class:late={!t.done && t.deadline < today}><Icon name="calendar" size={15} />Deadline {deadlineLabel(t)}</span>{/if}
+			{#if t.prio < 4}<span class="prio"><Icon name="flag" size={15} />{prioMarks(t.prio)}</span>{/if}
+			{#if t.recurrence}<span><Icon name="repeat" size={15} />{recurrenceLabel(t.recurrence)}</span>{/if}
+			{#if t.location}<span><Icon name="place" size={15} />{t.location}</span>{/if}
 			{#each t.tags as tag (tag)}<span class="tag">#{tag}</span>{/each}
 		</div>
 	</div>
 	{#if row.progress}
 		<button
 			class="count"
+			class:all={row.progress[0] === row.progress[1]}
 			aria-label={`${row.expanded ? 'Hide' : 'Show'} ${row.progress[1]} subtasks`}
 			aria-expanded={row.expanded}
 			onclick={(e) => {
@@ -88,16 +90,17 @@
 			{row.progress[0]}/{row.progress[1]}<Icon name={row.expanded ? 'chevronUp' : 'chevronDown'} size={16} />
 		</button>
 	{/if}
-	{#if who}<span class="who" title={t.who === ME ? 'You' : t.who}>{who}</span>{/if}
+	{#if who}<span class="who" class:me={t.who === ME} title={t.who === ME ? 'You' : t.who}>{who}</span>{/if}
 </div>
 
 <style>
 	.row {
+		position: relative;
 		display: flex;
 		align-items: flex-start;
-		gap: 16px;
-		padding: 14px 16px;
-		border-radius: 18px;
+		gap: 14px;
+		padding: 13px 16px;
+		border-radius: 16px;
 		cursor: pointer;
 		color: var(--text);
 		outline: none;
@@ -110,10 +113,11 @@
 		box-shadow: inset 0 0 0 1.5px var(--tint);
 	}
 	.tick {
-		width: 28px;
-		height: 28px;
+		position: relative;
+		width: 24px;
+		height: 24px;
 		border-radius: 50%;
-		border: 2.5px solid var(--main);
+		border: 2px solid var(--main);
 		background: var(--tint);
 		padding: 0;
 		flex: none;
@@ -121,6 +125,13 @@
 		align-items: center;
 		justify-content: center;
 		color: #fff;
+	}
+	/* a finger's room around the circle */
+	.tick::after {
+		content: '';
+		position: absolute;
+		inset: -12px;
+		border-radius: 50%;
 	}
 	.tick:hover {
 		background: color-mix(in srgb, var(--main) 25%, var(--tint));
@@ -136,7 +147,7 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 5px;
 	}
 	.parent {
 		display: flex;
@@ -146,7 +157,8 @@
 		color: var(--faint);
 	}
 	.title {
-		font-size: 17px;
+		font-size: 16px;
+		line-height: 1.45;
 		font-weight: 500;
 		overflow-wrap: anywhere;
 	}
@@ -155,7 +167,7 @@
 		text-decoration: line-through;
 	}
 	.desc {
-		font-size: 15px;
+		font-size: 14px;
 		color: var(--muted);
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -165,8 +177,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px 18px;
-		font-size: 14px;
+		gap: 5px 14px;
+		font-size: 13px;
 		color: var(--muted);
 	}
 	.meta:empty {
@@ -175,7 +187,7 @@
 	.meta > span {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: 5px;
 	}
 	.space {
 		color: var(--ink);
@@ -198,29 +210,73 @@
 		color: var(--faint);
 	}
 	.count {
-		height: 36px;
-		padding: 0 12px;
-		border-radius: 999px;
+		height: 28px;
+		padding: 0 6px 0 10px;
+		border-radius: 14px;
 		border: 0;
-		background: var(--tint);
+		background: var(--chip);
 		color: var(--ink);
-		font-size: 15px;
+		font-size: 13px;
 		font-weight: 700;
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: 2px;
 		flex: none;
 	}
+	.count.all {
+		background: var(--tint);
+	}
+	.row:hover .count:not(.all) {
+		background: var(--neutral-container);
+	}
 	.who {
-		width: 32px;
-		height: 32px;
+		width: 28px;
+		height: 28px;
 		border-radius: 50%;
 		background: var(--neutral-container);
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		font-size: 14px;
+		font-size: 12px;
 		font-weight: 500;
 		flex: none;
+	}
+	.who.me {
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+	/* the Android app's rows: a line under each, from where its words start */
+	@media (max-width: 860px) {
+		.row {
+			padding: 12px 8px 13px 10px;
+			gap: 12px;
+			border-radius: 0;
+		}
+		.row::after {
+			content: '';
+			position: absolute;
+			left: 46px;
+			right: 0;
+			bottom: 0;
+			height: 1px;
+			background: var(--line);
+		}
+		.row:hover {
+			background: none;
+		}
+		.row:active {
+			background: var(--chip);
+		}
+		.row.selected {
+			background: none;
+			box-shadow: none;
+		}
+		.desc {
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			white-space: normal;
+		}
 	}
 </style>

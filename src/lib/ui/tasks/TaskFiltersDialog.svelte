@@ -3,7 +3,9 @@
 	import type { Space } from '$lib/data/spaces/Space';
 	import { ME } from '$lib/data/tasks/Task';
 	import { DAY_FILTER_LABELS, NO_PROJECT, NO_TASK_FILTERS, type DayFilter, type TaskFilters } from '$lib/logic/tasks/TaskFilters';
+	import Choices from '$lib/ui/components/Choices.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
+	import { spaceStyle } from '$lib/ui/theme/palettes';
 
 	let {
 		open,
@@ -29,56 +31,54 @@
 	const ANY = '\u0000any';
 </script>
 
-<Dialog {open} label="Filters" {onclose} width={480}>
-	<div class="sheet">
-		<h2>Filters</h2>
-		<label
-			>When<select value={filters.day} onchange={(e) => set({ day: e.currentTarget.value as DayFilter })}>
-				{#each Object.entries(DAY_FILTER_LABELS) as [k, label] (k)}<option value={k}>{label}</option>{/each}
-			</select></label
-		>
-		<label
-				>Project<select
-					value={filters.project ?? ANY}
-					onchange={(e) => set({ project: e.currentTarget.value === ANY ? null : e.currentTarget.value })}
-				>
-					<option value={ANY}>Any</option>
-					<option value={NO_PROJECT}>No project</option>
-					{#each spaceProjects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-				</select></label
-			>
-		<label
-			>Priority<select value={String(filters.prio)} onchange={(e) => set({ prio: Number(e.currentTarget.value) })}>
-				<option value="0">Any</option>
-				<option value="1">!!! Urgent</option>
-				<option value="2">!! High</option>
-				<option value="3">! Medium</option>
-				<option value="4">No priority</option>
-			</select></label
-		>
-		<label
-			>Assigned to<select value={filters.who ?? ANY} onchange={(e) => set({ who: e.currentTarget.value === ANY ? null : e.currentTarget.value })}>
-				<option value={ANY}>Anyone</option>
-				<option value={ME}>You</option>
-				<option value="">Nobody</option>
-				{#each people as p (p)}<option value={p}>{p}</option>{/each}
-			</select></label
-		>
-		<label
-			>Status<select
-				value={filters.status ?? ''}
-				onchange={(e) => set({ status: (e.currentTarget.value || null) as TaskFilters['status'] })}
-			>
-				<option value="">Any</option>
-				<option value="Todo">To do</option>
-				<option value="InProgress">In progress</option>
-			</select></label
-		>
-		<label class="check"><input type="checkbox" checked={filters.hideDone} onchange={(e) => set({ hideDone: e.currentTarget.checked })} />Hide completed</label>
-		<footer>
-			<button class="ghost" onclick={() => onchange(NO_TASK_FILTERS)}>Reset</button>
-			<button class="primary" onclick={onclose}>Done</button>
-		</footer>
+<Dialog {open} label="Filters" {onclose} width={540}>
+	<div class="sheet" style={space ? `${spaceStyle(space)};--pick:var(--main);--on-pick:#fff` : undefined}>
+		<header>
+			<h2>Filters</h2>
+			<button class="reset" onclick={() => onchange(NO_TASK_FILTERS)}>Reset</button>
+		</header>
+		<Choices
+			title="Priority"
+			value={String(filters.prio)}
+			choices={[
+				{ value: '0', label: 'Any' },
+				{ value: '1', label: '!!! Urgent' },
+				{ value: '2', label: '!! High' },
+				{ value: '3', label: '! Medium' },
+				{ value: '4', label: 'No priority' }
+			]}
+			onpick={(v) => set({ prio: Number(v) })}
+		/>
+		<Choices
+			title="When"
+			value={filters.day}
+			choices={Object.entries(DAY_FILTER_LABELS).map(([value, label]) => ({ value: value as DayFilter, label }))}
+			onpick={(v) => set({ day: v })}
+		/>
+		<Choices
+			title="Status"
+			value={filters.status ?? ''}
+			choices={[
+				{ value: '', label: 'Any' },
+				{ value: 'Todo', label: 'To do' },
+				{ value: 'InProgress', label: 'In progress' }
+			]}
+			onpick={(v) => set({ status: (v || null) as TaskFilters['status'] })}
+		/>
+		<Choices
+			title="Project"
+			value={filters.project ?? ANY}
+			choices={[{ value: ANY, label: 'Any' }, { value: NO_PROJECT, label: 'No project' }, ...spaceProjects.map((p) => ({ value: p.id as string, label: p.name }))]}
+			onpick={(v) => set({ project: v === ANY ? null : v })}
+		/>
+		<Choices
+			title="Assigned to"
+			value={filters.who ?? ANY}
+			choices={[{ value: ANY, label: 'Anyone' }, { value: ME, label: 'You' }, { value: '', label: 'Nobody' }, ...people.map((p) => ({ value: p, label: p }))]}
+			onpick={(v) => set({ who: v === ANY ? null : v })}
+		/>
+		<label class="check">Hide completed<input class="toggle" type="checkbox" checked={filters.hideDone} onchange={(e) => set({ hideDone: e.currentTarget.checked })} /></label>
+		<button class="primary" onclick={onclose}>Done</button>
 	</div>
 </Dialog>
 
@@ -87,53 +87,50 @@
 		padding: 24px 28px;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 18px;
+	}
+	header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
 	}
 	h2 {
-		margin: 0 0 4px;
+		margin: 0;
 		font-size: 22px;
+		font-weight: 500;
 	}
-	label {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-size: 13px;
-		color: var(--faint);
+	.reset {
+		height: 36px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 999px;
+		background: none;
+		color: var(--ink);
+		font-weight: 500;
 	}
-	select {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		border-radius: 12px;
-		padding: 9px 12px;
-		font-size: 15px;
-		color: var(--text);
+	.reset:hover {
+		background: var(--chip);
 	}
 	.check {
-		flex-direction: row;
-		align-items: center;
-		gap: 10px;
-		color: var(--text);
-		font-size: 15px;
-	}
-	footer {
 		display: flex;
-		justify-content: flex-end;
-		gap: 10px;
-		margin-top: 8px;
-	}
-	button {
-		height: 44px;
-		padding: 0 22px;
-		border-radius: 999px;
-		border: 0;
-		font-weight: 500;
-		font-size: 15px;
+		align-items: center;
+		justify-content: space-between;
+		min-height: 44px;
+		font-size: 16px;
+		cursor: pointer;
 	}
 	.primary {
-		background: var(--accent);
-		color: var(--on-accent);
+		height: 50px;
+		border: 0;
+		border-radius: 999px;
+		background: var(--pick, var(--accent));
+		color: var(--on-pick, var(--on-accent));
+		font-size: 16px;
+		font-weight: 500;
 	}
-	.ghost {
-		background: var(--chip);
+	@media (max-width: 860px) {
+		.sheet {
+			padding: 4px 24px 24px;
+		}
 	}
 </style>

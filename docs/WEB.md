@@ -90,6 +90,22 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **Progetto di una nota** dal suo menu, fra quelli del suo spazio o nessuno.
 - **Ricerca**: Invio apre ciò che risponde alle parole scritte, anche appena digitate; prima, con la ricerca nel
   worker, poteva aprire un risultato delle parole di prima, o nessuno.
+- **Telefono, spazi e note lunghe** (23 novembre, sera). Sul telefono conta la rapidità, qui il metodo: due sezioni
+  (Tasks e Notes), le liste e i bookmark come filtro delle note (`navigation.NoteKind`, `?kind=`), gli spazi in un
+  selettore (`ui/shell/SpaceSelector.svelte`), che resta quello scelto sulle pagine che non ne dicono uno. Fino a 860 px
+  (`ui/phone.svelte.ts`) la cornice è quella dell'app Android: `BottomNav`, il + (`routes/+layout.svelte`), i dialoghi
+  come fogli o pagine (`Dialog`, `full`), la testata che si chiude (`titleGone`). Il `theme-color` segue la testata.
+  Safari copre la pagina con la tastiera invece di accorciarla: la cornice prende ciò che resta (`--app-height`).
+- **La nota che tornava indietro mentre si scriveva** (23 novembre): dopo il salvataggio il modello lasciava la bozza
+  prima che il database la restituisse, e se il momento della modifica (`observeEdits`) arrivava prima della nota il
+  testo tornava un istante quello vecchio; l'editor lo prendeva, lo salvava come scritto lì, e i due testi si
+  scambiavano ogni 350 ms: il cursore in due punti, e le ultime parole perse. Visto su Chrome per Android, più lento.
+  Ora la pagina mostra ciò che sta salvando finché il database non lo ha, poi lo tiene come nota
+  (`NoteViewModel.flush`); ciò che arriva da altrove non si salva come scritto qui, e cambia solo ciò che differisce
+  (`codemirror.ts`, `fromElsewhere`). `NoteViewModel.test.ts` ha un database che risponde quando vuole il test.
+- **Dove si era rimasti e la timeline** (23 novembre): `ui/notes/notePlace.ts` tiene cursore e riga in cima delle ultime
+  300 note in `localStorage` (righe e un'impronta della riga del cursore, mai le parole), ritrovando la riga se il testo
+  è cambiato; `logic/notes/outline.ts` legge i titoli fuori da codice e formule, `NoteTimeline.svelte` li mostra.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Misure
@@ -283,7 +299,9 @@ pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di elimin
 
 ### Limiti noti, non corretti
 
-- Su una finestra stretta (telefono) la barra della nota va su tre righe: *Side by side* ed *Expand* lì non servono.
+- iPhone: provato su WebKit (Playwright, profilo iPhone 15), non su un telefono vero: notch, tastiera e app installata
+  sono scritti secondo Safari ma non visti girare.
+- *Side by side*, *Expand*, lo schermo intero e la timeline ci sono solo sul computer.
 - Un progetto rimesso dal cestino torna in fondo alla lista dei progetti, non al suo posto.
 - Completando con `X` una task che ha sottotask aperte, dopo la domanda la selezione resta su di lei.
 - Firefox non c'è in questo contenitore: le prove sono solo su Chromium (la CI prova anche Firefox).

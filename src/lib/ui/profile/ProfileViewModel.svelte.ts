@@ -1,3 +1,4 @@
+import { forgetPlaces } from '$lib/ui/notes/notePlace';
 import type { AppContainer } from '$lib/app/AppContainer';
 import type { PlaceId, ProjectId, SpaceId } from '$lib/data/ids';
 import type { Place } from '$lib/data/places/Place';
@@ -166,6 +167,8 @@ export class ProfileViewModel {
 			queueMicrotask(stop);
 		});
 		if (signedIn) await this.app.cloud.signOut();
+		// where its notes were left goes with them
+		forgetPlaces();
 		return this.app.transfer.eraseAll();
 	}
 }

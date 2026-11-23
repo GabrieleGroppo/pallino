@@ -57,12 +57,41 @@ test.describe('Tasks', () => {
 		await expect(page.locator('[data-task]').filter({ hasText: 'Call the dentist again' })).toContainText('!!!');
 	});
 
-	test('filters: today, and a space from the sidebar', async ({ page }) => {
+	test('filters: today, and a space from the selector', async ({ page }) => {
 		await start(page);
 		await page.getByRole('button', { name: 'Today', exact: true }).click();
 		await expect(page.getByRole('listbox', { name: 'Tasks' }).getByRole('heading', { name: /Inbox/ })).toBeHidden();
-		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Rotaract/ }).click();
+		await page.getByRole('button', { name: 'Space: All spaces' }).click();
+		await page.getByRole('group', { name: 'Spaces' }).getByRole('link', { name: /Rotaract/ }).click();
 		await expect(page.getByRole('heading', { name: 'Rotaract', level: 1 })).toBeVisible();
+		// the view stays, in the space chosen
+		await expect(page.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByRole('button', { name: 'Space: Rotaract' })).toBeVisible();
+		// its projects only
+		await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Charity dinner/ })).toBeVisible();
+		await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Thesis/ })).toHaveCount(0);
+	});
+
+	test('the space selector: S opens it, the arrows choose, Esc closes; the space stays at the next start', async ({ page }) => {
+		await start(page);
+		await page.keyboard.press('s');
+		const spaces = page.getByRole('group', { name: 'Spaces' });
+		await expect(spaces.getByRole('link', { name: /All spaces/ })).toBeFocused();
+		await page.keyboard.press('Escape');
+		await expect(spaces).toBeHidden();
+		await page.keyboard.press('s');
+		await page.keyboard.press('ArrowDown');
+		await expect(spaces.getByRole('link', { name: /University/ })).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
+		// a note's page says no space: the one chosen stays
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notes/ }).click();
+		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).click();
+		await expect(page.getByRole('button', { name: 'Space: University' })).toBeVisible();
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Tasks/ }).click();
+		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
+		await page.goto('/');
+		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
 	});
 
 	test('keeps everything after a reload', async ({ page }) => {
@@ -305,8 +334,50 @@ test.describe('Notes, as on the phone', () => {
 		const list = page.getByRole('article', { name: 'Groceries' });
 		await list.getByRole('checkbox', { name: 'eggs' }).check();
 		await expect(list.locator('.item').filter({ hasText: 'oat milk' })).toHaveCSS('margin-left', '28px');
+		// a kind of notes: an address of before leads to it
 		await page.goto('/lists');
+		await expect(page).toHaveURL(/\/notes\?kind=lists/);
 		await expect(page.locator('[data-note]').filter({ hasText: 'Groceries' })).toContainText('1/3');
+	});
+
+	test('lists and bookmarks are notes, and the tabs filter them', async ({ page }) => {
+		await start(page);
+		const main = page.getByRole('navigation', { name: 'Main' });
+		// two sections, and no more
+		await expect(main.locator('.section')).toHaveCount(2);
+		await page.keyboard.press('n');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('radio', { name: 'List' }).click();
+		await add.getByLabel('Title').fill('Groceries');
+		await add.getByLabel('Items').fill('milk');
+		await add.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByRole('article', { name: 'Groceries' })).toBeVisible();
+		await page.keyboard.press('n');
+		await add.getByRole('radio', { name: 'Bookmark' }).click();
+		await add.getByLabel('Link').fill('https://example.com/reading');
+		await add.getByLabel('Title').fill('Reading');
+		await add.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByRole('article', { name: /Reading/ })).toBeVisible();
+
+		await main.getByRole('link', { name: /^Notes/ }).click();
+		const views = page.getByRole('group', { name: 'Views' });
+		await expect(page.getByText('9 notes · all spaces')).toBeVisible();
+		await expect(page.locator('[data-note]')).toHaveCount(9);
+		await views.getByRole('button', { name: 'Lists' }).click();
+		await expect(page.locator('[data-note]')).toHaveCount(1);
+		await expect(page.locator('[data-note]')).toContainText('Groceries');
+		await views.getByRole('button', { name: 'Bookmarks' }).click();
+		await expect(page.locator('[data-note]')).toHaveCount(1);
+		await expect(page.locator('[data-note]')).toContainText('Reading');
+		// back from a note, the tab it was opened from
+		await page.locator('[data-note]').click();
+		await page.getByRole('button', { name: 'Back to notes' }).click();
+		await expect(views.getByRole('button', { name: 'Bookmarks' })).toHaveAttribute('aria-pressed', 'true');
+		await views.getByRole('button', { name: 'Notes' }).click();
+		await expect(page.locator('[data-note]')).toHaveCount(7);
+		await page.keyboard.press('g');
+		await page.keyboard.press('l');
+		await expect(views.getByRole('button', { name: 'Lists' })).toHaveAttribute('aria-pressed', 'true');
 	});
 });
 

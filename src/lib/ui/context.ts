@@ -1,5 +1,7 @@
 import { getContext, setContext } from 'svelte';
 import type { AppContainer } from '$lib/app/AppContainer';
+import type { SpaceId } from '$lib/data/ids';
+import type { Space } from '$lib/data/spaces/Space';
 import type { NotesViewModel } from './notes/NotesViewModel.svelte';
 import type { ShellViewModel } from './shell/ShellViewModel.svelte';
 
@@ -7,14 +9,17 @@ import type { ShellViewModel } from './shell/ShellViewModel.svelte';
 export interface Shell {
 	app: AppContainer;
 	vm: ShellViewModel;
-	/** The model of Notes, Lists and Bookmarks: one for the app's life, made the first time a list is shown. */
+	/** The model of Notes (lists and bookmarks too): one for the app's life, made the first time a list is shown. */
 	notesList(): NotesViewModel;
 	openAdd(mode?: 'task' | 'note' | 'list' | 'bookmark'): void;
 	openSearch(text?: string): void;
+	openNewSpace(): void;
 	/** A message at the bottom, with an action ([undo], called [label], Undo unless told) when given. */
 	toast(message: string, undo?: () => void | Promise<void>, label?: string): void;
-	/** Opens the sidebar on a narrow window. */
-	toggleMenu(): void;
+	/** The space of the page shown (a note's), in whose colour a phone's frame is drawn; null where the address says it. */
+	tint(space: Space | null): void;
+	/** The space selector: whether it is open (S opens it), and the space chosen, kept on pages that say none. */
+	selector: { open: boolean; space: SpaceId | null };
 }
 
 const KEY = Symbol('pallino.shell');

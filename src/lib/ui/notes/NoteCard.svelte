@@ -42,8 +42,8 @@
 	{#if preview.blocks.length > 0}
 		<div class="text">
 			{#each preview.blocks as b (b.line)}
-				<div class="line" class:done={b.done} class:heading={b.kind === 'H1' || b.kind === 'H2' || b.kind === 'H3'} style:padding-left={`${b.level * 14}px`}>
-					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}{b.done ? '☑' : '☐'}&nbsp;{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
+				<div class="line" class:todo={b.kind === 'Todo'} class:done={b.done} class:heading={b.kind === 'H1' || b.kind === 'H2' || b.kind === 'H3'} style:padding-left={`${b.level * 14}px`}>
+					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}<span class="box" class:ticked={b.done}></span>{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
 					{#if b.kind === 'Code'}<code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code>
 					{:else if b.kind === 'Math'}<span class="formula" use:formula={b.raw ?? ''}><code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code></span>
 					{:else if b.kind === 'Quote'}<span class="quote {b.callout ? `callout tone-${calloutLook(b.callout.kind).tone}` : ''}"
@@ -62,9 +62,15 @@
 		</div>
 	{/if}
 	<div class="foot">
-		{#if showSpace || project}<span class="dot"></span>{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{project?.name ?? ''}{/if}
-		{#each note.tags as t (t)}<span class="chip">#{t}</span>{/each}
-		{#if progress}<span class="progress" aria-label={`${progress} ticked`}>{progress}</span>{/if}
+		{#if note.tags.length > 0}
+			<div class="tags">{#each note.tags as t (t)}<span class="chip">#{t}</span>{/each}</div>
+		{/if}
+		{#if showSpace || project || progress}
+			<div class="where">
+				{#if showSpace || project}<span class="dot"></span><span class="place">{showSpace ? (space?.name ?? '') : ''}{showSpace && project ? ' · ' : ''}{project?.name ?? ''}</span>{/if}
+				{#if progress}<span class="progress" aria-label={`${progress} ticked`}>{progress}</span>{/if}
+			</div>
+		{/if}
 	</div>
 </a>
 
@@ -79,45 +85,74 @@
 		text-decoration: none;
 		background: var(--tint);
 		color: var(--ink);
-		border-radius: 24px;
-		padding: 18px 20px;
+		border-radius: 20px;
+		padding: 16px 18px 15px;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 9px;
 		min-width: 0;
-		transition: transform 0.12s ease;
+		transition:
+			box-shadow 0.15s ease,
+			transform 0.15s ease;
 	}
 	.card:hover {
-		box-shadow: 0 0 0 2px color-mix(in srgb, var(--main) 40%, transparent);
+		box-shadow:
+			0 0 0 1.5px color-mix(in srgb, var(--main) 38%, transparent),
+			0 6px 18px color-mix(in srgb, var(--main) 16%, transparent);
+		transform: translateY(-1px);
 	}
 	.head {
 		display: flex;
 		justify-content: space-between;
 		gap: 8px;
 	}
+	.head > :global(.ico) {
+		margin-top: 2px;
+	}
 	.title {
-		font-size: 19px;
+		font-size: 16px;
+		line-height: 1.35;
 		font-weight: 700;
 		display: flex;
-		gap: 6px;
+		gap: 7px;
 		align-items: flex-start;
+		min-width: 0;
 		overflow-wrap: anywhere;
 	}
 	.title :global(.ico) {
-		margin-top: 3px;
+		margin-top: 2px;
 	}
 	.rule {
-		height: 1.5px;
-		background: color-mix(in srgb, var(--main) 22%, var(--tint));
+		height: 1px;
+		flex: none;
+		background: color-mix(in srgb, var(--main) 24%, var(--tint));
 	}
 	.text {
-		font-size: 15px;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		font-size: 14px;
 		line-height: 1.45;
 		overflow-wrap: anywhere;
 	}
+	.line.todo {
+		display: flex;
+		gap: 8px;
+	}
+	/* a to-do's box, drawn: the character is an emoji in some fonts */
+	.box {
+		width: 14px;
+		height: 14px;
+		margin-top: 3px;
+		border: 1.75px solid currentColor;
+		border-radius: 4px;
+		flex: none;
+	}
+	.box.ticked {
+		background: currentColor;
+	}
 	.line.done {
 		text-decoration: line-through;
-		opacity: 0.85;
 	}
 	.line.heading {
 		font-weight: 700;
@@ -141,7 +176,7 @@
 	}
 	code {
 		font-family: ui-monospace, monospace;
-		font-size: 13px;
+		font-size: 12.5px;
 		white-space: pre-wrap;
 	}
 	/* a formula drawn small, cut at the card's side (NoteMath.kt CardFormula); as written until then */
@@ -171,7 +206,7 @@
 		width: 100%;
 		max-height: 140px;
 		object-fit: cover;
-		border-radius: 14px;
+		border-radius: 12px;
 	}
 	.site {
 		display: flex;
@@ -179,27 +214,51 @@
 		gap: 6px;
 		font-size: 13px;
 		opacity: 0.8;
+		min-width: 0;
 	}
+	/* at the card's end, whatever the height its row gives it */
 	.foot {
+		margin-top: auto;
+		padding-top: 4px;
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
-		font-size: 14px;
-		font-weight: 500;
+		flex-direction: column;
+		gap: 10px;
 	}
 	.foot:empty {
 		display: none;
+	}
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+	}
+	.chip {
+		font-size: 12.5px;
+		font-weight: 700;
+		padding: 2px 8px;
+		border-radius: 8px;
+		background: color-mix(in srgb, var(--surface) 60%, transparent);
+	}
+	.where {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 13px;
+		font-weight: 500;
+		min-width: 0;
+	}
+	.place {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.dot {
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
 		background: var(--main);
-	}
-	.chip {
-		font-weight: 400;
-		opacity: 0.8;
+		flex: none;
 	}
 	.progress {
 		margin-left: auto;
@@ -213,10 +272,34 @@
 	:global(:root[data-colour='low']) .rule {
 		background: color-mix(in srgb, var(--text) 18%, transparent);
 	}
-	:global(:root[data-colour='low']) .foot {
+	:global(:root[data-colour='low']) .where {
 		color: var(--ink);
 	}
 	:global(:root[data-colour='low']) .chip {
 		color: var(--text);
+	}
+	@media (max-width: 860px) {
+		.card {
+			padding: 14px 14px 13px;
+			border-radius: 18px;
+		}
+		.card:hover {
+			box-shadow: none;
+			transform: none;
+		}
+		.card:active {
+			transform: scale(0.985);
+		}
+		.title {
+			font-size: 15px;
+		}
+		.text {
+			font-size: 13px;
+		}
+		.box {
+			width: 13px;
+			height: 13px;
+			margin-top: 2.5px;
+		}
 	}
 </style>

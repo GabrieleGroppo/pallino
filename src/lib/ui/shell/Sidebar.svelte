@@ -1,17 +1,17 @@
 <script lang="ts">
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import { page } from '$app/state';
 	import { sectionHref, type Scope, type Section } from '$lib/ui/navigation';
 	import { paletteOf } from '$lib/ui/theme/palettes';
 	import type { ShellUiState } from './ShellViewModel.svelte';
+	import SpaceSelector from './SpaceSelector.svelte';
 
 	let {
 		ui,
 		section,
 		scope,
 		onAdd,
-		onSearch,
-		onNewSpace,
-		onNavigate
+		onSearch
 	}: {
 		ui: ShellUiState;
 		/** The section shown, or null on a page of its own (a note, Profile). */
@@ -19,384 +19,282 @@
 		scope: Scope;
 		onAdd: () => void;
 		onSearch: (text: string) => void;
-		onNewSpace: () => void;
-		onNavigate: () => void;
 	} = $props();
 
 	const SECTIONS: { id: Section; label: string; icon: string }[] = [
 		{ id: 'tasks', label: 'Tasks', icon: 'tasks' },
-		{ id: 'notes', label: 'Notes', icon: 'notes' },
-		{ id: 'lists', label: 'Lists', icon: 'lists' },
-		{ id: 'bookmarks', label: 'Bookmarks', icon: 'bookmark' }
+		{ id: 'notes', label: 'Notes', icon: 'notes' }
 	];
 
-	let collapsed = $state<Set<string>>(readCollapsed());
-
-	function readCollapsed(): Set<string> {
-		try {
-			return new Set(JSON.parse(localStorage.getItem('pallino.collapsedSpaces') ?? '[]'));
-		} catch {
-			return new Set();
-		}
-	}
-
-	function toggle(id: string) {
-		const next = new Set(collapsed);
-		if (next.has(id)) next.delete(id);
-		else next.add(id);
-		collapsed = next;
-		try {
-			localStorage.setItem('pallino.collapsedSpaces', JSON.stringify([...next]));
-		} catch {
-			// a private window: it is forgotten at reload
-		}
-	}
-
-	// the spaces list where the section is: on a note's page, Notes
-	const target = $derived<Section>(section ?? 'notes');
+	/** The archive and the templates are Notes' own pages: there, Notes isn't the one shown. */
+	const library = $derived(
+		section === 'notes' ? (page.url.searchParams.get('templates') === '1' ? 'templates' : page.url.searchParams.get('archived') === '1' ? 'archive' : null) : null
+	);
+	// the projects are links of the section shown: on a note's page, Notes
+	const target = $derived<Section>(section ?? (page.url.pathname.startsWith('/note') ? 'notes' : 'tasks'));
+	const shown = $derived(ui.spaces.filter((r) => scope.space == null || r.space.id === scope.space));
+	/** The tasks and notes of the space chosen, or of them all. */
+	const counts = $derived(ui.spaces.find((r) => r.space.id === scope.space)?.counts ?? ui.counts);
+	const projects = $derived(shown.flatMap((r) => r.projects.map((p) => ({ ...p, space: r.space }))));
 </script>
 
 <nav aria-label="Main" class="sidebar">
-	<div class="brand">
-		<img src="/icons/icon-192.png" alt="" width="40" height="40" />
-		<span>pallino</span>
+	<SpaceSelector look="sidebar" />
+
+	<div class="quick">
+		<button class="add" onclick={onAdd} aria-keyshortcuts="n">
+			<Icon name="plus" />Add<span class="hint">N</span>
+		</button>
+		<button class="search" aria-label="Search" title="Search (Ctrl K)" aria-keyshortcuts="Control+k" onclick={() => onSearch('')}><Icon name="search" /></button>
 	</div>
 
-	<button class="add" onclick={onAdd} aria-keyshortcuts="n">
-		<Icon name="plus" />Add<span class="hint">N</span>
-	</button>
-
-	<label class="search">
-		<Icon name="search" size={18} />
-		<span class="visually-hidden">Search</span>
-		<input
-			type="search"
-			placeholder="Search"
-			readonly
-			onfocus={(e) => {
-				(e.currentTarget as HTMLInputElement).blur();
-				onSearch('');
-			}}
-			onkeydown={(e) => {
-				if (e.key.length === 1) {
-					e.preventDefault();
-					onSearch(e.key);
-				}
-			}}
-		/>
-		<span class="hint">Ctrl K</span>
-	</label>
-
-	<div class="group">
+	<div class="sections">
 		{#each SECTIONS as s (s.id)}
-			<a
-				class="section"
-				href={sectionHref(s.id, scope)}
-				aria-current={section === s.id ? 'page' : undefined}
-				onclick={onNavigate}
-			>
-				<Icon name={s.icon} />{s.label}<span class="count">{ui.counts[s.id]}</span>
+			<a class="section" href={sectionHref(s.id, scope)} aria-current={section === s.id && library == null ? 'page' : undefined}>
+				<Icon name={s.icon} size={22} />
+				<span class="label">{s.label}</span>
+				<span class="count">{counts[s.id]}</span>
 			</a>
 		{/each}
 	</div>
 
-	<div class="group spaces">
-		<div class="spaces-head">
-			<span>SPACES</span>
-			<button aria-label="New space" title="New space" onclick={onNewSpace}><Icon name="plus" size={16} /></button>
-		</div>
-		<a
-			class="all"
-			href={sectionHref(target, { space: null, project: null })}
-			aria-current={section && scope.space == null ? 'true' : undefined}
-			onclick={onNavigate}
-		>
-			<Icon name="layers" size={16} />All spaces<span class="count">{ui.allCount}</span>
-		</a>
-		{#each ui.spaces as row (row.space.id)}
-			{@const open = !collapsed.has(row.space.id)}
-			{@const current = section != null && scope.space === row.space.id && scope.project == null}
-			<div class="space" class:current>
-				{#if row.projects.length > 0}
-					<button
-						class="chevron"
-						aria-label={`${open ? 'Collapse' : 'Expand'} ${row.space.name}`}
-						aria-expanded={open}
-						onclick={() => toggle(row.space.id)}
-					>
-						<Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} />
-					</button>
-				{:else}
-					<span class="chevron"></span>
-				{/if}
-				<a
-					href={sectionHref(target, { space: row.space.id, project: null })}
-					aria-current={current ? 'true' : undefined}
-					onclick={onNavigate}
-				>
-					<span class="dot" style:--dot={paletteOf(row.space).container} style:--dot-low={paletteOf(row.space).main}></span>{row.space.name}<span class="count"
-						>{row.count}</span
-					>
-				</a>
-			</div>
-			{#if open}
-				{#each row.projects as p (p.id)}
+	<div class="scroll">
+		{#if projects.length > 0}
+			<div class="group">
+				<h2>Projects</h2>
+				{#each projects as p (p.id)}
 					<a
-						class="project"
-						href={sectionHref(target, { space: row.space.id, project: p.id })}
+						class="row"
+						href={sectionHref(target, { space: p.space.id, project: p.id })}
 						aria-current={section != null && scope.project === p.id ? 'true' : undefined}
-						onclick={onNavigate}
+						title={scope.space == null ? p.space.name : undefined}
 					>
-						<Icon name="folder" size={16} />{p.name}<span class="count">{p.count}</span>
+						<span class="folder" style:--tone={paletteOf(p.space).container} style:--tone-low={paletteOf(p.space).main}><Icon name="folder" size={18} /></span>
+						<span class="name">{p.name}</span><span class="count">{p.count}</span>
 					</a>
 				{/each}
-			{/if}
-		{/each}
+			</div>
+		{/if}
+
+		<div class="group">
+			<h2>Library</h2>
+			<a class="row" href={sectionHref('notes', scope, { templates: '1' })} aria-current={library === 'templates' ? 'true' : undefined}
+				><Icon name="template" size={18} /><span class="name">Templates</span></a
+			>
+			<a class="row" href={sectionHref('notes', scope, { archived: '1' })} aria-current={library === 'archive' ? 'true' : undefined}
+				><Icon name="archive" size={18} /><span class="name">Archive</span></a
+			>
+			<a class="row" href="/trash" aria-current={page.url.pathname === '/trash' ? 'true' : undefined}><Icon name="trash" size={18} /><span class="name">Trash</span></a>
+		</div>
 	</div>
 
-	<a class="profile" href="/profile" onclick={onNavigate}>
+	<a class="profile" href="/profile" aria-current={page.url.pathname === '/profile' ? 'page' : undefined}>
 		<span class="avatar">{ui.initials}</span>
 		<span class="who">
 			<span class="name">{ui.userName || 'You'}</span>
 			<span class="sub">{#if ui.cloud}<Icon name="cloud" size={13} />{ui.cloud}{:else}Profile &amp; settings{/if}</span>
 		</span>
-		<Icon name="chevronRight" size={18} />
+		<Icon name="settings" size={18} />
 	</a>
 </nav>
 
 <style>
 	.sidebar {
-		box-sizing: border-box;
-		padding: 24px 14px;
+		padding: 16px 12px 12px;
 		display: flex;
 		flex-direction: column;
-		gap: 20px;
+		gap: 14px;
 		color: var(--frame-text);
 		height: 100%;
-		overflow-y: auto;
-		scrollbar-width: thin;
-		scrollbar-color: var(--frame-strong) transparent;
 	}
-	.brand {
+	a {
+		text-decoration: none;
+	}
+	.quick {
 		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 0 10px;
-	}
-	.brand img {
-		border-radius: 10px;
-	}
-	.brand span {
-		font-size: 28px;
-		font-weight: 700;
-		letter-spacing: -0.5px;
-		color: var(--frame-title);
+		gap: 8px;
+		padding: 0 2px;
 	}
 	.add {
+		flex: 1;
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		height: 48px;
-		padding: 0 18px;
+		gap: 10px;
+		height: 44px;
+		padding: 0 16px 0 14px;
 		border-radius: 999px;
 		border: 0;
 		background: var(--frame-pill);
 		color: var(--frame-on-pill);
-		font-size: 16px;
-		font-weight: 500;
+		font-size: 15px;
+		font-weight: 700;
 	}
 	.add:hover {
 		background: var(--frame-pill-hover);
 	}
 	.hint {
 		margin-left: auto;
-		font-size: 13px;
+		font-size: 12px;
+		font-weight: 500;
 		color: var(--frame-pill-faint);
+		border: 1px solid color-mix(in srgb, var(--frame-pill-faint) 35%, transparent);
+		border-radius: 6px;
+		padding: 0 6px;
 	}
 	.search {
+		width: 44px;
+		height: 44px;
+		border-radius: 50%;
+		border: 0;
+		background: var(--frame-raised);
+		color: var(--frame-title);
 		display: flex;
 		align-items: center;
+		justify-content: center;
+		flex: none;
+	}
+	.search:hover {
+		background: var(--frame-strong);
+	}
+	/* the app's two halves, one beside the other */
+	.sections {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+		padding: 0 2px;
+	}
+	.section {
+		position: relative;
+		display: flex;
+		flex-direction: column;
 		gap: 10px;
-		height: 44px;
-		padding: 0 16px;
-		border-radius: 999px;
-		background: var(--frame-raised);
+		padding: 12px 14px;
+		border-radius: 18px;
+		background: var(--frame-deep);
 		color: var(--frame-muted);
-		cursor: text;
 	}
-	.search input {
-		flex: 1;
-		min-width: 0;
-		border: 0;
-		outline: none;
-		background: transparent;
+	.section:hover {
+		background: var(--frame-raised);
 		color: var(--frame-title);
-		font-size: 15px;
-		cursor: text;
 	}
-	.search .hint {
-		color: var(--frame-faint);
+	.section .label {
+		font-size: 15px;
+		font-weight: 700;
+	}
+	.section .count {
+		position: absolute;
+		top: 13px;
+		right: 14px;
+	}
+	.section[aria-current] {
+		background: var(--frame-strong);
+		color: var(--frame-title);
+	}
+	.section[aria-current] .count {
+		color: var(--frame-text);
+	}
+	.scroll {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+		margin: 0 -4px;
+		padding: 4px;
+		scrollbar-width: thin;
+		scrollbar-color: var(--frame-strong) transparent;
 	}
 	.group {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		gap: 1px;
 	}
-	a {
-		text-decoration: none;
+	h2 {
+		margin: 0;
+		padding: 0 12px 6px;
+		font-size: 12.5px;
+		font-weight: 500;
+		color: var(--frame-faint);
 	}
-	.section {
+	.row {
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		height: 42px;
-		padding: 0 16px;
-		border-radius: 999px;
+		gap: 12px;
+		min-height: 36px;
+		padding: 0 12px;
+		border-radius: 10px;
 		color: var(--frame-muted);
-		font-size: 16px;
+		font-size: 14.5px;
 		font-weight: 500;
 	}
-	.section[aria-current],
-	.all[aria-current],
-	.space.current,
-	.project[aria-current] {
+	.row:hover {
+		background: var(--frame-hover);
+		color: var(--frame-title);
+	}
+	.row[aria-current] {
 		background: var(--frame-raised);
 		color: var(--frame-title);
 	}
-	.section:hover,
-	.all:hover,
-	.project:hover,
-	.space:hover {
-		background: var(--frame-hover);
+	.name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.row .name {
+		flex: 1;
+	}
+	/* the space's pale tint on the charcoal, its colour on the grey of low colour */
+	.folder {
+		display: flex;
+		color: var(--tone);
+	}
+	:global(:root[data-colour='low']) .folder {
+		color: var(--tone-low);
 	}
 	.count {
-		margin-left: auto;
 		font-size: 13px;
 		font-weight: 400;
 		color: var(--frame-faint);
 	}
-	[aria-current] .count,
-	.current .count {
-		color: var(--frame-muted);
-	}
-	.spaces-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 0 4px 6px 12px;
-		font-size: 13px;
-		font-weight: 500;
-		letter-spacing: 0.4px;
-		color: var(--frame-faint);
-	}
-	.spaces-head button,
-	.chevron {
-		width: 28px;
-		height: 28px;
-		border: 0;
-		border-radius: 8px;
-		background: transparent;
-		color: var(--frame-faint);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		padding: 0;
-	}
-	.spaces-head button:hover {
-		background: var(--frame-raised);
-		color: var(--frame-title);
-	}
-	.all {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		height: 38px;
-		padding: 0 12px 0 32px;
-		border-radius: 12px;
-		color: var(--frame-text);
-		font-size: 15px;
-		font-weight: 500;
-	}
-	.space {
-		display: flex;
-		align-items: center;
-		border-radius: 12px;
-	}
-	.space .chevron {
-		width: 32px;
-		height: 38px;
-		flex: none;
-	}
-	.space a {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		height: 38px;
-		padding-right: 12px;
-		color: var(--frame-text);
-		font-size: 15px;
-		font-weight: 500;
-		min-width: 0;
-	}
-	/* the space's pale tint on the charcoal, its colour on the grey of low colour */
-	.dot {
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		flex: none;
-		background: var(--dot);
-	}
-	:global(:root[data-colour='low']) .dot {
-		background: var(--dot-low);
-	}
-	.project {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		height: 36px;
-		padding: 0 12px 0 52px;
-		border-radius: 12px;
-		color: var(--frame-muted);
-		font-size: 15px;
-	}
 	.profile {
-		margin-top: auto;
 		display: flex;
 		align-items: center;
 		gap: 12px;
 		padding: 8px 10px;
-		border-radius: 16px;
+		border-radius: 14px;
 		color: var(--frame-text);
 	}
-	.profile:hover {
-		background: var(--frame-hover);
+	.profile:hover,
+	.profile[aria-current] {
+		background: var(--frame-raised);
 	}
 	.avatar {
-		width: 40px;
-		height: 40px;
+		width: 36px;
+		height: 36px;
 		border-radius: 50%;
-		background: var(--frame-raised);
+		background: var(--frame-strong);
 		color: var(--frame-title);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		font-weight: 700;
-		font-size: 15px;
+		font-size: 14px;
 		flex: none;
 	}
 	.who {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
 		min-width: 0;
+		line-height: 1.3;
 	}
-	.name {
-		font-size: 15px;
+	.profile .name {
+		font-size: 14.5px;
 		font-weight: 500;
 	}
 	.sub {
-		font-size: 13px;
+		font-size: 12.5px;
 		color: var(--frame-faint);
 		display: flex;
 		align-items: center;
