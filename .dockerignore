@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+.svelte-kit
+build
+dev-dist
+test-results
+playwright-report
+playwright-report-cloud
+tests/.cache
+*.log

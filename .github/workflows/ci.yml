@@ -5,6 +5,9 @@ on:
     branches: [main, dev]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   web:
     runs-on: ubuntu-latest
@@ -37,9 +40,6 @@ jobs:
       - name: End-to-end (Chromium and Firefox)
         run: npm run test:e2e
 
-      - name: Performance thresholds (docs/WEB.md §2)
-        run: npm run test:perf
-
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -48,6 +48,82 @@ jobs:
             test-results/
             playwright-report/
           if-no-files-found: ignore
+
+  # The performance thresholds of docs/WEB.md §2, in a job of their own: a measure over its threshold fails the run,
+  # but doesn't hold back the image.
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: npx playwright install --with-deps chromium firefox
+
+      - name: Performance thresholds (docs/WEB.md §2)
+        run: npm run test:perf
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+
+  # The image pallino-cloud serves the app from (Dockerfile, README «Immagine»), once the checks and the end-to-end
+  # tests have passed: built and put twice into a volume on every run, as the server's stack does, and published
+  # from main as ghcr.io/<owner>/pallino-web:sha-<commit> (and :main). pallino-cloud's deploy/compose.yaml names the
+  # sha-<commit> the host serves, so a push here changes nothing there until a release of the server names it.
+  image:
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # the image, from main
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: |
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+          echo "TAG=sha-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          docker build --build-arg REVISION="${GITHUB_SHA::7}" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            -t pallino-web .
+
+      - name: Put it twice into a volume, as the server's stack does
+        run: |
+          docker volume create web
+          for i in 1 2; do
+            docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges -v web:/web pallino-web
+          done
+          docker run --rm -v web:/web busybox:1.37.0 sh -c 'test -f /web/index.html && test -f /web/_app/version.json'
+
+      - if: env.PUBLISH == 'true'
+        name: Publish the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker tag pallino-web "$IMAGE:$TAG"
+          docker tag pallino-web "$IMAGE:main"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$TAG"
+          docker push "$IMAGE:main"
+          echo "::notice::$IMAGE:$TAG is out: the host serves it once pallino-cloud's deploy/compose.yaml names it (x-web-image)"
 
   # Room's latest schema, from the app's repository: it fails when the app has moved on and the web hasn't.
   # Needs a read token for GabrieleGroppo/pallino in the secret PALLINO_APP_TOKEN; skipped without it.
