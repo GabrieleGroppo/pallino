@@ -69,13 +69,18 @@
 			open = null;
 			return;
 		}
-		const button = e.currentTarget as HTMLElement;
 		open = list;
 		await tick();
-		if (!bar || !drop) return;
-		const at = button.getBoundingClientRect().left - bar.getBoundingClientRect().left;
+		place();
 		// a click by the keyboard (no place of the mouse): its first choice has the focus
-		if (e.detail === 0) drop.querySelector<HTMLElement>('button')?.focus();
+		if (e.detail === 0) drop?.querySelector<HTMLElement>('button')?.focus();
+	}
+
+	/** The list over its button, that can have moved under a finger. */
+	function place() {
+		const button = tools?.querySelector<HTMLElement>(`[data-list="${open}"]`);
+		if (!open || !bar || !drop || !button) return;
+		const at = button.getBoundingClientRect().left - bar.getBoundingClientRect().left;
 		left = Math.max(0, Math.min(at, bar.clientWidth - drop.offsetWidth));
 	}
 
@@ -128,7 +133,7 @@
 
 <!-- svelte-ignore a11y_interactive_supports_focus (its buttons have the focus) -->
 <div class="bar" bind:this={bar} role="toolbar" aria-label="Formatting" tabindex="-1" {onkeydown}>
-	<div class="tools" bind:this={tools} onscroll={() => (open = null)}>
+	<div class="tools" bind:this={tools} onscroll={place}>
 		<div class="group">
 			{@render many('heading', 'Heading', 'heading')}
 			{@render one('To-do', 'checkbox', { line: 'todo' }, now.line === 'todo')}
@@ -182,7 +187,6 @@
 		gap: 12px;
 		padding: 4px;
 		border-radius: 16px;
-		background: rgba(0, 0, 0, 0.2);
 		overflow-x: auto;
 		scrollbar-width: none;
 		overscroll-behavior-x: contain;
@@ -277,9 +281,6 @@
 	}
 	.drop .on .hint {
 		color: inherit;
-	}
-	:global(:root[data-colour='low']) .tools {
-		background: var(--neutral-container);
 	}
 	:global(:root[data-colour='low']) .tools button:hover,
 	:global(:root[data-colour='low']) .tools .open {

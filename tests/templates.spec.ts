@@ -12,7 +12,7 @@ test.describe('Templates', () => {
 		await page.getByRole('menuitem', { name: 'Save as template' }).click();
 		await page.getByRole('button', { name: 'Open' }).click();
 		await expect(page.getByText(/Type @passport-renewal in a note/)).toBeVisible();
-		await expect(page.locator('.foot')).toContainText('Template');
+		await expect(page.locator('.edited')).toContainText('Template');
 
 		await page.goto('/notes?templates=1');
 		await expect(page.getByRole('heading', { name: 'Templates' })).toBeVisible();
@@ -22,7 +22,7 @@ test.describe('Templates', () => {
 		await expect(page.getByText('Note created from template')).toBeVisible();
 		// a note, opened to write in it
 		await expect(page.locator('.cm-content')).toBeVisible();
-		await expect(page.locator('.foot')).not.toContainText('Template');
+		await expect(page.locator('.edited')).not.toContainText('Template');
 		// the notes are as they were, and one more
 		await page.goto('/notes');
 		await expect(page.locator('[data-note]').filter({ hasText: 'Passport renewal' })).toHaveCount(2);
