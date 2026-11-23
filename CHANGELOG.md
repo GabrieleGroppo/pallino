@@ -19,6 +19,28 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-24
+
+### Added
+
+- The release stack serves pallino-web f10b49d. In the web app pictures are added to a note (chosen, pasted or dropped) and
+  go to its space on the account, with the routes there already are; a note's editor has a bar for headings, to-dos,
+  lists, marks, links, tables and blocks; a space has an inbox, for what is in none of its projects. Nothing changes in
+  the deploy.
+
+### Changed
+
+- The web app: on a phone the spaces and their projects are in a side menu, with the settings, Search is in the header
+  and only Tasks and Notes are at the bottom; with all spaces chosen, the sidebar of a computer has the same tree. The
+  spaces are changed on a page of their own, out of the settings, where the known locations are no longer either. Add
+  opens in the space and the project shown. A note's title goes with its text, and the text goes to the bottom of the
+  note.
+
+### Fixed
+
+- The web app: in the spaces' settings a person's name and role were drawn over the button beside them, and a name that
+  wasn't taken stayed written. A dialog opened again as it closed no longer closes by itself.
+
 ## [0.5.0] - 2026-11-23
 
 ### Changed
