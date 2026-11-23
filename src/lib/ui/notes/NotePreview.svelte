@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
 	import { measureLater } from '$lib/ui/components/measureLater';
 	import { drawBlock, referencesOf, type DrawnBlock, type ParsedBlock, type ParsedNote } from '$lib/logic/notes/preview';
@@ -19,7 +19,8 @@
 		ontodo = undefined,
 		ontag = undefined,
 		start = 0,
-		onplace = undefined
+		onplace = undefined,
+		head = undefined
 	}: {
 		body: string;
 		skipLine?: number | null;
@@ -29,7 +30,12 @@
 		start?: number;
 		/** The first and last lines in sight, as it scrolls. */
 		onplace?: (top: number, bottom: number) => void;
+		/** What is over the text and scrolls with it: the note's title. */
+		head?: Snippet;
 	} = $props();
+
+	/** How tall the head is: where the text starts. */
+	let above = $state(0);
 
 	/** Up to this many blocks all of them are drawn (finding in the page works); beyond, the ones in view. */
 	const VIRTUAL_FROM = 150;
@@ -207,12 +213,14 @@
 		// scroll: worked out once per text, they are a look-up
 		const keys = on ? list.map(keyOf) : [];
 		const sizes = on ? Float64Array.from(list, estimate) : new Float64Array(0);
+		const scrollMargin = above;
 		// setOptions updates the virtualizer's store: untracked, or this effect would run again forever
 		untrack(() =>
 			$virtualizer.setOptions({
 				count: on ? list.length : 0,
 				getItemKey: (i) => keys[i] ?? i,
-				estimateSize: (i) => sizes[i] ?? 44
+				estimateSize: (i) => sizes[i] ?? 44,
+				scrollMargin
 			})
 		);
 	});
@@ -250,7 +258,7 @@
 		} else {
 			const rows = drawn();
 			const row = rows[lastUpTo(rows.length, (k) => Number(rows[k].dataset.line), line)];
-			if (row) el.scrollTo({ top: row.offsetTop, behavior });
+			if (row) el.scrollTo({ top: above + row.offsetTop, behavior });
 		}
 	}
 
@@ -259,16 +267,18 @@
 		if (!el || !onplace || waiting || blocks.length === 0) return;
 		const from = el.scrollTop + 4;
 		const to = el.scrollTop + el.clientHeight - 4;
+		// with the head in sight, the text is at its start
+		const start = el.scrollTop <= Math.max(4, above - 24);
 		if (virtual) {
 			const rows = $virtualizer.getVirtualItems();
 			const top = rows.find((r) => r.end > from) ?? rows[0];
 			const bottom = rows.findLast((r) => r.start < to) ?? top;
-			if (top) onplace(el.scrollTop <= 4 ? 0 : blockOf(items[top.index]).line, blockOf(items[bottom.index]).line);
+			if (top) onplace(start ? 0 : blockOf(items[top.index]).line, blockOf(items[bottom.index]).line);
 		} else {
 			const rows = drawn();
-			const top = rows.find((r) => r.offsetTop + r.offsetHeight > from) ?? rows[0];
-			const bottom = rows.findLast((r) => r.offsetTop < to) ?? top;
-			if (top) onplace(el.scrollTop <= 4 ? 0 : Number(top.dataset.line), Number(bottom.dataset.line));
+			const top = rows.find((r) => above + r.offsetTop + r.offsetHeight > from) ?? rows[0];
+			const bottom = rows.findLast((r) => above + r.offsetTop < to) ?? top;
+			if (top) onplace(start ? 0 : Number(top.dataset.line), Number(bottom.dataset.line));
 		}
 	}
 	let telling = 0;
@@ -312,13 +322,14 @@
 </script>
 
 <div class="preview" class:waiting bind:this={scrollEl} {onscroll} aria-busy={reading} data-blocks={blocks.length}>
+	{#if head}<div class="head" bind:offsetHeight={above}>{@render head()}</div>{/if}
 	{#if virtual}
 		<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
 			{#each $virtualizer.getVirtualItems() as row (row.key)}
 				{@const it = items[row.index]}
 				{#if it}
 					{@const b = blockOf(it)}
-					<div class="item" class:more={isPart(it) && it.more} data-index={row.index} use:measure style:transform={`translateY(${row.start}px)`}>
+					<div class="item" class:more={isPart(it) && it.more} data-index={row.index} use:measure style:transform={`translateY(${row.start - above}px)`}>
 						{#if isPart(it)}
 							<p class="part"><Inline segs={it.segs} {ontag} /></p>
 						{:else}
@@ -345,7 +356,8 @@
 		flex: 1;
 		min-height: 0;
 		overflow-y: auto;
-		padding-bottom: 24px;
+		/* the end of the text comes up from under what floats over it */
+		padding-bottom: var(--foot, 24px);
 		font-size: var(--md-size, 19px);
 		line-height: 1.5;
 		overflow-wrap: anywhere;

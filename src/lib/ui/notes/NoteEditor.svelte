@@ -82,14 +82,13 @@
 <div class="editor" bind:this={host} data-editor></div>
 
 <style>
+	/* as tall as its text: what is around it scrolls (data-scroller) */
 	.editor {
-		flex: 1;
-		min-height: 0;
+		flex: 1 0 auto;
 		display: flex;
 		flex-direction: column;
 	}
 	.editor :global(.cm-editor) {
-		flex: 1;
-		min-height: 0;
+		flex: 1 0 auto;
 	}
 </style>

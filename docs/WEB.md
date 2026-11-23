@@ -122,6 +122,11 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   del testo, che riposa 15 s; ciò che il server dice mancante (`missing_blobs`) riparte, ciò che rifiuta no. Una aggiunta
   qui non è mai presa per una che l'account deve dare (`picturesCame`). Quelle che nessuna nota mostra più se ne vanno
   dopo 3 giorni, e tutte con Erase.
+- **Il titolo scorre con la nota, e il testo arriva in fondo** (23 novembre, notte). Leggendo, il titolo è in cima a ciò
+  che `NotePreview` scorre (`head`; la lista virtuale parte sotto di lui, `scrollMargin`); scrivendo, a scorrere non è più
+  CodeMirror ma ciò che ha intorno (`.write`, `data-scroller`), titolo compreso: l'editor è alto quanto il testo e disegna
+  lo stesso solo le righe in vista. Edit, Done e la barra galleggiano sul fondo, e il testo va sotto di loro; la riga che
+  si scrive resta sopra (`scrollMargins`). Quando è stata modificata si legge sotto il titolo.
 - **La nota che tornava indietro mentre si scriveva** (23 novembre): dopo il salvataggio il modello lasciava la bozza
   prima che il database la restituisse, e se il momento della modifica (`observeEdits`) arrivava prima della nota il
   testo tornava un istante quello vecchio; l'editor lo prendeva, lo salvava come scritto lì, e i due testi si
