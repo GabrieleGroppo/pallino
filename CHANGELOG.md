@@ -19,6 +19,20 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-23
+
+### Changed
+
+- The release stack serves pallino-web 927501e. In a phone's window the web app has the Android app's frame: the
+  header in the space's colour, the sections at the bottom, a small + over the list. Tasks and Notes are its two
+  sections, and lists and bookmarks are notes that tabs filter; the spaces are in a selector. A note opens where it was
+  left, and on a computer a long one has a timeline of its headings. Nothing changes in the deploy.
+
+### Fixed
+
+- The web app no longer loses the last words typed in a note. After a save the text of before could come back for a
+  moment and be saved over them, again and again, with the cursor in two places.
+
 ## [0.4.0] - 2026-11-23
 
 ### Added
