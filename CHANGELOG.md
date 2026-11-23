@@ -18,6 +18,13 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-11-23
+
+### Fixed
+
+- Signing in to Pallino Cloud proposes `https://cloud.pallino.me`, its address now. An account signed in already stays on
+  the server it is on, and the address can still be changed as you sign in.
+
 ## [0.15.0] - 2026-11-21
 
 ### Breaking
