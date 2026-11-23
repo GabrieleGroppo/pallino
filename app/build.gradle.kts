@@ -54,10 +54,10 @@ android {
         applicationId = pallinoApplicationId
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
+        versionCode = 20
         // SemVer, set by scripts/release.sh. CI adds its build number as build metadata (-PbuildNumber=…, "+build.N"),
         // so each published APK says which one it is
-        versionName = "0.15.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
+        versionName = "0.15.1" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
     }
 
     flavorDimensions += "push"
@@ -102,8 +102,8 @@ android {
             // the same key for every release APK, so each one installs over the one before
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             // the public Pallino Cloud; the sign-in sheet can still point elsewhere (a server of one's own)
-            buildConfigField("String", "CLOUD_URL", "\"https://pallino-cloud.onrender.com\"")
-            manifestPlaceholders["cloudHost"] = "pallino-cloud.onrender.com"
+            buildConfigField("String", "CLOUD_URL", "\"https://cloud.pallino.me\"")
+            manifestPlaceholders["cloudHost"] = "cloud.pallino.me"
             manifestPlaceholders["cloudLinksVerified"] = "true"
         }
     }

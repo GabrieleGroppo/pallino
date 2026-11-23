@@ -610,7 +610,7 @@ profilo locale. Offline puoi collegarti in seguito dalle impostazioni. Il ripris
 l'accesso o la creazione di un account
 (email, password di almeno 15 caratteri, nome e cognome). Il backend è [pallino-cloud](https://github.com/GabrieleGroppo/pallino-cloud)
 (in sviluppo: `docker compose up` sul computer, e la build di debug usa `http://10.0.2.2:8080`, il computer visto
-dall'emulatore; la release propone `https://pallino-cloud.onrender.com`, e l'indirizzo resta modificabile). Dopo l'accesso il profilo del telefono prende il nome
+dall'emulatore; la release propone `https://cloud.pallino.me`, e l'indirizzo resta modificabile). Dopo l'accesso il profilo del telefono prende il nome
 dell'account; poi un nome salvato dalla pagina Profilo va sul server, e uno cambiato altrove arriva quando l'app torna
 in primo piano (se cambiano entrambi vince il server). I token sono cifrati con una chiave del Keystore di Android e
 restano fuori dai backup. La sessione si rinnova da sola: l'access token dura 15 minuti, poco prima della fine il
