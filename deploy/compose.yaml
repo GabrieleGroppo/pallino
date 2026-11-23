@@ -6,6 +6,10 @@ name: pallino-cloud-release
 
 # The version this stack runs. scripts/release.sh writes it along with internal/version, and CI checks they agree.
 x-image: &image ghcr.io/gabrielegroppo/pallino-cloud:0.3.0
+# The web app it serves: the image pallino-web's CI publishes from its main, named by that commit (never a tag that
+# moves, which doco-cd would not see change). A new web app reaches the host with a release of this server that names
+# its commit here (docs/DEPLOY.md, «App web»).
+x-web-image: &web-image ghcr.io/gabrielegroppo/pallino-web:sha-b01ee99
 
 services:
   # Before every new API: the API starts only once the migrations have succeeded.
@@ -17,6 +21,18 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in /etc/pallino/pallino.env}
       DIRECT_DATABASE_URL: ${DIRECT_DATABASE_URL:-} # migrate uses it when set: on Neon, the direct (non-pooler) one
+  # Before every new API, too: puts the web app's build in web_app, which the API serves. A build already there is
+  # replaced file by file while the API keeps serving it, and the hashed files of earlier builds stay for open tabs.
+  web:
+    image: *web-image
+    labels:
+      cd.doco.deployment.one_shot: "true" # doco-cd waits for it to exit, and a failure fails the deploy
+    volumes:
+      - web_app:/web
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
   api:
     image: *image
     restart: unless-stopped
@@ -29,15 +45,20 @@ services:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in /etc/pallino/pallino.env}
       # LISTEN/NOTIFY, which a pooler in transaction mode doesn't carry; empty, the API uses DATABASE_URL
       DIRECT_DATABASE_URL: ${DIRECT_DATABASE_URL:-}
+      # every path that isn't /v1/… or /health/… is the web app (README, «App web»)
+      WEB_DIR: /srv/pallino-web
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
+      web:
+        condition: service_completed_successfully
     volumes:
       # An absolute path on the host: doco-cd deploys from a copy of the repository, where a relative one would land.
       - ${FCM_CREDENTIALS_DIR:-/etc/pallino/secrets}:/run/secrets:ro,Z
       - blob_data:/var/lib/pallino/blobs
+      - web_app:/srv/pallino-web:ro
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -49,3 +70,4 @@ services:
       retries: 3
 volumes:
   blob_data:
+  web_app:

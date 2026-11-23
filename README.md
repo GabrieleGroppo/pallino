@@ -116,7 +116,9 @@ WEB_BUILD_DIR=/percorso/pallino-web/build docker compose -f compose.yaml -f comp
   `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy: same-origin`. La CSP dell'app sta nel suo `<meta>` con
   gli hash dei suoi script.
 - Una `WEB_DIR` senza `index.html` ferma il server all'avvio. Senza `WEB_DIR` il server serve solo l'API, come prima:
-  né l'immagine né `deploy/compose.yaml` la impostano (docs/DEPLOY.md, «App web»).
+  l'immagine del server non la imposta e non contiene la build.
+- Sulla macchina della release la imposta `deploy/compose.yaml`: prima dell'API esegue l'immagine di pallino-web del
+  commit nominato in `x-web-image`, che mette la build nel volume `web_app` (docs/DEPLOY.md, «App web»).
 
 Il job `web` della CI prova pallino-web contro questo server.
 
