@@ -18,6 +18,10 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-11-23
+
+### Fixed
+
 ## [0.15.0] - 2026-11-21
 
 ### Breaking
