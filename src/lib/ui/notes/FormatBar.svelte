@@ -7,7 +7,8 @@
 	 * The bar of the note's editor: what Markdown would be written by hand, by a click. The editor keeps the focus (and a
 	 * phone its keyboard). What the cursor is in is lit; a list of choices opens over the bar, that is under the text.
 	 */
-	let { state: now, oncommand }: { state: FormatState; oncommand: (c: FormatCommand) => void } = $props();
+	let { state: now, busy = false, oncommand, onpictures }: { state: FormatState; /** Pictures on their way into the note. */ busy?: boolean; oncommand: (c: FormatCommand) => void; onpictures: (files: File[]) => void } = $props();
+	let picker = $state<HTMLInputElement>();
 
 	interface Choice {
 		label: string;
@@ -141,9 +142,23 @@
 		<div class="group">
 			<button aria-label="Link" title="Link" onmousedown={stay} onclick={() => run({ do: 'link' })}><Icon name="link" size={19} /></button>
 			<button aria-label="Table" title="Table" onmousedown={stay} onclick={() => run({ block: 'table' })}><Icon name="table" size={19} /></button>
+			<button aria-label="Picture" title="Picture" disabled={busy} aria-busy={busy} onmousedown={stay} onclick={() => ((open = null), picker?.click())}><Icon name="image" size={19} /></button>
 			{@render many('more', 'More formatting', 'more')}
 		</div>
 	</div>
+	<input
+		bind:this={picker}
+		type="file"
+		accept="image/*"
+		multiple
+		hidden
+		onchange={(e) => {
+			const files = [...(e.currentTarget.files ?? [])];
+			// the same one can be chosen again
+			e.currentTarget.value = '';
+			if (files.length > 0) onpictures(files);
+		}}
+	/>
 	{#if open}
 		<div class="drop" role="menu" aria-label={open} bind:this={drop} style:left={`${left}px`}>
 			{#each lists[open] as c (c.label)}
@@ -193,6 +208,9 @@
 		justify-content: center;
 		gap: 2px;
 		flex: none;
+	}
+	.tools button:disabled {
+		opacity: 0.45;
 	}
 	.tools .many {
 		padding: 0 7px 0 9px;

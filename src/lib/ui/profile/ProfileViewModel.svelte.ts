@@ -104,6 +104,7 @@ export class ProfileViewModel {
 		if (signedIn) await this.app.cloud.signOut();
 		// where its notes were left goes with them
 		forgetPlaces();
-		return this.app.transfer.eraseAll();
+		await this.app.transfer.eraseAll();
+		await this.app.attachments.forgetAll();
 	}
 }

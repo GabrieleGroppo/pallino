@@ -4,7 +4,7 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { Annotation, EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
-import { blockEdit, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type Block, type LineKind, type Mark, type TextEdit } from '$lib/logic/notes/format';
+import { blockEdit, insertBlock, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type Block, type LineKind, type Mark, type TextEdit } from '$lib/logic/notes/format';
 import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
 
 /*
@@ -79,11 +79,18 @@ const wrapOnType = EditorView.inputHandler.of((view, _from, _to, text) => {
 	return true;
 });
 
+/** The pictures among what is pasted or dropped. */
+function picturesOf(data: DataTransfer | null): File[] {
+	return [...(data?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+}
+
 /** What the bar over the keyboard asks for (FormatBar.svelte): a mark, what starts the lines, a block, and the rest. */
 export type FormatCommand =
 	| { mark: Mark }
 	| { line: LineKind }
 	| { block: Block }
+	/** A line of its own (a picture's). */
+	| { insert: string }
 	| { do: 'link' | 'indent' | 'outdent' | 'undo' | 'redo' };
 
 /** Where the cursor is, for the bar: what its line is, and the marks it is in. */
@@ -106,10 +113,10 @@ function format(view: EditorView, command: FormatCommand): boolean {
 	let edit: TextEdit;
 	if ('mark' in command) edit = toggleMark(text, a, b, command.mark);
 	else if ('line' in command) edit = toggleLines(text, a, b, command.line);
-	else if ('block' in command) {
+	else if ('block' in command || 'insert' in command) {
 		const before = first.number > 1 ? state.doc.line(first.number - 1).text : null;
 		const after = last.number < state.doc.lines ? state.doc.line(last.number + 1).text : null;
-		edit = blockEdit(text, before, after, command.block);
+		edit = 'block' in command ? blockEdit(text, before, after, command.block) : insertBlock(text, before, after, command.insert);
 	} else edit = linkEdit(text, a, b);
 	view.dispatch({
 		changes: { from: first.from + edit.from, to: first.from + edit.to, insert: edit.insert },
@@ -171,7 +178,9 @@ export function createEditor(
 	start: { line: number; column: number; top: number } | null = null,
 	onPlace?: (place: EditorPlace) => void,
 	/** What the cursor is in, told as it moves. */
-	onFormat?: (state: FormatState) => void
+	onFormat?: (state: FormatState) => void,
+	/** Pictures pasted or dropped. */
+	onPictures?: (files: File[]) => void
 ): NoteEditorHandle {
 	const doc = EditorState.create({ doc: text }).doc;
 	const lineAt = (n: number) => doc.line(Math.min(Math.max(0, n), doc.lines - 1) + 1);
@@ -193,6 +202,25 @@ export function createEditor(
 				markdown({ base: markdownLanguage, extensions: [{ remove: ['SetextHeading'] }] }),
 				syntaxHighlighting(highlight),
 				wrapOnType,
+				EditorView.domEventHandlers({
+					paste(e) {
+						const files = picturesOf(e.clipboardData);
+						// words copied with a picture of them (from a spreadsheet, a page) are words
+						if (!onPictures || files.length === 0 || e.clipboardData?.getData('text/plain')) return false;
+						e.preventDefault();
+						onPictures(files);
+						return true;
+					},
+					drop(e, view) {
+						const files = picturesOf(e.dataTransfer);
+						if (!onPictures || files.length === 0) return false;
+						e.preventDefault();
+						const at = view.posAtCoords({ x: e.clientX, y: e.clientY });
+						if (at != null) view.dispatch({ selection: { anchor: at } });
+						onPictures(files);
+						return true;
+					}
+				}),
 				keymap.of([...formatKeys, ...markdownKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
 				placeholder(hint),
 				theme,

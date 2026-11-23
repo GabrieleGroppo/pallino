@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockEdit, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type LineKind, type Mark, type TextEdit } from './format';
+import { blockEdit, insertBlock, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type LineKind, type Mark, type TextEdit } from './format';
 
 /** The text with the selection between [ and ]… as "a ‹word› b"; a cursor is "a ‹›b". */
 function read(s: string): [string, number, number] {
@@ -100,6 +100,12 @@ describe('links and blocks', () => {
 		expect(at('see ‹the page› now')).toBe('see [the page](‹https://›) now');
 		expect(at('see ‹https://example.com/a› now')).toBe('see [‹›](https://example.com/a) now');
 		expect(at('see ‹› now')).toBe('see [‹›](https://) now');
+	});
+	it('a picture is on a line of its own, the cursor after it', () => {
+		const at = (line: string, before: string | null, after: string | null) => apply(line, insertBlock(line, before, after, '![](img/x.webp)'));
+		expect(at('', null, null)).toBe('![](img/x.webp)\n‹›');
+		expect(at('words', null, 'more')).toBe('words\n\n![](img/x.webp)\n‹›\n');
+		expect(at('- ', 'one', '')).toBe('\n![](img/x.webp)\n‹›');
 	});
 	it('a block has the empty lines it needs around it', () => {
 		const at = (line: string, before: string | null, after: string | null, b: Parameters<typeof blockEdit>[3]) => apply(line, blockEdit(line, before, after, b));

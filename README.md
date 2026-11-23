@@ -43,11 +43,13 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   come PDF" in Chrome).
 - **Barra dell'editor**: titoli, to-do, liste (e rientri), grassetto, corsivo, evidenziato, sottolineato, barrato, codice,
   link, tabella, citazione, callout, blocco di codice, formula, linea, annulla e ripeti, con un clic; acceso ciò in cui è
-  il cursore. In basso sul computer, sopra la tastiera sul telefono. `Ctrl B`, `I`, `U`. Le immagini non ancora.
+  il cursore. In basso sul computer, sopra la tastiera sul telefono. `Ctrl B`, `I`, `U`.
 - **Template** come sul telefono: Library → *Templates* (sul telefono nel menu di Notes), *New template*, *Use template* (con `@date` e `@datetime` scritti
   come il giorno), *Save as template* dal menu di una nota, e nell'editor `@` seguito dal nome di un template.
-- **Immagini delle note** (`![parole](img/<sha256>.webp)`, quelle del telefono): disegnate dalla cache del browser o
-  scaricate dallo spazio della nota su Pallino Cloud, controllate sull'impronta; aggiungerne dal computer non c'è ancora.
+- **Immagini delle note** (`![parole](img/<sha256>.webp)`, quelle del telefono): si aggiungono dalla barra, incollandole o
+  trascinandole nel testo, ridotte a 2048 px e senza ciò che la fotocamera ci ha scritto (luogo, ora); stanno in questo
+  browser e vanno allo spazio della nota su Pallino Cloud. Quelle degli altri dispositivi si disegnano dalla cache o si
+  scaricano da lì, controllate sull'impronta. Vanno e tornano con le note nello `.zip`; il backup `.json` non le ha.
 - **Una nota si riapre dov'era**: il cursore e il punto a cui si stava leggendo, in questo browser; *Edit* riparte dal
   cursore se è in vista, altrimenti da ciò che si sta leggendo. Sul computer una nota lunga ha la **timeline**: un punto
   per titolo (o ogni tanto una riga, se non ne ha), la parte letta piena, un clic ci va, leggendo e scrivendo.

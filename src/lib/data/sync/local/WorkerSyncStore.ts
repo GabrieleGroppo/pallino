@@ -1,3 +1,4 @@
+import type { BlobStorePort } from '$lib/data/blobs/BlobTransfer';
 import type { Database } from '$lib/data/local/Database';
 import type { SyncStorePort } from '../ContentSync';
 import type { SharedSpace, SyncState } from './SqliteSyncStore';
@@ -11,7 +12,7 @@ export type WorkerSyncStore = SyncStorePort & {
 	state(): Promise<SyncState>;
 	sharing(): Promise<SharedSpace[]>;
 	forget(): Promise<void>;
-};
+} & BlobStorePort;
 
 export function workerSyncStore(db: Database): WorkerSyncStore {
 	return new Proxy({} as WorkerSyncStore, {

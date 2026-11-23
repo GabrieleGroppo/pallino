@@ -228,6 +228,65 @@ describe('outcomes', () => {
 	});
 });
 
+describe('the pictures added here', () => {
+	const H = 'ab'.repeat(32);
+	const OTHER = 'cd'.repeat(32);
+	const note = (body: string): Note => ({ id: N1 as NoteId, space: SPACE, title: 'Mine', body, pinned: false, tags: [], projectId: null, type: 'note', archived: false, createdAt: null });
+	const added = (hash: string) => [{ sql: 'INSERT INTO attachments (hash, mime, width, height, bytes, created_at) VALUES (?, ?, 10, 20, 300, ?)', bind: [hash, 'image/jpeg', '2026-11-16T10:00:00Z'] }];
+	const uploads = () => store.transaction(() => store.uploads()).value;
+	const blobs = () => rows<{ hash: string; state: string }>(db, 'SELECT hash, state FROM blob_sync ORDER BY hash').map((r) => [r.hash.slice(0, 2), r.state]);
+
+	it('go once the note that shows them is here and its space on the account: those only, and once', () => {
+		run(db, added(H));
+		expect(uploads()).toEqual([]);
+		// another's picture, that only the account has, isn't this browser's to send
+		run(db, insertNote(note(`![](img/${H}.jpg)\n\n![](img/${OTHER}.webp)`)));
+		expect(uploads()).toEqual([{ space: SPACE, remoteSpace: SPACE, file: `${H}.jpg` }]);
+		const [mine] = uploads();
+		store.transaction(() => store.pictureHeld(mine));
+		expect(uploads()).toEqual([]);
+		expect(blobs()).toEqual([['ab', 'held']]);
+	});
+
+	it('are declared with their size, and not taken for the account’s when the note comes back', () => {
+		run(db, [...added(H), ...insertNote(note(`![](img/${H}.jpg)`))]);
+		const sent = store.transaction(() => store.prepareNotes(new Date(Date.now() + 60_000).toISOString())).value;
+		expect(sent[0].blobs).toEqual([{ file: `${H}.jpg`, width: 10, height: 20, bytes: 300 }]);
+		// a note of the account that shows it too (written on the phone, say), next to one only the account has
+		const N2 = '20000000-0000-4000-8000-000000000002';
+		const body = `![](img/${H}.jpg)\n![](img/${OTHER}.webp)`;
+		const told = [
+			{ file: `${H}.jpg`, width: 10, height: 20, bytes: 300 },
+			{ file: `${OTHER}.webp`, width: 1, height: 2, bytes: 3 }
+		];
+		apply(delta({ notes: [remoteNote({ id: N2, text: { title: 'Theirs', body, updatedAt: '2026-11-16T10:00:00Z', blobs: told } })] }));
+		expect(blobs()).toEqual([['cd', 'remote']]);
+		expect(uploads().map((u) => u.file)).toEqual([`${H}.jpg`]);
+	});
+
+	it('that the account says it is missing go again; refused ones don’t', () => {
+		run(db, [...added(H), ...added(OTHER), ...insertNote(note(`![](img/${H}.jpg)\n![](img/${OTHER}.jpg)`))]);
+		const [a, b] = uploads();
+		store.transaction(() => {
+			store.pictureHeld(a);
+			store.pictureRefused(b, 'quota_exceeded');
+		});
+		expect(uploads()).toEqual([]);
+		store.transaction(
+			() => store.apply(ACCOUNT, store.readSpaces(), [], delta({ outcomes: [{ kind: 'note', id: N1, code: 'settled', reason: null, project: null, note: null, task: null, deleted: null, missingBlobs: [H, OTHER] }] }), false),
+			true
+		);
+		expect(uploads()).toEqual([a]);
+	});
+
+	it('are what the note shows now: a line taken off takes the picture with it', () => {
+		run(db, [...added(H), ...insertNote(note(`![](img/${H}.jpg)`))]);
+		run(db, updateNote(note('no picture any more')));
+		expect(rows(db, 'SELECT * FROM note_attachments')).toEqual([]);
+		expect(uploads()).toEqual([]);
+	});
+});
+
 describe('the account’s history', () => {
 	it('a reset keeps the data and the ids, and sends everything again from base 0', () => {
 		apply(delta({ notes: [remoteNote()], tasks: [remoteTask()] }));

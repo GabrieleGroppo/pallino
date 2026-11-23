@@ -47,3 +47,18 @@ export function pictureType(file: string): string {
 	const ext = file.slice(file.lastIndexOf('.') + 1).toLowerCase();
 	return ext === 'png' ? 'image/png' : ext === 'gif' ? 'image/gif' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'image/webp';
 }
+
+/** The line that shows the picture [file] (its name in img/), with [caption] under it. */
+export function imageLine(file: string, caption = ''): string {
+	return `![${caption.replace(/[\\[\]]/g, '\\$&')}](${IMAGE_DIR}/${file})`;
+}
+
+/** The hashes of the pictures a text shows, each once. */
+export function imageHashes(text: string): string[] {
+	return [...new Set(imageFiles(text).map(imageHash))];
+}
+
+/** The extension a picture of type [mime] has here (one of those pallino-cloud takes). */
+export function pictureExtension(mime: string): string {
+	return mime === 'image/png' ? 'png' : mime === 'image/jpeg' ? 'jpg' : mime === 'image/gif' ? 'gif' : 'webp';
+}
