@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-23
+
 ### Added
 
 - The web app: with `WEB_DIR` set to pallino-web's build, the server serves it from its own origin, next to the API,
