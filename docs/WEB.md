@@ -1,4 +1,4 @@
-# Versione web: stato (18 novembre 2026)
+# Versione web: stato (23 novembre 2026)
 
 Il piano è quello del 7 novembre 2026 (PWA in Svelte, offline-first, sync e notifiche da pallino-cloud). Qui: cosa è
 fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il perché.
@@ -37,18 +37,17 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   aspetta), CSP stretta, font serviti dall'app.
 - **Le note senza il testo** (11 novembre, il piano di prestazioni dell'analisi del 10 novembre): le liste, i conteggi
   e i selettori non leggono più il testo delle note. Vedi "Note su un archivio realistico" qui sotto.
-  1. **Tag della lista da `note_tags`**, non dal testo: una nota sistemata (`commit`) ha già lì i suoi `#tag`; un
-     backup ripristinato li ottiene al ripristino (`filterTags`). I tag di un bookmark si leggono nelle sue note, come
-     su Android.
+  1. **Tag della lista senza il testo**: i tag con cui una nota si filtra (i suoi e i `#tag` scritti nel testo; per un
+     bookmark nelle sue note) stanno in `note_filter_tags` di Room, scritta con ogni nota (`codecs.ts`), come fa il
+     telefono (`NoteDerived.kt`). Una nota che arriva dal sync o da un backup è trovata sotto i `#tag` del suo testo
+     senza che la lista lo legga, e i suoi tag non vengono riscritti.
   2. **Intestazioni**: `NoteRepository.observeNoteHeaders()` (id, spazio, titolo, pin, tipo, archivio, progetto, tag e
      l'inizio del testo: 701 caratteri, l'intera lista per una lista, il sito e l'inizio delle note per un bookmark),
      `observeNote(id)` per la pagina della nota, `observeNoteCounts()` e `TaskRepository.observeTaskCounts()` per la
-     barra laterale: la cornice non aspetta più né le note né le task. Le colonne di una nota dopo il testo stanno
-     dopo di esso nella riga, e un testo di qualche KB va su più pagine: leggerle dalla tabella vuol dire leggere tutto
-     il testo. Per questo le liste passano da indici che hanno tutte le loro colonne (`web_notes_list`,
-     `web_notes_found`, `web_tasks_open`) e l'inizio del testo sta in `web_note_previews`, tenuta dai trigger
-     (`data/local/webSchema.ts`). I filtri delle caselle leggono i testi nel worker (`pallino_content`), solo mentre
-     sono attivi.
+     barra laterale: la cornice non aspetta più né le note né le task. Le liste passano da indici che hanno tutte le
+     loro colonne (`web_notes_list`, `web_notes_found`, `web_tasks_open`) e l'inizio del testo sta in
+     `web_note_previews`, tenuta dai trigger (`data/local/webSchema.ts`). I filtri delle caselle leggono i testi nel
+     worker (`pallino_content`), solo mentre sono attivi.
   3. **La lista resta viva**: il suo ViewModel sta nella cornice (`Shell.notesList()`), si ferma mentre è aperta una
      nota e al ritorno ritrova le schede calcolate e lo scorrimento; le schede già lette non si rileggono
      (`cardPreview` per intestazione).
@@ -62,6 +61,35 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
      query di quella sezione e i conteggi, non più tutte le task. Le task si leggono all'avvio solo con i promemoria
      accesi.
   6. **Misure di Notes** in `tests/notes-list-perf.spec.ts`, sull'archivio realistico di `scripts/gen-dataset.mjs`.
+- **La PR #2 su Room 15** (23 novembre): scritta quando il testo era una colonna di `notes`, è stata unita al sync e
+  riportata su `note_bodies`. I trigger dell'inizio del testo e dell'indice di ricerca seguono `notes` (titolo, tipo,
+  id) e `note_bodies` (testo), in qualunque ordine si scrivano, anche quando il sync dà a una nota un id nuovo; sono
+  TEMP, fatti a ogni apertura come i segni del sync, così il file resta lo schema di Room; ognuno cancella prima di
+  scrivere, così la clausola di conflitto di chi lo fa scattare non lascia un inizio o una voce dell'indice vecchi.
+  Le migrazioni di Room tolgono i trigger permanenti di un web precedente e fanno rifare anteprime, indice e
+  `note_filter_tags`, nella loro transazione. `recursive_triggers` resta spento. Misure in questo contenitore (CPU 4×,
+  tre esecuzioni): apertura su Notes 0,97–1,10 s (PR #2 da sola 0,81–0,92), blocco più lungo 198–304 ms (227–262),
+  ritorno alla lista 114–121 ms (105–167): il costo in più è la lettura di `note_filter_tags` (8 ms a CPU 1× per 3.000
+  note), il prezzo di filtrare per tag come il telefono.
+- **Niente si perde chiudendo la scheda** (23 novembre): una nota si salva 350 ms dopo l'ultimo tasto; chiudendo la
+  scheda prima, gli ultimi tasti andavano persi. Ora, quando la pagina va via (`pagehide`, o nascosta), ciò che non è
+  ancora nel database va subito in un diario in `localStorage` (sincrono) e il salvataggio parte senza aspettare. Al
+  prossimo avvio, o in un'altra scheda aperta un momento dopo, una bozza va nella sua nota se la nota è ancora come la
+  bozza l'aveva trovata; se la nota l'ha già, o è cambiata altrove (un'altra scheda, il sync), la bozza si lascia
+  andare e non sovrascrive niente (`ui/notes/draftJournal.ts`, `tests/stability.spec.ts`).
+- **Template** (23 novembre), come sul telefono: Notes → *Templates* (filtri di progetto e tag, *New template*); la
+  pagina di un template dice la sua scorciatoia e ha *Use template* (una nota sua, con `@date` e `@datetime` scritti
+  come il giorno in cui nasce, aperta per scriverci); *Save as template* nel menu di una nota; nell'editor `@` propone
+  `@date`, `@datetime` e i template per nome (`logic/notes/templates.ts`, dai casi di `TemplateDates.kt`).
+- **Immagini delle note** (23 novembre): una riga `![parole](img/<sha256>.webp)` è un'immagine larga quanto la pagina,
+  nello spazio che la sua misura tiene, con le parole sotto. Il browser tiene quelle che ha (Cache Storage); quelle che
+  non ha si chiedono allo spazio della nota su Pallino Cloud, si mostrano solo se i byte sono quelli che il nome dice,
+  e si tengono. Una che l'account non ha ancora è il suo spazio, «On its way from Pallino Cloud», richiesta ogni
+  mezzo minuto mentre la nota è aperta. Le schede la dicono con le sue parole; la stampa mette quelle già mostrate.
+- **Chiavi API** (23 novembre): Profilo → Pallino Cloud → *API keys…*, come sul telefono (vedi «Pallino Cloud»).
+- **Progetto di una nota** dal suo menu, fra quelli del suo spazio o nessuno.
+- **Ricerca**: Invio apre ciò che risponde alle parole scritte, anche appena digitate; prima, con la ricerca nel
+  worker, poteva aprire un risultato delle parole di prima, o nessuno.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Misure
@@ -228,38 +256,30 @@ Nessun errore in console nei giri provati, a parte quello del service worker (co
 
 ### Cosa c'è sul telefono e non qui
 
-Esclusi su richiesta: **Focus** e **Review**, le funzioni **AI**. Account e sync ci sono (sezione «Pallino Cloud»); per
-pallino-cloud resta Web Push (fase 4). Il resto, dal più utile:
+Esclusi su richiesta: **Focus** e **Review**, le funzioni **AI**. Fatti dopo la sessione dell'8 novembre: account e
+sync (sezione «Pallino Cloud»), template, immagini delle note (vederle), chiavi API, backup aggiunto e non sostituito
+(come *Import* del telefono), eliminazione di uno spazio con lo spostamento del suo contenuto, ruolo delle persone,
+filtri *Not pinned*, *Project* e *No project*, filtro per spazio e ultime tre ricerche, progetto di una nota dalla sua
+pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di eliminare una nota. Resta, dal più utile:
 
-- **Template**: raccolta, *Use template*, *Save as template*, `@date`, `@datetime` e `@nome` nel testo. I template di
-  un backup del telefono si ripristinano ma qui **non si vedono** da nessuna parte (né in Notes né nella ricerca).
-- **Ripristino di un backup**: qui **sostituisce** tutto (con conferma), sul telefono *Import* lo **aggiunge** a quello
-  che c'è (spazi e progetti uniti per nome, niente doppioni). Anche la demo qui sostituisce. Mancano i **backup
-  automatici** (uno al giorno, gli ultimi 7).
-- **Extract tasks** con le regole (to-do aperte, righe con data o priorità): sul telefono sta nel menu AI ma non usa
-  l'AI. Manca anche *Merge* delle note simili.
+- **Aggiungere immagini** dal computer: qui si vedono quelle del telefono, ma non se ne aggiungono (caricarle
+  nello spazio prima della nota, `PUT /v1/spaces/{space}/blobs/{sha256}`, e dichiararle in `text.blobs`).
 - **Editor delle liste**: qui una lista si modifica come testo in CodeMirror; sul telefono ha l'editor a elementi
   (stile caselle/puntini, *Indent*/*Outdent*, riordino trascinando, *Clear done*).
-- **Add**: niente tile e fogli delle scorciatoie (data, priorità, promemoria, scadenza, durata, tag, persona, luogo,
-  ripetizione), niente *Preview* della task, niente scelta del progetto (solo `&progetto` o lo spazio/progetto
-  aperto). I suggerimenti dopo `&` e `@` ci sono nel campo in cima a Tasks, non nel dialogo Add; mancano quelli dopo
-  `at ` (luoghi noti), `;` (promemoria) e `~` (durata).
-- **Pagina della nota**: niente scelta del progetto (si cambia solo scrivendo `&progetto`); niente selezione multipla
-  in Notes e nell'archivio (archivia ed elimina più note).
-- **Filtri**: in Tasks manca *Project* (anche *No project*); in Notes mancano *Not pinned* e *Type* (qui sono le
-  sezioni Notes, Lists, Bookmarks). La ricerca non ha il filtro per spazio né le ultime tre ricerche.
-- **Spazi**: eliminandone uno il telefono chiede se spostarne task, note e progetti in un altro; qui vanno nel cestino
-  con lui. Il **ruolo** delle persone si vede ma non si scrive. Niente foto profilo.
+- **Selezione multipla** in Notes e nell'archivio (archivia ed elimina più note).
+- **Extract tasks** con le regole (to-do aperte, righe con data o priorità) e *Merge* delle note simili.
+- **Add**: niente tile e fogli delle scorciatoie, niente *Preview* della task, niente scelta del progetto (solo
+  `&progetto` o lo spazio/progetto aperto), niente ricerca in cima; i suggerimenti dopo `&` e `@` ci sono nel campo in
+  cima a Tasks, non nel dialogo Add; mancano quelli dopo `at `, `;` e `~`.
+- **Backup automatici** (uno al giorno, gli ultimi 7).
+- **QR degli inviti**: solo il link.
+- **Spazi con lo stesso nome**: lo spazio che prende un numero lo dice in Profilo; sul telefono si sceglie se unirli.
 - **Azioni rapide sulle task**: su un computer niente swipe; ci sono `X`, `T` (domani) e `Canc`, e *In progress* e
-  *Tomorrow* nel dettaglio. Mancano *Snooze*, *Remind in 1 h*, *Pick a day*, *Deadline* come azioni rapide.
-- **Notifiche**: solo i promemoria, con l'app aperta (fase 4 per il resto); niente riepilogo del mattino e della sera,
-  niente *Done*, *In 1 h*, *Tomorrow* sulla notifica.
-- **Aspetto**: niente scelta del font delle note (Inter, Atkinson Hyperlegible, Literata, iA Writer Quattro); il
-  codice non ha JetBrains Mono (usa il monospazio del sistema); `####`–`######` hanno la misura di `###` invece di
-  quella del testo, più chiari. Tra un blocco e l'altro dell'anteprima c'è più spazio che sul telefono (18 px contro 6).
-- **Bookmark**: titolo, descrizione e immagine del sito servono l'endpoint di pallino-cloud (fase 3).
-- Diverso ma voluto: eliminare una nota non chiede conferma (c'è Undo); `Ctrl P` stampa la nota aperta invece della
-  pagina dell'app.
+  *Tomorrow* nel dettaglio.
+- **Notifiche**: solo i promemoria, con l'app aperta (fase 4 per il resto).
+- **Aspetto**: niente scelta del font delle note; il codice usa il monospazio del sistema. Niente foto profilo.
+- **Bookmark**: titolo, descrizione e immagine del sito servono un endpoint di pallino-cloud che non c'è.
+- Diverso ma voluto: `Ctrl P` stampa la nota aperta invece della pagina dell'app.
 
 ### Limiti noti, non corretti
 
@@ -274,7 +294,8 @@ Il web si collega a Pallino Cloud con lo stesso protocollo (2) e le stesse regol
 le regole degli spazi sono il port di `CloudContentSyncRepository`, `RoomContentSyncStore`, `RoomSpaceSyncStore`,
 `TaskSyncRows`, `SpaceMerge`, `SpaceWho`, `NoteDataCodec` e `TaskDataCodec` (`docs/CLOUD-PLAN.md` e `docs/SYNC.md` di
 pallino), così i due client convergono sullo stesso account. Provato contro pallino-cloud `dev` (`defba79`) con in più il servizio
-dell'app web (`WEB_DIR`, consegnato insieme a questo lavoro), su PostgreSQL 16.
+dell'app web (`WEB_DIR`, consegnato insieme a questo lavoro), su PostgreSQL 16; il 23 novembre contro pallino-cloud 0.3.0
+con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le immagini e le chiavi API.
 
 ### Che cosa c'è
 
@@ -342,19 +363,23 @@ dell'app web (`WEB_DIR`, consegnato insieme a questo lavoro), su PostgreSQL 16.
 
 ### Differenze e limiti
 
-- **Immagini delle note**: il web non le disegna (l'anteprima mostra il collegamento «image», come prima). Il sync le
-  conserva: un testo che arriva con immagini le annota in `blob_sync` con le dimensioni dichiarate, e quando il web
-  rimanda il testo le dichiara di nuovo in `text.blobs`, così il server non le rimuove. Scaricarle e caricarle
-  (`/v1/spaces/{space}/blobs`) è il prossimo passo.
+- **Immagini delle note**: il web le scarica dallo spazio della nota (`GET /v1/spaces/{space}/blobs/{sha256}`) e le
+  disegna; il sync le conserva (`blob_sync`, e `text.blobs` quando il web rimanda il testo). Non le carica: aggiungerne
+  dal computer è il prossimo passo.
+- **Chiavi API**: Profilo → Pallino Cloud → *API keys…* (con un server che le ha, `capabilities.agent`): elenco, dove
+  arriva ciascuna e quando è stata usata; una nuova chiede nome, durata e, per ogni spazio dell'account e ogni tipo,
+  le azioni che il server offre (ogni azione tranne Read e Create porta Read con sé), poi la password; il segreto si
+  vede una volta sola, con *Copy*. Si rinomina senza password, si cambia con la password (i permessi sugli spazi che
+  non sono qui restano), si revoca dopo una conferma.
 - **QR degli inviti**: solo il link (sul telefono c'è anche il QR, che il telefono sa leggere).
 - **Spazi con lo stesso nome**: lo spazio che prende un numero lo dice in Profilo; sul telefono si sceglie se unirli.
 - **Push**: niente Web Push (fase 4); con la scheda chiusa il web si aggiorna alla riapertura.
-- La PR #2 (note senza leggere ogni testo, `web_note_previews`) è stata scritta su Room 7: le sue anteprime e il suo
-  indice vanno riportati su `note_bodies`, che il passaggio a Room 15 introduce.
+- La PR #2 (note senza leggere ogni testo) è unita qui e riportata su `note_bodies` (sezione «Fatto»).
 
 ## Prossimi passi
 
-- Fase 3, il resto: immagini delle note (scaricare per mostrarle, caricare quelle aggiunte qui), QR degli inviti,
-  scegliere che cosa fare di due spazi con lo stesso nome; le fixture di contratto condivise quando il server le avrà.
+- Fase 3, il resto: caricare le immagini aggiunte qui, QR degli inviti, scegliere che cosa fare di due spazi con lo
+  stesso nome; le fixture di contratto condivise quando il server le avrà.
+- Il resto di «Cosa c'è sul telefono e non qui», dal più utile.
 - Fase 4: Web Push (il service worker ha già `push` e `notificationclick`).
 - Fase 1: la logica Kotlin in JavaScript al posto del port.

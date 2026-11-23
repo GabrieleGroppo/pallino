@@ -27,6 +27,10 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   `==evidenziato==`, anche nei campi di Add); archivio, cestino, esporta
   `.md` / `.pallino` e **PDF** (menu ⋯ o `Ctrl P`: la nota come pagina HTML a sé, poi la stampa del browser, "Salva
   come PDF" in Chrome).
+- **Template** come sul telefono: Notes → *Templates*, *New template*, *Use template* (con `@date` e `@datetime` scritti
+  come il giorno), *Save as template* dal menu di una nota, e nell'editor `@` seguito dal nome di un template.
+- **Immagini delle note** (`![parole](img/<sha256>.webp)`, quelle del telefono): disegnate dalla cache del browser o
+  scaricate dallo spazio della nota su Pallino Cloud, controllate sull'impronta; aggiungerne dal computer non c'è ancora.
 - **Spazi e progetti** nella barra laterale, con i conteggi; nuovo spazio; persone, progetti, luoghi noti nel Profilo.
 - **Add** (`N`): task, nota, lista o bookmark, nello spazio scelto; quello che è scritto resta finché non lo salvi
   (anche chiudendo Add o ricaricando), **Clear** lo svuota. **Search** (`Ctrl K` o `/`): task e note, anche
@@ -47,6 +51,10 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   le stesse regole dell'app Android (`docs/WEB.md`, «Pallino Cloud»). Spazi condivisi con un link d'invito (che apre
   `/invite`), membri, «Leave»; la *History* di una nota dalle versioni del server; in Profilo ciò che il server ha
   rifiutato. Si lavora sempre sulla copia del browser: ciò che cambia offline parte al ritorno della rete.
+  **Chiavi API** (Profilo → Pallino Cloud → *API keys…*): per i programmi che agiscono per te, con ciò che ognuna può
+  fare spazio per spazio, il segreto mostrato una volta, rinomina, cambio dei permessi con la password, revoca.
+- **Niente si perde**: ciò che è scritto in una nota e non è ancora salvato va in un diario sincrono quando la scheda si
+  chiude, e torna nella nota al prossimo avvio se nessuno l'ha cambiata nel frattempo.
 
 Scorciatoie: `?` le mostra tutte.
 
@@ -106,14 +114,15 @@ npm run build && npm run check:size && npm run test:e2e && npm run test:perf
 - `check:schema`: lo schema web è quello generato da Room (`schema/room/<n>.json`).
 - `check:size`: JavaScript iniziale compresso sotto i 200 KB.
 - `test:e2e`: Playwright su Chromium e Firefox (Welcome, Add, filtri, editor, note affiancate, ricarica, due schede,
-  offline).
+  offline, template, la scheda chiusa subito dopo aver scritto).
 - `test:perf`: le soglie di `docs/WEB.md` §2 sul dataset di 10.000 task e 2.000 note (`npm run gen:dataset`), e
   Notes su un archivio realistico (le stesse task e 3.000 note da 0,5 a 30 KB, circa 14 MB di testo).
 - `test:sync`: il motore di sync, da Node, contro un pallino-cloud vero (`TEST_CLOUD_URL=http://127.0.0.1:8080`, con
   registrazione aperta): due browser di un account, eliminazioni, conflitti di testo e versioni, spazi condivisi, giri a
   più pagine, ID della demo, record rifiutati, cambio di account. Senza `TEST_CLOUD_URL` è saltato.
 - `test:cloud`: due browser (Playwright) contro un pallino-cloud che serve questa build (`WEB_DIR`): un account su due
-  computer con gli aggiornamenti in diretta, una nota, uno spazio condiviso con un link.
+  computer con gli aggiornamenti in diretta, una nota, uno spazio condiviso con un link, un'immagine che arriva
+  dall'account, una chiave API fatta, usata, cambiata e revocata.
 
 In CI il job `cloud` avvia pallino-cloud (`dev`) con PostgreSQL e fa girare `test:sync` e `test:cloud`; serve un token
 in lettura per pallino-cloud nel secret `PALLINO_CLOUD_TOKEN` (senza, il job è saltato).
