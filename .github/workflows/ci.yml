@@ -132,6 +132,10 @@ jobs:
         run: npm run test:sync
       - if: env.HAS_TOKEN == 'true'
         run: npx playwright install --with-deps chromium
+      # the engine's tests signed up and in many times from this address: the public routes allow 20 a minute
+      - if: env.HAS_TOKEN == 'true'
+        name: Wait for the sign-up limit to start again
+        run: sleep 61
       - if: env.HAS_TOKEN == 'true'
         name: Two browsers against the server
         run: npm run test:cloud
