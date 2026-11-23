@@ -92,9 +92,14 @@ fun FocusRoute(
     onOpenTask: (TaskId) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
+    pomodoro: PomodoroViewModel? = null,
+    onOpenPomodoro: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted)
+    val timer = pomodoro?.uiState?.collectAsStateWithLifecycle()
+    // read by the tomato alone: its countdown doesn't redraw the page
+    val pomodoroState = { timer?.value ?: PomodoroUiState(isLoading = false) }
+    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, pomodoroState, onOpenPomodoro)
 }
 
 @Composable
@@ -105,6 +110,8 @@ fun FocusScreen(
     onOpenTask: (TaskId) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
+    pomodoro: () -> PomodoroUiState = { PomodoroUiState(isLoading = false) },
+    onOpenPomodoro: () -> Unit = {},
 ) {
     var reviewing by remember { mutableStateOf(false) }
     // the evening summary opens the review straight away
@@ -119,14 +126,17 @@ fun FocusScreen(
     if (reviewing) {
         ReviewDeck(state, viewModel, onExit = { reviewing = false })
     } else {
-        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask)
+        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, pomodoro, onOpenPomodoro)
     }
 }
 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit) {
+private fun FocusList(
+    state: FocusUiState, onAction: (FocusAction) -> Unit, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit,
+    pomodoro: () -> PomodoroUiState, onOpenPomodoro: () -> Unit,
+) {
     val selectedSpace = state.space
     val scope = selectedSpace?.id
     val ranked = state.ranked
@@ -143,13 +153,17 @@ private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onRe
                 .padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Column(Modifier.collapsible(collapsing)) {
-                Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                if (state.sharedNavigation) Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
-                    Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
-                    Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
+            Row(Modifier.collapsible(collapsing), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+                    if (state.sharedNavigation) Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
+                        Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                        Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
+                    }
                 }
+                // the pomodoro: a little lighter than the other buttons on a header, as Filters in Tasks and Notes
+                PomodoroButton(pomodoro, if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f), h.fg, onOpenPomodoro)
             }
             // the dots on the right pick a space; All spaces is this button, as in Tasks and Notes
             if (state.sharedNavigation) {

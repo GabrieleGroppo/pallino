@@ -11,6 +11,8 @@ import com.gabriele.pallino.ui.capture.CaptureRoute
 import com.gabriele.pallino.ui.capture.CaptureViewModel
 import com.gabriele.pallino.ui.focus.FocusRoute
 import com.gabriele.pallino.ui.focus.FocusViewModel
+import com.gabriele.pallino.ui.focus.PomodoroRoute
+import com.gabriele.pallino.ui.focus.PomodoroViewModel
 import com.gabriele.pallino.BuildConfig
 import com.gabriele.pallino.ui.account.AccountRoute
 import com.gabriele.pallino.ui.keys.ApiKeysRoute
@@ -104,7 +106,7 @@ import com.gabriele.pallino.ui.common.LocalMessages
 import com.gabriele.pallino.ui.notes.PictureFiles
 import com.gabriele.pallino.ui.notes.LocalPictureFiles
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
+enum class Screen { Capture, Search, Focus, Pomodoro, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast, with an [action] such as Undo. */
 class Toaster {
@@ -127,12 +129,16 @@ class Toaster {
     }
 }
 
-/** Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening). */
+/**
+ * Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening),
+ * the Pomodoro page (a focus or a break that ended).
+ */
 sealed interface Open {
     data object App : Open
     data class Task(val id: TaskId) : Open
     data object Tasks : Open
     data object Review : Open
+    data object Pomodoro : Open
 }
 
 /** The app's screens. [open] is where a notification asks to go; [onOpened] says it has been done. */
@@ -163,6 +169,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val captureModel: CaptureViewModel = viewModel(factory = CaptureViewModel.factory(container))
     val capture = captureModel.draft
     val focusModel: FocusViewModel = viewModel(factory = FocusViewModel.factory(container))
+    val pomodoroModel: PomodoroViewModel? = if (container.pomodoro != null) viewModel(factory = PomodoroViewModel.factory(container)) else null
     var searchFocusRequest by remember { mutableIntStateOf(0) }
     val toaster = remember { Toaster() }
     val navigation = appModel.navigation
@@ -245,6 +252,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     reviewNow = true
                     screen = Screen.Focus
                 }
+                Open.Pomodoro -> if (pomodoroModel != null) screen = Screen.Pomodoro
             }
             onOpened()
         }
@@ -321,6 +329,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
             Screen.Space, Screen.Account, Screen.Keys -> screen = Screen.Profile
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
+            Screen.Pomodoro -> screen = Screen.Focus
             else -> screen = Screen.Capture
         }
     }
@@ -417,7 +426,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onReviewStarted = { reviewNow = false },
                     onNav = ::nav,
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },
+                    pomodoro = pomodoroModel,
+                    onOpenPomodoro = { if (pomodoroModel != null) screen = Screen.Pomodoro },
                 )
+                Screen.Pomodoro -> if (pomodoroModel != null) PomodoroRoute(pomodoroModel, onBack = { screen = Screen.Focus })
                 Screen.Notes -> NotesRoute(
                     notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it) },
                     onOpenArchive = { screen = Screen.Archive },

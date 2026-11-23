@@ -22,6 +22,7 @@ import com.gabriele.pallino.ui.capture.CaptureState
 import com.gabriele.pallino.ui.capture.CaptureViewModel
 import com.gabriele.pallino.ui.focus.FocusRoute
 import com.gabriele.pallino.ui.focus.FocusViewModel
+import com.gabriele.pallino.ui.focus.PomodoroViewModel
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.ui.tasks.TaskCommands
 import com.gabriele.pallino.ui.tasks.TaskRoute
@@ -110,7 +111,10 @@ fun CaptureScreen(
 }
 
 @Composable
-fun FocusScreen(data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}) {
+fun FocusScreen(
+    data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {},
+    pomodoro: PomodoroViewModel? = null, onOpenPomodoro: () -> Unit = {},
+) {
     val container = data.container
     ShowMessages(container, toaster)
     val model = remember(container) {
@@ -119,5 +123,5 @@ fun FocusScreen(data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpe
             container.trash, container.messages,
         )
     }
-    FocusRoute(model, onNav, onOpenTask)
+    FocusRoute(model, onNav, onOpenTask, pomodoro = pomodoro, onOpenPomodoro = onOpenPomodoro)
 }

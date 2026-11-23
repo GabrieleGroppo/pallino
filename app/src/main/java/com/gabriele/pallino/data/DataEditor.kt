@@ -32,6 +32,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import com.gabriele.pallino.data.settings.DayParts
+import com.gabriele.pallino.data.settings.PomodoroLengths
 import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.settings.QuickToggleOrder
 import java.time.LocalTime
@@ -126,6 +127,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var localModelState = LocalModel.Gemma4E2B
     private var cloudAiStepsState = emptySet<AiStep>()
     private var dayPartsState = DayParts()
+    private var pomodoroState = PomodoroLengths()
     private var swipeRightState = SwipeAction.Complete
     private var autoBackupState = true
     private var speechLanguageState = ""
@@ -372,6 +374,14 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         set(v) {
             dayPartsState = v
             persistence?.setSetting("dayParts", v.encode())
+        }
+
+    /** How long a pomodoro's focus and its break last. */
+    var pomodoro: PomodoroLengths
+        get() = pomodoroState
+        set(v) {
+            pomodoroState = v
+            persistence?.setSetting("pomodoro", v.encode())
         }
 
     /** A backup a day on the phone, the last 7 ([AutoBackup]): on by default. */
@@ -634,6 +644,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         // a step a later version added is skipped: it stays on the phone
         cloudAiStepsState = get("aiCloudSteps").orEmpty().split(',').mapNotNull { name -> AiStep.entries.firstOrNull { it.name == name } }.toSet()
         dayPartsState = DayParts.read(get("dayParts"))
+        pomodoroState = PomodoroLengths.read(get("pomodoro"))
         swipeRightState = SwipeAction.entries.firstOrNull { it.name == get("swipeRight") } ?: SwipeAction.Complete
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
         autoBackupState = get("autoBackup") != "false"
@@ -712,6 +723,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("localModel", localModelState.name)
         put("aiCloudSteps", encodeAiSteps(cloudAiStepsState))
         put("dayParts", dayPartsState.encode())
+        put("pomodoro", pomodoroState.encode())
         put("swipeRight", swipeRightState.name)
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())

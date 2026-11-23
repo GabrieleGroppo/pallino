@@ -73,7 +73,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         firstName = firstName, lastName = lastName, theme = theme, lowColour = lowColour, materialYou = materialYou, noteFont = noteFont,
         swipeRight = swipeRight, swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
-        addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, sharedNavigation = sharedSpaceNavigation,
+        addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, pomodoro = pomodoro, sharedNavigation = sharedSpaceNavigation,
         syncSpaces = syncSpaces, autoBackup = autoBackup, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
         legacyName = legacyName,
     )
@@ -112,6 +112,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.shortcutTiles != before.shortcutTiles) showShortcutTiles = after.shortcutTiles
         if (after.quickToggles != before.quickToggles) quickToggleOrder = after.quickToggles
         if (after.dayParts != before.dayParts) dayParts = after.dayParts
+        if (after.pomodoro != before.pomodoro) pomodoro = after.pomodoro
         if (after.sharedNavigation != before.sharedNavigation) sharedSpaceNavigation = after.sharedNavigation
         if (after.syncSpaces != before.syncSpaces) syncSpaces = after.syncSpaces
         if (after.autoBackup != before.autoBackup) autoBackup = after.autoBackup

@@ -23,6 +23,10 @@ import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.logic.whenLabel
 import java.time.LocalDate
 import com.gabriele.pallino.logic.Summary
+import com.gabriele.pallino.logic.focus.PomodoroPhase
+import com.gabriele.pallino.logic.focus.clockLabel
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -30,8 +34,10 @@ import java.time.ZoneId
 object Notifier {
     private const val CHANNEL_REMINDERS = "reminders"
     private const val CHANNEL_SUMMARY = "summary"
+    private const val CHANNEL_POMODORO = "pomodoro"
     private const val TAG_TASK = "task"
     private const val TAG_SUMMARY = "summary"
+    private const val TAG_POMODORO = "pomodoro"
 
     /** The intent extra that opens a task's page from its notification. */
     const val EXTRA_TASK = "com.gabriele.pallino.TASK"
@@ -40,6 +46,7 @@ object Notifier {
     const val EXTRA_OPEN = "com.gabriele.pallino.OPEN"
     const val OPEN_TASKS = "tasks"
     const val OPEN_REVIEW = "review"
+    const val OPEN_POMODORO = "pomodoro"
 
     fun createChannels(context: Context) {
         val channel = NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
@@ -48,7 +55,10 @@ object Notifier {
         val summary = NotificationChannel(CHANNEL_SUMMARY, "Summaries", NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = "The morning and the evening summary of your tasks"
         }
-        context.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(channel, summary))
+        val pomodoro = NotificationChannel(CHANNEL_POMODORO, "Pomodoro", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "When a pomodoro's focus or break ends"
+        }
+        context.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(channel, summary, pomodoro))
     }
 
     /** Notifications are allowed: the permission (Android 13+) and the app's switch in the system settings. */
@@ -101,6 +111,59 @@ object Notifier {
         // one each, so the evening one doesn't replace the morning one
         NotificationManagerCompat.from(context).notify(TAG_SUMMARY, if (evening) 1 else 0, n)
     }
+
+    /**
+     * A pomodoro's [phase] has ended: after the focus, the break until [breakEndsAt] (counted down, gone when it ends);
+     * after the break, back to focus. Each rings once, however many alarms go off for it.
+     */
+    @SuppressLint("MissingPermission") // checked by canNotify
+    fun showPomodoroEnd(context: Context, phase: PomodoroPhase, breakEndsAt: Instant) {
+        if (!canNotify(context)) return
+        val open = PendingIntent.getActivity(
+            context, -3,
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_OPEN, OPEN_POMODORO)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val builder = NotificationCompat.Builder(context, CHANNEL_POMODORO)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(Brand.Beige.toArgb())
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+        val manager = NotificationManagerCompat.from(context)
+        when (phase) {
+            PomodoroPhase.Focus -> {
+                val left = Duration.between(Instant.now(), breakEndsAt)
+                val until = clockLabel(breakEndsAt, ZoneId.systemDefault())
+                builder.setContentTitle("Time for a break")
+                    .setContentText("Focus done. Break until $until")
+                    .setWhen(breakEndsAt.toEpochMilli())
+                    .setUsesChronometer(true)
+                    .setChronometerCountDown(true)
+                    .setShowWhen(true)
+                    .apply { if (!left.isNegative) setTimeoutAfter(left.toMillis()) }
+                manager.notify(TAG_POMODORO, POMODORO_FOCUS_DONE, builder.build())
+            }
+            PomodoroPhase.Break -> {
+                manager.cancel(TAG_POMODORO, POMODORO_FOCUS_DONE)
+                builder.setContentTitle("Break over").setContentText("Back to focus: start the next pomodoro")
+                manager.notify(TAG_POMODORO, POMODORO_BREAK_DONE, builder.build())
+            }
+        }
+    }
+
+    /** What was said about the pomodoro before the user changed it. */
+    fun cancelPomodoro(context: Context) {
+        NotificationManagerCompat.from(context).cancel(TAG_POMODORO, POMODORO_FOCUS_DONE)
+        NotificationManagerCompat.from(context).cancel(TAG_POMODORO, POMODORO_BREAK_DONE)
+    }
+
+    private const val POMODORO_FOCUS_DONE = 0
+    private const val POMODORO_BREAK_DONE = 1
 
     fun cancel(context: Context, taskId: TaskId) = NotificationManagerCompat.from(context).cancel(TAG_TASK, taskId.notificationKey)
 

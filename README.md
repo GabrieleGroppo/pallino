@@ -176,6 +176,18 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 successiva. Finite le altre, la review dice quante ne hai saltate e *Review skipped* le ripropone (nello stesso ordine,
 senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per oggi.
 
+**Pomodoro** (il pomodoro in alto a destra in Focus): un timer per lavorare a blocchi. Toccandolo si apre la sua
+pagina, con un anello che si svuota col tempo che resta; sotto, la durata del **Focus** (a passi di 5 minuti, da 5 a
+180; 25 se non la cambi) e della **Break** (a passi di 1 minuto, da 1 a 60; 5 se non la cambi), che si cambiano con − e
++ quando nessun pomodoro è in corso. *Start* fa partire il focus; finito il focus parte da sola la pausa, finita la
+pausa il pomodoro è concluso e la pagina è pronta per il prossimo. Mentre è in corso: **Pause**/*Resume*, **Skip**
+(durante il focus fa partire subito la pausa, durante la pausa chiude il pomodoro) e **Stop**. Va avanti anche ad app
+chiusa: una notifica (canale *Pomodoro*) suona alla fine del focus ("Time for a break", con il conto alla rovescia della
+pausa) e alla fine della pausa ("Break over"); toccandola si apre la pagina del pomodoro. Come i promemoria, suona al
+minuto con gli allarmi esatti; senza, o con le notifiche spente, la pagina lo dice e *Allow* apre l'impostazione. Mentre
+un pomodoro è in corso, il pomodoro in Focus mostra il tempo che resta. Le durate sono preferenze (vanno nei backup); il
+pomodoro in corso resta sul telefono (non va nei backup né in Pallino Cloud).
+
 **Subtask** (due livelli: task e subtask, una subtask non ha subtask): nella lista Tasks stanno rientrate
 sotto il genitore, che mostra "2/3" e si può chiudere. Le subtask si fanno **per associazione**: si scrive
 la task come sempre, poi nella sua pagina *Make it a subtask of…* (o, dal genitore, *Attach a task as
