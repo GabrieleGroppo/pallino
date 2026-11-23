@@ -1,0 +1,82 @@
+<script lang="ts">
+	import Dialog from '$lib/ui/components/Dialog.svelte';
+
+	let { open, onclose }: { open: boolean; onclose: () => void } = $props();
+
+	const GROUPS: [string, [string, string][]][] = [
+		[
+			'Everywhere',
+			[
+				['N', 'Add a task, note, list or bookmark'],
+				['Ctrl K  or  /', 'Search'],
+				['G then T, N, L, B', 'Go to Tasks, Notes, Lists, Bookmarks'],
+				['G then P', 'Profile & settings'],
+				['?', 'These shortcuts']
+			]
+		],
+		[
+			'Tasks',
+			[
+				['A', 'Write a task in the field at the top'],
+				['J / K  or  ↓ / ↑', 'Next / previous task'],
+				['X  or  Space', 'Complete or reopen'],
+				['E  or  Enter', 'Edit'],
+				['T', 'Move to tomorrow'],
+				['Delete', 'Delete (with Undo)'],
+				['Esc', 'Close the task']
+			]
+		],
+		[
+			'Notes',
+			[
+				['E', 'Edit the note shown'],
+				['Ctrl P', 'Export the note as PDF (print)'],
+				['Select, then * _ = ~ ` $ [ (', 'Put the mark around the words (twice * for bold)'],
+				['Esc', 'Back to the preview, or out of full screen'],
+				['Ctrl Enter', 'Save in Add']
+			]
+		]
+	];
+</script>
+
+<Dialog {open} label="Keyboard shortcuts" {onclose} width={560}>
+	<div class="box">
+		<h2>Keyboard shortcuts</h2>
+		{#each GROUPS as [title, keys] (title)}
+			<h3>{title}</h3>
+			<dl>
+				{#each keys as [k, what] (k)}
+					<dt><span class="kbd">{k}</span></dt>
+					<dd>{what}</dd>
+				{/each}
+			</dl>
+		{/each}
+	</div>
+</Dialog>
+
+<style>
+	.box {
+		padding: 24px 28px 28px;
+	}
+	h2 {
+		margin: 0 0 8px;
+		font-size: 22px;
+	}
+	h3 {
+		margin: 18px 0 8px;
+		font-size: 14px;
+		color: var(--faint);
+		font-weight: 500;
+		text-transform: uppercase;
+		letter-spacing: 0.4px;
+	}
+	dl {
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		gap: 8px 16px;
+		margin: 0;
+	}
+	dd {
+		margin: 0;
+	}
+</style>

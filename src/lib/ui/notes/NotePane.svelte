@@ -1,0 +1,746 @@
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { goto } from '$app/navigation';
+	import type { NoteId } from '$lib/data/ids';
+	import { bookmarkNotes, readBookmark } from '$lib/logic/notes/bookmarks';
+	import Icon from '$lib/ui/components/Icon.svelte';
+	import { shell } from '$lib/ui/context';
+	import { download } from '$lib/ui/download';
+	import { noteHref, sectionHref } from '$lib/ui/navigation';
+	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
+	import { first } from '$lib/data/Flow';
+	import { providePictures } from './pictures';
+	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import NoteEditor from './NoteEditor.svelte';
+	import NotePreview from './NotePreview.svelte';
+	import { printNote } from './printNote';
+	import { NoteViewModel } from './NoteViewModel.svelte';
+	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
+	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
+
+	type View = 'center' | 'wide' | 'full';
+	let {
+		id,
+		split = false,
+		focused = true,
+		view = 'center',
+		onview = () => {},
+		onback,
+		onclose = undefined,
+		onkeep = undefined,
+		onsideBySide = undefined,
+		startEditing = false
+	}: {
+		id: NoteId;
+		/** Open in the editor: a note just made. */
+		startEditing?: boolean;
+		/** One of two notes side by side: a smaller header. */
+		split?: boolean;
+		focused?: boolean;
+		view?: View;
+		onview?: (v: View) => void;
+		onback: () => void;
+		onclose?: () => void;
+		onkeep?: () => void;
+		onsideBySide?: () => void;
+	} = $props();
+
+	const { app, toast } = shell();
+	// svelte-ignore state_referenced_locally (a pane is made again for another note: see {#key})
+	const vm = new NoteViewModel(app, id);
+	onDestroy(() => void vm.dispose());
+	const s = $derived(vm.uiState);
+	// its pictures come from its space on Pallino Cloud, when this browser hasn't them
+	providePictures(app, () => s.note?.space ?? null);
+	// svelte-ignore state_referenced_locally (how the pane starts; a pane is made again for another note)
+	let editing = $state(startEditing);
+	let menuOpen = $state(false);
+	let historyOpen = $state(false);
+	// the earlier texts are on Pallino Cloud: only signed in to a server that keeps them
+	let versionsOn = $state(false);
+	const stopAccount = app.cloud.observeAccount().subscribe((a) => {
+		if (a.kind !== 'signedIn') versionsOn = false;
+		else void app.cloud.capabilities().then((c) => (versionsOn = c?.versions === true));
+	});
+	onDestroy(stopAccount);
+
+	async function stopEditing() {
+		editing = false;
+		await vm.finishEditing();
+	}
+
+	// as on the phone, deleting a note asks first (it goes to the trash for 30 days, and Undo brings it back)
+	let confirmDelete = $state(false);
+
+	async function remove() {
+		confirmDelete = false;
+		menuOpen = false;
+		const title = s.note?.title ?? '';
+		const entry = await vm.delete();
+		onback();
+		if (entry != null) toast(`Deleted “${title}”`, async () => void (await app.trash.restore(entry)));
+	}
+
+	/** A note made from this template, opened to write in it (App.kt, useTemplate). */
+	async function useTemplate() {
+		if (editing) await stopEditing();
+		else await vm.flush();
+		const made = await app.notes.useTemplate(id);
+		if (!made) return;
+		toast('Note created from template');
+		void goto(noteHref(made.id, { edit: '1' }));
+	}
+
+	/** A copy of this note kept as a template; the note stays as it is. */
+	async function saveAsTemplate() {
+		menuOpen = false;
+		await vm.flush();
+		const template = await app.notes.saveAsTemplate(id);
+		if (template) toast('Template saved', () => void goto(noteHref(template.id)), 'Open');
+	}
+
+	async function exportAs(format: 'pallino' | 'md') {
+		menuOpen = false;
+		// what was typed a moment ago is in the file too
+		await vm.flush();
+		const f = await vm.exportFile(format);
+		if (f) download(f.name, f.text, format === 'md' ? 'text/markdown' : 'text/plain');
+	}
+
+	/** The note as a page of its own, to the browser's print: "Save as PDF" in Chrome. */
+	async function exportPdf() {
+		menuOpen = false;
+		const n = s.note;
+		if (!n) return;
+		try {
+			await printNote({ title: s.note?.title ?? n.title, body: s.body, type: n.type, skipLine: s.skipLine });
+		} catch {
+			toast("Couldn't prepare the note for printing");
+		}
+	}
+
+	function onKeydown(e: KeyboardEvent) {
+		if (!focused || document.querySelector('dialog[open]')) return;
+		const target = e.target as HTMLElement;
+		const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || !!target.closest('.cm-editor');
+		if (e.key === 'Escape') {
+			if (menuOpen) menuOpen = false;
+			else if (editing) void stopEditing();
+			else if (view === 'full') onview('center');
+			return;
+		}
+		// the browser's print would print the app around the note: Ctrl P prints the note, as Export as PDF
+		if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p' && s.note) {
+			e.preventDefault();
+			void exportPdf();
+			return;
+		}
+		if (!inField && !editing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'e' && s.note) {
+			e.preventDefault();
+			editing = true;
+		}
+	}
+
+	// ---- the shortcuts after "@" (ui/NoteShortcuts.kt): the dates, and the templates by name ----
+	let templates = $state.raw<TemplateChoice[]>([]);
+	const stopTemplates = app.notes.observeNoteHeaders().subscribe((all) => {
+		templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
+	});
+	onDestroy(stopTemplates);
+	let editor = $state<{ replace(from: number, to: number, insert: string): void }>();
+	let shortcuts = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
+	function onCursor(before: string | null, head: number) {
+		const found = before == null ? null : noteShortcuts(before, templates, (id) => s.spaces.find((sp) => sp.id === id)?.name);
+		shortcuts = found ? { from: head - before!.length + found.start, to: head, choices: found.choices } : null;
+	}
+	async function pick(c: ShortcutChoice) {
+		const at = shortcuts;
+		if (!at) return;
+		const now = app.clock.now();
+		let insert: string;
+		if ('date' in c) insert = noteDate(c.date, now);
+		else {
+			const template = await first(app.notes.observeNote(c.template as NoteId));
+			if (!template) return;
+			// its "@date" and "@datetime" become today's
+			insert = fillTemplateDates(template.body, now);
+		}
+		shortcuts = null;
+		editor?.replace(at.from, at.to, insert);
+	}
+
+	const bookmark = $derived(s.note?.type === 'bookmark' ? readBookmark(s.body) : null);
+	const hint = $derived(s.note?.type === 'list' ? '- [ ] One item per line' : 'Write in Markdown: # heading, - list, - [ ] to-do, **bold**, ==highlight==, #tag');
+</script>
+
+<svelte:window onkeydown={onKeydown} />
+
+{#if s.loaded && s.missing}
+	<article class="pane missing" class:split>
+		<p>This note isn't here any more.</p>
+		<button class="edit" onclick={onback}>Back</button>
+	</article>
+{:else if s.note}
+	<article class="pane" class:split class:edge={view !== 'center' && !split} class:focused={split && focused} style={spaceStyle(s.space)} aria-label={s.note.title}>
+		<div class="bar">
+			{#if !split}
+				<button class="round" aria-label="Back to notes" title="Back" onclick={onback}><Icon name="back" /></button>
+			{/if}
+			<a class="crumb" href={sectionHref('notes', { space: s.note.space, project: s.note.projectId })}>
+				<span class="dot"></span>{s.space?.name ?? ''}{#if s.project}<Icon name="chevronRight" size={14} />{s.project.name}{/if}
+			</a>
+			<button class="round push" class:on={s.note.pinned} aria-pressed={s.note.pinned} aria-label={s.note.pinned ? 'Unpin' : 'Pin'} title={s.note.pinned ? 'Unpin' : 'Pin'} onclick={() => vm.togglePin()}
+				><Icon name="pin" size={split ? 18 : 20} /></button
+			>
+			<div class="menu-wrap">
+				<button class="round" aria-label="More" aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more" /></button>
+				{#if menuOpen}
+					<div class="menu" role="menu">
+						{#if s.linkedTasks > 0}
+							<button role="menuitem" onclick={() => goto(`/tasks?note=${id}`)}><Icon name="tasks" size={18} />{s.linkedTasks} {s.linkedTasks === 1 ? 'task' : 'tasks'}</button>
+						{/if}
+						{#if s.note.type !== 'template'}
+							<button role="menuitem" onclick={() => { menuOpen = false; void vm.archive(!s.note!.archived); toast(s.note!.archived ? 'Back from the archive' : 'Archived'); }}
+								><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
+							>
+							<button role="menuitem" onclick={saveAsTemplate}><Icon name="copy" size={18} />Save as template</button>
+						{/if}
+						<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
+						<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
+						<button role="menuitem" title="Ctrl P" onclick={exportPdf}><Icon name="printer" size={18} />Export as PDF…</button>
+						{#if versionsOn}
+							<button
+								role="menuitem"
+								onclick={() => {
+									menuOpen = false;
+									historyOpen = true;
+								}}><Icon name="history" size={18} />History…</button
+							>
+						{/if}
+						{#if s.projects.length > 0}
+							<label class="move"
+								><span>Project</span><select
+									aria-label="Project"
+									value={s.note.projectId ?? ''}
+									onchange={(e) => {
+										vm.setProject((e.currentTarget.value || null) as never);
+										menuOpen = false;
+									}}
+								>
+									<option value="">No project</option>
+									{#each s.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+								</select></label
+							>
+						{/if}
+						{#if s.spaces.length > 1}
+							<label class="move"
+								><span>Move to</span><select
+									value={s.note.space}
+									onchange={(e) => {
+										vm.moveTo(e.currentTarget.value as never);
+										menuOpen = false;
+									}}
+								>
+									{#each s.spaces as sp (sp.id)}<option value={sp.id}>{sp.name}</option>{/each}
+								</select></label
+							>
+						{/if}
+						<button role="menuitem" class="danger" onclick={() => ((menuOpen = false), (confirmDelete = true))}><Icon name="trash" size={18} />Delete</button>
+					</div>
+				{/if}
+			</div>
+			{#if split}
+				<button class="round" aria-label="Keep only this note" title="Keep only this note" onclick={onkeep}><Icon name="expand" size={18} /></button>
+				<button class="round" aria-label="Close this note" title="Close this note" onclick={onclose}><Icon name="close" size={16} /></button>
+			{:else}
+				<span class="sep"></span>
+				<button class="pill" title="Open another note side by side" onclick={onsideBySide}><Icon name="split" />Side by side</button>
+				<button
+					class="round"
+					class:on={view === 'wide'}
+					aria-pressed={view === 'wide'}
+					aria-label={view === 'wide' ? 'Back to centered' : 'Expand'}
+					title={view === 'wide' ? 'Back to centered' : 'Expand'}
+					onclick={() => onview(view === 'wide' ? 'center' : 'wide')}><Icon name="expand" /></button
+				>
+				<button class="pill" class:on={view === 'full'} aria-pressed={view === 'full'} onclick={() => onview(view === 'full' ? 'center' : 'full')}
+					><Icon name="fullscreen" />{view === 'full' ? 'Exit · Esc' : 'Full screen'}</button
+				>
+			{/if}
+		</div>
+
+		{#if s.note.type === 'template'}
+			<div class="template">
+				<p>Type <code>@{templateShortcut(s.note.title) || 'its-title'}</code> in a note to insert this template's Markdown. Use <code>&lt;!-- comments --&gt;</code> for instructions hidden in preview.</p>
+				<button class="use" onclick={useTemplate}><Icon name="copy" size={18} />Use template</button>
+			</div>
+		{/if}
+
+		<div class="page" class:editing>
+			{#if editing}
+				<input
+					class="title-input"
+					value={s.title}
+					placeholder={s.autoTitle ? (s.note.title || 'Title') : 'Title'}
+					aria-label="Title"
+					oninput={(e) => vm.setTitle(e.currentTarget.value)}
+				/>
+				<div class="rule"></div>
+				<NoteEditor bind:this={editor} text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} oncursor={onCursor} />
+				{#if shortcuts}
+					<div class="shortcuts" role="toolbar" aria-label="Shortcuts">
+						{#each shortcuts.choices as c (c.label)}
+							<!-- the editor keeps the focus: a click doesn't take it -->
+							<button onmousedown={(e) => e.preventDefault()} onclick={() => void pick(c)}>{c.label}</button>
+						{/each}
+					</div>
+				{/if}
+			{:else}
+				<h1>{s.note.title}</h1>
+				<div class="rule"></div>
+				{#if bookmark}
+					<a class="bookmark" href={bookmark.url} target="_blank" rel="noopener noreferrer nofollow">
+						{#if bookmark.imageUrl}<img src={bookmark.imageUrl} alt="" referrerpolicy="no-referrer" />{/if}
+						<span class="b-title">{bookmark.title}</span>
+						{#if bookmark.description}<span class="b-desc">{bookmark.description}</span>{/if}
+						<span class="b-url"><Icon name="link" size={14} />{bookmark.url}</span>
+					</a>
+				{/if}
+				<NotePreview
+					body={bookmark ? bookmarkNotes(s.body) : s.body}
+					skipLine={bookmark ? null : s.skipLine}
+					ontodo={bookmark ? undefined : (line) => vm.toggleTodo(line)}
+				/>
+			{/if}
+		</div>
+
+		<div class="foot">
+			<span class="edited">{s.note.type === 'template' ? 'Template · ' : s.note.archived ? 'Archived · ' : ''}{s.edited}</span>
+			{#if editing}
+				<button class="edit" onclick={stopEditing}><Icon name="check" size={split ? 18 : 20} />Done</button>
+			{:else}
+				<button class="edit" onclick={() => (editing = true)}><Icon name="edit" size={split ? 18 : 20} />Edit</button>
+			{/if}
+		</div>
+	</article>
+{/if}
+
+{#if confirmDelete && s.note}
+	<ConfirmDialog
+		open
+		title={`Delete “${s.note.title.trim() || 'Untitled'}”?`}
+		message="It goes to the trash for 30 days, with the links its tasks had to it."
+		choices={[{ label: 'Delete', danger: true, action: () => void remove() }]}
+		onclose={() => (confirmDelete = false)}
+	/>
+{/if}
+
+<NoteHistoryDialog noteId={id} open={historyOpen} onclose={() => (historyOpen = false)} />
+
+<style>
+	.shortcuts {
+		display: flex;
+		gap: 6px;
+		overflow-x: auto;
+		padding: 8px 0 2px;
+		scrollbar-width: thin;
+	}
+	.shortcuts button {
+		flex: none;
+		border: 0;
+		border-radius: 16px;
+		height: 32px;
+		padding: 0 12px;
+		background: rgba(255, 255, 255, 0.16);
+		color: inherit;
+		font: inherit;
+		font-size: 14px;
+		cursor: pointer;
+	}
+	.shortcuts button:hover {
+		background: rgba(255, 255, 255, 0.26);
+	}
+	.template {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 16px;
+		margin: 14px 0 0;
+		font-size: 14px;
+		line-height: 1.4;
+	}
+	.template p {
+		flex: 1 1 280px;
+		margin: 0;
+		opacity: 0.9;
+	}
+	.template code {
+		font-family: var(--font-mono, ui-monospace, monospace);
+		font-size: 13px;
+		background: rgba(255, 255, 255, 0.16);
+		border-radius: 6px;
+		padding: 1px 5px;
+	}
+	.template .use {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 44px;
+		padding: 0 18px;
+		border-radius: 22px;
+		border: 0;
+		background: #fff;
+		color: var(--main);
+		font: inherit;
+		font-weight: 700;
+		font-size: 15px;
+		cursor: pointer;
+	}
+	.pane {
+		flex: 1;
+		min-width: 0;
+		min-height: 0;
+		border-radius: 28px;
+		background: var(--main);
+		color: #fff;
+		padding: 22px 28px 26px;
+		display: flex;
+		flex-direction: column;
+		max-width: var(--pane-max, 900px);
+		box-shadow: var(--pane-shadow, 0 18px 48px rgba(0, 0, 0, 0.35));
+		--md-size: 20px;
+		--md-gap: 6px;
+	}
+	.pane.edge {
+		border-radius: 0;
+		max-width: none;
+		box-shadow: none;
+	}
+	.pane.split {
+		border-radius: 22px;
+		padding: 16px 20px 22px;
+		max-width: none;
+		box-shadow: none;
+		--md-size: 19px;
+		--md-gap: 6px;
+	}
+	.pane.split.focused {
+		box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);
+	}
+	.missing {
+		align-items: center;
+		justify-content: center;
+		gap: 16px;
+		background: var(--frame-deep);
+	}
+	.bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+	}
+	.split .bar {
+		gap: 8px;
+	}
+	.round {
+		width: 44px;
+		height: 44px;
+		border-radius: 50%;
+		border: 0;
+		background: rgba(0, 0, 0, 0.17);
+		color: #fff;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+	}
+	.split .round {
+		width: 36px;
+		height: 36px;
+	}
+	.round:hover,
+	.pill:hover {
+		background: rgba(0, 0, 0, 0.27);
+	}
+	.round.on,
+	.pill.on {
+		background: #fff;
+		color: var(--main);
+	}
+	.push {
+		margin-left: auto;
+	}
+	.crumb {
+		height: 40px;
+		padding: 0 16px;
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.17);
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		font-size: 15px;
+		font-weight: 500;
+		text-decoration: none;
+		color: #fff;
+		min-width: 0;
+		white-space: nowrap;
+	}
+	.split .crumb {
+		height: 36px;
+		padding: 0 14px;
+		font-size: 14px;
+		gap: 8px;
+	}
+	.crumb :global(.ico) {
+		opacity: 0.7;
+	}
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: #fff;
+	}
+	.sep {
+		width: 1px;
+		height: 28px;
+		background: rgba(255, 255, 255, 0.3);
+		margin: 0 4px;
+	}
+	.pill {
+		height: 44px;
+		padding: 0 16px;
+		border-radius: 999px;
+		border: 0;
+		background: rgba(0, 0, 0, 0.17);
+		color: #fff;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 15px;
+		font-weight: 500;
+	}
+	.menu-wrap {
+		position: relative;
+	}
+	.menu {
+		position: absolute;
+		right: 0;
+		top: 52px;
+		z-index: 10;
+		min-width: 230px;
+		background: var(--elevated);
+		color: var(--text);
+		border-radius: 18px;
+		box-shadow: 0 12px 36px rgba(0, 0, 0, 0.3);
+		padding: 8px;
+		display: flex;
+		flex-direction: column;
+	}
+	.menu button {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		border: 0;
+		background: none;
+		padding: 10px 12px;
+		border-radius: 12px;
+		text-align: left;
+		font-size: 15px;
+	}
+	.menu button:hover {
+		background: var(--chip);
+	}
+	.menu .danger {
+		color: var(--danger);
+	}
+	.move {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 6px 12px;
+		font-size: 15px;
+	}
+	.move select {
+		flex: 1;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		padding: 6px 8px;
+		background: var(--surface);
+	}
+	.page {
+		width: 100%;
+		max-width: 680px;
+		margin: 56px auto 0;
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+		flex: 1;
+		min-height: 0;
+	}
+	.split .page {
+		max-width: 560px;
+		margin-top: 44px;
+		gap: 16px;
+	}
+	.edge .page {
+		max-width: 760px;
+	}
+	h1,
+	.title-input {
+		margin: 0;
+		font-size: 46px;
+		line-height: 1.1;
+		font-weight: 700;
+		letter-spacing: -0.8px;
+		overflow-wrap: anywhere;
+	}
+	.split h1,
+	.split .title-input {
+		font-size: 36px;
+		letter-spacing: -0.6px;
+	}
+	.title-input {
+		border: 0;
+		background: transparent;
+		color: #fff;
+		outline: none;
+		width: 100%;
+		padding: 0;
+	}
+	.title-input::placeholder {
+		color: rgba(255, 255, 255, 0.55);
+	}
+	.rule {
+		height: 1.5px;
+		background: rgba(255, 255, 255, 0.3);
+		flex: none;
+	}
+	.bookmark {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 14px 16px;
+		border-radius: 16px;
+		background: rgba(0, 0, 0, 0.17);
+		color: #fff;
+		text-decoration: none;
+	}
+	.bookmark img {
+		width: 100%;
+		max-height: 220px;
+		object-fit: cover;
+		border-radius: 12px;
+	}
+	.b-title {
+		font-size: 18px;
+		font-weight: 700;
+	}
+	.b-desc {
+		opacity: 0.9;
+	}
+	.b-url {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		opacity: 0.8;
+		font-size: 14px;
+		overflow-wrap: anywhere;
+	}
+	.foot {
+		margin-top: auto;
+		padding-top: 24px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+	}
+	.split .foot {
+		padding-top: 20px;
+	}
+	.edited {
+		font-size: 14px;
+		color: rgba(255, 255, 255, 0.86);
+	}
+	.edit {
+		margin-left: auto;
+		height: 52px;
+		padding: 0 24px;
+		border-radius: 999px;
+		border: 0;
+		background: #fff;
+		color: var(--main);
+		font-size: 17px;
+		font-weight: 500;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.split .edit {
+		height: 46px;
+		padding: 0 20px;
+		font-size: 16px;
+		gap: 8px;
+	}
+	/*
+	 * Low colour: the note on the page's grey with the page's text (ui/theme/Theme.kt, Space.header). The title is in
+	 * the space's ink; its dot, a chosen button and Edit keep the space's colour.
+	 */
+	:global(:root[data-colour='low']) .pane {
+		background: var(--backdrop);
+		color: var(--text);
+		box-shadow: var(--pane-shadow, 0 12px 36px rgba(0, 0, 0, 0.14));
+	}
+	:global(:root[data-colour='low']) .pane.edge,
+	:global(:root[data-colour='low']) .pane.split {
+		box-shadow: none;
+	}
+	:global(:root[data-colour='low']) .pane.split.focused {
+		box-shadow: 0 0 0 3px var(--main);
+	}
+	:global(:root[data-colour='low']) .round,
+	:global(:root[data-colour='low']) .pill,
+	:global(:root[data-colour='low']) .crumb,
+	:global(:root[data-colour='low']) .bookmark {
+		background: var(--neutral-container);
+		color: var(--text);
+	}
+	:global(:root[data-colour='low']) .round:hover,
+	:global(:root[data-colour='low']) .pill:hover {
+		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
+	}
+	:global(:root[data-colour='low']) .round.on,
+	:global(:root[data-colour='low']) .pill.on,
+	:global(:root[data-colour='low']) .edit {
+		background: var(--main);
+		color: #fff;
+	}
+	:global(:root[data-colour='low']) .dot {
+		background: var(--main);
+	}
+	:global(:root[data-colour='low']) .sep,
+	:global(:root[data-colour='low']) .rule {
+		background: color-mix(in srgb, var(--text) 18%, transparent);
+	}
+	:global(:root[data-colour='low']) h1,
+	:global(:root[data-colour='low']) .title-input {
+		color: var(--ink);
+	}
+	:global(:root[data-colour='low']) .title-input::placeholder {
+		color: color-mix(in srgb, var(--ink) 55%, transparent);
+	}
+	:global(:root[data-colour='low']) .edited {
+		color: var(--muted);
+	}
+	@media (max-width: 860px) {
+		.pane {
+			padding: 16px;
+		}
+		.page {
+			margin-top: 24px;
+		}
+		h1,
+		.title-input {
+			font-size: 32px;
+		}
+	}
+</style>

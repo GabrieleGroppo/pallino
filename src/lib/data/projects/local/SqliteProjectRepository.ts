@@ -1,0 +1,66 @@
+import { newProjectId, type ProjectId, type SpaceId } from '$lib/data/ids';
+import type { LocalStore } from '$lib/data/local/LocalStore';
+import type { Relink } from '$lib/data/trash/Trash';
+import { MAX_PROJECTS, sameProjectName, type Project } from '../Project';
+import type { ProjectRepository } from '../ProjectRepository';
+
+export class SqliteProjectRepository implements ProjectRepository {
+	constructor(private readonly store: LocalStore) {}
+
+	observeProjects() {
+		return this.store.projects;
+	}
+
+	async ensure(space: SpaceId, name: string, beyondLimit = false): Promise<Project | null> {
+		const projects = await this.store.projects.current();
+		const found = projects.find((p) => p.space === space && sameProjectName(p.name, name));
+		if (found) return found;
+		if (!beyondLimit && projects.filter((p) => p.space === space).length >= MAX_PROJECTS) return null;
+		const project: Project = { id: newProjectId(), space, name: name.trim() };
+		await this.store.write([
+			{
+				sql: 'INSERT INTO projects (id, space_id, position, name) VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM projects), ?)',
+				bind: [project.id, project.space, project.name]
+			}
+		]);
+		return project;
+	}
+
+	async rename(id: ProjectId, name: string): Promise<boolean> {
+		const projects = await this.store.projects.current();
+		const p = projects.find((x) => x.id === id);
+		if (!p || name.trim() === '' || projects.some((x) => x.id !== id && x.space === p.space && sameProjectName(x.name, name))) return false;
+		await this.store.write([{ sql: 'UPDATE projects SET name = ? WHERE id = ?', bind: [name.trim(), id] }]);
+		return true;
+	}
+
+	async delete(id: ProjectId): Promise<number | null> {
+		const projects = await this.store.projects.current();
+		const p = projects.find((x) => x.id === id);
+		if (!p) return null;
+		const [tasks, notes] = await Promise.all([this.store.tasks.current(), this.store.noteHeaders.current()]);
+		// its tasks and notes stay where they are; putting it back gives it back to them
+		const relinks: Relink[] = [
+			...tasks.filter((t) => t.projectId === id).map((t) => ({ field: 'Project' as const, before: id, after: null, taskId: t.id, noteId: null })),
+			...notes.filter((n) => n.projectId === id).map((n) => ({ field: 'Project' as const, before: id, after: null, taskId: null, noteId: n.id }))
+		];
+		const { id: entry, statement } = await this.store.trashEntry({
+			label: `Project “${p.name}”`,
+			tasks: [],
+			taskIndex: 0,
+			notes: [],
+			noteIndex: 0,
+			projects: [p],
+			projectIndex: Math.max(0, projects.indexOf(p)),
+			space: null,
+			relinks
+		});
+		await this.store.write([
+			statement,
+			{ sql: 'DELETE FROM projects WHERE id = ?', bind: [id] },
+			{ sql: 'UPDATE tasks SET project_id = NULL WHERE project_id = ?', bind: [id] },
+			{ sql: 'UPDATE notes SET project_id = NULL WHERE project_id = ?', bind: [id] }
+		]);
+		return entry;
+	}
+}

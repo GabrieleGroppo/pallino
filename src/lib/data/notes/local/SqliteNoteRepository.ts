@@ -1,0 +1,245 @@
+import { newNoteId, type NoteId, type SpaceId } from '$lib/data/ids';
+import { LiveQuery } from '$lib/data/local/LiveQuery';
+import { noteHints, taskHints, type LocalStore } from '$lib/data/local/LocalStore';
+import { deleteNote, insertNote, noteEdited, updateNote } from '$lib/data/local/codecs';
+import { SEARCH_INDEX, type SqlValue } from '$lib/data/local/protocol';
+import type { ProjectRepository } from '$lib/data/projects/ProjectRepository';
+import type { NoteContent } from '$lib/logic/notes/NoteFilters';
+import { autoTitle, hasAutoTitle, noteProjectToken, sinkDone, stripProjects, toggleTodoLine, writtenTags, writtenText } from '$lib/logic/notes/NoteLanguage';
+import type { NoteHit } from '$lib/logic/search/Search';
+import type { Snippet } from '$lib/logic/search/snippet';
+import { fillTemplateDates } from '$lib/logic/notes/templates';
+import { projectNameFrom } from '$lib/logic/tasks/TaskLanguage';
+import { noteTypeOf, type NewNote, type Note } from '../Note';
+import type { NoteRepository } from '../NoteRepository';
+
+/**
+ * What the search index is asked for [word]: every three characters of it in a row ("budget": bud, udg, dge, get).
+ * null for a word too short to have any: only the texts tell.
+ */
+function trigramMatch(word: string): string | null {
+	const chars = [...word];
+	const trigrams = new Set<string>();
+	for (let i = 0; i + 3 <= chars.length; i++) trigrams.add(chars.slice(i, i + 3).join(''));
+	return trigrams.size === 0 ? null : [...trigrams].map((t) => `"${t.replaceAll('"', '""')}"`).join(' AND ');
+}
+
+/** The text of note [id] (an SQL expression): in note_bodies, '' while it has none. */
+const bodyOf = (id: string) => `coalesce((SELECT body FROM note_bodies WHERE note_id = ${id}), '')`;
+
+/** The text a search reads for a note: its title, text and #tags, as Search.kt joins them. */
+const HAY = `m.title || ' ' || ${bodyOf('m.id')} || ' ' || coalesce((SELECT group_concat('#' || tag, ' ') FROM note_tags WHERE note_id = m.id), '')`;
+
+/**
+ * The notes, in Room's tables, with the web's "edited at" beside them. The worker adds three functions for the
+ * queries that read every text (db.worker.ts): pallino_has (a word in a text, in any case), pallino_content (a
+ * checklist filter) and pallino_snippet (a search result's excerpt).
+ */
+export class SqliteNoteRepository implements NoteRepository {
+	constructor(
+		private readonly store: LocalStore,
+		private readonly projects: ProjectRepository
+	) {}
+
+	observeNoteHeaders() {
+		return this.store.noteHeaders;
+	}
+
+	observeNote(id: NoteId) {
+		return this.store.note(id);
+	}
+
+	observeNoteCounts() {
+		return this.store.noteCounts;
+	}
+
+	observeContentMatches(content: NoteContent) {
+		const db = this.store.db;
+		return new LiveQuery(
+			db,
+			['notes', 'note_bodies'],
+			async () => {
+				const { rows } = await db.query(
+					"SELECT n.id FROM notes n JOIN note_bodies b ON b.note_id = n.id WHERE n.type != 'template' AND pallino_content(b.body, ?)",
+					[content]
+				);
+				return new Set(rows.map((r) => r[0] as NoteId));
+			},
+			undefined,
+			false
+		);
+	}
+
+	observeEdits() {
+		return this.store.edits;
+	}
+
+	async search(words: string[], space: SpaceId | null, limit: number): Promise<NoteHit[]> {
+		const db = this.store.db;
+		// until the index is complete (made the first time, or again after a restore) the texts alone tell
+		const indexed = (await db.query("SELECT 1 FROM web_meta WHERE key = 'search' AND value = ?", [SEARCH_INDEX])).rows.length > 0;
+		const where = ["m.type != 'template'"];
+		const bind: SqlValue[] = [];
+		if (space) {
+			where.push('m.space_id = ?');
+			bind.push(space);
+		}
+		// the notes that can have a word: every three characters of it in their title or text (the index), or in a tag
+		for (const w of words) {
+			const match = indexed ? trigramMatch(w) : null;
+			if (!match) continue;
+			where.push(
+				"(m.rowid IN (SELECT rowid FROM web_note_search WHERE web_note_search MATCH ?) OR EXISTS (SELECT 1 FROM note_tags g WHERE g.note_id = m.id AND pallino_has('#' || g.tag, ?)))"
+			);
+			bind.push(match, w);
+		}
+		// then their text, in the order the results are shown, until there are [limit]
+		for (const w of words) {
+			where.push(`pallino_has(${HAY}, ?)`);
+			bind.push(w);
+		}
+		const { rows } = await db.query(
+			`SELECT n.id, n.space_id, n.title, n.type, n.archived, n.pinned, pallino_snippet(${bodyOf('n.id')}, ?)
+			 FROM (SELECT m.rowid AS hit, m.archived AS a, m.pinned AS p, m.position AS pos FROM notes m INDEXED BY web_notes_found
+			       WHERE ${where.join(' AND ')} ORDER BY m.archived, m.pinned DESC, m.position LIMIT ?) h
+			 JOIN notes n ON n.rowid = h.hit ORDER BY h.a, h.p DESC, h.pos`,
+			[words.join(' '), ...bind, limit]
+		);
+		return rows.map((r) => ({
+			id: r[0] as NoteId,
+			space: r[1] as SpaceId,
+			title: String(r[2]),
+			type: noteTypeOf(r[3] as string),
+			archived: r[4] === 1,
+			pinned: r[5] === 1,
+			snippet: JSON.parse(String(r[6] ?? 'null')) as Snippet | null
+		}));
+	}
+
+	private find(id: NoteId): Promise<Note | null> {
+		return this.store.readNote(id);
+	}
+
+	/**
+	 * [note] settled: the #tags written in its title and text as its tags (a bookmark's: in its notes), an &project as
+	 * its project (the word then leaves the text).
+	 */
+	private async settled(note: Note): Promise<Note> {
+		const written = writtenText(note);
+		let n: Note = { ...note, tags: writtenTags(note.tags, written.title, written.body) };
+		const token = noteProjectToken(`${n.title}\n${n.body}`);
+		if (token) {
+			const project = await this.projects.ensure(n.space, projectNameFrom(token));
+			// a new project beyond the space's ten isn't made: "&name" stays in the text
+			if (!project) return n;
+			const auto = hasAutoTitle(n);
+			const body = stripProjects(n.body);
+			n = { ...n, projectId: project.id, body, title: auto ? autoTitle(n.type, body) : stripProjects(n.title) || n.title };
+		}
+		return n;
+	}
+
+	async add(note: NewNote): Promise<Note> {
+		const body = note.body.replace(/\r\n?/g, '\n').trimEnd();
+		const base: Note = {
+			...note,
+			id: newNoteId(),
+			body,
+			title: note.title.trim() || autoTitle(note.type, body),
+			tags: note.tags ?? [],
+			createdAt: new Date(this.store.clock.nowMs()).toISOString()
+		};
+		const n = await this.settled(base);
+		await this.store.write([...insertNote(n), noteEdited(n.id, this.store.clock.nowMs())], noteHints([n.id], true));
+		return n;
+	}
+
+	/** Saves a separate reusable Markdown copy; the source note and its linked tasks stay as they are (DataEditor.kt). */
+	async saveAsTemplate(id: NoteId): Promise<Note | null> {
+		const source = await this.find(id);
+		if (!source || source.type === 'template') return null;
+		return this.add({ ...this.copyOf(source), type: 'template' });
+	}
+
+	/** Each use gets a new id and independent text, with the template's space, project and tags (DataEditor.kt). */
+	async useTemplate(id: NoteId): Promise<Note | null> {
+		const source = await this.find(id);
+		if (!source || source.type !== 'template') return null;
+		const now = this.store.clock.now();
+		return this.add({ ...this.copyOf(source), type: 'note', title: fillTemplateDates(source.title, now), body: fillTemplateDates(source.body, now) });
+	}
+
+	private copyOf(n: Note): NewNote {
+		return { space: n.space, title: n.title, body: n.body, pinned: false, projectId: n.projectId, type: n.type, archived: false, tags: [...n.tags] };
+	}
+
+	async update(note: Note, before?: Note): Promise<Note | null> {
+		const old = before ?? (await this.find(note.id));
+		if (!old) return null;
+		// a title taken from the text that the change leaves as it was follows the new text
+		const n = note.title === old.title && hasAutoTitle(old) ? { ...note, title: autoTitle(note.type, note.body) } : note;
+		const edited = n.body !== old.body || n.title !== old.title ? this.store.clock.nowMs() : undefined;
+		await this.store.write(updateNote(n, edited), noteHints([n.id]));
+		return n;
+	}
+
+	async commit(id: NoteId): Promise<void> {
+		const n = await this.find(id);
+		if (!n) return;
+		const settled = await this.settled(n);
+		if (JSON.stringify(settled) !== JSON.stringify(n)) await this.store.write(updateNote(settled), noteHints([id]));
+	}
+
+	async setPinned(id: NoteId, pinned: boolean): Promise<void> {
+		await this.store.write([{ sql: 'UPDATE notes SET pinned = ? WHERE id = ?', bind: [pinned ? 1 : 0, id] }], noteHints([id]));
+	}
+
+	async archive(id: NoteId, archived: boolean): Promise<void> {
+		const n = await this.find(id);
+		if (n && n.type !== 'template' && n.archived !== archived) await this.store.write(updateNote({ ...n, archived }), noteHints([id]));
+	}
+
+	async delete(id: NoteId): Promise<number | null> {
+		const n = await this.find(id);
+		if (!n) return null;
+		const [linked, before] = await Promise.all([
+			this.store.readTasks('t.note_id = ?', [id]),
+			this.store.db.query('SELECT COUNT(*) FROM notes WHERE position < (SELECT position FROM notes WHERE id = ?)', [id])
+		]);
+		const { id: entry, statement } = await this.store.trashEntry({
+			label: `${n.type === 'list' ? 'List' : n.type === 'bookmark' ? 'Bookmark' : 'Note'} “${n.title}”`,
+			tasks: [],
+			taskIndex: 0,
+			notes: [n],
+			noteIndex: Number(before.rows[0][0]),
+			projects: [],
+			projectIndex: 0,
+			space: null,
+			relinks: linked.map((t) => ({ field: 'Note', before: id, after: null, taskId: t.id, noteId: null }))
+		});
+		await this.store.write(
+			[statement, ...deleteNote(id), ...linked.map((t) => ({ sql: 'UPDATE tasks SET note_id = NULL WHERE id = ?', bind: [t.id] }))],
+			[...noteHints([id]), ...(linked.length > 0 ? taskHints(linked.map((t) => t.id)).filter((h) => h.table === 'tasks') : [])]
+		);
+		return entry;
+	}
+
+	async toggleTodo(note: Note, line: number): Promise<void> {
+		// from the text the page shows, written at once; if the saved text has changed meanwhile, from that one
+		for (const shown of [true, false]) {
+			const n = shown ? note : await this.find(note.id);
+			if (!n) return;
+			let body = toggleTodoLine(n.body, line);
+			if (body === n.body) return;
+			if (n.type === 'list') body = sinkDone(body);
+			const { changes } = await this.store.write(
+				[
+					{ sql: 'UPDATE note_bodies SET body = ? WHERE note_id = ? AND body = ?', bind: [body, n.id, n.body] },
+					{ sql: 'INSERT OR REPLACE INTO web_note_edits (note_id, edited_at) SELECT ?, ? WHERE changes() > 0', bind: [n.id, this.store.clock.nowMs()] }
+				],
+				noteHints([n.id])
+			);
+			if (changes > 0) return;
+		}
+	}
+}

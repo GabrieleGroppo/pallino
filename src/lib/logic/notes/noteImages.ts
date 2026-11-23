@@ -1,0 +1,49 @@
+/*
+ * Pictures in a note, as on the phone (logic/notes/NoteImages.kt): "![words](img/<hash>.webp)", a path relative to the
+ * note, the file named by the SHA-256 of its bytes. A picture alone on its line is a block, its words under it as the
+ * caption; inside a sentence it stays a link. A picture from the web ("![](https://…)") stays a link: opening a note
+ * asks the network for nothing but the account's own pictures.
+ */
+
+/** Where the pictures are, next to the notes: in an exported zip, and in the text's paths. */
+export const IMAGE_DIR = 'img';
+
+const IMAGE_RE = /\bimg\/(([0-9a-f]{64})\.(?:webp|png|jpe?g|gif))/g;
+
+/** "![words](img/…)" alone on a line: group 1 the words (escaped), 2 the path. */
+export const imageLineRe = /^ {0,3}!\[((?:\\.|[^\]\\\n])*)\]\((img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif))\)[ \t]*$/;
+
+/** "![words](img/…)" anywhere, for what reads a note's text without its pictures. */
+const imageRefRe = /!\[((?:\\.|[^\]\\\n])*)\]\(img\/[0-9a-f]{64}\.(?:webp|png|jpe?g|gif)\)/g;
+
+/** The pictures a text shows, by file name ("<sha256>.webp"), each once, in order. */
+export function imageFiles(text: string): string[] {
+	if (!text.includes('img/')) return [];
+	return [...new Set([...text.matchAll(IMAGE_RE)].map((m) => m[1]))];
+}
+
+/** The hash of a picture's file name ("<hash>.webp" → "<hash>"). */
+export function imageHash(file: string): string {
+	return file.split('.')[0];
+}
+
+/** The file's name of a picture's path in the text ("img/<hash>.webp" → "<hash>.webp"). */
+export function pictureName(path: string): string {
+	return path.startsWith(`${IMAGE_DIR}/`) ? path.slice(IMAGE_DIR.length + 1) : path;
+}
+
+/** A caption as it reads: "\[" is "[". */
+export function unescapeCaption(words: string): string {
+	return words.replace(/\\([\\[\]])/g, '$1');
+}
+
+/** [text] with each picture as its words, or nothing: what reads a note without its pictures (a hash isn't words). */
+export function withoutImages(text: string): string {
+	return text.includes('img/') ? text.replace(imageRefRe, (_m, words: string) => unescapeCaption(words)) : text;
+}
+
+/** The type of a picture's file, by its name. */
+export function pictureType(file: string): string {
+	const ext = file.slice(file.lastIndexOf('.') + 1).toLowerCase();
+	return ext === 'png' ? 'image/png' : ext === 'gif' ? 'image/gif' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : 'image/webp';
+}

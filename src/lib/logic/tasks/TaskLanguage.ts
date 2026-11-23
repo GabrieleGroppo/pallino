@@ -1,0 +1,438 @@
+import type { SpaceId } from '$lib/data/ids';
+import type { DayPart, DayParts } from '$lib/data/settings/AppSettings';
+import { DEFAULT_DAY_PARTS, dayPartAt } from '$lib/data/settings/AppSettings';
+import { ME, capTags, emptyTask, type NewTask, type Recurrence, type Reminder } from '$lib/data/tasks/Task';
+import {
+	dateLabel,
+	dayOfMoment,
+	partsOf,
+	weekdayName,
+	type LocalDate,
+	type LocalDateTime,
+	type LocalTime
+} from '$lib/logic/time';
+import { durationLabel, findDuration } from './durations';
+import { DW, WB, WE, cap, dayOffset } from './words';
+import { parseRecurrence, parsedFirst, recurrenceLabel } from './recurrence';
+import { REMINDER_RE, parseReminder, reminderLabel } from './reminders';
+
+/*
+ * Natural-language pick-up for the task field, in English or Italian: a port of logic/TaskLanguage.kt, same
+ * patterns, same order of reading, so a task typed here is the task the phone would make.
+ *
+ * "Call the notary tomorrow at 5pm by friday !!! #docs @luca &paperwork at the office",
+ * "Chiamare il notaio domani alle 17 entro venerdì !!! #docs".
+ * The deadline is by when, not when the task is done: it never gives the task its day or time. Priority is one to
+ * three exclamation marks on their own; &word is the project; ";" starts a reminder; "~" says how long it takes.
+ */
+
+const IT_PART = 'mattina|pomeriggio|sera|notte';
+/** The parts of the day with a time in [DayParts], after a day: "tomorrow morning", "domani sera". */
+const PARTS = 'morning|afternoon|evening|mattina|pomeriggio|sera';
+const HOUR = '(?:[01]?\\d|2[0-3])';
+const MINUTES = '[0-5]\\d';
+/** A time in English: "5pm", "5:30 pm", "17:30". Only hours and minutes that exist. */
+const EN_TIME = `${HOUR}(?::${MINUTES})?\\s?(?:am|pm)|${HOUR}:${MINUTES}`;
+/** A deadline's time; four groups: the English time, the Italian hour, minutes and part. */
+const DEADLINE_TIME =
+	`(?:at\\s+)?(${EN_TIME})` +
+	`|(?:alle|le|ore)(?:\\s+ore)?\\s+([01]?\\d|2[0-3])(?:[:.]([0-5]\\d))?(?:\\s+(?:di|del|della)\\s+(${IT_PART}))?`;
+
+const PRIO_NAMES: Record<number, string> = { 1: 'Urgent', 2: 'High', 3: 'Medium', 4: 'None' };
+
+/** "&project": not inside a word ("R&D"), and not an HTML entity ("&amp;"). */
+export const PROJECT_RE = '(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*)(?![\\p{L}\\p{N}_-]*;)';
+
+const re = (source: string, flags = '') => new RegExp(source, 'u' + flags);
+const DEADLINE_RE = re(
+	`${WB}(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+` +
+		`(?:(${DW}|\\d{1,2}/\\d{1,2})(?:\\s+(${PARTS}))?(?:\\s+(?:${DEADLINE_TIME}))?|${DEADLINE_TIME})${WE}`
+);
+const DATE_RE = re(`${WB}(${DW}|\\d{1,2}/\\d{1,2})${WE}`);
+const PART_AFTER_RE = re(`\\s+(${PARTS})${WE}`, 'y');
+const PART_TODAY_RE = re(`${WB}(?:(?:this|questa|questo)\\s+(${PARTS})|(stamattina|stamani))${WE}`);
+const EN_TIME_RE = re(`\\b(?<!:)(${EN_TIME})\\b`);
+const IT_TIME_RE = re(`${WB}(?:alle(?:\\s+ore)?|ore)\\s+(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s+(?:di|del|della)\\s+(${IT_PART}))?${WE}`);
+const PRIO_RE = re('(?<!\\S)(!{1,3})(?!\\S)');
+const TAG_RE = re('#([\\w-]+)', 'g');
+const WHO_RE = re('@([\\p{L}\\p{N}_]+)');
+const LOC_RE = re("\\b(?:at|in)\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?([a-z][\\w'-]*)", 'i');
+const STARTING_RE = re(`${WB}(?:starting|from|a partire da|da)\\s+$`);
+const AT_BEFORE_RE = re('\\bat\\s+$');
+
+/** A match as the Kotlin code reads it: where it is ([start, end)) and its groups, "" for one that didn't take part. */
+interface Found {
+	start: number;
+	end: number;
+	value: string;
+	g: string[];
+}
+
+function found(m: RegExpExecArray | RegExpMatchArray | null): Found | null {
+	if (!m) return null;
+	const start = m.index ?? 0;
+	return { start, end: start + m[0].length, value: m[0], g: Array.from(m, (x) => x ?? '') };
+}
+
+function find(r: RegExp, s: string): Found | null {
+	r.lastIndex = 0;
+	return found(r.exec(s));
+}
+
+function findAll(r: RegExp, s: string): Found[] {
+	const g = r.flags.includes('g') ? r : new RegExp(r.source, r.flags + 'g');
+	return [...s.matchAll(g)].map((m) => found(m)!);
+}
+
+function matchAt(r: RegExp, s: string, at: number): Found | null {
+	r.lastIndex = at;
+	return found(r.exec(s));
+}
+
+/** [s] with [start, end) turned into spaces, so the other patterns don't see it and positions stay. */
+function blank(s: string, start: number, end: number): string {
+	return s.slice(0, start) + ' '.repeat(end - start) + s.slice(end);
+}
+
+type Range = [number, number] | null;
+
+export { DW, WB, WE, cap, dayOffset };
+
+export class TaskParse {
+	readonly durationMinutes: number | null;
+	readonly recurrence: Recurrence | null;
+	readonly dateSet: boolean;
+	readonly dateWord: string | null;
+	/** The time written ("domani sera alle 8" is 20:00), or else the part of the day's, as "20:00" or "5pm". */
+	readonly time: string | null;
+	readonly dateVal: string;
+	readonly prio: number | null;
+	readonly prioVal: string;
+	/** The word after &, as typed; the store turns it into a project of the space. */
+	readonly projectToken: string | null;
+	/** The first #tags written, three at most. */
+	readonly tags: string[];
+	readonly tagVal: string;
+	readonly who: string | null;
+	readonly whoVal: string;
+	readonly deadlineSet: boolean;
+	readonly deadlineWord: string | null;
+	readonly deadlineVal: string;
+	readonly reminders: Reminder[];
+	readonly location: string | null;
+	readonly locVal: string;
+	/** Feedback chips shown under the field, in the design's order. */
+	readonly chips: string[];
+
+	private readonly today: LocalDate;
+	private readonly deadlineTimeRaw: string | null;
+	private readonly deadlineDay: LocalDate | null;
+	private readonly cleanTitle: string;
+
+	constructor(
+		private readonly src: string,
+		places: string[] = [],
+		now: LocalDateTime,
+		dayParts: DayParts = DEFAULT_DAY_PARTS
+	) {
+		const today = dayOfMoment(now);
+		this.today = today;
+		const durationFound = findDuration(src);
+		this.durationMinutes = durationFound?.minutes ?? null;
+		const durationRange: Range = durationFound ? [durationFound.start, durationFound.end] : null;
+		let low = src.toLowerCase();
+		if (durationRange) low = blank(low, durationRange[0], durationRange[1]);
+		const repeatMatch = parseRecurrence(src);
+		this.recurrence = repeatMatch?.rule ?? null;
+		const lowNoRepeat = repeatMatch ? blank(low, repeatMatch.start, repeatMatch.end) : low;
+
+		const reminderMatches = findAll(re(REMINDER_RE, 'g'), lowNoRepeat);
+		const lowNoReminders = reminderMatches.reduce((acc, m) => blank(acc, m.start, m.end), lowNoRepeat);
+		const deadlineMatch = find(DEADLINE_RE, lowNoReminders);
+		const lowNoDeadline = deadlineMatch ? blank(lowNoReminders, deadlineMatch.start, deadlineMatch.end) : lowNoReminders;
+		const dateMatch = find(DATE_RE, lowNoDeadline);
+
+		const partMatch: Found | null =
+			(dateMatch ? matchAt(PART_AFTER_RE, lowNoDeadline, dateMatch.end) : null) ??
+			(repeatMatch ? matchAt(PART_AFTER_RE, lowNoDeadline, repeatMatch.end) : null) ??
+			(dateMatch == null ? find(PART_TODAY_RE, lowNoDeadline) : null);
+		const part: DayPart | null =
+			(partMatch ? (dayPartOf(partMatch.g[1]) ?? dayPartOf(partMatch.g[2])) : null) ?? dayPartOf(dateMatch?.g[1]);
+
+		this.deadlineTimeRaw = (() => {
+			if (!deadlineMatch) return null;
+			const g = deadlineMatch.g;
+			const dPart = dayPartOf(g[2]) ?? dayPartOf(g[1]);
+			const t = g[1] !== '' ? g.slice(3, 7) : g.slice(7, 11);
+			if (t[0] !== '') return inPart(t[0], dPart);
+			if (t[1] !== '') return italianTime(Number(t[1]), t[2] ? Number(t[2]) : null, t[3] || (dPart ? italianPart(dPart) : null));
+			return dPart ? hhmm(dayPartAt(dayParts, dPart)) : null;
+		})();
+
+		const enTime = find(EN_TIME_RE, lowNoDeadline);
+		const itTime = find(IT_TIME_RE, lowNoDeadline);
+		const itTimeValue = itTime
+			? italianTime(Number(itTime.g[1]), itTime.g[2] ? Number(itTime.g[2]) : null, itTime.g[3] || (part ? italianPart(part) : null))
+			: null;
+		const italianFirst = itTimeValue != null && (enTime == null || itTime!.start <= enTime.start);
+		const timeMatch = italianFirst ? itTime : enTime;
+		const prioMatch = find(PRIO_RE, low);
+		const projectMatch = find(re(PROJECT_RE), src);
+		const tagMatches = findAll(TAG_RE, src);
+		const whoMatch = find(WHO_RE, src);
+		const names = places.filter((p) => p.trim() !== '').sort((a, b) => b.length - a.length);
+		let knownLoc: { m: Found; name: string } | null = null;
+		if (names.length > 0) {
+			const placeRe = re(
+				`${WB}(?:(?:at|in|a|al|alla|allo|presso)\\s+|all')(?:the\\s+)?(` +
+					names.map((n) => escapeRegExp(n.trim())).join('|') +
+					')(?![\\p{L}\\p{N}])',
+				'i'
+			);
+			const m = find(placeRe, src);
+			if (m) knownLoc = { m, name: names.find((n) => n.trim().toLowerCase() === m.g[1].toLowerCase())!.trim() };
+		}
+		const locMatch = knownLoc?.m ?? find(LOC_RE, src);
+
+		this.dateSet = dateMatch != null || timeMatch != null || this.recurrence != null || partMatch != null;
+		this.dateWord = dateMatch?.g[1] ?? null;
+		this.time =
+			(italianFirst ? itTimeValue : enTime ? inPart(enTime.g[1], part) : null) ?? (part ? hhmm(dayPartAt(dayParts, part)) : null);
+		const repeatFirst = repeatMatch ? parsedFirst(repeatMatch, today) : null;
+		const repeatDayLabel = repeatFirst != null && repeatFirst !== today ? weekdayName(repeatFirst, true) : null;
+		this.dateVal = this.dateSet
+			? [this.dateWord ? dateWordLabel(this.dateWord, today) : (repeatDayLabel ?? 'Today'), this.time].filter(Boolean).join(' · ')
+			: '';
+
+		this.prio = prioMatch ? 4 - prioMatch.g[1].length : null;
+		this.prioVal = this.prio != null ? prioLabel(this.prio) : '';
+		this.projectToken = projectMatch?.g[1] ?? null;
+		this.tags = capTags(tagMatches.map((m) => m.g[1]).filter((t) => t !== ''));
+		this.tagVal = this.tags.length === 0 ? '' : '#' + this.tags[0] + (this.tags.length > 1 ? ` +${this.tags.length - 1}` : '');
+		this.who = whoMatch?.g[1] ?? null;
+		this.whoVal = this.who ? '@' + cap(this.who) : '';
+
+		this.deadlineSet = deadlineMatch != null;
+		this.deadlineWord = deadlineMatch && deadlineMatch.g[1] !== '' ? deadlineMatch.g[1] : null;
+		const deadlineDayWord = this.deadlineWord ?? (this.deadlineSet ? this.dateWord : null);
+		this.deadlineVal = this.deadlineSet
+			? [deadlineDayWord ? cap(deadlineDayWord) : 'Today', this.deadlineTimeRaw].filter(Boolean).join(' · ')
+			: '';
+		this.deadlineDay = this.deadlineSet ? today + (deadlineDayWord ? dayOffset(deadlineDayWord, today) : 0) : null;
+
+		this.reminders = reminderMatches.map((m) => parseReminder(m.g[1], now)).filter((r): r is Reminder => r != null);
+		this.location = locMatch?.g[1] ?? null;
+		this.locVal = knownLoc?.name ?? (this.location ? cap(this.location) : '');
+
+		const chips: string[] = [];
+		if (this.dateSet) chips.push(this.dateVal);
+		if (this.durationMinutes != null) chips.push(durationLabel(this.durationMinutes));
+		if (this.recurrence) chips.push(recurrenceLabel(this.recurrence));
+		if (this.deadlineSet) chips.push(`Deadline ${this.deadlineVal}`);
+		if (this.prio != null) chips.push(this.prioVal);
+		if (this.projectToken != null) chips.push(`&${this.projectToken}`);
+		if (this.tags.length > 0) chips.push(this.tagVal);
+		if (this.who != null) chips.push(this.whoVal);
+		if (this.location != null) chips.push(this.locVal);
+		for (const r of this.reminders) {
+			const l = reminderLabel(r, today);
+			chips.push('Remind ' + l.charAt(0).toLowerCase() + l.slice(1));
+		}
+		this.chips = chips;
+
+		// a start date can have an introductory phrase when the task repeats
+		let dateRange: Range = null;
+		if (dateMatch) {
+			const before = repeatMatch ? find(STARTING_RE, low.slice(0, dateMatch.start)) : null;
+			dateRange = [before ? before.start : dateMatch.start, dateMatch.end];
+		}
+		// the time plus a preceding "at"; an Italian one has its "alle" already
+		let timeRange: Range = null;
+		if (italianFirst && itTime) timeRange = [itTime.start, itTime.end];
+		else if (timeMatch) {
+			const before = find(AT_BEFORE_RE, low.slice(0, timeMatch.start));
+			timeRange = [before ? before.start : timeMatch.start, timeMatch.end];
+		}
+		const r = (m: Found | null): Range => (m ? [m.start, m.end] : null);
+		this.cleanTitle = cap(
+			this.without([
+				repeatMatch ? [repeatMatch.start, repeatMatch.end] : null,
+				r(deadlineMatch),
+				dateRange,
+				r(partMatch),
+				timeRange,
+				r(prioMatch),
+				r(whoMatch),
+				r(locMatch),
+				r(projectMatch),
+				durationRange,
+				...tagMatches.map(r),
+				...reminderMatches.map(r)
+			]).replace(/[,.;]+$/u, '')
+		);
+	}
+
+	/** The deadline's time as it is read ("17:00", "5pm"), or null: none, or a deadline for the whole day. */
+	get deadlineAt(): string | null {
+		return this.deadlineTimeRaw;
+	}
+
+	/** The title once every recognised token is out. */
+	get title(): string {
+		return this.cleanTitle || 'Untitled task';
+	}
+
+	private without(ranges: Range[]): string {
+		const chars = this.src.split('');
+		for (const range of ranges) {
+			if (!range) continue;
+			for (let i = range[0]; i < range[1] && i < chars.length; i++) chars[i] = ' ';
+		}
+		return chars.join('').replace(/\s+/gu, ' ').trim();
+	}
+
+	/** The task the text describes, in [space]; the store gives it an id, its project and its person. */
+	toTask(space: SpaceId): NewTask {
+		const day =
+			this.dateWord != null
+				? this.today + dayOffset(this.dateWord, this.today)
+				: this.recurrence != null
+					? parsedFirst(parseRecurrence(this.src)!, this.today)
+					: this.time != null
+						? this.today
+						: null;
+		const who = this.who;
+		return {
+			...emptyTask(space),
+			title: this.title,
+			day,
+			time: this.time != null ? formatTime(this.time) : '',
+			deadline: this.deadlineDay,
+			deadlineTime: this.deadlineTimeRaw != null ? formatTime(this.deadlineTimeRaw) : '',
+			prio: this.prio ?? 4,
+			durationMinutes: this.durationMinutes,
+			tags: this.tags,
+			who: who == null ? '' : who.toLowerCase() === 'me' || who.toLowerCase() === 'io' ? ME : cap(who),
+			location: this.locVal,
+			reminders: this.reminders,
+			recurrence: this.recurrence
+		};
+	}
+}
+
+function escapeRegExp(s: string): string {
+	return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** "morning", "mattina", "stamattina" → Morning; "afternoon", "pomeriggio" → Afternoon; "evening", "sera", "tonight", "stasera" → Evening. */
+export function dayPartOf(word: string | null | undefined): DayPart | null {
+	switch ((word ?? '').toLowerCase()) {
+		case 'morning':
+		case 'mattina':
+		case 'stamattina':
+		case 'stamani':
+			return 'Morning';
+		case 'afternoon':
+		case 'pomeriggio':
+			return 'Afternoon';
+		case 'evening':
+		case 'sera':
+		case 'tonight':
+		case 'stasera':
+			return 'Evening';
+		default:
+			return null;
+	}
+}
+
+function italianPart(part: DayPart): string {
+	return part === 'Morning' ? 'mattina' : part === 'Afternoon' ? 'pomeriggio' : 'sera';
+}
+
+/** "8:30" in the afternoon or evening is 20:30; "8pm", "20:30" and a morning's times stay as written. */
+function inPart(raw: string, part: DayPart | null): string {
+	if (part == null || part === 'Morning') return raw;
+	const m = /^(\d{1,2}):(\d{2})$/u.exec(raw);
+	if (!m) return raw;
+	const h = Number(m[1]);
+	return h >= 1 && h <= 11 ? `${h + 12}:${m[2]}` : raw;
+}
+
+/** "21:00", as [formatTime] reads it. */
+function hhmm(t: LocalTime): string {
+	return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
+
+/** 1 → "!!!", 2 → "!!", 3 → "!", 4 (none) → "". */
+export function prioMarks(p: number): string {
+	return p >= 1 && p <= 3 ? '!'.repeat(4 - p) : '';
+}
+
+/** "!!! Urgent", or "No priority". */
+export function prioLabel(p: number): string {
+	return p >= 1 && p <= 3 ? `${prioMarks(p)} ${PRIO_NAMES[p]}` : 'No priority';
+}
+
+/** "Charity dinner", "&charity-dinner" and "CharityDinner" are the same project. */
+export function projectKey(name: string): string {
+	return name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+}
+
+/** "Charity dinner" → "Charity-dinner", to write after &. */
+export function projectSlug(name: string): string {
+	return name.trim().replace(/\s+/gu, '-');
+}
+
+/** A project name from what was typed after &: "charity-dinner" → "Charity dinner". */
+export function projectNameFrom(token: string): string {
+	return cap(token.replace(/[-_]/g, ' ').trim());
+}
+
+/** An & word being typed right before the cursor: what follows & so far, or null. */
+export function projectTokenAtCursor(text: string, cursor: number): string | null {
+	return re('(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}_-]*)$').exec(text.slice(0, Math.max(0, Math.min(cursor, text.length))))?.[1] ?? null;
+}
+
+/** An @ word being typed right before the cursor: what follows @ so far, or null. */
+export function personTokenAtCursor(text: string, cursor: number): string | null {
+	return re('(?<![\\p{L}\\p{N}_@])@([\\p{L}\\p{N}_]*)$').exec(text.slice(0, Math.max(0, Math.min(cursor, text.length))))?.[1] ?? null;
+}
+
+/** "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov". */
+export function dateWordLabel(word: string, today: LocalDate): string {
+	return /^\d{1,2}\/\d{1,2}$/u.test(word) ? dateLabel(today + dayOffset(word, today)) : cap(word);
+}
+
+/** The word to write for [day]: "today", "tomorrow", or "5/12", which [dayOffset] reads back. */
+export function dateWordFor(day: LocalDate, today: LocalDate): string {
+	if (day === today) return 'today';
+	if (day === today + 1) return 'tomorrow';
+	const { month, dayOfMonth } = partsOf(day);
+	return `${dayOfMonth}/${month}`;
+}
+
+/** "5pm" → "5:00 PM", "17:30" → "5:30 PM". */
+export function formatTime(raw: string): string {
+	const m = /^(\d{1,2})(?::(\d{2}))?\s?(am|pm)?$/u.exec(raw.trim().toLowerCase());
+	if (!m) return raw;
+	let h = Number(m[1]);
+	const min = m[2] || '00';
+	const suffix = m[3] || (h >= 12 ? 'pm' : 'am');
+	if (h > 12) h -= 12;
+	if (h === 0) h = 12;
+	return `${h}:${min} ${suffix.toUpperCase()}`;
+}
+
+/**
+ * An Italian time, as "17:30": "alle 17.30", "alle 5 di pomeriggio". An hour from 1 to 6 with nothing after it is in
+ * the afternoon ("alle 5" is 17:00); "di mattina" keeps the morning.
+ */
+export function italianTime(hour: number, minute: number | null, part: string | null): string | null {
+	if (hour > 23 || (minute ?? 0) > 59) return null;
+	let h: number;
+	if (part === 'mattina') h = hour;
+	else if (part != null) h = hour < 12 ? hour + 12 : hour;
+	else if (hour >= 1 && hour <= 6) h = hour + 12;
+	else h = hour;
+	return `${h}:${String(minute ?? 0).padStart(2, '0')}`;
+}

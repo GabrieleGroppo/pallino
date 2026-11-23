@@ -1,0 +1,61 @@
+<script lang="ts">
+	import { onDestroy, onMount } from 'svelte';
+	import type { CursorListener, NoteEditorHandle } from './codemirror';
+
+	/** The Markdown editor of a note; CodeMirror comes in its own chunk, the first time a note is edited. */
+	let {
+		text,
+		onchange,
+		placeholder = 'Write in Markdown…',
+		oncursor = undefined
+	}: { text: string; onchange: (t: string) => void; placeholder?: string; oncursor?: CursorListener } = $props();
+
+	let host = $state<HTMLDivElement>();
+	let editor: NoteEditorHandle | null = null;
+	// svelte-ignore state_referenced_locally (what the editor starts with; later changes come through the effect)
+	let lastSent = text;
+
+	onMount(async () => {
+		const { createEditor } = await import('./codemirror');
+		if (!host) return;
+		editor = createEditor(
+			host,
+			text,
+			(t) => {
+				lastSent = t;
+				onchange(t);
+			},
+			placeholder,
+			(before, head) => oncursor?.(before, head)
+		);
+		editor.focus();
+	});
+
+	/** Puts [insert] in place of [from]..[to] (a shortcut picked), the cursor after it. */
+	export function replace(from: number, to: number, insert: string) {
+		editor?.replace(from, to, insert);
+	}
+
+	// a change from elsewhere (another tab, a to-do ticked) comes into the editor; its own echo doesn't
+	$effect(() => {
+		const t = text;
+		if (editor && t !== lastSent && t !== editor.getText()) editor.setText(t);
+	});
+
+	onDestroy(() => editor?.destroy());
+</script>
+
+<div class="editor" bind:this={host} data-editor></div>
+
+<style>
+	.editor {
+		flex: 1;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.editor :global(.cm-editor) {
+		flex: 1;
+		min-height: 0;
+	}
+</style>
