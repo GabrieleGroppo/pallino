@@ -78,6 +78,8 @@ test.describe('As on the phone', () => {
 		await add.getByLabel('Title').fill('Sources');
 		await add.getByLabel('Text').fill('A claim[^1]\n\n[^1]: the source');
 		await add.getByRole('button', { name: 'Save' }).click();
+		// saved: the app opens the note (a reload before that is stability.spec.ts's)
+		await expect(page).toHaveURL(/\/note\//);
 		await page.goto(`/notes?today=${TODAY}`);
 		await page.locator('[data-note]').first().click();
 		await expect(page.getByText('[^1]: the source')).toBeVisible();
