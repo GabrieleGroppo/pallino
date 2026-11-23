@@ -95,6 +95,28 @@ WEB_DIR=/percorso/pallino-web/build REGISTRATION_MODE=open go run ./cmd/api
 
 L'app è allora su `http://localhost:8080`, e il link di un invito (`PUBLIC_URL/invite#…`) la apre.
 
+## Immagine
+
+Sulla macchina della release la build arriva in un'immagine (`Dockerfile`): Node la compila, e l'immagine finale è
+busybox con la build in `/srv/pallino-web` e `deploy/publish.sh` come entrypoint. Avviata con un volume in `/web`, mette
+lì la build ed esce. Lo stack della release di pallino-cloud (`deploy/compose.yaml`, servizio `web`) la esegue prima
+dell'API, che serve quel volume con `WEB_DIR`.
+
+```bash
+docker build -t pallino-web .
+docker run --rm -v pallino-web-build:/web pallino-web
+```
+
+- Una build già nel volume è sostituita file per file: ognuno è scritto accanto con un nome nascosto, che il server non
+  serve mai, e rinominato al suo posto, con `index.html` per ultimo. Una richiesta non trova mai mezzo file né una
+  pagina senza il suo codice, e il server non va riavviato.
+- I file con l'hash (`_app/immutable`) delle build precedenti restano 30 giorni, per le schede ancora aperte su quelle;
+  gli altri file che la build nuova non ha se ne vanno subito.
+- La CI la costruisce e la prova a ogni push (job `image`, dopo i controlli e gli end-to-end), e da `main` la pubblica
+  come `ghcr.io/gabrielegroppo/pallino-web:sha-<commit>` (e `:main`). La macchina serve la versione che
+  `deploy/compose.yaml` di pallino-cloud nomina in `x-web-image`: un push qui non la cambia finché una release del server
+  non nomina il commit nuovo (pallino-cloud, docs/DEPLOY.md, «App web»).
+
 ## Verifiche
 
 ```bash
@@ -124,8 +146,10 @@ npm run build && npm run check:size && npm run test:e2e && npm run test:perf
   computer con gli aggiornamenti in diretta, una nota, uno spazio condiviso con un link, un'immagine che arriva
   dall'account, una chiave API fatta, usata, cambiata e revocata.
 
-In CI il job `cloud` avvia pallino-cloud (`dev`) con PostgreSQL e fa girare `test:sync` e `test:cloud`; serve un token
-in lettura per pallino-cloud nel secret `PALLINO_CLOUD_TOKEN` (senza, il job è saltato).
+In CI il job `web` fa i controlli, i test e gli end-to-end; `perf` le soglie di performance, a parte, così una misura
+fuori soglia fa fallire il run ma non ferma l'immagine (`image`, qui sopra). Il job `cloud` avvia pallino-cloud (`dev`)
+con PostgreSQL e fa girare `test:sync` e `test:cloud`; serve un token in lettura per pallino-cloud nel secret
+`PALLINO_CLOUD_TOKEN` (senza, il job è saltato).
 
 ## Struttura
 

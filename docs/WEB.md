@@ -346,6 +346,9 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   silenzio vale come connessione persa.
 - **Stessa origine**: la CSP resta `connect-src 'self'`; il server è l'origine della pagina, che pallino-cloud serve con
   `WEB_DIR`. Nessun CORS, nessun cookie.
+- **Sulla macchina della release**: la build arriva nell'immagine `ghcr.io/gabrielegroppo/pallino-web:sha-<commit>`,
+  pubblicata dalla CI da `main` (README, «Immagine»). Lo stack della release di pallino-cloud la mette in un volume
+  prima dell'API e la serve da lì; la versione è quella che il suo `deploy/compose.yaml` nomina.
 
 ### Prove
 
@@ -375,8 +378,13 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
 - **Spazi con lo stesso nome**: lo spazio che prende un numero lo dice in Profilo; sul telefono si sceglie se unirli.
 - **Push**: niente Web Push (fase 4); con la scheda chiusa il web si aggiorna alla riapertura.
 - La PR #2 (note senza leggere ogni testo) è unita qui e riportata su `note_bodies` (sezione «Fatto»).
+- **Soglie di performance in CI**: dopo l'unione del sync, su Chromium con la CPU rallentata 4× scrivere nella nota da
+  150 KB blocca la pagina per 155-192 ms (soglia 50; erano 58-76 prima) e aprire Notes sull'archivio realistico
+  richiede 1,1-1,3 s (soglia 1 s). Su Firefox sono tutte dentro. Il job `perf` lo segnala; da correggere.
 
 ## Prossimi passi
+
+- Le soglie di performance su Chromium tornate fuori dopo il sync (qui sopra, «Differenze e limiti»).
 
 - Fase 3, il resto: caricare le immagini aggiunte qui, QR degli inviti, scegliere che cosa fare di due spazi con lo
   stesso nome; le fixture di contratto condivise quando il server le avrà.
