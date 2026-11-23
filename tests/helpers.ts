@@ -17,20 +17,23 @@ export async function start(page: Page, demo = true) {
 	await expect(page.locator('.scroller[data-ready="true"]')).toBeVisible();
 }
 
-/** The dataset of docs/WEB.md §2 (10,000 tasks, 2,000 notes), made once. */
-export function datasetPath(name: 'dataset' | 'heavy-notes' = 'dataset'): string {
+/**
+ * The dataset of docs/WEB.md §2 (10,000 tasks, 2,000 notes), made once; with it, the heavy notes alone, and the same
+ * tasks with 3,000 long notes (realistic, about 15 MB of text).
+ */
+export function datasetPath(name: 'dataset' | 'heavy-notes' | 'realistic' = 'dataset'): string {
 	const dir = join(process.cwd(), 'tests', '.cache');
 	const path = join(dir, `${name}.json`);
 	if (!existsSync(path)) execFileSync('node', ['scripts/gen-dataset.mjs', join(dir, 'dataset.json')], { stdio: 'inherit' });
 	return path;
 }
 
-/** Restores [file] from Profile, as a user would. */
+/** Imports [file] from Profile, as a user would: it is added to what is there (the phone's Import). */
 export async function restoreBackup(page: Page, file: string) {
 	await page.goto('/profile');
 	const chooser = page.waitForEvent('filechooser');
-	await page.getByRole('button', { name: 'Restore a backup…' }).click();
+	await page.getByRole('button', { name: 'Import a backup…' }).click();
 	await (await chooser).setFiles(file);
-	await page.getByRole('button', { name: 'Restore', exact: true }).click();
-	await expect(page.getByText(/Restored \d+ tasks/)).toBeVisible({ timeout: 60_000 });
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	await expect(page.getByText(/Added \d+ tasks/)).toBeVisible({ timeout: 60_000 });
 }

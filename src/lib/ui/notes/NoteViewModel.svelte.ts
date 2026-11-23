@@ -1,5 +1,5 @@
 import type { AppContainer } from '$lib/app/AppContainer';
-import type { NoteId, SpaceId } from '$lib/data/ids';
+import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
 import type { Note } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
 import type { Space } from '$lib/data/spaces/Space';
@@ -7,6 +7,7 @@ import type { Task } from '$lib/data/tasks/Task';
 import { noteExport, noteFileName } from '$lib/data/transfer/NoteFiles';
 import { createdLabel, editedLabel } from '$lib/logic/dates';
 import { hasAutoTitle, titleHeadingLine, autoTitle } from '$lib/logic/notes/NoteLanguage';
+import { dropDraft, keepDraft, localDrafts, textHash } from './draftJournal';
 
 export interface NoteUiState {
 	loaded: boolean;
@@ -22,6 +23,8 @@ export interface NoteUiState {
 	linkedTasks: number;
 	skipLine: number | null;
 	spaces: Space[];
+	/** The projects of the note's space, for its project to be chosen. */
+	projects: Project[];
 }
 
 const SAVE_DELAY = 350;
@@ -40,15 +43,22 @@ export class NoteViewModel {
 		edited: '',
 		linkedTasks: 0,
 		skipLine: null,
-		spaces: []
+		spaces: [],
+		projects: []
 	});
 
 	private note: Note | null = null;
 	private spaces: Space[] = [];
 	private projects: Project[] = [];
+	/** The tasks attached to this note: the text doesn't wait for them, a file of the note does. */
 	private tasks: Task[] = [];
+	private tasksRead: Promise<void>;
+	private tasksArrived!: () => void;
 	private edits = new Map<NoteId, number>();
 	private draft: { title?: string; body?: string } = {};
+	/** What [flush] is writing now, until the database has it: if the page goes meanwhile, it goes in the journal. */
+	private saving: { title?: string; body?: string } | null = null;
+	private savesUnderway = 0;
 	private timer: ReturnType<typeof setTimeout> | null = null;
 	private seen = 0;
 	private dirty = false;
@@ -59,20 +69,38 @@ export class NoteViewModel {
 		private readonly app: AppContainer,
 		readonly id: NoteId
 	) {
+		this.tasksRead = new Promise((resolve) => (this.tasksArrived = resolve));
 		const got = (bit: number, assign: () => void) => {
 			assign();
 			this.seen |= 1 << bit;
 			this.compute();
 		};
 		this.stops.push(
-			app.notes.observeNotes().subscribe((v) => got(0, () => (this.note = v.find((n) => n.id === id) ?? null))),
+			// this note alone, with its text, and its own tasks: never every note's text, nor every task
+			app.notes.observeNote(id).subscribe((v) => got(0, () => (this.note = v))),
 			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
 			app.notes.observeEdits().subscribe((v) => got(3, () => (this.edits = v))),
-			app.tasks.observeTasks().subscribe((v) => got(4, () => (this.tasks = v)))
+			app.tasks.observeNoteTasks(id).subscribe((v) =>
+				got(4, () => {
+					this.tasks = v;
+					this.tasksArrived();
+				})
+			)
 		);
 		// "Edited 2 min ago" moves on by itself
 		this.clockTimer = setInterval(() => this.compute(), 30_000);
+		// the page going out of sight (a tab closed, another in front) writes down what isn't saved, then saves it
+		if (typeof window !== 'undefined') {
+			const hidden = () => this.leaving();
+			const visibility = () => document.visibilityState === 'hidden' && this.leaving();
+			window.addEventListener('pagehide', hidden);
+			document.addEventListener('visibilitychange', visibility);
+			this.stops.push(() => {
+				window.removeEventListener('pagehide', hidden);
+				document.removeEventListener('visibilitychange', visibility);
+			});
+		}
 	}
 
 	async dispose() {
@@ -80,6 +108,25 @@ export class NoteViewModel {
 		this.stops.forEach((s) => s());
 		await this.flush();
 		if (this.dirty) await this.app.notes.commit(this.id);
+	}
+
+	/**
+	 * The page may be about to go: what is written and not yet in the database goes in the journal (draftJournal.ts),
+	 * at once, and the save starts without waiting for the 350 ms.
+	 */
+	private leaving() {
+		const n = this.note;
+		const d = { ...this.saving, ...this.draft };
+		if (!n || (d.body == null && d.title == null)) return;
+		keepDraft(localDrafts(), this.id, { ...this.written(n, d), baseTitle: n.title, baseBody: textHash(n.body), at: Date.now() });
+		void this.flush();
+	}
+
+	/** The title and text [d] makes of note [n]: an empty title is the text's, and follows it. */
+	private written(n: Note, d: { title?: string; body?: string }): { title: string; body: string } {
+		const body = d.body ?? n.body;
+		const title = d.title == null ? n.title : d.title.trim() === '' ? autoTitle(n.type, body) : d.title.trim();
+		return { title, body };
 	}
 
 	setBody(body: string) {
@@ -115,15 +162,22 @@ export class NoteViewModel {
 		const d = this.draft;
 		if (!n || (d.body == null && d.title == null)) return;
 		this.draft = {};
-		const body = d.body ?? n.body;
-		// an empty title is the text's: it follows it
-		const title = d.title == null ? n.title : d.title.trim() === '' ? autoTitle(n.type, body) : d.title.trim();
-		await this.app.notes.update({ ...n, body, title });
+		this.saving = { ...this.saving, ...d };
+		this.savesUnderway++;
+		const written = this.written(n, d);
+		try {
+			// written at once, from the note this page has: no reading it first
+			await this.app.notes.update({ ...n, ...written }, n);
+			// in the database: the journal can let it go, unless a newer draft was written down meanwhile
+			dropDraft(localDrafts(), this.id, written);
+		} finally {
+			if (--this.savesUnderway === 0) this.saving = null;
+		}
 	}
 
 	togglePin() {
 		const n = this.note;
-		if (n) void this.app.notes.update({ ...n, pinned: !n.pinned });
+		if (n) void this.app.notes.setPinned(n.id, !n.pinned);
 	}
 
 	archive(archived: boolean) {
@@ -134,21 +188,31 @@ export class NoteViewModel {
 		if (this.timer) clearTimeout(this.timer);
 		this.draft = {};
 		this.dirty = false;
+		dropDraft(localDrafts(), this.id);
 		return this.app.notes.delete(this.id);
 	}
 
 	async toggleTodo(line: number) {
 		await this.flush();
-		await this.app.notes.toggleTodo(this.id, line);
+		const n = this.note;
+		if (n) await this.app.notes.toggleTodo({ ...n, body: this.draft.body ?? n.body }, line);
+	}
+
+	/** Puts the note in project [project] of its space, or in none. */
+	setProject(project: ProjectId | null) {
+		const n = this.note;
+		if (n && n.projectId !== project && (project == null || this.projects.some((p) => p.id === project && p.space === n.space)))
+			void this.app.notes.update({ ...n, projectId: project }, n);
 	}
 
 	moveTo(space: SpaceId) {
 		const n = this.note;
-		if (n && n.space !== space) void this.app.notes.update({ ...n, space, projectId: null });
+		if (n && n.space !== space) void this.app.notes.update({ ...n, space, projectId: null }, n);
 	}
 
 	/** The note as a file: its .pallino (front matter and text) or plain Markdown. */
-	exportFile(format: 'pallino' | 'md'): { name: string; text: string } | null {
+	async exportFile(format: 'pallino' | 'md'): Promise<{ name: string; text: string } | null> {
+		await this.tasksRead;
 		const n = this.note;
 		if (!n) return null;
 		const project = this.projects.find((p) => p.id === n.projectId)?.name ?? null;
@@ -168,7 +232,8 @@ export class NoteViewModel {
 	}
 
 	private computeNow() {
-		if (this.seen !== 0b11111) return;
+		// the note, its space and project, when it was edited; its tasks (a count in the footer) can come after
+		if ((this.seen & 0b1111) !== 0b1111) return;
 		const n = this.note;
 		if (!n) {
 			this.uiState = { ...this.uiState, loaded: true, missing: true, note: null };
@@ -191,9 +256,10 @@ export class NoteViewModel {
 			space: this.spaces.find((s) => s.id === n.space) ?? null,
 			project: this.projects.find((p) => p.id === n.projectId) ?? null,
 			edited,
-			linkedTasks: this.tasks.filter((t) => t.noteId === n.id).length,
+			linkedTasks: this.tasks.length,
 			skipLine: titleHeadingLine({ ...n, body, title: shownTitle }),
-			spaces: this.spaces
+			spaces: this.spaces,
+			projects: this.projects.filter((p) => p.space === n.space)
 		};
 	}
 }

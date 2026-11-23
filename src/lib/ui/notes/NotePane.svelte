@@ -6,12 +6,17 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
-	import { sectionHref } from '$lib/ui/navigation';
+	import { noteHref, sectionHref } from '$lib/ui/navigation';
+	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
+	import { first } from '$lib/data/Flow';
+	import { providePictures } from './pictures';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import NoteEditor from './NoteEditor.svelte';
 	import NotePreview from './NotePreview.svelte';
 	import { printNote } from './printNote';
 	import { NoteViewModel } from './NoteViewModel.svelte';
+	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
+	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 
 	type View = 'center' | 'wide' | 'full';
 	let {
@@ -23,9 +28,12 @@
 		onback,
 		onclose = undefined,
 		onkeep = undefined,
-		onsideBySide = undefined
+		onsideBySide = undefined,
+		startEditing = false
 	}: {
 		id: NoteId;
+		/** Open in the editor: a note just made. */
+		startEditing?: boolean;
 		/** One of two notes side by side: a smaller header. */
 		split?: boolean;
 		focused?: boolean;
@@ -42,15 +50,30 @@
 	const vm = new NoteViewModel(app, id);
 	onDestroy(() => void vm.dispose());
 	const s = $derived(vm.uiState);
-	let editing = $state(false);
+	// its pictures come from its space on Pallino Cloud, when this browser hasn't them
+	providePictures(app, () => s.note?.space ?? null);
+	// svelte-ignore state_referenced_locally (how the pane starts; a pane is made again for another note)
+	let editing = $state(startEditing);
 	let menuOpen = $state(false);
+	let historyOpen = $state(false);
+	// the earlier texts are on Pallino Cloud: only signed in to a server that keeps them
+	let versionsOn = $state(false);
+	const stopAccount = app.cloud.observeAccount().subscribe((a) => {
+		if (a.kind !== 'signedIn') versionsOn = false;
+		else void app.cloud.capabilities().then((c) => (versionsOn = c?.versions === true));
+	});
+	onDestroy(stopAccount);
 
 	async function stopEditing() {
 		editing = false;
 		await vm.finishEditing();
 	}
 
+	// as on the phone, deleting a note asks first (it goes to the trash for 30 days, and Undo brings it back)
+	let confirmDelete = $state(false);
+
 	async function remove() {
+		confirmDelete = false;
 		menuOpen = false;
 		const title = s.note?.title ?? '';
 		const entry = await vm.delete();
@@ -58,11 +81,29 @@
 		if (entry != null) toast(`Deleted “${title}”`, async () => void (await app.trash.restore(entry)));
 	}
 
+	/** A note made from this template, opened to write in it (App.kt, useTemplate). */
+	async function useTemplate() {
+		if (editing) await stopEditing();
+		else await vm.flush();
+		const made = await app.notes.useTemplate(id);
+		if (!made) return;
+		toast('Note created from template');
+		void goto(noteHref(made.id, { edit: '1' }));
+	}
+
+	/** A copy of this note kept as a template; the note stays as it is. */
+	async function saveAsTemplate() {
+		menuOpen = false;
+		await vm.flush();
+		const template = await app.notes.saveAsTemplate(id);
+		if (template) toast('Template saved', () => void goto(noteHref(template.id)), 'Open');
+	}
+
 	async function exportAs(format: 'pallino' | 'md') {
 		menuOpen = false;
 		// what was typed a moment ago is in the file too
 		await vm.flush();
-		const f = vm.exportFile(format);
+		const f = await vm.exportFile(format);
 		if (f) download(f.name, f.text, format === 'md' ? 'text/markdown' : 'text/plain');
 	}
 
@@ -100,6 +141,34 @@
 		}
 	}
 
+	// ---- the shortcuts after "@" (ui/NoteShortcuts.kt): the dates, and the templates by name ----
+	let templates = $state.raw<TemplateChoice[]>([]);
+	const stopTemplates = app.notes.observeNoteHeaders().subscribe((all) => {
+		templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
+	});
+	onDestroy(stopTemplates);
+	let editor = $state<{ replace(from: number, to: number, insert: string): void }>();
+	let shortcuts = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
+	function onCursor(before: string | null, head: number) {
+		const found = before == null ? null : noteShortcuts(before, templates, (id) => s.spaces.find((sp) => sp.id === id)?.name);
+		shortcuts = found ? { from: head - before!.length + found.start, to: head, choices: found.choices } : null;
+	}
+	async function pick(c: ShortcutChoice) {
+		const at = shortcuts;
+		if (!at) return;
+		const now = app.clock.now();
+		let insert: string;
+		if ('date' in c) insert = noteDate(c.date, now);
+		else {
+			const template = await first(app.notes.observeNote(c.template as NoteId));
+			if (!template) return;
+			// its "@date" and "@datetime" become today's
+			insert = fillTemplateDates(template.body, now);
+		}
+		shortcuts = null;
+		editor?.replace(at.from, at.to, insert);
+	}
+
 	const bookmark = $derived(s.note?.type === 'bookmark' ? readBookmark(s.body) : null);
 	const hint = $derived(s.note?.type === 'list' ? '- [ ] One item per line' : 'Write in Markdown: # heading, - list, - [ ] to-do, **bold**, ==highlight==, #tag');
 </script>
@@ -130,12 +199,39 @@
 						{#if s.linkedTasks > 0}
 							<button role="menuitem" onclick={() => goto(`/tasks?note=${id}`)}><Icon name="tasks" size={18} />{s.linkedTasks} {s.linkedTasks === 1 ? 'task' : 'tasks'}</button>
 						{/if}
-						<button role="menuitem" onclick={() => { menuOpen = false; void vm.archive(!s.note!.archived); toast(s.note!.archived ? 'Back from the archive' : 'Archived'); }}
-							><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
-						>
+						{#if s.note.type !== 'template'}
+							<button role="menuitem" onclick={() => { menuOpen = false; void vm.archive(!s.note!.archived); toast(s.note!.archived ? 'Back from the archive' : 'Archived'); }}
+								><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
+							>
+							<button role="menuitem" onclick={saveAsTemplate}><Icon name="copy" size={18} />Save as template</button>
+						{/if}
 						<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
 						<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
 						<button role="menuitem" title="Ctrl P" onclick={exportPdf}><Icon name="printer" size={18} />Export as PDF…</button>
+						{#if versionsOn}
+							<button
+								role="menuitem"
+								onclick={() => {
+									menuOpen = false;
+									historyOpen = true;
+								}}><Icon name="history" size={18} />History…</button
+							>
+						{/if}
+						{#if s.projects.length > 0}
+							<label class="move"
+								><span>Project</span><select
+									aria-label="Project"
+									value={s.note.projectId ?? ''}
+									onchange={(e) => {
+										vm.setProject((e.currentTarget.value || null) as never);
+										menuOpen = false;
+									}}
+								>
+									<option value="">No project</option>
+									{#each s.projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+								</select></label
+							>
+						{/if}
 						{#if s.spaces.length > 1}
 							<label class="move"
 								><span>Move to</span><select
@@ -149,7 +245,7 @@
 								</select></label
 							>
 						{/if}
-						<button role="menuitem" class="danger" onclick={remove}><Icon name="trash" size={18} />Delete</button>
+						<button role="menuitem" class="danger" onclick={() => ((menuOpen = false), (confirmDelete = true))}><Icon name="trash" size={18} />Delete</button>
 					</div>
 				{/if}
 			</div>
@@ -173,6 +269,13 @@
 			{/if}
 		</div>
 
+		{#if s.note.type === 'template'}
+			<div class="template">
+				<p>Type <code>@{templateShortcut(s.note.title) || 'its-title'}</code> in a note to insert this template's Markdown. Use <code>&lt;!-- comments --&gt;</code> for instructions hidden in preview.</p>
+				<button class="use" onclick={useTemplate}><Icon name="copy" size={18} />Use template</button>
+			</div>
+		{/if}
+
 		<div class="page" class:editing>
 			{#if editing}
 				<input
@@ -183,7 +286,15 @@
 					oninput={(e) => vm.setTitle(e.currentTarget.value)}
 				/>
 				<div class="rule"></div>
-				<NoteEditor text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} />
+				<NoteEditor bind:this={editor} text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} oncursor={onCursor} />
+				{#if shortcuts}
+					<div class="shortcuts" role="toolbar" aria-label="Shortcuts">
+						{#each shortcuts.choices as c (c.label)}
+							<!-- the editor keeps the focus: a click doesn't take it -->
+							<button onmousedown={(e) => e.preventDefault()} onclick={() => void pick(c)}>{c.label}</button>
+						{/each}
+					</div>
+				{/if}
 			{:else}
 				<h1>{s.note.title}</h1>
 				<div class="rule"></div>
@@ -204,7 +315,7 @@
 		</div>
 
 		<div class="foot">
-			<span class="edited">{s.note.archived ? 'Archived · ' : ''}{s.edited}</span>
+			<span class="edited">{s.note.type === 'template' ? 'Template · ' : s.note.archived ? 'Archived · ' : ''}{s.edited}</span>
 			{#if editing}
 				<button class="edit" onclick={stopEditing}><Icon name="check" size={split ? 18 : 20} />Done</button>
 			{:else}
@@ -214,7 +325,77 @@
 	</article>
 {/if}
 
+{#if confirmDelete && s.note}
+	<ConfirmDialog
+		open
+		title={`Delete “${s.note.title.trim() || 'Untitled'}”?`}
+		message="It goes to the trash for 30 days, with the links its tasks had to it."
+		choices={[{ label: 'Delete', danger: true, action: () => void remove() }]}
+		onclose={() => (confirmDelete = false)}
+	/>
+{/if}
+
+<NoteHistoryDialog noteId={id} open={historyOpen} onclose={() => (historyOpen = false)} />
+
 <style>
+	.shortcuts {
+		display: flex;
+		gap: 6px;
+		overflow-x: auto;
+		padding: 8px 0 2px;
+		scrollbar-width: thin;
+	}
+	.shortcuts button {
+		flex: none;
+		border: 0;
+		border-radius: 16px;
+		height: 32px;
+		padding: 0 12px;
+		background: rgba(255, 255, 255, 0.16);
+		color: inherit;
+		font: inherit;
+		font-size: 14px;
+		cursor: pointer;
+	}
+	.shortcuts button:hover {
+		background: rgba(255, 255, 255, 0.26);
+	}
+	.template {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 16px;
+		margin: 14px 0 0;
+		font-size: 14px;
+		line-height: 1.4;
+	}
+	.template p {
+		flex: 1 1 280px;
+		margin: 0;
+		opacity: 0.9;
+	}
+	.template code {
+		font-family: var(--font-mono, ui-monospace, monospace);
+		font-size: 13px;
+		background: rgba(255, 255, 255, 0.16);
+		border-radius: 6px;
+		padding: 1px 5px;
+	}
+	.template .use {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 44px;
+		padding: 0 18px;
+		border-radius: 22px;
+		border: 0;
+		background: #fff;
+		color: var(--main);
+		font: inherit;
+		font-weight: 700;
+		font-size: 15px;
+		cursor: pointer;
+	}
 	.pane {
 		flex: 1;
 		min-width: 0;
@@ -228,7 +409,7 @@
 		max-width: var(--pane-max, 900px);
 		box-shadow: var(--pane-shadow, 0 18px 48px rgba(0, 0, 0, 0.35));
 		--md-size: 20px;
-		--md-gap: 18px;
+		--md-gap: 6px;
 	}
 	.pane.edge {
 		border-radius: 0;
@@ -241,7 +422,7 @@
 		max-width: none;
 		box-shadow: none;
 		--md-size: 19px;
-		--md-gap: 16px;
+		--md-gap: 6px;
 	}
 	.pane.split.focused {
 		box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.85);

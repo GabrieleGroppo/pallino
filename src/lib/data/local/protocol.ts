@@ -23,7 +23,9 @@ export type Request =
 	| { op: 'open' }
 	| { op: 'query'; sql: string; bind?: SqlValue[] }
 	| { op: 'tx'; statements: Statement[]; hints?: ChangeHint[] }
-	| { op: 'export' };
+	| { op: 'export' }
+	/** A call of the sync's store (SqliteSyncStore), run in the worker as one transaction. */
+	| { op: 'sync'; call: string; args: unknown[] };
 
 export interface QueryResult {
 	columns: string[];
@@ -53,3 +55,9 @@ export interface Changed {
 }
 
 export type WorkerMessage = Response | Changed;
+
+/**
+ * The search index of the notes' text (web_note_search, made by the worker): what web_meta says under 'search' once it
+ * is complete. A change to how it is made changes the name, and the worker makes it again.
+ */
+export const SEARCH_INDEX = 'trigrams-3';

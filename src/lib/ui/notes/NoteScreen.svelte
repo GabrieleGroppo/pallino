@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { NoteId } from '$lib/data/ids';
-	import type { Note } from '$lib/data/notes/Note';
+	import type { NoteHeader } from '$lib/data/notes/Note';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
@@ -23,8 +23,8 @@
 	let ratio = $state(0.5);
 	let pickerOpen = $state(false);
 	let query = $state('');
-	let notes = $state.raw<Note[]>([]);
-	$effect(() => app.notes.observeNotes().subscribe((v) => (notes = v)));
+	let notes = $state.raw<NoteHeader[]>([]);
+	$effect(() => app.notes.observeNoteHeaders().subscribe((v) => (notes = v)));
 	const me = $derived(notes.find((n) => n.id === id));
 	const spaces = $derived(shell().vm.uiState.spaces);
 
@@ -34,8 +34,10 @@
 
 	function back() {
 		const section = me?.type === 'list' ? 'lists' : me?.type === 'bookmark' ? 'bookmarks' : 'notes';
-		void goto(sectionHref(section, { space: null, project: null }));
+		void goto(sectionHref(section, { space: null, project: null }, { templates: me?.type === 'template' ? '1' : null }));
 	}
+	// a note just made (a template used, a new template) opens ready to write
+	const startEditing = page.url.searchParams.get('edit') === '1';
 
 	// full screen hides the frame
 	$effect(() => {
@@ -115,7 +117,7 @@
 	</div>
 {:else}
 	<div class="area {view}" style={spaceStyle(spaces.find((s) => s.space.id === me?.space)?.space)} style:--pane-bg={paletteOf(spaces.find((s) => s.space.id === me?.space)?.space).main}>
-		<NotePane {id} {view} onview={setView} onback={back} onsideBySide={() => (pickerOpen = true)} />
+		<NotePane {id} {view} {startEditing} onview={setView} onback={back} onsideBySide={() => (pickerOpen = true)} />
 	</div>
 {/if}
 

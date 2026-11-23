@@ -5,8 +5,9 @@
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
 	import { provideShell } from '$lib/ui/context';
-	import { scopeFrom, type Section } from '$lib/ui/navigation';
+	import { rememberSection, scopeFrom, sectionOf, type Section } from '$lib/ui/navigation';
 	import { ShellViewModel } from '$lib/ui/shell/ShellViewModel.svelte';
+	import { NotesViewModel } from '$lib/ui/notes/NotesViewModel.svelte';
 	import Sidebar from '$lib/ui/shell/Sidebar.svelte';
 	import Toasts, { type Toast } from '$lib/ui/components/Toasts.svelte';
 	import AddDialog from '$lib/ui/add/AddDialog.svelte';
@@ -16,15 +17,21 @@
 	import ShortcutsDialog from '$lib/ui/shell/ShortcutsDialog.svelte';
 	import UpdatePrompt from '$lib/ui/shell/UpdatePrompt.svelte';
 	import { startReminders } from '$lib/ui/notify/reminders';
+	import { recoverNoteDrafts } from '$lib/ui/notes/recoverDrafts';
 
 	let { children } = $props();
 
 	const container = app();
 	const vm = new ShellViewModel(container);
+	let notesList: NotesViewModel | null = null;
 	const stopReminders = startReminders(container);
+	// what a note page wrote down and never saved (a tab closed at once) goes into its note
+	const stopDrafts = recoverNoteDrafts(container);
 	onDestroy(() => {
 		vm.dispose();
+		notesList?.dispose();
 		stopReminders();
+		stopDrafts();
 	});
 
 	let toasts = $state.raw<Toast[]>([]);
@@ -37,15 +44,16 @@
 	let shortcutsOpen = $state(false);
 	let menuOpen = $state(false);
 
-	function toast(message: string, undo?: () => void | Promise<void>) {
+	function toast(message: string, undo?: () => void | Promise<void>, label?: string) {
 		const id = nextToast++;
-		toasts = [...toasts.slice(-2), { id, message, undo }];
+		toasts = [...toasts.slice(-2), { id, message, undo, label }];
 		setTimeout(() => (toasts = toasts.filter((t: Toast) => t.id !== id)), undo ? 6000 : 3500);
 	}
 
 	provideShell({
 		app: container,
 		vm,
+		notesList: () => (notesList ??= new NotesViewModel(container)),
 		openAdd(mode) {
 			addMode = mode ?? null;
 			addOpen = true;
@@ -60,12 +68,13 @@
 		}
 	});
 
-	const section = $derived.by<Section | null>(() => {
-		const first = page.url.pathname.split('/')[1];
-		return first === 'tasks' || first === 'notes' || first === 'lists' || first === 'bookmarks' ? first : null;
-	});
+	const section = $derived<Section | null>(sectionOf(page.url.pathname));
 	const scope = $derived(scopeFrom(page.url));
 	$effect(() => vm.setSection(section ?? 'notes'));
+	// the next start opens here
+	$effect(() => {
+		if (section) rememberSection(section);
+	});
 
 	const ui = $derived(vm.uiState);
 	const welcome = $derived(ui.loaded && ui.settings.firstName.trim() === '');

@@ -1,0 +1,23 @@
+/*
+ * Where the sync with Pallino Cloud keeps its state in Room's tables, with the app's names (RoomContentSyncStore,
+ * RoomSpaceSyncStore), so that the two read the same.
+ */
+
+/** In `meta`: the account ("server|id") the ids in space_sync and project_sync are of. */
+export const ACCOUNT = 'cloud_account';
+/** In `meta`: the revision reached, whether the first sync finished, the history they belong to. */
+export const CURSOR = 'sync_revision';
+export const INITIALIZED = 'sync_initialized';
+export const EPOCH = 'sync_epoch';
+/** In `meta`: the contents kept in step ("note,project,task"), so that a kind new here starts from the beginning. */
+export const KINDS = 'sync_kinds';
+/** In `meta`: "1" once the texts with pictures sent before they declared them have gone again. */
+export const PICTURES = 'sync_pictures';
+/** In `meta`: the spaces that had to take a number (the phone asks what to do with them; the web just says so). */
+export const SPACE_CONFLICTS = 'space_conflicts';
+
+/** Every key of `meta` that is the sync's. */
+export const SYNC_META = [ACCOUNT, CURSOR, INITIALIZED, EPOCH, KINDS, PICTURES, SPACE_CONFLICTS];
+
+/** The bookkeeping tables of the sync. */
+export const SYNC_TABLES = ['space_sync', 'project_sync', 'note_sync', 'task_sync', 'blob_sync'];

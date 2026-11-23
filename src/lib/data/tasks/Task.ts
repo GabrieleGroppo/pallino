@@ -68,6 +68,13 @@ export interface Task {
 	source: string;
 }
 
+/** How many open tasks a space has in a project (or none). */
+export interface TaskCount {
+	space: SpaceId;
+	project: ProjectId | null;
+	count: number;
+}
+
 /** What is needed to make a task: the store gives it its id. */
 export type NewTask = Omit<Task, 'id'>;
 

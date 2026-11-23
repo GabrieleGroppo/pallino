@@ -27,17 +27,34 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   `==evidenziato==`, anche nei campi di Add); archivio, cestino, esporta
   `.md` / `.pallino` e **PDF** (menu ⋯ o `Ctrl P`: la nota come pagina HTML a sé, poi la stampa del browser, "Salva
   come PDF" in Chrome).
+- **Template** come sul telefono: Notes → *Templates*, *New template*, *Use template* (con `@date` e `@datetime` scritti
+  come il giorno), *Save as template* dal menu di una nota, e nell'editor `@` seguito dal nome di un template.
+- **Immagini delle note** (`![parole](img/<sha256>.webp)`, quelle del telefono): disegnate dalla cache del browser o
+  scaricate dallo spazio della nota su Pallino Cloud, controllate sull'impronta; aggiungerne dal computer non c'è ancora.
 - **Spazi e progetti** nella barra laterale, con i conteggi; nuovo spazio; persone, progetti, luoghi noti nel Profilo.
 - **Add** (`N`): task, nota, lista o bookmark, nello spazio scelto; quello che è scritto resta finché non lo salvi
   (anche chiudendo Add o ricaricando), **Clear** lo svuota. **Search** (`Ctrl K` o `/`): task e note, anche
-  "due this week", "assigned to me", il nome di uno spazio.
+  "due this week", "assigned to me", il nome di uno spazio; sotto ogni nota trovata, la riga dove compare la parola.
+  Le note si cercano in un indice FTS5 (trigrammi: una parola si trova anche dentro un'altra, come sul telefono).
 - **Profile**: nome, tema chiaro/scuro, **Low colour** (cornice e intestazioni grigie, il colore dello spazio resta
   su nome, pallini e pulsanti principali, come sul telefono), mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
   con l'app aperta), spazi (al massimo 5, 10 progetti ciascuno; un progetto eliminato va nel cestino), backup e
   ripristino nel formato del telefono, note in `.zip` (Markdown o `.pallino`), demo, cancella tutto,
   stato dello storage. **Trash** per 30 giorni.
-- **Offline**: l'app si apre dalla cache del service worker; i dati restano nel browser (OPFS), anche con più schede
-  aperte: una tiene il database, le altre le parlano.
+- **Offline**: l'app si apre dalla cache del service worker, sulla sezione usata l'ultima volta; i dati restano nel
+  browser (OPFS), anche con più schede aperte: una tiene il database, le altre le parlano.
+- **Le liste senza il testo**: Notes, i conteggi e i selettori leggono le note senza il loro testo (solo l'inizio, per
+  le schede); il testo intero lo legge solo la pagina della nota. Filtri delle caselle e ricerca girano nel worker, dove
+  il testo è. Tornando da una nota la lista è dove era rimasta.
+- **Pallino Cloud**: Profilo → Pallino Cloud (o il benvenuto, su un computer nuovo) accede o crea un account; task, note,
+  liste, bookmark, progetti e spazi restano allineati con il telefono e con gli altri computer, con lo stesso protocollo e
+  le stesse regole dell'app Android (`docs/WEB.md`, «Pallino Cloud»). Spazi condivisi con un link d'invito (che apre
+  `/invite`), membri, «Leave»; la *History* di una nota dalle versioni del server; in Profilo ciò che il server ha
+  rifiutato. Si lavora sempre sulla copia del browser: ciò che cambia offline parte al ritorno della rete.
+  **Chiavi API** (Profilo → Pallino Cloud → *API keys…*): per i programmi che agiscono per te, con ciò che ognuna può
+  fare spazio per spazio, il segreto mostrato una volta, rinomina, cambio dei permessi con la password, revoca.
+- **Niente si perde**: ciò che è scritto in una nota e non è ancora salvato va in un diario sincrono quando la scheda si
+  chiude, e torna nella nota al prossimo avvio se nessuno l'ha cambiata nel frattempo.
 
 Scorciatoie: `?` le mostra tutte.
 
@@ -64,6 +81,20 @@ npm run serve
 `?today=2026-11-04` nell'indirizzo fissa il giorno (per la demo e i test). In sviluppo `/v1` va al server Go locale
 (`localhost:8080`), così l'origine resta una sola.
 
+Con Pallino Cloud l'app parla solo con la propria origine (CSP `connect-src 'self'`): è pallino-cloud a servirla, accanto
+all'API, con `WEB_DIR` puntato alla build (vedi il README di pallino-cloud, «App web»):
+
+```bash
+npm run build
+```
+
+```bash
+# in pallino-cloud, con PostgreSQL e le migrazioni applicate
+WEB_DIR=/percorso/pallino-web/build REGISTRATION_MODE=open go run ./cmd/api
+```
+
+L'app è allora su `http://localhost:8080`, e il link di un invito (`PUBLIC_URL/invite#…`) la apre.
+
 ## Verifiche
 
 ```bash
@@ -83,8 +114,18 @@ npm run build && npm run check:size && npm run test:e2e && npm run test:perf
 - `check:schema`: lo schema web è quello generato da Room (`schema/room/<n>.json`).
 - `check:size`: JavaScript iniziale compresso sotto i 200 KB.
 - `test:e2e`: Playwright su Chromium e Firefox (Welcome, Add, filtri, editor, note affiancate, ricarica, due schede,
-  offline).
-- `test:perf`: le soglie di `docs/WEB.md` §2 sul dataset di 10.000 task e 2.000 note (`npm run gen:dataset`).
+  offline, template, la scheda chiusa subito dopo aver scritto).
+- `test:perf`: le soglie di `docs/WEB.md` §2 sul dataset di 10.000 task e 2.000 note (`npm run gen:dataset`), e
+  Notes su un archivio realistico (le stesse task e 3.000 note da 0,5 a 30 KB, circa 14 MB di testo).
+- `test:sync`: il motore di sync, da Node, contro un pallino-cloud vero (`TEST_CLOUD_URL=http://127.0.0.1:8080`, con
+  registrazione aperta): due browser di un account, eliminazioni, conflitti di testo e versioni, spazi condivisi, giri a
+  più pagine, ID della demo, record rifiutati, cambio di account. Senza `TEST_CLOUD_URL` è saltato.
+- `test:cloud`: due browser (Playwright) contro un pallino-cloud che serve questa build (`WEB_DIR`): un account su due
+  computer con gli aggiornamenti in diretta, una nota, uno spazio condiviso con un link, un'immagine che arriva
+  dall'account, una chiave API fatta, usata, cambiata e revocata.
+
+In CI il job `cloud` avvia pallino-cloud (`dev`) con PostgreSQL e fa girare `test:sync` e `test:cloud`; serve un token
+in lettura per pallino-cloud nel secret `PALLINO_CLOUD_TOKEN` (senza, il job è saltato).
 
 ## Struttura
 
@@ -94,9 +135,15 @@ Per layer, poi dominio, con i nomi dell'app Android:
 src/lib/
   data/<dominio>/            modelli, id, <Dominio>Repository (interfacce)
   data/<dominio>/local/      Sqlite<Dominio>Repository
-  data/local/                worker del database, schema generato da Room, live query, codec delle righe
+  data/local/                worker del database, schema generato da Room (e migrazioni), live query, codec delle
+                             righe, trigger che segnano le modifiche per il sync (syncMarks.ts)
+  data/account/              sessione con Pallino Cloud (token, rinnovo serializzato fra le schede), API dell'account
+  data/sync/                 motore di sync (ContentSync), regole degli spazi e di `who`, `data` di note e task;
+                             local/: lo store nel worker (SqliteSyncStore); remote/: /v1/sync, SSE, condivisione
+  app/CloudContainer.ts      Pallino Cloud cablato una volta: sessione, motore, coordinatore nella scheda leader
   data/transfer/             backup JSON (v8), file .pallino/.md, zip
-  logic/<dominio>/           regole: linguaggio delle task, ripetizioni, promemoria, filtri, Markdown, ricerca
+  logic/<dominio>/           regole: linguaggio delle task, ripetizioni, promemoria, filtri, Markdown, ricerca;
+                             logic/sync/KeepInSync: quando sincronizzare
   ui/<dominio>/              <Schermata>.svelte, <Schermata>ViewModel.svelte.ts
   app/AppContainer.ts        un'istanza di ogni repository (PallinoApp)
 src/routes/                  rotte sottili: montano la schermata

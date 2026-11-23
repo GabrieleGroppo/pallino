@@ -76,9 +76,17 @@ export interface NoteEditorHandle {
 	/** Replaces the text (another tab changed it), keeping the cursor where it can. */
 	setText(text: string): void;
 	getText(): string;
+	/** Puts [insert] in place of [from]..[to], the cursor after it, and the focus back in the editor. */
+	replace(from: number, to: number, insert: string): void;
 }
 
-export function createEditor(parent: HTMLElement, text: string, onChange: (text: string) => void, hint: string): NoteEditorHandle {
+/**
+ * Where the cursor is, for the shortcuts after "@": the text before it on its line, and where it is in the text; the
+ * line is null while words are selected.
+ */
+export type CursorListener = (lineBefore: string | null, head: number) => void;
+
+export function createEditor(parent: HTMLElement, text: string, onChange: (text: string) => void, hint: string, onCursor?: CursorListener): NoteEditorHandle {
 	const view = new EditorView({
 		parent,
 		state: EditorState.create({
@@ -98,6 +106,14 @@ export function createEditor(parent: HTMLElement, text: string, onChange: (text:
 				EditorView.contentAttributes.of({ 'aria-label': 'Note text', spellcheck: 'true' }),
 				EditorView.updateListener.of((u) => {
 					if (u.docChanged) onChange(u.state.doc.toString());
+					if (onCursor && (u.docChanged || u.selectionSet)) {
+						const sel = u.state.selection.main;
+						if (!sel.empty) onCursor(null, sel.head);
+						else {
+							const line = u.state.doc.lineAt(sel.head);
+							onCursor(u.state.sliceDoc(line.from, sel.head), sel.head);
+						}
+					}
 				})
 			]
 		})
@@ -106,6 +122,13 @@ export function createEditor(parent: HTMLElement, text: string, onChange: (text:
 		destroy: () => view.destroy(),
 		focus: () => view.focus(),
 		getText: () => view.state.doc.toString(),
+		replace(from, to, insert) {
+			const length = view.state.doc.length;
+			const f = Math.max(0, Math.min(from, length));
+			const t = Math.max(f, Math.min(to, length));
+			view.dispatch({ changes: { from: f, to: t, insert }, selection: { anchor: f + insert.length }, userEvent: 'input', scrollIntoView: true });
+			view.focus();
+		},
 		setText(next) {
 			const current = view.state.doc.toString();
 			if (current === next) return;

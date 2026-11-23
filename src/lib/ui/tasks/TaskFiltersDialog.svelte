@@ -37,8 +37,7 @@
 				{#each Object.entries(DAY_FILTER_LABELS) as [k, label] (k)}<option value={k}>{label}</option>{/each}
 			</select></label
 		>
-		{#if space}
-			<label
+		<label
 				>Project<select
 					value={filters.project ?? ANY}
 					onchange={(e) => set({ project: e.currentTarget.value === ANY ? null : e.currentTarget.value })}
@@ -48,7 +47,6 @@
 					{#each spaceProjects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 				</select></label
 			>
-		{/if}
 		<label
 			>Priority<select value={String(filters.prio)} onchange={(e) => set({ prio: Number(e.currentTarget.value) })}>
 				<option value="0">Any</option>

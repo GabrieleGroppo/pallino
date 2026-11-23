@@ -8,6 +8,8 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
 	testDir: 'tests',
+	// the tests against Pallino Cloud have their own configuration (playwright.cloud.config.ts)
+	testIgnore: 'cloud.spec.ts',
 	timeout: 90_000,
 	expect: { timeout: 10_000 },
 	fullyParallel: false,

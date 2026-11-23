@@ -49,3 +49,31 @@ export function first<T>(flow: Flow<T>): Promise<T> {
 		if (done) queueMicrotask(() => stop?.());
 	});
 }
+
+/** A value that changes, as a flow: the app's MutableStateFlow. A new value equal to the old (by [same]) isn't emitted. */
+export class StateFlow<T> implements Flow<T> {
+	private readonly collectors = new Set<(v: T) => void>();
+
+	constructor(
+		private current: T,
+		private readonly same: (a: T, b: T) => boolean = (a, b) => a === b
+	) {}
+
+	get value(): T {
+		return this.current;
+	}
+
+	set value(next: T) {
+		if (this.same(this.current, next)) return;
+		this.current = next;
+		for (const c of [...this.collectors]) c(next);
+	}
+
+	subscribe(collector: (value: T) => void): () => void {
+		this.collectors.add(collector);
+		collector(this.current);
+		return () => {
+			this.collectors.delete(collector);
+		};
+	}
+}

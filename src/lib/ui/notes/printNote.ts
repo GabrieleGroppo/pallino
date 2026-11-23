@@ -1,4 +1,6 @@
 import { bookmarkNotes, readBookmark } from '$lib/logic/notes/bookmarks';
+import { pictureName } from '$lib/logic/notes/noteImages';
+import { shownPicture } from './pictures';
 import { calloutLook } from '$lib/logic/notes/callouts';
 import type { Seg } from '$lib/logic/notes/markdownInline';
 import { drawBlock, parseNote, referencesOf, type DrawnBlock } from '$lib/logic/notes/preview';
@@ -56,6 +58,9 @@ code, .code, .math { font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans M
 .formula { text-align: center; overflow: hidden; }
 .formula .katex-display { margin: 2pt 0; }
 hr.rule { width: 100%; border: 0; border-top: 1.2px solid #c9c9d1; margin: 3pt 0; }
+figure.picture { margin: 4pt 0; break-inside: avoid; text-align: center; }
+figure.picture img { max-width: 100%; max-height: 70vh; border-radius: 6px; }
+figure.picture figcaption { font-size: 0.85em; color: #55555f; margin-top: 3pt; }
 table { border-collapse: collapse; font-size: 0.9em; min-width: 60%; break-inside: avoid; }
 th { background: #ececf1; font-weight: 700; }
 th, td { padding: 4px 10px; border-bottom: 1px solid #d6d6de; vertical-align: top; }
@@ -159,6 +164,20 @@ function blockNode(b: DrawnBlock): HTMLElement | null {
 		}
 		case 'Rule':
 			return el('hr', 'rule');
+		case 'Image': {
+			// a picture this page has shown is printed; one it hasn't (on its way, or never opened here) is its caption
+			const fig = el('figure', 'picture');
+			const url = shownPicture(pictureName(b.marker));
+			const caption = b.segs.map((s) => s.text).join('');
+			if (url) {
+				const img = el('img');
+				img.src = url;
+				img.alt = caption || 'Picture';
+				fig.append(img);
+			}
+			if (caption || !url) fig.append(el('figcaption', '', caption || 'Picture'));
+			return fig;
+		}
 		case 'Table': {
 			if (!b.table) return null;
 			const t = b.table;

@@ -1,0 +1,256 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { NoteId, SpaceId, TaskId } from '$lib/data/ids';
+import { insertNote, insertTask, updateNote } from '$lib/data/local/codecs';
+import { memoryDb, rows, run } from '$lib/data/local/testing/memoryDb';
+import { spaceStatements } from '$lib/data/spaces/local/SqliteSpaceRepository';
+import { NO_HABIT, type Task } from '$lib/data/tasks/Task';
+import type { Note } from '$lib/data/notes/Note';
+import type { RemoteNote, RemoteTask, SyncDelta } from '../SyncExchange';
+import { SqliteSyncStore } from './SqliteSyncStore';
+
+/*
+ * The store's rules for what the account sends (the app's ProjectSyncTest, NoteSyncMarksTest, TaskSyncTest, the cases
+ * a real server makes hard to reach), on a database in memory, with answers written by hand.
+ */
+
+const ACCOUNT = 'http://cloud|u1';
+const SPACE = '10000000-0000-4000-8000-000000000001' as SpaceId;
+const ME = 'aaaaaaaa-0000-4000-8000-000000000001';
+const ANNA = 'aaaaaaaa-0000-4000-8000-000000000002';
+const N1 = '20000000-0000-4000-8000-000000000001';
+const T1 = '30000000-0000-4000-8000-000000000001';
+const T2 = '30000000-0000-4000-8000-000000000002';
+
+const task = (id: string, title: string): Task => ({
+	id: id as TaskId,
+	space: SPACE,
+	title,
+	desc: '',
+	day: null,
+	time: '',
+	deadline: null,
+	deadlineTime: '',
+	prio: 4,
+	durationMinutes: null,
+	who: '',
+	location: '',
+	done: false,
+	started: false,
+	noteId: null,
+	parentId: null,
+	projectId: null,
+	recurrence: null,
+	habit: NO_HABIT,
+	source: '',
+	tags: [],
+	reminders: []
+});
+
+type Db = Awaited<ReturnType<typeof memoryDb>>;
+let db: Db;
+let store: SqliteSyncStore;
+let ids = 0;
+
+const delta = (more: Partial<SyncDelta> = {}): SyncDelta => ({
+	revision: 10,
+	nextSince: 10,
+	more: false,
+	page: null,
+	epoch: 'e1',
+	until: 10,
+	projects: [],
+	deleted: [],
+	notes: [],
+	deletedNotes: [],
+	tasks: [],
+	deletedTasks: [],
+	outcomes: [],
+	spaces: {
+		spaces: [
+			{
+				id: SPACE,
+				name: 'Casa',
+				palette: 1,
+				prompt: '',
+				updatedAt: '2026-11-16T10:00:00Z',
+				owned: true,
+				sharing: {
+					membershipId: ME,
+					owner: 'ada',
+					members: [
+						{ id: ME, name: 'Ada', role: 'owner' },
+						{ id: ANNA, name: 'Anna', role: 'member' }
+					]
+				}
+			}
+		],
+		deleted: [],
+		rejected: []
+	},
+	...more
+});
+const remoteNote = (more: Partial<RemoteNote> = {}): RemoteNote => ({
+	id: N1,
+	spaceId: SPACE,
+	projectId: null,
+	updatedAt: '2026-11-16T10:00:00Z',
+	revision: 5,
+	data: { schema: 1, type: 'note', pinned: false, archived: false, tags: [] },
+	textRevision: 5,
+	text: { title: 'From the account', body: 'remote body', updatedAt: '2026-11-16T10:00:00Z', blobs: [] },
+	...more
+});
+const remoteTask = (more: Partial<RemoteTask> = {}): RemoteTask => ({
+	id: T1,
+	spaceId: SPACE,
+	projectId: null,
+	noteId: null,
+	parentId: null,
+	updatedAt: '2026-11-16T10:00:00Z',
+	revision: 6,
+	data: { schema: 1, title: 'Remote task', who: ME },
+	...more
+});
+const apply = (d: SyncDelta, sent: { notes?: never[]; tasks?: never[] } = {}) =>
+	store.transaction(() => store.apply(ACCOUNT, store.readSpaces(), [], d, false, sent.notes ?? [], sent.tasks ?? []), true).value;
+const tasks = () => rows<{ id: string; title: string; who: string; parent_id: string | null }>(db, 'SELECT id, title, who, parent_id FROM tasks ORDER BY position');
+const noteSync = (id = N1) => rows<Record<string, unknown>>(db, 'SELECT * FROM note_sync WHERE note_id = ?', [id])[0];
+
+beforeEach(async () => {
+	db = await memoryDb();
+	store = new SqliteSyncStore(db, () => `40000000-0000-4000-8000-${String(++ids).padStart(12, '0')}`);
+	run(db, spaceStatements({ id: SPACE, name: 'Casa', palette: 1, prompt: '', people: [] }, 0));
+	store.transaction(() => {
+		store.forAccount(ACCOUNT);
+		store.assignSpaces([]);
+	});
+	apply(delta());
+});
+
+describe('applying what the account sends', () => {
+	it('is idempotent: the same page twice, or an older one, changes nothing', () => {
+		apply(delta({ notes: [remoteNote()], tasks: [remoteTask()] }));
+		const before = JSON.stringify([rows(db, 'SELECT * FROM notes'), rows(db, 'SELECT * FROM note_bodies'), rows(db, 'SELECT * FROM task_sync')]);
+		apply(delta({ notes: [remoteNote()], tasks: [remoteTask()] }));
+		apply(delta({ notes: [remoteNote({ revision: 3, textRevision: 3, text: { title: 'Old', body: 'old', updatedAt: 'x', blobs: [] } })] }));
+		expect(JSON.stringify([rows(db, 'SELECT * FROM notes'), rows(db, 'SELECT * FROM note_bodies'), rows(db, 'SELECT * FROM task_sync')])).toBe(before);
+		expect(rows(db, 'SELECT * FROM note_sync WHERE pending OR text_pending')).toEqual([]);
+	});
+
+	it('a text being written here stays; so does the header, until the account answers what goes (as NoteSyncMarks)', () => {
+		apply(delta({ notes: [remoteNote()] }));
+		const [n] = rows<{ id: string }>(db, 'SELECT id FROM notes');
+		const here: Note = { id: n.id as NoteId, space: SPACE, title: 'From the account', body: 'typed here', pinned: false, tags: [], projectId: null, type: 'note', archived: false, createdAt: null };
+		run(db, updateNote(here));
+		apply(delta({ notes: [remoteNote({ revision: 7, textRevision: 7, data: { pinned: true }, text: { title: 'Other', body: 'other', updatedAt: 'y', blobs: [] } })] }));
+		expect(rows(db, 'SELECT body FROM note_bodies')).toEqual([{ body: 'typed here' }]);
+		expect(rows(db, 'SELECT pinned FROM notes')).toEqual([{ pinned: 0 }]);
+		expect(noteSync()).toMatchObject({ text_pending: 1, pending: 1, base_revision: 7, text_base_revision: 7 });
+	});
+
+	it('who: this account’s membership is "me", another member is their name and a person of the space', () => {
+		apply(delta({ tasks: [remoteTask(), remoteTask({ id: T2, data: { title: 'For Anna', who: ANNA } })] }));
+		expect(tasks().map((t) => [t.title, t.who]).sort()).toEqual([
+			['For Anna', 'Anna'],
+			['Remote task', 'me']
+		]);
+		expect(rows(db, 'SELECT name FROM people')).toEqual([{ name: 'Anna' }]);
+		// unchanged here, it goes back as it came
+		expect(store.transaction(() => store.prepareTasks()).value).toEqual([]);
+	});
+
+	it('a subtask whose parent comes in a later round is skipped, not stuck', () => {
+		const ok = apply(delta({ until: 5, tasks: [remoteTask({ id: T2, parentId: T1, revision: 9 })] }));
+		expect(ok).toBe(true);
+		expect(tasks()).toEqual([]);
+	});
+
+	it('deleted on the account: into the trash, its subtask stays without a parent', () => {
+		apply(delta({ tasks: [remoteTask(), remoteTask({ id: T2, parentId: T1, revision: 7, data: { title: 'Child' } })] }));
+		expect(tasks().find((t) => t.id === T2)?.parent_id).toBe(T1);
+		apply(delta({ deletedTasks: [{ id: T1, spaceId: SPACE, deletedAt: '2026-11-16T11:00:00Z', revision: 8 }] }));
+		expect(tasks().map((t) => [t.id, t.parent_id])).toEqual([[T2, null]]);
+		expect(rows<{ label: string }>(db, 'SELECT label FROM trash').map((t) => t.label)).toEqual(['Task “Remote task”']);
+		// what the account deleted isn't a deletion to send back
+		expect(rows(db, 'SELECT pending FROM task_sync WHERE task_id = ?', [T1])).toEqual([{ pending: 0 }]);
+	});
+});
+
+describe('outcomes', () => {
+
+	it('invalid: kept here, not sent again until it changes', () => {
+		run(db, insertTask(task(T1, 'x')));
+		const sent = store.transaction(() => store.prepareTasks()).value;
+		expect(sent).toHaveLength(1);
+		store.transaction(
+			() =>
+				store.apply(
+					ACCOUNT,
+					store.readSpaces(),
+					[],
+					delta({
+						outcomes: [{ kind: 'task', id: T1, code: 'invalid', reason: 'data', project: null, note: null, task: null, deleted: null, missingBlobs: [] }]
+					}),
+					false,
+					[],
+					sent
+				),
+			true
+		);
+		expect(store.state().refused).toEqual([{ kind: 'task', id: T1, name: 'x', reason: 'data' }]);
+		expect(store.transaction(() => store.prepareTasks()).value).toEqual([]);
+		run(db, [{ sql: "UPDATE tasks SET title = 'fixed' WHERE id = ?", bind: [T1] }]);
+		expect(store.state().refused).toEqual([]);
+		expect(store.transaction(() => store.prepareTasks()).value).toHaveLength(1);
+	});
+
+	it('id_taken: the note gets a new id, with the tasks that point to it, and goes again', () => {
+		const n: Note = { id: N1 as NoteId, space: SPACE, title: 'Mine', body: 'b', pinned: false, tags: [], projectId: null, type: 'note', archived: false, createdAt: null };
+		run(db, [...insertNote(n), ...insertTask({ ...task(T1, 'linked'), noteId: N1 as NoteId })]);
+		const sent = store.transaction(() => store.prepareNotes(new Date(Date.now() + 60_000).toISOString())).value;
+		store.transaction(
+			() =>
+				store.apply(
+					ACCOUNT,
+					store.readSpaces(),
+					[],
+					delta({ outcomes: [{ kind: 'note', id: N1, code: 'id_taken', reason: null, project: null, note: null, task: null, deleted: null, missingBlobs: [] }] }),
+					false,
+					sent
+				),
+			true
+		);
+		const [renamed] = rows<{ id: string }>(db, 'SELECT id FROM notes');
+		expect(renamed.id).not.toBe(N1);
+		expect(rows(db, 'SELECT note_id FROM tasks')).toEqual([{ note_id: renamed.id }]);
+		expect(noteSync(renamed.id)).toMatchObject({ pending: 1, text_pending: 1, base_revision: 0 });
+		expect(rows(db, 'SELECT pending FROM task_sync WHERE task_id = ?', [T1])).toEqual([{ pending: 1 }]);
+	});
+});
+
+describe('the account’s history', () => {
+	it('a reset keeps the data and the ids, and sends everything again from base 0', () => {
+		apply(delta({ notes: [remoteNote()], tasks: [remoteTask()] }));
+		store.transaction(() => store.reset());
+		expect(store.cursor()).toBe(0);
+		expect(store.initialized()).toBe(false);
+		expect(rows(db, 'SELECT base_revision, pending FROM task_sync')).toEqual([{ base_revision: 0, pending: 1 }]);
+		expect(rows(db, 'SELECT base_revision, text_base_revision, pending, text_pending FROM note_sync')).toEqual([
+			{ base_revision: 0, text_base_revision: 0, pending: 1, text_pending: 1 }
+		]);
+		expect(rows(db, 'SELECT COUNT(*) AS n FROM tasks')).toEqual([{ n: 1 }]);
+	});
+
+	it('out of a shared space: what is on the account goes without the trash, what only this browser had to the trash', () => {
+		run(db, spaceStatements({ id: 'p' as SpaceId, name: 'Personal', palette: 0, prompt: '', people: [] }, 1));
+		apply(delta({ tasks: [remoteTask()] }));
+		run(db, insertTask(task(T2, 'Only here')));
+		apply(delta({ spaces: { spaces: [], deleted: [{ id: SPACE, deletedAt: '2026-11-16T12:00:00Z', reason: 'removed' }], rejected: [] } }));
+		expect(rows(db, 'SELECT name FROM spaces')).toEqual([{ name: 'Personal' }]);
+		expect(tasks()).toEqual([]);
+		const [entry] = rows<{ label: string; data: string }>(db, 'SELECT label, data FROM trash');
+		expect(entry.label).toMatch(/Space “Casa”/);
+		expect(JSON.parse(entry.data).tasks.map((t: { title: string }) => t.title).sort()).toEqual(['Only here', 'Remote task']);
+		expect(rows(db, 'SELECT * FROM task_sync')).toEqual([]);
+	});
+});

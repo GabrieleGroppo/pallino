@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Note } from '$lib/data/notes/Note';
+	import type { NoteHeader } from '$lib/data/notes/Note';
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Space } from '$lib/data/spaces/Space';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -11,13 +11,13 @@
 	import { calloutLook } from '$lib/logic/notes/callouts';
 	import { listStyle, noteStats } from '$lib/logic/notes/NoteLanguage';
 
-	let { note, space, project, showSpace }: { note: Note; space: Space | undefined; project: Project | undefined; showSpace: boolean } = $props();
+	let { note, space, project, showSpace }: { note: NoteHeader; space: Space | undefined; project: Project | undefined; showSpace: boolean } = $props();
 
 	const preview = $derived(cardPreview(note));
-	/** A list with ticks: how many are ticked, of how many (NoteViews.kt). */
+	/** A list with ticks: how many are ticked, of how many (NoteViews.kt). A list's header has its whole text. */
 	const progress = $derived.by(() => {
-		if (note.type !== 'list' || listStyle(note.body) !== 'Checks') return null;
-		const st = noteStats(note.body);
+		if (note.type !== 'list' || listStyle(note.preview) !== 'Checks') return null;
+		const st = noteStats(note.preview);
 		return st.todos > 0 ? `${st.todos - st.todosOpen}/${st.todos}` : null;
 	});
 	let host = $derived(preview.bookmark ? new URL(preview.bookmark.url).hostname.replace(/^www\./, '') : '');
@@ -55,6 +55,7 @@
 								>{/each}</span
 						>
 					{:else if b.kind === 'Rule'}<span class="hr"></span>
+					{:else if b.kind === 'Image'}<span class="pic"><Icon name="fill" size={14} />{b.segs.map((x) => x.text).join('') || 'Picture'}</span>
 					{:else}<Inline segs={b.segs} />{/if}
 				</div>
 			{/each}
@@ -68,6 +69,12 @@
 </a>
 
 <style>
+	.pic {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		opacity: 0.8;
+	}
 	.card {
 		text-decoration: none;
 		background: var(--tint);

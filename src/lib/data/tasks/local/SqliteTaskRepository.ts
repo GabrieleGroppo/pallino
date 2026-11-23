@@ -24,6 +24,14 @@ export class SqliteTaskRepository implements TaskRepository {
 		return this.store.tasks;
 	}
 
+	observeTaskCounts() {
+		return this.store.taskCounts;
+	}
+
+	observeNoteTasks(id: NoteId) {
+		return this.store.noteTasks(id);
+	}
+
 	private async all(): Promise<Task[]> {
 		return this.store.tasks.current();
 	}

@@ -11,6 +11,32 @@ export interface Scope {
 
 export const ALL: Scope = { space: null, project: null };
 
+const LAST_SECTION = 'pallino.section';
+
+/** The section of [pathname] ("/notes?space=…" → notes), or null for another page (a note, Profile). */
+export function sectionOf(pathname: string): Section | null {
+	const first = pathname.split('/')[1];
+	return first === 'tasks' || first === 'notes' || first === 'lists' || first === 'bookmarks' ? first : null;
+}
+
+/** The section shown last on this computer: Pallino opens there. Tasks the first time. */
+export function lastSection(): Section {
+	try {
+		return sectionOf(`/${localStorage.getItem(LAST_SECTION) ?? ''}`) ?? 'tasks';
+	} catch {
+		// no storage (a private window, blocked site data)
+		return 'tasks';
+	}
+}
+
+export function rememberSection(section: Section) {
+	try {
+		localStorage.setItem(LAST_SECTION, section);
+	} catch {
+		// not kept: Pallino opens on Tasks
+	}
+}
+
 export function scopeFrom(url: URL): Scope {
 	return {
 		space: (url.searchParams.get('space') as SpaceId | null) || null,

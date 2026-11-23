@@ -37,7 +37,8 @@ export default defineConfig({
 				short_name: 'Pallino',
 				description: 'Tasks and notes, on your computer, offline.',
 				lang: 'en',
-				start_url: '/tasks',
+				// the app opens where it was last (routes/+page.ts)
+				start_url: '/',
 				scope: '/',
 				display: 'standalone',
 				background_color: '#2A2A33',

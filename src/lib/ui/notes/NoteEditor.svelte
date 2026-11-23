@@ -1,9 +1,14 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
-	import type { NoteEditorHandle } from './codemirror';
+	import type { CursorListener, NoteEditorHandle } from './codemirror';
 
 	/** The Markdown editor of a note; CodeMirror comes in its own chunk, the first time a note is edited. */
-	let { text, onchange, placeholder = 'Write in Markdown…' }: { text: string; onchange: (t: string) => void; placeholder?: string } = $props();
+	let {
+		text,
+		onchange,
+		placeholder = 'Write in Markdown…',
+		oncursor = undefined
+	}: { text: string; onchange: (t: string) => void; placeholder?: string; oncursor?: CursorListener } = $props();
 
 	let host = $state<HTMLDivElement>();
 	let editor: NoteEditorHandle | null = null;
@@ -20,10 +25,16 @@
 				lastSent = t;
 				onchange(t);
 			},
-			placeholder
+			placeholder,
+			(before, head) => oncursor?.(before, head)
 		);
 		editor.focus();
 	});
+
+	/** Puts [insert] in place of [from]..[to] (a shortcut picked), the cursor after it. */
+	export function replace(from: number, to: number, insert: string) {
+		editor?.replace(from, to, insert);
+	}
 
 	// a change from elsewhere (another tab, a to-do ticked) comes into the editor; its own echo doesn't
 	$effect(() => {

@@ -1,13 +1,13 @@
 import type { NoteId, PlaceId, ProjectId, SpaceId } from '$lib/data/ids';
-import type { Note } from '$lib/data/notes/Note';
+import type { Note, NoteCount, NoteHeader, NoteType } from '$lib/data/notes/Note';
 import type { Place } from '$lib/data/places/Place';
 import type { Project } from '$lib/data/projects/Project';
 import type { Space } from '$lib/data/spaces/Space';
-import type { Task } from '$lib/data/tasks/Task';
+import type { Task, TaskCount } from '$lib/data/tasks/Task';
 import type { Clock } from '$lib/data/time/Clock';
 import { readTrashed, trashedJson, type Trashed } from '$lib/data/trash/Trash';
 import { isoDateTime } from '$lib/logic/time';
-import { NOTE_SELECT, TASK_SELECT, noteFromRow, taskFromRow } from './codecs';
+import { NOTE_HEADER_SELECT, NOTE_SELECT, TASK_SELECT, noteFromRow, noteHeaderFromRow, taskFromRow } from './codecs';
 import type { Database } from './Database';
 import { LiveQuery } from './LiveQuery';
 import type { ChangeHint, SqlValue, Statement } from './protocol';
@@ -18,7 +18,7 @@ import type { ChangeHint, SqlValue, Statement } from './protocol';
  */
 
 export const TASK_TABLES = ['tasks', 'task_tags', 'task_reminders'];
-export const NOTE_TABLES = ['notes', 'note_tags', 'web_note_edits'];
+export const NOTE_TABLES = ['notes', 'note_bodies', 'note_tags', 'note_filter_tags', 'web_note_edits'];
 
 /** Hints for a write of tasks [ids]; [top] when they are new, at the top of the list. */
 export function taskHints(ids: string[], top = false): ChangeHint[] {
@@ -65,7 +65,10 @@ async function patchRows<T extends { id: string }>(
 
 export class LocalStore {
 	readonly tasks: LiveQuery<Task[]>;
-	readonly notes: LiveQuery<Note[]>;
+	readonly taskCounts: LiveQuery<TaskCount[]>;
+	/** Every note without its text: the lists, the counts and the pickers read these. */
+	readonly noteHeaders: LiveQuery<NoteHeader[]>;
+	readonly noteCounts: LiveQuery<NoteCount[]>;
 	readonly edits: LiveQuery<Map<NoteId, number>>;
 	readonly spaces: LiveQuery<Space[]>;
 	readonly projects: LiveQuery<Project[]>;
@@ -83,12 +86,22 @@ export class LocalStore {
 			async () => (await db.query(`${TASK_SELECT} ORDER BY t.position`)).rows.map(taskFromRow),
 			(current, hints) => patchRows(db, current, hints, TASK_SELECT, 't', taskFromRow)
 		);
-		this.notes = new LiveQuery(
+		this.taskCounts = new LiveQuery(db, ['tasks'], async () => {
+			const { rows } = await db.query('SELECT space_id, project_id, COUNT(*) FROM tasks WHERE done = 0 GROUP BY space_id, project_id');
+			return rows.map((r) => ({ space: r[0] as SpaceId, project: (r[1] as ProjectId | null) ?? null, count: Number(r[2]) }));
+		});
+		this.noteHeaders = new LiveQuery(
 			db,
 			NOTE_TABLES,
-			async () => (await db.query(`${NOTE_SELECT} ORDER BY n.position`)).rows.map(noteFromRow),
-			(current, hints) => patchRows(db, current, hints, NOTE_SELECT, 'n', noteFromRow)
+			async () => (await db.query(`${NOTE_HEADER_SELECT} ORDER BY n.position`)).rows.map(noteHeaderFromRow),
+			(current, hints) => patchRows(db, current, hints, NOTE_HEADER_SELECT, 'n', noteHeaderFromRow)
 		);
+		this.noteCounts = new LiveQuery(db, ['notes'], async () => {
+			const { rows } = await db.query(
+				"SELECT type, space_id, project_id, COUNT(*) FROM notes WHERE archived = 0 AND type != 'template' GROUP BY type, space_id, project_id"
+			);
+			return rows.map((r) => ({ type: r[0] as NoteType, space: r[1] as SpaceId, project: (r[2] as ProjectId | null) ?? null, count: Number(r[3]) }));
+		});
 		this.edits = new LiveQuery(db, ['web_note_edits'], async () => {
 			const { rows } = await db.query('SELECT note_id, edited_at FROM web_note_edits');
 			return new Map(rows.map((r) => [r[0] as NoteId, Number(r[1])]));
@@ -135,6 +148,42 @@ export class LocalStore {
 			}
 			return out;
 		});
+	}
+
+	/** One note with its text, as it changes; null while there is none. Made for one screen: it stops with it. */
+	note(id: NoteId): LiveQuery<Note | null> {
+		return new LiveQuery(
+			this.db,
+			NOTE_TABLES,
+			async () => {
+				const { rows } = await this.db.query(`${NOTE_SELECT} WHERE n.id = ?`, [id]);
+				return rows.length > 0 ? noteFromRow(rows[0]) : null;
+			},
+			// a write that says which notes it changed, and not this one, leaves it as it is
+			async (current, hints) => (hints.some((h) => h.ids.includes(id)) ? null : current),
+			false
+		);
+	}
+
+	/** The notes, with their text, that [where] picks (all without it), in list order: read once, for a change or a file. */
+	async readNotes(where?: string, bind?: SqlValue[]): Promise<Note[]> {
+		const { rows } = await this.db.query(`${NOTE_SELECT}${where ? ` WHERE ${where}` : ''} ORDER BY n.position`, bind);
+		return rows.map(noteFromRow);
+	}
+
+	async readNote(id: NoteId): Promise<Note | null> {
+		return (await this.readNotes('n.id = ?', [id]))[0] ?? null;
+	}
+
+	/** The tasks [where] picks, in list order, read once. */
+	async readTasks(where: string, bind?: SqlValue[]): Promise<Task[]> {
+		const { rows } = await this.db.query(`${TASK_SELECT} WHERE ${where} ORDER BY t.position`, bind);
+		return rows.map(taskFromRow);
+	}
+
+	/** The tasks attached to note [id], as they change. Made for one screen: it stops with it. */
+	noteTasks(id: NoteId): LiveQuery<Task[]> {
+		return new LiveQuery(this.db, TASK_TABLES, () => this.readTasks('t.note_id = ?', [id]), undefined, false);
 	}
 
 	write(statements: Statement[], hints?: ChangeHint[]) {

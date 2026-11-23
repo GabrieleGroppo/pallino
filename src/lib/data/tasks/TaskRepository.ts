@@ -1,6 +1,6 @@
 import type { Flow } from '$lib/data/Flow';
 import type { NoteId, TaskId } from '$lib/data/ids';
-import type { NewTask, Task } from './Task';
+import type { NewTask, Task, TaskCount } from './Task';
 
 /**
  * The tasks of every space, as the app's TaskRepository: observe…() for what a screen shows, async functions named
@@ -9,6 +9,10 @@ import type { NewTask, Task } from './Task';
 export interface TaskRepository {
 	/** Every task, in list order (subtasks and completed ones included); emits again after every change. */
 	observeTasks(): Flow<Task[]>;
+	/** How many open tasks each space has in each project (or none): what the sidebar shows, without the tasks. */
+	observeTaskCounts(): Flow<TaskCount[]>;
+	/** The tasks attached to note [id], as they change. */
+	observeNoteTasks(id: NoteId): Flow<Task[]>;
 	/**
 	 * Adds a task with a new id at the top: its &project ([projectToken]) found or made in its space, its person known
 	 * by name there, its tags capped. Returns it as saved.
