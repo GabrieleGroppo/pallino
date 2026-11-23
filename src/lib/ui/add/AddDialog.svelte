@@ -66,10 +66,13 @@
 		}
 	}
 
+	// a note on its way to the database: until it is there, the draft stays as it was (save)
+	let saving = $state(false);
+
 	// written as it changes; an empty form leaves nothing behind
 	$effect(() => {
 		const d: Draft = { mode: current, space: spaceId, text, title, body, url };
-		if (!restored) return;
+		if (!restored || saving) return;
 		try {
 			if (hasWords(d)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
 			else localStorage.removeItem(DRAFT_KEY);
@@ -163,22 +166,27 @@
 			noteBody = writeBookmark({ url: link, title: title.trim() || link, description: '', imageUrl: null }, body);
 		}
 		if (!noteBody.trim() && !title.trim()) return;
-		// the form empties as the note is saved (a second Ctrl Enter makes nothing), and comes back if it isn't
+		// the form empties as the note is saved (a second Ctrl Enter makes nothing), and comes back if it isn't; the
+		// draft goes only once the note is in the database, so a page closed or reloaded meanwhile finds it in Add
 		const kept = { title, body, url };
+		saving = true;
 		title = body = url = '';
-		const n = await app.notes.add({
-			space: space.id,
-			title: current === 'bookmark' ? '' : kept.title,
-			body: noteBody,
-			pinned: false,
-			projectId: scope.project && scope.space === space.id ? scope.project : null,
-			type,
-			archived: false
-		}).catch((e) => {
-			// not saved: what was written comes back
-			({ title, body, url } = kept);
-			throw e;
-		});
+		const n = await app.notes
+			.add({
+				space: space.id,
+				title: current === 'bookmark' ? '' : kept.title,
+				body: noteBody,
+				pinned: false,
+				projectId: scope.project && scope.space === space.id ? scope.project : null,
+				type,
+				archived: false
+			})
+			.catch((e) => {
+				// not saved: what was written comes back
+				({ title, body, url } = kept);
+				throw e;
+			})
+			.finally(() => (saving = false));
 		onclose();
 		void goto(noteHref(n.id));
 	}
