@@ -11,7 +11,8 @@ export interface Shell {
 	notesList(): NotesViewModel;
 	openAdd(mode?: 'task' | 'note' | 'list' | 'bookmark'): void;
 	openSearch(text?: string): void;
-	toast(message: string, undo?: () => void | Promise<void>): void;
+	/** A message at the bottom, with an action ([undo], called [label], Undo unless told) when given. */
+	toast(message: string, undo?: () => void | Promise<void>, label?: string): void;
 	/** Opens the sidebar on a narrow window. */
 	toggleMenu(): void;
 }

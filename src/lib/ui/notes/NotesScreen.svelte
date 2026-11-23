@@ -11,14 +11,14 @@
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
-	import { scopeFrom, sectionHref, type Section } from '$lib/ui/navigation';
+	import { noteHref, scopeFrom, sectionHref, type Section } from '$lib/ui/navigation';
 	import NoteCard from './NoteCard.svelte';
 	import type { NoteQuick } from './NotesViewModel.svelte';
 
 	let { section }: { section: Exclude<Section, 'tasks'> } = $props();
 
 	// the frame keeps the list's view model: coming back from a note finds the cards worked out, and the scroll
-	const { notesList, openAdd } = shell();
+	const { app, notesList, openAdd } = shell();
 	const vm = notesList();
 	/** This screen, to the model: another list screen may come before this one has gone. */
 	const me = {};
@@ -30,6 +30,7 @@
 		project: page.url.searchParams.get('noProject') === '1' ? NO_PROJECT : null,
 		open: page.url.searchParams.get('open') === '1',
 		archived: page.url.searchParams.get('archived') === '1',
+		templates: section === 'notes' && page.url.searchParams.get('templates') === '1',
 		tag: page.url.searchParams.get('tag'),
 		content: (page.url.searchParams.get('content') as NoteContent | null) ?? 'Any'
 	});
@@ -108,13 +109,28 @@
 
 	let filtersOpen = $state(false);
 	const ADD_MODE = { notes: 'note', lists: 'list', bookmarks: 'bookmark' } as const;
+	/** The templates' library keeps itself through the filters: what they change is in the address with it. */
+	const keep = $derived({ templates: quick.templates ? '1' : null });
+
+	/** A new template in the space shown (or the first one), opened to write it (AppViewModel.kt). */
+	async function newTemplate() {
+		const space = s.space ?? [...s.spaces.values()][0];
+		if (!space) return;
+		const made = await app.notes.add({ space: space.id, title: 'New template', body: '', pinned: false, projectId: scope.project, type: 'template', archived: false });
+		void goto(noteHref(made.id, { edit: '1' }));
+	}
 </script>
 
 <PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''}>
 	{#snippet actions()}
-		<Chip icon="pin" pressed={quick.pinned} onclick={() => flip('pinned', quick.pinned)}>Pinned</Chip>
-		{#if section !== 'bookmarks'}<Chip pressed={quick.open} onclick={() => flip('open', quick.open)}>With unchecked items</Chip>{/if}
-		<Chip icon="archive" pressed={quick.archived} onclick={() => flip('archived', quick.archived)}>Archived</Chip>
+		{#if quick.templates}
+			<Chip icon="plus" onclick={newTemplate}>New template</Chip>
+		{:else}
+			<Chip icon="pin" pressed={quick.pinned} onclick={() => flip('pinned', quick.pinned)}>Pinned</Chip>
+			{#if section !== 'bookmarks'}<Chip pressed={quick.open} onclick={() => flip('open', quick.open)}>With unchecked items</Chip>{/if}
+			<Chip icon="archive" pressed={quick.archived} onclick={() => flip('archived', quick.archived)}>Archived</Chip>
+		{/if}
+		{#if section === 'notes'}<Chip icon="layers" pressed={quick.templates} onclick={() => goto(sectionHref('notes', scope, { templates: quick.templates ? null : '1' }))}>Templates</Chip>{/if}
 		<Chip solid icon="filters" badge={(quick.tag != null ? 1 : 0) + (quick.content !== 'Any' ? 1 : 0) + (quick.unpinned ? 1 : 0) + (quick.project != null ? 1 : 0)} onclick={() => (filtersOpen = true)}>Filters</Chip>
 	{/snippet}
 </PageHeader>
@@ -130,11 +146,14 @@
 		{#if s.loaded && rows.length === 0}
 			<div class="empty">
 				<p>
-					{quick.pinned || quick.unpinned || quick.project != null || quick.open || quick.archived || quick.tag || quick.content !== 'Any'
+					{quick.pinned || quick.unpinned || quick.project != null || quick.open || (quick.archived && !quick.templates) || quick.tag || quick.content !== 'Any'
 						? 'Nothing matches these filters.'
-						: `No ${section} here yet.`}
+						: quick.templates
+							? 'No templates here yet: make one with New template, or save a note as a template from its menu.'
+							: `No ${section} here yet.`}
 				</p>
-				{#if !quick.archived}<button onclick={() => openAdd(ADD_MODE[section])}>Add one</button>{/if}
+				{#if quick.templates}<button onclick={newTemplate}>New template</button>
+				{:else if !quick.archived}<button onclick={() => openAdd(ADD_MODE[section])}>Add one</button>{/if}
 			</div>
 		{/if}
 		<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
@@ -166,7 +185,7 @@
 <Dialog open={filtersOpen} label="Filters" onclose={() => (filtersOpen = false)} width={460}>
 	<div class="sheet">
 		<h2>Filters</h2>
-		<label
+		{#if !quick.templates}<label
 			>Pinned<select
 				value={quick.pinned ? '1' : quick.unpinned ? '0' : ''}
 				onchange={(e) => setParam('pinned', e.currentTarget.value || null)}
@@ -175,7 +194,7 @@
 				<option value="1">Pinned</option>
 				<option value="0">Not pinned</option>
 			</select></label
-		>
+		>{/if}
 		{#if !scope.project}
 			<label
 				>Project<select
@@ -184,7 +203,7 @@
 						const v = e.currentTarget.value;
 						if (v === 'none') setParam('noProject', '1');
 						else if (v === '') setParam('noProject', null);
-						else void goto(sectionHref(section, { space: s.space?.id ?? null, project: v as never }), { replaceState: true });
+						else void goto(sectionHref(section, { space: s.space?.id ?? null, project: v as never }, keep), { replaceState: true });
 					}}
 				>
 					<option value="">Any</option>
@@ -200,7 +219,7 @@
 				{#each s.tags as t (t)}<option value={t}>#{t}</option>{/each}
 			</select></label
 		>
-		{#if section !== 'bookmarks'}
+		{#if section !== 'bookmarks' && !quick.templates}
 			<label
 				>Checklist<select value={quick.content} onchange={(e) => setParam('content', e.currentTarget.value === 'Any' ? null : e.currentTarget.value)}>
 					{#each Object.entries(NOTE_CONTENT_LABELS) as [k, label] (k)}<option value={k}>{label}</option>{/each}
@@ -208,7 +227,7 @@
 			>
 		{/if}
 		<footer>
-			<button class="ghost" onclick={() => goto(sectionHref(section, scope), { replaceState: true })}>Reset</button>
+			<button class="ghost" onclick={() => goto(sectionHref(section, scope, keep), { replaceState: true })}>Reset</button>
 			<button class="primary" onclick={() => (filtersOpen = false)}>Done</button>
 		</footer>
 	</div>

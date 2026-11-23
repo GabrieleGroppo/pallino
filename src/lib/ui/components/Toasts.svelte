@@ -3,6 +3,8 @@
 		id: number;
 		message: string;
 		undo?: () => void | Promise<void>;
+		/** What the action says: Undo unless told ("Open"). */
+		label?: string;
 	}
 </script>
 
@@ -22,7 +24,7 @@
 					onclick={async () => {
 						ondismiss(t.id);
 						await t.undo?.();
-					}}><Icon name="undo" size={16} />Undo</button
+					}}>{#if (t.label ?? 'Undo') === 'Undo'}<Icon name="undo" size={16} />{/if}{t.label ?? 'Undo'}</button
 				>
 			{/if}
 			<button class="close" aria-label="Dismiss" onclick={() => ondismiss(t.id)}><Icon name="close" size={16} /></button>

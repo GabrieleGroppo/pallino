@@ -310,3 +310,43 @@ describe('what the web keeps beside the notes', () => {
 		expect(await notes.search(['budgeting'], null, 40)).toEqual([]);
 	});
 });
+
+describe('templates (NoteTemplateTest.kt)', () => {
+	it('saving a template copies the note without moving it or its tasks', async () => {
+		const source = { ...NOTES[2], projectId: null, pinned: true };
+		await store.write(updateNote(source));
+		const template = (await notes.saveAsTemplate(source.id))!;
+		expect(template.id).not.toBe(source.id);
+		expect(template.type).toBe('template');
+		expect(template.body).toBe(source.body);
+		expect(template.tags).toEqual(source.tags);
+		expect(template.pinned).toBe(false);
+		expect(template.archived).toBe(false);
+		expect((await store.readNote(source.id))!.type).toBe('note');
+		expect(await notes.saveAsTemplate(template.id)).toBeNull();
+	});
+
+	it('using a template writes the day in place of its date shortcuts, and each use is a note of its own', async () => {
+		const template = (await notes.add({ space: WORK, title: 'Meeting @date', body: 'Started @datetime\n\n- [ ] Minutes #work', pinned: false, projectId: null, type: 'template', archived: false, tags: ['work'] }))!;
+		const first = (await notes.useTemplate(template.id))!;
+		const second = (await notes.useTemplate(template.id))!;
+		const day = '1970-01-01'.length; // a date is written as yyyy-mm-dd
+		expect(new Set([template.id, first.id, second.id]).size).toBe(3);
+		expect(first.type).toBe('note');
+		expect(first.title).toMatch(/^Meeting \d{4}-\d{2}-\d{2}$/);
+		expect(first.title.length).toBe('Meeting '.length + day);
+		expect(first.body).toMatch(/^Started \d{4}-\d{2}-\d{2} \d{2}:\d{2}\n\n- \[ \] Minutes #work$/);
+		expect(first.space).toBe(WORK);
+		expect(first.tags).toEqual(['work']);
+		expect((await store.readNote(template.id))!.title).toBe('Meeting @date');
+		expect(await notes.useTemplate(first.id)).toBeNull();
+		// templates aren't counted, nor found, as notes
+		const counts = await first_(notes.observeNoteCounts());
+		expect(counts.filter((c) => c.type === 'template')).toEqual([]);
+		expect((await notes.search(['minutes'], null, 40)).map((h) => h.id).sort()).toEqual([first.id, second.id].sort());
+	});
+});
+
+function first_<T>(flow: { subscribe(c: (v: T) => void): () => void }): Promise<T> {
+	return first(flow);
+}

@@ -6,7 +6,9 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
-	import { sectionHref } from '$lib/ui/navigation';
+	import { noteHref, sectionHref } from '$lib/ui/navigation';
+	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
+	import { first } from '$lib/data/Flow';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import NoteEditor from './NoteEditor.svelte';
 	import NotePreview from './NotePreview.svelte';
@@ -25,9 +27,12 @@
 		onback,
 		onclose = undefined,
 		onkeep = undefined,
-		onsideBySide = undefined
+		onsideBySide = undefined,
+		startEditing = false
 	}: {
 		id: NoteId;
+		/** Open in the editor: a note just made. */
+		startEditing?: boolean;
 		/** One of two notes side by side: a smaller header. */
 		split?: boolean;
 		focused?: boolean;
@@ -44,7 +49,8 @@
 	const vm = new NoteViewModel(app, id);
 	onDestroy(() => void vm.dispose());
 	const s = $derived(vm.uiState);
-	let editing = $state(false);
+	// svelte-ignore state_referenced_locally (how the pane starts; a pane is made again for another note)
+	let editing = $state(startEditing);
 	let menuOpen = $state(false);
 	let historyOpen = $state(false);
 	// the earlier texts are on Pallino Cloud: only signed in to a server that keeps them
@@ -70,6 +76,24 @@
 		const entry = await vm.delete();
 		onback();
 		if (entry != null) toast(`Deleted “${title}”`, async () => void (await app.trash.restore(entry)));
+	}
+
+	/** A note made from this template, opened to write in it (App.kt, useTemplate). */
+	async function useTemplate() {
+		if (editing) await stopEditing();
+		else await vm.flush();
+		const made = await app.notes.useTemplate(id);
+		if (!made) return;
+		toast('Note created from template');
+		void goto(noteHref(made.id, { edit: '1' }));
+	}
+
+	/** A copy of this note kept as a template; the note stays as it is. */
+	async function saveAsTemplate() {
+		menuOpen = false;
+		await vm.flush();
+		const template = await app.notes.saveAsTemplate(id);
+		if (template) toast('Template saved', () => void goto(noteHref(template.id)), 'Open');
 	}
 
 	async function exportAs(format: 'pallino' | 'md') {
@@ -114,6 +138,34 @@
 		}
 	}
 
+	// ---- the shortcuts after "@" (ui/NoteShortcuts.kt): the dates, and the templates by name ----
+	let templates = $state.raw<TemplateChoice[]>([]);
+	const stopTemplates = app.notes.observeNoteHeaders().subscribe((all) => {
+		templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
+	});
+	onDestroy(stopTemplates);
+	let editor = $state<{ replace(from: number, to: number, insert: string): void }>();
+	let shortcuts = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
+	function onCursor(before: string | null, head: number) {
+		const found = before == null ? null : noteShortcuts(before, templates, (id) => s.spaces.find((sp) => sp.id === id)?.name);
+		shortcuts = found ? { from: head - before!.length + found.start, to: head, choices: found.choices } : null;
+	}
+	async function pick(c: ShortcutChoice) {
+		const at = shortcuts;
+		if (!at) return;
+		const now = app.clock.now();
+		let insert: string;
+		if ('date' in c) insert = noteDate(c.date, now);
+		else {
+			const template = await first(app.notes.observeNote(c.template as NoteId));
+			if (!template) return;
+			// its "@date" and "@datetime" become today's
+			insert = fillTemplateDates(template.body, now);
+		}
+		shortcuts = null;
+		editor?.replace(at.from, at.to, insert);
+	}
+
 	const bookmark = $derived(s.note?.type === 'bookmark' ? readBookmark(s.body) : null);
 	const hint = $derived(s.note?.type === 'list' ? '- [ ] One item per line' : 'Write in Markdown: # heading, - list, - [ ] to-do, **bold**, ==highlight==, #tag');
 </script>
@@ -144,9 +196,12 @@
 						{#if s.linkedTasks > 0}
 							<button role="menuitem" onclick={() => goto(`/tasks?note=${id}`)}><Icon name="tasks" size={18} />{s.linkedTasks} {s.linkedTasks === 1 ? 'task' : 'tasks'}</button>
 						{/if}
-						<button role="menuitem" onclick={() => { menuOpen = false; void vm.archive(!s.note!.archived); toast(s.note!.archived ? 'Back from the archive' : 'Archived'); }}
-							><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
-						>
+						{#if s.note.type !== 'template'}
+							<button role="menuitem" onclick={() => { menuOpen = false; void vm.archive(!s.note!.archived); toast(s.note!.archived ? 'Back from the archive' : 'Archived'); }}
+								><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
+							>
+							<button role="menuitem" onclick={saveAsTemplate}><Icon name="copy" size={18} />Save as template</button>
+						{/if}
 						<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
 						<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
 						<button role="menuitem" title="Ctrl P" onclick={exportPdf}><Icon name="printer" size={18} />Export as PDF…</button>
@@ -196,6 +251,13 @@
 			{/if}
 		</div>
 
+		{#if s.note.type === 'template'}
+			<div class="template">
+				<p>Type <code>@{templateShortcut(s.note.title) || 'its-title'}</code> in a note to insert this template's Markdown. Use <code>&lt;!-- comments --&gt;</code> for instructions hidden in preview.</p>
+				<button class="use" onclick={useTemplate}><Icon name="copy" size={18} />Use template</button>
+			</div>
+		{/if}
+
 		<div class="page" class:editing>
 			{#if editing}
 				<input
@@ -206,7 +268,15 @@
 					oninput={(e) => vm.setTitle(e.currentTarget.value)}
 				/>
 				<div class="rule"></div>
-				<NoteEditor text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} />
+				<NoteEditor bind:this={editor} text={s.body} onchange={(t) => vm.setBody(t)} placeholder={hint} oncursor={onCursor} />
+				{#if shortcuts}
+					<div class="shortcuts" role="toolbar" aria-label="Shortcuts">
+						{#each shortcuts.choices as c (c.label)}
+							<!-- the editor keeps the focus: a click doesn't take it -->
+							<button onmousedown={(e) => e.preventDefault()} onclick={() => void pick(c)}>{c.label}</button>
+						{/each}
+					</div>
+				{/if}
 			{:else}
 				<h1>{s.note.title}</h1>
 				<div class="rule"></div>
@@ -227,7 +297,7 @@
 		</div>
 
 		<div class="foot">
-			<span class="edited">{s.note.archived ? 'Archived · ' : ''}{s.edited}</span>
+			<span class="edited">{s.note.type === 'template' ? 'Template · ' : s.note.archived ? 'Archived · ' : ''}{s.edited}</span>
 			{#if editing}
 				<button class="edit" onclick={stopEditing}><Icon name="check" size={split ? 18 : 20} />Done</button>
 			{:else}
@@ -250,6 +320,64 @@
 <NoteHistoryDialog noteId={id} open={historyOpen} onclose={() => (historyOpen = false)} />
 
 <style>
+	.shortcuts {
+		display: flex;
+		gap: 6px;
+		overflow-x: auto;
+		padding: 8px 0 2px;
+		scrollbar-width: thin;
+	}
+	.shortcuts button {
+		flex: none;
+		border: 0;
+		border-radius: 16px;
+		height: 32px;
+		padding: 0 12px;
+		background: rgba(255, 255, 255, 0.16);
+		color: inherit;
+		font: inherit;
+		font-size: 14px;
+		cursor: pointer;
+	}
+	.shortcuts button:hover {
+		background: rgba(255, 255, 255, 0.26);
+	}
+	.template {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px 16px;
+		margin: 14px 0 0;
+		font-size: 14px;
+		line-height: 1.4;
+	}
+	.template p {
+		flex: 1 1 280px;
+		margin: 0;
+		opacity: 0.9;
+	}
+	.template code {
+		font-family: var(--font-mono, ui-monospace, monospace);
+		font-size: 13px;
+		background: rgba(255, 255, 255, 0.16);
+		border-radius: 6px;
+		padding: 1px 5px;
+	}
+	.template .use {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		height: 44px;
+		padding: 0 18px;
+		border-radius: 22px;
+		border: 0;
+		background: #fff;
+		color: var(--main);
+		font: inherit;
+		font-weight: 700;
+		font-size: 15px;
+		cursor: pointer;
+	}
 	.pane {
 		flex: 1;
 		min-width: 0;

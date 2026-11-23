@@ -35,6 +35,16 @@ export interface NoteRepository {
 	update(note: Note, before?: Note): Promise<Note | null>;
 	/** Pins or unpins a note. */
 	setPinned(id: NoteId, pinned: boolean): Promise<void>;
+	/**
+	 * Saves a copy of note [id] as a template, with its space, project and tags; the note and its tasks stay as they are.
+	 * null for a template or a note that isn't there.
+	 */
+	saveAsTemplate(id: NoteId): Promise<Note | null>;
+	/**
+	 * A new note from template [id], with its space, project and tags, its "@date" and "@datetime" written as the day
+	 * it is made. null when [id] is no template.
+	 */
+	useTemplate(id: NoteId): Promise<Note | null>;
 	/** Settles a note after editing: the #tags written become its tags, an &project its project. */
 	commit(id: NoteId): Promise<void>;
 	archive(id: NoteId, archived: boolean): Promise<void>;

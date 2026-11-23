@@ -8,6 +8,7 @@ import type { NoteContent } from '$lib/logic/notes/NoteFilters';
 import { autoTitle, hasAutoTitle, noteProjectToken, sinkDone, stripProjects, toggleTodoLine, writtenTags, writtenText } from '$lib/logic/notes/NoteLanguage';
 import type { NoteHit } from '$lib/logic/search/Search';
 import type { Snippet } from '$lib/logic/search/snippet';
+import { fillTemplateDates } from '$lib/logic/notes/templates';
 import { projectNameFrom } from '$lib/logic/tasks/TaskLanguage';
 import { noteTypeOf, type NewNote, type Note } from '../Note';
 import type { NoteRepository } from '../NoteRepository';
@@ -151,6 +152,25 @@ export class SqliteNoteRepository implements NoteRepository {
 		const n = await this.settled(base);
 		await this.store.write([...insertNote(n), noteEdited(n.id, this.store.clock.nowMs())], noteHints([n.id], true));
 		return n;
+	}
+
+	/** Saves a separate reusable Markdown copy; the source note and its linked tasks stay as they are (DataEditor.kt). */
+	async saveAsTemplate(id: NoteId): Promise<Note | null> {
+		const source = await this.find(id);
+		if (!source || source.type === 'template') return null;
+		return this.add({ ...this.copyOf(source), type: 'template' });
+	}
+
+	/** Each use gets a new id and independent text, with the template's space, project and tags (DataEditor.kt). */
+	async useTemplate(id: NoteId): Promise<Note | null> {
+		const source = await this.find(id);
+		if (!source || source.type !== 'template') return null;
+		const now = this.store.clock.now();
+		return this.add({ ...this.copyOf(source), type: 'note', title: fillTemplateDates(source.title, now), body: fillTemplateDates(source.body, now) });
+	}
+
+	private copyOf(n: Note): NewNote {
+		return { space: n.space, title: n.title, body: n.body, pinned: false, projectId: n.projectId, type: n.type, archived: false, tags: [...n.tags] };
 	}
 
 	async update(note: Note, before?: Note): Promise<Note | null> {

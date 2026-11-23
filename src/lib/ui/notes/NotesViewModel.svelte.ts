@@ -14,6 +14,8 @@ export interface NoteQuick {
 	project?: string | null;
 	open: boolean;
 	archived: boolean;
+	/** The templates instead of the notes (Notes → Templates, as on the phone). */
+	templates?: boolean;
 	tag: string | null;
 	content: NoteContent;
 }
@@ -167,19 +169,23 @@ export class NotesViewModel {
 			content: this.content
 		};
 		const matches = this.contentMatches;
-		const inScope = this.notes.filter((n) => (!space || n.space === space.id) && n.archived === this.quick.archived);
-		const shown = inScope.filter((n) => noteMatches(filters, n, (x) => matches?.has(x.id) ?? true));
+		const templates = this.quick.templates === true;
+		const inScope = this.notes.filter((n) => (!space || n.space === space.id) && (templates ? n.type === 'template' : n.archived === this.quick.archived));
+		// the templates have their library: the filters of a project and a tag, none of the notes' others
+		const shown = templates
+			? inScope.filter((n) => noteMatches({ ...NO_NOTE_FILTERS, project: filters.project, tag: filters.tag }, { ...n, type: 'note' }))
+			: inScope.filter((n) => noteMatches(filters, n, (x) => matches?.has(x.id) ?? true));
 		const tags = new Map<string, string>();
-		const type = TYPE[filters.kind];
-		for (const n of inScope) if (n.type === type) for (const t of n.tags) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
-		const [one, many] = NOUN[this.section];
+		const type = templates ? 'template' : TYPE[filters.kind];
+		for (const n of inScope) if (n.type === type) for (const t of n.filterTags) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
+		const [one, many] = templates ? ['template', 'templates'] : NOUN[this.section];
 		const where = project ? ` · ${space?.name ?? ''}` : space ? '' : ' · all spaces';
 		this.uiState = {
 			loaded: true,
-			title: (this.quick.archived ? 'Archived ' : project || space ? '' : 'All ') + (project ? project.name : space ? space.name : many),
-			subtitle: `${shown.length} ${shown.length === 1 ? one : many}${where}`,
-			pinned: this.quick.archived ? [] : shown.filter((n) => n.pinned),
-			others: this.quick.archived ? shown : shown.filter((n) => !n.pinned),
+			title: templates ? 'Templates' : (this.quick.archived ? 'Archived ' : project || space ? '' : 'All ') + (project ? project.name : space ? space.name : many),
+			subtitle: `${shown.length} ${shown.length === 1 ? one : many}${templates && space ? ` · ${project ? `${project.name} · ` : ''}${space.name}` : where}`,
+			pinned: this.quick.archived || templates ? [] : shown.filter((n) => n.pinned),
+			others: this.quick.archived || templates ? shown : shown.filter((n) => !n.pinned),
 			spaces: new Map(this.spaces.map((s) => [s.id, s])),
 			projects: new Map(this.projects.map((p) => [p.id, p])),
 			tags: [...tags.values()].sort((a, b) => a.localeCompare(b)),

@@ -44,9 +44,9 @@
 	let shortcutsOpen = $state(false);
 	let menuOpen = $state(false);
 
-	function toast(message: string, undo?: () => void | Promise<void>) {
+	function toast(message: string, undo?: () => void | Promise<void>, label?: string) {
 		const id = nextToast++;
-		toasts = [...toasts.slice(-2), { id, message, undo }];
+		toasts = [...toasts.slice(-2), { id, message, undo, label }];
 		setTimeout(() => (toasts = toasts.filter((t: Toast) => t.id !== id)), undo ? 6000 : 3500);
 	}
 
