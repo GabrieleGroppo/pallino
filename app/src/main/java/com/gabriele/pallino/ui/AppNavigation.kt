@@ -25,4 +25,10 @@ class AppNavigation {
     /** Task pages opened from task pages (parent ↔ subtask), so Back walks the same way. */
     val taskTrail = mutableStateListOf<TaskId>()
     var openSpace by mutableStateOf(NEW_SPACE)
+
+    /** With the Labs' side menu, where Add was opened from (its + ), where closing it goes back to. */
+    var addBack by mutableStateOf(Screen.Tasks)
+
+    /** With the Labs' side menu the app starts on Tasks: done once, not again as the screen is built again. */
+    var startedOnHome by mutableStateOf(false)
 }

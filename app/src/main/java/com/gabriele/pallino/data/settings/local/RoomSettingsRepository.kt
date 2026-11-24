@@ -40,7 +40,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
     override fun observeTasksPreferences(): Flow<TasksPreferences> = data.observe {
         TasksPreferences(
-            space = tasksSpace, filters = taskFilters, sharedNavigation = sharedSpaceNavigation,
+            space = tasksSpace, filters = taskFilters, sharedNavigation = sharedSpaceNavigation, sideMenu = sideMenu,
             swipeRight = swipeRight, swipeLeft = swipeLeft, reminderLead = reminderLead,
             initials = initials, navigation = navigation,
         )
@@ -54,6 +54,8 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     }
 
     override suspend fun setTaskFilters(filters: TaskFilters) = data.edit { taskFilters = filters }
+
+    override suspend fun showInOverviews(space: SpaceId?, project: String?) = data.edit { showInOverviews(space, project) }
 
     override fun observeCapturePreferences(): Flow<CapturePreferences> = data.observe {
         CapturePreferences(
@@ -74,7 +76,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         swipeRight = swipeRight, swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
         addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, sharedNavigation = sharedSpaceNavigation,
-        syncSpaces = syncSpaces, autoBackup = autoBackup, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
+        syncSpaces = syncSpaces, sideMenu = sideMenu, autoBackup = autoBackup, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
         legacyName = legacyName,
     )
 
@@ -114,6 +116,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.dayParts != before.dayParts) dayParts = after.dayParts
         if (after.sharedNavigation != before.sharedNavigation) sharedSpaceNavigation = after.sharedNavigation
         if (after.syncSpaces != before.syncSpaces) syncSpaces = after.syncSpaces
+        if (after.sideMenu != before.sideMenu) sideMenu = after.sideMenu
         if (after.autoBackup != before.autoBackup) autoBackup = after.autoBackup
         if (after.spaceOpening != before.spaceOpening) spaceOpening = after.spaceOpening
         if (after.navigation != before.navigation) navigation = after.navigation

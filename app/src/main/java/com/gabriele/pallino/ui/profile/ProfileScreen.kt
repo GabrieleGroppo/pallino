@@ -410,13 +410,14 @@ fun ProfileScreen(
                 "A search bar next to the logo on Add, in place of the Search tab. Swipe down on Add to search.",
                 settings.navigation.searchOnTop,
             ) { change { s -> s.copy(navigation = s.navigation.copy(searchOnTop = it)) } }
-            // the Labs' shared navigation shares the space too: then this one is on and can't be turned off here
+            // the Labs' shared navigation and side menu share the space too: then this one is on and can't be turned off here
             SettingSwitch(
                 "Same space on every tab",
-                if (settings.sharedNavigation) "On with Shared space navigation, in Labs."
+                if (settings.sideMenu) "On with Side menu, in Labs."
+                else if (settings.sharedNavigation) "On with Shared space navigation, in Labs."
                 else "Pick a space in Notes, Tasks or Add and the other tabs are on it too. All, in Notes and Tasks, shows every space; Add keeps the last one.",
-                settings.syncSpaces || settings.sharedNavigation,
-                enabled = !settings.sharedNavigation,
+                settings.syncSpaces || settings.sharedNavigation || settings.sideMenu,
+                enabled = !settings.sharedNavigation && !settings.sideMenu,
             ) { change { s -> s.copy(syncSpaces = it) } }
 
             Spacer(Modifier.height(8.dp))
@@ -536,6 +537,11 @@ fun ProfileScreen(
                 "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All, at the top of the overviews, shows every space. Turn off for the chips again: the tabs keep one space only with Same space on every tab.",
                 settings.sharedNavigation,
             ) { change { s -> s.copy(sharedNavigation = it) } }
+            SettingSwitch(
+                "Side menu (experimental)",
+                "As the web app on a phone: spaces and their projects in a menu at the left (☰), Add as the + over the lists, Search at the top. The app opens on Tasks.",
+                settings.sideMenu,
+            ) { change { s -> s.copy(sideMenu = it) } }
 
             Text(
                 "Pallino $version\nEverything is saved on this phone. With Pallino Cloud on, your profile is kept in your account too.",

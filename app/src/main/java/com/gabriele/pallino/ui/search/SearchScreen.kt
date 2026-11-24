@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.search
 
+import com.gabriele.pallino.ui.menu.sideMenuTabs
+
 import com.gabriele.pallino.logic.search.SearchType
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
@@ -70,10 +72,11 @@ import com.gabriele.pallino.ui.notes.NoteGrid
 fun SearchRoute(
     viewModel: SearchViewModel, focusRequest: Int,
     onNav: (NavTab) -> Unit, onOpenNote: (NoteId) -> Unit, onOpenTask: (TaskId) -> Unit,
+    sideMenu: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) { onDispose { viewModel.onHidden() } }
-    SearchScreen(state, viewModel::onAction, focusRequest, onNav, onOpenNote, onOpenTask)
+    SearchScreen(state, viewModel::onAction, focusRequest, onNav, onOpenNote, onOpenTask, sideMenu)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -81,6 +84,8 @@ fun SearchRoute(
 fun SearchScreen(
     state: SearchUiState, onAction: (SearchAction) -> Unit, focusRequest: Int = 0,
     onNav: (NavTab) -> Unit, onOpenNote: (NoteId) -> Unit, onOpenTask: (TaskId) -> Unit = {},
+    /** With the Labs' side menu, Search is opened from the top of the overviews: their tabs at the bottom. */
+    sideMenu: Boolean = false,
 ) {
     val query = state.query
     val r = state.results
@@ -269,6 +274,7 @@ fun SearchScreen(
         BottomNav(
             selected = NavTab.Search, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
             preferences = state.navigation,
+            tabs = if (sideMenu) sideMenuTabs(state.navigation) else state.navigation.visible,
             onSelect = { tab ->
                 if (tab != NavTab.Search) { focusManager.clearFocus(); keyboard?.hide() }
                 onNav(tab)

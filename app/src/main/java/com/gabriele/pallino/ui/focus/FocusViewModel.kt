@@ -35,7 +35,7 @@ enum class Decision { Done, Snooze, Discard }
 data class FocusUiState(
     val isLoading: Boolean = true,
     val spaces: List<Space> = emptyList(),
-    /** With the shared navigation, the space every overview shows (null: all). */
+    /** With the shared navigation or the side menu, the space every overview shows (null: all). */
     val space: Space? = null,
     val sharedNavigation: Boolean = false,
     /** The open tasks you can do, most important first. */
@@ -72,8 +72,8 @@ class FocusViewModel(
     private data class Lists(val tasks: List<Task>, val spaces: List<Space>, val context: FocusContext, val today: LocalDate)
 
     val uiState: StateFlow<FocusUiState> = combine(lists, settings.observeTasksPreferences()) { l, prefs ->
-        // with the shared navigation Focus shows the space every overview does
-        val space = if (prefs.sharedNavigation) l.spaces.firstOrNull { it.id == prefs.space } else null
+        // with the shared navigation (or the side menu) Focus shows the space every overview does
+        val space = if (prefs.sharedNavigation || prefs.sideMenu) l.spaces.firstOrNull { it.id == prefs.space } else null
         val ranked = rankAll(l.tasks.filter { space == null || it.space == space.id }, l.context)
         FocusUiState(
             isLoading = false, spaces = l.spaces, space = space, sharedNavigation = prefs.sharedNavigation, ranked = ranked,

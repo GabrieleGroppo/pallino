@@ -261,9 +261,10 @@ fun CaptureRoute(
     toaster: Toaster,
     onNav: (NavTab) -> Unit,
     onOpenProfile: () -> Unit,
+    onClose: (() -> Unit)? = null,
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    CaptureScreen(ui, viewModel::onAction, state, toaster, onNav, onOpenProfile)
+    CaptureScreen(ui, viewModel::onAction, state, toaster, onNav, onOpenProfile, onClose)
 }
 
 /** Add. What is being written lives in [state] (kept while other screens are open); the rest comes from [ui]. */
@@ -276,6 +277,8 @@ fun CaptureScreen(
     toaster: Toaster,
     onNav: (NavTab) -> Unit,
     onOpenProfile: () -> Unit,
+    /** With the Labs' side menu Add is a page of its own, opened by the + and left with this; no navigation at the bottom. */
+    onClose: (() -> Unit)? = null,
 ) {
     var showPallinoInfo by remember { mutableStateOf(false) }
     val cur = ui.space ?: return
@@ -755,8 +758,10 @@ fun CaptureScreen(
                                 dotColor = if (Appearance.lowColour) Brand.Beige else Color.White,
                             )
                         }
-                        if (searchOnTop) SearchBar(h, Modifier.weight(1f), ::openSearch) else Spacer(Modifier.weight(1f))
-                        Box(
+                        if (searchOnTop && onClose == null) SearchBar(h, Modifier.weight(1f), ::openSearch) else Spacer(Modifier.weight(1f))
+                        if (onClose != null) {
+                            RoundIconButton(AppIcons.Close, "Close Add", { clearFocus(); cancelListening(); onClose() }, iconSize = 22.dp, background = h.fill, tint = h.fg)
+                        } else Box(
                             Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
@@ -1086,7 +1091,8 @@ fun CaptureScreen(
                 if (panelTiles.isNotEmpty()) {
                     TilePanel(panelTiles, cur, expanded = state.moreTiles, onExpanded = { state.moreTiles = it })
                 }
-                BottomNav(
+                if (onClose != null) Spacer(Modifier.fillMaxWidth().navigationBarsPadding())
+                else BottomNav(
                     preferences = prefs.navigation,
                     selected = NavTab.Add,
                     activeBg = cur.container,

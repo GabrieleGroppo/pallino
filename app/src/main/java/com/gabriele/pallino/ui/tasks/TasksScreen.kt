@@ -2,6 +2,13 @@ package com.gabriele.pallino.ui.tasks
 
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
+import com.gabriele.pallino.ui.menu.AddButton
+import com.gabriele.pallino.ui.menu.MenuActions
+import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.menu.NavBarHeight
+import com.gabriele.pallino.ui.menu.sideMenuTabs
+import com.gabriele.pallino.ui.menu.TopOnNewChoice
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
@@ -98,9 +105,10 @@ fun TasksRoute(
     onOpenTask: (TaskId) -> Unit = {},
     noteFilter: NoteId? = null,
     onClearNoteFilter: () -> Unit = {},
+    menu: MenuActions? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    TasksScreen(state, viewModel::onAction, onNav, onOpenTask, noteFilter, onClearNoteFilter)
+    TasksScreen(state, viewModel::onAction, onNav, onOpenTask, noteFilter, onClearNoteFilter, menu)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -113,6 +121,8 @@ fun TasksScreen(
     /** Show only the tasks attached to this note (from the note's "tasks" button). */
     noteFilter: NoteId? = null,
     onClearNoteFilter: () -> Unit = {},
+    /** The Labs' side menu: ☰, Search and Filters at the top, views for chips, Add as a + over the list. */
+    menu: MenuActions? = null,
 ) {
     // the space and the filters stay as they were left, also after closing the app
     val sp = state.space
@@ -159,21 +169,59 @@ fun TasksScreen(
             SwipeAction.Start -> onAction(TasksAction.StartToggled(t.id))
         }
     }
-    val filtersOn = filters.any
+    // with the side menu the project is the menu's choice, not a filter
+    val filtersOn = (if (menu != null) filters.copy(project = null) else filters).any
+    // with the side menu the title is the project chosen there, if any
+    val projectName = if (menu == null) null else filters.project?.let { p ->
+        if (p == NO_PROJECT) "Inbox" else spaceProjects.firstOrNull { it.id.value == p }?.name
+    }
+    val title = projectName ?: sp?.name ?: "All tasks"
+    val where = when {
+        menu == null -> ""
+        sp == null -> " · all spaces"
+        projectName != null -> " · " + sp.name
+        else -> ""
+    }
+    val filtersButton: @Composable () -> Unit = {
+        Box {
+            RoundIconButton(
+                AppIcons.Filter,
+                if (filtersOn) "Filters (active)" else "Filters",
+                { sheet = true },
+                iconSize = 24.dp,
+                // a little lighter than the other buttons on a header, as before low colour
+                background = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f),
+                tint = h.fg,
+            )
+            if (filtersOn) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = (-8).dp, y = 8.dp)
+                        .size(10.dp)
+                        .background(h.accent, CircleShape)
+                        .border(2.dp, if (Appearance.lowColour) h.bg else Color.Black.copy(alpha = 0.35f), CircleShape),
+                )
+            }
+        }
+    }
 
     // scrolling the list takes the title up; the chips stay
     val collapsing = rememberCollapsingHeaderState()
+    val list = rememberLazyListState()
+    if (menu != null) TopOnNewChoice(scope to filters.project) { list.scrollToItem(0) }
     Box(Modifier.fillMaxSize().background(main)) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             // header
             Column(Modifier.statusBarsPadding()) {
+                if (menu != null) MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch) { filtersButton() }
                 Row(
-                    Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = 16.dp),
+                    Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = if (menu != null) 8.dp else 16.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(sp?.name ?: "All tasks", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                        Text("$openCount open", color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                        Text(title, color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+                        Text("$openCount open$where", color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
                         if (filterNoteTitle != null) {
                             Pill(
                                 onClick = onClearNoteFilter,
@@ -189,42 +237,34 @@ fun TasksScreen(
                             }
                         }
                     }
-                    Box {
-                        RoundIconButton(
-                            AppIcons.Filter,
-                            if (filtersOn) "Filters (active)" else "Filters",
-                            { sheet = true },
-                            iconSize = 24.dp,
-                            // a little lighter than the other buttons on a header, as before low colour
-                            background = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f),
-                            tint = h.fg,
-                        )
-                        if (filtersOn) {
-                            Box(
-                                Modifier
-                                    .align(Alignment.TopEnd)
-                                    .offset(x = (-8).dp, y = 8.dp)
-                                    .size(10.dp)
-                                    .background(h.accent, CircleShape)
-                                    .border(2.dp, if (Appearance.lowColour) h.bg else Color.Black.copy(alpha = 0.35f), CircleShape),
-                            )
-                        }
-                    }
+                    if (menu == null) filtersButton()
                 }
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (spaceProjects.isEmpty()) 24.dp else 10.dp),
+                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (menu != null || spaceProjects.isEmpty()) 24.dp else 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
-                    // with the shared navigation the dots on the right pick the space; All stays here
-                    if (!state.sharedNavigation) state.spaces.forEach { s ->
-                        SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
+                    if (menu != null) {
+                        // the menu picks the space and the project; here, the views of the web app
+                        listOf(
+                            "All" to filters.copy(day = DayFilter.Any, who = null),
+                            "Today" to filters.copy(day = DayFilter.Today, who = null),
+                            "Next 7 days" to filters.copy(day = DayFilter.Week, who = null),
+                            "Assigned to me" to filters.copy(day = DayFilter.Any, who = ME),
+                        ).forEach { (name, view) ->
+                            ScopeChip(name, filters == view, null, h.strong, h.onStrong, h, height = 40.dp) { setFilters(view) }
+                        }
+                    } else {
+                        ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
+                        // with the shared navigation the dots on the right pick the space; All stays here
+                        if (!state.sharedNavigation) state.spaces.forEach { s ->
+                            SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
+                        }
                     }
                 }
                 // the projects of the chosen space
-                if (spaceProjects.isNotEmpty() && sp != null) {
+                if (menu == null && spaceProjects.isNotEmpty() && sp != null) {
                     Row(
                         Modifier
                             .horizontalScroll(rememberScrollState())
@@ -240,12 +280,14 @@ fun TasksScreen(
 
             // task list
             LazyColumn(
-                Modifier
+                state = list,
+                modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .background(Ink.Surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
+                // with the side menu, room for the + under the last task
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (menu != null) 96.dp else 16.dp),
             ) {
                 if (groups.isEmpty()) {
                     item {
@@ -292,6 +334,7 @@ fun TasksScreen(
             // navigation
             BottomNav(
                 preferences = state.navigation,
+                tabs = if (menu != null) sideMenuTabs(state.navigation) else state.navigation.visible,
                 selected = NavTab.Tasks,
                 activeBg = sp?.container ?: Ink.NeutralContainer,
                 activeFg = sp?.ink ?: Ink.Text,
@@ -300,7 +343,11 @@ fun TasksScreen(
             )
         }
 
-        if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, ::pickScope, Modifier.align(Alignment.CenterEnd))
+        if (menu != null) AddButton(
+            sp?.main ?: Ink.Accent, if (sp != null) Color.White else Ink.OnAccent, menu.onAdd,
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = NavBarHeight + 16.dp),
+        )
+        else if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, ::pickScope, Modifier.align(Alignment.CenterEnd))
 
         // filter sheet
         AnimatedVisibility(sheet, enter = fadeIn(), exit = fadeOut()) {

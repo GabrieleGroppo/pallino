@@ -36,6 +36,8 @@ data class TasksPreferences(
     val space: SpaceId? = null,
     val filters: TaskFilters = TaskFilters(),
     val sharedNavigation: Boolean = false,
+    /** The Labs' side menu picks the space of every tab, Focus's too. */
+    val sideMenu: Boolean = false,
     val swipeRight: SwipeAction = SwipeAction.Complete,
     val swipeLeft: SwipeAction = SwipeAction.Snooze,
     val reminderLead: Int? = 0,
@@ -84,6 +86,12 @@ interface SettingsRepository {
     suspend fun showTasksOf(space: SpaceId?)
 
     suspend fun setTaskFilters(filters: TaskFilters)
+
+    /**
+     * The side menu's choice: [space] in every overview (null: all), and in it only the tasks and notes of [project]
+     * (an id, `NO_PROJECT` for those in none, or null for all).
+     */
+    suspend fun showInOverviews(space: SpaceId?, project: String?)
 
     fun observeCapturePreferences(): Flow<CapturePreferences>
 

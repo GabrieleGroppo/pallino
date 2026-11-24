@@ -1,0 +1,163 @@
+package com.gabriele.pallino.ui.menu
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.gabriele.pallino.MainActivity
+import com.gabriele.pallino.PallinoApp
+import com.gabriele.pallino.data.DataEditor
+import com.gabriele.pallino.data.PROJECT_EXAMS
+import com.gabriele.pallino.data.ThemeMode
+import com.gabriele.pallino.data.UNIVERSITY
+import com.gabriele.pallino.data.demoStore
+import com.gabriele.pallino.data.local.RoomPersistence
+import com.gabriele.pallino.data.store
+import com.gabriele.pallino.logic.NO_PROJECT
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** The real app with the Labs' side menu on, on the demo's data. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SideMenuScreenTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private val app get() = ApplicationProvider.getApplicationContext<PallinoApp>()
+
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    private fun withTheMenu(test: (ActivityScenario<MainActivity>) -> Unit) {
+        runBlocking { app.awaitOpen() }
+        demoStore(RoomPersistence(app.database))
+        app.store.apply {
+            firstName = "Gabriele"
+            lastName = "Groppo"
+            sideMenu = true
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            test(it)
+        }
+    }
+
+    /** The app reads its database off this thread, where the test rule doesn't wait for it. */
+    private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    private fun described(text: String) =
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    /** The app saves off this thread too, and goes on on this one: until what it saved is [there]. */
+    private fun saved(there: (DataEditor) -> Boolean) {
+        repeat(100) {
+            rule.waitForIdle()
+            if (there(app.store)) return
+            Thread.sleep(100)
+        }
+        throw AssertionError("not saved")
+    }
+
+    /** With PALLINO_SHOTS=<folder> in the environment, the screen as it is: a PNG in that folder, to look at. */
+    private fun shot(name: String) {
+        val dir = System.getenv("PALLINO_SHOTS")?.let(::File) ?: return
+        rule.waitForIdle()
+        dir.mkdirs()
+        // the window drawn on a bitmap (captureToImage waits for a frame Robolectric doesn't draw)
+        scenario?.onActivity { a ->
+            val view = a.window.decorView
+            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(image))
+            File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test fun theAppOpensOnTasksAndTheMenuPicksASpaceAndAProject() = withTheMenu { scenario ->
+        // turning the menu on put every tab on Add's space
+        shows("7 open")
+        shot("0_tasks_university")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("All spaces, ")
+        rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
+        shows("All tasks")
+        shot("1_tasks_all")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("All spaces, ")
+        shot("2_menu")
+        rule.onNodeWithContentDescription("Exams, ", substring = true).performClick()
+        saved { it.tasksSpace == UNIVERSITY }
+        assertEquals(PROJECT_EXAMS.value, app.store.taskFilters.project)
+        assertEquals(PROJECT_EXAMS.value, app.store.noteFilters.project)
+        shows("open · University")
+        shot("3_tasks_exams")
+
+        // Notes shows the same space and project, and counts its notes in the menu
+        rule.onNodeWithText("Notes").performClick()
+        shows("Algorithms – midterm topics")
+        shot("4_notes_exams")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.waitForIdle()
+        shot("5_menu_notes")
+        // Back closes the menu first, also while it is still coming in, and Notes stays
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        shows("Algorithms – midterm topics")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onAllNodesWithContentDescription("Inbox, ", substring = true)[0].performClick()
+        saved { it.noteFilters.project == NO_PROJECT }
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
+        saved { it.tasksSpace == null }
+        assertNull(app.store.noteFilters.project)
+        shows("All notes")
+    }
+
+    @Test fun thePlusOpensAddAsAPageThatClosesBackToTheList() = withTheMenu { scenario ->
+        described("Menu: spaces and projects")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onNodeWithContentDescription("University, ", substring = true).performClick()
+        shows("University")
+        rule.onNodeWithText("Notes").performClick()
+        shows("Thesis ideas")
+        rule.onNodeWithContentDescription("Add").performClick()
+        described("Close Add")
+        // from Notes, a note
+        rule.onNodeWithContentDescription("Note, selected", substring = true).assertExists()
+        shot("6_add_from_notes")
+        rule.onNodeWithContentDescription("Close Add").performClick()
+        shows("Thesis ideas")
+        // Back from Add goes back to the list too
+        rule.onNodeWithContentDescription("Add").performClick()
+        described("Close Add")
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        shows("Thesis ideas")
+    }
+
+    @Test fun theMenuTakesTheDarkThemeAndLowColour() = withTheMenu {
+        app.store.theme = ThemeMode.Dark
+        described("Menu: spaces and projects")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("All spaces, ")
+        shot("7_menu_dark")
+        rule.onNodeWithContentDescription("Close the menu").performClick()
+        app.store.lowColour = true
+        app.store.theme = ThemeMode.Light
+        rule.waitForIdle()
+        shot("8_tasks_low_colour")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("All spaces, ")
+        shot("9_menu_low_colour")
+    }
+}

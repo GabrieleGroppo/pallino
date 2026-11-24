@@ -33,7 +33,20 @@ import com.gabriele.pallino.ui.tasks.TaskViewModel
 import com.gabriele.pallino.ui.tasks.TasksRoute
 import com.gabriele.pallino.ui.tasks.TasksViewModel
 import com.gabriele.pallino.ui.search.SearchViewModel
+import com.gabriele.pallino.ui.menu.MenuActions
+import com.gabriele.pallino.ui.menu.MenuSection
+import com.gabriele.pallino.ui.menu.SideMenuRoute
+import com.gabriele.pallino.ui.menu.SideMenuViewModel
+import com.gabriele.pallino.ui.spaces.NEW_SPACE
+import com.gabriele.pallino.data.ProjectId
+import com.gabriele.pallino.logic.NO_PROJECT
+import com.gabriele.pallino.logic.NoteKind
 import com.gabriele.pallino.ui.theme.*
+import androidx.compose.material3.DrawerState
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -176,6 +189,12 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     var taskBack by navigation::taskBack
     val taskTrail = navigation.taskTrail
     var openSpace by navigation::openSpace
+    var addBack by navigation::addBack
+    // the Labs' side menu: the spaces and projects in a drawer, Add as the + over the lists, Tasks where Back ends
+    val sideMenu = app.sideMenu
+    val home = if (sideMenu) Screen.Tasks else Screen.Capture
+    val sideMenuModel: SideMenuViewModel = viewModel(factory = SideMenuViewModel.factory(container))
+    val drawer = rememberDrawerState(DrawerValue.Closed)
 
     fun taskBackStep() {
         if (taskTrail.isNotEmpty()) openTask = taskTrail.removeAt(taskTrail.lastIndex) else screen = taskBack
@@ -209,6 +228,39 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         screen = Screen.Task
     }
 
+    /**
+     * With the side menu, the + over a list: Add as a page of its own, closed back to [from]. Empty, it takes what is
+     * shown there: a note (a list, a bookmark) from Notes, a task elsewhere, in the project chosen in the menu.
+     */
+    fun openAdd(from: Screen) {
+        val empty = capture.text.text.isBlank() && capture.title.text.isBlank() && capture.body.text.isBlank() &&
+            capture.list.body().isBlank() && capture.bookmarkUrl.text.isBlank()
+        if (empty && !capture.listening) {
+            val notes = from == Screen.Notes
+            val kind = if (notes) notesModel.uiState.value.filters.kind else NoteKind.Any
+            capture.isNote = notes
+            capture.isList = notes && kind == NoteKind.Lists
+            capture.isBookmark = notes && kind == NoteKind.Bookmarks
+            capture.preview = false
+            val project = when (from) {
+                Screen.Tasks -> tasksModel.uiState.value.filters.project
+                Screen.Notes -> notesModel.uiState.value.projectFilter
+                else -> null
+            }
+            capture.projectId = project?.takeIf { it != NO_PROJECT }?.let(::ProjectId)
+        }
+        tasksNoteFilter = null
+        addBack = from
+        screen = Screen.Capture
+    }
+
+    /** What Tasks, Notes and Focus do with the side menu on; null without it. */
+    fun menuActions(from: Screen) = if (!sideMenu) null else MenuActions(
+        onMenu = { scope.launch { drawer.open() } },
+        onSearch = { nav(NavTab.Search) },
+        onAdd = { openAdd(from) },
+    )
+
     // Dark status-bar icons only on the light screens (in the light theme): Search, the beige welcome, and every
     // header in low colour; the navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
@@ -233,10 +285,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
                     val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Archive, Screen.Templates)
                     if (overview && !hasDraft && !capture.listening) {
-                        if (appModel.openApp()) screen = Screen.Capture
+                        // the space schedules pick the space; with the side menu the app stays where it is
+                        if (appModel.openApp() && !sideMenu) screen = Screen.Capture
                     }
                 }
-                is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(Screen.Capture, open.id)
+                is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(home, open.id)
                 Open.Tasks -> {
                     tasksNoteFilter = null
                     screen = Screen.Tasks
@@ -313,15 +366,29 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
 
-    BackHandler(enabled = app.hasUser && screen != Screen.Capture) {
+    // with the side menu the app starts on Tasks, once: not again when the screen is built again with Add open
+    LaunchedEffect(app.isLoading, sideMenu) {
+        if (!app.isLoading && sideMenu && !navigation.startedOnHome) {
+            navigation.startedOnHome = true
+            if (screen == Screen.Capture) screen = Screen.Tasks
+        }
+    }
+    // the drawer belongs to the overviews: leaving them (a notification, a page opened) closes it
+    LaunchedEffect(screen) {
+        if (sideMenu && drawer.isOpen && screen != Screen.Tasks && screen != Screen.Notes && screen != Screen.Focus) drawer.snapTo(DrawerValue.Closed)
+    }
+
+    BackHandler(enabled = app.hasUser && (screen != home || (screen == Screen.Tasks && tasksNoteFilter != null))) {
         when (screen) {
             Screen.Note -> screen = noteBack
             Screen.Search -> screen = searchBack
             Screen.Task -> taskBackStep()
-            Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else Screen.Capture
+            Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else home
+            // only with the side menu: Add goes back to where its + was
+            Screen.Capture -> screen = addBack
             Screen.Space, Screen.Account, Screen.Keys -> screen = Screen.Profile
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
-            else -> screen = Screen.Capture
+            else -> screen = home
         }
     }
 
@@ -352,7 +419,22 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         LocalPictureFiles provides pictureFiles,
     ) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
-        if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else ScreenSwitch(screen) { s ->
+        if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
+            on = sideMenu, drawer = drawer,
+            menu = {
+                SideMenuRoute(
+                    sideMenuModel,
+                    section = if (screen == Screen.Notes) MenuSection.Notes else MenuSection.Tasks,
+                    onClose = { scope.launch { drawer.close() } },
+                    onOpenProfile = { screen = Screen.Profile },
+                    onManageSpaces = { screen = Screen.Profile },
+                    onNewSpace = {
+                        openSpace = NEW_SPACE
+                        screen = Screen.Space
+                    },
+                )
+            },
+        ) { ScreenSwitch(screen) { s ->
             when (s) {
                 Screen.Capture -> CaptureRoute(
                     viewModel = captureModel,
@@ -360,6 +442,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     toaster = toaster,
                     onNav = ::nav,
                     onOpenProfile = { screen = Screen.Profile },
+                    onClose = if (sideMenu) { { screen = addBack } } else null,
                 )
                 Screen.Search -> SearchRoute(
                     viewModel = search,
@@ -367,6 +450,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     focusRequest = searchFocusRequest,
                     onOpenNote = { openNoteFrom(Screen.Search, it) },
                     onOpenTask = { openTaskFrom(Screen.Search, it) },
+                    sideMenu = sideMenu,
                 )
                 Screen.Tasks -> TasksRoute(
                     viewModel = tasksModel,
@@ -374,6 +458,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onOpenTask = { openTaskFrom(Screen.Tasks, it) },
                     noteFilter = tasksNoteFilter,
                     onClearNoteFilter = { tasksNoteFilter = null },
+                    menu = menuActions(Screen.Tasks),
                 )
                 Screen.Task -> TaskRoute(
                     factory = TaskViewModel.factory(container, openTask),
@@ -390,7 +475,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     toaster = toaster,
                     // no link yet: the dialog asks for one
                     onJoinSpace = { container.openedInvite.value = "" },
-                    onBack = { screen = Screen.Capture },
+                    onBack = { screen = home },
                     onOpenSpace = {
                         openSpace = it
                         screen = Screen.Space
@@ -417,12 +502,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onReviewStarted = { reviewNow = false },
                     onNav = ::nav,
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },
+                    menu = menuActions(Screen.Focus),
                 )
                 Screen.Notes -> NotesRoute(
                     notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it) },
                     onOpenArchive = { screen = Screen.Archive },
                     onOpenTemplates = { screen = Screen.Templates },
                     scroll = notesScroll,
+                    menu = menuActions(Screen.Notes),
                 )
                 // the archived notes and lists: a note opened from here comes back here
                 Screen.Archive -> NotesRoute(
@@ -455,7 +542,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     },
                 )
             }
-        }
+        } }
 
         AnimatedVisibility(
             visible = toaster.message != null,
@@ -467,6 +554,24 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
     }
+    // registered after the screens: Back closes the menu before anything else, also while it is still coming in
+    BackHandler(enabled = sideMenu && (drawer.isOpen || drawer.targetValue == DrawerValue.Open)) { scope.launch { drawer.close() } }
+}
+
+/**
+ * The Labs' side menu around the screens when [on]: [menu] slides in from the left, from ☰ only (a swipe on a task keeps
+ * its meaning) and away with a swipe, a tap outside it or Back. Without it, the screens alone.
+ */
+@Composable
+private fun SideMenuHost(on: Boolean, drawer: DrawerState, menu: @Composable () -> Unit, content: @Composable () -> Unit) {
+    if (!on) return content()
+    ModalNavigationDrawer(
+        // as on the web: at most 328 dp, and always some of the page beside it
+        drawerContent = { BoxWithConstraints { Box(Modifier.width(minOf(328.dp, maxWidth - 56.dp))) { menu() } } },
+        drawerState = drawer,
+        gesturesEnabled = drawer.isOpen,
+        content = content,
+    )
 }
 
 /**

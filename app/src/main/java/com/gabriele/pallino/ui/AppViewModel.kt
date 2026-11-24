@@ -34,6 +34,8 @@ data class AppUiState(
     val lowColour: Boolean = false,
     val materialYou: Boolean = false,
     val noteFont: NoteFont = NoteFont.Default,
+    /** The Labs' side menu: the app opens on Tasks, the spaces and projects are in a menu, Add is a + over the lists. */
+    val sideMenu: Boolean = false,
     /** A reminder or a summary is still to come: the app needs notifications. */
     val needsNotifications: Boolean = false,
 )
@@ -54,6 +56,7 @@ class AppViewModel(
             val now = LocalDateTime.now(clock)
             AppUiState(
                 isLoading = false, hasUser = s.hasUser, theme = s.theme, lowColour = s.lowColour, materialYou = s.materialYou, noteFont = s.noteFont,
+                sideMenu = s.sideMenu,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())

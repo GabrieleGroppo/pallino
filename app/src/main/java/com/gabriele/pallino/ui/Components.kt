@@ -174,9 +174,11 @@ fun BottomNav(
     onSelect: (NavTab) -> Unit,
     modifier: Modifier = Modifier,
     preferences: NavigationPreferences = NavigationPreferences(),
+    /** The tabs shown: those [preferences] show, or fewer (the Labs' side menu has Add and Search elsewhere). */
+    tabs: List<NavTab> = preferences.visible,
 ) {
     NavigationBar(modifier = modifier, containerColor = Ink.Surface, tonalElevation = 0.dp) {
-        preferences.visible.forEach { tab ->
+        tabs.forEach { tab ->
             val label = tab.label
             val icon = navigationIcon(tab, selected == tab)
             NavigationBarItem(

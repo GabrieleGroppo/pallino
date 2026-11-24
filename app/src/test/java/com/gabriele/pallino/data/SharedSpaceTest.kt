@@ -124,5 +124,52 @@ class SharedSpaceTest {
         old.replaceAll(emptyList(), emptyList(), settings, old.spaces.toList(), emptyList(), emptyList())
         assertFalse(old.syncSpaces)
     }
+    @Test fun theSideMenuSharesTheSpaceAndPicksAProjectForTasksAndNotes() {
+        val store = editor()
+        val work = store.addSpace("Work", 0)
+        assertFalse(store.sideMenu)
+        store.sideMenu = true
+        assertTrue(store.spacesShared)
+        assertFalse(store.sharedSpaceNavigation) // no dots
+        store.taskFilters = TaskFilters(project = "old", who = "Anna", prio = 1)
+        store.showInOverviews(work, "launch")
+        assertEquals(work, store.tasksSpace)
+        assertEquals(work, store.notesSpace)
+        assertEquals(work, store.space) // Add writes there too
+        assertEquals(TaskFilters(project = "launch", prio = 1), store.taskFilters)
+        assertEquals("launch", store.noteFilters.project)
+        // the space's Inbox: what is in none of its projects
+        store.showInOverviews(work, NO_PROJECT)
+        assertEquals(NO_PROJECT, store.taskFilters.project)
+        assertEquals(NO_PROJECT, store.noteFilters.project)
+        // All spaces: no project; Add keeps its space
+        store.showInOverviews(null, "launch")
+        assertNull(store.tasksSpace)
+        assertNull(store.notesSpace)
+        assertNull(store.taskFilters.project)
+        assertNull(store.noteFilters.project)
+        assertEquals(work, store.space)
+        // off: each tab keeps its own space again
+        store.sideMenu = false
+        assertFalse(store.spacesShared)
+    }
+
+    @Test fun theSideMenuSurvivesRestartAndBackup() {
+        testPersistence(context).use { db -> editor(db).sideMenu = true }
+        testPersistence(context).use { db ->
+            val store = editor(db)
+            assertTrue(store.sideMenu)
+            val backup = Backup.read(Backup.write(store))
+            store.eraseAll()
+            assertFalse(store.sideMenu)
+            store.replaceAll(backup.tasks, backup.notes, backup.settings, backup.spaces, backup.projects, backup.places)
+            assertTrue(store.sideMenu)
+        }
+        // a backup from before the switch has no such setting: no side menu
+        val old = editor().apply { sideMenu = true }
+        val settings = Backup.read(Backup.write(old)).settings!!.toMutableMap().apply { remove("sideMenu") }
+        old.replaceAll(emptyList(), emptyList(), settings, old.spaces.toList(), emptyList(), emptyList())
+        assertFalse(old.sideMenu)
+    }
 }
 

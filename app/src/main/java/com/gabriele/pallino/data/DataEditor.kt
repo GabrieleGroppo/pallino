@@ -154,6 +154,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var navigationState = NavigationPreferences()
     private var sharedSpaceNavigationState = false
     private var syncSpacesState = false
+    private var sideMenuState = false
     private var notesSpaceState: SpaceId? = null
     private var noteFiltersState = NoteFilters()
     private var tasksSpaceState: SpaceId? = null
@@ -228,8 +229,34 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             if (v) selectSpaceScope(spaceState)
         }
 
-    /** Add, Tasks, Notes (and, with the Labs' dots, Focus) share one space: [syncSpaces] or [sharedSpaceNavigation]. */
-    val spacesShared: Boolean get() = syncSpacesState || sharedSpaceNavigationState
+    /**
+     * Labs: the spaces and their projects in a menu at the left, as the web app has them on a phone. Like the shared
+     * navigation, the space chosen there is the one of every tab.
+     */
+    var sideMenu: Boolean
+        get() = sideMenuState
+        set(v) {
+            sideMenuState = v
+            persistence?.setSetting("sideMenu", v.toString())
+            if (v) selectSpaceScope(spaceState)
+        }
+
+    /**
+     * Add, Tasks, Notes (and, with the Labs' dots or side menu, Focus) share one space: [syncSpaces],
+     * [sharedSpaceNavigation] or [sideMenu].
+     */
+    val spacesShared: Boolean get() = syncSpacesState || sharedSpaceNavigationState || sideMenuState
+
+    /**
+     * The side menu's choice: [space] in every overview (null: all of them) and, in it, only what is in [project]
+     * (`NO_PROJECT`: in none of its projects; null: all), for tasks and notes alike.
+     */
+    fun showInOverviews(space: SpaceId?, project: String?) {
+        selectSpaceScope(space)
+        val chosen = project.takeIf { tasksSpaceState != null }
+        if (taskFiltersState.project != chosen) taskFilters = taskFiltersState.copy(project = chosen)
+        if (noteFiltersState.project != chosen) noteFilters = noteFiltersState.copy(project = chosen)
+    }
 
     /** Overview screens allow All (null); Add keeps its last concrete destination until it is opened. */
     val sharedSpaceScope: SpaceId? get() = tasksSpaceState?.takeIf { spaceOf(it) != null }
@@ -658,6 +685,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         )
         sharedSpaceNavigationState = get("sharedSpaceNavigation") == "true"
         syncSpacesState = get("syncSpaces") == "true"
+        sideMenuState = get("sideMenu") == "true"
         if (spacesShared) {
             if (notesSpaceState != tasksSpaceState) noteFiltersState = noteFiltersState.forOtherSpace()
             notesSpaceState = tasksSpaceState
@@ -718,6 +746,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("speechLanguage", speechLanguageState)
         put("sharedSpaceNavigation", sharedSpaceNavigationState.toString())
         put("syncSpaces", syncSpacesState.toString())
+        put("sideMenu", sideMenuState.toString())
         put("tasksSpace", tasksSpaceState?.value.orEmpty())
         put("notesSpace", notesSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())

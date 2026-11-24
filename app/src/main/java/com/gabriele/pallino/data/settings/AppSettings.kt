@@ -40,6 +40,8 @@ data class AppSettings(
     val sharedNavigation: Boolean = false,
     /** One space on every tab: the one picked on Notes, Tasks or Add is the space of the others. */
     val syncSpaces: Boolean = false,
+    /** Labs: the spaces and their projects in a menu at the left, Add as a + over the lists, Search at the top. */
+    val sideMenu: Boolean = false,
     val autoBackup: Boolean = true,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),
     val navigation: NavigationPreferences = NavigationPreferences(),

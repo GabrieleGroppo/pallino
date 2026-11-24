@@ -527,6 +527,21 @@ Cambiando spazio si tolgono i filtri specifici per progetto, persona e tag; quel
 l'interruttore restano dopo il riavvio e nei backup. Spegnendo l'interruttore tornano le righe di spazi e le selezioni
 indipendenti delle schermate.
 
+**Menù laterale (sperimentale, spento di default)**: Profilo → *Labs* → **Side menu (experimental)**. L'app prende la
+forma della versione web sul telefono. Si apre su **Tasks**; in alto a sinistra **☰** apre un menù dal bordo sinistro,
+nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbox** (ciò che non è in nessun suo
+progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
+sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus segue lo spazio), con il
+suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno spazio, in fondo nome e *Profile &
+settings*. Si chiude con la X, uno swipe verso sinistra, un tocco fuori o Back; si apre solo da ☰, così lo swipe sulle
+task resta quello di sempre. In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
+Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks, *All*, *Notes*,
+*Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e resta piccolo nella barra. In basso solo **Tasks**,
+**Focus** (se non è nascosto) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore dello spazio che
+si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes, una lista da *Lists*,
+il progetto scelto nel menù). Lo spazio scelto è quello di ogni scheda, come con *Same space on every tab*.
+L'interruttore resta dopo il riavvio e nei backup; spegnendolo torna l'app di sempre.
+
 **Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o
 **Dark**. Al buio diventano scuri pagine, fogli, menu e schede; le intestazioni restano del colore dello spazio
 (e Focus e Profilo grigio antracite), con il bianco sopra come prima. I toni scuri degli spazi sono mescolati dal
@@ -598,7 +613,7 @@ Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei ba
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
 (tema, Low colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
-schedule e navigazione condivisa tra le schede), e in fondo la versione installata
+schedule, navigazione condivisa tra le schede e menù laterale), e in fondo la versione installata
 ("X.Y.Z+build.N", per esempio "0.15.0+build.130").
 
 **Benvenuto**: al primo avvio puoi scegliere **Online**, con accesso o registrazione a Pallino Cloud, oppure
