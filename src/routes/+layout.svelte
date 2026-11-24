@@ -5,7 +5,7 @@
 	import { page } from '$app/state';
 	import { app } from '$lib/app/AppContainer';
 	import { provideShell } from '$lib/ui/context';
-	import { ALL, kindFrom, lastSpace, rememberPlace, scopeFrom, sectionOf, type Scope, type Section } from '$lib/ui/navigation';
+	import { ALL, kindFrom, lastSpace, rememberPlace, rememberSidebar, scopeFrom, sectionOf, sidebarCollapsed, type Scope, type Section } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { Space } from '$lib/data/spaces/Space';
@@ -192,6 +192,25 @@
 		};
 	});
 
+	// ---- the sidebar, on the computer: collapsed to a strip, it comes over the page while the pointer is on the strip ----
+	let collapsed = $state(sidebarCollapsed());
+	let hovered = $state(false);
+	/** On the screen: not collapsed, or come over the page (for the list of the spaces too: S opens it). */
+	const sidebarShown = $derived(!collapsed || hovered || selector.open);
+	let hovering: ReturnType<typeof setTimeout> | undefined;
+	function hover(on: boolean) {
+		clearTimeout(hovering);
+		// not for a pointer that only crosses the strip, and not away at once for one that slips out of it
+		hovering = setTimeout(() => (hovered = on), on ? 90 : 260);
+	}
+	onDestroy(() => clearTimeout(hovering));
+	function toggleSidebar() {
+		clearTimeout(hovering);
+		hovered = false;
+		collapsed = !collapsed;
+		rememberSidebar(collapsed);
+	}
+
 	/** Add in what is shown: a task in Tasks, and in Notes what its tab has. */
 	function addHere() {
 		const kind = kindFrom(page.url);
@@ -247,6 +266,11 @@
 				if (phone.current) menu.open = true;
 				else selector.open = true;
 				break;
+			case 'b':
+				if (phone.current) break;
+				e.preventDefault();
+				toggleSidebar();
+				break;
 			case 'g':
 				pendingG = true;
 				setTimeout(() => (pendingG = false), 1200);
@@ -257,10 +281,16 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="frame" bind:this={frameEl} data-tint={tint ? '' : undefined} style={tint ? spaceStyle(tint) : undefined}>
+<div class="frame" class:collapsed={collapsed && !phone.current} bind:this={frameEl} data-tint={tint ? '' : undefined} style={tint ? spaceStyle(tint) : undefined}>
 	{#if !phone.current}
-		<div class="side">
-			<Sidebar {ui} {section} {scope} />
+		<!-- svelte-ignore a11y_no_static_element_interactions (a hover that shows it; its button and B do the same) -->
+		<div class="side" onpointerenter={(e) => collapsed && e.pointerType !== 'touch' && hover(true)} onpointerleave={() => hover(false)}>
+			{#if collapsed}
+				<button class="open" aria-label="Keep the sidebar open" title="Keep the sidebar open (B)" aria-expanded="false" onclick={toggleSidebar}><Icon name="sidebar" /></button>
+			{/if}
+			<div class="bar" class:shown={sidebarShown} inert={!sidebarShown}>
+				<Sidebar {ui} {section} {scope} oncollapse={collapsed ? undefined : toggleSidebar} />
+			</div>
 		</div>
 	{/if}
 	<div class="main">
@@ -316,6 +346,59 @@
 		position: relative;
 		z-index: 5;
 	}
+	.bar {
+		height: 100%;
+	}
+	.frame.collapsed {
+		grid-template-columns: 56px minmax(0, 1fr);
+	}
+	.open {
+		position: absolute;
+		top: 18px;
+		left: 8px;
+		width: 40px;
+		height: 40px;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		color: var(--frame-muted);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.open:hover {
+		background: var(--frame-raised);
+		color: var(--frame-title);
+	}
+	/* under its button, over the page */
+	.collapsed .bar {
+		position: absolute;
+		top: 66px;
+		bottom: 10px;
+		left: 8px;
+		width: 264px;
+		height: auto;
+		border-radius: 24px;
+		background: var(--frame);
+		box-shadow:
+			0 0 0 1px color-mix(in srgb, var(--frame-outline) 40%, transparent),
+			0 18px 48px rgba(0, 0, 0, 0.4);
+		opacity: 0;
+		visibility: hidden;
+		transform: translateX(-14px);
+		transition:
+			opacity 0.15s ease,
+			transform 0.15s ease,
+			visibility 0s 0.15s;
+	}
+	.collapsed .bar.shown {
+		opacity: 1;
+		visibility: visible;
+		transform: none;
+		transition:
+			opacity 0.15s ease,
+			transform 0.15s ease;
+	}
 	.main {
 		position: relative;
 		min-width: 0;
@@ -323,13 +406,6 @@
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
-	}
-	/* a note in full screen: no frame around it */
-	:global(:root[data-fullscreen='true']) .frame {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	:global(:root[data-fullscreen='true']) .side {
-		display: none;
 	}
 	.banner {
 		margin: 12px 24px 0 20px;

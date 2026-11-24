@@ -10,6 +10,7 @@
 				['N', 'Add a task, note, list or bookmark'],
 				['Ctrl K  or  /', 'Search'],
 				['S', 'Choose the space'],
+				['B', 'Collapse the sidebar, or keep it open'],
 				['G then T, N, L, B', 'Go to Tasks, Notes, Lists, Bookmarks'],
 				['G then P', 'Profile & settings'],
 				['?', 'These shortcuts']
@@ -34,7 +35,7 @@
 				['Ctrl P', 'Export the note as PDF (print)'],
 				['Ctrl B / I / U', 'Bold, italic, underlined'],
 				['Select, then * _ = ~ ` $ [ (', 'Put the mark around the words (twice * for bold)'],
-				['Esc', 'Back to the preview, or out of full screen'],
+				['Esc', 'Back to the preview, or out of the quick view'],
 				['Ctrl Enter', 'Save in Add']
 			]
 		]

@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { onDestroy, tick, untrack } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { goto, pushState, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
 	import { measureLater } from '$lib/ui/components/measureLater';
+	import type { NoteId } from '$lib/data/ids';
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import { NOTE_CONTENT_LABELS, NO_TAG, type NoteContent } from '$lib/logic/notes/NoteFilters';
 	import { NO_PROJECT } from '$lib/logic/tasks/TaskFilters';
@@ -30,22 +31,27 @@
 	/** This screen, to the model: another list screen may come before this one has gone. */
 	const me = {};
 
-	const scope = $derived(scopeFrom(page.url));
+	// the same words again (a note closed over the list gives the page the same address) aren't another list
+	const search = $derived(page.url.search);
+	const searchParams = $derived(new URLSearchParams(search));
+	const scope = $derived(scopeFrom({ searchParams }));
 	const quick = $derived<NoteQuick>({
-		pinned: page.url.searchParams.get('pinned') === '1',
-		unpinned: page.url.searchParams.get('pinned') === '0',
-		project: page.url.searchParams.get('noProject') === '1' ? NO_PROJECT : null,
-		open: page.url.searchParams.get('open') === '1',
-		archived: page.url.searchParams.get('archived') === '1',
-		templates: page.url.searchParams.get('templates') === '1',
-		tag: page.url.searchParams.get('tag'),
-		content: (page.url.searchParams.get('content') as NoteContent | null) ?? 'Any'
+		pinned: searchParams.get('pinned') === '1',
+		unpinned: searchParams.get('pinned') === '0',
+		project: searchParams.get('noProject') === '1' ? NO_PROJECT : null,
+		open: searchParams.get('open') === '1',
+		archived: searchParams.get('archived') === '1',
+		templates: searchParams.get('templates') === '1',
+		tag: searchParams.get('tag'),
+		content: (searchParams.get('content') as NoteContent | null) ?? 'Any'
 	});
 	/** The list shown (kind, scope, filters): where it was scrolled to is kept under it. */
-	let listKey = untrack(() => page.url.search);
+	let listKey = untrack(() => search);
 	$effect(() => {
-		vm.show(me, kind, scope, quick);
-		listKey = page.url.search;
+		// a note over it that has the whole page: nobody sees the list, it waits as when another page is shown
+		if (covered) vm.hide(me);
+		else vm.show(me, kind, scope, quick);
+		listKey = search;
 	});
 	onDestroy(() => vm.hide(me));
 	const s = $derived(vm.uiState);
@@ -67,6 +73,69 @@
 		else url.searchParams.set('content', content);
 		void goto(url.pathname + url.search, { replaceState: true, keepFocus: true, noScroll: true });
 	}
+
+	// ---- a note over the list, on the computer: in the quick view, or with the whole page ----
+	/** In the history's state: the list stays the page, the browser's Back closes the note. */
+	const over = $derived(phone.current ? null : (page.state.note ?? null));
+	const covered = $derived(over?.full === true);
+	const overId = $derived(over?.id ?? null);
+	// a window made as narrow as a phone: there a note is a page of its own
+	$effect(() => {
+		if (phone.current && page.state.note) void goto(noteHref(page.state.note.id), { replaceState: true });
+	});
+
+	function openNote(id: NoteId) {
+		pushState(noteHref(id), { note: { id, below: true } });
+	}
+	function setFull(full: boolean) {
+		if (over) replaceState(noteHref(over.id), { note: { id: over.id, full, below: over.below } });
+	}
+	/** A step back is on its way: asked twice, it would leave the list too. */
+	let closing = false;
+	function closeNote() {
+		if (!over || closing) return;
+		if (!over.below) return replaceState(page.url, {});
+		closing = true;
+		history.back();
+	}
+	// closed, its card has the keyboard again
+	let opened: NoteId | null = null;
+	$effect(() => {
+		const id = overId;
+		closing = false;
+		const was = opened;
+		opened = id;
+		if (id || !was) return;
+		void tick().then(() => {
+			if (document.activeElement === document.body) scrollEl?.querySelector<HTMLElement>(`[data-note="${CSS.escape(was)}"]`)?.focus({ preventScroll: true });
+		});
+	});
+
+	/** Its title is the tab's, and its space's colour is around it. */
+	let headers = $state.raw<NoteHeader[]>([]);
+	$effect(() => {
+		if (overId) return app.notes.observeNoteHeaders().subscribe((v) => (headers = v));
+	});
+	const overNote = $derived(overId ? headers.find((n) => n.id === overId) : undefined);
+
+	// its code comes apart from the list's, when the list is at rest: before the first click, usually
+	let QuickView = $state.raw<typeof import('./NoteQuickView.svelte').default | null>(null);
+	const loadQuickView = () =>
+		import('./NoteQuickView.svelte').then(
+			(m) => (QuickView = m.default),
+			() => {
+				// not here (a new version, no network): its page, from the server
+				if (over) location.reload();
+			}
+		);
+	$effect(() => {
+		if (overId && !QuickView) void loadQuickView();
+	});
+	onMount(() => {
+		if (phone.current) return;
+		const timer = setTimeout(() => void loadQuickView(), 1500);
+		return () => clearTimeout(timer);
+	});
 
 	// ---- a grid of cards, drawn a row at a time where it is seen ----
 	let scrollEl = $state<HTMLDivElement | null>(null);
@@ -162,103 +231,121 @@
 	}
 </script>
 
-<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} {collapsed}>
-	{#snippet tabs()}
-		{#if quick.templates}
-			<Chip icon="plus" onclick={newTemplate}>New template</Chip>
-		{:else}
-			{#each KINDS as k (k.id)}
-				<Chip
-					icon={k.id === 'all' ? undefined : k.icon}
-					pressed={kind === k.id}
-					count={s.loaded ? s.kinds[k.id] : undefined}
-					onclick={() => setParam('kind', kindParam(k.id))}>{k.label}</Chip
-				>
-			{/each}
-		{/if}
-	{/snippet}
-	{#snippet actions()}
-		{#if phone.current}
-			<Chip round icon="filters" label={filterCount > 0 ? 'Filters (active)' : 'Filters'} badge={filterCount} onclick={() => (filtersOpen = true)} />
-			{#if quick.templates || quick.archived}
-				<Chip round icon="close" label={quick.templates ? 'Close templates' : 'Close the archive'} onclick={() => goto(sectionHref('notes', scope))} />
+<svelte:head><title>{overNote?.title ?? (kind === 'lists' ? 'Lists' : kind === 'bookmarks' ? 'Bookmarks' : 'Notes')} · Pallino</title></svelte:head>
+
+<div class="list" class:covered inert={over != null}>
+	<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} {collapsed}>
+		{#snippet tabs()}
+			{#if quick.templates}
+				<Chip icon="plus" onclick={newTemplate}>New template</Chip>
 			{:else}
-				<MoreMenu
-					items={[
-						{ label: 'Templates', icon: 'template', href: sectionHref('notes', scope, { templates: '1' }) },
-						{ label: 'Archive', icon: 'archive', href: sectionHref('notes', scope, { archived: '1' }) },
-						{ label: 'Trash', icon: 'trash', href: '/trash' }
-					]}
-				/>
+				{#each KINDS as k (k.id)}
+					<Chip
+						icon={k.id === 'all' ? undefined : k.icon}
+						pressed={kind === k.id}
+						count={s.loaded ? s.kinds[k.id] : undefined}
+						onclick={() => setParam('kind', kindParam(k.id))}>{k.label}</Chip
+					>
+				{/each}
 			{/if}
-		{:else}
-			{#if !quick.templates}
-				<Chip icon="pin" pressed={quick.pinned} onclick={() => flip('pinned', quick.pinned)}>Pinned</Chip>
-				{#if kind !== 'bookmarks'}<Chip icon="listCheck" pressed={quick.open} onclick={() => flip('open', quick.open)}>With unchecked items</Chip>{/if}
+		{/snippet}
+		{#snippet actions()}
+			{#if phone.current}
+				<Chip round icon="filters" label={filterCount > 0 ? 'Filters (active)' : 'Filters'} badge={filterCount} onclick={() => (filtersOpen = true)} />
+				{#if quick.templates || quick.archived}
+					<Chip round icon="close" label={quick.templates ? 'Close templates' : 'Close the archive'} onclick={() => goto(sectionHref('notes', scope))} />
+				{:else}
+					<MoreMenu
+						items={[
+							{ label: 'Templates', icon: 'template', href: sectionHref('notes', scope, { templates: '1' }) },
+							{ label: 'Archive', icon: 'archive', href: sectionHref('notes', scope, { archived: '1' }) },
+							{ label: 'Trash', icon: 'trash', href: '/trash' }
+						]}
+					/>
+				{/if}
+			{:else}
+				{#if !quick.templates}
+					<Chip icon="pin" pressed={quick.pinned} onclick={() => flip('pinned', quick.pinned)}>Pinned</Chip>
+					{#if kind !== 'bookmarks'}<Chip icon="listCheck" pressed={quick.open} onclick={() => flip('open', quick.open)}>With unchecked items</Chip>{/if}
+				{/if}
+				<Chip solid icon="filters" badge={filterCount} onclick={() => (filtersOpen = true)}>Filters</Chip>
 			{/if}
-			<Chip solid icon="filters" badge={filterCount} onclick={() => (filtersOpen = true)}>Filters</Chip>
-		{/if}
-	{/snippet}
-	{#snippet rows()}
-		{#if phone.current && s.tags.length > 0}
-			<div class="more scroll-row" role="group" aria-label="Tags">
-				{#each s.tags as t (t)}
-					<Chip small solid pressed={quick.tag === t} onclick={() => setParam('tag', quick.tag === t ? null : t)}><b>#{t}</b></Chip>
+		{/snippet}
+		{#snippet rows()}
+			{#if phone.current && s.tags.length > 0}
+				<div class="more scroll-row" role="group" aria-label="Tags">
+					{#each s.tags as t (t)}
+						<Chip small solid pressed={quick.tag === t} onclick={() => setParam('tag', quick.tag === t ? null : t)}><b>#{t}</b></Chip>
+					{/each}
+				</div>
+			{/if}
+		{/snippet}
+	</PageHeader>
+
+	<div class="panel">
+		<div class="scroller" bind:this={scrollEl} bind:clientWidth={width} {onscroll} data-ready={s.loaded ? 'true' : undefined}>
+			{#if s.loaded && rows.length === 0}
+				<div class="empty">
+					<p>
+						{quick.pinned || quick.unpinned || (quick.project != null && !scope.inbox) || quick.open || quick.tag || quick.content !== 'Any'
+							? 'Nothing matches these filters.'
+							: quick.templates
+								? 'No templates here yet: make one with New template, or save a note as a template from its menu.'
+								: quick.archived
+									? 'Nothing archived. A note you archive waits here, out of the way.'
+									: `No ${kind === 'all' ? 'notes' : kind} here yet.`}
+					</p>
+					{#if quick.templates}<button onclick={newTemplate}>New template</button>
+					{:else if !quick.archived}<button onclick={() => openAdd(ADD_MODE[kind])}>Add one</button>{/if}
+				</div>
+			{/if}
+			<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
+				{#each $virtualizer.getVirtualItems() as item (item.key)}
+					{@const row = rows[item.index]}
+					{#if row}
+						<div class="item" data-index={item.index} use:measure style:transform={`translateY(${item.start}px)`}>
+							{#if row.kind === 'header'}
+								<h2 class:first={row.first}>{row.label}</h2>
+							{:else}
+								<div class="grid" style:grid-template-columns={`repeat(${columns}, minmax(0, 1fr))`}>
+									{#each row.notes as n (n.id)}
+										<NoteCard
+											note={n}
+											space={s.spaces.get(n.space)}
+											project={n.projectId ? s.projects.get(n.projectId) : undefined}
+											showSpace={scope.space == null}
+											onopen={phone.current ? undefined : openNote}
+										/>
+									{/each}
+								</div>
+							{/if}
+						</div>
+					{/if}
 				{/each}
 			</div>
-		{/if}
-	{/snippet}
-</PageHeader>
-
-<div class="panel">
-	<div class="scroller" bind:this={scrollEl} bind:clientWidth={width} {onscroll} data-ready={s.loaded ? 'true' : undefined}>
-		{#if s.loaded && rows.length === 0}
-			<div class="empty">
-				<p>
-					{quick.pinned || quick.unpinned || (quick.project != null && !scope.inbox) || quick.open || quick.tag || quick.content !== 'Any'
-						? 'Nothing matches these filters.'
-						: quick.templates
-							? 'No templates here yet: make one with New template, or save a note as a template from its menu.'
-							: quick.archived
-								? 'Nothing archived. A note you archive waits here, out of the way.'
-								: `No ${kind === 'all' ? 'notes' : kind} here yet.`}
-				</p>
-				{#if quick.templates}<button onclick={newTemplate}>New template</button>
-				{:else if !quick.archived}<button onclick={() => openAdd(ADD_MODE[kind])}>Add one</button>{/if}
-			</div>
-		{/if}
-		<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
-			{#each $virtualizer.getVirtualItems() as item (item.key)}
-				{@const row = rows[item.index]}
-				{#if row}
-					<div class="item" data-index={item.index} use:measure style:transform={`translateY(${item.start}px)`}>
-						{#if row.kind === 'header'}
-							<h2 class:first={row.first}>{row.label}</h2>
-						{:else}
-							<div class="grid" style:grid-template-columns={`repeat(${columns}, minmax(0, 1fr))`}>
-								{#each row.notes as n (n.id)}
-									<NoteCard
-										note={n}
-										space={s.spaces.get(n.space)}
-										project={n.projectId ? s.projects.get(n.projectId) : undefined}
-										showSpace={scope.space == null}
-									/>
-								{/each}
-							</div>
-						{/if}
-					</div>
-				{/if}
-			{/each}
 		</div>
+		<BackToTop
+			shown={scrolled}
+			onclick={() => {
+				collapsed = false;
+				scrollEl?.scrollTo({ top: 0, behavior: 'smooth' });
+			}}
+		/>
 	</div>
-	<BackToTop
-		shown={scrolled}
-		onclick={() => {
-			collapsed = false;
-			scrollEl?.scrollTo({ top: 0, behavior: 'smooth' });
-		}}
-	/>
 </div>
+
+{#if over && QuickView}
+	{#key over.id}
+		<QuickView
+			id={over.id}
+			space={overNote ? (s.spaces.get(overNote.space) ?? null) : null}
+			full={covered}
+			startEditing={over.edit}
+			onfull={setFull}
+			onclose={closeNote}
+		/>
+	{/key}
+{/if}
 
 <Dialog open={filtersOpen} label="Filters" onclose={() => (filtersOpen = false)} width={540}>
 	<div class="sheet" style={s.space ? `${spaceStyle(s.space)};--pick:var(--main);--on-pick:#fff` : undefined}>
@@ -313,6 +400,13 @@
 </Dialog>
 
 <style>
+	/* the header and the page are the frame's: this is only what a note over them keeps the keyboard from */
+	.list {
+		display: contents;
+	}
+	.list.covered {
+		visibility: hidden;
+	}
 	.panel {
 		flex-direction: column;
 	}
