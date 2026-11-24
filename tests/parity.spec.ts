@@ -82,8 +82,10 @@ test.describe('As on the phone', () => {
 		await expect(page).toHaveURL(/\/note\//);
 		await page.goto(`/notes?today=${TODAY}`);
 		await page.locator('[data-note]').first().click();
-		await expect(page.getByText('[^1]: the source')).toBeVisible();
-		await expect(page.getByText('A claim[^1]')).toBeVisible();
+		// in the note: its card, under it, has the same words
+		const note = page.locator('.pane');
+		await expect(note.getByText('[^1]: the source')).toBeVisible();
+		await expect(note.getByText('A claim[^1]')).toBeVisible();
 	});
 });
 
