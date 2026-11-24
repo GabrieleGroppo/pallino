@@ -102,7 +102,7 @@
 		position: fixed;
 		inset: 0 auto 0 0;
 		width: min(328px, calc(100vw - 56px));
-		height: 100dvh;
+		height: var(--screen);
 		max-height: none;
 		margin: 0;
 		padding: 0;

@@ -201,7 +201,7 @@
 			overflow: hidden;
 		}
 		dialog.full {
-			height: calc(100dvh - var(--keyboard, 0px) - var(--moved, 0px));
+			height: calc(var(--screen) - var(--keyboard, 0px) - var(--moved, 0px));
 			margin-top: var(--moved, 0px);
 			max-height: none;
 			border-radius: 0;

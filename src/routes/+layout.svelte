@@ -452,7 +452,7 @@
 		.frame {
 			position: relative;
 			top: var(--app-top, 0);
-			height: var(--app-height, 100dvh);
+			height: var(--app-height, var(--screen));
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-rows: minmax(0, 1fr) auto;
 		}
