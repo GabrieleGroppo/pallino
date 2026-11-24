@@ -341,6 +341,10 @@ pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di elimin
 - iPhone: provato su WebKit (Playwright, profilo iPhone 15), non su un telefono vero: notch, tastiera e app installata
   sono scritti secondo Safari ma non visti girare.
 - *Side by side*, la vista veloce e la timeline ci sono solo sul computer.
+- Da sistemare: il test «a note saved from Add with the page reloaded at once» (`tests/stability.spec.ts`) ogni tanto
+  fallisce su Firefox (24 novembre: 1 volta in un giro intero, 0 su 80 ripetizioni). Quando la nota è ancora in Add preme
+  `n` appena la pagina è caricata, forse prima che l'app ascolti i tasti: in quel momento il tasto va perso 25 volte su 25,
+  un secondo dopo no. La bozza non si perde. Manca l'attesa della lista pronta (`.scroller[data-ready="true"]`) prima di `n`.
 - Un progetto rimesso dal cestino torna in fondo alla lista dei progetti, non al suo posto.
 - Completando con `X` una task che ha sottotask aperte, dopo la domanda la selezione resta su di lei.
 - Firefox non c'è in questo contenitore: le prove sono solo su Chromium (la CI prova anche Firefox).
