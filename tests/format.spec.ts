@@ -113,6 +113,35 @@ test.describe('The bar of a note', () => {
 	});
 });
 
+test.describe('The bar before its editor', () => {
+	// the editor's code comes from the network: not from the service worker's cache, that has it at once
+	test.use({ serviceWorkers: 'block' });
+	test('what is pressed while the editor comes is done as it comes, a picture too', async ({ page }) => {
+		await start(page);
+		await page.goto('/notes');
+		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
+		await expect(page.locator('.pane h1')).toBeVisible();
+		await page.waitForTimeout(400);
+		await page.route('**/_app/immutable/chunks/*.js', async (route) => {
+			await new Promise((go) => setTimeout(go, 1500));
+			await route.continue();
+		});
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await button(page, 'To-do').click();
+		const png = await page.evaluate(async () => {
+			const canvas = new OffscreenCanvas(20, 10);
+			canvas.getContext('2d')!.fillRect(0, 0, 20, 10);
+			return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer())];
+		});
+		const chooser = page.waitForEvent('filechooser');
+		await button(page, 'Picture').click();
+		await (await chooser).setFiles({ name: 'p.png', mimeType: 'image/png', buffer: Buffer.from(png) });
+		await expect(page.locator('.cm-content')).toHaveCount(0);
+		await expect(page.locator('.cm-line').first()).toHaveText(/^- \[ \] Book the slot/, { timeout: 15_000 });
+		await expect(page.locator('.cm-line').filter({ hasText: '![](img/' })).toHaveCount(1);
+	});
+});
+
 test.describe('On a phone', () => {
 	test.use({ viewport: { width: 360, height: 640 } });
 	test('the bar is one row with Done, and scrolls', async ({ page }) => {

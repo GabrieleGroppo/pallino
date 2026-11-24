@@ -28,6 +28,8 @@
 
 	let host = $state<HTMLDivElement>();
 	let editor: NoteEditorHandle | null = null;
+	/** What the bar asked before the editor came (its chunk is on its way, the first time): done as it comes. */
+	let asked: FormatCommand[] = [];
 	// svelte-ignore state_referenced_locally (what the editor starts with; later changes come through the effect)
 	let lastSent = text;
 
@@ -51,6 +53,8 @@
 			onpictures ? (files) => onpictures?.(files) : undefined
 		);
 		editor.focus();
+		for (const command of asked) editor.format(command);
+		asked = [];
 	});
 
 	/** Puts [insert] in place of [from]..[to] (a shortcut picked), the cursor after it. */
@@ -65,7 +69,8 @@
 
 	/** What the bar asks for, done where the cursor is. */
 	export function format(command: FormatCommand) {
-		editor?.format(command);
+		if (editor) editor.format(command);
+		else asked.push(command);
 	}
 
 	// a change from elsewhere (another tab, a to-do ticked) comes into the editor; its own echo doesn't
