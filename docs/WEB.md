@@ -342,7 +342,8 @@ pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di elimin
   sono scritti secondo Safari ma non visti girare.
 - *Side by side*, la vista veloce e la timeline ci sono solo sul computer.
 - Da sistemare: il test «a note saved from Add with the page reloaded at once» (`tests/stability.spec.ts`) ogni tanto
-  fallisce su Firefox (24 novembre: 1 volta in un giro intero, 0 su 80 ripetizioni). Quando la nota è ancora in Add preme
+  fallisce su Firefox (24 novembre: 1 volta in un giro intero, 0 su 80 ripetizioni; in CI già il 23, `22784c6` e `65d506d`,
+  passato al secondo tentativo). Quando la nota è ancora in Add preme
   `n` appena la pagina è caricata, forse prima che l'app ascolti i tasti: in quel momento il tasto va perso 25 volte su 25,
   un secondo dopo no. La bozza non si perde. Manca l'attesa della lista pronta (`.scroller[data-ready="true"]`) prima di `n`.
 - Un progetto rimesso dal cestino torna in fondo alla lista dei progetti, non al suo posto.
