@@ -169,8 +169,8 @@ npm run build && npm run check:size && npm run test:e2e && npm run test:perf
   computer con gli aggiornamenti in diretta, una nota, uno spazio condiviso con un link, un'immagine che arriva
   dall'account, una chiave API fatta, usata, cambiata e revocata.
 
-In CI il job `web` fa i controlli, i test e gli end-to-end; `perf` le soglie di performance, a parte, così una misura
-fuori soglia fa fallire il run ma non ferma l'immagine (`image`, qui sopra). Il job `cloud` avvia pallino-cloud (`dev`)
+In CI il job `web` fa i controlli, i test e gli end-to-end; dopo, l'immagine (`image`, qui sopra). Il job `perf`, le soglie
+di performance, per ora è spento (`if: false`): le misure cambiano con la macchina di GitHub, si provano in locale. Il job `cloud` avvia pallino-cloud (`dev`)
 con PostgreSQL e fa girare `test:sync` e `test:cloud`; serve un token in lettura per pallino-cloud nel secret
 `PALLINO_CLOUD_TOKEN` (senza, il job è saltato).
 

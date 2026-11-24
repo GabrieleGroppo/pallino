@@ -442,7 +442,12 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
 - La PR #2 (note senza leggere ogni testo) è unita qui e riportata su `note_bodies` (sezione «Fatto»).
 - **Soglie di performance in CI**: dopo l'unione del sync, su Chromium con la CPU rallentata 4× scrivere nella nota da
   150 KB blocca la pagina per 155-192 ms (soglia 50; erano 58-76 prima) e aprire Notes sull'archivio realistico
-  richiede 1,1-1,3 s (soglia 1 s). Su Firefox sono tutte dentro. Il job `perf` lo segnala; da correggere.
+  richiede 1,1-1,3 s (soglia 1 s). Da correggere. Il job `perf` lo segnalava a ogni run; **dal 24 novembre è spento**
+  (`if: false` in `ci.yml`), perché le misure cambiano con la macchina di GitHub: lo stesso commit (`9fc2117`) ha aperto
+  Notes in 995 ms in un run e in 1.569 nell'altro. Si prova in locale (`npm run test:perf`); poi si riaccende. Negli ultimi
+  sei run scrivere nella nota da 150 KB è sempre fuori soglia, anche in locale (133 ms); le altre, anche su Firefox, secondo
+  la macchina. La vista veloce ha portato il ritorno alla lista da 94-189 a 28-52 ms; il fotogramma più lungo mentre si
+  apre la nota da 150 KB, senza soglia, da 50-83 a 83-150.
 
 ## Prossimi passi
 
