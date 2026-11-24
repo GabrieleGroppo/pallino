@@ -539,7 +539,8 @@ Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned
 *Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e resta piccolo nella barra. In basso solo **Tasks**,
 **Focus** (se non è nascosto) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore dello spazio che
 si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes, una lista da *Lists*,
-il progetto scelto nel menù). Lo spazio scelto è quello di ogni scheda, come con *Same space on every tab*.
+il progetto scelto nel menù). Il progetto sta nel riquadro *Project*, anche per le task (un `&progetto` scritto vince),
+e resta per quelle dopo. Lo spazio scelto è quello di ogni scheda, come con *Same space on every tab*.
 L'interruttore resta dopo il riavvio e nei backup; spegnendolo torna l'app di sempre.
 
 **Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o

@@ -331,8 +331,10 @@ fun CaptureScreen(
         TaskParse(if (isNote) "$title $noteText" else text, placeNames, dayParts = dayParts)
     }
     val projectsHere = ui.projects
-    // notes can also take a project from the tile; tasks keep it in the text (&project)
-    val chosenProject = if (isNote) projectsHere.firstOrNull { it.id == state.projectId } else null
+    // notes can also take a project from the tile; tasks keep it in the text (&project), except with the Labs' side menu:
+    // there, as on the web, Add opened from a project starts in it, a task too
+    val tileProject = isNote || onClose != null
+    val chosenProject = if (tileProject) projectsHere.firstOrNull { it.id == state.projectId } else null
     val stats = remember(body) { NoteStats(body) }
 
     fun go(d: Int) {
@@ -490,9 +492,14 @@ fun CaptureScreen(
             // a title left empty is taken from the text, or from a list's items (buildNote)
             onAction(CaptureAction.NoteWritten(buildNote(idx, title, noteText, if (isList) NoteType.List else NoteType.Note).copy(projectId = chosenProject?.id)))
         } else {
-            onAction(CaptureAction.TaskWritten(parse.toTask(idx), parse.projectToken))
+            // an &project written in the task wins over the tile's (side menu only)
+            val task = parse.toTask(idx).let { t -> if (parse.projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
+            onAction(CaptureAction.TaskWritten(task, parse.projectToken))
         }
+        // with the side menu the project stays for the next one, as the web app's Add keeps it
+        val keep = if (onClose != null) state.projectId else null
         state.emptied()
+        if (keep != null) state.projectId = keep
         onAction(CaptureAction.ClearBookmarkPreview)
         clearFocus()
         toaster.show(
@@ -545,7 +552,11 @@ fun CaptureScreen(
     // an &word that isn't a project yet becomes one when the task or note is saved
     val projectLabel = projectNow?.name ?: parse.projectToken?.let { "New: " + projectNameFrom(it) }
     fun pickProject(p: Project?) {
-        if (isNote) state.projectId = p?.id else setText(parse.withProject(p?.let { projectSlug(it.name) }))
+        if (isNote) state.projectId = p?.id else {
+            setText(parse.withProject(p?.let { projectSlug(it.name) }))
+            // the text says it now
+            state.projectId = null
+        }
     }
     val projectMenu = buildList {
         add(MenuEntry.Header("Project in ${cur.name}"))

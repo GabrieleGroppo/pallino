@@ -7,7 +7,9 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.gabriele.pallino.MainActivity
@@ -159,5 +161,26 @@ class SideMenuScreenTest {
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
         shot("9_menu_low_colour")
+    }
+
+    @Test fun aTaskAddedFromAProjectGoesInIt() = withTheMenu {
+        described("Menu: spaces and projects")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Exams, ", substring = true).performClick()
+        saved { it.taskFilters.project == PROJECT_EXAMS.value }
+        // the list shows the project: the + takes it from there
+        shows("open · University")
+        rule.onNodeWithContentDescription("Add").performClick()
+        described("Close Add")
+        // the project is on the tile, not written in the task
+        shows("Exams")
+        rule.onNode(hasSetTextAction()).performTextInput("Revise the graphs chapter")
+        rule.onNodeWithContentDescription("Add task").performClick()
+        saved { store -> store.tasks.any { it.title == "Revise the graphs chapter" && it.projectId == PROJECT_EXAMS } }
+        // the next one goes there too
+        rule.onNode(hasSetTextAction()).performTextInput("Book the oral exam")
+        rule.onNodeWithContentDescription("Add task").performClick()
+        saved { store -> store.tasks.any { it.title == "Book the oral exam" && it.projectId == PROJECT_EXAMS } }
     }
 }
