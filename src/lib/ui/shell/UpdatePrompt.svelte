@@ -14,7 +14,9 @@
 		update = registerSW({
 			immediate: true,
 			onNeedRefresh() {
-				needRefresh = true;
+				// the first worker, seen on its way to being active (Firefox, a page opened right after the first), isn't a
+				// new version: no worker before it has this page
+				if (navigator.serviceWorker.controller) needRefresh = true;
 			}
 		});
 	});
