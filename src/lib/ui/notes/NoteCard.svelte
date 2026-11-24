@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { NoteId } from '$lib/data/ids';
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import type { Project } from '$lib/data/projects/Project';
 	import type { Space } from '$lib/data/spaces/Space';
@@ -11,7 +12,27 @@
 	import { calloutLook } from '$lib/logic/notes/callouts';
 	import { listStyle, noteStats } from '$lib/logic/notes/NoteLanguage';
 
-	let { note, space, project, showSpace }: { note: NoteHeader; space: Space | undefined; project: Project | undefined; showSpace: boolean } = $props();
+	let {
+		note,
+		space,
+		project,
+		showSpace,
+		onopen
+	}: {
+		note: NoteHeader;
+		space: Space | undefined;
+		project: Project | undefined;
+		showSpace: boolean;
+		/** Opens it over the list, instead of at its address. */
+		onopen?: (id: NoteId) => void;
+	} = $props();
+
+	function onclick(e: MouseEvent) {
+		// another tab or window (Ctrl, Shift) is the browser's
+		if (!onopen || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		onopen(note.id);
+	}
 
 	const preview = $derived(cardPreview(note));
 	/** A list with ticks: how many are ticked, of how many (NoteViews.kt). A list's header has its whole text. */
@@ -23,7 +44,7 @@
 	let host = $derived(preview.bookmark ? new URL(preview.bookmark.url).hostname.replace(/^www\./, '') : '');
 </script>
 
-<a class="card" href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id}>
+<a class="card" href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id} {onclick}>
 	<div class="head">
 		<span class="title">
 			{#if note.type === 'bookmark'}<Icon name="bookmark" size={18} />{:else if note.type === 'list'}<Icon name="lists" size={18} />{/if}

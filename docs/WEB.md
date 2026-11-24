@@ -1,4 +1,4 @@
-# Versione web: stato (23 novembre 2026)
+# Versione web: stato (24 novembre 2026)
 
 Il piano è quello del 7 novembre 2026 (PWA in Svelte, offline-first, sync e notifiche da pallino-cloud). Qui: cosa è
 fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il perché.
@@ -12,7 +12,7 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   leader con Web Locks e `BroadcastChannel`; Playwright con le soglie.
 - **Fase 2** in gran parte: schema generato dai `createSql` di Room (versione 7, `PRAGMA user_version`, prova in CI),
   repository SQLite per dominio (task, note, spazi, progetti, luoghi, impostazioni, cestino, trasferimenti); Tasks,
-  Notes/Lists/Bookmarks, nota (anteprima, editor, espansa, schermo intero, affiancate), Add, Search, Profile, Trash;
+  Notes/Lists/Bookmarks, nota (anteprima, editor, vista veloce, pagina intera, affiancate), Add, Search, Profile, Trash;
   scorciatoie da tastiera; backup JSON v8 e note `.pallino`/`.md`/`.zip` con `fflate`; `navigator.storage.persist()`;
   promemoria con l'app aperta (API Notification, solo dalla scheda leader); formule con KaTeX (`ui/notes/math.ts`,
   stessi limiti di `NoteMath.kt`), tollerante come la libreria del telefono: una formula che KaTeX rifiuterebbe si
@@ -137,6 +137,14 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **Dove si era rimasti e la timeline** (23 novembre): `ui/notes/notePlace.ts` tiene cursore e riga in cima delle ultime
   300 note in `localStorage` (righe e un'impronta della riga del cursore, mai le parole), ritrovando la riga se il testo
   è cambiato; `logic/notes/outline.ts` legge i titoli fuori da codice e formule, `NoteTimeline.svelte` li mostra.
+- **La vista veloce di una nota** (24 novembre, solo sul computer): una nota scelta in Notes si apre sopra la lista, che
+  resta la pagina e si vede attorno attraverso il colore della cornice (`ui/notes/NoteQuickView.svelte`). È nello stato
+  della cronologia (`page.state.note`, shallow routing), con l'indirizzo della nota: Indietro la chiude, un ricarico apre
+  la sua pagina, la lista non si rimonta. *Expand* le dà tutta la pagina, accanto alla barra laterale: è lo stesso
+  `NotePane`, ciò che si sta scrivendo continua; la lista sotto si ferma. La pagina `/note/…` (dalla ricerca, da una task,
+  da Add) è sempre intera, e torna alla vista veloce. Non ci sono più la nota centrata sulla cornice e *Full screen*.
+- **La barra laterale si chiude** (24 novembre): il suo pulsante, o `B`, la riduce a una striscia di 56 px
+  (`pallino.sidebar` in `localStorage`); col puntatore sulla striscia compare sopra la pagina, e il pulsante la riapre.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Misure
@@ -332,7 +340,7 @@ pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di elimin
 
 - iPhone: provato su WebKit (Playwright, profilo iPhone 15), non su un telefono vero: notch, tastiera e app installata
   sono scritti secondo Safari ma non visti girare.
-- *Side by side*, *Expand*, lo schermo intero e la timeline ci sono solo sul computer.
+- *Side by side*, la vista veloce e la timeline ci sono solo sul computer.
 - Un progetto rimesso dal cestino torna in fondo alla lista dei progetti, non al suo posto.
 - Completando con `X` una task che ha sottotask aperte, dopo la domanda la selezione resta su di lei.
 - Firefox non c'è in questo contenitore: le prove sono solo su Chromium (la CI prova anche Firefox).

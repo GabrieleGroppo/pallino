@@ -25,12 +25,12 @@
 	import NoteHistoryDialog from '$lib/ui/cloud/NoteHistoryDialog.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 
-	type View = 'center' | 'wide' | 'full';
+	type View = 'quick' | 'full';
 	let {
 		id,
 		split = false,
 		focused = true,
-		view = 'center',
+		view = 'full',
 		onview = () => {},
 		onback,
 		onclose = undefined,
@@ -44,8 +44,10 @@
 		/** One of two notes side by side: a smaller header. */
 		split?: boolean;
 		focused?: boolean;
+		/** On the computer: over the list it was chosen in, to look at it quickly, or the whole page. */
 		view?: View;
-		onview?: (v: View) => void;
+		/** The other view is asked for, while [editing] or not. */
+		onview?: (v: View, editing: boolean) => void;
 		onback: () => void;
 		onclose?: () => void;
 		onkeep?: () => void;
@@ -74,6 +76,13 @@
 	async function stopEditing() {
 		editing = false;
 		await vm.finishEditing();
+	}
+
+	/** Its other view: what is written, and where, is kept first, so that another page finds it. */
+	async function show(v: View) {
+		if (keeping) keepNow();
+		await vm.flush();
+		onview(v, editing);
 	}
 
 	// as on the phone, deleting a note asks first (it goes to the trash for 30 days, and Undo brings it back)
@@ -136,7 +145,7 @@
 		if (e.key === 'Escape') {
 			if (menuOpen) menuOpen = false;
 			else if (editing) void stopEditing();
-			else if (view === 'full') onview('center');
+			else if (view === 'quick' && !split) onback();
 			return;
 		}
 		// the browser's print would print the app around the note: Ctrl P prints the note, as Export as PDF
@@ -296,9 +305,9 @@
 		<button class="edit" onclick={onback}>Back</button>
 	</article>
 {:else if s.note}
-	<article class="pane" class:split class:edge={view !== 'center' && !split} class:focused={split && focused} style={spaceStyle(s.space)} aria-label={s.note.title}>
+	<article class="pane" class:split class:edge={view === 'full' && !split && !phone.current} class:focused={split && focused} style={spaceStyle(s.space)} aria-label={s.note.title}>
 		<div class="bar">
-			{#if !split}
+			{#if !split && view === 'full'}
 				<button class="round" aria-label="Back to notes" title="Back" onclick={onback}><Icon name="back" /></button>
 			{/if}
 			<a class="crumb" href={sectionHref('notes', { space: s.note.space, project: s.note.projectId })}>
@@ -369,18 +378,13 @@
 				<button class="round" aria-label="Close this note" title="Close this note" onclick={onclose}><Icon name="close" size={16} /></button>
 			{:else if !phone.current}
 				<span class="sep"></span>
-				<button class="pill" title="Open another note side by side" onclick={onsideBySide}><Icon name="split" />Side by side</button>
-				<button
-					class="round"
-					class:on={view === 'wide'}
-					aria-pressed={view === 'wide'}
-					aria-label={view === 'wide' ? 'Back to centered' : 'Expand'}
-					title={view === 'wide' ? 'Back to centered' : 'Expand'}
-					onclick={() => onview(view === 'wide' ? 'center' : 'wide')}><Icon name="expand" /></button
-				>
-				<button class="pill" class:on={view === 'full'} aria-pressed={view === 'full'} onclick={() => onview(view === 'full' ? 'center' : 'full')}
-					><Icon name="fullscreen" />{view === 'full' ? 'Exit · Esc' : 'Full screen'}</button
-				>
+				<button class="pill" title="Open another note side by side" aria-label="Side by side" onclick={onsideBySide}><Icon name="split" /><span class="words">Side by side</span></button>
+				{#if view === 'quick'}
+					<button class="round" aria-label="Expand" title="Expand" onclick={() => show('full')}><Icon name="expand" /></button>
+					<button class="round" aria-label="Close" title="Close (Esc)" onclick={onback}><Icon name="close" size={18} /></button>
+				{:else}
+					<button class="round" aria-label="Back to the quick view" title="Back to the quick view" onclick={() => show('quick')}><Icon name="reduce" /></button>
+				{/if}
 			{/if}
 		</div>
 
@@ -598,6 +602,10 @@
 		align-items: center;
 		gap: 10px;
 	}
+	/* one row: the crumb gets shorter */
+	.pane:not(.split) .bar {
+		flex-wrap: nowrap;
+	}
 	.split .bar {
 		gap: 8px;
 	}
@@ -621,8 +629,7 @@
 	.pill:hover {
 		background: rgba(0, 0, 0, 0.27);
 	}
-	.round.on,
-	.pill.on {
+	.round.on {
 		background: #fff;
 		color: var(--main);
 	}
@@ -682,6 +689,18 @@
 		gap: 8px;
 		font-size: 15px;
 		font-weight: 500;
+		flex: none;
+		white-space: nowrap;
+	}
+	@container pane (max-width: 660px) {
+		.pill {
+			width: 44px;
+			padding: 0;
+			justify-content: center;
+		}
+		.pill .words {
+			display: none;
+		}
 	}
 	.menu-wrap {
 		position: relative;
@@ -935,7 +954,6 @@
 		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
 	}
 	:global(:root[data-colour='low']) .round.on,
-	:global(:root[data-colour='low']) .pill.on,
 	:global(:root[data-colour='low']) .edit {
 		background: var(--main);
 		color: #fff;

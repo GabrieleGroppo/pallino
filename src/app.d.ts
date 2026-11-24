@@ -5,7 +5,10 @@ declare global {
 		// interface Error {}
 		// interface Locals {}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** The note open over the list of notes. */
+			note?: import('$lib/ui/navigation').NoteOver;
+		}
 		// interface Platform {}
 	}
 }

@@ -513,7 +513,7 @@ test.describe('Notes, as on the phone', () => {
 		await expect(page.locator('[data-note]')).toContainText('Reading');
 		// back from a note, the tab it was opened from
 		await page.locator('[data-note]').click();
-		await page.getByRole('button', { name: 'Back to notes' }).click();
+		await page.locator('.pane').getByRole('button', { name: 'Close', exact: true }).click();
 		await expect(views.getByRole('button', { name: 'Bookmarks' })).toHaveAttribute('aria-pressed', 'true');
 		await views.getByRole('button', { name: 'Notes' }).click();
 		await expect(page.locator('[data-note]')).toHaveCount(7);
