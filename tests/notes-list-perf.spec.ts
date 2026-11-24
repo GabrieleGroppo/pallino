@@ -58,7 +58,8 @@ async function openAndBack(page: Page, index: number) {
 		await new Promise((r) => setTimeout(r, 300));
 		const t1 = performance.now();
 		history.back();
-		while (!document.querySelector('[data-note]')) await frame();
+		// the note may be over the list, that is there all along: it has to be gone too
+		while (!document.querySelector('[data-note]') || document.querySelector('.pane')) await frame();
 		await frame();
 		return { opened, back: performance.now() - t1 };
 	}, index);
@@ -106,6 +107,7 @@ test('Notes on a realistic archive @perf', async ({ page, browserName }, info) =
 	await page.evaluate(() => (document.querySelectorAll('[data-note]')[2] as HTMLElement).click());
 	await expect(page.locator('.pane h1')).toBeVisible();
 	await page.goBack();
+	await expect(page.locator('.pane')).toHaveCount(0);
 	await expect(page.locator('[data-note]').first()).toBeVisible();
 	await page.waitForTimeout(500);
 	measures.scrollMovedPx = Math.abs((await scroller.evaluate((el) => el.scrollTop)) - scrolled);

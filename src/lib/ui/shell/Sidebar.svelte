@@ -20,12 +20,15 @@
 		ui,
 		section,
 		scope,
+		oncollapse,
 		onclose
 	}: {
 		ui: ShellUiState;
 		/** The section shown, or null on a page of its own (a note, Profile). */
 		section: Section | null;
 		scope: Scope;
+		/** Leaves the page its room: a button beside the space selector. */
+		oncollapse?: () => void;
 		onclose?: () => void;
 	} = $props();
 
@@ -60,7 +63,12 @@
 			<button class="close" aria-label="Close the menu" onclick={onclose}><Icon name="close" size={22} /></button>
 		</div>
 	{:else}
-		<SpaceSelector />
+		<div class="top">
+			<SpaceSelector />
+			{#if oncollapse}
+				<button class="collapse" aria-label="Collapse the sidebar" title="Collapse the sidebar (B)" aria-expanded="true" onclick={oncollapse}><Icon name="sidebar" /></button>
+			{/if}
+		</div>
 
 		<div class="quick">
 			<button class="add" onclick={() => openAdd()} aria-keyshortcuts="n">
@@ -178,6 +186,30 @@
 	}
 	.close:active {
 		background: var(--frame-raised);
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.top > :global(.selector) {
+		flex: 1;
+	}
+	.collapse {
+		width: 40px;
+		height: 40px;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		color: var(--frame-faint);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+	}
+	.collapse:hover {
+		background: var(--frame-raised);
+		color: var(--frame-title);
 	}
 	.quick {
 		display: flex;

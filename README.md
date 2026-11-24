@@ -31,7 +31,7 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   scorrendo diventa piccolo nella barra in alto, un **+** piccolo sopra la lista (Add a pagina piena, nel colore dello
   spazio), fogli dal basso, task e note a pagina piena, schede su due colonne. Tiene conto di notch, tastiera e zoom dei
   campi di Safari.
-- **Notes**: schede (Pinned e Others), filtri Pinned, With unchecked items, tag e checklist; la **nota** centrata, espansa, a schermo intero o **due note affiancate** con la maniglia
+- **Notes**: schede (Pinned e Others), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina o **due note affiancate** con la maniglia
   per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
   scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; to-do

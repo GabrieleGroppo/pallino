@@ -45,6 +45,15 @@
 		justify-content: center;
 		transition: background-color 0.2s ease;
 	}
+	/*
+	 * An iPhone keeps 34 px for its home indicator, a line that takes the last 13 of them: the names go down toward it, as
+	 * in its own bars, instead of staying over all of that room. (Android's, with its three buttons, is all taken.)
+	 */
+	@supports (-webkit-touch-callout: none) {
+		.bottom {
+			padding-bottom: max(8px, calc(var(--safe-bottom) - 10px));
+		}
+	}
 	[aria-current] {
 		color: var(--text);
 		font-weight: 700;

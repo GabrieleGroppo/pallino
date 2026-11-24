@@ -65,6 +65,8 @@
 	/* the room the phone keeps for itself: the status bar above, the gesture bar below */
 	--safe-top: env(safe-area-inset-top, 0px);
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
+	/* the height of a phone's screen */
+	--screen: 100dvh;
 	--shadow-float: 0 1px 2px rgba(16, 16, 22, 0.08), 0 6px 20px rgba(16, 16, 22, 0.14);
 	--shadow-menu: 0 0 0 1px rgba(16, 16, 22, 0.06), 0 12px 36px rgba(16, 16, 22, 0.28);
 	font-family: Roboto, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -213,6 +215,24 @@ body {
 html {
 	-webkit-text-size-adjust: 100%;
 	text-size-adjust: 100%;
+}
+
+/*
+ * Installed on an iPhone the page starts under the status bar, but dvh (and the height of the page, 100%) is the screen
+ * without it: a strip of the frame, as high as the status bar, stayed under the sections (WebKit 254868, 301994). vh is
+ * the whole screen. Where the system draws the status bar itself the page starts under it and --safe-top is 0: there vh
+ * is too much, and dvh is the page.
+ */
+@media (display-mode: standalone) and (max-width: 860px) {
+	@supports (-webkit-touch-callout: none) {
+		:root {
+			--screen: min(100vh, calc(100dvh + var(--safe-top)));
+		}
+		html,
+		body {
+			height: var(--screen);
+		}
+	}
 }
 
 @media (max-width: 860px) {

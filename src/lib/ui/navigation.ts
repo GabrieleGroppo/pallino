@@ -16,8 +16,23 @@ export interface Scope {
 
 export const ALL: Scope = { space: null, project: null };
 
+/**
+ * A note open over the list it was chosen in, on the computer: what the history keeps of it. The list stays the page,
+ * under it, and the address is the note's (NotesScreen.svelte).
+ */
+export interface NoteOver {
+	id: NoteId;
+	/** To the edges of the page, instead of the quick view. */
+	full?: boolean;
+	/** It opens in the editor. */
+	edit?: boolean;
+	/** The step before it in the history is the list alone. */
+	below?: boolean;
+}
+
 const LAST_SECTION = 'pallino.section';
 const LAST_SPACE = 'pallino.space';
+const SIDEBAR = 'pallino.sidebar';
 
 /**
  * The section of [pathname] ("/notes?space=…" → notes), or null for another page (a note, Profile). "/lists" and
@@ -80,7 +95,25 @@ export function rememberPlace(section: Section, kind: NoteKind, space: SpaceId |
 	}
 }
 
-export function scopeFrom(url: URL): Scope {
+/** Whether the sidebar was left collapsed on this computer. */
+export function sidebarCollapsed(): boolean {
+	try {
+		return localStorage.getItem(SIDEBAR) === 'collapsed';
+	} catch {
+		return false;
+	}
+}
+
+export function rememberSidebar(collapsed: boolean) {
+	try {
+		if (collapsed) localStorage.setItem(SIDEBAR, 'collapsed');
+		else localStorage.removeItem(SIDEBAR);
+	} catch {
+		// not kept: it is open at the next start
+	}
+}
+
+export function scopeFrom(url: Pick<URL, 'searchParams'>): Scope {
 	const space = (url.searchParams.get('space') as SpaceId | null) || null;
 	const project = (url.searchParams.get('project') as ProjectId | null) || null;
 	// of all spaces together, "no project" is a filter of Notes: an inbox is a space's
