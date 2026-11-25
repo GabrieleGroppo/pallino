@@ -533,7 +533,9 @@ nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbo
 progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
 sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus segue lo spazio), con il
 suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno spazio, in fondo nome e *Profile &
-settings*. Si chiude con la X, uno swipe verso sinistra, un tocco fuori o Back; si apre solo da ☰, così lo swipe sulle
+settings*. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
+mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
+Si chiude con la X, uno swipe verso sinistra, un tocco fuori o Back; si apre solo da ☰, così lo swipe sulle
 task resta quello di sempre.
 In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
 Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks, *All*, *Notes*,

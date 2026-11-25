@@ -23,6 +23,7 @@ Tests, docs, refactors and CI get no line.
 - Labs → Side menu: the app as the web app on a phone. ☰ opens the spaces with their Inbox and projects, and how much
   each holds; the one picked is shown in Tasks and Notes. Add is a + over the lists, Search is at the top, the chips
   are views (Today, Next 7 days, Assigned to me; Notes, Lists, Bookmarks), and the app opens on Tasks.
+- With Side menu: each space has an icon, the shape of its colour, and so have the kinds of note.
 
 ### Changed
 

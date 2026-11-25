@@ -61,14 +61,14 @@ import com.gabriele.pallino.ui.PallinoLogo
 import com.gabriele.pallino.ui.PallinoWordmark
 import com.gabriele.pallino.ui.ProfilePhotoImage
 import com.gabriele.pallino.ui.RoundIconButton
+import com.gabriele.pallino.ui.spaces.AllSpacesIcon
+import com.gabriele.pallino.ui.spaces.SpaceIcon
 import com.gabriele.pallino.ui.theme.Appearance
 import com.gabriele.pallino.ui.theme.Brand
 import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import com.gabriele.pallino.ui.theme.header
-import com.gabriele.pallino.ui.theme.main
-import com.gabriele.pallino.ui.theme.pale
 
 /* The Labs' side menu, as the web app has it on a phone: the spaces and their projects at the left, ☰ to open it. */
 
@@ -147,12 +147,11 @@ fun SideMenuSheet(
         ) {
             MenuEntry(
                 "All spaces", state.all.of(section), state.space == null, h, chosen, bold = true,
-                lead = { Icon(AppIcons.Layers, null, tint = h.fg, modifier = Modifier.size(20.dp)) },
+                lead = { AllSpacesIcon(state.spaces.map { it.space }, h) },
             ) { pick(null) }
             state.spaces.forEach { s ->
                 val id = s.space.id
                 val open = id !in closed
-                val dot = if (Appearance.lowColour) s.space.main else s.space.pale
                 MenuEntry(
                     s.space.name, s.count.of(section), state.space == id && project == null, h, chosen, bold = true,
                     lead = {
@@ -167,7 +166,8 @@ fun SideMenuSheet(
                         ) {
                             Icon(AppIcons.ChevronDown, null, tint = h.fg.copy(alpha = 0.75f), modifier = Modifier.size(18.dp).rotate(turn))
                         }
-                        Box(Modifier.size(10.dp).background(dot, CircleShape))
+                        // the space shown keeps its mark when one of its projects is chosen
+                        SpaceIcon(s.space, on = state.space == id, h)
                     },
                     leadWidth = 0.dp,
                 ) { pick(id) }

@@ -322,9 +322,12 @@ fun NotesScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (withMenu) {
-                    // the menu picks the space and the project; here, what kind of note
-                    listOf("All" to NoteKind.Any, "Notes" to NoteKind.Text, "Lists" to NoteKind.Lists, "Bookmarks" to NoteKind.Bookmarks).forEach { (name, kind) ->
-                        ScopeChip(name, filters.kind == kind, null, h.strong, h.onStrong, h, height = 40.dp) {
+                    // the menu picks the space and the project; here, what kind of note, with Add's icons
+                    listOf(
+                        Triple("All", NoteKind.Any, null), Triple("Notes", NoteKind.Text, AppIcons.NoteDoc),
+                        Triple("Lists", NoteKind.Lists, AppIcons.Bullets), Triple("Bookmarks", NoteKind.Bookmarks, AppIcons.Bookmark),
+                    ).forEach { (name, kind, icon) ->
+                        ScopeChip(name, filters.kind == kind, null, h.strong, h.onStrong, h, height = 40.dp, icon = icon) {
                             onAction(NotesAction.FiltersChanged(filters.copy(kind = kind)))
                         }
                     }
