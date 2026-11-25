@@ -18,6 +18,12 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- A pomodoro timer on Focus: the tomato at the top right opens it. The focus and the break last as long as you set
+  (25 and 5 minutes to start with); start, pause, skip or stop it, and a notification rings when the focus ends and
+  when the break ends, with the app closed too. While one is going, the tomato shows the time left.
+
 ## [0.15.1] - 2026-11-23
 
 ### Fixed

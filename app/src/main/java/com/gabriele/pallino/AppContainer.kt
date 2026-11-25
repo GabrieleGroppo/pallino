@@ -1,6 +1,7 @@
 package com.gabriele.pallino
 
 import com.gabriele.pallino.data.capture.CaptureDraftRepository
+import com.gabriele.pallino.data.focus.PomodoroRepository
 import java.time.Clock
 import com.gabriele.pallino.logic.notes.ExtractNoteTasks
 import com.gabriele.pallino.data.ai.LocalModelRepository
@@ -77,6 +78,8 @@ class AppContainer(
     blobScheduler: com.gabriele.pallino.data.blobs.BlobScheduler? = null,
     /** The API keys of the Pallino Cloud account; none in tests that don't need them. */
     val keys: com.gabriele.pallino.data.keys.ApiKeyRepository? = null,
+    /** The pomodoro going on this phone (Focus → the tomato); none in tests that don't need it. */
+    val pomodoro: PomodoroRepository? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

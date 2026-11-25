@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
+import com.gabriele.pallino.ui.theme.PomodoroColours
 
 /** The design's 24×24 stroke icons, built from the same SVG path data. Tint them with Icon(tint = …). */
 object AppIcons {
@@ -121,5 +122,23 @@ object AppIcons {
     val Link = stroke("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1")
     /** A picture: a frame, a hill and the sun. */
     val Picture = stroke("M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 16l5-5 4 4 2-2 5 5M15.5 8.5h.01")
+    /**
+     * A tomato, the pomodoro on Focus: red with green leaves, shown with `tint = Color.Unspecified`; tinted, it is
+     * one colour (low colour).
+     */
+    val Tomato: ImageVector =
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(pathData = addPathNodes("M12 7.3C7 7.3 3 10.4 3 14.3S7 21.3 12 21.3s9-3.1 9-7-4-7-9-7z"), fill = SolidColor(PomodoroColours.Focus))
+            .addPath(
+                pathData = addPathNodes("M12 7.8 7.4 7.7M12 7.8l4.6-.1M12 7.8l-2.9 2.6M12 7.8l2.9 2.6M12 7.8c0-1.7.5-3 1.7-4"),
+                stroke = SolidColor(PomodoroColours.Break), strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            )
+            .build()
+    val Minus = stroke("M5 12h14", 2.2f)
+    val Play = stroke("M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L8.7 4.5a.8.8 0 0 0-1.2.7z", 1.6f, filled = true)
+    val Pause = stroke("M8 5.5v13M16 5.5v13", 3.2f)
+    /** The tomato in outline, one colour like the other icons: in low colour. */
+    val TomatoOutline = stroke("M9.2 7.6C5.6 8.3 3 10.9 3 14.3c0 3.9 4 7 9 7s9-3.1 9-7c0-3.4-2.6-6-6.2-6.7M12 8.2 8 7.6M12 8.2l4-.6M12 8.2 9.6 11M12 8.2 14.4 11M12 8.2c0-1.8.5-3.1 1.7-4.2")
     val History = stroke("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2")
 }

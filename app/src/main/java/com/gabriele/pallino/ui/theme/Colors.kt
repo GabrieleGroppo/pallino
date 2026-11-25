@@ -130,6 +130,14 @@ object Ink {
     val Wordmark get() = if (dark) Color.White else Brand.Brown
 }
 
+/** The pomodoro's tomato in red and green, whatever the theme: on Focus and its Pomodoro page. */
+object PomodoroColours {
+    /** The tomato, and the focus on the Pomodoro page. */
+    val Focus = Color(0xFFE5483B)
+    /** Its leaves, and the break. */
+    val Break = Color(0xFF34A853)
+}
+
 /**
  * Pallino's own colours, apart from the spaces': the logo (a white dot on beige, like the app icon) and the
  * welcome screen. Kept in one place so that the dot and the icon can later become the user's choice.
