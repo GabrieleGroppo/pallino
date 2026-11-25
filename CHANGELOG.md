@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-25
+
 ### Added
 
 - The release stack serves pallino-web 6b5d1c6. In the web app, on a computer, a note opens over its list in a quick view,
