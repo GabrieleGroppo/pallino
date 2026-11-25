@@ -3,7 +3,7 @@
  * space drawn in its palette's tones (--main, --container, --bg, --dark, set where a space is shown). The dark theme
  * mixes the spaces' tones with the dark page, as the app does.
  *
- * Low colour (Profile, data-colour="low" on the root; ui/theme/Theme.kt): the frame and the headers drawn in a space's
+ * Low colour (how the app looks unless High colour is on in Profile: data-colour="low" on the root; ui/theme/Theme.kt): the frame and the headers drawn in a space's
  * colour turn grey (--backdrop) with the page's text, and cards take a neutral chip; the space's colour stays for its
  * name, its dots and the main buttons. The frame's tokens change here; each space header says what it becomes.
  */
@@ -131,6 +131,13 @@
 	--frame-pill-hover: #3e3e48;
 	--frame-pill-faint: #c9c9d3;
 	--frame-strong-hover: #dcdce3;
+}
+
+/* before the app has read the theme (data-theme), the computer's: a dark one doesn't start with a white page */
+@media (prefers-color-scheme: dark) {
+	:root[data-colour='low']:not([data-theme]) {
+		--frame: #0d0d10;
+	}
 }
 
 :root[data-colour='low'][data-theme='dark'] {

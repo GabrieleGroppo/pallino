@@ -12,6 +12,7 @@
 				['S', 'Choose the space'],
 				['B', 'Collapse the sidebar, or keep it open'],
 				['G then T, N, L, B', 'Go to Tasks, Notes, Lists, Bookmarks'],
+				['G then D, F', 'Timeline (the day), Pomodoro (the focus)'],
 				['G then P', 'Profile & settings'],
 				['?', 'These shortcuts']
 			]

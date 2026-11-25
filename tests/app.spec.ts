@@ -637,11 +637,9 @@ test.describe('Projects and the keyboard', () => {
 	});
 });
 
-test.describe('Low colour', () => {
-	test('grey frame and headers, the space’s colour on its marks; kept after a reload', async ({ page }) => {
+test.describe('Colour', () => {
+	test('grey frame and headers, the space’s colour on its marks; High colour brings it back, kept after a reload', async ({ page }) => {
 		await start(page);
-		await page.goto('/profile');
-		await page.getByLabel('Low colour').check();
 		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
 		await page.goto('/notes');
 		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).click();
@@ -656,11 +654,13 @@ test.describe('Low colour', () => {
 		});
 		await expect(pane).toHaveCSS('background-color', backdrop);
 		await expect(pane.getByRole('button', { name: 'Edit', exact: true })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
-		await page.reload();
-		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
 		await page.goto('/profile');
-		await page.getByLabel('Low colour').uncheck();
+		await page.getByLabel('High colour').check();
 		await expect(page.locator('html')).not.toHaveAttribute('data-colour', 'low');
+		await page.reload();
+		await expect(page.locator('html')).not.toHaveAttribute('data-colour', 'low');
+		await page.getByLabel('High colour').uncheck();
+		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
 	});
 });
 

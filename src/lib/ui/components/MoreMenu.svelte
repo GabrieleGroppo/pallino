@@ -2,11 +2,11 @@
 	import Chip from './Chip.svelte';
 	import Icon from './Icon.svelte';
 
-	/** The ⋯ of a phone's header: where else the page leads, in a list that drops under it. */
-	let { items }: { items: { label: string; icon: string; href: string }[] } = $props();
+	/** The ⋯ of a header: where else the page leads, or what else it does, in a list that drops under it. */
+	let { items, label: name }: { items: { label: string; icon: string; href?: string; onclick?: () => void }[]; label?: string } = $props();
 
 	let open = $state(false);
-	const label = $derived(`More: ${items.map((i) => i.label.toLowerCase()).join(', ')}`);
+	const label = $derived(name ?? `More: ${items.map((i) => i.label.toLowerCase()).join(', ')}`);
 </script>
 
 <svelte:window
@@ -21,8 +21,18 @@
 		<!-- a touch outside closes it, and does nothing to what is under the finger -->
 		<button class="cover" aria-label="Close" tabindex="-1" onclick={() => (open = false)}></button>
 		<div class="menu" role="menu">
-			{#each items as item (item.href)}
-				<a role="menuitem" href={item.href} onclick={() => (open = false)}><Icon name={item.icon} />{item.label}</a>
+			{#each items as item (item.label)}
+				{#if item.href}
+					<a role="menuitem" href={item.href} onclick={() => (open = false)}><Icon name={item.icon} />{item.label}</a>
+				{:else}
+					<button
+						role="menuitem"
+						onclick={() => {
+							open = false;
+							item.onclick?.();
+						}}><Icon name={item.icon} />{item.label}</button
+					>
+				{/if}
 			{/each}
 		</div>
 	{/if}
@@ -31,6 +41,13 @@
 <style>
 	.wrap {
 		position: relative;
+	}
+	/* on the computer, as tall as the chips beside it */
+	@media (min-width: 861px) {
+		.wrap :global(.chip.round) {
+			width: 36px;
+			height: 36px;
+		}
 	}
 	.cover {
 		position: fixed;
@@ -53,7 +70,14 @@
 		display: flex;
 		flex-direction: column;
 	}
-	a {
+	.menu button {
+		border: 0;
+		background: none;
+		color: inherit;
+		text-align: left;
+	}
+	.menu a,
+	.menu button {
 		display: flex;
 		align-items: center;
 		gap: 14px;
@@ -63,8 +87,15 @@
 		font-size: 16px;
 		text-decoration: none;
 	}
-	a:active {
+	.menu a:active,
+	.menu button:active {
 		background: var(--chip);
+	}
+	@media (hover: hover) {
+		.menu a:hover,
+		.menu button:hover {
+			background: var(--chip);
+		}
 	}
 	.menu :global(.ico) {
 		color: var(--muted);

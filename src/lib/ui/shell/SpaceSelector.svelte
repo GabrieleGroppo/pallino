@@ -6,7 +6,7 @@
 	import { shell } from '$lib/ui/context';
 	import { keptView, sectionHref, sectionOf } from '$lib/ui/navigation';
 	import SpaceMenu from './SpaceMenu.svelte';
-	import SpaceTile from './SpaceTile.svelte';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 
 	/**
 	 * Which space is shown, and the way to another: at the top of the sidebar, a list that drops under it. The page stays
@@ -62,7 +62,7 @@
 		title="Choose the space (S)"
 		onclick={() => (selector.open = !selector.open)}
 	>
-		<SpaceTile space={row?.space ?? null} size={34} />
+		<SpaceIcon space={row?.space ?? null} spaces={ui.spaces.map((r) => r.space)} frame size={30} />
 		<span class="words">
 			<span class="name">{name}</span>
 			<span class="sub">{row ? `${row.projects.length} ${row.projects.length === 1 ? 'project' : 'projects'}` : `${ui.spaces.length} ${ui.spaces.length === 1 ? 'space' : 'spaces'}`}</span>

@@ -4,7 +4,7 @@
 	import type { Person, Space } from '$lib/data/spaces/Space';
 	import { grow } from '$lib/ui/components/grow';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import SpaceTile from '$lib/ui/shell/SpaceTile.svelte';
+	import SpaceIcon from './SpaceIcon.svelte';
 	import { PALETTES, PALETTE_NAMES, spaceStyle } from '$lib/ui/theme/palettes';
 	import AddRow from './AddRow.svelte';
 
@@ -77,7 +77,7 @@
 <article class="space-card" class:open style={spaceStyle(space)} aria-label={space.name}>
 	<h2>
 		<button class="head" aria-expanded={open} aria-controls={id} onclick={ontoggle}>
-			<SpaceTile {space} size={42} />
+			<SpaceIcon {space} size={36} />
 			<span class="words"><span class="name">{space.name}</span><span class="sub">{summary}</span></span>
 			<Icon name="chevronDown" size={22} />
 		</button>
