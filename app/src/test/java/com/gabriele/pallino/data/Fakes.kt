@@ -211,19 +211,28 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
     override suspend fun setCurrentSpace(space: SpaceId) { capturePreferences.value = capturePreferences.value.copy(currentSpace = space) }
     val tasksPreferences = MutableStateFlow(com.gabriele.pallino.data.settings.TasksPreferences())
     override fun observeTasksPreferences() = tasksPreferences
-    override suspend fun showTasksOf(space: SpaceId?) { tasksPreferences.value = tasksPreferences.value.copy(space = space) }
     override suspend fun setTaskFilters(filters: com.gabriele.pallino.logic.TaskFilters) { tasksPreferences.value = tasksPreferences.value.copy(filters = filters) }
+    override suspend fun showInOverviews(space: SpaceId?, project: String?) {
+        val chosen = project.takeIf { space != null }
+        tasksPreferences.value = tasksPreferences.value.let { it.copy(space = space, filters = it.filters.copy(project = chosen)) }
+        notesPreferences.value = notesPreferences.value.let { it.copy(space = space, filters = it.filters.copy(project = chosen)) }
+    }
     val notesPreferences = MutableStateFlow(com.gabriele.pallino.data.settings.NotesPreferences())
     override fun observeNotesPreferences() = notesPreferences
-    override suspend fun showNotesOf(space: SpaceId?) { notesPreferences.value = notesPreferences.value.copy(space = space) }
+    override suspend fun showSpace(space: SpaceId?) {
+        tasksPreferences.value = tasksPreferences.value.copy(space = space)
+        notesPreferences.value = notesPreferences.value.copy(space = space)
+    }
     override suspend fun setNoteFilters(filters: com.gabriele.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
+    override suspend fun updateSavedNoteFilters(
+        change: (com.gabriele.pallino.data.settings.SavedNoteFilters) -> com.gabriele.pallino.data.settings.SavedNoteFilters,
+    ) { notesPreferences.value = notesPreferences.value.let { it.copy(savedFilters = change(it.savedFilters)) } }
     val settings = MutableStateFlow(com.gabriele.pallino.data.settings.AppSettings())
     override fun observeSettings() = settings
     override suspend fun getSettings() = settings.value
     /** The space [applyOpeningSpace] picks, as the schedules would. */
     var openingSpace: SpaceId? = null
     override suspend fun applyOpeningSpace(task: TaskId?): SpaceId? = openingSpace
-    override suspend fun alignOverviewsOnAdd() = Unit
     override suspend fun updateSettings(change: (com.gabriele.pallino.data.settings.AppSettings) -> com.gabriele.pallino.data.settings.AppSettings) {
         settings.value = change(settings.value)
     }

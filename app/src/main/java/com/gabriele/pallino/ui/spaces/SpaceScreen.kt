@@ -72,6 +72,7 @@ import com.gabriele.pallino.ui.sharing.InviteDialog
 import com.gabriele.pallino.data.qualifiedProjectName
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.common.EntryScope
+import com.gabriele.pallino.ui.common.HoldPageGestures
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -103,6 +104,7 @@ fun SpaceScreen(state: SpaceUiState, viewModel: SpaceViewModel, onBack: () -> Un
     val index = state.space?.id ?: NEW_SPACE
     // a new space is a draft until Create: leaving the page without it makes nothing
     val isNew = state.isNew
+    HoldPageGestures(isNew)
     val space = state.space
     val scope = rememberCoroutineScope()
     fun act(action: SpaceAction) = viewModel.onAction(action)

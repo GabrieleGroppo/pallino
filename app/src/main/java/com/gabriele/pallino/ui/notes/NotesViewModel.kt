@@ -20,6 +20,7 @@ import com.gabriele.pallino.data.notes.NoteHeader
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.settings.NotesPreferences
+import com.gabriele.pallino.data.settings.SavedNoteFilter
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.trash.TrashRepository
@@ -49,8 +50,6 @@ data class NotesUiState(
     val spaces: List<Space> = emptyList(),
     /** The space shown, or null for all of them. */
     val space: Space? = null,
-    /** One space for every overview, chosen from the rail. */
-    val sharedNavigation: Boolean = false,
     /** Where a new template goes: the space shown, else Add's. */
     val newTemplateSpace: SpaceId? = null,
     /** The projects of the space shown. */
@@ -62,6 +61,10 @@ data class NotesUiState(
     /** The project chosen: an id, [NO_PROJECT], or null for any. */
     val projectFilter: String? = null,
     val activeTag: String? = null,
+    /** The filters the user kept, without those for a tag nothing here has. */
+    val savedFilters: List<SavedNoteFilter> = emptyList(),
+    /** The names of every filter kept, those not shown here too: a name is there once. */
+    val filterNames: List<String> = emptyList(),
     val pinned: List<NoteCardUi> = emptyList(),
     val others: List<NoteCardUi> = emptyList(),
     /** How many notes are in the archive (the Archive button says it). */
@@ -71,6 +74,9 @@ data class NotesUiState(
     val selected: Set<NoteId> = emptySet(),
 ) {
     val count: Int get() = pinned.size + others.size
+
+    /** The kept filter that is the one applied, if any: the project shown isn't part of it. */
+    val appliedFilter: SavedNoteFilter? get() = filters.copy(project = null).let { now -> savedFilters.firstOrNull { it.filters == now } }
 }
 
 internal fun noteCount(n: Int) = if (n == 1) "1 note" else "$n notes"
@@ -80,6 +86,12 @@ sealed interface NotesAction {
     data class ProjectPicked(val project: String?) : NotesAction
     data class TagPicked(val tag: String?) : NotesAction
     data class FiltersChanged(val filters: NoteFilters) : NotesAction
+    /** A kept filter: applied, or taken off when it is the one applied. The project shown stays. */
+    data class SavedFilterPicked(val id: String) : NotesAction
+    /** Keeps the filters applied now as [name], in the place of the one with that name. */
+    data class FilterSaved(val name: String) : NotesAction
+    data class SavedFilterRenamed(val id: String, val name: String) : NotesAction
+    data class SavedFilterDeleted(val id: String) : NotesAction
     data class SelectionToggled(val id: NoteId) : NotesAction
     data object SelectionCleared : NotesAction
     /** The selected notes go to the archive, or come back from it. */
@@ -137,7 +149,7 @@ class NotesViewModel(
     ): NotesUiState {
         val templates = mode == NotesMode.Templates
         val archive = mode == NotesMode.Archive
-        val chosen = if (prefs.sharedNavigation) prefs.space else if (templates) tScope?.let(::SpaceId) else prefs.space
+        val chosen = if (templates) tScope?.let(::SpaceId) else prefs.space
         val space = spaceList.firstOrNull { it.id == chosen }
         val scope = space?.id
         val spaceProjects = if (scope != null) projectList.filter { it.space == scope } else emptyList()
@@ -158,9 +170,11 @@ class NotesViewModel(
         // in the archive a pin doesn't count: it is kept for when the note comes back
         val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }.map(::card)
         return NotesUiState(
-            isLoading = false, mode = mode, spaces = spaceList, space = space, sharedNavigation = prefs.sharedNavigation,
+            isLoading = false, mode = mode, spaces = spaceList, space = space,
             newTemplateSpace = scope ?: prefs.currentSpace, projects = spaceProjects, tags = tags, filters = filters,
             projectFilter = projectFilter, activeTag = activeTag, pinned = pinned,
+            savedFilters = prefs.savedFilters.all.filter { it.filters.keeping(emptyList(), tags) == it.filters },
+            filterNames = prefs.savedFilters.all.map { it.name },
             others = (if (archive || templates) visible else visible.filter { !it.pinned }).map(::card),
             archivedCount = all.count { !it.isTemplate && it.archived }, navigation = prefs.navigation,
         )
@@ -169,14 +183,11 @@ class NotesViewModel(
     fun onAction(action: NotesAction) {
         val state = uiState.value
         when (action) {
-            is NotesAction.ScopePicked -> {
-                if (mode == NotesMode.Templates || state.sharedNavigation) {
-                    saved[TEMPLATE_PROJECT] = null
-                    saved[TEMPLATE_TAG] = null
-                }
-                if (mode == NotesMode.Templates && !state.sharedNavigation) saved[TEMPLATE_SPACE] = action.space?.value
-                else viewModelScope.launch { settings.showNotesOf(action.space) }
-            }
+            is NotesAction.ScopePicked -> if (mode == NotesMode.Templates) {
+                saved[TEMPLATE_PROJECT] = null
+                saved[TEMPLATE_TAG] = null
+                saved[TEMPLATE_SPACE] = action.space?.value
+            } else viewModelScope.launch { settings.showSpace(action.space) }
             is NotesAction.ProjectPicked ->
                 if (mode == NotesMode.Templates) saved[TEMPLATE_PROJECT] = action.project
                 else viewModelScope.launch { settings.setNoteFilters(state.filters.copy(project = action.project)) }
@@ -184,6 +195,29 @@ class NotesViewModel(
                 if (mode == NotesMode.Templates) saved[TEMPLATE_TAG] = action.tag
                 else viewModelScope.launch { settings.setNoteFilters(state.filters.copy(tag = action.tag)) }
             is NotesAction.FiltersChanged -> viewModelScope.launch { settings.setNoteFilters(action.filters) }
+            is NotesAction.SavedFilterPicked -> state.savedFilters.firstOrNull { it.id == action.id }?.let { picked ->
+                val filters = if (picked == state.appliedFilter) NoteFilters() else picked.filters
+                viewModelScope.launch { settings.setNoteFilters(filters.copy(project = state.filters.project)) }
+            }
+            is NotesAction.FilterSaved -> {
+                val filter = SavedNoteFilter(action.name, state.filters)
+                viewModelScope.launch { settings.updateSavedNoteFilters { it.with(filter) } }
+            }
+            is NotesAction.SavedFilterRenamed -> viewModelScope.launch {
+                settings.updateSavedNoteFilters { saved ->
+                    saved.all.firstOrNull { it.id == action.id }?.let { saved.with(it.copy(name = action.name)) } ?: saved
+                }
+            }
+            is NotesAction.SavedFilterDeleted -> appScope.launch {
+                var deleted: IndexedValue<SavedNoteFilter>? = null
+                settings.updateSavedNoteFilters { saved ->
+                    deleted = saved.all.withIndex().firstOrNull { it.value.id == action.id }
+                    saved.without(action.id)
+                }
+                deleted?.let { (at, filter) ->
+                    messages.show("“${filter.name}” deleted", "Undo") { settings.updateSavedNoteFilters { it.with(filter, at) } }
+                }
+            }
             is NotesAction.SelectionToggled -> {
                 val ids = selection.value
                 val id = action.id.value

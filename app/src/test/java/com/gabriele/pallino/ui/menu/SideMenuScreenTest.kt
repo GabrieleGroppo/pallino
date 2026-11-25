@@ -1,0 +1,307 @@
+package com.gabriele.pallino.ui.menu
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.centerLeft
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.gabriele.pallino.MainActivity
+import com.gabriele.pallino.PallinoApp
+import com.gabriele.pallino.data.DataEditor
+import com.gabriele.pallino.data.PROJECT_EXAMS
+import com.gabriele.pallino.data.ThemeMode
+import com.gabriele.pallino.data.UNIVERSITY
+import com.gabriele.pallino.data.demoStore
+import com.gabriele.pallino.data.local.RoomPersistence
+import com.gabriele.pallino.data.settings.SavedNoteFilter
+import com.gabriele.pallino.data.store
+import com.gabriele.pallino.logic.NO_PROJECT
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** The real app and its side menu, on the demo's data. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SideMenuScreenTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private val app get() = ApplicationProvider.getApplicationContext<PallinoApp>()
+
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    private fun withTheMenu(test: (ActivityScenario<MainActivity>) -> Unit) {
+        runBlocking { app.awaitOpen() }
+        demoStore(RoomPersistence(app.database))
+        app.store.apply {
+            firstName = "Gabriele"
+            lastName = "Groppo"
+            selectSpaceScope(UNIVERSITY)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            test(it)
+        }
+    }
+
+    /** The app reads its database off this thread, where the test rule doesn't wait for it. */
+    private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    private fun described(text: String) =
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    /** The app saves off this thread too, and goes on on this one: until what it saved is [there]. */
+    private fun saved(there: (DataEditor) -> Boolean) {
+        repeat(100) {
+            rule.waitForIdle()
+            if (there(app.store)) return
+            Thread.sleep(100)
+        }
+        throw AssertionError("not saved")
+    }
+
+    /** With PALLINO_SHOTS=<folder> in the environment, the screen as it is: a PNG in that folder, to look at. */
+    private fun shot(name: String) {
+        val dir = System.getenv("PALLINO_SHOTS")?.let(::File) ?: return
+        rule.waitForIdle()
+        dir.mkdirs()
+        // the window drawn on a bitmap (captureToImage waits for a frame Robolectric doesn't draw)
+        scenario?.onActivity { a ->
+            val view = a.window.decorView
+            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(image))
+            File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test fun theAppOpensOnTasksAndTheMenuPicksASpaceAndAProject() = withTheMenu { scenario ->
+        shows("7 open")
+        shot("0_tasks_university")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("All spaces, ")
+        rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
+        shows("All tasks")
+        shot("1_tasks_all")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("All spaces, ")
+        shot("2_menu")
+        rule.onNodeWithContentDescription("Exams, ", substring = true).performClick()
+        saved { it.overviewSpace == UNIVERSITY }
+        assertEquals(PROJECT_EXAMS.value, app.store.taskFilters.project)
+        assertEquals(PROJECT_EXAMS.value, app.store.noteFilters.project)
+        shows("open · University")
+        shot("3_tasks_exams")
+
+        // Notes shows the same space and project, and counts its notes in the menu
+        rule.onNodeWithText("Notes").performClick()
+        shows("Algorithms – midterm topics")
+        shot("4_notes_exams")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.waitForIdle()
+        shot("5_menu_notes")
+        // Back closes the menu first, also while it is still coming in, and Notes stays
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        shows("Algorithms – midterm topics")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onAllNodesWithContentDescription("Inbox, ", substring = true)[0].performClick()
+        saved { it.noteFilters.project == NO_PROJECT }
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
+        saved { it.overviewSpace == null }
+        assertNull(app.store.noteFilters.project)
+        shows("All notes")
+    }
+
+    @Test fun thePlusOpensAddAsAPageThatClosesBackToTheList() = withTheMenu { scenario ->
+        described("Menu: spaces and projects")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onNodeWithContentDescription("University, ", substring = true).performClick()
+        shows("University")
+        rule.onNodeWithText("Notes").performClick()
+        shows("Thesis ideas")
+        rule.onNodeWithContentDescription("Add").performClick()
+        described("Close Add")
+        // from Notes, a note
+        rule.onNodeWithContentDescription("Note, selected", substring = true).assertExists()
+        shot("6_add_from_notes")
+        rule.onNodeWithContentDescription("Close Add").performClick()
+        shows("Thesis ideas")
+        // Back from Add goes back to the list too
+        rule.onNodeWithContentDescription("Add").performClick()
+        described("Close Add")
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        shows("Thesis ideas")
+    }
+
+    @Test fun theMenuTakesTheThemesAndBothColours() = withTheMenu {
+        app.store.theme = ThemeMode.Dark
+        described("Menu: spaces and projects")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("All spaces, ")
+        shot("7_menu_dark")
+        rule.onNodeWithContentDescription("Close the menu").performClick()
+        app.store.theme = ThemeMode.Light
+        rule.waitForIdle()
+        shot("8_tasks_low_colour")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("All spaces, ")
+        shot("9_menu_low_colour")
+        rule.onNodeWithContentDescription("Close the menu").performClick()
+        app.store.lowColour = false
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("All spaces, ")
+        shot("10_menu_high_colour")
+    }
+
+    @Test fun aTaskAddedFromAProjectGoesInIt() = withTheMenu {
+        described("Menu: spaces and projects")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Exams, ", substring = true).performClick()
+        saved { it.taskFilters.project == PROJECT_EXAMS.value }
+        // the list shows the project: the + takes it from there
+        shows("open · University")
+        rule.onNodeWithContentDescription("Add").performClick()
+        described("Close Add")
+        // the project is on the tile, not written in the task
+        shows("Exams")
+        rule.onNode(hasSetTextAction()).performTextInput("Revise the graphs chapter")
+        rule.onNodeWithContentDescription("Add task").performClick()
+        saved { store -> store.tasks.any { it.title == "Revise the graphs chapter" && it.projectId == PROJECT_EXAMS } }
+        // the next one goes there too
+        rule.onNode(hasSetTextAction()).performTextInput("Book the oral exam")
+        rule.onNodeWithContentDescription("Add task").performClick()
+        saved { store -> store.tasks.any { it.title == "Book the oral exam" && it.projectId == PROJECT_EXAMS } }
+    }
+
+    /** A drag over the whole window, from and to shares of it. */
+    private fun drag(fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        rule.onAllNodes(isRoot())[0].performTouchInput {
+            swipe(Offset(width * fromX, height * fromY), Offset(width * toX, height * toY), durationMillis = 500)
+        }
+        rule.waitForIdle()
+    }
+
+    private fun onSearch() = rule.onAllNodesWithContentDescription("Search notes and tasks").fetchSemanticsNodes().isNotEmpty()
+    private fun menuOpen() = rule.onAllNodes(hasContentDescription("All spaces, ", substring = true) and isDisplayedNode())
+        .fetchSemanticsNodes().isNotEmpty()
+
+    /** The menu is composed while closed too, out of the window at the left. */
+    private fun isDisplayedNode() = SemanticsMatcher("in the window") { it.boundsInRoot.width > 0f && it.boundsInRoot.right > 0f }
+
+    @Test fun aPullDownAtTheTopOpensSearchAndBackReturnsToThePage() = withTheMenu { scenario ->
+        fun back() = scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        shows("7 open")
+        drag(0.5f, 0.4f, 0.5f, 0.7f) // the list
+        described("Search notes and tasks")
+        back()
+        shows("7 open")
+        drag(0.5f, 0.15f, 0.5f, 0.4f) // the header, which doesn't scroll
+        described("Search notes and tasks")
+        back()
+        shows("7 open")
+
+        // over a note: the note is there again, and Back from it still goes to Notes
+        rule.onNodeWithText("Notes").performClick()
+        shows("Thesis ideas")
+        rule.onNodeWithText("Thesis ideas").performClick()
+        shows("Federated learning")
+        described("Back")
+        drag(0.5f, 0.4f, 0.5f, 0.75f)
+        described("Search notes and tasks")
+        back()
+        described("Archive")
+        shows("Federated learning")
+        back()
+        described("Menu: spaces and projects")
+    }
+
+    @Test fun aPullThatScrolledTheListDoesNotOpenSearch() = withTheMenu {
+        described("Menu: spaces and projects")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
+        shows("All tasks")
+        drag(0.5f, 0.8f, 0.5f, 0.35f)
+        drag(0.5f, 0.35f, 0.5f, 0.9f)
+        assertFalse(onSearch())
+    }
+
+    @Test fun nothingOpensWhileTheFiltersAreOpen() = withTheMenu {
+        shows("7 open")
+        rule.onNodeWithContentDescription("Filters").performClick()
+        shows("Hide completed")
+        drag(0.5f, 0.55f, 0.5f, 0.85f)
+        assertFalse(onSearch())
+        drag(0.2f, 0.6f, 0.9f, 0.6f)
+        assertFalse(menuOpen())
+        rule.onNodeWithText("Hide completed").assertExists()
+    }
+
+    @Test fun aSwipeToTheRightOpensTheMenuAlsoFromATask() = withTheMenu {
+        shows("7 open")
+        val task = app.store.tasks.first { it.title == "Submit Machine Learning assignment" }
+        assertFalse(menuOpen())
+        rule.onNodeWithText(task.title).performTouchInput { swipe(centerLeft, Offset(width * 2f, centerY), durationMillis = 300) }
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { menuOpen() }
+        // swiped right, the task isn't completed
+        assertFalse(app.store.tasks.first { it.id == task.id }.done)
+        rule.onNodeWithContentDescription("Close the menu").performClick()
+        rule.waitUntil(5_000) { !menuOpen() }
+        // Notes has it too; a task's page doesn't
+        rule.onNodeWithText("Notes").performClick()
+        shows("Thesis ideas")
+        drag(0.3f, 0.7f, 0.95f, 0.7f)
+        rule.waitUntil(5_000) { menuOpen() }
+    }
+
+    @Test fun aFilterIsMadeFromThePlusAndAppliedWithATap() = withTheMenu {
+        described("Menu: spaces and projects")
+        rule.onNodeWithText("Notes").performClick()
+        described("New filter")
+        // the tags aren't in the header any more
+        rule.onAllNodesWithContentDescription("Filter by #", substring = true).assertCountEquals(0)
+        rule.onNodeWithContentDescription("New filter").performClick()
+        shows("Save filter")
+        rule.onNodeWithText("Save filter").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Tags: #thesis").performScrollTo().performClick()
+        saved { it.noteFilters.tag == "thesis" }
+        rule.onNodeWithText("Save filter").assertIsEnabled()
+        // naming it is left out: a dialog with a text field never lets Robolectric rest (Material's alone either)
+        rule.onNodeWithText("Show 1 note").performClick()
+        app.store.apply { savedNoteFilters = savedNoteFilters.with(SavedNoteFilter("For the thesis", noteFilters)) }
+        described("Filter For the thesis, selected")
+        rule.onNodeWithContentDescription("Filter For the thesis, selected").performClick()
+        saved { it.noteFilters.tag == null }
+        described("Filter For the thesis")
+        rule.onNodeWithContentDescription("Filter For the thesis").performClick()
+        saved { it.noteFilters.tag == "thesis" }
+    }
+}

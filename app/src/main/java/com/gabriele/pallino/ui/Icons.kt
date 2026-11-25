@@ -115,6 +115,17 @@ object AppIcons {
     val Skip = stroke("M6 6l8 6-8 6zM18 6v12", 2.2f)
     val Undo = stroke("M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3")
     val Folder = stroke("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
+    /** The side menu's button (Labs), and what it holds: every space, a space's Inbox, the settings. */
+    val Menu = stroke("M4 6h16M4 12h16M4 18h16")
+    val Layers = stroke("M12 3l9 5-9 5-9-5zM3 13l9 5 9-5")
+    val Inbox = stroke("M3 13l3-8h12l3 8v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 13h5l1.5 3h5L16 13h5")
+    val Settings = stroke(
+        circle(12f, 12f, 3f) + "M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1" +
+            "a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1" +
+            "a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1" +
+            "a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z",
+        1.8f,
+    )
     val Import = stroke("M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M8 11l4 4 4-4M12 15V3")
     val Export = stroke("M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M16 7l-4-4-4 4M12 3v12")
     /** Two notes joining into one: Merge. */

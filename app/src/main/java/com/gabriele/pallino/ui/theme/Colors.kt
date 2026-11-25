@@ -62,8 +62,8 @@ val Space.pale get() = tones.container
 object Appearance {
     var theme by mutableStateOf(ThemeMode.System)
     var systemDark by mutableStateOf(false)
-    /** Low colour: headers become neutral, and a space's colour is kept for its name, dots and main buttons. */
-    var lowColour by mutableStateOf(false)
+    /** Low colour, unless high colour is chosen: neutral headers, with a space's colour for its name, dots and main buttons. */
+    var lowColour by mutableStateOf(true)
     /** Material You: the neutral colours ([Ink]) come from the phone's wallpaper, when it has some ([wallpaper]). */
     var materialYou by mutableStateOf(false)
     /** The wallpaper's colours, null before Android 12. */

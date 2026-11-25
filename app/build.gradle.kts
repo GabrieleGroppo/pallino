@@ -152,6 +152,8 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.animation)
     implementation(libs.compose.material3)
+    // the spaces' icons in the side menu
+    implementation(libs.graphics.shapes)
     implementation(libs.room.runtime)
     // installs the Baseline Profile on phones whose store doesn't
     implementation(libs.profileinstaller)

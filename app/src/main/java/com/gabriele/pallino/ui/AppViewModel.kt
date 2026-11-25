@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDateTime
 
@@ -31,7 +30,7 @@ data class AppUiState(
     /** Someone has said who they are; until then the welcome screen. */
     val hasUser: Boolean = false,
     val theme: ThemeMode = ThemeMode.System,
-    val lowColour: Boolean = false,
+    val lowColour: Boolean = true,
     val materialYou: Boolean = false,
     val noteFont: NoteFont = NoteFont.Default,
     /** A reminder or a summary is still to come: the app needs notifications. */
@@ -58,19 +57,16 @@ class AppViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())
 
-    /** The app comes to the screen: true when the space schedules picked a space for Add. */
-    suspend fun openApp(): Boolean = settings.applyOpeningSpace() != null
+    /** The app comes to the screen: the space schedules may pick the space shown. */
+    suspend fun openApp() {
+        settings.applyOpeningSpace()
+    }
 
     /** A reminder was tapped: its task's space is opened; false when the task is gone. */
     suspend fun openTask(id: TaskId): Boolean {
         if (tasks.getTask(id) == null) return false
         settings.applyOpeningSpace(id)
         return true
-    }
-
-    /** Going to Add: with the shared navigation on All spaces, the overviews follow Add's space. */
-    fun goingToAdd() {
-        viewModelScope.launch { settings.alignOverviewsOnAdd() }
     }
 
     /** An empty template in [space], to write at once. */

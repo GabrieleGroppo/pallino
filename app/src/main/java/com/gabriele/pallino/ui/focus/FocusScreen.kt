@@ -1,7 +1,13 @@
 package com.gabriele.pallino.ui.focus
 
+import com.gabriele.pallino.ui.menu.AddButton
+import com.gabriele.pallino.ui.menu.MenuActions
+import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.menu.NavBarHeight
+
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
+import com.gabriele.pallino.ui.common.HoldPageGestures
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import java.time.LocalDate
 import com.gabriele.pallino.ui.*
@@ -94,12 +100,13 @@ fun FocusRoute(
     onReviewStarted: () -> Unit = {},
     pomodoro: PomodoroViewModel? = null,
     onOpenPomodoro: () -> Unit = {},
+    menu: MenuActions,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val timer = pomodoro?.uiState?.collectAsStateWithLifecycle()
     // read by the tomato alone: its countdown doesn't redraw the page
     val pomodoroState = { timer?.value ?: PomodoroUiState(isLoading = false) }
-    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, pomodoroState, onOpenPomodoro)
+    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, menu, pomodoroState, onOpenPomodoro)
 }
 
 @Composable
@@ -110,6 +117,8 @@ fun FocusScreen(
     onOpenTask: (TaskId) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
+    /** ☰ and Search at the top, Add as a + over the list. */
+    menu: MenuActions,
     pomodoro: () -> PomodoroUiState = { PomodoroUiState(isLoading = false) },
     onOpenPomodoro: () -> Unit = {},
 ) {
@@ -122,11 +131,13 @@ fun FocusScreen(
         }
     }
     BackHandler(enabled = reviewing) { reviewing = false }
+    // the review's cards are swiped every way
+    HoldPageGestures(reviewing)
     if (state.isLoading) return
     if (reviewing) {
         ReviewDeck(state, viewModel, onExit = { reviewing = false })
     } else {
-        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, pomodoro, onOpenPomodoro)
+        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, menu = menu, pomodoro = pomodoro, onOpenPomodoro = onOpenPomodoro)
     }
 }
 
@@ -135,10 +146,9 @@ fun FocusScreen(
 @Composable
 private fun FocusList(
     state: FocusUiState, onAction: (FocusAction) -> Unit, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit,
-    pomodoro: () -> PomodoroUiState, onOpenPomodoro: () -> Unit,
+    menu: MenuActions, pomodoro: () -> PomodoroUiState, onOpenPomodoro: () -> Unit,
 ) {
     val selectedSpace = state.space
-    val scope = selectedSpace?.id
     val ranked = state.ranked
     val today = state.todayQueue.size
 
@@ -147,16 +157,15 @@ private fun FocusList(
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize().background(h.bg)) {
     Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
+        Box(Modifier.statusBarsPadding()) { MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch) }
         Column(
-            Modifier
-                .statusBarsPadding()
-                .padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+            Modifier.padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(Modifier.collapsible(collapsing), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                    if (state.sharedNavigation) Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
                         Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
                         Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
@@ -164,10 +173,6 @@ private fun FocusList(
                 }
                 // the pomodoro: a little lighter than the other buttons on a header, as Filters in Tasks and Notes
                 PomodoroButton(pomodoro, if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f), h.fg, onOpenPomodoro)
-            }
-            // the dots on the right pick a space; All spaces is this button, as in Tasks and Notes
-            if (state.sharedNavigation) {
-                ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { onAction(FocusAction.ScopePicked(null)) }
             }
             // review today, Tinder style
             Row(
@@ -206,7 +211,7 @@ private fun FocusList(
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Ink.Surface)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
         ) {
             if (ranked.isEmpty()) {
                 Text(
@@ -249,7 +254,10 @@ private fun FocusList(
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, { onAction(FocusAction.ScopePicked(it)) }, Modifier.align(Alignment.CenterEnd))
+    AddButton(
+        selectedSpace?.main ?: Ink.Accent, if (selectedSpace != null) Color.White else Ink.OnAccent, menu.onAdd,
+        Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = NavBarHeight + 16.dp),
+    )
     }
 }
 

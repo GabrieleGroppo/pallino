@@ -35,6 +35,7 @@ import com.gabriele.pallino.data.settings.DayParts
 import com.gabriele.pallino.data.settings.PomodoroLengths
 import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.settings.QuickToggleOrder
+import com.gabriele.pallino.data.settings.SavedNoteFilters
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -128,7 +129,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var cloudAiStepsState = emptySet<AiStep>()
     private var dayPartsState = DayParts()
     private var pomodoroState = PomodoroLengths()
-    private var swipeRightState = SwipeAction.Complete
     private var autoBackupState = true
     private var speechLanguageState = ""
     private var swipeLeftState = SwipeAction.Snooze
@@ -154,24 +154,22 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     }.getOrDefault(emptyList())
 
     private var navigationState = NavigationPreferences()
-    private var sharedSpaceNavigationState = false
-    private var syncSpacesState = false
-    private var notesSpaceState: SpaceId? = null
     private var noteFiltersState = NoteFilters()
-    private var tasksSpaceState: SpaceId? = null
+    private var savedNoteFiltersState = SavedNoteFilters()
+    private var overviewSpaceState: SpaceId? = null
     private var taskFiltersState = TaskFilters()
 
-    /** Space currently shown on Capture; shared so Tasks opens on the same colour. */
+    /** The space Add writes to. Picking one shows it in every overview too. */
     var space: SpaceId
         get() = spaceState
-        set(v) {
-            if (spacesShared) selectSpaceScope(v) else {
-                val changed = spaceState != v
-                spaceState = v
-                persistence?.setSetting("space", v.value)
-                if (changed) recordSpaceChoice(v)
-            }
-        }
+        set(v) = selectSpaceScope(v)
+
+    /** Add's space gone with the data it was in: the first one, the overviews as they are. */
+    private fun keepAddOnASpace() {
+        if (spaceOf(spaceState) != null) return
+        spaceState = spaces.first().id
+        persistence?.setSetting("space", spaceState.value)
+    }
 
     var spaceOpening: SpaceOpeningPreferences
         get() = spaceOpeningState
@@ -209,39 +207,36 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             navigationState.settings().forEach { (k, value) -> persistence?.setSetting(k, value) }
         }
 
-    /** Labs: opt-in trial of one space selection across Add, Tasks, Notes and Focus. */
-    var sharedSpaceNavigation: Boolean
-        get() = sharedSpaceNavigationState
-        set(v) {
-            sharedSpaceNavigationState = v
-            persistence?.setSetting("sharedSpaceNavigation", v.toString())
-            if (v) selectSpaceScope(spaceState)
-        }
+    /**
+     * The side menu's choice: [space] in every overview (null: all of them) and, in it, only what is in [project]
+     * (`NO_PROJECT`: in none of its projects; null: all), for tasks and notes alike.
+     */
+    fun showInOverviews(space: SpaceId?, project: String?) {
+        selectSpaceScope(space)
+        val chosen = project.takeIf { overviewSpaceState != null }
+        if (taskFiltersState.project != chosen) taskFilters = taskFiltersState.copy(project = chosen)
+        if (noteFiltersState.project != chosen) noteFilters = noteFiltersState.copy(project = chosen)
+    }
 
     /**
-     * One space on every tab, with the screens as they are (chips on Notes and Tasks, dots on Add): the space picked
-     * on one is the space of the others. The Labs' [sharedSpaceNavigation] does it too, with its dots on every tab.
+     * The space Tasks, Notes, the archive and Focus show, or null for all of them. Kept under the name it had when Tasks
+     * alone did.
      */
-    var syncSpaces: Boolean
-        get() = syncSpacesState
+    var overviewSpace: SpaceId?
+        get() = overviewSpaceState?.takeIf { spaceOf(it) != null }
         set(v) {
-            syncSpacesState = v
-            persistence?.setSetting("syncSpaces", v.toString())
-            if (v) selectSpaceScope(spaceState)
+            overviewSpaceState = v?.takeIf { spaceOf(it) != null }
+            persistence?.setSetting("tasksSpace", overviewSpaceState?.value.orEmpty())
         }
 
-    /** Add, Tasks, Notes (and, with the Labs' dots, Focus) share one space: [syncSpaces] or [sharedSpaceNavigation]. */
-    val spacesShared: Boolean get() = syncSpacesState || sharedSpaceNavigationState
-
-    /** Overview screens allow All (null); Add keeps its last concrete destination until it is opened. */
-    val sharedSpaceScope: SpaceId? get() = tasksSpaceState?.takeIf { spaceOf(it) != null }
-
+    /** Shows [id] in every overview (null: all of them); Add takes it too, or keeps its last one. */
     fun selectSpaceScope(id: SpaceId?) {
         val chosen = id?.takeIf { spaceOf(it) != null }
-        if (chosen != tasksSpaceState) taskFilters = taskFiltersState.forOtherSpace(toAll = chosen == null)
-        if (chosen != notesSpaceState) noteFilters = noteFiltersState.forOtherSpace(toAll = chosen == null)
-        tasksSpace = chosen
-        notesSpace = chosen
+        if (chosen != overviewSpaceState) {
+            taskFilters = taskFiltersState.forOtherSpace(toAll = chosen == null)
+            noteFilters = noteFiltersState.forOtherSpace(toAll = chosen == null)
+        }
+        overviewSpace = chosen
         if (chosen != null) {
             val changed = spaceState != chosen
             spaceState = chosen
@@ -308,7 +303,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     private var legacyNameState: String? = null
 
-    private var lowColourState = false
+    private var lowColourState = true
 
     /** Neutral headers instead of space colours; the UI applies it. */
     var lowColour: Boolean
@@ -400,28 +395,12 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("speechLanguage", v)
         }
 
-    /** What swiping a task to the right does (Complete, by default). */
-    var swipeRight: SwipeAction
-        get() = swipeRightState
-        set(v) {
-            swipeRightState = v
-            persistence?.setSetting("swipeRight", v.name)
-        }
-
     /** What swiping a task to the left does (Snooze a day, by default). */
     var swipeLeft: SwipeAction
         get() = swipeLeftState
         set(v) {
             swipeLeftState = v
             persistence?.setSetting("swipeLeft", v.name)
-        }
-
-    /** The space Tasks shows, or null for all of them: as it was left, like [taskFilters]. */
-    var tasksSpace: SpaceId?
-        get() = tasksSpaceState
-        set(v) {
-            tasksSpaceState = v
-            persistence?.setSetting("tasksSpace", v?.value.orEmpty())
         }
 
     /** The filters of Tasks, kept as they were left (completed tasks stay hidden until they are shown again). */
@@ -437,19 +416,20 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("tasksHideDone", v.hideDone.toString())
         }
 
-    /** Notes and archive share their last chosen space and filters; templates stay independent. */
-    var notesSpace: SpaceId?
-        get() = notesSpaceState
-        set(v) {
-            notesSpaceState = v?.takeIf { spaceOf(it) != null }
-            persistence?.setSetting("notesSpace", notesSpaceState?.value.orEmpty())
-        }
-
+    /** The filters of Notes and its archive; templates have their own. */
     var noteFilters: NoteFilters
         get() = noteFiltersState
         set(v) {
             noteFiltersState = v
             noteFilterSettings().forEach { (k, value) -> persistence?.setSetting(k, value) }
+        }
+
+    /** The filters kept for Notes, to apply with a tap. */
+    var savedNoteFilters: SavedNoteFilters
+        get() = savedNoteFiltersState
+        set(v) {
+            savedNoteFiltersState = v
+            persistence?.setSetting("savedNoteFilters", v.encode())
         }
 
     private fun noteFilterSettings() = mapOf(
@@ -622,7 +602,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     /** Reads every preference, in one reading of the saved ones (defaults where none is saved). */
     private fun loadSettings(get: (String) -> String? = persistence?.allSettings().orEmpty()::get) {
         spaceOpeningState = SpaceOpeningPreferences.read(get("spaceOpening")).remap { it.takeIf { id -> spaceOf(id) != null } }
-        navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"), get("searchOnTop"))
+        navigationState = NavigationPreferences.read(get("navigationOrder"), get("navigationHidden"))
         recentSearchesState = readRecentSearches(get("recentSearches"))
         spaceState = get("space")?.let(::SpaceId)?.takeIf { spaceOf(it) != null } ?: spaces.first().id
         keyboardBarState = get("keyboardBar") != "false"
@@ -633,7 +613,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         showShortcutTilesState = get("shortcutTiles") != "false"
         quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
-        lowColourState = get("lowColour") == "true"
+        // low colour unless high colour was chosen
+        lowColourState = get("lowColour") != "false"
         materialYouState = get("materialYou") == "true"
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
@@ -645,18 +626,17 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         cloudAiStepsState = get("aiCloudSteps").orEmpty().split(',').mapNotNull { name -> AiStep.entries.firstOrNull { it.name == name } }.toSet()
         dayPartsState = DayParts.read(get("dayParts"))
         pomodoroState = PomodoroLengths.read(get("pomodoro"))
-        swipeRightState = SwipeAction.entries.firstOrNull { it.name == get("swipeRight") } ?: SwipeAction.Complete
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
         autoBackupState = get("autoBackup") != "false"
         speechLanguageState = get("speechLanguage").orEmpty()
-        notesSpaceState = get("notesSpace")?.takeIf { it.isNotEmpty() }?.let(::SpaceId)?.takeIf { spaceOf(it) != null }
         noteFiltersState = NoteFilters(
             kind = NoteKind.entries.firstOrNull { it.name == get("notesKind") } ?: NoteKind.Any,
             pin = NotePin.entries.firstOrNull { it.name == get("notesPin") } ?: NotePin.Any,
             project = choiceOf(get("notesProject")), tag = choiceOf(get("notesTag")),
             content = NoteContent.entries.firstOrNull { it.name == get("notesContent") } ?: NoteContent.Any,
         )
-        tasksSpaceState = get("tasksSpace")?.takeIf { it.isNotEmpty() }?.let(::SpaceId)?.takeIf { spaceOf(it) != null }
+        savedNoteFiltersState = SavedNoteFilters.read(get("savedNoteFilters"))
+        overviewSpaceState = get("tasksSpace")?.takeIf { it.isNotEmpty() }?.let(::SpaceId)?.takeIf { spaceOf(it) != null }
         val none = TaskFilters()
         taskFiltersState = TaskFilters(
             project = choiceOf(get("tasksProject")),
@@ -667,12 +647,6 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             status = TaskStatus.entries.firstOrNull { it.name == get("tasksStatus") && it != TaskStatus.Done },
             hideDone = get("tasksHideDone")?.toBooleanStrictOrNull() ?: none.hideDone,
         )
-        sharedSpaceNavigationState = get("sharedSpaceNavigation") == "true"
-        syncSpacesState = get("syncSpaces") == "true"
-        if (spacesShared) {
-            if (notesSpaceState != tasksSpaceState) noteFiltersState = noteFiltersState.forOtherSpace()
-            notesSpaceState = tasksSpaceState
-        }
     }
 
     /**
@@ -724,15 +698,12 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("aiCloudSteps", encodeAiSteps(cloudAiStepsState))
         put("dayParts", dayPartsState.encode())
         put("pomodoro", pomodoroState.encode())
-        put("swipeRight", swipeRightState.name)
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())
         put("speechLanguage", speechLanguageState)
-        put("sharedSpaceNavigation", sharedSpaceNavigationState.toString())
-        put("syncSpaces", syncSpacesState.toString())
-        put("tasksSpace", tasksSpaceState?.value.orEmpty())
-        put("notesSpace", notesSpaceState?.value.orEmpty())
+        put("tasksSpace", overviewSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())
+        put("savedNoteFilters", savedNoteFiltersState.encode())
         putAll(navigationState.settings())
         put("spaceOpening", spaceOpeningState.encode())
         put("recentSearches", JSONArray(recentSearchesState).toString())
@@ -770,7 +741,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         saveSpaces()
         saveProjects()
         if (settings != null) takeSettings(settings)
-        if (spaceOf(spaceState) == null) space = spaces.first().id
+        keepAddOnASpace()
     }
 
     /** [settings] in place of the phone's preferences, and of the user. */
@@ -847,7 +818,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         saveProjects()
         savePlaces()
         if (!hasUser) b.settings?.let(::takeSettings)
-        if (spaceOf(spaceState) == null) space = spaces.first().id
+        keepAddOnASpace()
         return added.size to newNotes.size
     }
 
@@ -1029,9 +1000,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             spaceState = moveTo ?: spaces.first().id
             persistence?.setSetting("space", spaceState.value)
         }
-        // Tasks showing the space that went shows them all
-        if (tasksSpaceState == id) tasksSpace = null
-        if (notesSpaceState == id) notesSpace = null
+        // the overviews showing the space that went show them all
+        if (overviewSpaceState == id) overviewSpace = null
         saveTasks()
         saveNotes()
         saveProjects()

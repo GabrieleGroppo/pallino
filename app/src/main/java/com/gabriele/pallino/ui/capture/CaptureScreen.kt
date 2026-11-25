@@ -55,7 +55,6 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -147,6 +146,7 @@ import com.gabriele.pallino.data.Project
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.gabriele.pallino.ui.common.HoldPageGestures
 import com.gabriele.pallino.data.Space
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gabriele.pallino.data.ProjectId
@@ -263,11 +263,10 @@ fun CaptureRoute(
     viewModel: CaptureViewModel,
     state: CaptureState,
     toaster: Toaster,
-    onNav: (NavTab) -> Unit,
-    onOpenProfile: () -> Unit,
+    onClose: () -> Unit,
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    CaptureScreen(ui, viewModel::onAction, state, toaster, onNav, onOpenProfile, readPhoto = viewModel::readPhoto)
+    CaptureScreen(ui, viewModel::onAction, state, toaster, onClose, readPhoto = viewModel::readPhoto)
 }
 
 /** Add. What is being written lives in [state] (kept while other screens are open); the rest comes from [ui]. */
@@ -278,8 +277,8 @@ fun CaptureScreen(
     onAction: (CaptureAction) -> Unit,
     state: CaptureState,
     toaster: Toaster,
-    onNav: (NavTab) -> Unit,
-    onOpenProfile: () -> Unit,
+    /** Add is a page of its own, opened by the + and left with this. */
+    onClose: () -> Unit,
     /** The text of a picked photo, or null (the user has been told why). */
     readPhoto: suspend (String) -> String? = { null },
 ) {
@@ -349,8 +348,8 @@ fun CaptureScreen(
         TaskParse(if (isNote) "$title $noteText" else text, placeNames, dayParts = dayParts)
     }
     val projectsHere = ui.projects
-    // notes can also take a project from the tile; tasks keep it in the text (&project)
-    val chosenProject = if (isNote) projectsHere.firstOrNull { it.id == state.projectId } else null
+    // the project on the tile, for a task too: Add opened from a project starts in it
+    val chosenProject = projectsHere.firstOrNull { it.id == state.projectId }
     val stats = remember(body) { NoteStats(body) }
 
     fun go(d: Int) {
@@ -473,14 +472,6 @@ fun CaptureScreen(
         state.transcribing = false
     }
 
-    // Search at the top (Profile → Navigation): its bar on the top row, and a swipe down on the page
-    val searchOnTop = prefs.navigation.searchOnTop
-    fun openSearch() {
-        clearFocus()
-        cancelListening()
-        onNav(NavTab.Search)
-    }
-
     // no dictation for notes yet: switching to a note while listening stops it
     LaunchedEffect(isNote) { if (isNote) cancelListening() }
 
@@ -508,9 +499,14 @@ fun CaptureScreen(
             // a title left empty is taken from the text, or from a list's items (buildNote)
             onAction(CaptureAction.NoteWritten(buildNote(idx, title, noteText, if (isList) NoteType.List else NoteType.Note).copy(projectId = chosenProject?.id)))
         } else {
-            onAction(CaptureAction.TaskWritten(parse.toTask(idx), parse.projectToken))
+            // an &project written in the task wins over the tile's
+            val task = parse.toTask(idx).let { t -> if (parse.projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
+            onAction(CaptureAction.TaskWritten(task, parse.projectToken))
         }
+        // the project stays for the next one, as the web app's Add keeps it
+        val keep = state.projectId
         state.emptied()
+        if (keep != null) state.projectId = keep
         onAction(CaptureAction.ClearBookmarkPreview)
         clearFocus()
         toaster.show(
@@ -563,7 +559,11 @@ fun CaptureScreen(
     // an &word that isn't a project yet becomes one when the task or note is saved
     val projectLabel = projectNow?.name ?: parse.projectToken?.let { "New: " + projectNameFrom(it) }
     fun pickProject(p: Project?) {
-        if (isNote) state.projectId = p?.id else setText(parse.withProject(p?.let { projectSlug(it.name) }))
+        if (isNote) state.projectId = p?.id else {
+            setText(parse.withProject(p?.let { projectSlug(it.name) }))
+            // the text says it now
+            state.projectId = null
+        }
     }
     val projectMenu = buildList {
         add(MenuEntry.Header("Project in ${cur.name}"))
@@ -733,6 +733,8 @@ fun CaptureScreen(
     val onAddAction by rememberUpdatedState({ add() })
     val onStartListening by rememberUpdatedState({ startListening() })
     val onFinishListening by rememberUpdatedState({ finishListening() })
+    // listening has its own gestures
+    HoldPageGestures(listening || state.transcribing)
 
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -742,15 +744,10 @@ fun CaptureScreen(
             .imePadding(),
     ) {
         // ---------- writing area: space gestures belong exclusively to the side selector ----------
-        // with Search at the top, a swipe down here opens it (not while listening: that has its own gestures)
         Box(
             Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .pullDown(enabled = searchOnTop && !listening && !state.transcribing) {
-                    haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                    openSearch()
-                },
+                .fillMaxWidth(),
         ) {
             Column(
                 Modifier
@@ -759,38 +756,24 @@ fun CaptureScreen(
                     .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // top bar: with Search at the top, its bar between the logo and the profile; the word pallino gives way when
-                // the bar would be too short for it
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val wordmark = !searchOnTop || maxWidth >= TopBarWithWordmark
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable(role = Role.Button, onClickLabel = "Pallino information") { showPallinoInfo = true }
-                                .heightIn(min = 48.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            PallinoLogo()
-                            if (wordmark) PallinoWordmark(
-                                color = if (Appearance.lowColour && !Appearance.dark) Brand.Brown else Color.White,
-                                dotColor = if (Appearance.lowColour) Brand.Beige else Color.White,
-                            )
-                        }
-                        if (searchOnTop) SearchBar(h, Modifier.weight(1f), ::openSearch) else Spacer(Modifier.weight(1f))
-                        Box(
-                            Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(h.fill)
-                                .clickable(role = Role.Button) { clearFocus(); onOpenProfile() }
-                                .semantics { contentDescription = "Profile and settings" },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (!ProfilePhotoImage(44.dp)) Text(prefs.initials, color = h.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                        }
+                // top bar
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(role = Role.Button, onClickLabel = "Pallino information") { showPallinoInfo = true }
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        PallinoLogo()
+                        PallinoWordmark(
+                            color = if (Appearance.lowColour && !Appearance.dark) Brand.Brown else Color.White,
+                            dotColor = if (Appearance.lowColour) Brand.Beige else Color.White,
+                        )
                     }
+                    Spacer(Modifier.weight(1f))
+                    RoundIconButton(AppIcons.Close, "Close Add", { clearFocus(); cancelListening(); onClose() }, iconSize = 22.dp, background = h.fill, tint = h.fg)
                 }
 
                 // space switcher + task/note toggle, one row of the same height: the modes keep their room, a long
@@ -1085,20 +1068,19 @@ fun CaptureScreen(
                 }
             }
 
-            // the bare dots, with the shared navigation too: no pill, and no All spaces (what is written needs a space);
-            // the writing area keeps their width free, so the handles of a list's items aren't under them. They are
-            // where the overviews' rail has its dots, at the middle of the screen; with the keyboard up, above Preview
-            // and the send button
+            // no All spaces among the dots (what is written needs a space); the writing area keeps their width free, so the
+            // handles of a list's items aren't under them. They are at the middle of the screen; with the keyboard up,
+            // above Preview and the send button
             SpaceDots(
                 count = ui.spaces.size, current = ui.spaces.indexOfFirst { it.id == idx }, color = h.accent, names = ui.spaces.map { it.name },
                 onPick = { i -> onAction(CaptureAction.SpacePicked(ui.spaces[i].id)); haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
-                modifier = Modifier.align(Alignment.CenterEnd).spaceDotsPlace(bare = true, bottom = BottomActionsHeight),
+                modifier = Modifier.align(Alignment.CenterEnd).spaceDotsPlace(bottom = BottomActionsHeight),
             )
         }
 
-        // ---------- below: quick-settings tiles + navigation, or the bar above the keyboard ----------
+        // ---------- below: quick-settings tiles, or the bar above the keyboard ----------
         if (!showKb) {
-            // the quick toggles' panel has round top corners; the navigation bar alone is square, as on the other screens
+            // the quick toggles' panel has round top corners
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -1109,14 +1091,7 @@ fun CaptureScreen(
                 if (panelTiles.isNotEmpty()) {
                     TilePanel(panelTiles, cur, expanded = state.moreTiles, onExpanded = { state.moreTiles = it })
                 }
-                BottomNav(
-                    preferences = prefs.navigation,
-                    selected = NavTab.Add,
-                    activeBg = cur.container,
-                    activeFg = cur.ink,
-                    onSelect = { tab -> if (tab != NavTab.Add) { clearFocus(); cancelListening(); onNav(tab) } },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Spacer(Modifier.fillMaxWidth().navigationBarsPadding())
             }
         } else if (typingProject != null) {
             // writing "&…": the space's projects that match, or a new one
@@ -1315,28 +1290,6 @@ private val BottomActionsHeight = 20.dp + 56.dp + 12.dp + 44.dp
  * The space what is written goes in, as on the pages of a task or a note (its dot, then its name); the arrows say a
  * tap goes on to the next. The name slides the way the side dots moved ([index] is its place among them).
  */
-/** The width of the top row that holds the logo, the word pallino, a search bar of at least 140dp and the profile. */
-private val TopBarWithWordmark = 40.dp + 10.dp + 32.dp * (2883f / 1021f) + 8.dp + 140.dp + 8.dp + 44.dp
-
-/** Search at the top: a bar on Add's top row that opens Search, which takes the typing. */
-@Composable
-private fun SearchBar(h: Header, modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier
-            .height(44.dp)
-            .clip(CircleShape)
-            .background(h.fill)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "Open search" }
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(AppIcons.Search, null, tint = h.fg, modifier = Modifier.size(20.dp))
-        Text("Search", color = h.fg.copy(alpha = 0.8f), fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
 @Composable
 internal fun SpacePill(name: String, index: Int, h: Header, onNext: () -> Unit) {
     Pill(onClick = onNext, background = h.fill, height = TopRowHeight, startPad = 14.dp, endPad = 12.dp,
@@ -1490,6 +1443,7 @@ private fun HeardTasksSheet(
 ) {
     var skipped by remember(tasks) { mutableStateOf(setOf<Int>()) }
     BackHandler(onBack = onDismiss)
+    HoldPageGestures()
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier

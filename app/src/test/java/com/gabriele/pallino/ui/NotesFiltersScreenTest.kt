@@ -36,18 +36,31 @@ class NotesFiltersScreenTest {
         assertFalse(data.store.noteFilters.any)
     }
 
-    @Test fun choosingAnotherSpaceClearsItsSpecificProjectAndTag() {
+    @Test fun inTheArchiveAChipChoosesAnotherSpaceAndClearsItsSpecificProjectAndTag() {
         val data = TestData()
         val work = data.store.addSpace("Work", 0)
         val project = data.store.addProject(sid(0), "Home")
-        data.store.addNote(Note(NoteId(""), sid(0), "Shopping", "Text", tags = listOf("home"), projectId = project.id))
-        data.store.addNote(Note(NoteId(""), work, "Meeting", "Text"))
-        data.store.notesSpace = sid(0)
+        data.store.addNote(Note(NoteId(""), sid(0), "Shopping", "Text", tags = listOf("home"), projectId = project.id, archived = true))
+        data.store.addNote(Note(NoteId(""), work, "Meeting", "Text", archived = true))
+        data.store.overviewSpace = sid(0)
         data.store.noteFilters = NoteFilters(project = project.id.value, tag = "home")
-        rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
+        rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}, archive = true) }
+        rule.onNodeWithContentDescription("Home, selected").assertExists()
         rule.onNodeWithContentDescription("Work").performClick()
         rule.onNodeWithText("Meeting").assertExists()
         assertEquals(NoteFilters(), data.store.noteFilters)
-        assertEquals(work, data.store.notesSpace)
+        assertEquals(work, data.store.overviewSpace)
+    }
+
+    @Test fun inNotesTheMenuPicksTheSpaceAndTheProjectNotChips() {
+        val data = TestData()
+        val work = data.store.addSpace("Work", 0)
+        data.store.addProject(work, "Launch")
+        data.store.selectSpaceScope(work)
+        rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
+        rule.onNodeWithContentDescription("Menu: spaces and projects").assertExists()
+        rule.onAllNodesWithContentDescription("Work, selected").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Launch").assertCountEquals(0)
+        rule.onAllNodes(hasContentDescription("Space:", substring = true)).assertCountEquals(0)
     }
 }

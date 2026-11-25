@@ -1,5 +1,12 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.ui.menu.AddButton
+import com.gabriele.pallino.ui.menu.MenuActions
+import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.menu.NavBarHeight
+import com.gabriele.pallino.ui.menu.TopOnNewChoice
+import com.gabriele.pallino.logic.NoteKind
+
 import com.gabriele.pallino.ui.common.CollapsingHeaderState
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
@@ -94,6 +101,7 @@ import kotlinx.coroutines.launch
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.ui.common.EntryScope
+import com.gabriele.pallino.ui.common.HoldPageGestures
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.TRASH_DAYS
@@ -152,6 +160,8 @@ fun NotesRoute(
     onOpenTemplates: () -> Unit = {},
     onCreateTemplate: (SpaceId) -> Unit = {},
     scroll: NotesScroll = rememberNotesScroll(),
+    /** Notes' own; none in the archive and the templates, which have chips for the space and the project. */
+    menu: MenuActions? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -174,7 +184,7 @@ fun NotesRoute(
     }
     NotesScreen(
         state, viewModel::onAction, onNav, onOpenNote, onOpenArchive, onBack, onOpenTemplates, onCreateTemplate, scroll,
-        onImport = { pick.launch(arrayOf("*/*")) },
+        onImport = { pick.launch(arrayOf("*/*")) }, menu = menu,
         onNoteFromPhoto = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
     )
 }
@@ -207,6 +217,8 @@ fun NotesScreen(
     scroll: NotesScroll = rememberNotesScroll(),
     /** Opens the picker of a file of notes to import here. */
     onImport: () -> Unit = {},
+    /** Notes only: ☰, Search, Filters and ⋯ at the top, kinds for chips, the filters kept, Add as a + over the notes. */
+    menu: MenuActions? = null,
     /** Opens the photo picker: the text of the photo becomes a new note here. */
     onNoteFromPhoto: () -> Unit = {},
 ) {
@@ -220,6 +232,8 @@ fun NotesScreen(
     val tagsHere = state.tags
     val filters = state.filters
     var sheet by remember { mutableStateOf(false) }
+    // the sheet was opened to make a filter to keep
+    var creating by remember { mutableStateOf(false) }
     val projectFilter = state.projectFilter
     val activeTag = state.activeTag
     fun pickProject(id: String?) = onAction(NotesAction.ProjectPicked(id))
@@ -234,83 +248,114 @@ fun NotesScreen(
     val selectCard: ((NoteId) -> Unit)? = if (templates) null else { id -> onAction(NotesAction.SelectionToggled(id)) }
     val spacesById = remember(state.spaces) { state.spaces.associateBy { it.id } }
 
+    // in Notes the title is the project chosen in the menu, if any
+    val projectName = if (menu == null) null else projectFilter?.let { p ->
+        if (p == NO_PROJECT) "Inbox" else spaceProjects.firstOrNull { it.id.value == p }?.name
+    }
+    val title = if (templates) "Templates" else if (archive) "Archive" else projectName ?: sp?.name ?: "All notes"
+    // a little lighter than the other buttons on a header, as the Filters one in Tasks
+    val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
+    // in Notes the project is the menu's choice and the kind the chips', not filters
+    val filtersOn = (if (menu != null) filters.copy(project = null, kind = NoteKind.Any) else filters).any
+    val filtersButton: @Composable () -> Unit = {
+        Box {
+            RoundIconButton(AppIcons.Filter, if (filtersOn) "Filters (active)" else "Filters", { creating = false; sheet = true },
+                iconSize = 24.dp, background = fill, tint = h.fg)
+            if (filtersOn) Box(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = 8.dp)
+                .size(10.dp).background(h.accent, CircleShape).border(2.dp, h.bg, CircleShape))
+        }
+    }
+    // a note from a photo, import, the templates and the archive: one menu, so the header keeps only Filters beside the title
+    val moreButton: @Composable () -> Unit = {
+        Box {
+            var more by remember { mutableStateOf(false) }
+            RoundIconButton(AppIcons.More, "More: import, templates, archive", { more = true }, iconSize = 22.dp, background = fill, tint = h.fg)
+            DropdownMenu(expanded = more, onDismissRequest = { more = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
+                DropdownMenuItem(
+                    text = { Text("Note from a photo", color = Ink.Text) },
+                    leadingIcon = { Icon(AppIcons.PhotoText, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                    onClick = { more = false; onNoteFromPhoto() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Import notes", color = Ink.Text) },
+                    leadingIcon = { Icon(AppIcons.Import, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                    onClick = { more = false; onImport() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Templates", color = Ink.Text) },
+                    leadingIcon = { Icon(AppIcons.Template, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                    onClick = { more = false; onOpenTemplates() },
+                )
+                val archived = state.archivedCount
+                DropdownMenuItem(
+                    text = { Text("Archive", color = Ink.Text) },
+                    leadingIcon = { Icon(AppIcons.Archive, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                    // how many notes wait there, as the button showed before
+                    trailingIcon = if (archived == 0) null else { { Text("$archived", color = Ink.Muted, fontSize = 14.sp) } },
+                    onClick = { more = false; onOpenArchive() },
+                )
+            }
+        }
+    }
+
     // scrolling the notes takes the title up; the chips stay
     val collapsing = scroll.header
+    if (menu != null) TopOnNewChoice(scope to projectFilter) { scroll.grid.scrollToItem(0) }
     Box(Modifier.fillMaxSize().background(main)) {
     Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
         Column(Modifier.statusBarsPadding()) {
-            Row(Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = 16.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (menu != null) MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch) {
+                if (!selecting) {
+                    filtersButton()
+                    moreButton()
+                }
+            }
+            Row(
+                Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = if (menu != null) 8.dp else 16.dp),
+                verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        if (templates) "Templates" else if (archive) "Archive" else sp?.name ?: "All notes",
-                        color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp,
-                    )
+                    Text(title, color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
                     Text(
                         "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +
                             (if (archive) " archived" else "") +
-                            (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: ""),
+                            (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: "") +
+                            (if (menu == null) "" else if (sp == null) " · all spaces" else if (projectName != null) " · " + sp.name else ""),
                         color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                // a little lighter than the other buttons on a header, as the Filters one in Tasks
-                val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
-                if (!templates && !selecting) Box {
-                    RoundIconButton(AppIcons.Filter, if (filters.any) "Filters (active)" else "Filters", { sheet = true },
-                        iconSize = 24.dp, background = fill, tint = h.fg)
-                    if (filters.any) Box(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = 8.dp)
-                        .size(10.dp).background(h.accent, CircleShape).border(2.dp, h.bg, CircleShape))
-                }
+                if (archive && !selecting) filtersButton()
                 if (templates) {
                     RoundIconButton(AppIcons.Plus, "New template", { state.newTemplateSpace?.let(onCreateTemplate) }, iconSize = 22.dp, background = fill, tint = h.fg)
                     RoundIconButton(AppIcons.Close, "Close templates", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
                 } else if (archive && !selecting) {
                     RoundIconButton(AppIcons.Close, "Close the archive", onBack, iconSize = 22.dp, background = fill, tint = h.fg)
-                } else if (!selecting) {
-                    // import, the templates and the archive: one menu, so the header keeps only Filters beside the title
-                    Box {
-                        var menu by remember { mutableStateOf(false) }
-                        RoundIconButton(AppIcons.More, "More: import, templates, archive", { menu = true }, iconSize = 22.dp, background = fill, tint = h.fg)
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
-                            DropdownMenuItem(
-                                text = { Text("Note from a photo", color = Ink.Text) },
-                                leadingIcon = { Icon(AppIcons.PhotoText, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                                onClick = { menu = false; onNoteFromPhoto() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Import notes", color = Ink.Text) },
-                                leadingIcon = { Icon(AppIcons.Import, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                                onClick = { menu = false; onImport() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Templates", color = Ink.Text) },
-                                leadingIcon = { Icon(AppIcons.Template, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                                onClick = { menu = false; onOpenTemplates() },
-                            )
-                            val archived = state.archivedCount
-                            DropdownMenuItem(
-                                text = { Text("Archive", color = Ink.Text) },
-                                leadingIcon = { Icon(AppIcons.Archive, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                                // how many notes wait there, as the button showed before
-                                trailingIcon = if (archived == 0) null else { { Text("$archived", color = Ink.Muted, fontSize = 14.sp) } },
-                                onClick = { menu = false; onOpenArchive() },
-                            )
-                        }
-                    }
                 }
             }
             Row(
                 Modifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (menu == null && tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
-                // with the shared navigation the dots on the right pick the space; All stays here
-                if (!state.sharedNavigation) state.spaces.forEach { s ->
-                    SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
+                if (menu != null) {
+                    // the menu picks the space and the project; here, what kind of note, with Add's icons
+                    listOf(
+                        Triple("All", NoteKind.Any, null), Triple("Notes", NoteKind.Text, AppIcons.NoteDoc),
+                        Triple("Lists", NoteKind.Lists, AppIcons.Bullets), Triple("Bookmarks", NoteKind.Bookmarks, AppIcons.Bookmark),
+                    ).forEach { (name, kind, icon) ->
+                        ScopeChip(name, filters.kind == kind, null, h.strong, h.onStrong, h, height = 40.dp, icon = icon) {
+                            onAction(NotesAction.FiltersChanged(filters.copy(kind = kind)))
+                        }
+                    }
+                } else {
+                    ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
+                    state.spaces.forEach { s ->
+                        SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
+                    }
                 }
             }
-            if (spaceProjects.isNotEmpty() && sp != null) {
+            if (menu == null && spaceProjects.isNotEmpty() && sp != null) {
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
@@ -324,7 +369,13 @@ fun NotesScreen(
                     }
                 }
             }
-            if (tagsHere.isNotEmpty()) {
+            if (menu != null) {
+                // in the place of the tags, the filters kept: one is made from the sheet
+                SavedFiltersRow(state.savedFilters, state.appliedFilter, state.filterNames, h, onAction) {
+                    creating = true
+                    sheet = true
+                }
+            } else if (tagsHere.isNotEmpty()) {
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
@@ -357,7 +408,8 @@ fun NotesScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Ink.Surface),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp),
+            // in Notes, room for the + under the last card
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = if (menu != null) 96.dp else 16.dp),
             verticalItemSpacing = 10.dp,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -406,10 +458,19 @@ fun NotesScreen(
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, ::pickScope, Modifier.align(Alignment.CenterEnd))
+    if (menu != null) {
+        if (!selecting) AddButton(
+            sp?.main ?: Ink.Accent, if (sp != null) Color.White else Ink.OnAccent, menu.onAdd,
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = NavBarHeight + 16.dp),
+        )
+    }
     if (sheet && !templates) NoteFiltersSheet(
         filters = filters, projects = spaceProjects, tags = tagsHere, space = sp,
         count = count, onChange = { onAction(NotesAction.FiltersChanged(it)) }, onDismiss = { sheet = false },
+        saving = if (menu == null) null else FilterSaving(
+            first = creating, names = state.filterNames, already = state.appliedFilter != null,
+            onSave = { onAction(NotesAction.FilterSaved(it)) },
+        ),
     )
     }
 }
@@ -1080,6 +1141,7 @@ fun NoteDetailScreen(
 @Composable
 private fun MergePickSheet(similar: List<Pair<Note, Double>>, onDismiss: () -> Unit, onOpen: (Note) -> Unit, onPick: (Note) -> Unit) {
     BackHandler(onBack = onDismiss)
+    HoldPageGestures()
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
     Box(Modifier.fillMaxSize()) {
@@ -1148,6 +1210,7 @@ private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -
     val merged = titleFollowingText(keep, mergeNotes(keep, if (keepCurrent) other else current))
     val c = space
     BackHandler(onBack = onDismiss)
+    HoldPageGestures()
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier

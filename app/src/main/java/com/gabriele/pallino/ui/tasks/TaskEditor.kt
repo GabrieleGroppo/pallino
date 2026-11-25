@@ -1,6 +1,7 @@
 package com.gabriele.pallino.ui.tasks
 
 import com.gabriele.pallino.ui.theme.*
+import com.gabriele.pallino.ui.common.HoldPageGestures
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -160,6 +161,8 @@ fun TaskEditor(
     }
 
     BackHandler(onBack = onCancel)
+    // nothing is saved until Save
+    HoldPageGestures()
     Column(
         Modifier
             .fillMaxSize()
