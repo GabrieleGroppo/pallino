@@ -26,7 +26,6 @@ import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.star
 import com.gabriele.pallino.data.Space
-import com.gabriele.pallino.data.PALETTE_COUNT
 import com.gabriele.pallino.ui.theme.Appearance
 import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.theme.main
@@ -36,8 +35,14 @@ import com.gabriele.pallino.ui.theme.main
  * with the colour it tells the spaces apart at a glance and stays the same wherever the space is in the list.
  */
 internal object SpaceShapes {
-    /** A space's shape as an icon: [fill] all of it, [outline] its edge alone. */
-    class SpaceShape(val fill: ImageVector, val outline: ImageVector)
+    /** A space's shape as an icon: [fill] all of it, [outline] its edge alone, each made the first time it is drawn. */
+    class SpaceShape(polygon: () -> RoundedPolygon) {
+        private val path by lazy(LazyThreadSafetyMode.NONE) { pathOf(polygon()) }
+        val fill: ImageVector by lazy(LazyThreadSafetyMode.NONE) { icon().addPath(path, fill = black).build() }
+        val outline: ImageVector by lazy(LazyThreadSafetyMode.NONE) {
+            icon().addPath(path, stroke = black, strokeLineWidth = 1.6f, strokeLineJoin = StrokeJoin.Round).build()
+        }
+    }
 
     private const val VIEWPORT = 24f
 
@@ -47,48 +52,44 @@ internal object SpaceShapes {
     private fun star(points: Int, inner: Float, rounding: Float): RoundedPolygon =
         RoundedPolygon.star(numVerticesPerRadius = points, innerRadius = inner, rounding = CornerRounding(rounding))
 
+    private val black = SolidColor(Color.Black)
+
+    private fun icon() = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = VIEWPORT, viewportHeight = VIEWPORT)
+
     /** [polygon] filling an icon, turned to stand on its base: the library starts a shape from its right. */
-    private fun shape(polygon: RoundedPolygon): SpaceShape {
+    private fun pathOf(polygon: RoundedPolygon): List<PathNode> {
         val cubics = polygon.normalized().cubics
         val side = VIEWPORT - 2 * MARGIN
         fun x(py: Float) = MARGIN + py * side
         fun y(px: Float) = MARGIN + (1f - px) * side
-        val path = buildList {
+        return buildList {
             add(PathNode.MoveTo(x(cubics.first().anchor0Y), y(cubics.first().anchor0X)))
             cubics.forEach { c ->
                 add(PathNode.CurveTo(x(c.control0Y), y(c.control0X), x(c.control1Y), y(c.control1X), x(c.anchor1Y), y(c.anchor1X)))
             }
             add(PathNode.Close)
         }
-        fun icon() = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = VIEWPORT, viewportHeight = VIEWPORT)
-        val black = SolidColor(Color.Black)
-        return SpaceShape(
-            fill = icon().addPath(path, fill = black).build(),
-            outline = icon().addPath(path, stroke = black, strokeLineWidth = 1.6f, strokeLineJoin = StrokeJoin.Round).build(),
-        )
     }
 
     // in the order of the palettes
-    private val shapes: List<SpaceShape> by lazy {
-        listOf(
-            // a cookie: nine soft scallops
-            star(9, 0.8f, 0.5f),
-            // four soft leaves
-            star(4, 0.42f, 0.36f),
-            // a soft pentagon
-            RoundedPolygon(numVertices = 5, rounding = CornerRounding(0.28f)),
-            // a sun: eight soft points
-            star(8, 0.76f, 0.14f),
-            // a gem: a rounded diamond, taller than wide
-            RoundedPolygon(floatArrayOf(0f, 0.5f, 0.5f, 0.1f, 1f, 0.5f, 0.5f, 0.9f), rounding = CornerRounding(0.2f)),
-            // six soft petals
-            star(6, 0.66f, 0.36f),
-            // a soft triangle
-            RoundedPolygon(numVertices = 3, rounding = CornerRounding(0.3f)),
-            // a soft square
-            RoundedPolygon(floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f), rounding = CornerRounding(0.32f)),
-        ).map(::shape).also { check(it.size == PALETTE_COUNT) }
-    }
+    private val shapes: List<SpaceShape> = listOf<() -> RoundedPolygon>(
+        // a cookie: nine soft scallops
+        { star(9, 0.8f, 0.5f) },
+        // four soft leaves
+        { star(4, 0.42f, 0.36f) },
+        // a soft pentagon
+        { RoundedPolygon(numVertices = 5, rounding = CornerRounding(0.28f)) },
+        // a sun: eight soft points
+        { star(8, 0.76f, 0.14f) },
+        // a gem: a rounded diamond, taller than wide
+        { RoundedPolygon(floatArrayOf(0f, 0.5f, 0.5f, 0.1f, 1f, 0.5f, 0.5f, 0.9f), rounding = CornerRounding(0.2f)) },
+        // six soft petals
+        { star(6, 0.66f, 0.36f) },
+        // a soft triangle
+        { RoundedPolygon(numVertices = 3, rounding = CornerRounding(0.3f)) },
+        // a soft square
+        { RoundedPolygon(floatArrayOf(0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f), rounding = CornerRounding(0.32f)) },
+    ).map(::SpaceShape)
 
     /** The shape of the spaces in the colour [palette]. */
     fun of(palette: Int): SpaceShape = shapes[palette.mod(shapes.size)]
