@@ -33,7 +33,7 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	store := testStore(t)
-	server := httptest.NewServer(httpapi.NewWithOptions(store, slog.New(slog.NewTextHandler(io.Discard, nil)), httpapi.Options{PublicURL: publicURL}))
+	server := documented(t, httptest.NewServer(httpapi.NewWithOptions(store, slog.New(slog.NewTextHandler(io.Discard, nil)), httpapi.Options{PublicURL: publicURL})))
 	t.Cleanup(server.Close)
 	return &fixture{t, store, server}
 }

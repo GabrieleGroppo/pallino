@@ -234,6 +234,20 @@ cambiamento lì va riportato qui.
 | `TestKeyLinksStayInTheirSpace` | Collegamenti nello stesso space e su due livelli; progetti creati, omonimi, rinominati, eliminati |
 | `TestKeyListsFilterAndPage` | Filtri, ordine e pagine degli elenchi; parametri sconosciuti o sbagliati |
 
+### Documento OpenAPI (5, scritti)
+
+`documented`, in `documented_test.go`, sta nel client di ogni fixture: ogni risposta che un test riceve deve avere la
+route, lo stato e lo schema che il documento le dà, e ogni body che il server ha accettato lo schema della richiesta.
+Una route, uno stato o un campo nuovi che il documento non ha fanno quindi fallire il test che li prova.
+
+| Test | Che cosa prova |
+| --- | --- |
+| `TestOpenAPIHasEveryRoute` | Le route del documento sono quelle del codice, tutte e sole |
+| `TestOpenAPIHasTheFieldsOfTheDTOs` | Ogni schema ha i campi del suo DTO, per nome e tipo; obbligatori e nulli come li scrive il server |
+| `TestOpenAPIRefs` | Ogni `$ref` esiste, e niente di `components` è inutilizzato |
+| `TestOpenAPIIsServed` | `GET /v1/api` dà il documento a chiunque, con la versione del server |
+| `TestDocumentedFindsWhatIsWrong` | Il confronto con gli schemi vede ciò che non va |
+
 ## Test esistenti che cambiano
 
 Il protocollo nuovo cambia poche cose che i test di oggi osservano. Vanno aggiornati **nella fase che le cambia**,
@@ -260,6 +274,7 @@ dicendolo nel commit; il resto deve continuare a passare senza modifiche.
 | chiavi | `TestDeleteAccount` | L'account ha una chiave con due permessi; dopo l'eliminazione non ne resta nulla, e la chiave è `401` |
 | chiavi | `TestAccountLifecycle` | Le tabelle guadagnano `api_keys` e `api_key_grants` |
 | chiavi | `TestCapabilitiesAnnounceSyncAndLimits` | Le capacità annunciano `agent`: chiavi per account, pagina, azioni per tipo |
+| OpenAPI | `newFixture`, `newFixtureWith` | Il client del server passa da `documented` |
 | chiavi | `cloud.TestDefaultLimits` | `AccountKeys` 20 e `KeyPage` 200 |
 
 ## Verifiche oltre i test automatici

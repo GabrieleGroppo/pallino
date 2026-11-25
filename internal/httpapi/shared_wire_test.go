@@ -29,7 +29,7 @@ func newFixtureWith(t *testing.T, change func(*httpapi.Options)) *fixture {
 	if change != nil {
 		change(&options)
 	}
-	server := httptest.NewServer(httpapi.NewWithOptions(store, slog.New(slog.NewTextHandler(io.Discard, nil)), options))
+	server := documented(t, httptest.NewServer(httpapi.NewWithOptions(store, slog.New(slog.NewTextHandler(io.Discard, nil)), options)))
 	t.Cleanup(server.Close)
 	return &fixture{t, store, server}
 }
