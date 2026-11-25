@@ -19,6 +19,25 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-11-25
+
+### Added
+
+- The release stack serves pallino-web 6b5d1c6. In the web app, on a computer, a note opens over its list in a quick view,
+  that Expand makes the whole page, and the sidebar collapses to a strip that brings it back under the pointer. Nothing
+  changes in the deploy.
+
+### Changed
+
+- The web app: a note opened from Search, a task or Add has the whole page; the note centred on the frame and the full
+  screen are gone.
+
+### Fixed
+
+- The web app: installed on an iPhone it goes to the bottom of the screen, and its sections are nearer to the home
+  indicator. What is pressed in a note's bar while its editor comes is done as it comes, and a picture chosen then isn't
+  lost. "New version" is no longer said of the first one.
+
 ## [0.6.0] - 2026-11-24
 
 ### Added
