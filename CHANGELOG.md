@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-11-26
+
 ### Breaking
 
 - The side menu is how one moves among the spaces and their projects. Gone are the chips of spaces and projects on Tasks
