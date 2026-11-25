@@ -3,7 +3,7 @@
 package version
 
 // Number is the version, X.Y.Z. On dev it is the last release's; 0.0.0 until the first one.
-const Number = "0.7.0"
+const Number = "0.8.0"
 
 // Build is CI's run number, written at build time:
 //
