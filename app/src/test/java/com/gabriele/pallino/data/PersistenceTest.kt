@@ -292,28 +292,29 @@ class PersistenceTest {
             assertEquals(ThemeMode.System, a.theme)
             assertEquals(NoteFont.Inter, a.noteFont)
             a.theme = ThemeMode.Dark
-            a.lowColour = true
+            assertTrue(a.lowColour) // low colour until high colour is chosen
+            a.lowColour = false
             a.materialYou = true
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
-            Appearance.lowColour = false
+            Appearance.lowColour = true
             val b = editor(db())
             assertEquals(ThemeMode.Dark, b.theme)
-            assertTrue(b.lowColour)
+            assertFalse(b.lowColour)
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
-            assertEquals("true", b.settingsSnapshot()["lowColour"])
+            assertEquals("false", b.settingsSnapshot()["lowColour"])
             assertTrue(b.materialYou)
             assertEquals("true", b.settingsSnapshot()["materialYou"])
             assertEquals(NoteFont.Literata, b.noteFont)
             assertEquals("literata", b.settingsSnapshot()["noteFont"])
             b.eraseAll()
             assertEquals(ThemeMode.System, b.theme)
-            assertFalse(b.lowColour)
+            assertTrue(b.lowColour)
             assertFalse(b.materialYou)
             assertEquals(NoteFont.Inter, b.noteFont)
         } finally {
             Appearance.theme = ThemeMode.System
-            Appearance.lowColour = false
+            Appearance.lowColour = true
         }
     }
 

@@ -389,10 +389,10 @@ fun ProfileScreen(
                 fontOf = { it.family },
             ) { change { s -> s.copy(noteFont = it) } }
             SettingSwitch(
-                "Low colour",
-                "Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.",
-                settings.lowColour,
-            ) { change { s -> s.copy(lowColour = it) } }
+                "High colour",
+                "Headers in the space's colour. Off, they are grey: the space's name, dots and main buttons keep its colour.",
+                !settings.lowColour,
+            ) { change { s -> s.copy(lowColour = !it) } }
             // the wallpaper's colours exist from Android 12: before it the switch would do nothing, so it isn't shown
             if (WallpaperColours.supported) {
                 SettingSwitch(

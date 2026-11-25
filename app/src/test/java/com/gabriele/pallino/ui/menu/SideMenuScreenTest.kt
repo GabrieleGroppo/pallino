@@ -147,20 +147,25 @@ class SideMenuScreenTest {
         shows("Thesis ideas")
     }
 
-    @Test fun theMenuTakesTheDarkThemeAndLowColour() = withTheMenu {
+    @Test fun theMenuTakesTheThemesAndBothColours() = withTheMenu {
         app.store.theme = ThemeMode.Dark
         described("Menu: spaces and projects")
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
         shot("7_menu_dark")
         rule.onNodeWithContentDescription("Close the menu").performClick()
-        app.store.lowColour = true
         app.store.theme = ThemeMode.Light
         rule.waitForIdle()
         shot("8_tasks_low_colour")
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
         shot("9_menu_low_colour")
+        rule.onNodeWithContentDescription("Close the menu").performClick()
+        app.store.lowColour = false
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("All spaces, ")
+        shot("10_menu_high_colour")
     }
 
     @Test fun aTaskAddedFromAProjectGoesInIt() = withTheMenu {

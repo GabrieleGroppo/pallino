@@ -333,7 +333,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     private var legacyNameState: String? = null
 
-    private var lowColourState = false
+    private var lowColourState = true
 
     /** Neutral headers instead of space colours; the UI applies it. */
     var lowColour: Boolean
@@ -650,7 +650,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         showShortcutTilesState = get("shortcutTiles") != "false"
         quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
-        lowColourState = get("lowColour") == "true"
+        // low colour unless high colour was chosen
+        lowColourState = get("lowColour") != "false"
         materialYouState = get("materialYou") == "true"
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }

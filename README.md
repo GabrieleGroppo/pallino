@@ -534,7 +534,8 @@ progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, q
 sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus segue lo spazio), con il
 suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno spazio, in fondo nome e *Profile &
 settings*. Si chiude con la X, uno swipe verso sinistra, un tocco fuori o Back; si apre solo da ☰, così lo swipe sulle
-task resta quello di sempre. In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
+task resta quello di sempre.
+In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
 Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks, *All*, *Notes*,
 *Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e resta piccolo nella barra. In basso solo **Tasks**,
 **Focus** (se non è nascosto) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore dello spazio che
@@ -549,9 +550,11 @@ L'interruttore resta dopo il riavvio e nei backup; spegnendolo torna l'app di se
 loro colore e sono controllati da un test (testo almeno 6,5:1 su tutte le palette). La scelta è salvata nel
 database e nel backup.
 
-**Low colour**: Profilo → *Appearance* → *Low colour*. Le intestazioni diventano grigie (chiare o scure, col
-tema) con il testo della pagina; il colore dello spazio resta solo sul nome, sui pallini e sui pulsanti
-principali (invio su Add, Done, Edit, scelte attive). Le schede delle note diventano neutre. Nel codice ogni
+**Low colour e High colour**: di default l'app è in *Low colour*: intestazioni grigie (chiare o scure, col
+tema) con il testo della pagina; il colore dello spazio è solo sul nome, sui pallini e sui pulsanti
+principali (invio su Add, Done, Edit, scelte attive), e le schede delle note sono neutre. Profilo → *Appearance* →
+**High colour** riporta le intestazioni nel colore dello spazio. La scelta si salva come `lowColour` (chi non l'ha mai
+fatta è in Low colour; un vecchio backup con `lowColour=false` torna a colori). Nel codice ogni
 schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`), così le due modalità
 stanno in un posto solo.
 
@@ -613,7 +616,7 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema, Low colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+(tema, High colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 schedule, navigazione condivisa tra le schede e menù laterale), e in fondo la versione installata
 ("X.Y.Z+build.N", per esempio "0.15.0+build.130").
 
@@ -694,7 +697,7 @@ Sezione **Data**:
 - *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
   riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, quick toggles, tema, Low colour, Material You, spazio e filtri di Tasks) sono salvate nel database.
+Tutte le preferenze (utente, spazio, quick toggles, tema, High colour, Material You, spazio e filtri di Tasks) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la

@@ -24,6 +24,11 @@ Tests, docs, refactors and CI get no line.
   each holds; the one picked is shown in Tasks and Notes. Add is a + over the lists, Search is at the top, the chips
   are views (Today, Next 7 days, Assigned to me; Notes, Lists, Bookmarks), and the app opens on Tasks.
 
+### Changed
+
+- Low colour is how the app looks, with grey headers; High colour, in Profile → Appearance, brings the spaces' colours
+  back to them. Who had chosen either keeps it.
+
 ## [0.15.1] - 2026-11-23
 
 ### Fixed

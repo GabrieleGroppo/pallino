@@ -31,7 +31,7 @@ data class AppUiState(
     /** Someone has said who they are; until then the welcome screen. */
     val hasUser: Boolean = false,
     val theme: ThemeMode = ThemeMode.System,
-    val lowColour: Boolean = false,
+    val lowColour: Boolean = true,
     val materialYou: Boolean = false,
     val noteFont: NoteFont = NoteFont.Default,
     /** The Labs' side menu: the app opens on Tasks, the spaces and projects are in a menu, Add is a + over the lists. */
