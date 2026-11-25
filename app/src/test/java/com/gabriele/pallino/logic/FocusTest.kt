@@ -1,5 +1,8 @@
 package com.gabriele.pallino.logic
 
+import com.gabriele.pallino.data.ME
+import com.gabriele.pallino.data.Person
+import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.tid
 import com.gabriele.pallino.data.inDays
@@ -25,6 +28,19 @@ class FocusTest {
         // the same score: the nearest deadline first
         val ranked = rankAll(listOf(Task(tid(4), sid(0), "Later", deadline = noon.now.toLocalDate().plusDays(6)), Task(tid(5), sid(0), "Sooner", deadline = noon.now.toLocalDate().plusDays(5))), noon)
         assertEquals(listOf("Sooner", "Later"), ranked.map { it.task.title })
+    }
+
+    @Test
+    fun beingYoursCountsOnlyWhereThereAreOthers() {
+        val mine = Task(tid(1), sid(0), "Sketch the poster", who = ME)
+        val alone = rank(mine, noon)
+        assertEquals(emptyList<String>(), alone.reasons)
+        assertEquals(rank(mine.copy(who = ""), noon).score, alone.score)
+        val shared = noon.copy(withOthers = setOf(sid(0)))
+        assertEquals(listOf("Assigned to you"), rank(mine, shared).reasons)
+        assertTrue(rank(mine, shared).score > rank(mine.copy(who = ""), shared).score)
+        assertTrue(rank(mine.copy(who = "Luca"), shared).score < rank(mine.copy(who = ""), shared).score)
+        assertEquals(setOf(sid(1)), focusContextOf(listOf(Space("Me", 0, id = sid(0)), Space("Club", 1, people = listOf(Person("Luca")), id = sid(1))), emptyList()).withOthers)
     }
 
     @Test

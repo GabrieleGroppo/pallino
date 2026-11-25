@@ -486,7 +486,11 @@ dello spazio (*People*: *New person*; un tocco per cambiare nome e **ruolo**, il
 sue task restano, assegnate a nessuno) oppure scrivendo `@nome` in una task, come `&progetto` crea il progetto. `@luca` trova "Luca",
 `@anna` trova "Anna Maria" se è l'unica Anna dello spazio; `@me`, `@io` o il proprio nome sono "you". Una task salva il
 nome intero (prima solo l'iniziale, e Luca e Marta erano scritti nel codice: le task che li avevano li ritrovano tra le
-persone del loro spazio). Nell'editor della task, *Assigned to* propone *Nobody*, *You* e le persone dello spazio.
+persone del loro spazio). Una task che non dice per chi è **va a chi la crea**: da Add (il quick toggle *Person* e
+Preview mostrano *You*), come sottotask, estratta da una nota o importata; resta di nessuno solo se lo si sceglie
+nell'editor, o se il nome scritto non trova posto nello spazio. Nell'editor della task, *Assigned to* propone *Nobody*,
+*You* e le persone dello spazio. Le proprie iniziali su Tasks e "Assigned to you" in Focus ci sono solo negli spazi con
+altre persone, dove distinguono qualcosa.
 Il **ruolo** ("Prefetto", "Tesoriere") si scrive nello spazio, perché la stessa persona può avere ruoli diversi in spazi
 diversi: compare sotto il nome nelle impostazioni ("Prefetto · 2 open tasks") e nella pagina della task ("Luca ·
 Prefetto").
@@ -569,9 +573,12 @@ Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned
 dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes, una lista da *Lists*,
 il progetto scelto nel menù). Il progetto sta nel riquadro *Project*, anche per le task (un `&progetto` scritto vince),
 e resta per quelle dopo. Lo spazio scelto è quello di ogni scheda, e anche di Add (che con *All spaces* tiene il suo
-ultimo): su Add si cambia con i pallini. **Archivio** e **Templates** non hanno ☰ e tengono i chip di spazi, progetti e
-tag. La scelta (`tasksSpace` nel database, dal nome di quando era di Tasks) resta dopo il riavvio e nei backup; le
-preferenze della navigazione di prima, in un backup vecchio, si ignorano. Cambiando spazio si tolgono i filtri specifici
+ultimo): su Add si cambia con i pallini. Con Profilo → *Labs* → **Space dots (experimental)** i pallini ci sono anche
+su Tasks, Notes e Focus, nello stesso punto di Add dentro una pillola: un tocco o un trascinamento cambia lo spazio di
+ogni scheda, *All spaces* resta nel menù (e allora nessun pallino è scelto). **Archivio** e **Templates** non hanno ☰
+e tengono i chip di spazi, progetti e tag. La scelta (`tasksSpace` nel database, dal nome di quando era di Tasks) resta
+dopo il riavvio e nei backup; delle preferenze della navigazione di prima, in un backup vecchio, conta solo quella dei
+pallini (`sharedSpaceNavigation`, il nome di quando erano la *Shared space navigation*). Cambiando spazio si tolgono i filtri specifici
 per progetto, persona e tag; quelli generici restano.
 
 **Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o
@@ -623,7 +630,10 @@ spazi e progetti. La scritta segue il contrasto dell'intestazione, anche con tem
 è anche il colore del benvenuto e della schermata d'avvio. I colori sono in `Brand` (codice) e `@color/brand` (icona).
 
 **Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:
-Off, On time, 10 o 30 min prima); gli altri promemoria si scrivono con `;` o si mettono dall'editor. La notifica
+Off, On time, 10 o 30 min prima); gli altri promemoria si scrivono con `;` o si mettono dall'editor. Avvisa **chi la
+deve fare**: promemoria e riepiloghi sono delle task assegnate a te e di quelle di nessuno (che in uno space condiviso
+suonano a tutti); una task di un'altra persona suona sul suo telefono e non sul tuo, e i suoi promemoria restano finché
+non sono passati lì. La notifica
 (con il colore dello spazio) ha **Done**, **In 1 h** e **Tomorrow**; toccandola si apre la task. Il permesso per le
 notifiche si chiede la prima volta che serve; subito dopo, una volta, l'app propone gli **allarmi esatti** (senza,
 Android può mostrare un promemoria fino a 10 minuti dopo; il Profilo lo ricorda finché non sono permessi). Si
@@ -647,7 +657,7 @@ Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei ba
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
 (tema, High colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
-schedule), e in fondo la versione installata
+schedule e Space dots), e in fondo la versione installata
 ("X.Y.Z+build.N", per esempio "0.15.0+build.130").
 
 **Benvenuto**: al primo avvio puoi scegliere **Online**, con accesso o registrazione a Pallino Cloud, oppure

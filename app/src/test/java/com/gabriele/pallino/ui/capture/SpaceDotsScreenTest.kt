@@ -24,6 +24,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import com.gabriele.pallino.ui.notes.ListDraft
+import com.gabriele.pallino.ui.spaces.SpaceDots
+import com.gabriele.pallino.ui.spaces.spaceDotsPlace
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h900dp")

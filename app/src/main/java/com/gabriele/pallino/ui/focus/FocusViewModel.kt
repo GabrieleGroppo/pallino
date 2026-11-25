@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gabriele.pallino.AppContainer
 import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.projects.ProjectRepository
@@ -45,9 +46,13 @@ data class FocusUiState(
     val context: FocusContext = FocusContext(),
     val today: LocalDate = LocalDate.now(),
     val navigation: NavigationPreferences = NavigationPreferences(),
+    /** Labs: the dots of the spaces at the right edge. */
+    val spaceDots: Boolean = false,
 )
 
 sealed interface FocusAction {
+    /** A space picked on the dots (Labs), shown in every overview. */
+    data class SpacePicked(val space: SpaceId) : FocusAction
     /** Ticks a task from the list, with Undo. */
     data class Toggled(val id: TaskId) : FocusAction
 }
@@ -75,7 +80,7 @@ class FocusViewModel(
             isLoading = false, spaces = l.spaces, space = space, ranked = ranked,
             todayQueue = ranked.filter { r -> r.task.day?.let { !it.isAfter(l.today) } == true }, tasks = l.tasks,
             context = l.context, today = l.today,
-            navigation = prefs.navigation,
+            navigation = prefs.navigation, spaceDots = prefs.spaceDots,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FocusUiState())
 
@@ -83,6 +88,7 @@ class FocusViewModel(
         val s = uiState.value
         viewModelScope.launch {
             when (action) {
+                is FocusAction.SpacePicked -> settings.showSpace(action.space)
                 is FocusAction.Toggled -> s.tasks.firstOrNull { it.id == action.id }?.let { t ->
                     val before = listOf(t) + s.tasks.descendantsOf(t.id)
                     tasks.toggle(t.id)

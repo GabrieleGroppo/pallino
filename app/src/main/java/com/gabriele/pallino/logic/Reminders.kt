@@ -168,12 +168,13 @@ enum class AlarmKind { Reminder, Morning, Evening }
 data class Alarm(val taskId: TaskId?, val at: LocalDateTime, val kind: AlarmKind = AlarmKind.Reminder)
 
 /**
- * Every reminder of the open tasks, in time order: the ones set on each task, and for a task with a day and a time
- * the one [lead] minutes before it (null: none). To the minute; the same minute twice for a task counts once. With
- * [morningAt] and [eveningAt], the summaries of today and of tomorrow too, so one of each is always still to come.
+ * Every reminder of the open tasks that are yours ([isYours]), in time order: the ones set on each task, and for a task
+ * with a day and a time the one [lead] minutes before it (null: none). To the minute; the same minute twice for a task
+ * counts once. With [morningAt] and [eveningAt], the summaries of today and of tomorrow too, so one of each is always
+ * still to come.
  */
 fun alarms(tasks: List<Task>, today: LocalDate, lead: Int?, morningAt: LocalTime? = null, eveningAt: LocalTime? = null): List<Alarm> {
-    val reminders = tasks.filter { !it.done }.flatMap { t ->
+    val reminders = tasks.filter { !it.done && it.isYours }.flatMap { t ->
         val atItsTime = if (lead != null && t.time.isNotEmpty()) listOf(Reminder.Before(lead)) else emptyList()
         (t.reminders + atItsTime).mapNotNull { reminderTime(it, t)?.truncatedTo(ChronoUnit.MINUTES) }.distinct().map { Alarm(t.id, it) }
     }
@@ -193,11 +194,11 @@ private fun deadlineLine(t: Task, today: LocalDate) =
 data class Summary(val title: String, val text: String, val lines: List<String>)
 
 /**
- * What the morning summary says: today's open tasks (by time), the overdue ones, and the deadlines of today and
+ * What the morning summary says: today's open tasks of yours (by time), the overdue ones, and the deadlines of today and
  * tomorrow. On a day with none of them it says so: once it's on, it always comes.
  */
 fun morningSummary(tasks: List<Task>, day: LocalDate): Summary {
-    val open = tasks.filter { !it.done }
+    val open = tasks.filter { !it.done && it.isYours }
     val today = open.filter { it.day == day }.sortedBy { timeOf(it.time) ?: LocalTime.MAX }
     val overdue = open.filter { it.isOverdue(day) }
     val deadlines = open.filter { it.deadline == day || it.deadline == day.plusDays(1) }.sortedWith(byDeadline)
@@ -216,11 +217,11 @@ fun morningSummary(tasks: List<Task>, day: LocalDate): Summary {
 }
 
 /**
- * What the evening summary says: what is still open today and overdue, tomorrow's tasks (by time), and tomorrow's
- * deadlines; on an evening with none of them, that it's all clear. Like the morning one, it always comes.
+ * What the evening summary says, of your tasks: what is still open today and overdue, tomorrow's (by time), and
+ * tomorrow's deadlines; on an evening with none of them, that it's all clear. Like the morning one, it always comes.
  */
 fun eveningSummary(tasks: List<Task>, today: LocalDate): Summary {
-    val open = tasks.filter { !it.done }
+    val open = tasks.filter { !it.done && it.isYours }
     val left = open.filter { it.day == today }
     val overdue = open.filter { it.isOverdue(today) }
     val tomorrow = open.filter { it.day == today.plusDays(1) }.sortedBy { timeOf(it.time) ?: LocalTime.MAX }

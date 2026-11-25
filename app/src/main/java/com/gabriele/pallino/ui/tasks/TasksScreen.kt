@@ -8,6 +8,7 @@ import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
 import com.gabriele.pallino.ui.menu.NavBarHeight
 import com.gabriele.pallino.ui.menu.TopOnNewChoice
+import com.gabriele.pallino.ui.spaces.SpaceRail
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.gabriele.pallino.ui.*
@@ -325,6 +326,7 @@ fun TasksScreen(
             sp?.main ?: Ink.Accent, if (sp != null) Color.White else Ink.OnAccent, menu.onAdd,
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = NavBarHeight + 16.dp),
         )
+        if (state.spaceDots) SpaceRail(state.spaces, scope, { onAction(TasksAction.SpacePicked(it)) }, Modifier.align(Alignment.CenterEnd))
 
         // filter sheet
         AnimatedVisibility(sheet, enter = fadeIn(), exit = fadeOut()) {
@@ -561,8 +563,9 @@ private fun TaskRow(
                         Icon(if (expanded) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = c.ink, modifier = Modifier.size(18.dp))
                     }
                 }
-                if (t.who.isNotEmpty()) {
-                    val you = t.who == ME
+                val you = t.who == ME
+                // with nobody else in the space, every task is yours: nothing to say
+                if (t.who.isNotEmpty() && (!you || c.people.isNotEmpty())) {
                     Box(
                         Modifier
                             .padding(top = 1.dp)

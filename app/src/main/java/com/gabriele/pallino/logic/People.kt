@@ -2,7 +2,14 @@ package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.personKey
+
+/**
+ * Whether this phone speaks up for the task: it is yours, or nobody's (and then everyone's). Someone else's is theirs to
+ * be reminded of.
+ */
+val Task.isYours: Boolean get() = who.isEmpty() || who == ME
 
 /**
  * Who [who] (as written after "@") is in [space], without adding anyone: you for your [firstName], the person as

@@ -72,6 +72,8 @@ data class NotesUiState(
     val navigation: NavigationPreferences = NavigationPreferences(),
     /** The notes selected, among those shown: what is out of sight is never acted on. */
     val selected: Set<NoteId> = emptySet(),
+    /** Labs: the dots of the spaces at the right edge, on Notes (the archive and the templates have chips). */
+    val spaceDots: Boolean = false,
 ) {
     val count: Int get() = pinned.size + others.size
 
@@ -177,6 +179,7 @@ class NotesViewModel(
             filterNames = prefs.savedFilters.all.map { it.name },
             others = (if (archive || templates) visible else visible.filter { !it.pinned }).map(::card),
             archivedCount = all.count { !it.isTemplate && it.archived }, navigation = prefs.navigation,
+            spaceDots = prefs.spaceDots && mode == NotesMode.Notes,
         )
     }
 

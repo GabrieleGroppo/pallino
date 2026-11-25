@@ -7,7 +7,6 @@ import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.ExtractionMode
 import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.logic.DayFilter
-import com.gabriele.pallino.logic.FocusContext
 import com.gabriele.pallino.logic.NO_PRIORITY
 import com.gabriele.pallino.logic.NoteFilters
 import com.gabriele.pallino.logic.NoteKind
@@ -22,7 +21,8 @@ import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 import com.gabriele.pallino.logic.writtenTags
 import com.gabriele.pallino.logic.projectNameFrom
 import com.gabriele.pallino.logic.stripProjects
-import com.gabriele.pallino.logic.spaceGuide
+import com.gabriele.pallino.logic.focusContextOf
+import com.gabriele.pallino.logic.isYours
 import com.gabriele.pallino.logic.toggleTodoLine
 import com.gabriele.pallino.logic.sinkDone
 import com.gabriele.pallino.logic.timeOf
@@ -130,6 +130,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var dayPartsState = DayParts()
     private var pomodoroState = PomodoroLengths()
     private var autoBackupState = true
+    private var spaceDotsState = false
     private var speechLanguageState = ""
     private var swipeLeftState = SwipeAction.Snooze
     private var spaceOpeningState = SpaceOpeningPreferences()
@@ -387,6 +388,17 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("autoBackup", v.toString())
         }
 
+    /**
+     * Labs: the dots of the spaces on Tasks, Notes and Focus too, as Add has them. Kept under the name it had as the shared
+     * space navigation, so who had that on has the dots again.
+     */
+    var spaceDots: Boolean
+        get() = spaceDotsState
+        set(v) {
+            spaceDotsState = v
+            persistence?.setSetting("sharedSpaceNavigation", v.toString())
+        }
+
     /** The language dictation was last in ("en", "it"), or "" for the phone's first. */
     var speechLanguage: String
         get() = speechLanguageState
@@ -628,6 +640,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         pomodoroState = PomodoroLengths.read(get("pomodoro"))
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
         autoBackupState = get("autoBackup") != "false"
+        spaceDotsState = get("sharedSpaceNavigation") == "true"
         speechLanguageState = get("speechLanguage").orEmpty()
         noteFiltersState = NoteFilters(
             kind = NoteKind.entries.firstOrNull { it.name == get("notesKind") } ?: NoteKind.Any,
@@ -700,6 +713,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("pomodoro", pomodoroState.encode())
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())
+        put("sharedSpaceNavigation", spaceDotsState.toString())
         put("speechLanguage", speechLanguageState)
         put("tasksSpace", overviewSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())
@@ -849,7 +863,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             val n = addNote(Note(NoteId.new(), space, m.title, m.body, tags = m.tags, projectId = project?.id, type = m.type))
             (if (n.isTemplate) emptyList() else m.tasks).forEach { title ->
                 val i = tasks.indexOfFirst { it.space == space && it.title.equals(title, true) && it.noteId == null }
-                if (i >= 0) tasks[i] = tasks[i].copy(noteId = n.id) else tasks.add(0, Task(TaskId.new(), space, title, day = currentDay(), noteId = n.id, projectId = project?.id))
+                if (i >= 0) tasks[i] = tasks[i].copy(noteId = n.id) else tasks.add(0, Task(TaskId.new(), space, title, day = currentDay(), who = ME, noteId = n.id, projectId = project?.id))
             }
         }
         saveTasks()
@@ -1186,13 +1200,13 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private fun fit(note: Note) = fitNote(note) { project(it)?.space }
 
     /** What Focus ranks with: each space's prompt and the project names. */
-    fun focusContext() = FocusContext(spaces.associate { it.id to spaceGuide(it.prompt) }, projects.associate { it.id to it.name }, spaces.associate { it.id to it.name })
+    fun focusContext() = focusContextOf(spaces, projects)
 
     // ---------------------------------------------------------------- tasks and notes
 
-    /** Adds a task and returns it with its new id. */
+    /** Adds a task and returns it with its new id: yours, when it doesn't say who it is for. */
     fun addTask(task: Task): Task {
-        val t = fit(knowWho(task.copy(id = TaskId.new())))
+        val t = fit(knowWho(task.copy(id = TaskId.new(), who = task.who.ifBlank { ME })))
         tasks.add(0, t)
         saveTasks()
         return t
@@ -1567,10 +1581,14 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         if (tasks.changeFirst({ it.id == id }) { it.copy(reminders = it.reminders + Reminder.At(at)) }) saveTasks()
     }
 
-    /** Takes off the reminders set at a moment that has come: they have gone off. Ones before the task stay. */
+    /**
+     * Takes off the reminders set at a moment that has come: they have gone off. Ones before the task stay, and so do
+     * those of someone else's task: they go off on their phone, which may not have shown them yet.
+     */
     fun dropPastReminders(now: LocalDateTime) {
         var changed = false
         tasks.forEachIndexed { i, t ->
+            if (!t.isYours) return@forEachIndexed
             val left = t.reminders.filterNot { it is Reminder.At && !it.time.isAfter(now) }
             if (left.size != t.reminders.size) {
                 tasks[i] = t.copy(reminders = left)

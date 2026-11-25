@@ -21,8 +21,7 @@ Tests, docs, refactors and CI get no line.
 ### Breaking
 
 - The side menu is how one moves among the spaces and their projects. Gone are the chips of spaces and projects on Tasks
-  and Notes (the archive and the templates keep theirs), Labs → Shared space navigation with its dots on every tab, Same
-  space on every tab, Search at the top, and Add and Search as tabs. Every tab shows one space: where they had their own,
+  and Notes (the archive and the templates keep theirs), Same space on every tab, Search at the top, and Add and Search as tabs. Every tab shows one space: where they had their own,
   Tasks' stays, and Add keeps the one it writes in. A swipe to the right on a task opens the menu: its action and its
   setting are gone.
 
@@ -33,6 +32,8 @@ Tests, docs, refactors and CI get no line.
   space in Focus and Timeline. Add is a + over Tasks and Notes (Focus has none), Search is at the top, the chips are
   views (Today, Next 7 days, Assigned to me; Notes, Lists, Bookmarks), and the app opens on Tasks.
 - Each space has an icon, the shape of its colour, and so have the kinds of note.
+- Labs → Space dots, the shared space navigation of before: the dots of Add on Tasks, Notes and Focus too, at the right
+  edge, to change the space of every tab with a tap or a slide. Who had it on has them again.
 - A pull down at the top of any page opens Search; Back returns to the page.
 - Notes has your filters in the place of the tags: + makes one (type, pinned, tag, content) and keeps it under a name, a
   tap applies it or takes it off, a long press renames or deletes it. They are in the backups.
@@ -54,6 +55,12 @@ Tests, docs, refactors and CI get no line.
 
 ### Changed
 
+- A task that doesn't say who it is for is yours, however it is made: in Add, as a subtask, from a note. Nobody is still
+  a choice in the task's editor, and the tasks made before stay as they are.
+- Reminders and the morning and evening summaries are only of the tasks assigned to you, and of those assigned to nobody.
+  Someone else's no longer ring on your phone, nor does your phone take off the reminders that are still to ring on
+  theirs.
+- Tasks shows your initials, and Focus says "Assigned to you", only in the spaces with other people.
 - Low colour is how the app looks, with grey headers; High colour, in Profile → Appearance, brings the spaces' colours
   back to them. Who had chosen either keeps it.
 

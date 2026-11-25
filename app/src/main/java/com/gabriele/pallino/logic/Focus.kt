@@ -44,6 +44,8 @@ data class FocusContext(
     val guides: Map<SpaceId, SpaceGuide> = emptyMap(),
     val projectNames: Map<ProjectId, String> = emptyMap(),
     val spaceNames: Map<SpaceId, String> = emptyMap(),
+    /** The spaces with people besides you: only there does a task being yours tell it from the others. */
+    val withOthers: Set<SpaceId> = emptySet(),
     /** For a deadline today: whether its time has passed. */
     val now: LocalDateTime = LocalDateTime.now(),
 )
@@ -121,7 +123,7 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
     // started, by hand or by its time: better finished than left halfway
     if (t.statusAt(context.now) == TaskStatus.InProgress) { score += 20; reasons += "In progress" }
     when (t.who) {
-        ME -> { score += 10; reasons += "Assigned to you" }
+        ME -> if (t.space in context.withOthers) { score += 10; reasons += "Assigned to you" }
         "" -> Unit // nobody's: no change
         else -> score -= 5 // someone else owns it
     }
@@ -163,6 +165,9 @@ fun rankAll(tasks: List<Task>, context: FocusContext = FocusContext()): List<Ran
         .sortedWith(compareByDescending<Ranked> { it.score }.thenBy(nullsLast()) { it.task.day }.thenBy(nullsLast()) { it.task.deadline })
 }
 
-/** What [rank] reads beyond the task: each space's prompt and name, the projects' names. */
+/** What [rank] reads beyond the task: each space's prompt and name, whether it has other people, the projects' names. */
 fun focusContextOf(spaces: List<com.gabriele.pallino.data.Space>, projects: List<com.gabriele.pallino.data.Project>, now: LocalDateTime = LocalDateTime.now()) =
-    FocusContext(spaces.associate { it.id to spaceGuide(it.prompt) }, projects.associate { it.id to it.name }, spaces.associate { it.id to it.name }, now)
+    FocusContext(
+        spaces.associate { it.id to spaceGuide(it.prompt) }, projects.associate { it.id to it.name }, spaces.associate { it.id to it.name },
+        spaces.filter { it.people.isNotEmpty() }.mapTo(mutableSetOf()) { it.id }, now,
+    )
