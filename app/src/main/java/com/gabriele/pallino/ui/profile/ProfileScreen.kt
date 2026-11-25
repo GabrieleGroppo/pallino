@@ -519,7 +519,7 @@ fun ProfileScreen(
             ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
             SettingSwitch(
                 "Space dots (experimental)",
-                "The dots of Add on Tasks, Notes and Focus too, at the right edge: a tap or a slide shows another space on every tab. All spaces is in the menu.",
+                "The dots of Add on Tasks, Notes, Focus and Timeline too, at the right edge: a tap or a slide shows another space on every tab. All spaces is in the menu.",
                 settings.spaceDots,
             ) { change { s -> s.copy(spaceDots = it) } }
             Text(

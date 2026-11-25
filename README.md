@@ -202,6 +202,22 @@ minuto con gli allarmi esatti; senza, o con le notifiche spente, la pagina lo di
 un pomodoro è in corso, il pomodoro in Focus mostra il tempo che resta. Le durate sono preferenze (vanno nei backup); il
 pomodoro in corso resta sul telefono (non va nei backup né in Pallino Cloud).
 
+**Timeline** (sperimentale; la linea con i blocchi): la giornata dall'alto verso il basso, nello spazio scelto nel menù o
+in tutti insieme. Con uno spazio scelto, le task con un'ora degli altri restano sulla linea, sottili e sbiadite e senza
+cerchio (un tocco le apre): il loro tempo è occupato, quindi il tempo libero è lo stesso in ogni spazio; non sono invece
+in Anytime, nel riepilogo e nei punti dei giorni, e due di loro che si sovrappongono non lo dicono.
+In alto **Anytime**: le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
+senza giorno la cui scadenza è oggi o è passata; prima le rimaste indietro, poi le scadenze, poi le altre per priorità,
+le fatte in fondo. Sotto, la **timeline**: le task con un'ora, dalla prima, ognuna una pillola del colore del suo spazio
+(con l'iniziale dello spazio) lunga quanto la sua durata (`~1h30`); senza durata è un momento, una pillola tonda. A
+sinistra l'ora d'inizio e, se il blocco è abbastanza lungo, quella di fine. Tra due task il **tempo libero** (da un quarto
+d'ora in su), oggi la linea rossa di **Now**; una task in corso si riempie man mano e dice quanto manca ("Now · 50 min
+left"); una che comincia prima che finisca quella sopra dice *Overlaps*. Un tocco apre la task, il cerchio la spunta (con
+Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("7 to do, 1 done · 4 h 15 min planned") e i sette
+giorni da oggi, con un punto dove c'è qualcosa da fare: toccandone uno si vede il suo piano. Per ora ci sono solo le
+task; le ripetizioni compaiono solo al loro prossimo giorno. Nella barra in basso va dopo Focus; chi aveva già scelto
+l'ordine delle schede la trova in fondo e la sposta o la nasconde da Profilo → *Navigation*.
+
 **Subtask** (due livelli: task e subtask, una subtask non ha subtask): nella lista Tasks stanno rientrate
 sotto il genitore, che mostra "2/3" e si può chiudere. Le subtask si fanno **per associazione**: si scrive
 la task come sempre, poi nella sua pagina *Make it a subtask of…* (o, dal genitore, *Attach a task as
@@ -536,11 +552,11 @@ nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spa
 **Tasks**; in alto a sinistra **☰** apre un menù dal bordo sinistro,
 nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbox** (ciò che non è in nessun suo
 progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
-sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus segue lo spazio), con il
-suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno spazio, in fondo nome e *Profile &
-settings*. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
+sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus e Timeline
+seguono lo spazio), con il suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno
+spazio, in fondo nome e *Profile & settings*. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
 mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
-Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes e Focus, anche partendo da una task e si
+Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes, Focus e Timeline, anche partendo da una task e si
 chiude con la X, uno swipe verso sinistra, un tocco fuori
 o Back. Dal bordo estremo lo swipe resta il Back di Android. **Tirando giù** in cima a qualsiasi pagina si apre
 **Search**, e Back riporta alla pagina com'era (la nota o la task che era aperta); un trascinamento che ha fatto scorrere
@@ -553,12 +569,12 @@ elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag 
 In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
 Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks, *All*, *Notes*,
 *Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e resta piccolo nella barra. In basso solo **Tasks**,
-**Focus** (se non è nascosto) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore dello spazio che
-si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes, una lista da *Lists*,
+**Focus** e **Timeline** (se non sono nascoste) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore
+dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes, una lista da *Lists*,
 il progetto scelto nel menù). Il progetto sta nel riquadro *Project*, anche per le task (un `&progetto` scritto vince),
 e resta per quelle dopo. Lo spazio scelto è quello di ogni scheda, e anche di Add (che con *All spaces* tiene il suo
 ultimo): su Add si cambia con i pallini. Con Profilo → *Labs* → **Space dots (experimental)** i pallini ci sono anche
-su Tasks, Notes e Focus, nello stesso punto di Add dentro una pillola: un tocco o un trascinamento cambia lo spazio di
+su Tasks, Notes, Focus e Timeline, nello stesso punto di Add dentro una pillola: un tocco o un trascinamento cambia lo spazio di
 ogni scheda, *All spaces* resta nel menù (e allora nessun pallino è scelto). **Archivio** e **Templates** non hanno ☰
 e tengono i chip di spazi, progetti e tag. La scelta (`tasksSpace` nel database, dal nome di quando era di Tasks) resta
 dopo il riavvio e nei backup; delle preferenze della navigazione di prima, in un backup vecchio, conta solo quella dei
@@ -746,9 +762,9 @@ scaricata offline si passa al riconoscimento online di Google invece di fallire.
 - *project / progetto* + nome → `&nome` (un progetto dello spazio anche di più parole, se no una parola);
 - *assign to / assegna a* + nome → `@nome`; *hashtag / etichetta* + parola → `#parola`.
 
-**Barra di navigazione personalizzabile**: Profilo → *Navigation* → **Navigation bar**. Tre voci: Focus, Tasks e Notes.
-Le frecce le spostano su e giù e l'interruttore nasconde Focus (Tasks e Notes ci sono sempre); l'anteprima si aggiorna
-subito, **Done** chiude e **Reset** ripristina l'ordine iniziale. Nascondere una voce cambia solo la barra: i suoi dati e
+**Barra di navigazione personalizzabile**: Profilo → *Navigation* → **Navigation bar**. Quattro voci: Focus, Timeline, Tasks
+e Notes. Le frecce le spostano su e giù e l'interruttore nasconde Focus e Timeline (Tasks e Notes ci sono sempre);
+l'anteprima si aggiorna subito, **Done** chiude e **Reset** ripristina l'ordine iniziale. Nascondere una voce cambia solo la barra: i suoi dati e
 i collegamenti interni restano. Ordine e
 visibilità sono salvati nel database e nei backup; impostazioni vecchie o incomplete vengono normalizzate.
 La configurazione è un modello immutabile (`NavigationPreferences`), con un unico renderer `BottomNav` per tutte
@@ -759,8 +775,8 @@ ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla c
 
 **Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
-Si apre dalla lente in alto su Tasks, Notes e Focus, o tirando giù in cima a qualsiasi pagina: campo e tastiera si aprono
-subito. Si torna usando la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
+Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina: campo e tastiera
+si aprono subito. Si torna usando la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 
 **Tasks**: elenco raggruppato per giorno, con in cima **Inbox** per le task senza data (una task senza

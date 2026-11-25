@@ -13,6 +13,8 @@ import com.gabriele.pallino.ui.focus.FocusRoute
 import com.gabriele.pallino.ui.focus.FocusViewModel
 import com.gabriele.pallino.ui.focus.PomodoroRoute
 import com.gabriele.pallino.ui.focus.PomodoroViewModel
+import com.gabriele.pallino.ui.timeline.TimelineRoute
+import com.gabriele.pallino.ui.timeline.TimelineViewModel
 import com.gabriele.pallino.BuildConfig
 import com.gabriele.pallino.ui.account.AccountRoute
 import com.gabriele.pallino.ui.keys.ApiKeysRoute
@@ -128,7 +130,10 @@ import com.gabriele.pallino.ui.notes.PictureFiles
 import com.gabriele.pallino.ui.notes.LocalPictureFiles
 import com.gabriele.pallino.ui.notes.LocalDiagrams
 
-enum class Screen { Capture, Search, Focus, Pomodoro, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
+enum class Screen { Capture, Search, Focus, Pomodoro, Timeline, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
+
+/** The overviews, with ☰ and the swipe that opens the side menu. */
+private val MENU_SCREENS = setOf(Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline)
 
 /** Shows a short confirmation at the top of the screen, like the design's toast, with an [action] such as Undo. */
 class Toaster {
@@ -192,6 +197,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val capture = captureModel.draft
     val focusModel: FocusViewModel = viewModel(factory = FocusViewModel.factory(container))
     val pomodoroModel: PomodoroViewModel? = if (container.pomodoro != null) viewModel(factory = PomodoroViewModel.factory(container)) else null
+    val timelineModel: TimelineViewModel = viewModel(factory = TimelineViewModel.factory(container))
     val toaster = remember { Toaster() }
     val navigation = appModel.navigation
     var screen by navigation::screen
@@ -218,6 +224,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         screen = when (tab) {
             NavTab.Tasks -> Screen.Tasks
             NavTab.Focus -> Screen.Focus
+            NavTab.Timeline -> Screen.Timeline
             NavTab.Notes -> Screen.Notes
         }
     }
@@ -267,7 +274,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         screen = Screen.Capture
     }
 
-    /** What Tasks, Notes and Focus do with the menu, Search and the +. */
+    /** What Tasks, Notes, Focus and Timeline do with the menu, Search and the +. */
     fun menuActions(from: Screen) = MenuActions(
         onMenu = { scope.launch { drawer.open() } },
         onSearch = ::openSearch,
@@ -296,7 +303,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             when (open) {
                 Open.App -> {
                     val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
-                    val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Archive, Screen.Templates)
+                    val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline, Screen.Archive, Screen.Templates)
                     if (overview && !hasDraft && !capture.listening) appModel.openApp()
                 }
                 is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(Screen.Tasks, open.id)
@@ -379,7 +386,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
 
     // the drawer belongs to the overviews: leaving them (a notification, a page opened) closes it
     LaunchedEffect(screen) {
-        if (drawer.isOpen && screen != Screen.Tasks && screen != Screen.Notes && screen != Screen.Focus) drawer.snapTo(DrawerValue.Closed)
+        if (drawer.isOpen && screen !in MENU_SCREENS) drawer.snapTo(DrawerValue.Closed)
     }
 
     BackHandler(enabled = app.hasUser && (screen != Screen.Tasks || tasksNoteFilter != null)) {
@@ -427,7 +434,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
             drawer = drawer,
-            swipe = !gestures.held && (screen == Screen.Tasks || screen == Screen.Notes || screen == Screen.Focus),
+            swipe = !gestures.held && screen in MENU_SCREENS,
             menu = {
                 SideMenuRoute(
                     sideMenuModel,
@@ -513,6 +520,12 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     menu = menuActions(Screen.Focus),
                 )
                 Screen.Pomodoro -> if (pomodoroModel != null) PomodoroRoute(pomodoroModel, onBack = { screen = Screen.Focus })
+                Screen.Timeline -> TimelineRoute(
+                    viewModel = timelineModel,
+                    onNav = ::nav,
+                    onOpenTask = { openTaskFrom(Screen.Timeline, it) },
+                    menu = menuActions(Screen.Timeline),
+                )
                 Screen.Notes -> NotesRoute(
                     notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it) },
                     onOpenArchive = { screen = Screen.Archive },

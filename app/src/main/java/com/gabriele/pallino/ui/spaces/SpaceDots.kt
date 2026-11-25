@@ -122,8 +122,8 @@ internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<Strin
 }
 
 /**
- * Labs: the dots of the spaces on Tasks, Notes and Focus too, in a pill where Add has them: a tap or a slide shows another
- * space in every overview. Only the spaces: All spaces is in the menu, and with it no dot is picked.
+ * Labs: the dots of the spaces on Tasks, Notes, Focus and Timeline too, in a pill where Add has them: a tap or a slide
+ * shows another space in every overview. Only the spaces: All spaces is in the menu, and with it no dot is picked.
  */
 @Composable
 internal fun SpaceRail(spaces: List<Space>, current: SpaceId?, onPick: (SpaceId) -> Unit, modifier: Modifier = Modifier) {

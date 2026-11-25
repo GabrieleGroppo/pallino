@@ -308,7 +308,7 @@ fun TopOnNewChoice(shown: Any?, toTop: suspend () -> Unit) {
     }
 }
 
-/** What an overview (Tasks, Notes, Focus) does: opens the menu, Search, Add (a + on Tasks and Notes only). */
+/** What an overview (Tasks, Notes, Focus, Timeline) does: opens the menu, Search, Add (a + on Tasks and Notes only). */
 class MenuActions(val onMenu: () -> Unit, val onSearch: () -> Unit, val onAdd: () -> Unit)
 
 /** The height of the navigation bar's items (Material's), above the phone's own bar: the + goes above it. */

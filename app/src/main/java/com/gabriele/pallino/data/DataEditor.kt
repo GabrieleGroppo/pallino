@@ -220,8 +220,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     }
 
     /**
-     * The space Tasks, Notes, the archive and Focus show, or null for all of them. Kept under the name it had when Tasks
-     * alone did.
+     * The space Tasks, Notes, the archive, Focus and Timeline show, or null for all of them. Kept under the name it had
+     * when Tasks alone did.
      */
     var overviewSpace: SpaceId?
         get() = overviewSpaceState?.takeIf { spaceOf(it) != null }
@@ -389,7 +389,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         }
 
     /**
-     * Labs: the dots of the spaces on Tasks, Notes and Focus too, as Add has them. Kept under the name it had as the shared
+     * Labs: the dots of the spaces on Tasks, Notes, Focus and Timeline too, as Add has them. Kept under the name it had as the shared
      * space navigation, so who had that on has the dots again.
      */
     var spaceDots: Boolean

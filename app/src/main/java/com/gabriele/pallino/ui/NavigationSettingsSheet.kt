@@ -32,7 +32,7 @@ internal fun NavigationSettingsSheet(
                 Text("Navigation bar", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 TextButton(onClick = { onChange(NavigationPreferences()) }) { Text("Reset", color = Ink.Text) }
             }
-            Text("Move the tabs with the arrows. Focus can be hidden; Tasks and Notes are always there.",
+            Text("Move the tabs with the arrows. Focus and Timeline can be hidden; Tasks and Notes are always there.",
                 color = Ink.Muted, fontSize = 14.sp)
             // A preview, deliberately without navigation actions while the user is editing the bar.
             Row(Modifier.fillMaxWidth().background(Ink.Chip, RoundedCornerShape(16.dp)).padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {

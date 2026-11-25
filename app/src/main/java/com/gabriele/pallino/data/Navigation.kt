@@ -2,7 +2,7 @@ package com.gabriele.pallino.data
 
 /** Stable keys for the tabs of the bottom bar; presentation and routes stay in the UI layer. */
 enum class NavDestination(val key: String, val label: String) {
-    Focus("focus", "Focus"), Tasks("tasks", "Tasks"), Notes("notes", "Notes");
+    Focus("focus", "Focus"), Timeline("timeline", "Timeline"), Tasks("tasks", "Tasks"), Notes("notes", "Notes");
 
     companion object {
         /** The tab saved as [key], or null for one this version doesn't have (Add and Search were tabs once). */
@@ -11,8 +11,8 @@ enum class NavDestination(val key: String, val label: String) {
 }
 
 /**
- * One immutable configuration, shared by every bottom bar. Focus can be hidden, and retains its place; Tasks and Notes
- * are always there.
+ * One immutable configuration, shared by every bottom bar. Focus and Timeline can be hidden, and retain their place;
+ * Tasks and Notes are always there.
  */
 data class NavigationPreferences(
     val order: List<NavDestination> = NavDestination.entries.toList(),
@@ -24,7 +24,7 @@ data class NavigationPreferences(
 
     val visible: List<NavDestination> get() = normalized().let { p -> p.order.filterNot { it in p.hidden } }
 
-    fun canHide(destination: NavDestination): Boolean = destination == NavDestination.Focus
+    fun canHide(destination: NavDestination): Boolean = destination == NavDestination.Focus || destination == NavDestination.Timeline
 
     fun showing(destination: NavDestination, show: Boolean): NavigationPreferences {
         val p = normalized()

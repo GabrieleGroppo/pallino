@@ -41,7 +41,7 @@ data class TasksPreferences(
     val reminderLead: Int? = 0,
     val initials: String = "",
     val navigation: NavigationPreferences = NavigationPreferences(),
-    /** Labs: the dots of the spaces at the right edge, on Tasks and Focus. */
+    /** Labs: the dots of the spaces at the right edge, on Tasks, Focus and Timeline. */
     val spaceDots: Boolean = false,
 )
 

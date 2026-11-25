@@ -1,0 +1,135 @@
+package com.gabriele.pallino.ui.timeline
+
+import androidx.lifecycle.ViewModelStore
+import com.gabriele.pallino.data.FakeProjectRepository
+import com.gabriele.pallino.data.FakeSettingsRepository
+import com.gabriele.pallino.data.FakeSpaceRepository
+import com.gabriele.pallino.data.FakeTaskRepository
+import com.gabriele.pallino.data.FakeTodayRepository
+import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.tid
+import com.gabriele.pallino.logic.timeline.TimelineItem
+import com.gabriele.pallino.ui.common.Messages
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TimelineViewModelTest {
+    private val models = ViewModelStore()
+    @Before fun setMain() { Dispatchers.setMain(StandardTestDispatcher()) }
+    @After fun cleanUp() { models.clear(); Dispatchers.resetMain() }
+
+    private val day = TimelineSamples.day
+
+    private class Repositories(day: java.time.LocalDate) {
+        val tasks = FakeTaskRepository(TimelineSamples.tasks)
+        val spaces = FakeSpaceRepository(TimelineSamples.spaces)
+        val projects = FakeProjectRepository(listOf(TimelineSamples.thesis))
+        val settings = FakeSettingsRepository()
+        val today = FakeTodayRepository(day, now = day.atTime(11, 40))
+    }
+
+    private lateinit var messages: Messages
+
+    private fun TestScope.model(r: Repositories): TimelineViewModel {
+        messages = Messages(backgroundScope)
+        val model = TimelineViewModel(r.tasks, r.spaces, r.projects, r.settings, r.today, messages)
+        models.put("timeline", model)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
+        runCurrent()
+        return model
+    }
+
+    @Test fun todayHoldsEverySpaceFromTheTopDown() = runTest {
+        val model = model(Repositories(day))
+        val s = model.uiState.value
+        assertEquals(day, s.plan.day)
+        // three spaces on one line, the earliest first
+        assertEquals(setOf("University", "Personal", "Rotaract"), s.plan.blocks.map { s.spaces.getValue(it.task.space).name }.toSet())
+        assertEquals(listOf(tid(1), tid(2), tid(3), tid(4), tid(5), tid(6), tid(7), tid(8)), s.plan.blocks.map { it.task.id })
+        assertTrue(s.plan.timeline.any { it is TimelineItem.Now })
+        assertEquals(listOf(tid(9), tid(10), tid(11)), s.plan.anytime.map { it.id })
+        // a week from today, each with what is open on it
+        assertEquals(TIMELINE_DAYS, s.days.size)
+        assertEquals(listOf(10, 2, 1, 0, 0, 0, 0), s.days.map { it.open })
+    }
+
+    @Test fun anotherDayAndBackToToday() = runTest {
+        val r = Repositories(day)
+        val model = model(r)
+        model.onAction(TimelineAction.DayPicked(day.plusDays(1)))
+        runCurrent()
+        var s = model.uiState.value
+        assertEquals(day.plusDays(1), s.plan.day)
+        assertEquals(listOf("Board meeting"), s.plan.blocks.map { it.task.title })
+        assertFalse(s.plan.timeline.any { it is TimelineItem.Now })
+        // what was left behind is today's, not every day's
+        assertEquals(listOf("Groceries"), s.plan.anytime.map { it.title })
+        model.onAction(TimelineAction.DayPicked(day))
+        runCurrent()
+        assertEquals(day, model.uiState.value.plan.day)
+        // a day picked that has gone by shows today
+        model.onAction(TimelineAction.DayPicked(day.plusDays(1)))
+        r.today.today.value = day.plusDays(2)
+        r.today.now.value = day.plusDays(2).atTime(8, 0)
+        runCurrent()
+        s = model.uiState.value
+        assertEquals(day.plusDays(2), s.plan.day)
+        assertEquals(listOf("Exam: Distributed systems"), s.plan.blocks.map { it.task.title })
+    }
+
+    @Test fun theSpacePickedInTheMenuIsTheOneShown() = runTest {
+        val r = Repositories(day)
+        val model = model(r)
+        assertNull(model.uiState.value.space)
+        val all = model.uiState.value.plan.timeline
+        r.settings.showInOverviews(TimelineSamples.university.id, TimelineSamples.thesis.id.value)
+        runCurrent()
+        var s = model.uiState.value
+        assertEquals(TimelineSamples.university, s.space)
+        // the space's own tasks, whatever its project; the others only take their time
+        assertEquals(listOf(tid(10), tid(2)), s.plan.tasks.map { it.id })
+        assertEquals(listOf(tid(1), tid(3), tid(4), tid(5), tid(6), tid(7), tid(8)), s.plan.blocks.filter { it.elsewhere }.map { it.task.id })
+        assertEquals(all.filter { it !is TimelineItem.Block }, s.plan.timeline.filter { it !is TimelineItem.Block })
+        // and so for the dots of the days
+        assertEquals(listOf(2, 0, 1, 0, 0, 0, 0), s.days.map { it.open })
+        // the dots of Labs pick it too
+        model.onAction(TimelineAction.SpacePicked(TimelineSamples.rotaract.id))
+        runCurrent()
+        assertEquals(TimelineSamples.rotaract, model.uiState.value.space)
+        // a space that is gone shows all of them
+        r.settings.showInOverviews(SpaceId("gone"), null)
+        runCurrent()
+        s = model.uiState.value
+        assertNull(s.space)
+        assertEquals(all, s.plan.timeline)
+    }
+
+    @Test fun tickingStaysOnTheTimelineWithUndo() = runTest {
+        val r = Repositories(day)
+        val model = model(r)
+        model.onAction(TimelineAction.Toggled(tid(3)))
+        runCurrent()
+        val call = model.uiState.value.plan.blocks.single { it.task.id == tid(3) }
+        assertTrue(call.task.done)
+        assertEquals("“Call the bank” done", messages.current.value?.text)
+        messages.act(messages.current.value!!.id)
+        runCurrent()
+        assertFalse(r.tasks.tasks.value.single { it.id == tid(3) }.done)
+    }
+}

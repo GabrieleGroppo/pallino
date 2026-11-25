@@ -1,0 +1,131 @@
+package com.gabriele.pallino.ui.timeline
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.data.tid
+import com.gabriele.pallino.ui.menu.MenuActions
+import com.gabriele.pallino.ui.theme.PallinoTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w400dp-h900dp")
+class TimelineScreenTest {
+    @get:Rule val rule = createComposeRule()
+
+    private val day = TimelineSamples.day
+    private val menu = MenuActions({}, {}, {})
+
+    @Test fun theDayReadsFromTheTopDown() {
+        val actions = mutableListOf<TimelineAction>()
+        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40)), actions::add, onNav = {}, menu = menu) } }
+        rule.onNodeWithText("Today").assertExists()
+        rule.onNodeWithText("Wed 25 Nov · 10 to do, 1 done · 7 h 5 min planned").assertExists()
+        // why each task with no time is today's
+        rule.onNodeWithText("Overdue · Mon 23 Nov").assertExists()
+        rule.onNodeWithText("Deadline today, 5:00 PM").assertExists()
+        // the time it is, the free time left before lunch, and two tasks at once
+        rule.onNodeWithContentDescription("Now, 11:40 AM").assertExists()
+        rule.onNodeWithText("1 h 20 min free").assertExists()
+        rule.onAllNodesWithText("Overlaps").assertCountEquals(1)
+        rule.onNodeWithText("2:30 – 4:30 PM · 2 h").assertExists()
+        // ticked as TalkBack does (see TasksFiltersTest), then the next day picked
+        rule.onNodeWithContentDescription("Complete: Gym").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("26").performClick()
+        assertEquals(listOf(TimelineAction.Toggled(tid(7)), TimelineAction.DayPicked(day.plusDays(1))), actions)
+    }
+
+    @Test fun aTaskGoingOnFillsUpAndSaysWhatIsLeft() {
+        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(9, 40)), {}, onNav = {}, menu = menu) } }
+        rule.onNodeWithText("Now · 50 min left").assertExists()
+        rule.onNodeWithContentDescription("In progress. Complete: Write chapter 3").assertExists()
+        // inside a task, the time it is needs no line of its own
+        rule.onNodeWithContentDescription("Now, 9:40 AM").assertDoesNotExist()
+    }
+
+    @Test fun anotherDayHasNoNowNorWhatIsLeftBehind() {
+        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1)), {}, onNav = {}, menu = menu) } }
+        rule.onNodeWithText("Tomorrow").assertExists()
+        rule.onNodeWithText("Board meeting").assertExists()
+        rule.onNodeWithText("Pay the rent").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Now, 11:40 AM").assertDoesNotExist()
+    }
+
+    @Test fun theMenuAndSearchAreAtTheTopAndThereIsNoAdd() {
+        val done = mutableListOf<String>()
+        rule.setContent {
+            PallinoTheme {
+                TimelineScreen(TimelineSamples.state(day.atTime(11, 40)), {}, onNav = {}, menu = MenuActions({ done += "menu" }, { done += "search" }, { done += "add" }))
+            }
+        }
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onNodeWithContentDescription("Search").performClick()
+        assertEquals(listOf("menu", "search"), done)
+        rule.onNodeWithContentDescription("Add").assertDoesNotExist()
+    }
+
+    @Test fun theOtherSpacesTakeTheirTimeButCannotBeTicked() {
+        val opened = mutableListOf<TaskId>()
+        rule.setContent {
+            PallinoTheme {
+                TimelineScreen(
+                    TimelineSamples.state(day.atTime(11, 40), space = TimelineSamples.university), {}, onNav = {}, onOpenTask = opened::add, menu = menu,
+                )
+            }
+        }
+        // the header counts the space's own
+        rule.onNodeWithText("Wed 25 Nov · 2 to do · 1 h 30 min planned").assertExists()
+        rule.onNodeWithContentDescription("In progress. Complete: Write chapter 3").assertExists()
+        rule.onNodeWithText("Pay the rent").assertDoesNotExist()
+        // lunch is there, with the free time before it, and opens; it has no ring
+        rule.onNodeWithText("1 h 20 min free").assertExists()
+        rule.onNodeWithContentDescription("Complete: Lunch with Marta").assertDoesNotExist()
+        rule.onNodeWithText("Lunch with Marta").performScrollTo().performClick()
+        assertEquals(listOf(tid(4)), opened)
+    }
+
+    @Test fun aSpaceWithNothingToDoSaysSoOverTheOthersBlocks() {
+        rule.setContent {
+            PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1), TimelineSamples.university), {}, onNav = {}, menu = menu) }
+        }
+        rule.onNodeWithText("Nothing to do in University on this day.").assertExists()
+        rule.onNodeWithText("Board meeting").assertExists()
+        rule.onNodeWithText("Groceries").assertDoesNotExist()
+    }
+
+    @Test fun theSpaceDotsOfLabsPickTheSpace() {
+        val actions = mutableListOf<TimelineAction>()
+        var dots by mutableStateOf(false)
+        rule.setContent {
+            PallinoTheme {
+                TimelineScreen(TimelineSamples.state(day.atTime(11, 40), space = TimelineSamples.personal).copy(spaceDots = dots), actions::add, onNav = {}, menu = menu)
+            }
+        }
+        rule.onAllNodes(hasContentDescription("Space:", substring = true)).assertCountEquals(0)
+        dots = true
+        rule.onNodeWithContentDescription("Space: Personal, 2 of 3. Tap or slide to change.").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf(TimelineAction.SpacePicked(TimelineSamples.rotaract.id)), actions)
+    }
+
+    @Test fun anEmptyDaySaysHowToFillIt() {
+        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(4)), {}, onNav = {}, menu = menu) } }
+        rule.onNodeWithText("Nothing to do on this day.", substring = true).assertExists()
+        rule.onNodeWithText("Nothing planned", substring = true).assertExists()
+    }
+}

@@ -4,22 +4,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NavigationPreferencesTest {
-    @Test fun theTabsAreFocusTasksAndNotesOnce() {
-        assertEquals(listOf(NavDestination.Focus, NavDestination.Tasks, NavDestination.Notes), NavigationPreferences.read(null, null).visible)
-        assertEquals(listOf(NavDestination.Notes, NavDestination.Tasks, NavDestination.Focus), NavigationPreferences.read("notes,tasks,notes", null).order)
+    @Test fun theTabsAreFocusTimelineTasksAndNotesOnce() {
+        assertEquals(listOf(NavDestination.Focus, NavDestination.Timeline, NavDestination.Tasks, NavDestination.Notes), NavigationPreferences.read(null, null).visible)
+        assertEquals(
+            listOf(NavDestination.Notes, NavDestination.Tasks, NavDestination.Focus, NavDestination.Timeline),
+            NavigationPreferences.read("notes,tasks,notes", null).order,
+        )
+    }
+
+    @Test fun aTabThatCameLaterJoinsTheEndOfAnOrderChosenBefore() {
+        val old = NavigationPreferences.read("notes,focus,tasks", "focus")
+        assertEquals(listOf(NavDestination.Notes, NavDestination.Focus, NavDestination.Tasks, NavDestination.Timeline), old.order)
+        assertEquals(listOf(NavDestination.Notes, NavDestination.Tasks, NavDestination.Timeline), old.visible)
     }
 
     @Test fun anOrderFromWhenAddAndSearchWereTabsKeepsThatOfTheOthers() {
         val old = NavigationPreferences.read("search,notes,add,tasks,focus", "focus,search")
-        assertEquals(listOf(NavDestination.Notes, NavDestination.Tasks, NavDestination.Focus), old.order)
-        assertEquals(listOf(NavDestination.Notes, NavDestination.Tasks), old.visible)
+        assertEquals(listOf(NavDestination.Notes, NavDestination.Tasks, NavDestination.Focus, NavDestination.Timeline), old.order)
+        assertEquals(listOf(NavDestination.Notes, NavDestination.Tasks, NavDestination.Timeline), old.visible)
     }
 
-    @Test fun focusHiddenRetainsItsPlace() {
-        val preferences = NavigationPreferences().showing(NavDestination.Focus, false).move(NavDestination.Focus, 1)
-        assertEquals(listOf(NavDestination.Tasks, NavDestination.Focus, NavDestination.Notes), preferences.order)
-        assertFalse(NavDestination.Focus in preferences.visible)
-        assertEquals(preferences.order, preferences.showing(NavDestination.Focus, true).visible)
+    @Test fun focusAndTimelineHiddenRetainTheirPlace() {
+        for (tab in listOf(NavDestination.Focus, NavDestination.Timeline)) {
+            val preferences = NavigationPreferences().showing(tab, false).move(tab, 1)
+            assertEquals(NavigationPreferences().order.indexOf(tab) + 1, preferences.order.indexOf(tab))
+            assertFalse(tab in preferences.visible)
+            assertEquals(preferences.order, preferences.showing(tab, true).visible)
+        }
         assertEquals(NavigationPreferences(), NavigationPreferences().move(NavDestination.Focus, -1))
     }
 

@@ -27,13 +27,13 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
-- A side menu, as the web app's on a phone. ☰, or a swipe to the right on Tasks, Notes or Focus, opens the spaces with
-  their Inbox and projects, and how much each holds; the one picked is shown in Tasks and Notes. Add is a + over Tasks
-  and Notes (Focus has none), Search is at the top, the chips are views (Today, Next 7 days, Assigned to me; Notes,
-  Lists, Bookmarks), and the app opens on Tasks.
+- A side menu, as the web app's on a phone. ☰, or a swipe to the right on Tasks, Notes, Focus or Timeline, opens the
+  spaces with their Inbox and projects, and how much each holds; the one picked is shown in Tasks and Notes, and its
+  space in Focus and Timeline. Add is a + over Tasks and Notes (Focus has none), Search is at the top, the chips are
+  views (Today, Next 7 days, Assigned to me; Notes, Lists, Bookmarks), and the app opens on Tasks.
 - Each space has an icon, the shape of its colour, and so have the kinds of note.
-- Labs → Space dots, the shared space navigation of before: the dots of Add on Tasks, Notes and Focus too, at the right
-  edge, to change the space of every tab with a tap or a slide. Who had it on has them again.
+- Labs → Space dots, the shared space navigation of before: the dots of Add on Tasks, Notes, Focus and Timeline too, at
+  the right edge, to change the space of every tab with a tap or a slide. Who had it on has them again.
 - A pull down at the top of any page opens Search; Back returns to the page.
 - Notes has your filters in the place of the tags: + makes one (type, pinned, tag, content) and keeps it under a name, a
   tap applies it or takes it off, a long press renames or deletes it. They are in the backups.
@@ -48,6 +48,10 @@ Tests, docs, refactors and CI get no line.
   Note from a photo makes a new note of it, and Add has a Photo text quick toggle for notes. The photo is read on the
   phone with ML Kit (Play builds), or, with Profile → AI → Text of photos in the cloud, by Gemini with your Google AI
   Studio key, which also reads handwriting and gives lists, to-dos and tables back as Markdown.
+- Timeline, a new tab: the day from the top down, in the space picked in the menu or in all of them. The tasks with a
+  time hang on a line, each as long as it takes, with the free time between them and a red line for now; above them, what
+  is to be done today at any time, the overdue tasks and the deadlines of today included. With one space, the tasks of
+  the others stay on the line, pale, since their time is taken. Seven days from today to pick from at the top.
 
 ### Changed
 
