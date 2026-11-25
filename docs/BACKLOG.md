@@ -52,6 +52,10 @@ confine HTTP. Il lato app è nel `docs/BACKLOG.md` di pallino.
      invece di riportarla subito alla prossima occorrenza come fa l'app: chiederebbe al server il fuso dell'utente;
    - se tenere traccia, nelle versioni o in `updated_by`, di quale chiave ha scritto.
 
+10. **Script Lua.** Automazioni che un account salva sul server e che il server sveglia quando qualcosa cambia, a un
+    orario o a mano, per leggere e scrivere progetti, note e task con i permessi e le regole delle chiavi API. Proposta,
+    con contratti Go, fasi e decisioni da prendere, in [proposals/scripts.md](proposals/scripts.md).
+
 ## Account
 
 10. **Recupero dell'account** (dopo l'email).
