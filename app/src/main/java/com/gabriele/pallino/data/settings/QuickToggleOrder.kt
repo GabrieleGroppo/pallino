@@ -3,7 +3,9 @@ package com.gabriele.pallino.data.settings
 /** A quick toggle on Add, above the navigation bar: Project and a list's Style, then one per shortcut that is typed. */
 enum class QuickToggle(val key: String) {
     Style("style"), Project("project"), Date("date"), Priority("priority"), Reminder("reminder"), Deadline("deadline"),
-    Duration("duration"), Tags("tags"), Person("person"), Place("place"), Repeat("repeat"), Todo("todo"), Template("template");
+    Duration("duration"), Tags("tags"), Person("person"), Place("place"), Repeat("repeat"), Todo("todo"), Template("template"),
+    /** A note's: the text of a photo, written where the cursor is. */
+    Photo("photo");
 
     companion object {
         /** The toggle saved as [key], or null for one this version doesn't know. */

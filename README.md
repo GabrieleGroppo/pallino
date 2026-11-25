@@ -121,6 +121,17 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
   un indirizzo `#` e `&` non sono tag né progetti.
+  **Testo da una foto** (OCR): in modifica il pulsante con la cornice e le righe, sopra **Picture**, apre il selettore
+  di foto di sistema e scrive il testo della foto dove c'è il cursore, su righe sue; la foto non resta nella nota. Lo
+  stesso da **Notes → ⋯ → Note from a photo**, che ne fa una nota nuova dello spazio mostrato (con *All*, quello di
+  Add) e la apre, e da Add in modalità Note con la tile **Photo text**. Di default la foto si legge sul telefono con
+  il riconoscimento del testo di ML Kit, che Google Play services installa e fa girare: niente della foto lascia il
+  telefono (ML Kit manda a Google solo statistiche anonime sull'uso della sua API), le righe restano come sono, e la
+  scrittura a mano si legge poco. La variante `foss` non ha librerie Google: lì si legge solo nel cloud. Con
+  **Profile → AI → Text of photos in the cloud** la foto, ridotta a 2048 px e senza i dati della fotocamera, va a
+  Gemini con la propria chiave (come l'estrazione di task, vedi sotto), che legge anche la scrittura a mano e
+  restituisce Markdown: titoli, elenchi, to-do spuntati o no, tabelle. Una foto senza testo, una chiave mancante e
+  gli altri errori hanno messaggi propri.
   Immagini: in modifica **Picture** apre il selettore di foto di sistema (nessun permesso) e scrive
   `![](img/<impronta>.webp)` sulla riga del cursore. Il file, ridotto a 2048 px e senza i dati della fotocamera, sta
   nell'app con il nome dato dall'impronta SHA-256: la stessa foto in due note è un file solo. Da sola su una riga è un
@@ -208,8 +219,8 @@ del genitore, con un'importanza vicina alla sua. Le to-do delle note non diventa
 nota. Dalla pagina della task: *Attach to a note* (elenco delle note dello spazio), *Change*, *Remove*.
 Dalla nota, nel menu ✦ **AI**: **Extract tasks** mostra proposte selezionabili e modificabili prima di creare qualsiasi task.
 In **Profile → Task extraction** si sceglie **Rules** (predefinita: to-do aperte, righe con data/priorità,
-elementi aperti delle liste) oppure **AI**. In **Profile → AI** ogni passo dell'elaborazione AI (per ora solo
-l'estrazione di task) gira sul telefono oppure, con l'interruttore **… in the cloud**, su Google AI Studio con
+elementi aperti delle liste) oppure **AI**. In **Profile → AI** ogni passo dell'elaborazione AI (l'estrazione
+di task e il testo delle foto) gira sul telefono oppure, con l'interruttore **… in the cloud**, su Google AI Studio con
 la propria chiave (*bring your own key*, vedi sotto). Sul telefono si usa **Gemma 4 E2B** (scelta iniziale,
 2,59 GB) o **Qwen3 0.6B** (614 MB). Ogni modello si scarica su richiesta, con avanzamento e annullamento, e si può
 rimuovere; entrambi possono restare sul dispositivo. Il download verifica dimensione e SHA-256 prima

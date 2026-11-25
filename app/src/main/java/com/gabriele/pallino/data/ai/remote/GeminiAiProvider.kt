@@ -3,6 +3,8 @@ package com.gabriele.pallino.data.ai.remote
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.data.ai.AiProvider
+import com.gabriele.pallino.data.ai.PhotoReading
+import com.gabriele.pallino.data.ai.PhotoTextProtocol
 import com.gabriele.pallino.data.ai.TaskExtractionProtocol
 import com.gabriele.pallino.data.ai.TaskExtractionRequest
 import com.gabriele.pallino.data.ai.local.AiKeyVault
@@ -10,19 +12,24 @@ import com.gabriele.pallino.data.remote.HttpTransport
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * [AiEngine.Cloud]: the steps the user delegated, on Gemini with their Google AI Studio key. Tasks come with every
- * field Pallino keeps ([TaskExtractionProtocol.Full]), the answer checked like the phone's.
+ * field Pallino keeps ([TaskExtractionProtocol.Full]), the answer checked like the phone's. A photo goes as a JPEG
+ * made by [photos] (reduced, without what its camera wrote in it), and its text comes back as Markdown.
  */
 class GeminiAiProvider internal constructor(
     private val vault: AiKeyVault,
     private val api: GeminiApi,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** The photo at a uri as JPEG bytes, or null when it can't be read; none: photos aren't read. */
+    private val photos: (suspend (String) -> ByteArray?)? = null,
 ) : AiProvider {
-    constructor(vault: AiKeyVault, transport: HttpTransport) : this(vault, GeminiApi(transport))
+    constructor(vault: AiKeyVault, transport: HttpTransport, photos: (suspend (String) -> ByteArray?)? = null) :
+        this(vault, GeminiApi(transport), photos = photos)
 
     override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest): AiExtraction {
         if (engine != AiEngine.Cloud) return AiExtraction.Unavailable
@@ -37,6 +44,42 @@ class GeminiAiProvider internal constructor(
             GeminiApi.Reply.Offline -> AiExtraction.Offline
             is GeminiApi.Reply.Failed -> AiExtraction.Failed
         }
+    }
+
+    override suspend fun readPhoto(engine: AiEngine, photo: String): PhotoReading {
+        if (engine != AiEngine.Cloud) return PhotoReading.Unavailable
+        val jpeg = photos ?: return PhotoReading.Unavailable
+        val key = withContext(io) { vault.load() } ?: return PhotoReading.KeyMissing
+        val bytes = jpeg(photo) ?: return PhotoReading.Unreadable
+        if (bytes.size > MAX_PHOTO_BYTES) return PhotoReading.Unreadable
+        return when (val reply = api.generate(key, photoBody(bytes))) {
+            is GeminiApi.Reply.Ok -> {
+                val candidate = reply.body.optJSONArray("candidates")?.optJSONObject(0)
+                when {
+                    candidate == null -> PhotoReading.Failed
+                    // an answer that ended on its own: its text, or none
+                    candidate.optString("finishReason", "STOP") == "STOP" ->
+                        PhotoTextProtocol.read(text(candidate))?.let { PhotoReading.Read(it) } ?: PhotoReading.NoText
+                    else -> PhotoReading.Failed
+                }
+            }
+            GeminiApi.Reply.KeyRejected -> PhotoReading.KeyRejected
+            GeminiApi.Reply.RateLimited -> PhotoReading.RateLimited
+            GeminiApi.Reply.Offline -> PhotoReading.Offline
+            is GeminiApi.Reply.Failed -> PhotoReading.Failed
+        }
+    }
+
+    private fun photoBody(jpeg: ByteArray): JSONObject {
+        val image = JSONObject().put("inlineData", JSONObject().put("mimeType", "image/jpeg").put("data", Base64.getEncoder().encodeToString(jpeg)))
+        val parts = JSONArray().put(image).put(JSONObject().put("text", PhotoTextProtocol.PROMPT))
+        return JSONObject()
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", PhotoTextProtocol.SYSTEM))))
+            .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
+            .put("generationConfig", JSONObject()
+                .put("maxOutputTokens", MAX_PHOTO_OUTPUT_TOKENS)
+                // copying what is written needs little thought, and a page of handwriting some
+                .put("thinkingConfig", JSONObject().put("thinkingLevel", "LOW")))
     }
 
     private fun body(input: String): JSONObject {
@@ -59,11 +102,15 @@ class GeminiAiProvider internal constructor(
     private fun answer(body: JSONObject): String? {
         val candidate = body.optJSONArray("candidates")?.optJSONObject(0) ?: return null
         if (candidate.optString("finishReason", "STOP") != "STOP") return null
-        val parts = candidate.optJSONObject("content")?.optJSONArray("parts") ?: return null
-        val text = (0 until parts.length()).mapNotNull { parts.optJSONObject(it) }
+        return text(candidate).takeIf { it.isNotBlank() }
+    }
+
+    /** What [candidate] wrote, without its thoughts. */
+    private fun text(candidate: JSONObject): String {
+        val parts = candidate.optJSONObject("content")?.optJSONArray("parts") ?: return ""
+        return (0 until parts.length()).mapNotNull { parts.optJSONObject(it) }
             .filter { !it.optBoolean("thought") }
             .joinToString("") { it.optString("text") }
-        return text.takeIf { it.isNotBlank() }
     }
 
     internal companion object {
@@ -71,5 +118,9 @@ class GeminiAiProvider internal constructor(
         const val MAX_INPUT_BYTES = 60_000
         /** 30 tasks with every field, and the thinking, which counts too. */
         const val MAX_OUTPUT_TOKENS = 16_384
+        /** A dense page of text, and the thinking. */
+        const val MAX_PHOTO_OUTPUT_TOKENS = 8_192
+        /** A JPEG of 2048 px is far less; past this a photo isn't sent. */
+        const val MAX_PHOTO_BYTES = 6 * 1024 * 1024
     }
 }

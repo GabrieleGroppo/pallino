@@ -22,6 +22,8 @@ import com.gabriele.pallino.data.tasks.Proposed
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.logic.notes.ExtractNoteTasks
+import com.gabriele.pallino.logic.notes.ReadPhotoText
+import com.gabriele.pallino.data.ai.PhotoReading
 import com.gabriele.pallino.logic.notes.titleHeadingLine
 import com.gabriele.pallino.logic.notes.NoteExtraction
 import kotlinx.coroutines.Job
@@ -165,6 +167,8 @@ class NoteViewModel(
     private val attachments: AttachmentRepository? = null,
     /** The pictures of the notes on Pallino Cloud, for those of a note that came and aren't here yet; none in tests. */
     private val blobs: BlobRepository? = null,
+    /** Reads the text of a photo; none where a test doesn't need it. */
+    private val readPhotoText: ReadPhotoText? = null,
 ) : ViewModel() {
     private data class Review(
         val source: Note? = null, val proposals: List<Proposed>? = null,
@@ -430,6 +434,16 @@ class NoteViewModel(
      */
     suspend fun addPicture(uri: String): String? = attachments?.addImage(uri)?.let { imageLine(it.file) }
 
+    /**
+     * The text of the photo at [uri] (one the user picked), to write in the note where the cursor is; null when none
+     * came, and the user is told why. The photo itself isn't kept.
+     */
+    suspend fun readPhoto(uri: String): String? {
+        val reading = readPhotoText?.invoke(uri) ?: PhotoReading.Unavailable
+        photoReadingMessage(reading)?.let { messages.show(it) }
+        return (reading as? PhotoReading.Read)?.text
+    }
+
     /** The note in [format] and the pictures it shows, in one zip; null when it shows none (it is saved as one file). */
     suspend fun noteZip(format: NoteFormat): ByteArray? {
         val n = settled() ?: return null
@@ -476,6 +490,7 @@ class NoteViewModel(
                     id, container.notes, container.tasks, container.spaces, container.projects, container.places, container.settings,
                     container.trash,
                     container.messages, container.appScope, container.extractNoteTasks, compute, container.attachments, container.blobs,
+                    container.readPhotoText,
                 )
             }
         }

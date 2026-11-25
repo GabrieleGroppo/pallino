@@ -38,4 +38,26 @@ class RoutingAiProviderTest {
         assertEquals(AiExtraction.Unavailable, RoutingAiProvider(onDevice = null, cloud = local).extractTasks(onPhone, note))
         assertTrue(local.asked.isEmpty())
     }
+
+    /** Reads photos as [name]; counts where it was asked. */
+    private class Reader(val name: String) : AiProvider {
+        val asked = mutableListOf<AiEngine>()
+        override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest) = AiExtraction.Unavailable
+        override suspend fun readPhoto(engine: AiEngine, photo: String): PhotoReading = PhotoReading.Read(name).also { asked += engine }
+    }
+
+    @Test fun aPhotoOnThePhoneGoesToItsReaderNotToTheModelAndToTheCloudOnlyWhenAsked() = runTest {
+        val model = Reader("model")
+        val cloud = Reader("cloud")
+        val photos = Reader("phone")
+        val ai = RoutingAiProvider(model, cloud, photosOnDevice = photos)
+        assertEquals(PhotoReading.Read("phone"), ai.readPhoto(onPhone, "content://p"))
+        assertEquals(PhotoReading.Read("cloud"), ai.readPhoto(AiEngine.Cloud, "content://p"))
+        assertTrue(model.asked.isEmpty())
+        assertEquals(listOf<AiEngine>(onPhone), photos.asked)
+        assertEquals(listOf<AiEngine>(AiEngine.Cloud), cloud.asked)
+        // nothing that reads photos where the step runs
+        assertEquals(PhotoReading.Unavailable, RoutingAiProvider(model, cloud = null, photosOnDevice = null).readPhoto(AiEngine.Cloud, "p"))
+        assertEquals(PhotoReading.Unavailable, RoutingAiProvider(Engine(AiExtraction.Failed), cloud).readPhoto(onPhone, "p"))
+    }
 }
