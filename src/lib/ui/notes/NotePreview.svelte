@@ -3,6 +3,7 @@
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
 	import { measureLater } from '$lib/ui/components/measureLater';
 	import { drawBlock, referencesOf, type DrawnBlock, type ParsedBlock, type ParsedNote } from '$lib/logic/notes/preview';
+	import { diagramFits, isDiagram } from '$lib/logic/notes/diagrams';
 	import type { Seg } from '$lib/logic/notes/markdownInline';
 	import Inline from './Inline.svelte';
 	import MarkdownBlock from './MarkdownBlock.svelte';
@@ -193,6 +194,8 @@
 			case 'Rule':
 				return 12 + gap;
 			case 'Code':
+				if (isDiagram(b) && diagramFits(b.text)) return 320 + gap;
+			// falls through (code as it is written)
 			case 'Math':
 				return (lines(b.text) + 1) * 21 + gap;
 			case 'Table':

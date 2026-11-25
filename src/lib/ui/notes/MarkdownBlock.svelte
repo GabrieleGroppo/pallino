@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { DrawnBlock } from '$lib/logic/notes/preview';
+	import { isDiagram } from '$lib/logic/notes/diagrams';
 	import { calloutLook } from '$lib/logic/notes/callouts';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import Inline from './Inline.svelte';
+	import NoteDiagram from './NoteDiagram.svelte';
 	import NotePicture from './NotePicture.svelte';
 	import { formula } from './math';
 
@@ -24,6 +26,8 @@
 	const align = (a: string | undefined) => (a === 'Center' ? 'center' : a === 'End' ? 'right' : 'left');
 	const look = $derived(b.callout ? calloutLook(b.callout.kind) : null);
 </script>
+
+{#snippet code()}<pre class="code" data-lang={b.marker || undefined}><code>{b.raw}</code></pre>{/snippet}
 
 {#if b.kind === 'H1'}
 	<h2 class="h1"><Inline segs={b.segs} {ontag} /></h2>
@@ -68,7 +72,7 @@
 		</blockquote>
 	{/if}
 {:else if b.kind === 'Code'}
-	<pre class="code" data-lang={b.marker || undefined}><code>{b.raw}</code></pre>
+	{#if isDiagram(b)}<NoteDiagram source={b.raw ?? ''}>{@render code()}</NoteDiagram>{:else}{@render code()}{/if}
 {:else if b.kind === 'Math'}
 	<div class="formula" use:formula={b.raw ?? ''}><pre class="math"><code>{b.raw}</code></pre></div>
 {:else if b.kind === 'Rule'}

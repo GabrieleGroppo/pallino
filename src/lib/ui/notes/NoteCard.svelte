@@ -7,8 +7,10 @@
 	import { noteHref } from '$lib/ui/navigation';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import Inline from './Inline.svelte';
+	import NoteDiagram from './NoteDiagram.svelte';
 	import { formula } from './math';
-	import { cardPreview } from '$lib/logic/notes/preview';
+	import { cardPreview, type DrawnBlock } from '$lib/logic/notes/preview';
+	import { isDiagram } from '$lib/logic/notes/diagrams';
 	import { calloutLook } from '$lib/logic/notes/callouts';
 	import { listStyle, noteStats } from '$lib/logic/notes/NoteLanguage';
 
@@ -44,6 +46,8 @@
 	let host = $derived(preview.bookmark ? new URL(preview.bookmark.url).hostname.replace(/^www\./, '') : '');
 </script>
 
+{#snippet code(b: DrawnBlock)}<code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code>{/snippet}
+
 <a class="card" href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id} {onclick}>
 	<div class="head">
 		<span class="title">
@@ -65,8 +69,9 @@
 			{#each preview.blocks as b (b.line)}
 				<div class="line" class:todo={b.kind === 'Todo'} class:done={b.done} class:heading={b.kind === 'H1' || b.kind === 'H2' || b.kind === 'H3'} style:padding-left={`${b.level * 14}px`}>
 					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}<span class="box" class:ticked={b.done}></span>{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
-					{#if b.kind === 'Code'}<code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code>
-					{:else if b.kind === 'Math'}<span class="formula" use:formula={b.raw ?? ''}><code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code></span>
+					{#if isDiagram(b)}<NoteDiagram card source={b.raw ?? ''}>{@render code(b)}</NoteDiagram>
+					{:else if b.kind === 'Code'}{@render code(b)}
+					{:else if b.kind === 'Math'}<span class="formula" use:formula={b.raw ?? ''}>{@render code(b)}</span>
 					{:else if b.kind === 'Quote'}<span class="quote {b.callout ? `callout tone-${calloutLook(b.callout.kind).tone}` : ''}"
 							>{#if b.callout}<b><Inline segs={b.title ?? []} />:</b>{' '}{/if}{#each b.lines ?? [] as l, i (i)}<Inline segs={l} />{' '}{/each}</span
 						>
@@ -106,6 +111,10 @@
 		text-decoration: none;
 		background: var(--tint);
 		color: var(--ink);
+		/* the colours of a diagram on it (NoteDiagrams.kt, cardDiagramLook) */
+		--ground: var(--tint);
+		--diagram-fill: color-mix(in srgb, var(--ink) 10%, var(--tint));
+		--diagram-accent: var(--main);
 		border-radius: 20px;
 		padding: 16px 18px 15px;
 		display: flex;
@@ -289,6 +298,8 @@
 	:global(:root[data-colour='low']) .card {
 		background: var(--chip);
 		color: var(--text);
+		--ground: var(--chip);
+		--diagram-fill: color-mix(in srgb, var(--text) 10%, var(--chip));
 	}
 	:global(:root[data-colour='low']) .rule {
 		background: color-mix(in srgb, var(--text) 18%, transparent);

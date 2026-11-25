@@ -1,4 +1,4 @@
-# Versione web: stato (24 novembre 2026)
+# Versione web: stato (25 novembre 2026)
 
 Il piano è quello del 7 novembre 2026 (PWA in Svelte, offline-first, sync e notifiche da pallino-cloud). Qui: cosa è
 fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il perché.
@@ -145,6 +145,17 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   da Add) è sempre intera, e torna alla vista veloce. Non ci sono più la nota centrata sulla cornice e *Full screen*.
 - **La barra laterale si chiude** (24 novembre): il suo pulsante, o `B`, la riduce a una striscia di 56 px
   (`pallino.sidebar` in `localStorage`); col puntatore sulla striscia compare sopra la pagina, e il pulsante la riapre.
+- **Diagrammi** (25 novembre): un blocco ```` ```mermaid ```` è disegnato, come sul telefono. Il contratto è
+  `docs/DIAGRAMS.md` dell'app Android (branch `feature/mermaid-diagrams`): stesso file di Mermaid 11.17.2, stesse opzioni e
+  stessi colori (`logic/notes/diagrams.ts` e `diagramTheme.ts`; `diagrams.test.ts` ha i casi di `DiagramsTest.kt` e
+  l'impronta del motore). Il motore (`ui/notes/diagrams.ts`) si carica al primo diagramma e se ne va dopo 30 s senza; sta
+  nella cache del service worker (3,6 MB, riscaricati solo se cambia versione), così anche il primo si disegna offline.
+  Un diagramma è testo di chiunque condivida uno spazio: Mermaid non lavora nella pagina dell'app ma in un iframe
+  nascosto, con una CSP sua che ammette quello script (per impronta) e nessuna rete, e ciò che ne esce si mostra come
+  immagine (`<img>`), mai come HTML. L'iframe è `srcdoc`, perché pallino-cloud manda `X-Frame-Options: DENY`; lo script
+  ci entra come testo e non con un indirizzo, perché in Firefox la CSP ereditata rifiuta l'indirizzo quando risponde il
+  service worker: per questo la sua impronta è anche in `svelte.config.js`. Per aggiornare Mermaid: il file, il suo
+  nome in `ui/notes/diagrams.ts`, l'impronta in `logic/notes/diagrams.ts` e in `svelte.config.js`, con l'app Android.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Misure
@@ -164,6 +175,7 @@ Playwright, Chromium headless con CPU rallentata 4× (CDP), dataset di 10.000 ta
 | Worker del database | da misurare | 67 KB compressi |
 | WebAssembly di SQLite | da misurare | 398 KB compressi (in cache dopo la prima visita) |
 | KaTeX (alla prima formula) | fuori dal JavaScript iniziale | 85 KB compressi con mhchem + 3,5 KB di CSS; 20 font woff2, 254 KB, in cache |
+| Mermaid (al primo diagramma) | fuori dal JavaScript iniziale | 953 KB compressi, 3,6 MB in cache |
 
 Prima delle ottimizzazioni la digitazione nella nota grande dava long task di 1,7 s e l'apertura della nota 1,2 s: il
 titolo automatico rileggeva tutto il testo a ogni tasto. Ora il titolo legge solo l'inizio del testo, fino al primo
@@ -436,6 +448,10 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   le azioni che il server offre (ogni azione tranne Read e Create porta Read con sé), poi la password; il segreto si
   vede una volta sola, con *Copy*. Si rinomina senza password, si cambia con la password (i permessi sugli spazi che
   non sono qui restano), si revoca dopo una conferma.
+- **Diagrammi**: la miniatura sulla scheda si vede se il diagramma sta nell'inizio della nota che la lista legge (700
+  caratteri); uno più lungo è le sue prime righe di codice (sul telefono la scheda ne legge fino a 16.000). Mermaid
+  lavora sul thread della pagina: caricarlo costa circa 0,3 s una volta (1 s con la CPU 4×), un diagramma di 480 archi
+  circa 1 s. Provati su Chromium e Firefox, non su Safari.
 - **QR degli inviti**: solo il link (sul telefono c'è anche il QR, che il telefono sa leggere).
 - **Spazi con lo stesso nome**: lo spazio che prende un numero lo dice in Profilo; sul telefono si sceglie se unirli.
 - **Push**: niente Web Push (fase 4); con la scheda chiusa il web si aggiorna alla riapertura.
