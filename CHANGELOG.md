@@ -32,8 +32,8 @@ Tests, docs, refactors and CI get no line.
   space in Focus and Timeline. Add is a + over Tasks and Notes (Focus has none), Search is at the top, the chips are
   views (Today, Next 7 days, Assigned to me; Notes, Lists, Bookmarks), and the app opens on Tasks.
 - Each space has an icon, the shape of its colour, and so have the kinds of note.
-- Labs → Space dots, the shared space navigation of before: the dots of Add on Tasks, Notes and Focus too, at the right
-  edge, to change the space of every tab with a tap or a slide. Who had it on has them again.
+- Labs → Space dots, the shared space navigation of before: the dots of Add on Tasks, Notes, Focus and Timeline too, at
+  the right edge, to change the space of every tab with a tap or a slide. Who had it on has them again.
 - A pull down at the top of any page opens Search; Back returns to the page.
 - Notes has your filters in the place of the tags: + makes one (type, pinned, tag, content) and keeps it under a name, a
   tap applies it or takes it off, a long press renames or deletes it. They are in the backups.

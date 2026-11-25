@@ -108,6 +108,10 @@ class TimelineViewModelTest {
         assertEquals(all.filter { it !is TimelineItem.Block }, s.plan.timeline.filter { it !is TimelineItem.Block })
         // and so for the dots of the days
         assertEquals(listOf(2, 0, 1, 0, 0, 0, 0), s.days.map { it.open })
+        // the dots of Labs pick it too
+        model.onAction(TimelineAction.SpacePicked(TimelineSamples.rotaract.id))
+        runCurrent()
+        assertEquals(TimelineSamples.rotaract, model.uiState.value.space)
         // a space that is gone shows all of them
         r.settings.showInOverviews(SpaceId("gone"), null)
         runCurrent()

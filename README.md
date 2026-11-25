@@ -574,7 +574,7 @@ dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò c
 il progetto scelto nel menù). Il progetto sta nel riquadro *Project*, anche per le task (un `&progetto` scritto vince),
 e resta per quelle dopo. Lo spazio scelto è quello di ogni scheda, e anche di Add (che con *All spaces* tiene il suo
 ultimo): su Add si cambia con i pallini. Con Profilo → *Labs* → **Space dots (experimental)** i pallini ci sono anche
-su Tasks, Notes e Focus, nello stesso punto di Add dentro una pillola: un tocco o un trascinamento cambia lo spazio di
+su Tasks, Notes, Focus e Timeline, nello stesso punto di Add dentro una pillola: un tocco o un trascinamento cambia lo spazio di
 ogni scheda, *All spaces* resta nel menù (e allora nessun pallino è scelto). **Archivio** e **Templates** non hanno ☰
 e tengono i chip di spazi, progetti e tag. La scelta (`tasksSpace` nel database, dal nome di quando era di Tasks) resta
 dopo il riavvio e nei backup; delle preferenze della navigazione di prima, in un backup vecchio, conta solo quella dei

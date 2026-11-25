@@ -52,9 +52,13 @@ data class TimelineUiState(
     /** The title of each task's parent, for a subtask on its own in the plan. */
     val parentTitles: Map<TaskId, String> = emptyMap(),
     val navigation: NavigationPreferences = NavigationPreferences(),
+    /** Labs: the dots of the spaces at the right edge. */
+    val spaceDots: Boolean = false,
 )
 
 sealed interface TimelineAction {
+    /** A space picked on the dots (Labs), shown in every overview. */
+    data class SpacePicked(val space: SpaceId) : TimelineAction
     /** Shows [day]'s plan (today's again with today). */
     data class DayPicked(val day: LocalDate) : TimelineAction
     /** Ticks a task, with Undo; or unticks it. */
@@ -66,7 +70,7 @@ class TimelineViewModel(
     private val tasks: TaskRepository,
     spaces: SpaceRepository,
     projects: ProjectRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     today: TodayRepository,
     private val messages: Messages,
 ) : ViewModel() {
@@ -90,12 +94,13 @@ class TimelineViewModel(
             },
             spaces = b.spaces.associateBy { it.id }, projectNames = b.projects.associate { it.id to it.name },
             parentTitles = plan.tasks.mapNotNull { t -> t.parentId?.let(byId::get)?.let { t.id to it.title } }.toMap(),
-            navigation = prefs.navigation,
+            navigation = prefs.navigation, spaceDots = prefs.spaceDots,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelineUiState())
 
     fun onAction(action: TimelineAction) {
         when (action) {
+            is TimelineAction.SpacePicked -> viewModelScope.launch { settings.showSpace(action.space) }
             is TimelineAction.DayPicked -> picked.value = action.day.takeIf { it != uiState.value.today }
             is TimelineAction.Toggled -> viewModelScope.launch {
                 val all = tasks.getTasks()

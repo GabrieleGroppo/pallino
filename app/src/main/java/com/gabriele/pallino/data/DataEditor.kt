@@ -389,7 +389,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         }
 
     /**
-     * Labs: the dots of the spaces on Tasks, Notes and Focus too, as Add has them. Kept under the name it had as the shared
+     * Labs: the dots of the spaces on Tasks, Notes, Focus and Timeline too, as Add has them. Kept under the name it had as the shared
      * space navigation, so who had that on has the dots again.
      */
     var spaceDots: Boolean

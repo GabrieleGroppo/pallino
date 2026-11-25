@@ -66,6 +66,7 @@ import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.spaces.SpaceRail
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import com.gabriele.pallino.ui.theme.container
@@ -205,6 +206,9 @@ fun TimelineScreen(
                 onSelect = onNav,
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+        if (state.spaceDots) {
+            SpaceRail(state.spaces.values.toList(), selectedSpace?.id, { onAction(TimelineAction.SpacePicked(it)) }, Modifier.align(Alignment.CenterEnd))
         }
     }
 }

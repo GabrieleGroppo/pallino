@@ -1,7 +1,11 @@
 package com.gabriele.pallino.ui.timeline
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -103,6 +107,20 @@ class TimelineScreenTest {
         rule.onNodeWithText("Nothing to do in University on this day.").assertExists()
         rule.onNodeWithText("Board meeting").assertExists()
         rule.onNodeWithText("Groceries").assertDoesNotExist()
+    }
+
+    @Test fun theSpaceDotsOfLabsPickTheSpace() {
+        val actions = mutableListOf<TimelineAction>()
+        var dots by mutableStateOf(false)
+        rule.setContent {
+            PallinoTheme {
+                TimelineScreen(TimelineSamples.state(day.atTime(11, 40), space = TimelineSamples.personal).copy(spaceDots = dots), actions::add, onNav = {}, menu = menu)
+            }
+        }
+        rule.onAllNodes(hasContentDescription("Space:", substring = true)).assertCountEquals(0)
+        dots = true
+        rule.onNodeWithContentDescription("Space: Personal, 2 of 3. Tap or slide to change.").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf(TimelineAction.SpacePicked(TimelineSamples.rotaract.id)), actions)
     }
 
     @Test fun anEmptyDaySaysHowToFillIt() {
