@@ -130,6 +130,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var dayPartsState = DayParts()
     private var pomodoroState = PomodoroLengths()
     private var autoBackupState = true
+    private var spaceDotsState = false
     private var speechLanguageState = ""
     private var swipeLeftState = SwipeAction.Snooze
     private var spaceOpeningState = SpaceOpeningPreferences()
@@ -387,6 +388,17 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("autoBackup", v.toString())
         }
 
+    /**
+     * Labs: the dots of the spaces on Tasks, Notes and Focus too, as Add has them. Kept under the name it had as the shared
+     * space navigation, so who had that on has the dots again.
+     */
+    var spaceDots: Boolean
+        get() = spaceDotsState
+        set(v) {
+            spaceDotsState = v
+            persistence?.setSetting("sharedSpaceNavigation", v.toString())
+        }
+
     /** The language dictation was last in ("en", "it"), or "" for the phone's first. */
     var speechLanguage: String
         get() = speechLanguageState
@@ -628,6 +640,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         pomodoroState = PomodoroLengths.read(get("pomodoro"))
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
         autoBackupState = get("autoBackup") != "false"
+        spaceDotsState = get("sharedSpaceNavigation") == "true"
         speechLanguageState = get("speechLanguage").orEmpty()
         noteFiltersState = NoteFilters(
             kind = NoteKind.entries.firstOrNull { it.name == get("notesKind") } ?: NoteKind.Any,
@@ -700,6 +713,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("pomodoro", pomodoroState.encode())
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())
+        put("sharedSpaceNavigation", spaceDotsState.toString())
         put("speechLanguage", speechLanguageState)
         put("tasksSpace", overviewSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())

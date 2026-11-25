@@ -25,7 +25,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     override fun observeNotesPreferences(): Flow<NotesPreferences> = data.observe {
         NotesPreferences(
             space = overviewSpace, filters = noteFilters, currentSpace = space,
-            navigation = navigation, savedFilters = savedNoteFilters,
+            navigation = navigation, savedFilters = savedNoteFilters, spaceDots = spaceDots,
         )
     }
 
@@ -40,7 +40,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         TasksPreferences(
             space = overviewSpace, filters = taskFilters,
             swipeLeft = swipeLeft, reminderLead = reminderLead,
-            initials = initials, navigation = navigation,
+            initials = initials, navigation = navigation, spaceDots = spaceDots,
         )
     }
 
@@ -66,7 +66,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
         addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, pomodoro = pomodoro,
-        autoBackup = autoBackup, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
+        autoBackup = autoBackup, spaceDots = spaceDots, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
         legacyName = legacyName,
     )
 
@@ -101,6 +101,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.dayParts != before.dayParts) dayParts = after.dayParts
         if (after.pomodoro != before.pomodoro) pomodoro = after.pomodoro
         if (after.autoBackup != before.autoBackup) autoBackup = after.autoBackup
+        if (after.spaceDots != before.spaceDots) spaceDots = after.spaceDots
         if (after.spaceOpening != before.spaceOpening) spaceOpening = after.spaceOpening
         if (after.navigation != before.navigation) navigation = after.navigation
         after.currentSpace?.let { if (it != before.currentSpace) space = it }

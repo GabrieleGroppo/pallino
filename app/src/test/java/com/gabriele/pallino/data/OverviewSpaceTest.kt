@@ -93,5 +93,24 @@ class OverviewSpaceTest {
         store.replaceAll(emptyList(), emptyList(), settings, store.spaces.toList(), emptyList(), emptyList())
         assertEquals(sid(0), store.overviewSpace)
         assertEquals(work, store.space) // Add writes where it did
+        // the dots of then are the Labs' dots of now
+        assertTrue(store.spaceDots)
+    }
+
+    @Test fun theDotsAreOffUntilTurnedOnAndStaySoAfterRestartAndBackup() {
+        testPersistence(context).use { db ->
+            val store = editor(db)
+            assertFalse(store.spaceDots)
+            store.spaceDots = true
+        }
+        testPersistence(context).use { db ->
+            val store = editor(db)
+            assertTrue(store.spaceDots)
+            val backup = Backup.read(Backup.write(store))
+            store.eraseAll()
+            assertFalse(store.spaceDots)
+            store.replaceAll(backup.tasks, backup.notes, backup.settings, backup.spaces, backup.projects, backup.places)
+            assertTrue(store.spaceDots)
+        }
     }
 }

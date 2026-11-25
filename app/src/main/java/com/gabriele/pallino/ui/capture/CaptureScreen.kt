@@ -3,6 +3,8 @@ package com.gabriele.pallino.ui.capture
 import com.gabriele.pallino.data.capture.CaptureDraft
 import com.gabriele.pallino.data.projects.MAX_PROJECTS
 import com.gabriele.pallino.ui.spaces.PROJECTS_FULL
+import com.gabriele.pallino.ui.spaces.SpaceDots
+import com.gabriele.pallino.ui.spaces.spaceDotsPlace
 import com.gabriele.pallino.data.settings.DayParts
 import com.gabriele.pallino.data.settings.QuickToggle
 import com.gabriele.pallino.ui.*

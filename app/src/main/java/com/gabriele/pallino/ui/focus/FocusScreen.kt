@@ -2,6 +2,7 @@ package com.gabriele.pallino.ui.focus
 
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.spaces.SpaceRail
 
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
@@ -153,6 +154,7 @@ private fun FocusList(
     val h = selectedSpace?.header ?: NeutralHeader
     // scrolling the ranking takes the title up; Review today stays
     val collapsing = rememberCollapsingHeaderState()
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(h.bg).nestedScroll(collapsing.connection)) {
         Box(Modifier.statusBarsPadding()) {
             // the pomodoro next to Search, in the bar that stays: its countdown is seen with the title gone up too
@@ -251,6 +253,8 @@ private fun FocusList(
             onSelect = onNav,
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+    if (state.spaceDots) SpaceRail(state.spaces, selectedSpace?.id, { onAction(FocusAction.SpacePicked(it)) }, Modifier.align(Alignment.CenterEnd))
     }
 }
 
