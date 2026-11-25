@@ -143,6 +143,8 @@ import com.gabriele.pallino.data.Project
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.gabriele.pallino.ui.common.HoldPageGestures
+import com.gabriele.pallino.ui.common.pullDown
 import com.gabriele.pallino.data.Space
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gabriele.pallino.data.ProjectId
@@ -724,6 +726,8 @@ fun CaptureScreen(
     val onAddAction by rememberUpdatedState({ add() })
     val onStartListening by rememberUpdatedState({ startListening() })
     val onFinishListening by rememberUpdatedState({ finishListening() })
+    // listening has its own gestures
+    HoldPageGestures(listening || state.transcribing)
 
     Box(Modifier.fillMaxSize()) {
     Column(
@@ -1484,6 +1488,7 @@ private fun HeardTasksSheet(
 ) {
     var skipped by remember(tasks) { mutableStateOf(setOf<Int>()) }
     BackHandler(onBack = onDismiss)
+    HoldPageGestures()
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier

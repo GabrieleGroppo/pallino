@@ -100,6 +100,7 @@ import kotlinx.coroutines.launch
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.ui.common.EntryScope
+import com.gabriele.pallino.ui.common.HoldPageGestures
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.TRASH_DAYS
@@ -1082,6 +1083,7 @@ fun NoteDetailScreen(
 @Composable
 private fun MergePickSheet(similar: List<Pair<Note, Double>>, onDismiss: () -> Unit, onOpen: (Note) -> Unit, onPick: (Note) -> Unit) {
     BackHandler(onBack = onDismiss)
+    HoldPageGestures()
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
     Box(Modifier.fillMaxSize()) {
@@ -1150,6 +1152,7 @@ private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -
     val merged = titleFollowingText(keep, mergeNotes(keep, if (keepCurrent) other else current))
     val c = space
     BackHandler(onBack = onDismiss)
+    HoldPageGestures()
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier

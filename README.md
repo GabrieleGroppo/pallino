@@ -535,8 +535,13 @@ sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes in
 suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno spazio, in fondo nome e *Profile &
 settings*. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
 mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
-Si chiude con la X, uno swipe verso sinistra, un tocco fuori o Back; si apre solo da ☰, così lo swipe sulle
-task resta quello di sempre.
+Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes e Focus, anche partendo da una task (lì lo swipe a
+destra della task è spento; TalkBack tiene le due azioni), e si chiude con la X, uno swipe verso sinistra, un tocco fuori
+o Back. Dal bordo estremo lo swipe resta il Back di Android. **Tirando giù** in cima a qualsiasi pagina si apre
+**Search**, e Back riporta alla pagina com'era (la nota o la task che era aperta); un trascinamento che ha fatto scorrere
+la pagina non conta, e il gesto è fermo con un foglio aperto, mentre si scrive (salvo su Add, dove la bozza resta), nella
+review di Focus e dove uscire perderebbe ciò che non è salvato (modifica di una task, spazio nuovo, chiave API, nome del
+profilo).
 In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
 Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks, *All*, *Notes*,
 *Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e resta piccolo nella barra. In basso solo **Tasks**,

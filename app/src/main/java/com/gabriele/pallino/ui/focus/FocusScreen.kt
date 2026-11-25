@@ -8,6 +8,7 @@ import com.gabriele.pallino.ui.menu.sideMenuTabs
 
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
+import com.gabriele.pallino.ui.common.HoldPageGestures
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import java.time.LocalDate
 import com.gabriele.pallino.ui.*
@@ -124,6 +125,8 @@ fun FocusScreen(
         }
     }
     BackHandler(enabled = reviewing) { reviewing = false }
+    // the review's cards are swiped every way
+    HoldPageGestures(reviewing)
     if (state.isLoading) return
     if (reviewing) {
         ReviewDeck(state, viewModel, onExit = { reviewing = false })

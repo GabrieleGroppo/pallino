@@ -7,7 +7,18 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.centerLeft
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
@@ -24,6 +35,7 @@ import com.gabriele.pallino.data.store
 import com.gabriele.pallino.logic.NO_PROJECT
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -187,5 +199,86 @@ class SideMenuScreenTest {
         rule.onNode(hasSetTextAction()).performTextInput("Book the oral exam")
         rule.onNodeWithContentDescription("Add task").performClick()
         saved { store -> store.tasks.any { it.title == "Book the oral exam" && it.projectId == PROJECT_EXAMS } }
+    }
+
+    /** A drag over the whole window, from and to shares of it. */
+    private fun drag(fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        rule.onAllNodes(isRoot())[0].performTouchInput {
+            swipe(Offset(width * fromX, height * fromY), Offset(width * toX, height * toY), durationMillis = 500)
+        }
+        rule.waitForIdle()
+    }
+
+    private fun onSearch() = rule.onAllNodesWithContentDescription("Search notes and tasks").fetchSemanticsNodes().isNotEmpty()
+    private fun menuOpen() = rule.onAllNodes(hasContentDescription("All spaces, ", substring = true) and isDisplayedNode())
+        .fetchSemanticsNodes().isNotEmpty()
+
+    /** The menu is composed while closed too, out of the window at the left. */
+    private fun isDisplayedNode() = SemanticsMatcher("in the window") { it.boundsInRoot.width > 0f && it.boundsInRoot.right > 0f }
+
+    @Test fun aPullDownAtTheTopOpensSearchAndBackReturnsToThePage() = withTheMenu { scenario ->
+        fun back() = scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        shows("7 open")
+        drag(0.5f, 0.4f, 0.5f, 0.7f) // the list
+        described("Search notes and tasks")
+        back()
+        shows("7 open")
+        drag(0.5f, 0.15f, 0.5f, 0.4f) // the header, which doesn't scroll
+        described("Search notes and tasks")
+        back()
+        shows("7 open")
+
+        // over a note: the note is there again, and Back from it still goes to Notes
+        rule.onNodeWithText("Notes").performClick()
+        shows("Thesis ideas")
+        rule.onNodeWithText("Thesis ideas").performClick()
+        shows("Federated learning")
+        described("Back")
+        drag(0.5f, 0.4f, 0.5f, 0.75f)
+        described("Search notes and tasks")
+        back()
+        described("Archive")
+        shows("Federated learning")
+        back()
+        described("Menu: spaces and projects")
+    }
+
+    @Test fun aPullThatScrolledTheListDoesNotOpenSearch() = withTheMenu {
+        described("Menu: spaces and projects")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
+        shows("All tasks")
+        drag(0.5f, 0.8f, 0.5f, 0.35f)
+        drag(0.5f, 0.35f, 0.5f, 0.9f)
+        assertFalse(onSearch())
+    }
+
+    @Test fun nothingOpensWhileTheFiltersAreOpen() = withTheMenu {
+        shows("7 open")
+        rule.onNodeWithContentDescription("Filters").performClick()
+        shows("Hide completed")
+        drag(0.5f, 0.55f, 0.5f, 0.85f)
+        assertFalse(onSearch())
+        drag(0.2f, 0.6f, 0.9f, 0.6f)
+        assertFalse(menuOpen())
+        rule.onNodeWithText("Hide completed").assertExists()
+    }
+
+    @Test fun aSwipeToTheRightOpensTheMenuAlsoFromATask() = withTheMenu {
+        shows("7 open")
+        val task = app.store.tasks.first { it.title == "Submit Machine Learning assignment" }
+        assertFalse(menuOpen())
+        rule.onNodeWithText(task.title).performTouchInput { swipe(centerLeft, Offset(width * 2f, centerY), durationMillis = 300) }
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { menuOpen() }
+        // swiped right, the task isn't completed
+        assertFalse(app.store.tasks.first { it.id == task.id }.done)
+        rule.onNodeWithContentDescription("Close the menu").performClick()
+        rule.waitUntil(5_000) { !menuOpen() }
+        // Notes has it too; a task's page doesn't
+        rule.onNodeWithText("Notes").performClick()
+        shows("Thesis ideas")
+        drag(0.3f, 0.7f, 0.95f, 0.7f)
+        rule.waitUntil(5_000) { menuOpen() }
     }
 }

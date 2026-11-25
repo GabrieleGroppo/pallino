@@ -2,6 +2,7 @@ package com.gabriele.pallino.ui.tasks
 
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
+import com.gabriele.pallino.ui.common.HoldPageGestures
 import com.gabriele.pallino.ui.menu.AddButton
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
@@ -209,6 +210,7 @@ fun TasksScreen(
     // scrolling the list takes the title up; the chips stay
     val collapsing = rememberCollapsingHeaderState()
     val list = rememberLazyListState()
+    HoldPageGestures(sheet)
     if (menu != null) TopOnNewChoice(scope to filters.project) { list.scrollToItem(0) }
     Box(Modifier.fillMaxSize().background(main)) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
@@ -311,7 +313,11 @@ fun TasksScreen(
                         // a subtask under its parent only says where it is when that differs from the parent
                         val parent = if (level > 0) byId[t.parentId] else null
                         val space = state.spaces.firstOrNull { it.id == t.space } ?: return@items
-                        SwipeRow(state.swipeRight, state.swipeLeft, space.main, onSwipe = { swiped(t, it) }) {
+                        SwipeRow(
+                            // with the side menu a swipe to the right opens it, also from a task
+                            right = if (menu != null) SwipeAction.Off else state.swipeRight, left = state.swipeLeft, space.main,
+                            onSwipe = { swiped(t, it) }, actions = listOf(state.swipeRight, state.swipeLeft),
+                        ) {
                             TaskRow(
                                 t, space,
                                 showSpace = scope == null && parent?.space != t.space,

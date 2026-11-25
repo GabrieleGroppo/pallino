@@ -77,10 +77,13 @@ private const val SIDEWAYS = 2f
  * A row that does [right] when swiped to the right and [left] when swiped to the left ([SwipeAction.Off]: that way
  * doesn't move). Only a clearly sideways drag moves it: a slanted one is the list scrolling. Past [SWIPE_AT] of the
  * width the action's colour fills in, with a tick; let go there and [onSwipe] runs, and the row comes back. A quick
- * flick that stops short does nothing. With TalkBack the two actions are in the row's actions menu.
+ * flick that stops short does nothing. With TalkBack the two actions, or the [actions] given, are in the row's actions menu.
  */
 @Composable
-fun SwipeRow(right: SwipeAction, left: SwipeAction, color: Color, onSwipe: (SwipeAction) -> Unit, content: @Composable () -> Unit) {
+fun SwipeRow(
+    right: SwipeAction, left: SwipeAction, color: Color, onSwipe: (SwipeAction) -> Unit,
+    actions: List<SwipeAction> = listOf(right, left), content: @Composable () -> Unit,
+) {
     val run by rememberUpdatedState(onSwipe)
     val r by rememberUpdatedState(right)
     val l by rememberUpdatedState(left)
@@ -94,7 +97,7 @@ fun SwipeRow(right: SwipeAction, left: SwipeAction, color: Color, onSwipe: (Swip
         Modifier
             .onSizeChanged { width = it.width }
             .semantics {
-                customActions = listOf(right, left).filter { it != SwipeAction.Off }.distinct().map { a ->
+                customActions = actions.filter { it != SwipeAction.Off }.distinct().map { a ->
                     CustomAccessibilityAction(a.label) { run(a); true }
                 }
             }

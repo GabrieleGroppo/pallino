@@ -33,6 +33,9 @@ import com.gabriele.pallino.ui.tasks.TaskViewModel
 import com.gabriele.pallino.ui.tasks.TasksRoute
 import com.gabriele.pallino.ui.tasks.TasksViewModel
 import com.gabriele.pallino.ui.search.SearchViewModel
+import com.gabriele.pallino.ui.common.LocalPageGestures
+import com.gabriele.pallino.ui.common.PageGestures
+import com.gabriele.pallino.ui.common.pullDown
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuSection
 import com.gabriele.pallino.ui.menu.SideMenuRoute
@@ -47,6 +50,11 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -180,7 +188,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val toaster = remember { Toaster() }
     val navigation = appModel.navigation
     var screen by navigation::screen
-    var searchBack by navigation::searchBack
     var openNote by navigation::openNote
     var noteStartEditing by navigation::noteStartEditing
     var tasksNoteFilter by navigation::tasksNoteFilter
@@ -195,6 +202,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val home = if (sideMenu) Screen.Tasks else Screen.Capture
     val sideMenuModel: SideMenuViewModel = viewModel(factory = SideMenuViewModel.factory(container))
     val drawer = rememberDrawerState(DrawerValue.Closed)
+    val gestures = remember { PageGestures() }
 
     fun taskBackStep() {
         if (taskTrail.isNotEmpty()) openTask = taskTrail.removeAt(taskTrail.lastIndex) else screen = taskBack
@@ -203,14 +211,13 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     fun nav(tab: NavTab) {
         if (tab == NavTab.Search && screen == Screen.Search) { searchFocusRequest++; return }
         if (tab == NavTab.Add) appModel.goingToAdd()
-        if (tab == NavTab.Search && screen != Screen.Search) searchBack = screen
         tasksNoteFilter = null
-        screen = when (tab) {
-            NavTab.Add -> Screen.Capture
-            NavTab.Tasks -> Screen.Tasks
-            NavTab.Focus -> Screen.Focus
-            NavTab.Notes -> Screen.Notes
-            NavTab.Search -> Screen.Search
+        when (tab) {
+            NavTab.Add -> screen = Screen.Capture
+            NavTab.Tasks -> screen = Screen.Tasks
+            NavTab.Focus -> screen = Screen.Focus
+            NavTab.Notes -> screen = Screen.Notes
+            NavTab.Search -> navigation.openSearch()
         }
     }
 
@@ -381,7 +388,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     BackHandler(enabled = app.hasUser && (screen != home || (screen == Screen.Tasks && tasksNoteFilter != null))) {
         when (screen) {
             Screen.Note -> screen = noteBack
-            Screen.Search -> screen = searchBack
+            Screen.Search -> navigation.backFromSearch(home)
             Screen.Task -> taskBackStep()
             Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else home
             // only with the side menu: Add goes back to where its + was
@@ -416,11 +423,12 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val pictureFiles = remember(container) { container.attachments?.let { PictureFiles(it::location, it::thumbnail) } }
     CompositionLocalProvider(
         LocalClock provides container.clock, LocalToday provides today, LocalMessages provides container.messages,
-        LocalPictureFiles provides pictureFiles,
+        LocalPictureFiles provides pictureFiles, LocalPageGestures provides gestures,
     ) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
             on = sideMenu, drawer = drawer,
+            swipe = !gestures.held && (screen == Screen.Tasks || screen == Screen.Notes || screen == Screen.Focus),
             menu = {
                 SideMenuRoute(
                     sideMenuModel,
@@ -434,6 +442,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     },
                 )
             },
+        ) { PullToSearch(
+            on = sideMenu && !gestures.held, typingToo = screen == Screen.Capture,
+            onSearch = { if (screen != Screen.Search) { nav(NavTab.Search); true } else false },
         ) { ScreenSwitch(screen) { s ->
             when (s) {
                 Screen.Capture -> CaptureRoute(
@@ -542,7 +553,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     },
                 )
             }
-        } }
+        } } }
 
         AnimatedVisibility(
             visible = toaster.message != null,
@@ -559,19 +570,36 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
 }
 
 /**
- * The Labs' side menu around the screens when [on]: [menu] slides in from the left, from ☰ only (a swipe on a task keeps
- * its meaning) and away with a swipe, a tap outside it or Back. Without it, the screens alone.
+ * The Labs' side menu around the screens when [on]: [menu] slides in from the left, with ☰ or, where it can [swipe], a
+ * swipe to the right anywhere on the page, and away with a swipe, a tap outside it or Back. Without it, the screens alone.
  */
 @Composable
-private fun SideMenuHost(on: Boolean, drawer: DrawerState, menu: @Composable () -> Unit, content: @Composable () -> Unit) {
+private fun SideMenuHost(on: Boolean, drawer: DrawerState, swipe: Boolean, menu: @Composable () -> Unit, content: @Composable () -> Unit) {
     if (!on) return content()
     ModalNavigationDrawer(
         // as on the web: at most 328 dp, and always some of the page beside it
         drawerContent = { BoxWithConstraints { Box(Modifier.width(minOf(328.dp, maxWidth - 56.dp))) { menu() } } },
         drawerState = drawer,
-        gesturesEnabled = drawer.isOpen,
+        gesturesEnabled = drawer.isOpen || swipe,
         content = content,
     )
+}
+
+/**
+ * The screens, where a pull down at the top of any page opens Search while [on]: with a tick, once it has gone far enough.
+ * Not while typing, which a slip would interrupt, unless [typingToo] (Add, whose draft waits). [onSearch] says whether it
+ * did.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PullToSearch(on: Boolean, typingToo: Boolean, onSearch: () -> Boolean, content: @Composable () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val typing = WindowInsets.isImeVisible && !typingToo
+    Box(
+        Modifier.fillMaxSize().pullDown(enabled = on && !typing) {
+            if (onSearch()) haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+        },
+    ) { content() }
 }
 
 /**

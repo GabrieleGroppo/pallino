@@ -369,7 +369,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(8.dp))
             Section("Swipe on a task")
             val swipeOptions = SwipeAction.entries.map { it to it.label }
-            OptionsCard("Swipe right", "In the task list, from left to right.", swipeOptions, settings.swipeRight, wrap = true) { change { s -> s.copy(swipeRight = it) } }
+            OptionsCard("Swipe right", if (settings.sideMenu) "With Side menu, in Labs, it opens the menu instead." else "In the task list, from left to right.", swipeOptions, settings.swipeRight, wrap = true) { change { s -> s.copy(swipeRight = it) } }
             OptionsCard("Swipe left", "From right to left. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
 
             Spacer(Modifier.height(8.dp))
