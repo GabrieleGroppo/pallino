@@ -157,22 +157,23 @@ private fun FocusList(
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize().background(h.bg)) {
     Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
-        Box(Modifier.statusBarsPadding()) { MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch) }
+        Box(Modifier.statusBarsPadding()) {
+            // the pomodoro next to Search, in the bar that stays: its countdown is seen with the title gone up too
+            MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch, beforeSearch = {
+                PomodoroButton(pomodoro, if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f), h.fg, onOpenPomodoro)
+            })
+        }
         Column(
             Modifier.padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Row(Modifier.collapsible(collapsing), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                    Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
-                        Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
-                        Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
-                    }
+            Column(Modifier.collapsible(collapsing)) {
+                Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+                Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                    Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
                 }
-                // the pomodoro: a little lighter than the other buttons on a header, as Filters in Tasks and Notes
-                PomodoroButton(pomodoro, if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f), h.fg, onOpenPomodoro)
             }
             // review today, Tinder style
             Row(

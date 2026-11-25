@@ -36,9 +36,9 @@ Tests, docs, refactors and CI get no line.
 - A pull down at the top of any page opens Search; Back returns to the page.
 - Notes has your filters in the place of the tags: + makes one (type, pinned, tag, content) and keeps it under a name, a
   tap applies it or takes it off, a long press renames or deletes it. They are in the backups.
-- A pomodoro timer on Focus: the tomato at the top right opens it. The focus and the break last as long as you set
-  (25 and 5 minutes to start with); start, pause, skip or stop it, and a notification rings when the focus ends and
-  when the break ends, with the app closed too. While one is going, the tomato shows the time left.
+- A pomodoro timer on Focus: the tomato at the top, next to Search, opens it. The focus and the break last as long as
+  you set (25 and 5 minutes to start with); start, pause, skip or stop it, and a notification rings when the focus ends
+  and when the break ends, with the app closed too. While one is going, the tomato shows the time left.
 - Diagrams in notes: a ```` ```mermaid ```` code block (flowchart, sequence, class, state, ER, gantt, pie, mind map
   and the other Mermaid diagrams) is drawn in the preview, on the cards and in the printed PDF, in the colours of the
   space and without the network. A tap opens it on the whole screen, to zoom in; one with a mistake shows its code and

@@ -38,6 +38,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -178,6 +179,19 @@ class SideMenuScreenTest {
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")
         shot("10_menu_high_colour")
+    }
+
+    @Test fun focusHasTheTomatoInTheBarJustLeftOfSearch() = withTheMenu {
+        shows("7 open")
+        rule.onNodeWithText("Focus").performClick()
+        shows("ranked by importance")
+        shot("11_focus")
+        val tomato = rule.onNodeWithContentDescription("Pomodoro").fetchSemanticsNode().boundsInRoot
+        val search = rule.onNodeWithContentDescription("Search").fetchSemanticsNode().boundsInRoot
+        assertEquals(search.center.y, tomato.center.y, 1f)
+        assertTrue(tomato.right <= search.left)
+        rule.onNodeWithContentDescription("Pomodoro").performClick()
+        described("Back to Focus")
     }
 
     @Test fun aTaskAddedFromAProjectGoesInIt() = withTheMenu {
