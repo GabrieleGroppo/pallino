@@ -111,6 +111,13 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   che chiude non ha spazi prima né lettere o cifre dopo (`da $5 a $10`, `US$5`, `$HOME/$USER`); `\$` è sempre un dollaro,
   e serve quando sulla stessa riga capita `$10 e 5$`. Quello che c'è dentro non conta come tag, to-do, titolo o task, un
   blocco non chiuso resta testo e una formula che non si può disegnare si vede com'è scritta.
+  **Diagrammi** come su GitHub e Obsidian: un blocco ```` ```mermaid ```` (flowchart, sequence, class, state, ER,
+  gantt, pie, mindmap e gli altri tipi di [Mermaid](https://mermaid.js.org)) in anteprima è il diagramma, nei colori
+  dello spazio, al centro della pagina; un tocco lo apre a schermo intero, dove si ingrandisce. Lo disegna Mermaid
+  11.17.2 dentro l'app, senza rete; una volta disegnato resta nella cache e la nota lo mostra subito. Nella scheda se
+  ne vede la miniatura, nel PDF di **Print or save as PDF** è in bianco e nero. Il testo resta com'è scritto (export,
+  sync, ricerca), e dentro non ci sono tag, to-do né task. Un diagramma con un errore si vede come codice, con l'errore
+  sotto; oltre 20.000 caratteri resta codice.
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
   un indirizzo `#` e `&` non sono tag né progetti.

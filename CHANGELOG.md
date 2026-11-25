@@ -23,6 +23,10 @@ Tests, docs, refactors and CI get no line.
 - A pomodoro timer on Focus: the tomato at the top right opens it. The focus and the break last as long as you set
   (25 and 5 minutes to start with); start, pause, skip or stop it, and a notification rings when the focus ends and
   when the break ends, with the app closed too. While one is going, the tomato shows the time left.
+- Diagrams in notes: a ```` ```mermaid ```` code block (flowchart, sequence, class, state, ER, gantt, pie, mind map
+  and the other Mermaid diagrams) is drawn in the preview, on the cards and in the printed PDF, in the colours of the
+  space and without the network. A tap opens it on the whole screen, to zoom in; one with a mistake shows its code and
+  what is wrong.
 
 ## [0.15.1] - 2026-11-23
 

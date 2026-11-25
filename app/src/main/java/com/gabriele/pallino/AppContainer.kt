@@ -80,6 +80,8 @@ class AppContainer(
     val keys: com.gabriele.pallino.data.keys.ApiKeyRepository? = null,
     /** The pomodoro going on this phone (Focus → the tomato); none in tests that don't need it. */
     val pomodoro: PomodoroRepository? = null,
+    /** Draws the notes' Mermaid diagrams; none in tests that don't need it (diagrams show as their code). */
+    val diagrams: com.gabriele.pallino.data.diagrams.DiagramRenderer? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

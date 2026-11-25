@@ -3,6 +3,7 @@ package com.gabriele.pallino
 import com.gabriele.pallino.data.capture.local.FileCaptureDraftRepository
 import com.gabriele.pallino.background.AttachmentCleanupWorker
 import com.gabriele.pallino.data.attachments.local.LocalAttachmentRepository
+import com.gabriele.pallino.data.diagrams.local.WebViewDiagramRenderer
 import com.gabriele.pallino.background.WorkBlobScheduler
 import com.gabriele.pallino.data.blobs.local.RoomBlobStore
 import com.gabriele.pallino.data.blobs.remote.CloudBlobRepository
@@ -104,7 +105,8 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         val ai = RoutingAiProvider(onDevice = LiteRtAiProvider(models), cloud = GeminiAiProvider(aiKeys, aiTransport))
         AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
             attachments = attachments, blobs = blobs, blobScheduler = blobScheduler, keys = keys,
-            pomodoro = FilePomodoroRepository(File(noBackupFilesDir, "pomodoro.json"))).also { c ->
+            pomodoro = FilePomodoroRepository(File(noBackupFilesDir, "pomodoro.json")),
+            diagrams = WebViewDiagramRenderer(this)).also { c ->
             c.appScope.launch(Dispatchers.IO) { open() }
             watchReminders(c)
             watchPomodoro(c)

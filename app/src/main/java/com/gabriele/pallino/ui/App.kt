@@ -105,6 +105,7 @@ import java.time.LocalDateTime
 import com.gabriele.pallino.ui.common.LocalMessages
 import com.gabriele.pallino.ui.notes.PictureFiles
 import com.gabriele.pallino.ui.notes.LocalPictureFiles
+import com.gabriele.pallino.ui.notes.LocalDiagrams
 
 enum class Screen { Capture, Search, Focus, Pomodoro, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
 
@@ -358,7 +359,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val pictureFiles = remember(container) { container.attachments?.let { PictureFiles(it::location, it::thumbnail) } }
     CompositionLocalProvider(
         LocalClock provides container.clock, LocalToday provides today, LocalMessages provides container.messages,
-        LocalPictureFiles provides pictureFiles,
+        LocalPictureFiles provides pictureFiles, LocalDiagrams provides container.diagrams,
     ) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else ScreenSwitch(screen) { s ->
