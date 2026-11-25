@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-25
+
 ### Added
 
 - The release stack serves pallino-web f86679e. In the web app a note's ```` ```mermaid ```` blocks are drawn as diagrams;
