@@ -106,6 +106,8 @@ test('a space shared by link: the other account joins, and sees what is in it', 
 	await o.goto('/profile');
 	await expect(cloud(o).getByText(/In step with your account/)).toBeVisible();
 	await (await openSpace(o, 'Personal')).getByRole('button', { name: 'Invite…' }).click();
+	// the code a phone reads, over its link
+	await expect(o.getByRole('img', { name: 'QR code of the invitation' })).toBeVisible();
 	const link = await o.getByLabel('Link of the invitation').inputValue();
 	expect(link).toMatch(/\/invite#[A-Za-z0-9_-]{43}$/);
 

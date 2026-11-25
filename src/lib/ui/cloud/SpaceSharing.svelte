@@ -7,6 +7,7 @@
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
+	import QrImage from './QrImage.svelte';
 
 	/**
 	 * How a space is shared on Pallino Cloud, in its card in Spaces (the app's ui/sharing): the owner invites with a
@@ -71,7 +72,9 @@
 	{#if invitation}
 		<div class="box">
 			<h2>Invite to “{space.name}”</h2>
-			<p>Send this link to someone with an account on this Pallino Cloud. It works once, until {new Date(invitation.expiresAt).toLocaleDateString()}.</p>
+			<p>Show this code, or send the link, to someone with an account on this Pallino Cloud. It works once, until {new Date(invitation.expiresAt).toLocaleDateString()}.</p>
+			<!-- the phone's camera opens it there; its colours stay in the dark theme, for the readers -->
+			<div class="qr"><QrImage text={invitation.link} label="QR code of the invitation" /></div>
 			<div class="link">
 				<input readonly value={invitation.link} aria-label="Link of the invitation" onfocus={(e) => e.currentTarget.select()} />
 				<button class="small" onclick={() => copy(invitation!.link)}><Icon name="copy" size={16} />Copy</button>
@@ -186,6 +189,11 @@
 	}
 	.box p {
 		margin: 0;
+	}
+	.qr {
+		align-self: center;
+		border: 1px solid var(--line);
+		border-radius: 13px;
 	}
 	.link {
 		display: flex;

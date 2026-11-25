@@ -18,7 +18,8 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   stessi limiti di `NoteMath.kt`), tollerante come la libreria del telefono: una formula che KaTeX rifiuterebbe si
   corregge come la legge il telefono (`mend`: si chiude ciò che è aperto, un comando sconosciuto si scrive col suo
   nome), i comandi che conosce solo il telefono sono in `mathMacros.ts` (112 dei 120 che KaTeX non ha), la chimica
-  viene da mhchem; Low colour (`data-colour="low"` sulla radice, chiave `lowColour` come su Android).
+  viene da mhchem; Low colour (`data-colour="low"` sulla radice, chiave `lowColour` come su Android; dal 25 novembre l'app è
+  così di suo).
 - **Note come sul telefono** (8 novembre): i **callout** (`> [!TIP]`) con il colore e l'icona del loro tipo e il bordo a
   sinistra, chiari col testo scuro o scuri nel tema scuro (`logic/notes/callouts.ts`, toni in `app.css`), il titolo con
   gli stili, `[!TIP]-` chiuso e `[!TIP]+` aperto; gli elementi di una citazione col loro puntino; nella scheda la
@@ -156,6 +157,25 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   ci entra come testo e non con un indirizzo, perché in Firefox la CSP ereditata rifiuta l'indirizzo quando risponde il
   service worker: per questo la sua impronta è anche in `svelte.config.js`. Per aggiornare Mermaid: il file, il suo
   nome in `ui/notes/diagrams.ts`, l'impronta in `logic/notes/diagrams.ts` e in `svelte.config.js`, con l'app Android.
+- **Ciò che il telefono aveva di nuovo** (25 novembre, dal `dev` Android `678e5dd` e dal branch `feature/daily-timeline`
+  `db4a00a`): ogni modulo è il port di quello Kotlin, con i casi dei suoi test.
+  - **Low colour di suo**: `lowColour` manca = sì, come su Android; nel Profilo l'interruttore è *High colour*. Chi usava già
+    il web resta com'era: ogni modifica alle impostazioni scriveva anche quelle non scelte, quindi il suo `lowColour=false` è
+    salvato e non si distingue da una scelta. Ora `SqliteSettingsRepository.update` scrive solo ciò che cambia.
+    `data-colour="low"` è già in `app.html`, così la prima immagine non è quella sbagliata.
+  - **Icone degli spazi**: `ui/theme/spaceShapes.ts` (gli angoli come `androidx.graphics.shapes`, in archi SVG) e
+    `ui/spaces/SpaceIcon.svelte`, al posto dei pallini e delle iniziali nella barra, nel selettore e in Spaces.
+  - **Filtri salvati**: `data/settings/SavedNoteFilters.ts`, sotto la chiave del telefono (`savedNoteFilters`), quindi nei
+    backup; non si sincronizzano, come le altre preferenze. Una chiave che questo web non conosceva già restava nei backup.
+  - **Pomodoro** (`/pomodoro`): non c'è Focus, quindi ha la sua voce. Il timer sta in `localStorage` come istanti assoluti
+    (`BrowserPomodoroRepository`), uguale in tutte le schede con l'evento `storage`; la fine la dice la scheda leader
+    (`ui/notify/pomodoroEnds.ts`), una volta. Con Pallino chiuso non suona niente: servirebbe il Web Push (fase 4).
+  - **Timeline** (`/timeline`): `logic/timeline/dayPlan.ts`. Non è la timeline di una nota (`NoteTimeline`, i suoi titoli).
+    Su Android è ancora in un branch, sperimentale.
+  - **QR degli inviti**: `logic/sharing/qrCode.ts`, senza librerie, come il telefono; sempre nero su bianco.
+  - **Import da Notes** (⋯): nello spazio mostrato; con tutti gli spazi, in quello di Add.
+  - Lasciati fuori: i sondaggi (su Android e sul server sono solo in `feature/polls`), Testo da una foto, Hop e lo switcher
+    (Labs), Skip della review (con Focus), Material You.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Misure
@@ -339,7 +359,6 @@ pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di elimin
   `&progetto` o lo spazio/progetto aperto), niente ricerca in cima; i suggerimenti dopo `&` e `@` ci sono nel campo in
   cima a Tasks, non nel dialogo Add; mancano quelli dopo `at `, `;` e `~`.
 - **Backup automatici** (uno al giorno, gli ultimi 7).
-- **QR degli inviti**: solo il link.
 - **Spazi con lo stesso nome**: lo spazio che prende un numero lo dice in Profilo; sul telefono si sceglie se unirli.
 - **Azioni rapide sulle task**: su un computer niente swipe; ci sono `X`, `T` (domani) e `Canc`, e *In progress* e
   *Tomorrow* nel dettaglio.
@@ -452,7 +471,6 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
   caratteri); uno più lungo è le sue prime righe di codice (sul telefono la scheda ne legge fino a 16.000). Mermaid
   lavora sul thread della pagina: caricarlo costa circa 0,3 s una volta (1 s con la CPU 4×), un diagramma di 480 archi
   circa 1 s. Provati su Chromium e Firefox, non su Safari.
-- **QR degli inviti**: solo il link (sul telefono c'è anche il QR, che il telefono sa leggere).
 - **Spazi con lo stesso nome**: lo spazio che prende un numero lo dice in Profilo; sul telefono si sceglie se unirli.
 - **Push**: niente Web Push (fase 4); con la scheda chiusa il web si aggiorna alla riapertura.
 - La PR #2 (note senza leggere ogni testo) è unita qui e riportata su `note_bodies` (sezione «Fatto»).
@@ -469,7 +487,7 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
 
 - Le soglie di performance su Chromium tornate fuori dopo il sync (qui sopra, «Differenze e limiti»).
 
-- Fase 3, il resto: QR degli inviti, scegliere che cosa fare di due spazi con lo
+- Fase 3, il resto: scegliere che cosa fare di due spazi con lo
   stesso nome; le fixture di contratto condivise quando il server le avrà.
 - Il resto di «Cosa c'è sul telefono e non qui», dal più utile.
 - Fase 4: Web Push (il service worker ha già `push` e `notificationclick`).

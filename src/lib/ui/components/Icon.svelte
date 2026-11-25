@@ -59,6 +59,13 @@
 		link: '<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
 		subtask: '<path d="M6 4v10a3 3 0 0 0 3 3h9M15 14l3 3-3 3"/>',
 		play: '<path d="M7 4v16l13-8z"/>',
+		pause: '<path d="M8 5.5v13M16 5.5v13" stroke-width="3.2"/>',
+		stop: '<path d="M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="currentColor"/>',
+		skip: '<path d="M6 6l8 6-8 6zM18 6v12"/>',
+		minus: '<path d="M5 12h14"/>',
+		tomato: '<path d="M9.2 7.6C5.6 8.3 3 10.9 3 14.3c0 3.9 4 7 9 7s9-3.1 9-7c0-3.4-2.6-6-6.2-6.7M12 8.2 8 7.6M12 8.2l4-.6M12 8.2 9.6 11M12 8.2 14.4 11M12 8.2c0-1.8.5-3.1 1.7-4.2"/>',
+		// the day's line, with a short task and a longer one hanging on it
+		timeline: '<path d="M5 3v18M10 4h8.5a1.5 1.5 0 0 1 0 5H10a1.5 1.5 0 0 1 0-5zM10 12h5.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H10a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 10 12z"/>',
 		// the bar of the note's editor
 		heading: '<path d="M6 5v14M18 5v14M6 12h12"/>',
 		bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" stroke-width="2.6"/>',

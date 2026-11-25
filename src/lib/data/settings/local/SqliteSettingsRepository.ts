@@ -23,7 +23,11 @@ export class SqliteSettingsRepository implements SettingsRepository {
 
 	async update(change: (s: AppSettings) => AppSettings): Promise<void> {
 		const rows = await this.store.settings.current();
-		await this.setValues(settingsToRows(change(settingsFromRows(rows))));
+		// what the change touches and nothing else: a default nobody chose isn't written as a choice
+		const before = settingsFromRows(rows);
+		const was = settingsToRows(before);
+		const now = settingsToRows(change(before));
+		await this.setValues(Object.fromEntries(Object.entries(now).filter(([k, v]) => was[k] !== v)));
 	}
 
 	async setValues(values: Record<string, string>): Promise<void> {

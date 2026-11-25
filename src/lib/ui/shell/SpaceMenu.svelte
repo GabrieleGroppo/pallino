@@ -3,7 +3,7 @@
 	import { shell } from '$lib/ui/context';
 	import { spacesHref } from '$lib/ui/navigation';
 	import type { SpaceId } from '$lib/data/ids';
-	import SpaceTile from './SpaceTile.svelte';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 
 	/** The choices of the space selector: every space together, each one, and where to make or change them. */
 	let {
@@ -46,14 +46,14 @@
 <div class="menu" bind:this={box} {onkeydown}>
 	<div class="spaces" role="group" aria-label="Spaces">
 		<a href={href(null)} aria-current={current == null ? 'true' : undefined} onclick={(e) => choose(e, null)}>
-			<SpaceTile space={null} size={28} />
+			<SpaceIcon spaces={ui.spaces.map((r) => r.space)} size={24} />
 			<span class="name">All spaces</span>
 			<span class="count">{ui.allCount}</span>
 			<span class="mark">{#if current == null}<Icon name="check" size={18} />{/if}</span>
 		</a>
 		{#each ui.spaces as row (row.space.id)}
 			<a href={href(row.space.id)} aria-current={current === row.space.id ? 'true' : undefined} onclick={(e) => choose(e, row.space.id)}>
-				<SpaceTile space={row.space} size={28} />
+				<SpaceIcon space={row.space} on={current === row.space.id} size={24} />
 				<span class="name">{row.space.name}</span>
 				<span class="count">{row.count}</span>
 				<span class="mark">{#if current === row.space.id}<Icon name="check" size={18} />{/if}</span>

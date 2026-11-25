@@ -8,6 +8,7 @@
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
+	import { importNoteFiles, NOTE_FILES } from '$lib/ui/notes/importNotes';
 	import { askNotificationPermission } from '$lib/ui/notify/reminders';
 	import { phone } from '$lib/ui/phone.svelte';
 	import { ProfileViewModel } from './ProfileViewModel.svelte';
@@ -95,18 +96,18 @@
 				{/each}
 			</div>
 			<label class="switch"
-				>Low colour<input
+				>High colour<input
 					class="toggle"
 					type="checkbox"
-					checked={s.settings.lowColour}
+					checked={!s.settings.lowColour}
 					onchange={(e) => {
 						// read now: the change is applied after a read of the settings, when the event is over
 						const on = e.currentTarget.checked;
-						void vm.update((x) => ({ ...x, lowColour: on }));
+						void vm.update((x) => ({ ...x, lowColour: !on }));
 					}}
 				/></label
 			>
-			<p class="help">Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.</p>
+			<p class="help">The frame and the headers in the space's colour, instead of grey. Its name, icon and main buttons have the colour either way.</p>
 		</section>
 
 		<section>
@@ -221,7 +222,7 @@
 			<input
 				bind:this={notesInput}
 				type="file"
-				accept=".md,.markdown,.txt,.pallino,.zip"
+				accept={NOTE_FILES}
 				multiple
 				hidden
 				onchange={async (e) => {
@@ -230,9 +231,7 @@
 					const space = (notesSpace || s.spaces[0]?.id) as SpaceId;
 					if (list.length === 0 || !space) return;
 					await run('Import', async () => {
-						const files = await Promise.all(list.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })));
-						const n = await vm.importNotes(files, space);
-						return `Imported ${n} ${n === 1 ? 'note' : 'notes'}`;
+						return `Imported ${await importNoteFiles(app, list, space)}`;
 					});
 				}}
 			/>

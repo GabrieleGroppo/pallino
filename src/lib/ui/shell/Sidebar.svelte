@@ -1,13 +1,15 @@
 <script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { countdownLabel } from '$lib/logic/focus/pomodoro';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import Wordmark from '$lib/ui/components/Wordmark.svelte';
 	import { page } from '$app/state';
 	import { shell } from '$lib/ui/context';
+	import { PomodoroViewModel } from '$lib/ui/focus/PomodoroViewModel.svelte';
 	import { keptView, sectionHref, type Scope, type Section } from '$lib/ui/navigation';
 	import { paletteOf } from '$lib/ui/theme/palettes';
 	import type { ShellUiState } from './ShellViewModel.svelte';
 	import SpaceSelector from './SpaceSelector.svelte';
-	import SpaceTile from './SpaceTile.svelte';
 	import SpaceTree from './SpaceTree.svelte';
 
 	/**
@@ -32,7 +34,11 @@
 		onclose?: () => void;
 	} = $props();
 
-	const { openAdd, openSearch, openNewSpace, selector } = shell();
+	const { app, openAdd, openSearch, openNewSpace, selector } = shell();
+
+	const pomodoro = new PomodoroViewModel(app);
+	onDestroy(() => pomodoro.dispose());
+	const timer = $derived(pomodoro.uiState);
 
 	const SECTIONS: { id: Section; label: string; icon: string }[] = [
 		{ id: 'tasks', label: 'Tasks', icon: 'tasks' },
@@ -58,7 +64,7 @@
 <nav aria-label={onclose ? 'Spaces' : 'Main'} class="sidebar" class:menu={onclose}>
 	{#if onclose}
 		<div class="brand">
-			<SpaceTile space={null} size={40} />
+			<img class="logo" src="/icons/logo.svg" alt="" width="40" height="40" />
 			<Wordmark height={30} />
 			<button class="close" aria-label="Close the menu" onclick={onclose}><Icon name="close" size={22} /></button>
 		</div>
@@ -85,6 +91,16 @@
 					<span class="count">{counts[s.id]}</span>
 				</a>
 			{/each}
+		</div>
+
+		<div class="group">
+			<a class="row" href="/timeline" aria-current={page.url.pathname === '/timeline' ? 'true' : undefined}><Icon name="timeline" size={18} /><span class="name">Timeline</span></a>
+			<a class="row" href="/pomodoro" aria-current={page.url.pathname === '/pomodoro' ? 'true' : undefined}>
+				<Icon name="tomato" size={18} /><span class="name">Pomodoro</span>
+				{#if timer.phase}
+					<span class="left" class:held={!timer.running} title={`${timer.phase === 'focus' ? 'Focus' : 'Break'}${timer.running ? '' : ', paused'}`}>{countdownLabel(timer.left)}</span>
+				{/if}
+			</a>
 		</div>
 	{/if}
 
@@ -166,6 +182,10 @@
 		gap: 12px;
 		padding: 0 0 2px 8px;
 		color: var(--frame-title);
+	}
+	.logo {
+		border-radius: 12px;
+		flex: none;
 	}
 	.brand :global(svg[role='img']) {
 		/* the words' middle, not the box's with the tail of its p, is the tile's */
@@ -356,6 +376,16 @@
 	}
 	.count {
 		font-size: 13px;
+		font-weight: 400;
+		color: var(--frame-faint);
+	}
+	.left {
+		font-size: 13.5px;
+		font-weight: 700;
+		color: var(--frame-title);
+		font-variant-numeric: tabular-nums;
+	}
+	.left.held {
 		font-weight: 400;
 		color: var(--frame-faint);
 	}

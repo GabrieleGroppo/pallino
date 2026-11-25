@@ -1,0 +1,510 @@
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import type { Task } from '$lib/data/tasks/Task';
+	import { dayLabel, deadlineLabel } from '$lib/logic/dates';
+	import { durationLabel } from '$lib/logic/tasks/durations';
+	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
+	import { statusAt } from '$lib/logic/tasks/tasks';
+	import { clockLabel, dateLabel, MINUTES_PER_DAY, timeOfMoment, weekdayName, partsOf, type LocalTime } from '$lib/logic/time';
+	import type { TimelineBlock } from '$lib/logic/timeline/dayPlan';
+	import Chip from '$lib/ui/components/Chip.svelte';
+	import Icon from '$lib/ui/components/Icon.svelte';
+	import PageHeader from '$lib/ui/components/PageHeader.svelte';
+	import { shell } from '$lib/ui/context';
+	import { ALL, taskHref } from '$lib/ui/navigation';
+	import { titleGone } from '$lib/ui/phone.svelte';
+	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import { TimelineViewModel } from './TimelineViewModel.svelte';
+
+	/**
+	 * A day from the top down, with every space together (TimelineScreen.kt): what is to be done at any time, then the tasks
+	 * with a time on a line, each as long as it takes, with the free time between them and where now is.
+	 */
+	const { app, toast } = shell();
+	const vm = new TimelineViewModel(app);
+	onDestroy(() => vm.dispose());
+	const s = $derived(vm.uiState);
+	const plan = $derived(s.plan);
+	const isToday = $derived(plan.day === s.today);
+	const nowTime = $derived(timeOfMoment(s.now));
+	const title = $derived(dayLabel(plan.day, s.today));
+
+	/** "Wed 25 Nov · 5 to do, 2 done · 4 h 15 min planned". */
+	const summary = $derived.by(() => {
+		// the date, unless the title says it
+		const parts = plan.day <= s.today + 1 ? [dateLabel(plan.day)] : [];
+		parts.push(plan.isEmpty ? 'Nothing planned' : plan.done === 0 ? `${plan.open} to do` : plan.open === 0 ? `All ${plan.done} done` : `${plan.open} to do, ${plan.done} done`);
+		if (plan.plannedMinutes > 0) parts.push(`${durationLabel(plan.plannedMinutes)} planned`);
+		return parts.join(' · ');
+	});
+
+	const dayName = (day: number) => (day === s.today ? 'Today' : `${weekdayName(day)} ${partsOf(day).dayOfMonth}`);
+	/** A time of the day after, when a task goes on past midnight, is said as it is on the clock. */
+	const clock = (t: LocalTime) => clockLabel(t % MINUTES_PER_DAY);
+	/** "9:00" of "9:00 AM", for a line that has the whole time too. */
+	const short = (t: LocalTime) => clock(t).slice(0, -3);
+	const half = (t: LocalTime) => clock(t).slice(-2);
+
+	/** How long a block is drawn: a moment is round, a task grows with what it takes. */
+	const height = (b: TimelineBlock) => (b.minutes == null ? 40 : Math.min(220, Math.max(52, b.minutes)));
+	const going = (b: TimelineBlock) => isToday && !b.task.done && b.minutes != null && nowTime >= b.start && nowTime < b.end;
+	const span = $derived.by(() => {
+		const blocks = plan.blocks;
+		if (blocks.length === 0) return '';
+		// one that goes on past midnight ends tomorrow: the day's line says when it starts
+		const last = Math.max(...blocks.map((b) => (b.end < MINUTES_PER_DAY ? b.end : b.start)));
+		return `${clock(blocks[0].start)} – ${clock(last)}`;
+	});
+
+	async function toggle(t: Task) {
+		const undo = await vm.toggle(t.id);
+		if (undo) toast(t.recurrence ? `“${t.title}” moved to its next date` : `Completed “${t.title}”`, undo);
+	}
+
+	let collapsed = $state(false);
+</script>
+
+<svelte:head><title>Timeline · Pallino</title></svelte:head>
+
+<PageHeader {title} subtitle={s.loaded ? summary : ''} {collapsed}>
+	{#snippet tabs()}
+		{#each s.days as d (d.day)}
+			<Chip pressed={d.day === plan.day} count={d.open || undefined} label={`${dateLabel(d.day)}, ${d.open} to do`} onclick={() => vm.pick(d.day)}>{dayName(d.day)}</Chip>
+		{/each}
+	{/snippet}
+</PageHeader>
+
+<div class="panel">
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, and has nothing else to hold the keyboard when the day is empty) -->
+	<div class="scroll" tabindex="0" role="region" aria-label={`Plan of ${dateLabel(plan.day)}`} data-ready={s.loaded ? 'true' : undefined} onscroll={(e) => (collapsed = titleGone(e.currentTarget, collapsed))}>
+		{#if s.loaded}
+			{#if plan.isEmpty}
+				<p class="empty">Nothing to do on this day.<br />A task with a day and a time shows here as a block: “tomorrow 9am ~1h”.</p>
+			{:else}
+				<div class="columns" class:both={plan.anytime.length > 0}>
+					{#if plan.anytime.length > 0}
+						<section aria-label="Anytime">
+							<h2>Anytime <span>{plan.anytime.length}</span></h2>
+							<ul>
+								{#each plan.anytime as t (t.id)}
+									<li class="any" class:done={t.done} style={spaceStyle(s.spaces.get(t.space))}>
+										{@render tick(t)}
+										<a class="words" href={taskHref(ALL, t.id)}>
+											<span class="title">{t.title}</span>
+											<span class="meta">
+												{@render where(t)}
+												{#if t.day != null && t.day < plan.day}
+													<span class="late"><Icon name="calendar" size={14} />Overdue · {dateLabel(t.day)}</span>
+												{:else if t.day == null && t.deadline != null}
+													<span class:late={t.deadline < plan.day}>
+														<Icon name="flag" size={14} />{t.deadline < plan.day ? `Deadline passed · ${deadlineLabel(t)}` : `Deadline today${t.deadlineTime ? `, ${t.deadlineTime}` : ''}`}
+													</span>
+												{/if}
+												{#if t.durationMinutes}<span><Icon name="hourglass" size={14} />{durationLabel(t.durationMinutes)}</span>{/if}
+											</span>
+										</a>
+									</li>
+								{/each}
+							</ul>
+						</section>
+					{/if}
+					<section aria-label="Timeline">
+						{#if plan.blocks.length > 0}
+							<h2>Timeline <span>{span}</span></h2>
+							<ul class="line">
+								{#each plan.timeline as item, i (item.kind === 'block' ? item.task.id : `${item.kind}-${i}`)}
+									{#if item.kind === 'block'}
+										{@const t = item.task}
+										{@const on = going(item)}
+										<li class="block" class:done={t.done} class:going={on} style={spaceStyle(s.spaces.get(t.space))} style:--tall={`${height(item)}px`}>
+											<div class="times">
+												<span>{short(item.start)}<small>{half(item.start)}</small></span>
+												{#if item.minutes != null && height(item) >= 72}<span class="end">{short(item.end)}<small>{half(item.end)}</small></span>{/if}
+											</div>
+											<div class="track" aria-hidden="true">
+												<span class="pill">
+													{#if on}<span class="gone" style:height={`${Math.max(8, (100 * (nowTime - item.start)) / item.minutes!)}%`}></span>{/if}
+													<!-- the space's initial: with every space here, it tells them apart at a glance -->
+													<span class="mark">{#if t.done}<Icon name="check" size={18} strokeWidth={3} />{:else}{[...(s.spaces.get(t.space)?.name ?? '')][0]?.toLocaleUpperCase() ?? ''}{/if}</span>
+												</span>
+											</div>
+											<a class="words" href={taskHref(ALL, t.id)}>
+												<span class="title">{t.title}</span>
+												<span class="span">{item.minutes != null ? `${short(item.start)} – ${clock(item.end)} · ${durationLabel(item.minutes)}` : clock(item.start)}</span>
+												{#if on}<span class="now-left">Now · {durationLabel(item.end - nowTime)} left</span>{/if}
+												<span class="meta">
+													{@render where(t)}
+													{#if item.overlaps}<span class="late"><Icon name="warning" size={14} />Overlaps</span>{/if}
+												</span>
+											</a>
+											{@render tick(t)}
+										</li>
+									{:else if item.kind === 'free'}
+										<li class="free" style:--tall={`${Math.min(72, Math.max(36, item.minutes / 3))}px`}>
+											<div class="track" aria-hidden="true"></div>
+											<span class="words"><Icon name="hourglass" size={14} />{durationLabel(item.minutes)} free</span>
+										</li>
+									{:else}
+										<li class="now" aria-label={`Now, ${clock(item.time)}`}>
+											<span class="times" aria-hidden="true">{short(item.time)}</span>
+											<span class="track" aria-hidden="true"><span class="spot"></span></span>
+											<span class="rule" aria-hidden="true"></span>
+										</li>
+									{/if}
+								{/each}
+							</ul>
+						{:else}
+							<p class="none">No times on this day yet. Give a task a time (“9am ~1h”) and it goes on the timeline, from the top of the day down.</p>
+						{/if}
+					</section>
+				</div>
+			{/if}
+		{/if}
+	</div>
+</div>
+
+{#snippet tick(t: Task)}
+	<button
+		class="tick"
+		class:progress={statusAt(t, s.now) === 'InProgress'}
+		aria-label={`${t.done ? 'Reopen' : 'Complete'} “${t.title}”`}
+		onclick={() => toggle(t)}
+	>
+		{#if t.done}<Icon name="check" size={14} strokeWidth={3} />{/if}
+	</button>
+{/snippet}
+
+{#snippet where(t: Task)}
+	{@const project = t.projectId ? s.projectNames.get(t.projectId) : undefined}
+	{@const parent = s.parentTitles.get(t.id)}
+	<span class="space"><span class="dot"></span>{s.spaces.get(t.space)?.name ?? ''}</span>
+	{#if project}<span class="space"><Icon name="folder" size={14} />{project}</span>{/if}
+	{#if parent}<span><Icon name="subtask" size={14} />Part of “{parent}”</span>{/if}
+	{#if t.prio < 4}<span class="prio"><Icon name="flag" size={14} />{prioMarks(t.prio)}</span>{/if}
+{/snippet}
+
+<style>
+	.scroll {
+		flex: 1;
+		min-width: 0;
+		overflow-y: auto;
+		padding: 12px 28px 40px;
+		scrollbar-width: thin;
+		outline: none;
+	}
+	.scroll:focus-visible {
+		box-shadow: inset 0 0 0 2px var(--outline);
+	}
+	.columns {
+		max-width: 760px;
+		margin: 0 auto;
+	}
+	h2 {
+		margin: 20px 0 8px;
+		font-size: 14px;
+		font-weight: 700;
+	}
+	h2 span {
+		font-weight: 400;
+		color: var(--muted);
+		margin-left: 4px;
+	}
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	a {
+		color: inherit;
+		text-decoration: none;
+	}
+	.any {
+		display: flex;
+		align-items: flex-start;
+		gap: 14px;
+		padding: 2px 8px 2px 4px;
+		border-bottom: 1px solid var(--line);
+	}
+	.any .tick {
+		margin-top: 11px;
+	}
+	.words {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		border-radius: 10px;
+	}
+	.any .words {
+		padding: 9px 0 11px;
+	}
+	.title {
+		font-size: 16px;
+		line-height: 22px;
+		font-weight: 500;
+		overflow-wrap: anywhere;
+	}
+	a:hover .title {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.done .title {
+		color: var(--faint);
+		text-decoration: line-through;
+	}
+	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 12px;
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.meta > :global(span) {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.space {
+		color: var(--ink);
+		font-weight: 500;
+	}
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--main);
+	}
+	.prio {
+		font-weight: 500;
+	}
+	.late {
+		color: var(--danger);
+		font-weight: 500;
+	}
+	.tick {
+		position: relative;
+		width: 24px;
+		height: 24px;
+		border-radius: 50%;
+		border: 2px solid var(--main);
+		background: var(--tint);
+		padding: 0;
+		flex: none;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: #fff;
+	}
+	/* a finger's room around the circle */
+	.tick::after {
+		content: '';
+		position: absolute;
+		inset: -10px;
+		border-radius: 50%;
+	}
+	.tick:hover {
+		background: color-mix(in srgb, var(--main) 25%, var(--tint));
+	}
+	.tick.progress {
+		background: linear-gradient(90deg, var(--main) 50%, var(--tint) 50%);
+	}
+	.done .tick {
+		background: var(--main);
+	}
+
+	/* the day's line: the times on the left, the track the tasks hang on, the words */
+	.line {
+		--times: 56px;
+		--track: 52px;
+	}
+	.block,
+	.free,
+	.now {
+		display: flex;
+	}
+	.block {
+		min-height: calc(var(--tall) + 12px);
+		padding-right: 4px;
+	}
+	.times {
+		width: var(--times);
+		flex: none;
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		align-items: flex-end;
+		padding: 1px 0 12px;
+		font-size: 14px;
+		line-height: 16px;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+	.times small {
+		display: block;
+		font-size: 10px;
+		line-height: 12px;
+		font-weight: 400;
+		opacity: 0.7;
+		text-align: right;
+	}
+	.times .end {
+		font-weight: 500;
+		color: var(--faint);
+	}
+	.done .times {
+		color: var(--faint);
+	}
+	.track {
+		position: relative;
+		width: var(--track);
+		flex: none;
+		display: flex;
+		justify-content: center;
+		align-items: flex-start;
+	}
+	.track::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: calc(50% - 1px);
+		border-left: 2px solid var(--line);
+	}
+	.line > li:first-child .track::before {
+		top: 16px;
+	}
+	.line > li:last-child .track::before {
+		bottom: auto;
+		height: 16px;
+	}
+	.line > li:only-child .track::before {
+		display: none;
+	}
+	.pill {
+		position: relative;
+		width: 40px;
+		height: var(--tall);
+		border-radius: 20px;
+		overflow: hidden;
+		background: var(--main);
+	}
+	.done .pill,
+	.going .pill {
+		background: var(--tint);
+	}
+	.gone {
+		position: absolute;
+		inset: 0 0 auto;
+		background: var(--main);
+	}
+	.mark {
+		position: relative;
+		width: 40px;
+		height: 40px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: #fff;
+		font-size: 15px;
+		font-weight: 700;
+	}
+	.done .mark {
+		color: var(--ink);
+	}
+	/* on the part that has gone, or under it where little has: readable on both */
+	.going .mark {
+		color: #fff;
+		text-shadow: 0 0 3px var(--dark);
+	}
+	.block .words {
+		padding-bottom: 16px;
+	}
+	.block .tick {
+		margin: 2px 2px 0 12px;
+	}
+	.span {
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.now-left {
+		font-size: 13px;
+		font-weight: 700;
+		color: var(--ink);
+	}
+	.free {
+		height: var(--tall);
+		padding-left: var(--times);
+		align-items: center;
+		font-size: 13px;
+		color: var(--faint);
+	}
+	.free .track {
+		align-self: stretch;
+	}
+	.free .track::before {
+		border-left: 2px dashed var(--handle);
+	}
+	.free .words {
+		flex-direction: row;
+		align-items: center;
+		gap: 6px;
+	}
+	.now {
+		height: 32px;
+		align-items: center;
+		color: var(--danger);
+	}
+	.now .times {
+		padding: 0;
+		font-size: 13px;
+	}
+	.now .track {
+		align-self: stretch;
+		align-items: center;
+	}
+	.spot {
+		position: relative;
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		background: var(--danger);
+		box-shadow: 0 0 0 2px var(--surface);
+	}
+	.rule {
+		flex: 1;
+		height: 2px;
+		border-radius: 1px;
+		background: var(--danger);
+	}
+	.empty,
+	.none {
+		color: var(--muted);
+		line-height: 1.5;
+	}
+	.empty {
+		padding: 64px 24px;
+		text-align: center;
+		font-size: 16px;
+	}
+	.none {
+		margin-top: 26px;
+	}
+	/* a wide window has both beside each other: the line is the day, what has no time waits at its side */
+	@media (min-width: 1180px) {
+		.columns.both {
+			max-width: 1080px;
+			display: grid;
+			grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+			gap: 48px;
+			align-items: start;
+		}
+	}
+	@media (max-width: 860px) {
+		.scroll {
+			padding: 4px 16px 32px;
+			scrollbar-width: none;
+		}
+	}
+</style>

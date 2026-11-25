@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { start, TODAY } from './helpers';
+import { highColour, start, TODAY } from './helpers';
 
 /*
  * A phone's window: the spaces and the settings in a side menu, Search in the header, the sections at the bottom, the +
@@ -44,6 +44,10 @@ test.describe('On a phone', () => {
 
 	test('the spaces and their projects are in the side menu, and the header takes the colour of the one chosen', async ({ page }) => {
 		await start(page);
+		// in low colour, as it starts, the header is grey whatever is chosen
+		await expect(page.locator('.frame')).toHaveCSS('background-color', 'rgb(246, 246, 249)');
+		await highColour(page);
+		await page.goto(`/tasks?today=${TODAY}`);
 		const open = page.getByRole('button', { name: 'Menu', exact: true });
 		const menu = page.getByRole('dialog', { name: 'Menu' });
 		await open.click();
@@ -124,11 +128,11 @@ test.describe('On a phone', () => {
 		await expect(menu).toBeHidden();
 		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Tasks' }).click();
 		// a touch outside the menu closes it, and opens nothing under it
-		await page.getByRole('button', { name: 'More: trash' }).click();
+		await page.getByRole('button', { name: 'More: timeline, pomodoro, trash' }).click();
 		await page.mouse.click(150, 500);
 		await expect(page.getByRole('menuitem', { name: 'Trash' })).toHaveCount(0);
 		await expect(page).not.toHaveURL(/task=/);
-		await page.getByRole('button', { name: 'More: trash' }).click();
+		await page.getByRole('button', { name: 'More: timeline, pomodoro, trash' }).click();
 		await page.getByRole('menuitem', { name: 'Trash' }).click();
 		await expect(page.getByRole('heading', { name: 'Trash', level: 1 })).toBeVisible();
 		// with the templates and the archive, in Notes: none of them is in the side menu
@@ -204,7 +208,7 @@ test.describe('On a phone', () => {
 			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(412);
 		}
 		await page.goto('/notes');
-		await page.getByRole('button', { name: 'More: templates, archive, trash' }).click();
+		await page.getByRole('button', { name: 'More: import, templates, archive, trash' }).click();
 		await page.getByRole('menuitem', { name: 'Templates' }).click();
 		await expect(page.getByRole('heading', { name: 'Templates', level: 1 })).toBeVisible();
 		await page.getByRole('button', { name: 'Close templates' }).click();

@@ -1,5 +1,7 @@
 import type { AttachmentRepository } from '$lib/data/attachments/AttachmentRepository';
 import { BrowserAttachmentRepository } from '$lib/data/attachments/local/BrowserAttachmentRepository';
+import type { PomodoroRepository } from '$lib/data/focus/PomodoroRepository';
+import { BrowserPomodoroRepository } from '$lib/data/focus/local/BrowserPomodoroRepository';
 import { database, type Database } from '$lib/data/local/Database';
 import { LocalStore } from '$lib/data/local/LocalStore';
 import type { NoteRepository } from '$lib/data/notes/NoteRepository';
@@ -41,6 +43,8 @@ export interface AppContainer {
 	transfer: TransferRepository;
 	/** The pictures added to the notes in this browser. */
 	attachments: AttachmentRepository;
+	/** The pomodoro going on this computer. */
+	pomodoro: PomodoroRepository;
 	/** Pallino Cloud: the account, the sync, sharing, the versions of notes. */
 	cloud: CloudContainer;
 	/** Where the data is kept, once the database is open. */
@@ -97,6 +101,7 @@ export function app(): AppContainer {
 		trash,
 		transfer: new SqliteTransferRepository(store, notes, projects, attachments),
 		attachments,
+		pomodoro: new BrowserPomodoroRepository(),
 		cloud: cloudContainer(db, settings),
 		ready
 	};

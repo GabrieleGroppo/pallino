@@ -1,5 +1,6 @@
 import type { SpaceId } from '$lib/data/ids';
 import { isoTime, parseIsoTime, timeOfDay, type LocalTime } from '$lib/logic/time';
+import { DEFAULT_POMODORO, encodePomodoro, readPomodoro, type PomodoroLengths } from './PomodoroLengths';
 
 /** A part of the day a task can be written for: "tomorrow morning", "this afternoon", "domani sera". */
 export type DayPart = 'Morning' | 'Afternoon' | 'Evening';
@@ -46,11 +47,13 @@ export interface AppSettings {
 	firstName: string;
 	lastName: string;
 	theme: ThemeMode;
-	/** Grey headers instead of the space's colour; its name, dots and main buttons keep it (ui/theme/Theme.kt). */
+	/** Grey headers, as the app looks; off (High colour, in Profile) brings the space's colour back to them (ui/theme/Theme.kt). */
 	lowColour: boolean;
 	/** Minutes before a task with a time it reminds of it (0 at its time), or null for none. */
 	reminderLead: number | null;
 	dayParts: DayParts;
+	/** How long the next pomodoro's focus and break last. */
+	pomodoro: PomodoroLengths;
 	autoBackup: boolean;
 	/** The space Add writes to. */
 	currentSpace: SpaceId | null;
@@ -62,9 +65,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	firstName: '',
 	lastName: '',
 	theme: 'system',
-	lowColour: false,
+	lowColour: true,
 	reminderLead: 0,
 	dayParts: DEFAULT_DAY_PARTS,
+	pomodoro: DEFAULT_POMODORO,
 	autoBackup: true,
 	currentSpace: null,
 	webReminders: false
@@ -84,6 +88,7 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		lowColour: String(s.lowColour),
 		reminderLead: s.reminderLead == null ? 'off' : String(s.reminderLead),
 		dayParts: encodeDayParts(s.dayParts),
+		pomodoro: encodePomodoro(s.pomodoro),
 		autoBackup: String(s.autoBackup),
 		space: s.currentSpace ?? '',
 		webReminders: String(s.webReminders)
@@ -97,9 +102,10 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		firstName: rows.user_first ?? '',
 		lastName: rows.user_last ?? '',
 		theme: theme === 'light' || theme === 'dark' ? theme : 'system',
-		lowColour: rows.lowColour === 'true',
+		lowColour: rows.lowColour !== 'false',
 		reminderLead: lead === 'off' ? null : lead != null && /^\d+$/.test(lead) ? Number(lead) : 0,
 		dayParts: readDayParts(rows.dayParts),
+		pomodoro: readPomodoro(rows.pomodoro),
 		autoBackup: rows.autoBackup !== 'false',
 		currentSpace: rows.space ? (rows.space as SpaceId) : null,
 		webReminders: rows.webReminders === 'true'

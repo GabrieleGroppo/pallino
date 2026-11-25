@@ -23,6 +23,7 @@
 	import Welcome from '$lib/ui/welcome/Welcome.svelte';
 	import ShortcutsDialog from '$lib/ui/shell/ShortcutsDialog.svelte';
 	import UpdatePrompt from '$lib/ui/shell/UpdatePrompt.svelte';
+	import { startPomodoroEnds } from '$lib/ui/notify/pomodoroEnds';
 	import { startReminders } from '$lib/ui/notify/reminders';
 	import { recoverNoteDrafts } from '$lib/ui/notes/recoverDrafts';
 
@@ -38,6 +39,7 @@
 		vm.dispose();
 		notesList?.dispose();
 		stopReminders();
+		stopPomodoroEnds();
 		stopDrafts();
 	});
 
@@ -58,6 +60,7 @@
 		toasts = [...toasts.slice(-2), { id, message, undo, label }];
 		setTimeout(() => (toasts = toasts.filter((t: Toast) => t.id !== id)), undo ? 6000 : 3500);
 	}
+	const stopPomodoroEnds = startPomodoroEnds(container, (title) => toast(title, () => void goto('/pomodoro'), 'Open'));
 
 	provideShell({
 		app: container,
@@ -134,7 +137,8 @@
 		return () => media.removeEventListener('change', apply);
 	});
 
-	// low colour (Profile): grey headers and frame, as on the phone; app.css and each header read the attribute
+	// low colour, unless High colour is on in Profile: grey headers and frame, as on the phone; app.css and each header read
+	// the attribute, which app.html starts with
 	$effect(() => {
 		if (ui.settings.lowColour) document.documentElement.dataset.colour = 'low';
 		else delete document.documentElement.dataset.colour;
@@ -236,7 +240,7 @@
 		if (anyDialog || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (pendingG) {
 			pendingG = false;
-			const to = { t: '/tasks', n: '/notes', l: '/notes?kind=lists', b: '/notes?kind=bookmarks', p: '/profile' }[e.key];
+			const to = { t: '/tasks', n: '/notes', l: '/notes?kind=lists', b: '/notes?kind=bookmarks', d: '/timeline', f: '/pomodoro', p: '/profile' }[e.key];
 			if (to) {
 				e.preventDefault();
 				goto(to);

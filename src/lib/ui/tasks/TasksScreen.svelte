@@ -316,7 +316,13 @@
 	{/snippet}
 	{#snippet actions()}
 		<Chip solid round={phone.current} icon="filters" label={phone.current ? (s.moreFilters ? 'Filters (active)' : 'Filters') : undefined} badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)}>Filters</Chip>
-		{#if phone.current}<MoreMenu items={[{ label: 'Trash', icon: 'trash', href: '/trash' }]} />{/if}
+		{#if phone.current}<MoreMenu
+				items={[
+					{ label: 'Timeline', icon: 'timeline', href: '/timeline' },
+					{ label: 'Pomodoro', icon: 'tomato', href: '/pomodoro' },
+					{ label: 'Trash', icon: 'trash', href: '/trash' }
+				]}
+			/>{/if}
 	{/snippet}
 </PageHeader>
 
