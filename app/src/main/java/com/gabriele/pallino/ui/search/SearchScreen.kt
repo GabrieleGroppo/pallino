@@ -1,7 +1,5 @@
 package com.gabriele.pallino.ui.search
 
-import com.gabriele.pallino.ui.menu.sideMenuTabs
-
 import com.gabriele.pallino.logic.search.SearchType
 import com.gabriele.pallino.ui.*
 import com.gabriele.pallino.ui.theme.*
@@ -70,22 +68,19 @@ import com.gabriele.pallino.ui.notes.NoteGrid
 /** Lifecycle boundary; the content below depends only on immutable state and callbacks. */
 @Composable
 fun SearchRoute(
-    viewModel: SearchViewModel, focusRequest: Int,
+    viewModel: SearchViewModel,
     onNav: (NavTab) -> Unit, onOpenNote: (NoteId) -> Unit, onOpenTask: (TaskId) -> Unit,
-    sideMenu: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) { onDispose { viewModel.onHidden() } }
-    SearchScreen(state, viewModel::onAction, focusRequest, onNav, onOpenNote, onOpenTask, sideMenu)
+    SearchScreen(state, viewModel::onAction, onNav, onOpenNote, onOpenTask)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
-    state: SearchUiState, onAction: (SearchAction) -> Unit, focusRequest: Int = 0,
+    state: SearchUiState, onAction: (SearchAction) -> Unit,
     onNav: (NavTab) -> Unit, onOpenNote: (NoteId) -> Unit, onOpenTask: (TaskId) -> Unit = {},
-    /** With the Labs' side menu, Search is opened from the top of the overviews: their tabs at the bottom. */
-    sideMenu: Boolean = false,
 ) {
     val query = state.query
     val r = state.results
@@ -93,7 +88,7 @@ fun SearchScreen(
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(focusRequest) {
+    LaunchedEffect(Unit) {
         runCatching { focus.requestFocus(); keyboard?.show() }
     }
 
@@ -272,11 +267,11 @@ fun SearchScreen(
             }
         }
         BottomNav(
-            selected = NavTab.Search, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
+            selected = null, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
             preferences = state.navigation,
-            tabs = if (sideMenu) sideMenuTabs(state.navigation) else state.navigation.visible,
             onSelect = { tab ->
-                if (tab != NavTab.Search) { focusManager.clearFocus(); keyboard?.hide() }
+                focusManager.clearFocus()
+                keyboard?.hide()
                 onNav(tab)
             },
             modifier = Modifier.fillMaxWidth(),

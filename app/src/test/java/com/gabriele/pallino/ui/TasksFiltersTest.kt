@@ -63,14 +63,14 @@ class TasksFiltersTest {
     @Test
     fun theSpaceAndFiltersAreThoseLeft() {
         val data = demoData()
-        data.store.tasksSpace = sid(2)
+        data.store.overviewSpace = sid(2)
         data.store.taskFilters = data.store.taskFilters.copy(prio = 1)
         rule.setContent { TasksScreen(data, Toaster(), onNav = {}) }
-        rule.onNodeWithContentDescription("Rotaract, selected").assertExists()
+        rule.onNodeWithText("Rotaract").assertExists()
         rule.onNodeWithText("Finalize charity dinner menu").assertExists() // !!! in Rotaract
         rule.onAllNodesWithText("Send sponsor reminder emails").assertCountEquals(0) // !!
-        rule.onNodeWithContentDescription("All").performClick()
-        assertNull(data.store.tasksSpace)
+        data.store.selectSpaceScope(null) // as the menu does
+        assertNull(data.store.overviewSpace)
         assertTrue(data.store.taskFilters.prio == 1) // a filter that isn't of a space stays
     }
 }

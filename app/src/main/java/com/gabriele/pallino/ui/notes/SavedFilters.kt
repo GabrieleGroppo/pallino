@@ -47,7 +47,7 @@ import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.theme.Ink
 
 /**
- * The filters kept, under the kinds of note with the Labs' side menu: a tap applies one, or takes it off; a long press
+ * The filters kept, under the kinds of note: a tap applies one, or takes it off; a long press
  * renames or deletes it ([names] are those of all of them, also not shown here). The + at the end, alone when none is
  * kept, opens the sheet where one is made ([onNew]).
  */

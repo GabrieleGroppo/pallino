@@ -13,7 +13,7 @@ import com.gabriele.pallino.ui.spaces.NEW_SPACE
  * when the screen is built again, as the phone turns or the system's theme changes.
  */
 class AppNavigation {
-    var screen by mutableStateOf(Screen.Capture)
+    var screen by mutableStateOf(Screen.Tasks)
     var openNote by mutableStateOf(NoteId(""))
     var noteStartEditing by mutableStateOf(false)
     var noteBack by mutableStateOf(Screen.Notes)
@@ -25,11 +25,8 @@ class AppNavigation {
     val taskTrail = mutableStateListOf<TaskId>()
     var openSpace by mutableStateOf(NEW_SPACE)
 
-    /** With the Labs' side menu, where Add was opened from (its + ), where closing it goes back to. */
+    /** Where Add was opened from (its +), where closing it goes back to. */
     var addBack by mutableStateOf(Screen.Tasks)
-
-    /** With the Labs' side menu the app starts on Tasks: done once, not again as the screen is built again. */
-    var startedOnHome by mutableStateOf(false)
 
     /**
      * A page Search was opened from, with what Back from it needs: Search opens other notes and tasks, which take the

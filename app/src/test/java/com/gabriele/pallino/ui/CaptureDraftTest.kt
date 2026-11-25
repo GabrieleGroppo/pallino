@@ -32,7 +32,7 @@ class CaptureDraftTest {
             transcribing = true
         }
         var shown by mutableStateOf(true)
-        rule.setContent { if (shown) CaptureScreen(TestData(), draft, Toaster(), onNav = {}, onOpenProfile = {}) }
+        rule.setContent { if (shown) CaptureScreen(TestData(), draft, Toaster()) }
         rule.runOnIdle { shown = false }
         rule.runOnIdle {
             assertEquals(listOf(false, false, false, false), listOf(draft.listening, draft.locked, draft.holding, draft.transcribing))

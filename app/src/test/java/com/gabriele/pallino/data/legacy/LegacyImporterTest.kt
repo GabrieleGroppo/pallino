@@ -125,8 +125,7 @@ class LegacyImporterTest {
         // the preferences that named a space by position name it by id
         assertEquals("Ada", s.firstName)
         assertEquals(rotaract.id, s.space)
-        assertNull(s.tasksSpace)
-        assertEquals(Spaces[1].id, s.notesSpace)
+        assertNull(s.overviewSpace) // Tasks' then: Notes had its own
         assertEquals(rotaract.id, s.spaceOpening.rules.single().space)
         assertEquals(Spaces[1].id, s.spaceOpening.habits.single().space)
         // the trash comes too, and putting it back puts the step back under its parent, in Rotaract

@@ -7,7 +7,6 @@ import com.gabriele.pallino.ui.menu.AddButton
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
 import com.gabriele.pallino.ui.menu.NavBarHeight
-import com.gabriele.pallino.ui.menu.sideMenuTabs
 import com.gabriele.pallino.ui.menu.TopOnNewChoice
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -79,7 +78,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gabriele.pallino.logic.tasks.descendantsOf
 import com.gabriele.pallino.logic.tasks.progressOf
 import com.gabriele.pallino.data.NoteId
-import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.data.Task
@@ -106,7 +104,7 @@ fun TasksRoute(
     onOpenTask: (TaskId) -> Unit = {},
     noteFilter: NoteId? = null,
     onClearNoteFilter: () -> Unit = {},
-    menu: MenuActions? = null,
+    menu: MenuActions,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     TasksScreen(state, viewModel::onAction, onNav, onOpenTask, noteFilter, onClearNoteFilter, menu)
@@ -122,8 +120,8 @@ fun TasksScreen(
     /** Show only the tasks attached to this note (from the note's "tasks" button). */
     noteFilter: NoteId? = null,
     onClearNoteFilter: () -> Unit = {},
-    /** The Labs' side menu: ☰, Search and Filters at the top, views for chips, Add as a + over the list. */
-    menu: MenuActions? = null,
+    /** ☰, Search and Filters at the top, Add as a + over the list. */
+    menu: MenuActions,
 ) {
     // the space and the filters stay as they were left, also after closing the app
     val sp = state.space
@@ -131,7 +129,6 @@ fun TasksScreen(
     val spaceProjects = state.projects
     val filters = state.filters
     var sheet by remember { mutableStateOf(false) }
-    fun pickScope(id: SpaceId?) = onAction(TasksAction.ScopePicked(id))
     fun setFilters(f: TaskFilters) = onAction(TasksAction.FiltersChanged(f))
 
     val h = sp?.header ?: NeutralHeader
@@ -170,15 +167,14 @@ fun TasksScreen(
             SwipeAction.Start -> onAction(TasksAction.StartToggled(t.id))
         }
     }
-    // with the side menu the project is the menu's choice, not a filter
-    val filtersOn = (if (menu != null) filters.copy(project = null) else filters).any
-    // with the side menu the title is the project chosen there, if any
-    val projectName = if (menu == null) null else filters.project?.let { p ->
+    // the project is the menu's choice, not a filter
+    val filtersOn = filters.copy(project = null).any
+    // the title is the project chosen in the menu, if any
+    val projectName = filters.project?.let { p ->
         if (p == NO_PROJECT) "Inbox" else spaceProjects.firstOrNull { it.id.value == p }?.name
     }
     val title = projectName ?: sp?.name ?: "All tasks"
     val where = when {
-        menu == null -> ""
         sp == null -> " · all spaces"
         projectName != null -> " · " + sp.name
         else -> ""
@@ -211,14 +207,14 @@ fun TasksScreen(
     val collapsing = rememberCollapsingHeaderState()
     val list = rememberLazyListState()
     HoldPageGestures(sheet)
-    if (menu != null) TopOnNewChoice(scope to filters.project) { list.scrollToItem(0) }
+    TopOnNewChoice(scope to filters.project) { list.scrollToItem(0) }
     Box(Modifier.fillMaxSize().background(main)) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             // header
             Column(Modifier.statusBarsPadding()) {
-                if (menu != null) MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch) { filtersButton() }
+                MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch) { filtersButton() }
                 Row(
-                    Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = if (menu != null) 8.dp else 16.dp),
+                    Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = 8.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -239,43 +235,21 @@ fun TasksScreen(
                             }
                         }
                     }
-                    if (menu == null) filtersButton()
                 }
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (menu != null || spaceProjects.isEmpty()) 24.dp else 10.dp),
+                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (menu != null) {
-                        // the menu picks the space and the project; here, the views of the web app
-                        listOf(
-                            "All" to filters.copy(day = DayFilter.Any, who = null),
-                            "Today" to filters.copy(day = DayFilter.Today, who = null),
-                            "Next 7 days" to filters.copy(day = DayFilter.Week, who = null),
-                            "Assigned to me" to filters.copy(day = DayFilter.Any, who = ME),
-                        ).forEach { (name, view) ->
-                            ScopeChip(name, filters == view, null, h.strong, h.onStrong, h, height = 40.dp) { setFilters(view) }
-                        }
-                    } else {
-                        ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { pickScope(null) }
-                        // with the shared navigation the dots on the right pick the space; All stays here
-                        if (!state.sharedNavigation) state.spaces.forEach { s ->
-                            SpaceScopeChip(s, scope == s.id, h) { pickScope(s.id) }
-                        }
-                    }
-                }
-                // the projects of the chosen space
-                if (menu == null && spaceProjects.isNotEmpty() && sp != null) {
-                    Row(
-                        Modifier
-                            .horizontalScroll(rememberScrollState())
-                            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        (listOf("All projects" to null, "No project" to NO_PROJECT) + spaceProjects.map { it.name to it.id.value }).forEach { (name, id) ->
-                            ScopeChip(name, filters.project == id, null, h.strong, h.onStrong, h, height = 36.dp) { setFilters(filters.copy(project = id)) }
-                        }
+                    // the menu picks the space and the project; here, the views of the web app
+                    listOf(
+                        "All" to filters.copy(day = DayFilter.Any, who = null),
+                        "Today" to filters.copy(day = DayFilter.Today, who = null),
+                        "Next 7 days" to filters.copy(day = DayFilter.Week, who = null),
+                        "Assigned to me" to filters.copy(day = DayFilter.Any, who = ME),
+                    ).forEach { (name, view) ->
+                        ScopeChip(name, filters == view, null, h.strong, h.onStrong, h, height = 40.dp) { setFilters(view) }
                     }
                 }
             }
@@ -288,8 +262,8 @@ fun TasksScreen(
                     .fillMaxWidth()
                     .background(Ink.Surface, RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                     .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
-                // with the side menu, room for the + under the last task
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (menu != null) 96.dp else 16.dp),
+                // room for the + under the last task
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
             ) {
                 if (groups.isEmpty()) {
                     item {
@@ -314,9 +288,8 @@ fun TasksScreen(
                         val parent = if (level > 0) byId[t.parentId] else null
                         val space = state.spaces.firstOrNull { it.id == t.space } ?: return@items
                         SwipeRow(
-                            // with the side menu a swipe to the right opens it, also from a task
-                            right = if (menu != null) SwipeAction.Off else state.swipeRight, left = state.swipeLeft, space.main,
-                            onSwipe = { swiped(t, it) }, actions = listOf(state.swipeRight, state.swipeLeft),
+                            // a swipe to the right opens the menu, also from a task
+                            right = SwipeAction.Off, left = state.swipeLeft, space.main, onSwipe = { swiped(t, it) },
                         ) {
                             TaskRow(
                                 t, space,
@@ -340,7 +313,6 @@ fun TasksScreen(
             // navigation
             BottomNav(
                 preferences = state.navigation,
-                tabs = if (menu != null) sideMenuTabs(state.navigation) else state.navigation.visible,
                 selected = NavTab.Tasks,
                 activeBg = sp?.container ?: Ink.NeutralContainer,
                 activeFg = sp?.ink ?: Ink.Text,
@@ -349,11 +321,10 @@ fun TasksScreen(
             )
         }
 
-        if (menu != null) AddButton(
+        AddButton(
             sp?.main ?: Ink.Accent, if (sp != null) Color.White else Ink.OnAccent, menu.onAdd,
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = NavBarHeight + 16.dp),
         )
-        else if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, ::pickScope, Modifier.align(Alignment.CenterEnd))
 
         // filter sheet
         AnimatedVisibility(sheet, enter = fadeIn(), exit = fadeOut()) {

@@ -322,14 +322,14 @@ class PersistenceTest {
     fun theTasksFiltersStayAsTheyWereLeft() {
         val a = demoStore(db())
         // a new phone: all spaces, completed tasks hidden
-        assertNull(a.tasksSpace)
+        assertNull(a.overviewSpace)
         assertEquals(TaskFilters(), a.taskFilters)
         assertTrue(a.taskFilters.hideDone)
         val f = TaskFilters(project = NO_PROJECT, prio = 2, who = "", day = DayFilter.Overdue, hideDone = false)
-        a.tasksSpace = sid(2)
+        a.overviewSpace = sid(2)
         a.taskFilters = f
         val b = editor(db()) // "reopen the app"
-        assertEquals(sid(2), b.tasksSpace)
+        assertEquals(sid(2), b.overviewSpace)
         assertEquals(f, b.taskFilters)
         assertEquals("false", b.settingsSnapshot()["tasksHideDone"]) // so it's in the backup too
         // a person, and anyone again
@@ -337,13 +337,13 @@ class PersistenceTest {
         assertEquals(TaskFilters(who = "Luca", project = PROJECT_DINNER.value), editor(db()).taskFilters)
         // Tasks keeps showing the same space when spaces move, and all of them when it goes
         b.moveSpace(2, 0)
-        assertEquals(b.spaces[0].id, b.tasksSpace)
-        assertEquals(b.spaces[0].id, editor(db()).tasksSpace)
+        assertEquals(b.spaces[0].id, b.overviewSpace)
+        assertEquals(b.spaces[0].id, editor(db()).overviewSpace)
         assertTrue(b.deleteSpace(b.spaces[0].id, moveTo = b.spaces[1].id))
-        assertNull(b.tasksSpace)
-        b.tasksSpace = b.spaces[1].id
+        assertNull(b.overviewSpace)
+        b.overviewSpace = b.spaces[1].id
         b.eraseAll()
-        assertNull(b.tasksSpace)
+        assertNull(b.overviewSpace)
         assertEquals(TaskFilters(), b.taskFilters)
     }
 

@@ -46,7 +46,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** The real app with the Labs' side menu on, on the demo's data. */
+/** The real app and its side menu, on the demo's data. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -62,7 +62,7 @@ class SideMenuScreenTest {
         app.store.apply {
             firstName = "Gabriele"
             lastName = "Groppo"
-            sideMenu = true
+            selectSpaceScope(UNIVERSITY)
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             scenario = it
@@ -100,7 +100,6 @@ class SideMenuScreenTest {
     }
 
     @Test fun theAppOpensOnTasksAndTheMenuPicksASpaceAndAProject() = withTheMenu { scenario ->
-        // turning the menu on put every tab on Add's space
         shows("7 open")
         shot("0_tasks_university")
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
@@ -112,7 +111,7 @@ class SideMenuScreenTest {
         described("All spaces, ")
         shot("2_menu")
         rule.onNodeWithContentDescription("Exams, ", substring = true).performClick()
-        saved { it.tasksSpace == UNIVERSITY }
+        saved { it.overviewSpace == UNIVERSITY }
         assertEquals(PROJECT_EXAMS.value, app.store.taskFilters.project)
         assertEquals(PROJECT_EXAMS.value, app.store.noteFilters.project)
         shows("open · University")
@@ -134,7 +133,7 @@ class SideMenuScreenTest {
         saved { it.noteFilters.project == NO_PROJECT }
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
-        saved { it.tasksSpace == null }
+        saved { it.overviewSpace == null }
         assertNull(app.store.noteFilters.project)
         shows("All notes")
     }

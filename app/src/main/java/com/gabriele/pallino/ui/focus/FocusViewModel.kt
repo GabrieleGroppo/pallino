@@ -7,7 +7,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.gabriele.pallino.AppContainer
 import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.Space
-import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.projects.ProjectRepository
@@ -35,9 +34,8 @@ enum class Decision { Done, Snooze, Discard }
 data class FocusUiState(
     val isLoading: Boolean = true,
     val spaces: List<Space> = emptyList(),
-    /** With the shared navigation or the side menu, the space every overview shows (null: all). */
+    /** The space every overview shows (null: all). */
     val space: Space? = null,
-    val sharedNavigation: Boolean = false,
     /** The open tasks you can do, most important first. */
     val ranked: List<Ranked> = emptyList(),
     /** Those due today or overdue, for the review. */
@@ -50,7 +48,6 @@ data class FocusUiState(
 )
 
 sealed interface FocusAction {
-    data class ScopePicked(val space: SpaceId?) : FocusAction
     /** Ticks a task from the list, with Undo. */
     data class Toggled(val id: TaskId) : FocusAction
 }
@@ -72,11 +69,10 @@ class FocusViewModel(
     private data class Lists(val tasks: List<Task>, val spaces: List<Space>, val context: FocusContext, val today: LocalDate)
 
     val uiState: StateFlow<FocusUiState> = combine(lists, settings.observeTasksPreferences()) { l, prefs ->
-        // with the shared navigation (or the side menu) Focus shows the space every overview does
-        val space = if (prefs.sharedNavigation || prefs.sideMenu) l.spaces.firstOrNull { it.id == prefs.space } else null
+        val space = l.spaces.firstOrNull { it.id == prefs.space }
         val ranked = rankAll(l.tasks.filter { space == null || it.space == space.id }, l.context)
         FocusUiState(
-            isLoading = false, spaces = l.spaces, space = space, sharedNavigation = prefs.sharedNavigation, ranked = ranked,
+            isLoading = false, spaces = l.spaces, space = space, ranked = ranked,
             todayQueue = ranked.filter { r -> r.task.day?.let { !it.isAfter(l.today) } == true }, tasks = l.tasks,
             context = l.context, today = l.today,
             navigation = prefs.navigation,
@@ -87,7 +83,6 @@ class FocusViewModel(
         val s = uiState.value
         viewModelScope.launch {
             when (action) {
-                is FocusAction.ScopePicked -> settings.showTasksOf(action.space)
                 is FocusAction.Toggled -> s.tasks.firstOrNull { it.id == action.id }?.let { t ->
                     val before = listOf(t) + s.tasks.descendantsOf(t.id)
                     tasks.toggle(t.id)

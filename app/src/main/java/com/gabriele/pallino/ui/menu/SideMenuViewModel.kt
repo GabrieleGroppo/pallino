@@ -66,7 +66,7 @@ sealed interface SideMenuAction {
 }
 
 /**
- * The Labs' side menu: every space with its Inbox and projects, how much each holds, and which one the overviews show.
+ * The side menu: every space with its Inbox and projects, how much each holds, and which one the overviews show.
  * Picking one shows it in Tasks, Notes and Focus at once ([SettingsRepository.showInOverviews]).
  */
 class SideMenuViewModel(

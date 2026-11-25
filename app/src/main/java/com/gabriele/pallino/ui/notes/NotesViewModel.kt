@@ -47,8 +47,6 @@ data class NotesUiState(
     val spaces: List<Space> = emptyList(),
     /** The space shown, or null for all of them. */
     val space: Space? = null,
-    /** One space for every overview, chosen from the rail. */
-    val sharedNavigation: Boolean = false,
     /** Where a new template goes: the space shown, else Add's. */
     val newTemplateSpace: SpaceId? = null,
     /** The projects of the space shown. */
@@ -146,7 +144,7 @@ class NotesViewModel(
     ): NotesUiState {
         val templates = mode == NotesMode.Templates
         val archive = mode == NotesMode.Archive
-        val chosen = if (prefs.sharedNavigation) prefs.space else if (templates) tScope?.let(::SpaceId) else prefs.space
+        val chosen = if (templates) tScope?.let(::SpaceId) else prefs.space
         val space = spaceList.firstOrNull { it.id == chosen }
         val scope = space?.id
         val spaceProjects = if (scope != null) projectList.filter { it.space == scope } else emptyList()
@@ -167,7 +165,7 @@ class NotesViewModel(
         // in the archive a pin doesn't count: it is kept for when the note comes back
         val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }.map(::card)
         return NotesUiState(
-            isLoading = false, mode = mode, spaces = spaceList, space = space, sharedNavigation = prefs.sharedNavigation,
+            isLoading = false, mode = mode, spaces = spaceList, space = space,
             newTemplateSpace = scope ?: prefs.currentSpace, projects = spaceProjects, tags = tags, filters = filters,
             projectFilter = projectFilter, activeTag = activeTag, pinned = pinned,
             savedFilters = prefs.savedFilters.all.filter { it.filters.keeping(emptyList(), tags) == it.filters },
@@ -180,14 +178,11 @@ class NotesViewModel(
     fun onAction(action: NotesAction) {
         val state = uiState.value
         when (action) {
-            is NotesAction.ScopePicked -> {
-                if (mode == NotesMode.Templates || state.sharedNavigation) {
-                    saved[TEMPLATE_PROJECT] = null
-                    saved[TEMPLATE_TAG] = null
-                }
-                if (mode == NotesMode.Templates && !state.sharedNavigation) saved[TEMPLATE_SPACE] = action.space?.value
-                else viewModelScope.launch { settings.showNotesOf(action.space) }
-            }
+            is NotesAction.ScopePicked -> if (mode == NotesMode.Templates) {
+                saved[TEMPLATE_PROJECT] = null
+                saved[TEMPLATE_TAG] = null
+                saved[TEMPLATE_SPACE] = action.space?.value
+            } else viewModelScope.launch { settings.showSpace(action.space) }
             is NotesAction.ProjectPicked ->
                 if (mode == NotesMode.Templates) saved[TEMPLATE_PROJECT] = action.project
                 else viewModelScope.launch { settings.setNoteFilters(state.filters.copy(project = action.project)) }

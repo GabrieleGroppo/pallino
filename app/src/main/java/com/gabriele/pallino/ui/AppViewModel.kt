@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDateTime
 
@@ -34,8 +33,6 @@ data class AppUiState(
     val lowColour: Boolean = true,
     val materialYou: Boolean = false,
     val noteFont: NoteFont = NoteFont.Default,
-    /** The Labs' side menu: the app opens on Tasks, the spaces and projects are in a menu, Add is a + over the lists. */
-    val sideMenu: Boolean = false,
     /** A reminder or a summary is still to come: the app needs notifications. */
     val needsNotifications: Boolean = false,
 )
@@ -56,24 +53,20 @@ class AppViewModel(
             val now = LocalDateTime.now(clock)
             AppUiState(
                 isLoading = false, hasUser = s.hasUser, theme = s.theme, lowColour = s.lowColour, materialYou = s.materialYou, noteFont = s.noteFont,
-                sideMenu = s.sideMenu,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())
 
-    /** The app comes to the screen: true when the space schedules picked a space for Add. */
-    suspend fun openApp(): Boolean = settings.applyOpeningSpace() != null
+    /** The app comes to the screen: the space schedules may pick the space shown. */
+    suspend fun openApp() {
+        settings.applyOpeningSpace()
+    }
 
     /** A reminder was tapped: its task's space is opened; false when the task is gone. */
     suspend fun openTask(id: TaskId): Boolean {
         if (tasks.getTask(id) == null) return false
         settings.applyOpeningSpace(id)
         return true
-    }
-
-    /** Going to Add: with the shared navigation on All spaces, the overviews follow Add's space. */
-    fun goingToAdd() {
-        viewModelScope.launch { settings.alignOverviewsOnAdd() }
     }
 
     /** An empty template in [space], to write at once. */

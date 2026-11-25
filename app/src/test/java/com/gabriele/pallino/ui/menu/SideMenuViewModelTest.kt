@@ -109,13 +109,4 @@ class SideMenuViewModelTest {
         // Notes can have its own project, from its filters
         assertEquals("paperwork", state.noteProject)
     }
-
-    @Test fun theTabsAtTheBottomAreTasksNotesAndFocusUnlessHidden() {
-        assertEquals(listOf(NavDestination.Focus, NavDestination.Tasks, NavDestination.Notes), sideMenuTabs(NavigationPreferences()))
-        val noFocus = NavigationPreferences(hidden = setOf(NavDestination.Focus))
-        assertEquals(listOf(NavDestination.Tasks, NavDestination.Notes), sideMenuTabs(noFocus))
-        // Notes hidden from the bar still comes back: the menu's sections are both there
-        val noNotes = NavigationPreferences(order = NavDestination.entries.reversed(), hidden = setOf(NavDestination.Notes))
-        assertEquals(listOf(NavDestination.Notes, NavDestination.Tasks, NavDestination.Focus), sideMenuTabs(noNotes))
-    }
 }

@@ -4,7 +4,6 @@ import com.gabriele.pallino.ui.menu.AddButton
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
 import com.gabriele.pallino.ui.menu.NavBarHeight
-import com.gabriele.pallino.ui.menu.sideMenuTabs
 
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
@@ -99,7 +98,7 @@ fun FocusRoute(
     onOpenTask: (TaskId) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
-    menu: MenuActions? = null,
+    menu: MenuActions,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, menu)
@@ -113,8 +112,8 @@ fun FocusScreen(
     onOpenTask: (TaskId) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
-    /** The Labs' side menu: ☰ and Search at the top, Add as a + over the list. */
-    menu: MenuActions? = null,
+    /** ☰ and Search at the top, Add as a + over the list. */
+    menu: MenuActions,
 ) {
     var reviewing by remember { mutableStateOf(false) }
     // the evening summary opens the review straight away
@@ -140,10 +139,9 @@ fun FocusScreen(
 @Composable
 private fun FocusList(
     state: FocusUiState, onAction: (FocusAction) -> Unit, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit,
-    menu: MenuActions?,
+    menu: MenuActions,
 ) {
     val selectedSpace = state.space
-    val scope = selectedSpace?.id
     val ranked = state.ranked
     val today = state.todayQueue.size
 
@@ -152,24 +150,18 @@ private fun FocusList(
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize().background(h.bg)) {
     Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
-        if (menu != null) Box(Modifier.statusBarsPadding()) { MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch) }
+        Box(Modifier.statusBarsPadding()) { MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch) }
         Column(
-            Modifier
-                .then(if (menu == null) Modifier.statusBarsPadding() else Modifier)
-                .padding(start = 24.dp, end = 20.dp, top = if (menu != null) 8.dp else 16.dp, bottom = 24.dp),
+            Modifier.padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Column(Modifier.collapsible(collapsing)) {
                 Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                if (state.sharedNavigation || menu != null) Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
                     Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
                     Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
                 }
-            }
-            // the dots on the right pick a space; All spaces is this button, as in Tasks and Notes
-            if (state.sharedNavigation && menu == null) {
-                ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { onAction(FocusAction.ScopePicked(null)) }
             }
             // review today, Tinder style
             Row(
@@ -208,7 +200,7 @@ private fun FocusList(
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Ink.Surface)
                 .verticalScroll(rememberScrollState())
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (menu != null) 96.dp else 16.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
         ) {
             if (ranked.isEmpty()) {
                 Text(
@@ -244,7 +236,6 @@ private fun FocusList(
 
         BottomNav(
             preferences = state.navigation,
-            tabs = if (menu != null) sideMenuTabs(state.navigation) else state.navigation.visible,
             selected = NavTab.Focus,
             activeBg = selectedSpace?.container ?: Ink.NeutralContainer,
             activeFg = selectedSpace?.ink ?: Ink.Text,
@@ -252,11 +243,10 @@ private fun FocusList(
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (menu != null) AddButton(
+    AddButton(
         selectedSpace?.main ?: Ink.Accent, if (selectedSpace != null) Color.White else Ink.OnAccent, menu.onAdd,
         Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = NavBarHeight + 16.dp),
     )
-    else if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, { onAction(FocusAction.ScopePicked(it)) }, Modifier.align(Alignment.CenterEnd))
     }
 }
 

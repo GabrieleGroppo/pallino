@@ -9,7 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
- * The gestures of a whole page with the Labs' side menu: a pull down at its top opens Search, a swipe to the right opens
+ * The gestures of a whole page: a pull down at its top opens Search, a swipe to the right opens
  * the menu. They are [held] while something over the page has the finger (a sheet, the review's cards), or while leaving
  * the page would lose what is being written on it: a page says so with [HoldPageGestures].
  */

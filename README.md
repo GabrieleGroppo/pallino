@@ -59,13 +59,9 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   in altezza: le due pillole stanno sulla stessa riga, con gli stessi bordi. Cambiando spazio il nome scorre su o
   giù come i pallini.
 - Tap o trascinamento sui pallini a destra per cambiare spazio, con una vibrazione a ogni cambio.
-  Anche con la navigazione sperimentale di Labs Add tiene i pallini senza pillola, e il testo lascia loro la sua
-  striscia a destra: le maniglie degli elementi di una lista non finiscono sotto i pallini. Stanno a metà dello
-  schermo, nello stesso punto dei pallini nella pillola di Tasks, Notes e Focus: cambiando tab non si spostano. Con la
-  tastiera aperta salgono quanto serve, restando sopra Preview e il tasto d'invio.
-  Gli swipe fuori dal selettore non cambiano spazio; aprono Search solo con **Search at the top** (sotto).
-- **Search** nella barra inferiore apre la ricerca globale. Con **Search at the top** (Profilo → *Navigation*) la
-  ricerca è invece una barra in alto su Add, accanto al logo, e uno swipe verso il basso la apre.
+  Il testo lascia ai pallini la sua striscia a destra: le maniglie degli elementi di una lista non finiscono sotto di
+  loro. Stanno a metà dello schermo; con la tastiera aperta salgono quanto serve, restando sopra Preview e il tasto
+  d'invio. Gli swipe fuori dal selettore non cambiano spazio.
 - **Bookmark** (sperimentale): incolla un URL e vengono caricati titolo, descrizione e immagine pubblica della pagina
   (Open Graph, Twitter Card o titolo HTML). Un indirizzo scritto a mano si carica quando lasci il campo (o con Fine),
   se ha un punto nel nome: mentre lo scrivi l'app non chiede niente al sito. *Load preview* la chiede comunque,
@@ -137,7 +133,7 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   editor la mostra già com'è).
 - **Project** (con *Style* per una lista) è una tile sotto il testo e nella riga sopra la tastiera. I menu aperti dalla
   riga non chiudono la tastiera.
-- **Shortcuts**: accanto a Project, una tile per ogni scorciatoia che si scrive. Sopra la barra di navigazione si vede
+- **Shortcuts**: accanto a Project, una tile per ogni scorciatoia che si scrive. In fondo alla pagina si vede
   solo la prima riga, due tile (Project e Date, o le prime due); tirando su quello spazio (o toccando la sua maniglia)
   salgono le altre, più piccole e tre per riga, tirandolo giù tornano sotto, e Add ricorda come lo si è lasciato. Ogni tile dice cosa c'è già scritto (si
   accende come i chip) e apre un foglio dal basso che **scrive nel testo** quello che si digiterebbe, così il testo
@@ -340,13 +336,13 @@ Tasks: Finalize charity dinner menu
 - [ ] Choose the ==vegetarian== main
 ```
 
-**Swipe sulle task** (nella lista Tasks): verso destra e verso sinistra fanno un'azione che si sceglie nel Profilo →
-*Swipe on a task*: *Complete* (default a destra), *Snooze a day* (default a sinistra: il giorno dopo il suo, o domani se
+**Swipe sulle task** (nella lista Tasks): verso sinistra fa un'azione che si sceglie nel Profilo → *Swipe on a task*
+(verso destra si apre il menù): *Complete*, *Snooze a day* (il default: il giorno dopo il suo, o domani se
 era in ritardo o senza data), *Remind in 1 h*, *Pick a day* e *Deadline* (aprono il calendario; la scadenza tiene la
 sua ora), *In progress* (avvia la task, o la rimette da fare se era avviata a mano), oppure *Off*. La riga
 si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrere la lista); oltre il **40%** della
 larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
-veloce che si ferma prima non fa niente. Con TalkBack le due azioni sono nel menu delle azioni della riga.
+veloce che si ferma prima non fa niente. Con TalkBack l'azione è nel menu delle azioni della riga.
 
 **Notes**: griglia delle note per spazio, fissate in cima. Su Add una nota ha titolo e testo, come nella sua pagina.
 Il titolo si può lasciare vuoto: la nota prende il primo `# titolo` del testo, intero (in Markdown è il titolo del
@@ -502,41 +498,16 @@ preferenza per uno spazio; altrimenti si astiene. Le scelte automatiche non alim
 habits** cancella i conteggi. Tutto è locale e facoltativo, senza rete. Regole, interruttori e conteggi sono inclusi
 nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spazio viene eliminato.
 
-**Stesso spazio in ogni scheda (spento di default)**: Profilo → *Navigation* → **Same space on every tab**. Lo
-spazio scelto in Notes, in Tasks o su Add diventa quello delle altre schede: scegliendo Rotaract in Notes, anche Tasks
-e Add sono su Rotaract. Le schermate restano come sono, con i chip in Notes e Tasks e i pallini su Add. **All** in
-Notes o Tasks mostra tutti gli spazi in entrambe; Add, che ha bisogno di uno spazio in cui salvare, resta sull'ultimo
-scelto, e aprendolo da All le altre schede tornano su quello. Cambiando spazio si tolgono i filtri per progetto,
-persona e tag, come con la navigazione dei Labs. Template e Focus restano indipendenti. Con la navigazione dei Labs
-accesa l'interruttore è acceso e non si spegne da lì. La scelta è salvata nel database e nel backup.
-
-**Navigazione per spazio (sperimentale, spenta di default)**: Profilo → *Labs* → **Shared space navigation
-(experimental)**. Porta la barra verticale di pallini di Add anche in **Tasks, Notes e Focus**, a metà schermo
-sul lato destro, in una pillola; su **Add** restano i pallini di sempre, senza pillola e senza All spaces (serve uno
-spazio in cui salvare), ma nello stesso punto: passando da un tab all'altro la barra non si sposta.
-Tocco o trascinamento sui pallini cambiano spazio con una vibrazione; la scelta segue i tab,
-aggiorna il colore dell'intestazione e filtra i contenuti, inclusa la review di Focus. Il primo pallino è **All spaces**
-nelle viste d'insieme; aprendo Add da All si torna all'ultimo spazio concreto, dove si salverà ciò che si scrive.
-Anche archivio e raccolta Templates usano il selettore. Le pagine di dettaglio mantengono lo spazio della nota o della
-task aperta: cambiare vista non sposta i dati. La pillola resta sovrapposta alle task e alle note sul lato destro,
-senza restringere le righe o le schede. Lo scorrimento delle liste resta verticale: si cambia spazio solo toccando
-la pillola. Su Add sono rimossi anche gli swipe di pagina: la ricerca si apre dalla voce Search in basso (o, con
-Search at the top, dalla barra in alto e dallo swipe verso il basso).
-Con TalkBack sono disponibili Next space e Previous space.
-Cambiando spazio si tolgono i filtri specifici per progetto, persona e tag; quelli generici restano. La scelta e
-l'interruttore restano dopo il riavvio e nei backup. Spegnendo l'interruttore tornano le righe di spazi e le selezioni
-indipendenti delle schermate.
-
-**Menù laterale (sperimentale, spento di default)**: Profilo → *Labs* → **Side menu (experimental)**. L'app prende la
-forma della versione web sul telefono. Si apre su **Tasks**; in alto a sinistra **☰** apre un menù dal bordo sinistro,
+**Menù laterale**: è il modo di muoversi tra spazi e progetti, come nella versione web sul telefono. L'app si apre su
+**Tasks**; in alto a sinistra **☰** apre un menù dal bordo sinistro,
 nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbox** (ciò che non è in nessun suo
 progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
 sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus segue lo spazio), con il
 suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno spazio, in fondo nome e *Profile &
 settings*. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
 mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
-Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes e Focus, anche partendo da una task (lì lo swipe a
-destra della task è spento; TalkBack tiene le due azioni), e si chiude con la X, uno swipe verso sinistra, un tocco fuori
+Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes e Focus, anche partendo da una task e si
+chiude con la X, uno swipe verso sinistra, un tocco fuori
 o Back. Dal bordo estremo lo swipe resta il Back di Android. **Tirando giù** in cima a qualsiasi pagina si apre
 **Search**, e Back riporta alla pagina com'era (la nota o la task che era aperta); un trascinamento che ha fatto scorrere
 la pagina non conta, e il gesto è fermo con un foglio aperto, mentre si scrive (salvo su Add, dove la bozza resta), nella
@@ -551,8 +522,11 @@ Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned
 **Focus** (se non è nascosto) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore dello spazio che
 si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes, una lista da *Lists*,
 il progetto scelto nel menù). Il progetto sta nel riquadro *Project*, anche per le task (un `&progetto` scritto vince),
-e resta per quelle dopo. Lo spazio scelto è quello di ogni scheda, come con *Same space on every tab*.
-L'interruttore resta dopo il riavvio e nei backup; spegnendolo torna l'app di sempre.
+e resta per quelle dopo. Lo spazio scelto è quello di ogni scheda, e anche di Add (che con *All spaces* tiene il suo
+ultimo): su Add si cambia con i pallini. **Archivio** e **Templates** non hanno ☰ e tengono i chip di spazi, progetti e
+tag. La scelta (`tasksSpace` nel database, dal nome di quando era di Tasks) resta dopo il riavvio e nei backup; le
+preferenze della navigazione di prima, in un backup vecchio, si ignorano. Cambiando spazio si tolgono i filtri specifici
+per progetto, persona e tag; quelli generici restano.
 
 **Tema scuro**: Profilo → *Appearance* → *Theme*: **System** (segue il telefono, è il default), **Light** o
 **Dark**. Al buio diventano scuri pagine, fogli, menu e schede; le intestazioni restano del colore dello spazio
@@ -622,12 +596,12 @@ Arriva anche nei giorni vuoti, e lo dice ("Nothing planned for today"): acceso, 
 ("Nothing left for today"), ed è una notifica diversa da quella del mattino. Toccandolo si apre la **review di Focus** (lo swipe
 stile Tinder) su quello che resta di oggi.
 
-**Profilo** (pulsante con le iniziali, o la foto): **foto profilo** toccando il cerchio (il selettore di foto di
+**Profilo** (in fondo al menù laterale, *Profile & settings*): **foto profilo** toccando il cerchio (il selettore di foto di
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
 (tema, High colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
-schedule, navigazione condivisa tra le schede e menù laterale), e in fondo la versione installata
+schedule), e in fondo la versione installata
 ("X.Y.Z+build.N", per esempio "0.15.0+build.130").
 
 **Benvenuto**: al primo avvio puoi scegliere **Online**, con accesso o registrazione a Pallino Cloud, oppure
@@ -732,33 +706,21 @@ scaricata offline si passa al riconoscimento online di Google invece di fallire.
 - *project / progetto* + nome → `&nome` (un progetto dello spazio anche di più parole, se no una parola);
 - *assign to / assegna a* + nome → `@nome`; *hashtag / etichetta* + parola → `#parola`.
 
-**Barra di navigazione personalizzabile**: Profilo → *Navigation* → **Navigation bar**. Cinque voci iniziali:
-Add, Focus, Tasks, Notes e Search. Le frecce spostano le voci su e giù, gli interruttori le mostrano o nascondono;
-l'anteprima si aggiorna subito, **Done** chiude e **Reset** ripristina l'ordine iniziale con tutte le voci visibili.
-Restano almeno tre voci e Add è sempre visibile, anche se lo si può spostare, per conservare un accesso a creazione
-e impostazioni. Nascondere una voce cambia solo la barra: i suoi dati e i collegamenti interni restano. Ordine e
+**Barra di navigazione personalizzabile**: Profilo → *Navigation* → **Navigation bar**. Tre voci: Focus, Tasks e Notes.
+Le frecce le spostano su e giù e l'interruttore nasconde Focus (Tasks e Notes ci sono sempre); l'anteprima si aggiorna
+subito, **Done** chiude e **Reset** ripristina l'ordine iniziale. Nascondere una voce cambia solo la barra: i suoi dati e
+i collegamenti interni restano. Ordine e
 visibilità sono salvati nel database e nei backup; impostazioni vecchie o incomplete vengono normalizzate.
 La configurazione è un modello immutabile (`NavigationPreferences`), con un unico renderer `BottomNav` per tutte
 le schermate, e non una serie di condizioni replicate per ogni tab.
-
-**Ricerca in alto (spenta di default)**: Profilo → *Navigation* → **Search at the top**. Su Add la ricerca diventa
-una barra nella riga in alto, tra il logo e il profilo, e la voce Search lascia la barra inferiore (resta se ne
-rimarrebbero meno di tre; nel foglio Navigation bar la sua riga dice "At the top of Add"). Se la riga è stretta (la
-barra avrebbe meno di 140dp, su schermi sotto i 383dp circa) la scritta pallino lascia il posto alla barra e resta il logo. Uno **swipe verso il basso** su Add apre la
-ricerca: sull'intestazione, o sul testo quando è già in cima; uno swipe che fa scorrere un testo lungo non la apre, e
-mentre si detta non c'è. *Reset* della Navigation bar non tocca l'interruttore. La scelta fa parte di
-`NavigationPreferences` (`searchOnTop`): è salvata nel database e nei backup.
 
 Le ultime tre ricerche non vuote sono memorizzate localmente nella sezione **Recent**, dalla più recente; una ricerca
 ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla conferma, cancellazione o uscita.
 
 **Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
-È una destinazione della barra inferiore, accessibile da tutte le pagine principali con un solo tap: campo e
-tastiera si aprono subito. Un secondo tap sulla lente Search riapre la tastiera e rimette a fuoco il campo
-senza cancellare il testo già scritto. Con **Search at the top** si apre invece dalla barra in alto su Add o con uno
-swipe verso il basso, e la voce in basso non c'è. Si torna usando
-la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
+Si apre dalla lente in alto su Tasks, Notes e Focus, o tirando giù in cima a qualsiasi pagina: campo e tastiera si aprono
+subito. Si torna usando la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 
 **Tasks**: elenco raggruppato per giorno, con in cima **Inbox** per le task senza data (una task senza

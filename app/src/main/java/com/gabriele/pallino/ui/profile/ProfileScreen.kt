@@ -369,8 +369,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(8.dp))
             Section("Swipe on a task")
             val swipeOptions = SwipeAction.entries.map { it to it.label }
-            OptionsCard("Swipe right", if (settings.sideMenu) "With Side menu, in Labs, it opens the menu instead." else "In the task list, from left to right.", swipeOptions, settings.swipeRight, wrap = true) { change { s -> s.copy(swipeRight = it) } }
-            OptionsCard("Swipe left", "From right to left. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
+            OptionsCard("Swipe left", "From right to left; from left to right opens the menu. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Appearance")
@@ -404,21 +403,7 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("Navigation")
-            ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder tabs or choose which ones to show") { showNavigation = true }
-            SettingSwitch(
-                "Search at the top",
-                "A search bar next to the logo on Add, in place of the Search tab. Swipe down on Add to search.",
-                settings.navigation.searchOnTop,
-            ) { change { s -> s.copy(navigation = s.navigation.copy(searchOnTop = it)) } }
-            // the Labs' shared navigation and side menu share the space too: then this one is on and can't be turned off here
-            SettingSwitch(
-                "Same space on every tab",
-                if (settings.sideMenu) "On with Side menu, in Labs."
-                else if (settings.sharedNavigation) "On with Shared space navigation, in Labs."
-                else "Pick a space in Notes, Tasks or Add and the other tabs are on it too. All, in Notes and Tasks, shows every space; Add keeps the last one.",
-                settings.syncSpaces || settings.sharedNavigation || settings.sideMenu,
-                enabled = !settings.sharedNavigation && !settings.sideMenu,
-            ) { change { s -> s.copy(syncSpaces = it) } }
+            ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder the tabs, or hide Focus") { showNavigation = true }
 
             Spacer(Modifier.height(8.dp))
             Section("Add")
@@ -532,17 +517,6 @@ fun ProfileScreen(
                 settings.spaceOpening.enabled,
             ) { change { s -> s.copy(spaceOpening = s.spaceOpening.copy(enabled = it)) } }
             ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
-            SettingSwitch(
-                "Shared space navigation (experimental)",
-                "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All, at the top of the overviews, shows every space. Turn off for the chips again: the tabs keep one space only with Same space on every tab.",
-                settings.sharedNavigation,
-            ) { change { s -> s.copy(sharedNavigation = it) } }
-            SettingSwitch(
-                "Side menu (experimental)",
-                "As the web app on a phone: spaces and their projects in a menu at the left (☰), Add as the + over the lists, Search at the top. The app opens on Tasks.",
-                settings.sideMenu,
-            ) { change { s -> s.copy(sideMenu = it) } }
-
             Text(
                 "Pallino $version\nEverything is saved on this phone. With Pallino Cloud on, your profile is kept in your account too.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,

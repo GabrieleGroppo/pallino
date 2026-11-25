@@ -184,7 +184,6 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val captureModel: CaptureViewModel = viewModel(factory = CaptureViewModel.factory(container))
     val capture = captureModel.draft
     val focusModel: FocusViewModel = viewModel(factory = FocusViewModel.factory(container))
-    var searchFocusRequest by remember { mutableIntStateOf(0) }
     val toaster = remember { Toaster() }
     val navigation = appModel.navigation
     var screen by navigation::screen
@@ -197,9 +196,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val taskTrail = navigation.taskTrail
     var openSpace by navigation::openSpace
     var addBack by navigation::addBack
-    // the Labs' side menu: the spaces and projects in a drawer, Add as the + over the lists, Tasks where Back ends
-    val sideMenu = app.sideMenu
-    val home = if (sideMenu) Screen.Tasks else Screen.Capture
+    // the spaces and projects in a drawer, Add as the + over the lists, Tasks where Back ends
     val sideMenuModel: SideMenuViewModel = viewModel(factory = SideMenuViewModel.factory(container))
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val gestures = remember { PageGestures() }
@@ -209,16 +206,17 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     fun nav(tab: NavTab) {
-        if (tab == NavTab.Search && screen == Screen.Search) { searchFocusRequest++; return }
-        if (tab == NavTab.Add) appModel.goingToAdd()
         tasksNoteFilter = null
-        when (tab) {
-            NavTab.Add -> screen = Screen.Capture
-            NavTab.Tasks -> screen = Screen.Tasks
-            NavTab.Focus -> screen = Screen.Focus
-            NavTab.Notes -> screen = Screen.Notes
-            NavTab.Search -> navigation.openSearch()
+        screen = when (tab) {
+            NavTab.Tasks -> Screen.Tasks
+            NavTab.Focus -> Screen.Focus
+            NavTab.Notes -> Screen.Notes
         }
+    }
+
+    fun openSearch() {
+        tasksNoteFilter = null
+        navigation.openSearch()
     }
 
     fun openNoteFrom(from: Screen, id: NoteId, edit: Boolean = false) {
@@ -236,8 +234,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
 
     /**
-     * With the side menu, the + over a list: Add as a page of its own, closed back to [from]. Empty, it takes what is
-     * shown there: a note (a list, a bookmark) from Notes, a task elsewhere, in the project chosen in the menu.
+     * The + over a list: Add as a page of its own, closed back to [from]. Empty, it takes what is shown there: a note (a
+     * list, a bookmark) from Notes, a task elsewhere, in the project chosen in the menu.
      */
     fun openAdd(from: Screen) {
         val empty = capture.text.text.isBlank() && capture.title.text.isBlank() && capture.body.text.isBlank() &&
@@ -261,10 +259,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         screen = Screen.Capture
     }
 
-    /** What Tasks, Notes and Focus do with the side menu on; null without it. */
-    fun menuActions(from: Screen) = if (!sideMenu) null else MenuActions(
+    /** What Tasks, Notes and Focus do with the menu, Search and the +. */
+    fun menuActions(from: Screen) = MenuActions(
         onMenu = { scope.launch { drawer.open() } },
-        onSearch = { nav(NavTab.Search) },
+        onSearch = ::openSearch,
         onAdd = { openAdd(from) },
     )
 
@@ -291,12 +289,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 Open.App -> {
                     val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
                     val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Archive, Screen.Templates)
-                    if (overview && !hasDraft && !capture.listening) {
-                        // the space schedules pick the space; with the side menu the app stays where it is
-                        if (appModel.openApp() && !sideMenu) screen = Screen.Capture
-                    }
+                    if (overview && !hasDraft && !capture.listening) appModel.openApp()
                 }
-                is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(home, open.id)
+                is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(Screen.Tasks, open.id)
                 Open.Tasks -> {
                     tasksNoteFilter = null
                     screen = Screen.Tasks
@@ -365,7 +360,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // No name saved (first launch, or after Erase data): start over from the welcome screen.
     LaunchedEffect(app.isLoading, app.hasUser) {
         if (!app.isLoading && !app.hasUser) {
-            screen = Screen.Capture
+            screen = Screen.Tasks
             tasksNoteFilter = null
             taskTrail.clear()
             capture.emptied()
@@ -373,29 +368,23 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         }
     }
 
-    // with the side menu the app starts on Tasks, once: not again when the screen is built again with Add open
-    LaunchedEffect(app.isLoading, sideMenu) {
-        if (!app.isLoading && sideMenu && !navigation.startedOnHome) {
-            navigation.startedOnHome = true
-            if (screen == Screen.Capture) screen = Screen.Tasks
-        }
-    }
     // the drawer belongs to the overviews: leaving them (a notification, a page opened) closes it
     LaunchedEffect(screen) {
-        if (sideMenu && drawer.isOpen && screen != Screen.Tasks && screen != Screen.Notes && screen != Screen.Focus) drawer.snapTo(DrawerValue.Closed)
+        if (drawer.isOpen && screen != Screen.Tasks && screen != Screen.Notes && screen != Screen.Focus) drawer.snapTo(DrawerValue.Closed)
     }
 
-    BackHandler(enabled = app.hasUser && (screen != home || (screen == Screen.Tasks && tasksNoteFilter != null))) {
+    BackHandler(enabled = app.hasUser && (screen != Screen.Tasks || tasksNoteFilter != null)) {
         when (screen) {
             Screen.Note -> screen = noteBack
-            Screen.Search -> navigation.backFromSearch(home)
+            Screen.Search -> navigation.backFromSearch(Screen.Tasks)
             Screen.Task -> taskBackStep()
-            Screen.Tasks -> screen = if (tasksNoteFilter != null) Screen.Note.also { tasksNoteFilter = null } else home
-            // only with the side menu: Add goes back to where its + was
+            // only with the tasks of one note shown: back to the note
+            Screen.Tasks -> screen = Screen.Note.also { tasksNoteFilter = null }
+            // Add goes back to where its + was
             Screen.Capture -> screen = addBack
             Screen.Space, Screen.Account, Screen.Keys -> screen = Screen.Profile
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
-            else -> screen = home
+            else -> screen = Screen.Tasks
         }
     }
 
@@ -427,7 +416,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     ) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
-            on = sideMenu, drawer = drawer,
+            drawer = drawer,
             swipe = !gestures.held && (screen == Screen.Tasks || screen == Screen.Notes || screen == Screen.Focus),
             menu = {
                 SideMenuRoute(
@@ -443,25 +432,21 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 )
             },
         ) { PullToSearch(
-            on = sideMenu && !gestures.held, typingToo = screen == Screen.Capture,
-            onSearch = { if (screen != Screen.Search) { nav(NavTab.Search); true } else false },
+            on = !gestures.held, typingToo = screen == Screen.Capture,
+            onSearch = { if (screen != Screen.Search) { openSearch(); true } else false },
         ) { ScreenSwitch(screen) { s ->
             when (s) {
                 Screen.Capture -> CaptureRoute(
                     viewModel = captureModel,
                     state = capture,
                     toaster = toaster,
-                    onNav = ::nav,
-                    onOpenProfile = { screen = Screen.Profile },
-                    onClose = if (sideMenu) { { screen = addBack } } else null,
+                    onClose = { screen = addBack },
                 )
                 Screen.Search -> SearchRoute(
                     viewModel = search,
                     onNav = ::nav,
-                    focusRequest = searchFocusRequest,
                     onOpenNote = { openNoteFrom(Screen.Search, it) },
                     onOpenTask = { openTaskFrom(Screen.Search, it) },
-                    sideMenu = sideMenu,
                 )
                 Screen.Tasks -> TasksRoute(
                     viewModel = tasksModel,
@@ -486,7 +471,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     toaster = toaster,
                     // no link yet: the dialog asks for one
                     onJoinSpace = { container.openedInvite.value = "" },
-                    onBack = { screen = home },
+                    onBack = { screen = Screen.Tasks },
                     onOpenSpace = {
                         openSpace = it
                         screen = Screen.Space
@@ -566,16 +551,15 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     }
     }
     // registered after the screens: Back closes the menu before anything else, also while it is still coming in
-    BackHandler(enabled = sideMenu && (drawer.isOpen || drawer.targetValue == DrawerValue.Open)) { scope.launch { drawer.close() } }
+    BackHandler(enabled = drawer.isOpen || drawer.targetValue == DrawerValue.Open) { scope.launch { drawer.close() } }
 }
 
 /**
- * The Labs' side menu around the screens when [on]: [menu] slides in from the left, with ☰ or, where it can [swipe], a
- * swipe to the right anywhere on the page, and away with a swipe, a tap outside it or Back. Without it, the screens alone.
+ * The side menu around the screens: [menu] slides in from the left, with ☰ or, where it can [swipe], a swipe to the right
+ * anywhere on the page, and away with a swipe, a tap outside it or Back.
  */
 @Composable
-private fun SideMenuHost(on: Boolean, drawer: DrawerState, swipe: Boolean, menu: @Composable () -> Unit, content: @Composable () -> Unit) {
-    if (!on) return content()
+private fun SideMenuHost(drawer: DrawerState, swipe: Boolean, menu: @Composable () -> Unit, content: @Composable () -> Unit) {
     ModalNavigationDrawer(
         // as on the web: at most 328 dp, and always some of the page beside it
         drawerContent = { BoxWithConstraints { Box(Modifier.width(minOf(328.dp, maxWidth - 56.dp))) { menu() } } },

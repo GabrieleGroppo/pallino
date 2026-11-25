@@ -52,9 +52,9 @@ class SpaceSchedulesScreenTest {
         rule.setContent { Pallino(open = Open.Task(task.id)) }
         // the app reads the database off the main thread: its first screen comes a moment later
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Notification target").fetchSemanticsNodes().isNotEmpty() }
-        rule.waitUntil(5_000) { app.store.tasksSpace == work }
+        rule.waitUntil(5_000) { app.store.overviewSpace == work }
         assertEquals(work, app.store.space)
-        assertEquals(work, app.store.tasksSpace)
+        assertEquals(work, app.store.overviewSpace)
     }
 
     @Test fun normalOpeningAppliesSchedules() {
@@ -63,7 +63,8 @@ class SpaceSchedulesScreenTest {
         val work = app.store.addSpace("Work", 0)
         app.store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = work, days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
         rule.setContent { Pallino(open = Open.App) }
-        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Switch space. Current: Work").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { app.store.overviewSpace == work }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("0 open").fetchSemanticsNodes().isNotEmpty() && rule.onAllNodesWithText("Work").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(work, app.store.space)
     }
 
@@ -73,6 +74,8 @@ class SpaceSchedulesScreenTest {
         val work = app.store.addSpace("Work", 0)
         var opening by mutableStateOf<Open?>(null)
         rule.setContent { Pallino(open = opening, onOpened = { opening = null }) }
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Add").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Add").performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
         rule.onNode(hasSetTextAction()).performTextInput("Keep this draft")
         rule.runOnIdle {

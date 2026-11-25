@@ -18,16 +18,24 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Breaking
+
+- The side menu is how one moves among the spaces and their projects. Gone are the chips of spaces and projects on Tasks
+  and Notes (the archive and the templates keep theirs), Labs → Shared space navigation with its dots on every tab, Same
+  space on every tab, Search at the top, and Add and Search as tabs. Every tab shows one space: where they had their own,
+  Tasks' stays, and Add keeps the one it writes in. A swipe to the right on a task opens the menu: its action and its
+  setting are gone.
+
 ### Added
 
-- Labs → Side menu: the app as the web app on a phone. ☰ opens the spaces with their Inbox and projects, and how much
-  each holds; the one picked is shown in Tasks and Notes. Add is a + over the lists, Search is at the top, the chips
-  are views (Today, Next 7 days, Assigned to me; Notes, Lists, Bookmarks), and the app opens on Tasks.
-- With Side menu: each space has an icon, the shape of its colour, and so have the kinds of note.
-- With Side menu: a swipe to the right on Tasks, Notes or Focus opens the menu (a task's swipe to the right is off
-  there), and a pull down at the top of any page opens Search; Back returns to the page.
-- With Side menu, Notes has your filters in the place of the tags: + makes one (type, pinned, tag, content) and keeps it
-  under a name, a tap applies it or takes it off, a long press renames or deletes it. They are in the backups.
+- A side menu, as the web app's on a phone. ☰, or a swipe to the right on Tasks, Notes or Focus, opens the spaces with
+  their Inbox and projects, and how much each holds; the one picked is shown in Tasks and Notes. Add is a + over the
+  lists, Search is at the top, the chips are views (Today, Next 7 days, Assigned to me; Notes, Lists, Bookmarks), and the
+  app opens on Tasks.
+- Each space has an icon, the shape of its colour, and so have the kinds of note.
+- A pull down at the top of any page opens Search; Back returns to the page.
+- Notes has your filters in the place of the tags: + makes one (type, pinned, tag, content) and keeps it under a name, a
+  tap applies it or takes it off, a long press renames or deletes it. They are in the backups.
 
 ### Changed
 

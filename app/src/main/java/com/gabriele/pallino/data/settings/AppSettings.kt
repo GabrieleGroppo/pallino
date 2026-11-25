@@ -21,7 +21,6 @@ data class AppSettings(
     val materialYou: Boolean = false,
     /** The typeface of notes. */
     val noteFont: NoteFont = NoteFont.Default,
-    val swipeRight: SwipeAction = SwipeAction.Complete,
     val swipeLeft: SwipeAction = SwipeAction.Snooze,
     /** Minutes before a task with a time it reminds of it (0 at its time), or null for none. */
     val reminderLead: Int? = 0,
@@ -37,11 +36,6 @@ data class AppSettings(
     val quickToggles: QuickToggleOrder = QuickToggleOrder(),
     /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task with no time written. */
     val dayParts: DayParts = DayParts(),
-    val sharedNavigation: Boolean = false,
-    /** One space on every tab: the one picked on Notes, Tasks or Add is the space of the others. */
-    val syncSpaces: Boolean = false,
-    /** Labs: the spaces and their projects in a menu at the left, Add as a + over the lists, Search at the top. */
-    val sideMenu: Boolean = false,
     val autoBackup: Boolean = true,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),
     val navigation: NavigationPreferences = NavigationPreferences(),

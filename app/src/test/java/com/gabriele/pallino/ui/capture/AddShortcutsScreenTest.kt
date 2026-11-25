@@ -36,7 +36,7 @@ class AddShortcutsScreenTest {
 
     /** Add, once [first] (a tile of the first row) is there. */
     private fun show(state: CaptureState = CaptureState(), data: TestData = TestData(), first: String = "Date: None"): CaptureState {
-        rule.setContent { CaptureScreen(data, state, Toaster(), onNav = {}, onOpenProfile = {}) }
+        rule.setContent { CaptureScreen(data, state, Toaster()) }
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(first).fetchSemanticsNodes().isNotEmpty() }
         return state
     }
@@ -112,7 +112,7 @@ class AddShortcutsScreenTest {
     @Test fun turnedOffInProfileOnlyProjectAndStyleStay() {
         val data = TestData()
         data.store.showShortcutTiles = false
-        rule.setContent { CaptureScreen(data, CaptureState().apply { isNote = true; isList = true }, Toaster(), onNav = {}, onOpenProfile = {}) }
+        rule.setContent { CaptureScreen(data, CaptureState().apply { isNote = true; isList = true }, Toaster()) }
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Style: Checks").fetchSemanticsNodes().isNotEmpty() }
         gone("Tags: None")
         gone("More quick toggles")

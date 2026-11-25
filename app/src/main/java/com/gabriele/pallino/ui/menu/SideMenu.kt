@@ -52,11 +52,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.ui.AppIcons
-import com.gabriele.pallino.ui.NavTab
 import com.gabriele.pallino.ui.PallinoLogo
 import com.gabriele.pallino.ui.PallinoWordmark
 import com.gabriele.pallino.ui.ProfilePhotoImage
@@ -70,7 +68,7 @@ import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import com.gabriele.pallino.ui.theme.header
 
-/* The Labs' side menu, as the web app has it on a phone: the spaces and their projects at the left, ☰ to open it. */
+/* The side menu, as the web app has it on a phone: the spaces and their projects at the left, ☰ to open it. */
 
 /** The side menu ([SideMenuViewModel]); the lifecycle boundary. Counts what [section] shows. */
 @Composable
@@ -248,7 +246,7 @@ private fun MenuEntry(
 }
 
 /**
- * The top of an overview with the side menu: ☰ at the left, Search and the screen's own [actions] at the right. The
+ * The top of an overview: ☰ at the left, Search and the screen's own [actions] at the right. The
  * page's [title] comes here, small, as its big title goes up ([titleShown] from 0 to 1).
  */
 @Composable
@@ -271,7 +269,7 @@ fun MenuBar(h: Header, title: String, titleShown: Float, onMenu: () -> Unit, onS
     }
 }
 
-/** The + over a list with the side menu: Add, in the colour of the space shown. */
+/** The + over a list: Add, in the colour of the space shown. */
 @Composable
 fun AddButton(color: Color, onColor: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(18.dp)
@@ -290,15 +288,7 @@ fun AddButton(color: Color, onColor: Color, onClick: () -> Unit, modifier: Modif
 }
 
 /**
- * The tabs at the bottom with the side menu: Tasks and Notes always, and Focus unless it was hidden in Profile, in the
- * order chosen there. Add is the + over the lists, Search is at the top.
- */
-fun sideMenuTabs(preferences: NavigationPreferences): List<NavTab> = preferences.normalized().let { p ->
-    p.order.filter { it == NavTab.Tasks || it == NavTab.Notes || (it == NavTab.Focus && it !in p.hidden) }
-}
-
-/**
- * A list with the side menu starts from the top when another space or project is picked there, as on the web: [toTop]
+ * A list starts from the top when another space or project is picked in the menu, as on the web: [toTop]
  * runs when [shown] changes, not when the list comes back (from a task, a note).
  */
 @Composable
@@ -312,7 +302,7 @@ fun TopOnNewChoice(shown: Any?, toTop: suspend () -> Unit) {
     }
 }
 
-/** What an overview (Tasks, Notes, Focus) does with the Labs' side menu on: opens the menu, Search, Add. */
+/** What an overview (Tasks, Notes, Focus) does: opens the menu, Search, Add. */
 class MenuActions(val onMenu: () -> Unit, val onSearch: () -> Unit, val onAdd: () -> Unit)
 
 /** The height of the navigation bar's items (Material's), above the phone's own bar: the + goes above it. */

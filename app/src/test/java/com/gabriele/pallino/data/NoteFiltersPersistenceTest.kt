@@ -20,18 +20,18 @@ class NoteFiltersPersistenceTest {
     @Test fun spaceAndFiltersSurviveARestartAndABackup() {
         val a = editor(testPersistence(context))
         val work = a.addSpace("Work", 0)
-        a.notesSpace = work
+        a.overviewSpace = work
         a.noteFilters = filters
         val b = editor(testPersistence(context))
-        assertEquals(work, b.notesSpace)
+        assertEquals(work, b.overviewSpace)
         assertEquals(filters, b.noteFilters)
         val backup = Backup.read(Backup.write(b))
         b.eraseAll()
         b.replaceAll(backup.tasks, backup.notes, backup.settings, backup.spaces, backup.projects, backup.places)
-        assertEquals(work, b.notesSpace)
+        assertEquals(work, b.overviewSpace)
         assertEquals(filters, b.noteFilters)
         b.eraseAll()
-        assertNull(b.notesSpace)
+        assertNull(b.overviewSpace)
         assertEquals(NoteFilters(), b.noteFilters)
     }
 
@@ -54,14 +54,14 @@ class NoteFiltersPersistenceTest {
     @Test fun preferencesAreIncludedInMemoryBackupsTooAndFollowSpaceReordering() {
         val store = editor()
         val work = store.addSpace("Work", 0)
-        store.notesSpace = work
+        store.overviewSpace = work
         store.noteFilters = filters
         store.moveSpace(spaceIndex(work), 0)
-        assertEquals(sid(0), store.notesSpace)
+        assertEquals(sid(0), store.overviewSpace)
         val settings = Backup.read(Backup.write(store)).settings!!
-        assertEquals(sid(0).value, settings["notesSpace"])
+        assertEquals(sid(0).value, settings["tasksSpace"])
         assertEquals("Lists", settings["notesKind"])
         store.deleteSpace(sid(0), moveTo = sid(1))
-        assertNull(store.notesSpace)
+        assertNull(store.overviewSpace)
     }
 }

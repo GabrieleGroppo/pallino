@@ -13,10 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -116,19 +113,5 @@ class SwipeRowTest {
         rule.waitForIdle()
         assertEquals(1, opened)
         assertEquals(emptyList<SwipeAction>(), swiped)
-    }
-
-    @Test
-    fun aSideThatIsOffCanStillBeInTheActionsMenu() {
-        rule.setContent {
-            SwipeRow(SwipeAction.Off, SwipeAction.Snooze, Color.Red, onSwipe = { swiped += it }, actions = listOf(SwipeAction.Complete, SwipeAction.Snooze)) {
-                Box(Modifier.fillMaxWidth().height(60.dp).testTag("task3")) { Text("Task") }
-            }
-        }
-        drag(0.6f, 0f)
-        assertEquals(emptyList<SwipeAction>(), swiped)
-        val actions = rule.onRoot().fetchSemanticsNode().let { root -> root.children + root }
-            .firstNotNullOf { it.config.getOrNull(SemanticsActions.CustomActions) }
-        assertEquals(listOf("Complete", "Snooze").map { SwipeAction.valueOf(it).label }, actions.map { it.label })
     }
 }
