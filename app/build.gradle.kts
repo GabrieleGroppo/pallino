@@ -142,6 +142,7 @@ dependencies {
     implementation(libs.work.runtime)
     "playImplementation"(platform(libs.firebase.bom))
     "playImplementation"(libs.firebase.messaging)
+    "playImplementation"(libs.mlkit.text.recognition)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)

@@ -17,6 +17,10 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.runtime.rememberCoroutineScope
+import com.gabriele.pallino.logic.notes.insertPhotoText
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -263,7 +267,7 @@ fun CaptureRoute(
     onOpenProfile: () -> Unit,
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    CaptureScreen(ui, viewModel::onAction, state, toaster, onNav, onOpenProfile)
+    CaptureScreen(ui, viewModel::onAction, state, toaster, onNav, onOpenProfile, readPhoto = viewModel::readPhoto)
 }
 
 /** Add. What is being written lives in [state] (kept while other screens are open); the rest comes from [ui]. */
@@ -276,6 +280,8 @@ fun CaptureScreen(
     toaster: Toaster,
     onNav: (NavTab) -> Unit,
     onOpenProfile: () -> Unit,
+    /** The text of a picked photo, or null (the user has been told why). */
+    readPhoto: suspend (String) -> String? = { null },
 ) {
     var showPallinoInfo by remember { mutableStateOf(false) }
     val cur = ui.space ?: return
@@ -293,6 +299,21 @@ fun CaptureScreen(
     var shortcut by remember { mutableStateOf<Shortcut?>(null) }
     // a to-do started from its quick toggle: the note's text takes the focus, to write it
     var focusBody by remember { mutableStateOf(false) }
+    // the text of a photo from the system's picker, written in the note where the cursor is; the photo isn't kept
+    val photoScope = rememberCoroutineScope()
+    var readingPhoto by remember { mutableStateOf(false) }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null && !readingPhoto) photoScope.launch {
+            readingPhoto = true
+            val read = try { readPhoto(uri.toString()) } finally { readingPhoto = false }
+            if (read != null) {
+                val b = state.body
+                val e = insertPhotoText(b.text, b.selection.min, b.selection.max, read)
+                state.preview = false
+                state.body = TextFieldValue(e.text, TextRange(e.cursor))
+            }
+        }
+    }
 
     // a note or a list: both have a title and no microphone, and are saved as notes
     val isNote = state.isNote
@@ -662,6 +683,8 @@ fun CaptureScreen(
                     state.body = TextFieldValue(e.text, TextRange(e.cursor))
                     focusBody = true
                 },
+                readPhoto = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                readingPhoto = readingPhoto,
             ),
         )
     }.let { byToggle -> prefs.quickToggles.normalized().order.mapNotNull { byToggle[it] } }

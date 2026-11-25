@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.logic.notes.ReadPhotoText
+import com.gabriele.pallino.data.ai.PhotoReading
+import com.gabriele.pallino.logic.buildNote
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
@@ -103,6 +106,8 @@ class NotesViewModel(
     /** Where Import puts the notes of a picked file, with their pictures; none in tests that don't need it. */
     transfer: TransferRepository? = null,
     attachments: AttachmentRepository? = null,
+    /** Reads the text of a photo, for a new note; none in tests that don't need it. */
+    private val readPhotoText: ReadPhotoText? = null,
 ) : ViewModel() {
     private val importPicked = transfer?.let { ImportPickedFile(it, attachments) }
     /** The cards made, with the note each was made from: one is made again only when its note changes. */
@@ -224,6 +229,22 @@ class NotesViewModel(
     /** A picked file that can't be read. */
     fun importFailed() = messages.show("Couldn’t read the file")
 
+    /**
+     * A new note with the text of the photo at [uri], in the space shown (Add's space with All), its title taken from the
+     * text: its id, to open; null when no text came, and the user is told why. The photo itself isn't kept.
+     */
+    suspend fun noteFromPhoto(uri: String): NoteId? {
+        val read = readPhotoText ?: return null
+        val s = uiState.value
+        val space = s.space ?: settings.getSettings().currentSpace?.let { id -> s.spaces.firstOrNull { it.id == id } } ?: s.spaces.firstOrNull()
+            ?: return null
+        messages.show("Reading the photo…")
+        val reading = read(uri)
+        photoReadingMessage(reading)?.let { messages.show(it) }
+        val text = (reading as? PhotoReading.Read)?.text ?: return null
+        return notes.add(buildNote(space.id, "", text)).id
+    }
+
     companion object {
         private const val TEMPLATE_SPACE = "templateSpace"
         private const val TEMPLATE_PROJECT = "templateProject"
@@ -235,7 +256,7 @@ class NotesViewModel(
                 NotesViewModel(
                     mode, container.notes, container.spaces, container.projects, container.settings, container.trash,
                     container.messages, container.appScope, createSavedStateHandle(), Dispatchers.Default,
-                    container.transfer, container.attachments,
+                    container.transfer, container.attachments, container.readPhotoText,
                 )
             }
         }

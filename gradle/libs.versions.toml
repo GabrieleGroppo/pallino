@@ -35,6 +35,8 @@ latex-fonts-katex = { module = "io.github.huarangmeng:latex-fonts-katex", versio
 work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
+# the text of photos on the phone, in Play builds: the model comes with Google Play services
+mlkit-text-recognition = { module = "com.google.android.gms:play-services-mlkit-text-recognition", version = "19.0.2" }
 litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version = "0.19.0" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }

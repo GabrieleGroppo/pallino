@@ -3,6 +3,7 @@ package com.gabriele.pallino
 import com.gabriele.pallino.data.capture.CaptureDraftRepository
 import java.time.Clock
 import com.gabriele.pallino.logic.notes.ExtractNoteTasks
+import com.gabriele.pallino.logic.notes.ReadPhotoText
 import com.gabriele.pallino.data.ai.LocalModelRepository
 import com.gabriele.pallino.data.ai.AiKeyRepository
 import com.gabriele.pallino.data.ai.AiProvider
@@ -97,6 +98,7 @@ class AppContainer(
     val messages = Messages(appScope)
 
     val extractNoteTasks = ExtractNoteTasks(settings, tasks, ai, clock, spaces)
+    val readPhotoText = ReadPhotoText(settings, ai)
 
     val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
 

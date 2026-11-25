@@ -10,6 +10,8 @@ import com.gabriele.pallino.data.blobs.remote.HttpBlobApi
 import com.gabriele.pallino.data.remote.UrlConnectionByteTransport
 import java.io.File
 import com.gabriele.pallino.data.ai.local.LiteRtAiProvider
+import com.gabriele.pallino.data.ai.local.MlKitAiProvider
+import com.gabriele.pallino.data.ai.local.PhotoJpeg
 import com.gabriele.pallino.data.ai.local.FileLocalModelRepository
 import com.gabriele.pallino.data.ai.local.KeystoreAiKeyVault
 import com.gabriele.pallino.data.ai.remote.GeminiAiProvider
@@ -99,7 +101,13 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         val aiKeys = KeystoreAiKeyVault(this)
         // a model answering a long note takes longer than Pallino Cloud
         val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
-        val ai = RoutingAiProvider(onDevice = LiteRtAiProvider(models), cloud = GeminiAiProvider(aiKeys, aiTransport))
+        val photoJpeg = PhotoJpeg(this)
+        // photos on the phone go to ML Kit (Play builds), not to the language model
+        val ai = RoutingAiProvider(
+            onDevice = LiteRtAiProvider(models),
+            cloud = GeminiAiProvider(aiKeys, aiTransport) { uri -> photoJpeg(uri) },
+            photosOnDevice = MlKitAiProvider(this),
+        )
         AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
             attachments = attachments, blobs = blobs, blobScheduler = blobScheduler, keys = keys).also { c ->
             c.appScope.launch(Dispatchers.IO) { open() }

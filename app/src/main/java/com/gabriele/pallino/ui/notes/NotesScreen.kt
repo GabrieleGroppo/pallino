@@ -73,6 +73,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.material3.CircularProgressIndicator
+import com.gabriele.pallino.logic.notes.insertPhotoText
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -163,9 +165,14 @@ fun NotesRoute(
             if (file == null) viewModel.importFailed() else viewModel.importFile(file.first, file.second)
         }
     }
+    // a photo from the system's picker (no permission needed): its text becomes a new note, opened
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) readScope.launch { viewModel.noteFromPhoto(uri.toString())?.let(onOpenNote) }
+    }
     NotesScreen(
         state, viewModel::onAction, onNav, onOpenNote, onOpenArchive, onBack, onOpenTemplates, onCreateTemplate, scroll,
         onImport = { pick.launch(arrayOf("*/*")) },
+        onNoteFromPhoto = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
     )
 }
 
@@ -197,6 +204,8 @@ fun NotesScreen(
     scroll: NotesScroll = rememberNotesScroll(),
     /** Opens the picker of a file of notes to import here. */
     onImport: () -> Unit = {},
+    /** Opens the photo picker: the text of the photo becomes a new note here. */
+    onNoteFromPhoto: () -> Unit = {},
 ) {
     val archive = state.mode == NotesMode.Archive
     val templates = state.mode == NotesMode.Templates
@@ -259,6 +268,11 @@ fun NotesScreen(
                         var menu by remember { mutableStateOf(false) }
                         RoundIconButton(AppIcons.More, "More: import, templates, archive", { menu = true }, iconSize = 22.dp, background = fill, tint = h.fg)
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
+                            DropdownMenuItem(
+                                text = { Text("Note from a photo", color = Ink.Text) },
+                                leadingIcon = { Icon(AppIcons.PhotoText, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                onClick = { menu = false; onNoteFromPhoto() },
+                            )
                             DropdownMenuItem(
                                 text = { Text("Import notes", color = Ink.Text) },
                                 leadingIcon = { Icon(AppIcons.Import, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
@@ -469,6 +483,7 @@ fun NoteRoute(
         },
         pallinoFile = viewModel::pallino,
         addPicture = viewModel::addPicture,
+        readPhoto = viewModel::readPhoto,
         noteZip = viewModel::noteZip,
         onHistory = history?.let { { showingHistory = true } },
         onMerge = { other, keepCurrent ->
@@ -498,6 +513,8 @@ fun NoteDetailScreen(
     pallinoFile: suspend () -> String? = { null },
     /** Keeps a picked picture and gives the line that shows it ("![](img/…)"), or null. */
     addPicture: suspend (String) -> String? = { null },
+    /** The text of a picked photo, to write at the cursor, or null (the user has been told why). */
+    readPhoto: suspend (String) -> String? = { null },
     /** The note and its pictures in one zip, or null when it shows none. */
     noteZip: suspend (NoteFormat) -> ByteArray? = { null },
     /** The earlier texts Pallino Cloud keeps of the note; null where there are none to ask for. */
@@ -556,6 +573,20 @@ fun NoteDetailScreen(
                 val text = before + lead + line + trail + after
                 body = TextFieldValue(text, TextRange((before + lead + line + trail).length))
                 save(b = text)
+            }
+        }
+    }
+
+    // the text of a photo from the system's picker, on lines of its own where the cursor is; the photo isn't kept
+    var readingPhoto by remember(noteId) { mutableStateOf(false) }
+    val pickPhotoText = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null && !readingPhoto) scope.launch {
+            readingPhoto = true
+            val read = try { readPhoto(uri.toString()) } finally { readingPhoto = false }
+            if (read != null) {
+                val e = insertPhotoText(body.text, body.selection.min, body.selection.max, read)
+                body = TextFieldValue(e.text, TextRange(e.cursor))
+                save(b = e.text)
             }
         }
     }
@@ -959,6 +990,14 @@ fun NoteDetailScreen(
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (listDraft == null && !isList && !isBookmark) Box(contentAlignment = Alignment.Center) {
+                RoundIconButton(
+                    AppIcons.PhotoText, if (readingPhoto) "Reading the photo…" else "Text from a photo",
+                    { if (!readingPhoto) pickPhotoText.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    size = 44.dp, background = h.fill, tint = if (readingPhoto) h.fg.copy(alpha = 0.3f) else h.fg,
+                )
+                if (readingPhoto) CircularProgressIndicator(Modifier.size(28.dp), color = h.fg, strokeWidth = 2.dp)
+            }
             if (listDraft == null && !isList) RoundIconButton(
                 AppIcons.Picture, "Add a picture",
                 { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },

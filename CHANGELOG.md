@@ -18,6 +18,13 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- Text from a photo: a button in the note editor writes the text of a picked photo where the cursor is; Notes → ⋯ →
+  Note from a photo makes a new note of it, and Add has a Photo text quick toggle for notes. The photo is read on the
+  phone with ML Kit (Play builds), or, with Profile → AI → Text of photos in the cloud, by Gemini with your Google AI
+  Studio key, which also reads handwriting and gives lists, to-dos and tables back as Markdown.
+
 ## [0.15.1] - 2026-11-23
 
 ### Fixed
