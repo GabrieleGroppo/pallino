@@ -19,6 +19,13 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-25
+
+### Added
+
+- `GET /v1/api` answers the whole API as an OpenAPI 3.0 document (JSON), without a token: for Swagger UI, Bruno, Postman
+  or a client generator. Its `info.version` is the server's version.
+
 ## [0.7.0] - 2026-11-25
 
 ### Added

@@ -137,6 +137,7 @@ Gli errori hanno forma `{"error":{"code":"...","message":"..."}}`.
 | PATCH | `/v1/users/me` | Bearer | Aggiorna username, nome e cognome; campi opzionali |
 | POST | `/v1/users/me/password` | Bearer | Cambia password e revoca tutte le sessioni; `204` |
 | POST | `/v1/users/me/delete` | Bearer + password | Elimina l'account e tutto ciò che il server conserva per lui; `204` |
+| GET | `/v1/api` | No | L'API intera come documento OpenAPI 3.0, in JSON |
 | GET | `/health/live` | No | Verifica il processo e dice la versione (`{"status":"ok","version":"0.1.0+build.42"}`) |
 | GET | `/health/ready` | No | Verifica database e presenza dello schema |
 

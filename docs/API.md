@@ -26,6 +26,7 @@ di uno dei due: va corretto, non interpretato.
 | `PUT`, `GET`, `HEAD /v1/spaces/{space}/blobs/{sha256}` | Immagini delle note | fatto |
 | `GET /v1/events` | Avviso che qualcosa è cambiato (SSE) | fatto |
 | `GET /v1/capabilities` | Che cosa sa fare questo server | fatto |
+| `GET /v1/api` | Questa API come documento OpenAPI | fatto |
 | `PUT`, `DELETE /v1/devices/me` | Registrazione per le push | fatto |
 | `POST`, `GET /v1/keys`; `PATCH`, `DELETE /v1/keys/{key}` | Chiavi API dell'account, con la sessione | fatto |
 | `GET /v1/agent/spaces`; `GET`, `POST /v1/agent/spaces/{space}/projects`, `…/notes`, `…/tasks` | Ciò che una chiave raggiunge; elenchi e creazioni | fatto |
@@ -849,6 +850,16 @@ sta ancora scrivendo.
 - `agent`: le [chiavi API](#chiavi-api). `keys` è quante ne può avere un account, `page` quanti record al massimo
   dà un elenco, `actions` il vocabolario dei permessi per tipo, nell'ordine in cui mostrarli. Un server senza
   `agent` non ha chiavi.
+
+## Documento OpenAPI
+
+`GET /v1/api`, senza autenticazione: `200` con questa API in OpenAPI 3.0 (JSON), da dare a Swagger UI, Bruno, Postman
+o a un generatore di client. `info.version` è la versione del server che risponde. Dice com'è fatta l'API, mai che
+cosa tiene un account.
+
+Il documento (`internal/httpapi/openapi.json`) è un riassunto di queste pagine, route per route: una modifica al
+contratto si scrive qui e va portata anche lì. I test confrontano le sue route e i suoi campi con il codice, e le
+risposte vere con i suoi schemi (TESTS.md).
 
 ## SSE
 
