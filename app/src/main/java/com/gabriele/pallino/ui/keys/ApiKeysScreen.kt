@@ -69,6 +69,7 @@ import com.gabriele.pallino.ui.FilterChoices
 import com.gabriele.pallino.ui.Pill
 import com.gabriele.pallino.ui.RoundIconButton
 import com.gabriele.pallino.ui.common.EntryScope
+import com.gabriele.pallino.ui.common.HoldPageGestures
 import com.gabriele.pallino.ui.common.LocalMessages
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.NeutralHeader
@@ -173,6 +174,8 @@ private fun KeyRow(key: ApiKey, state: ApiKeysUiState, onClick: () -> Unit) {
 @Composable
 private fun KeyEditorPage(state: ApiKeysUiState, editor: KeyEditor, onAction: (ApiKeysAction) -> Unit) {
     var confirmRevoke by rememberSaveable { mutableStateOf(false) }
+    // a key half made
+    HoldPageGestures()
     OutlinedTextField(
         value = editor.name, onValueChange = { onAction(ApiKeysAction.NameChanged(it)) }, label = { Text("Name") }, singleLine = true,
         enabled = !editor.working, modifier = Modifier.fillMaxWidth(),

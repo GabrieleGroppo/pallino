@@ -91,7 +91,7 @@ data class Task(
      */
     val duration: Duration? = null,
     val tags: List<String> = emptyList(),
-    /** Initial of the assignee; "G" is the user. */
+    /** Who it is for: [ME], a person of its space by name, or empty for nobody. One made without saying it is yours. */
     val who: String = "",
     val location: String = "",
     val done: Boolean = false,

@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
         Notifier.taskIn(intent) != null -> Open.Task(Notifier.taskIn(intent)!!)
         intent.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_TASKS -> Open.Tasks
         intent.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_REVIEW -> Open.Review
+        intent.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_POMODORO -> Open.Pomodoro
         else -> null
     }
 }

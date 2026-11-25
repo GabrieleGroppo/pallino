@@ -19,7 +19,7 @@ fun UiDevice.waitFor(selector: BySelector, what: String, timeout: Long = 15_000)
     wait(Until.findObject(selector), timeout)
         ?: error("Not on screen: $what. Set the app up and import demo/pallino-heavy.json first (benchmark/BENCHMARK.md).")
 
-/** The app open on Add, with a user: what every journey starts from. */
+/** The app open on Tasks, with a user: what every journey starts from. */
 fun MacrobenchmarkScope.startApp() {
     pressHome()
     startActivityAndWait()

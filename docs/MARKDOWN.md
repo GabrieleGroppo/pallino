@@ -73,6 +73,11 @@ sintassi va nel README (riga "Note in Markdown").
 8. **Link per riferimento.** `[testo][id]` con `[id]: url` (righe di definizione nascoste in Anteprima). Le note a piè
    di pagina c'erano e sono state tolte il 2026-11-10: `[^1]` e `[^1]: …` restano come sono scritti.
 
+## Diagrammi
+
+Un blocco ```` ```mermaid ```` è disegnato come diagramma da Mermaid, dentro l'app e senza rete (2026-11-25): contratto,
+motore, sicurezza e prove in `docs/DIAGRAMS.md`. Il parser non cambia: è un blocco di codice con la sua lingua.
+
 ## La libreria delle formule
 
 `huarangmeng/latex` 1.6.3-kt2.1.0 (`latex-renderer`, `latex-fonts-katex`), decisa il 2026-11-06. `jlatexmath-android` è

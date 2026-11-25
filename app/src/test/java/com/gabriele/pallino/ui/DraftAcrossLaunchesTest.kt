@@ -3,6 +3,9 @@ package com.gabriele.pallino.ui
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.gabriele.pallino.MainActivity
@@ -26,10 +29,17 @@ class DraftAcrossLaunchesTest {
     private val drafts get() = app.container.drafts!!
     private val left = CaptureDraft(isNote = true, title = "Unfinished", body = "Words left behind")
 
+    /** The + over Tasks, where the app opens. */
+    private fun openAdd() {
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Add").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Add").performClick()
+    }
+
     @Test fun addOpensWithTheNoteLeftOnIt() {
         app.store.firstName = "Ada"
         runBlocking { drafts.write(left) }
         ActivityScenario.launch(MainActivity::class.java).use {
+            openAdd()
             rule.waitUntil(10_000) { rule.onAllNodesWithText("Words left behind").fetchSemanticsNodes().isNotEmpty() }
             rule.onAllNodesWithText("Unfinished").fetchSemanticsNodes().single()
         }
@@ -39,6 +49,7 @@ class DraftAcrossLaunchesTest {
         app.store.firstName = "Ada"
         runBlocking { drafts.write(left) }
         ActivityScenario.launch(MainActivity::class.java).use {
+            openAdd()
             rule.waitUntil(10_000) { rule.onAllNodesWithText("Words left behind").fetchSemanticsNodes().isNotEmpty() }
             runBlocking { app.container.transfer.eraseAll() }
             // asking for the nodes lets the app's main thread go on: reading the file alone wouldn't

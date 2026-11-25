@@ -68,18 +68,18 @@ import com.gabriele.pallino.ui.notes.NoteGrid
 /** Lifecycle boundary; the content below depends only on immutable state and callbacks. */
 @Composable
 fun SearchRoute(
-    viewModel: SearchViewModel, focusRequest: Int,
+    viewModel: SearchViewModel,
     onNav: (NavTab) -> Unit, onOpenNote: (NoteId) -> Unit, onOpenTask: (TaskId) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     DisposableEffect(viewModel) { onDispose { viewModel.onHidden() } }
-    SearchScreen(state, viewModel::onAction, focusRequest, onNav, onOpenNote, onOpenTask)
+    SearchScreen(state, viewModel::onAction, onNav, onOpenNote, onOpenTask)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
-    state: SearchUiState, onAction: (SearchAction) -> Unit, focusRequest: Int = 0,
+    state: SearchUiState, onAction: (SearchAction) -> Unit,
     onNav: (NavTab) -> Unit, onOpenNote: (NoteId) -> Unit, onOpenTask: (TaskId) -> Unit = {},
 ) {
     val query = state.query
@@ -88,7 +88,7 @@ fun SearchScreen(
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(focusRequest) {
+    LaunchedEffect(Unit) {
         runCatching { focus.requestFocus(); keyboard?.show() }
     }
 
@@ -267,10 +267,11 @@ fun SearchScreen(
             }
         }
         BottomNav(
-            selected = NavTab.Search, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
+            selected = null, activeBg = Ink.NeutralContainer, activeFg = Ink.Text,
             preferences = state.navigation,
             onSelect = { tab ->
-                if (tab != NavTab.Search) { focusManager.clearFocus(); keyboard?.hide() }
+                focusManager.clearFocus()
+                keyboard?.hide()
                 onNav(tab)
             },
             modifier = Modifier.fillMaxWidth(),

@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.capture
 
+import com.gabriele.pallino.logic.notes.ReadPhotoText
+import com.gabriele.pallino.data.ai.PhotoReading
+import com.gabriele.pallino.ui.notes.photoReadingMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -9,7 +12,7 @@ import com.gabriele.pallino.data.projects.AddProjectResult
 import com.gabriele.pallino.ui.common.Messages
 import com.gabriele.pallino.ui.spaces.PEOPLE_FULL
 import com.gabriele.pallino.ui.spaces.PROJECTS_FULL
-import com.gabriele.pallino.data.NavigationPreferences
+import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Space
@@ -69,10 +72,8 @@ data class CaptureUiState(
     /** The preview of [bookmarkUrl] couldn't be had (offline, no such site): the link can be saved all the same. */
     val bookmarkFailed: Boolean = false,
 ) {
-    val navigation: NavigationPreferences get() = preferences.navigation
-
-    /** [task] with its person as the space knows them ("@anna" for Anna Maria, "@ada" for you). */
-    fun withPerson(task: Task): Task = space?.let { task.copy(who = personFor(it, preferences.firstName, task.who)) } ?: task
+    /** [task] with its person as the space knows them ("@anna" for Anna Maria, "@ada" for you), you when it says nobody. */
+    fun withPerson(task: Task): Task = space?.let { task.copy(who = personFor(it, preferences.firstName, task.who).ifEmpty { ME }) } ?: task
 }
 
 sealed interface CaptureAction {
@@ -113,6 +114,8 @@ class CaptureViewModel(
     private val messages: Messages,
     private val bookmarkPreviews: BookmarkPreviewRepository? = null,
     private val drafts: CaptureDraftRepository? = null,
+    /** Reads the text of a photo into the note; none in tests that don't need it. */
+    private val readPhotoText: ReadPhotoText? = null,
 ) : ViewModel() {
     /** What is being written: here it outlasts the screen, which is built again when the phone turns. */
     val draft = CaptureState()
@@ -226,9 +229,21 @@ class CaptureViewModel(
         }
     }
 
+    /** The text of the photo at [uri] (one the user picked), to write in the note; null when none came, and why is told. */
+    suspend fun readPhoto(uri: String): String? {
+        val reading = readPhotoText?.invoke(uri) ?: PhotoReading.Unavailable
+        photoReadingMessage(reading)?.let { messages.show(it) }
+        return (reading as? PhotoReading.Read)?.text
+    }
+
     companion object {
         fun factory(container: AppContainer) = viewModelFactory {
-            initializer { CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings, container.messages, container.bookmarkPreviews, container.drafts) }
+            initializer {
+                CaptureViewModel(
+                    container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings,
+                    container.messages, container.bookmarkPreviews, container.drafts, container.readPhotoText,
+                )
+            }
         }
     }
 }

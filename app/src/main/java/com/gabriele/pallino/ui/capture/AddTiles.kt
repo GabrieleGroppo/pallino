@@ -285,6 +285,7 @@ private fun SmallTile(t: Tile, cur: Space, modifier: Modifier) = WithMenu(t, mod
 /** What a quick toggle is called, in its tile and in Profile. */
 internal fun quickToggleLabel(t: QuickToggle): String = when (t) {
     QuickToggle.Todo -> "To-do"
+    QuickToggle.Photo -> "Photo text"
     else -> t.name
 }
 
@@ -302,12 +303,13 @@ internal fun quickToggleIcon(t: QuickToggle): ImageVector = when (t) {
     QuickToggle.Repeat -> AppIcons.Repeat
     QuickToggle.Todo -> AppIcons.Todo
     QuickToggle.Template -> AppIcons.Template
+    QuickToggle.Photo -> AppIcons.PhotoText
 }
 
 /** The modes of Add that have [t]: a task all of the shortcuts, a note its few, a list Style and its title's. */
 internal fun quickToggleModes(t: QuickToggle): Set<AddMode> = when (t) {
     QuickToggle.Style -> setOf(AddMode.List)
     QuickToggle.Project, QuickToggle.Date, QuickToggle.Tags -> AddMode.entries.toSet()
-    QuickToggle.Todo, QuickToggle.Template -> setOf(AddMode.Note)
+    QuickToggle.Todo, QuickToggle.Template, QuickToggle.Photo -> setOf(AddMode.Note)
     else -> setOf(AddMode.Task)
 }

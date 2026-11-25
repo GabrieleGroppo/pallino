@@ -1,9 +1,7 @@
-package com.gabriele.pallino.ui
+package com.gabriele.pallino.ui.spaces
 
-import com.gabriele.pallino.ui.theme.*
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
@@ -25,24 +23,27 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.border
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.ui.theme.Ink
+import com.gabriele.pallino.ui.theme.ink
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** The rail's gap from the screen's edge, and the room its pill leaves around the dots. */
-private val RailMargin = 8.dp
+/** The dots' gap from the screen's edge; the rail of the overviews draws its pill around them, [RailInset] wider. */
+private val DotsMargin = 12.dp
 private val RailInset = 4.dp
 
 /**
- * Where the space dots go on every page, so that changing tab doesn't move them: at the right edge, their middle at the
- * middle of the screen. The overviews' rail draws its pill around them; Add has them [bare], in the same place.
- * This takes all the height it is given and keeps the dots in it, [bottom] above its end: with less room (the keyboard
- * up) they stay as near the middle of the screen as they can.
+ * Where the space dots go, on Add and (Labs) on the overviews: at the right edge, their middle at the middle of the
+ * screen, so that changing tab doesn't move them. This takes all the height it is given and keeps the dots in it,
+ * [bottom] above its end: with less room (the keyboard up) they stay as near the middle of the screen as they can.
+ * [inset]: the room the rail's pill leaves around them, taken from the gap so the dots stay where Add has them.
  */
-internal fun Modifier.spaceDotsPlace(bare: Boolean, bottom: Dp = 0.dp): Modifier = this
+internal fun Modifier.spaceDotsPlace(bottom: Dp = 0.dp, inset: Dp = 0.dp): Modifier = this
     .fillMaxHeight()
-    .padding(end = if (bare) RailMargin + RailInset else RailMargin, bottom = bottom)
+    .padding(end = DotsMargin - inset, bottom = bottom)
     .layout { measurable, constraints ->
         val dots = measurable.measure(constraints.copy(minHeight = 0))
         val room = constraints.maxHeight
@@ -57,6 +58,7 @@ internal fun Modifier.spaceDotsPlace(bare: Boolean, bottom: Dp = 0.dp): Modifier
         }
     }
 
+/** A narrow, dedicated gesture target for the spaces: a tap or a slide picks one, what is around keeps its gestures. */
 @Composable
 internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<String>, onPick: (Int) -> Unit, modifier: Modifier) {
     val slot = 24.dp
@@ -90,7 +92,7 @@ internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<Strin
                 }
             }
             .semantics {
-                // current -1: none picked (All spaces, chosen elsewhere); next goes to the first, previous to the last
+                // current -1: none picked (All spaces, chosen in the menu); next goes to the first, previous to the last
                 contentDescription = if (current < 0) "Space: All spaces. Tap or slide to pick one of $count."
                 else "Space: ${names.getOrNull(current)}, ${current + 1} of $count. Tap or slide to change."
                 customActions = listOf(CustomAccessibilityAction("Previous space") {
@@ -120,24 +122,22 @@ internal fun SpaceDots(count: Int, current: Int, color: Color, names: List<Strin
 }
 
 /**
- * A narrow, dedicated gesture target: list scrolling and task swipes outside it keep their usual meaning.
- * Only the spaces: All spaces is the All button at the top of each overview, and with it no dot is picked.
+ * Labs: the dots of the spaces on Tasks, Notes, Focus and Timeline too, in a pill where Add has them: a tap or a slide
+ * shows another space in every overview. Only the spaces: All spaces is in the menu, and with it no dot is picked.
  */
 @Composable
-internal fun SpaceNavigationRail(spaces: List<Space>, scope: SpaceId?, onPick: (SpaceId) -> Unit, modifier: Modifier = Modifier) {
+internal fun SpaceRail(spaces: List<Space>, current: SpaceId?, onPick: (SpaceId) -> Unit, modifier: Modifier = Modifier) {
     if (spaces.isEmpty()) return
     val haptic = LocalHapticFeedback.current
-    val current = spaces.indexOfFirst { it.id == scope }
-    val color = spaces.getOrNull(current)?.ink ?: Ink.Accent
+    val at = spaces.indexOfFirst { it.id == current }
     SpaceDots(
-        count = spaces.size, current = current, color = color,
-        names = spaces.map { it.name },
+        count = spaces.size, current = at, color = spaces.getOrNull(at)?.ink ?: Ink.Accent, names = spaces.map { it.name },
         // the dots call this only for another dot: a slide back to where it started picks it again
-        onPick = { index ->
-            onPick(spaces[index].id)
+        onPick = { i ->
+            onPick(spaces[i].id)
             haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
         },
-        modifier = modifier.spaceDotsPlace(bare = false).background(Ink.Elevated, RoundedCornerShape(24.dp))
+        modifier = modifier.spaceDotsPlace(inset = RailInset).background(Ink.Elevated, RoundedCornerShape(24.dp))
             .border(1.dp, Ink.Line, RoundedCornerShape(24.dp)).padding(horizontal = RailInset, vertical = 8.dp),
     )
 }

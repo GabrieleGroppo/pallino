@@ -54,10 +54,10 @@ android {
         applicationId = pallinoApplicationId
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
+        versionCode = 21
         // SemVer, set by scripts/release.sh. CI adds its build number as build metadata (-PbuildNumber=…, "+build.N"),
         // so each published APK says which one it is
-        versionName = "0.15.1" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
+        versionName = "0.16.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
     }
 
     flavorDimensions += "push"
@@ -142,6 +142,7 @@ dependencies {
     implementation(libs.work.runtime)
     "playImplementation"(platform(libs.firebase.bom))
     "playImplementation"(libs.firebase.messaging)
+    "playImplementation"(libs.mlkit.text.recognition)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
@@ -151,6 +152,8 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.animation)
     implementation(libs.compose.material3)
+    // the spaces' icons in the side menu
+    implementation(libs.graphics.shapes)
     implementation(libs.room.runtime)
     // installs the Baseline Profile on phones whose store doesn't
     implementation(libs.profileinstaller)

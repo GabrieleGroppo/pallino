@@ -1,10 +1,12 @@
 package com.gabriele.pallino.data
 
+import com.gabriele.pallino.data.tasks.Proposed
 import com.gabriele.pallino.logic.TaskParse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
 
 class PeopleTest {
     private fun store() = editor().apply {
@@ -25,7 +27,52 @@ class PeopleTest {
         assertEquals(ME, add(s, "Pay the deposit @me").who)
         assertEquals(ME, add(s, "Pagare la caparra @io").who)
         assertEquals(ME, add(s, "Print the menu @gabriele").who)
-        assertEquals("", add(s, "Nobody's").who)
+        // and you when it says nobody
+        assertEquals(ME, add(s, "Buy the candles").who)
+    }
+
+    @Test
+    fun aTaskIsYoursUnlessItSaysWhoItIsForHoweverItIsMade() {
+        val s = store()
+        val parent = add(s, "Organise the party @luca")
+        assertEquals(ME, s.addSubtask(parent.id, Task(tid(0), sid(0), "Book the hall"))!!.who)
+        assertEquals("Anna Maria", s.addSubtask(parent.id, Task(tid(0), sid(0), "Print the menu", who = "anna"))!!.who)
+        // extracted from a note, and listed in the front matter of one imported
+        val note = s.addNote(Note(NoteId(""), sid(0), "Meeting", "Call the caterer. Luca pays the deposit."))
+        val made = s.addProposed(
+            listOf(Proposed(Task(tid(1), sid(0), "Call the caterer", noteId = note.id)), Proposed(Task(tid(2), sid(0), "Pay the deposit", who = "Luca", noteId = note.id))),
+            listOf(0, 1), null,
+        )
+        assertEquals(listOf(ME, "Luca"), made.map { it.who })
+        s.importNotes(listOf(ImportedNote("Menu", emptyList(), listOf("Buy the rice"), "Risotto")), sid(0))
+        assertEquals(ME, s.tasks.first { it.title == "Buy the rice" }.who)
+    }
+
+    @Test
+    fun nobodyIsStillAChoiceAndNothingMadeBeforeChanges() {
+        val s = store()
+        val t = add(s, "Buy the candles")
+        s.updateTask(t.copy(who = ""))
+        assertEquals("", s.task(t.id)!!.who)
+        // ticked, deleted and put back, it stays nobody's
+        s.setDone(t.id)
+        assertTrue(s.restore(s.deleteTree(t.id)))
+        assertEquals("", s.tasks.first { it.title == "Buy the candles" }.who)
+    }
+
+    @Test
+    fun theRemindersOfSomeoneElsesTaskAreTheirsToTakeOff() {
+        val s = store()
+        val nine = LocalDateTime.of(2026, 11, 25, 9, 0)
+        fun task(text: String) = s.addTask(TaskParse(text).toTask(sid(0)).copy(reminders = listOf(Reminder.At(nine), Reminder.Before(10))))
+        val mine = task("Call the bank")
+        val lucas = task("Call the caterer @luca")
+        val nobodys = task("Water the plants").also { s.updateTask(it.copy(who = "")) }
+        s.dropPastReminders(nine.plusMinutes(1))
+        assertEquals(listOf(Reminder.Before(10)), s.task(mine.id)!!.reminders)
+        assertEquals(listOf(Reminder.Before(10)), s.task(nobodys.id)!!.reminders)
+        // Luca's phone may not have shown it yet
+        assertEquals(listOf(Reminder.At(nine), Reminder.Before(10)), s.task(lucas.id)!!.reminders)
     }
 
     @Test

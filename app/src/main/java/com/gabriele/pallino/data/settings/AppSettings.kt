@@ -16,12 +16,11 @@ data class AppSettings(
     val firstName: String = "",
     val lastName: String = "",
     val theme: ThemeMode = ThemeMode.System,
-    val lowColour: Boolean = false,
+    val lowColour: Boolean = true,
     /** Material You: the lists, sheets and menus take their colours from the phone's wallpaper (Android 12 and later). */
     val materialYou: Boolean = false,
     /** The typeface of notes. */
     val noteFont: NoteFont = NoteFont.Default,
-    val swipeRight: SwipeAction = SwipeAction.Complete,
     val swipeLeft: SwipeAction = SwipeAction.Snooze,
     /** Minutes before a task with a time it reminds of it (0 at its time), or null for none. */
     val reminderLead: Int? = 0,
@@ -37,10 +36,11 @@ data class AppSettings(
     val quickToggles: QuickToggleOrder = QuickToggleOrder(),
     /** The times of "tomorrow morning", "this afternoon", "domani sera" in a task with no time written. */
     val dayParts: DayParts = DayParts(),
-    val sharedNavigation: Boolean = false,
-    /** One space on every tab: the one picked on Notes, Tasks or Add is the space of the others. */
-    val syncSpaces: Boolean = false,
+    /** How long a pomodoro's focus and its break last (Focus → the tomato). */
+    val pomodoro: PomodoroLengths = PomodoroLengths(),
     val autoBackup: Boolean = true,
+    /** Labs: the dots of the spaces on Tasks, Notes, Focus and Timeline too, as on Add. */
+    val spaceDots: Boolean = false,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),
     val navigation: NavigationPreferences = NavigationPreferences(),
     /** The space Add writes to. */

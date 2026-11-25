@@ -369,8 +369,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(8.dp))
             Section("Swipe on a task")
             val swipeOptions = SwipeAction.entries.map { it to it.label }
-            OptionsCard("Swipe right", "In the task list, from left to right.", swipeOptions, settings.swipeRight, wrap = true) { change { s -> s.copy(swipeRight = it) } }
-            OptionsCard("Swipe left", "From right to left. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
+            OptionsCard("Swipe left", "From right to left; from left to right opens the menu. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
 
             Spacer(Modifier.height(8.dp))
             Section("Appearance")
@@ -389,10 +388,10 @@ fun ProfileScreen(
                 fontOf = { it.family },
             ) { change { s -> s.copy(noteFont = it) } }
             SettingSwitch(
-                "Low colour",
-                "Grey headers instead of the space's colour. Its name, dots and main buttons keep the colour.",
-                settings.lowColour,
-            ) { change { s -> s.copy(lowColour = it) } }
+                "High colour",
+                "Headers in the space's colour. Off, they are grey: the space's name, dots and main buttons keep its colour.",
+                !settings.lowColour,
+            ) { change { s -> s.copy(lowColour = !it) } }
             // the wallpaper's colours exist from Android 12: before it the switch would do nothing, so it isn't shown
             if (WallpaperColours.supported) {
                 SettingSwitch(
@@ -404,20 +403,7 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("Navigation")
-            ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder tabs or choose which ones to show") { showNavigation = true }
-            SettingSwitch(
-                "Search at the top",
-                "A search bar next to the logo on Add, in place of the Search tab. Swipe down on Add to search.",
-                settings.navigation.searchOnTop,
-            ) { change { s -> s.copy(navigation = s.navigation.copy(searchOnTop = it)) } }
-            // the Labs' shared navigation shares the space too: then this one is on and can't be turned off here
-            SettingSwitch(
-                "Same space on every tab",
-                if (settings.sharedNavigation) "On with Shared space navigation, in Labs."
-                else "Pick a space in Notes, Tasks or Add and the other tabs are on it too. All, in Notes and Tasks, shows every space; Add keeps the last one.",
-                settings.syncSpaces || settings.sharedNavigation,
-                enabled = !settings.sharedNavigation,
-            ) { change { s -> s.copy(syncSpaces = it) } }
+            ActionRow(AppIcons.Sliders, "Navigation bar", "Reorder the tabs, or hide Focus") { showNavigation = true }
 
             Spacer(Modifier.height(8.dp))
             Section("Add")
@@ -532,11 +518,10 @@ fun ProfileScreen(
             ) { change { s -> s.copy(spaceOpening = s.spaceOpening.copy(enabled = it)) } }
             ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
             SettingSwitch(
-                "Shared space navigation (experimental)",
-                "Space dots on Tasks, Notes and Focus too. Your selection follows you between tabs; All, at the top of the overviews, shows every space. Turn off for the chips again: the tabs keep one space only with Same space on every tab.",
-                settings.sharedNavigation,
-            ) { change { s -> s.copy(sharedNavigation = it) } }
-
+                "Space dots (experimental)",
+                "The dots of Add on Tasks, Notes, Focus and Timeline too, at the right edge: a tap or a slide shows another space on every tab. All spaces is in the menu.",
+                settings.spaceDots,
+            ) { change { s -> s.copy(spaceDots = it) } }
             Text(
                 "Pallino $version\nEverything is saved on this phone. With Pallino Cloud on, your profile is kept in your account too.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,

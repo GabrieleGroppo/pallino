@@ -68,6 +68,7 @@ import com.gabriele.pallino.logic.notes.MarkdownTable
 import com.gabriele.pallino.logic.notes.References
 import com.gabriele.pallino.logic.notes.noteReferences
 import com.gabriele.pallino.logic.notes.inlineSegments
+import com.gabriele.pallino.logic.notes.isDiagram
 import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.fadeScrollEdges
@@ -196,7 +197,7 @@ private fun PreviewBlock(shown: Shown, h: Header, md: (String) -> AnnotatedStrin
     val b = shown.block
     when (b.kind) {
         BlockKind.Image -> NotePicture(b.marker, b.text, pictures[pictureName(b.marker)], h.fg)
-        BlockKind.Code -> CodeBlock(b.text, h)
+        BlockKind.Code -> if (b.isDiagram) DiagramBlock(b.text, h) else CodeBlock(b.text, h)
         BlockKind.Math -> MathBlock(b.text, h)
         BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
         BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
@@ -391,7 +392,7 @@ private fun MathBlock(latex: String, h: Header) {
  * press selects it, to copy.
  */
 @Composable
-private fun CodeBlock(code: String, h: Header) {
+internal fun CodeBlock(code: String, h: Header) {
     val scroll = rememberScrollState()
     SelectionContainer {
         Box(

@@ -26,7 +26,7 @@ class BookmarkScreenTest {
         rule.setContent {
             com.gabriele.pallino.ui.capture.CaptureScreen(
                 CaptureUiState(isLoading = false, space = space, spaces = listOf(space), bookmarkUrl = page.url, bookmarkPreview = page),
-                { if (it is CaptureAction.NoteWritten) saved = it.note }, state, Toaster(), {}, {},
+                { if (it is CaptureAction.NoteWritten) saved = it.note }, state, Toaster(), {},
             )
         }
         rule.onNodeWithContentDescription("Bookmark URL").performTextReplacement(page.url)

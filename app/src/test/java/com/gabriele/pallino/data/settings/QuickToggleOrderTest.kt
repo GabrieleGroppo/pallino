@@ -25,6 +25,6 @@ class QuickToggleOrderTest {
         assertEquals(listOf(QuickToggle.Style, QuickToggle.Date, QuickToggle.Project), order.move(QuickToggle.Date, -1).order.take(3))
         assertEquals(listOf(QuickToggle.Project, QuickToggle.Style), order.move(QuickToggle.Style, 1).order.take(2))
         assertEquals(order, order.move(QuickToggle.Style, -1))
-        assertEquals(order, order.move(QuickToggle.Template, 1))
+        assertEquals(order, order.move(QuickToggle.entries.last(), 1))
     }
 }

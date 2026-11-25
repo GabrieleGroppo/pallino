@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -86,8 +87,12 @@ import java.time.temporal.ChronoUnit
 /* Chips and choices shared by the overviews (Tasks, Notes) and their filter sheets. */
 
 @Composable
-fun ScopeChip(name: String, on: Boolean, dot: Color?, strong: Color, onStrong: Color, h: Header, height: Dp = 44.dp, onClick: () -> Unit) {
+fun ScopeChip(
+    name: String, on: Boolean, dot: Color?, strong: Color, onStrong: Color, h: Header, height: Dp = 44.dp, icon: ImageVector? = null,
+    onClick: () -> Unit,
+) {
     val shape = RoundedCornerShape(22.dp)
+    val fg = if (on) onStrong else h.fg
     Row(
         Modifier
             .height(height)
@@ -96,12 +101,13 @@ fun ScopeChip(name: String, on: Boolean, dot: Color?, strong: Color, onStrong: C
             .border(1.dp, if (on) strong else h.line, shape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = if (on) "$name, selected" else name }
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = if (icon != null) 14.dp else 18.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (icon != null) 6.dp else 8.dp),
     ) {
         if (dot != null) Box(Modifier.size(10.dp).background(dot, CircleShape))
-        Text(name, color = if (on) onStrong else h.fg, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+        if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
+        Text(name, color = fg, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
     }
 }
 
