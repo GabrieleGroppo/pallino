@@ -246,11 +246,16 @@ private fun MenuEntry(
 }
 
 /**
- * The top of an overview: ☰ at the left, Search and the screen's own [actions] at the right. The
- * page's [title] comes here, small, as its big title goes up ([titleShown] from 0 to 1).
+ * The top of an overview: ☰ at the left, Search and the screen's own [actions] at the right, [beforeSearch] just
+ * left of Search (Focus's tomato). The page's [title] comes here, small, as its big title goes up ([titleShown] from
+ * 0 to 1).
  */
 @Composable
-fun MenuBar(h: Header, title: String, titleShown: Float, onMenu: () -> Unit, onSearch: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+fun MenuBar(
+    h: Header, title: String, titleShown: Float, onMenu: () -> Unit, onSearch: () -> Unit,
+    beforeSearch: @Composable RowScope.() -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
@@ -264,6 +269,7 @@ fun MenuBar(h: Header, title: String, titleShown: Float, onMenu: () -> Unit, onS
                 // read once, from the big title, while this one can't be seen
                 .then(if (titleShown < 0.6f) Modifier.clearAndSetSemantics {} else Modifier),
         )
+        beforeSearch()
         RoundIconButton(AppIcons.Search, "Search", onSearch, iconSize = 22.dp, background = fill, tint = h.fg)
         actions()
     }
@@ -302,7 +308,7 @@ fun TopOnNewChoice(shown: Any?, toTop: suspend () -> Unit) {
     }
 }
 
-/** What an overview (Tasks, Notes, Focus) does: opens the menu, Search, Add. */
+/** What an overview (Tasks, Notes, Focus) does: opens the menu, Search, Add (a + on Tasks and Notes only). */
 class MenuActions(val onMenu: () -> Unit, val onSearch: () -> Unit, val onAdd: () -> Unit)
 
 /** The height of the navigation bar's items (Material's), above the phone's own bar: the + goes above it. */
