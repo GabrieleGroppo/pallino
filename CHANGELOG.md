@@ -29,9 +29,9 @@ Tests, docs, refactors and CI get no line.
 ### Added
 
 - A side menu, as the web app's on a phone. ☰, or a swipe to the right on Tasks, Notes or Focus, opens the spaces with
-  their Inbox and projects, and how much each holds; the one picked is shown in Tasks and Notes. Add is a + over the
-  lists, Search is at the top, the chips are views (Today, Next 7 days, Assigned to me; Notes, Lists, Bookmarks), and the
-  app opens on Tasks.
+  their Inbox and projects, and how much each holds; the one picked is shown in Tasks and Notes. Add is a + over Tasks
+  and Notes (Focus has none), Search is at the top, the chips are views (Today, Next 7 days, Assigned to me; Notes,
+  Lists, Bookmarks), and the app opens on Tasks.
 - Each space has an icon, the shape of its colour, and so have the kinds of note.
 - A pull down at the top of any page opens Search; Back returns to the page.
 - Notes has your filters in the place of the tags: + makes one (type, pinned, tag, content) and keeps it under a name, a

@@ -181,11 +181,12 @@ class SideMenuScreenTest {
         shot("10_menu_high_colour")
     }
 
-    @Test fun focusHasTheTomatoInTheBarJustLeftOfSearch() = withTheMenu {
+    @Test fun focusHasTheTomatoInTheBarJustLeftOfSearchAndNoPlus() = withTheMenu {
         shows("7 open")
         rule.onNodeWithText("Focus").performClick()
         shows("ranked by importance")
         shot("11_focus")
+        rule.onAllNodesWithContentDescription("Add").assertCountEquals(0)
         val tomato = rule.onNodeWithContentDescription("Pomodoro").fetchSemanticsNode().boundsInRoot
         val search = rule.onNodeWithContentDescription("Search").fetchSemanticsNode().boundsInRoot
         assertEquals(search.center.y, tomato.center.y, 1f)
