@@ -190,6 +190,32 @@ class TaskSyncTest {
         assertEquals(SyncCheck.UpToDate, b.sync.check())
     }
 
+    @Test fun aTaskMadeWithoutSayingWhoIsForItsMakerOnTheAccountToo() = runBlocking {
+        val a = Phone()
+        val b = Phone()
+        a.synced()
+        val made = a.add(Task(TaskId.new(), a.data.edit { spaces.first().id }, "Call the plumber"))
+        assertEquals(ME, made.who)
+        a.synced()
+        // "me" never travels: the membership in that space, which a space not shared has too
+        val up = server.task(made.id.value)!!
+        assertEquals(server.membership(up.str("space_id")!!), up.getValue("data").jsonObject.str("who"))
+        b.synced()
+        assertEquals(ME, b.task("Call the plumber").who)
+        // one made on another client for nobody stays nobody's here
+        server.putTask("6f0c0000-0000-4000-8000-0000000000c1", up.str("space_id")!!, buildJsonObject { put("schema", 1); put("title", "Anyone's"); put("who", "") })
+        a.synced()
+        assertEquals("", a.task("Anyone's").who)
+    }
+
+    @Test fun aTaskMadeBeforeItsSpaceIsOnTheAccountGoesUpInTheSameRound() = runBlocking {
+        val a = Phone()
+        val made = a.add(Task(TaskId.new(), a.data.edit { spaces.first().id }, "Made offline"))
+        a.synced()
+        assertEquals(ME, a.task("Made offline").who)
+        assertEquals(server.membership(server.spaces.keys.single()), server.task(made.id.value)!!.getValue("data").jsonObject.str("who"))
+    }
+
     @Test fun whoIsAMembershipOnTheAccountAndANameHere() = runBlocking {
         val a = Phone()
         a.synced()

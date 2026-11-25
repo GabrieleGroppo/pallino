@@ -561,8 +561,9 @@ private fun TaskRow(
                         Icon(if (expanded) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = c.ink, modifier = Modifier.size(18.dp))
                     }
                 }
-                if (t.who.isNotEmpty()) {
-                    val you = t.who == ME
+                val you = t.who == ME
+                // with nobody else in the space, every task is yours: nothing to say
+                if (t.who.isNotEmpty() && (!you || c.people.isNotEmpty())) {
                     Box(
                         Modifier
                             .padding(top = 1.dp)

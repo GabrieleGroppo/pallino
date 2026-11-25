@@ -3,6 +3,7 @@ package com.gabriele.pallino.logic
 import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.tid
 import com.gabriele.pallino.data.inDays
+import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Reminder
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.decodeReminders
@@ -132,6 +133,20 @@ class ReminderTest {
         // 10 min before instead of at the time; or none
         assertEquals(today.atTime(16, 50), alarms(listOf(call.copy(reminders = emptyList())), today, lead = 10).single().at)
         assertTrue(alarms(listOf(call.copy(reminders = emptyList())), today, lead = null).isEmpty())
+    }
+
+    @Test
+    fun onlyYoursAndNobodysGoOff() {
+        val tasks = listOf(
+            Task(tid(1), sid(0), "Mine", day = today, time = "5:00 PM", who = ME),
+            Task(tid(2), sid(0), "Luca's", day = today, time = "5:00 PM", who = "Luca", deadline = today.plusDays(1), reminders = listOf(at(today, 16))),
+            Task(tid(3), sid(0), "Nobody's", day = today, time = "6:00 PM"),
+            Task(tid(4), sid(0), "Luca's, left behind", day = today.minusDays(1), who = "Luca"),
+            Task(tid(5), sid(0), "Luca's tomorrow", day = today.plusDays(1), who = "Luca"),
+        )
+        assertEquals(listOf(Alarm(tid(1), today.atTime(17, 0)), Alarm(tid(3), today.atTime(18, 0))), alarms(tasks, today, lead = 0))
+        assertEquals(Summary("Today: 2 tasks", "Mine, Nobody's", listOf("5:00 PM · Mine", "6:00 PM · Nobody's")), morningSummary(tasks, today))
+        assertEquals(Summary("Still open today: 2 tasks", "", listOf("Today · Mine", "Today · Nobody's")), eveningSummary(tasks, today))
     }
 
     @Test
