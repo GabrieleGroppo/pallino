@@ -102,9 +102,12 @@ internal fun CardPicture(path: String, caption: String, color: Color) {
     }
 }
 
-/** [file] on the whole screen, on black: pinch to zoom in, drag to move, a tap to close. */
+/**
+ * [file] on the whole screen, on black (or [background]: a diagram, which is transparent, on its page's colour): pinch
+ * to zoom in, drag to move, a tap to close.
+ */
 @Composable
-private fun PictureViewer(file: File, caption: String, onClose: () -> Unit) {
+internal fun PictureViewer(file: File, caption: String, background: Color = Color.Black, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         var scale by remember { mutableFloatStateOf(1f) }
         var offset by remember { mutableStateOf(Offset.Zero) }
@@ -112,7 +115,7 @@ private fun PictureViewer(file: File, caption: String, onClose: () -> Unit) {
             scale = (scale * change).coerceIn(1f, 5f)
             offset = if (scale == 1f) Offset.Zero else offset + pan
         }
-        Box(Modifier.fillMaxSize().background(Color.Black).clickable(onClickLabel = "Close", onClick = onClose), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(background).clickable(onClickLabel = "Close", onClick = onClose), contentAlignment = Alignment.Center) {
             AsyncImage(
                 model = file,
                 contentDescription = caption.ifBlank { "Picture" },

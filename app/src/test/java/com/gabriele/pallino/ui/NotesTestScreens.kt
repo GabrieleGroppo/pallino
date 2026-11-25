@@ -12,6 +12,7 @@ import com.gabriele.pallino.data.TestData
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.notes.NoteRoute
 import com.gabriele.pallino.ui.notes.NoteViewModel
 import com.gabriele.pallino.ui.notes.NotesMode
@@ -22,6 +23,7 @@ import com.gabriele.pallino.ui.capture.CaptureState
 import com.gabriele.pallino.ui.capture.CaptureViewModel
 import com.gabriele.pallino.ui.focus.FocusRoute
 import com.gabriele.pallino.ui.focus.FocusViewModel
+import com.gabriele.pallino.ui.focus.PomodoroViewModel
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.ui.tasks.TaskCommands
 import com.gabriele.pallino.ui.tasks.TaskRoute
@@ -30,6 +32,9 @@ import com.gabriele.pallino.ui.tasks.TasksRoute
 import com.gabriele.pallino.ui.tasks.TasksViewModel
 
 /* The notes screens as the app shows them, with their ViewModels on a store's repositories, for screen tests. */
+
+/** The menu, Search and the + of a screen on its own: they go nowhere. */
+private val NoMenu = MenuActions({}, {}, {})
 
 /** Shows the messages the ViewModels post with [toaster], as the app's root does. */
 @Composable
@@ -56,7 +61,10 @@ fun NotesScreen(
             container.messages, container.appScope, SavedStateHandle(), Dispatchers.Unconfined,
         )
     }
-    NotesRoute(model, onNav, onOpenNote, onOpenArchive, onBack, onOpenTemplates, onCreateTemplate)
+    NotesRoute(
+        model, onNav, onOpenNote, onOpenArchive, onBack, onOpenTemplates, onCreateTemplate,
+        menu = if (mode == NotesMode.Notes) NoMenu else null,
+    )
 }
 
 @Composable
@@ -85,7 +93,7 @@ fun TasksScreen(
             TaskCommands(container.tasks, container.messages),
         )
     }
-    TasksRoute(model, onNav, onOpenTask, noteFilter, onClearNoteFilter)
+    TasksRoute(model, onNav, onOpenTask, noteFilter, onClearNoteFilter, NoMenu)
 }
 
 @Composable
@@ -99,18 +107,21 @@ fun TaskScreen(
 
 @Composable
 fun CaptureScreen(
-    data: TestData, state: CaptureState, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenProfile: () -> Unit,
+    data: TestData, state: CaptureState, toaster: Toaster, onClose: () -> Unit = {},
 ) {
     val container = data.container
     ShowMessages(container, toaster)
     val model = remember(container) {
         CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings, container.messages)
     }
-    CaptureRoute(model, state, toaster, onNav, onOpenProfile)
+    CaptureRoute(model, state, toaster, onClose)
 }
 
 @Composable
-fun FocusScreen(data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}) {
+fun FocusScreen(
+    data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {},
+    pomodoro: PomodoroViewModel? = null, onOpenPomodoro: () -> Unit = {},
+) {
     val container = data.container
     ShowMessages(container, toaster)
     val model = remember(container) {
@@ -119,5 +130,5 @@ fun FocusScreen(data: TestData, toaster: Toaster, onNav: (NavTab) -> Unit, onOpe
             container.trash, container.messages,
         )
     }
-    FocusRoute(model, onNav, onOpenTask)
+    FocusRoute(model, onNav, onOpenTask, pomodoro = pomodoro, onOpenPomodoro = onOpenPomodoro, menu = NoMenu)
 }

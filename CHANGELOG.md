@@ -18,11 +18,43 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Breaking
+
+- The side menu is how one moves among the spaces and their projects. Gone are the chips of spaces and projects on Tasks
+  and Notes (the archive and the templates keep theirs), Labs → Shared space navigation with its dots on every tab, Same
+  space on every tab, Search at the top, and Add and Search as tabs. Every tab shows one space: where they had their own,
+  Tasks' stays, and Add keeps the one it writes in. A swipe to the right on a task opens the menu: its action and its
+  setting are gone.
+
 ### Added
 
+- A side menu, as the web app's on a phone. ☰, or a swipe to the right on Tasks, Notes, Focus or Timeline, opens the
+  spaces with their Inbox and projects, and how much each holds; the one picked is shown in Tasks and Notes. Add is a +
+  over Tasks and Notes (Focus has none), Search is at the top, the chips are views (Today, Next 7 days, Assigned to me;
+  Notes, Lists, Bookmarks), and the app opens on Tasks.
+- Each space has an icon, the shape of its colour, and so have the kinds of note.
+- A pull down at the top of any page opens Search; Back returns to the page.
+- Notes has your filters in the place of the tags: + makes one (type, pinned, tag, content) and keeps it under a name, a
+  tap applies it or takes it off, a long press renames or deletes it. They are in the backups.
+- A pomodoro timer on Focus: the tomato at the top, next to Search, opens it. The focus and the break last as long as
+  you set (25 and 5 minutes to start with); start, pause, skip or stop it, and a notification rings when the focus ends
+  and when the break ends, with the app closed too. While one is going, the tomato shows the time left.
+- Diagrams in notes: a ```` ```mermaid ```` code block (flowchart, sequence, class, state, ER, gantt, pie, mind map
+  and the other Mermaid diagrams) is drawn in the preview, on the cards and in the printed PDF, in the colours of the
+  space and without the network. A tap opens it on the whole screen, to zoom in; one with a mistake shows its code and
+  what is wrong.
+- Text from a photo: a button in the note editor writes the text of a picked photo where the cursor is; Notes → ⋯ →
+  Note from a photo makes a new note of it, and Add has a Photo text quick toggle for notes. The photo is read on the
+  phone with ML Kit (Play builds), or, with Profile → AI → Text of photos in the cloud, by Gemini with your Google AI
+  Studio key, which also reads handwriting and gives lists, to-dos and tables back as Markdown.
 - Timeline, a new tab: the day from the top down with every space together. The tasks with a time hang on a line, each
   as long as it takes, with the free time between them and a red line for now; above them, what is to be done today at
   any time, the overdue tasks and the deadlines of today included. Seven days from today to pick from at the top.
+
+### Changed
+
+- Low colour is how the app looks, with grey headers; High colour, in Profile → Appearance, brings the spaces' colours
+  back to them. Who had chosen either keeps it.
 
 ## [0.15.1] - 2026-11-23
 

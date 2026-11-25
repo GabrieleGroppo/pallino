@@ -158,18 +158,17 @@ fun Pill(
 typealias NavTab = NavDestination
 
 internal fun navigationIcon(destination: NavTab, selected: Boolean = false): ImageVector = when (destination) {
-    NavTab.Add -> AppIcons.Plus
     NavTab.Focus -> if (selected) AppIcons.StarFilled else AppIcons.Star
     NavTab.Timeline -> AppIcons.Timeline
     NavTab.Tasks -> AppIcons.ListCheck
     NavTab.Notes -> AppIcons.NoteDoc
-    NavTab.Search -> AppIcons.Search
 }
 
 /** One renderer for all primary destinations, in the user's chosen order and visibility. */
 @Composable
 fun BottomNav(
-    selected: NavTab,
+    /** The tab shown, or null on a page that isn't one of them (Search). */
+    selected: NavTab?,
     activeBg: Color,
     activeFg: Color,
     onSelect: (NavTab) -> Unit,
@@ -182,7 +181,7 @@ fun BottomNav(
             val icon = navigationIcon(tab, selected == tab)
             NavigationBarItem(
                 selected = selected == tab,
-                onClick = { if (selected != tab || tab == NavTab.Search) onSelect(tab) },
+                onClick = { if (selected != tab) onSelect(tab) },
                 icon = { Icon(icon, null, modifier = Modifier.size(24.dp)) },
                 label = { Text(label, fontSize = 12.sp, fontWeight = if (selected == tab) FontWeight.Bold else FontWeight.Medium) },
                 alwaysShowLabel = true,

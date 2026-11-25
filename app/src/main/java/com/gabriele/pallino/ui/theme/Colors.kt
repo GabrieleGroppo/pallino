@@ -62,8 +62,8 @@ val Space.pale get() = tones.container
 object Appearance {
     var theme by mutableStateOf(ThemeMode.System)
     var systemDark by mutableStateOf(false)
-    /** Low colour: headers become neutral, and a space's colour is kept for its name, dots and main buttons. */
-    var lowColour by mutableStateOf(false)
+    /** Low colour, unless high colour is chosen: neutral headers, with a space's colour for its name, dots and main buttons. */
+    var lowColour by mutableStateOf(true)
     /** Material You: the neutral colours ([Ink]) come from the phone's wallpaper, when it has some ([wallpaper]). */
     var materialYou by mutableStateOf(false)
     /** The wallpaper's colours, null before Android 12. */
@@ -128,6 +128,14 @@ object Ink {
     val Danger get() = you?.error ?: if (dark) Color(0xFFFF8A80) else Color(0xFFB3261E)
     /** The word pallino on sheets and pages (not on a space's header): the brand's brown, white in the dark. */
     val Wordmark get() = if (dark) Color.White else Brand.Brown
+}
+
+/** The pomodoro's tomato in red and green, whatever the theme: on Focus and its Pomodoro page. */
+object PomodoroColours {
+    /** The tomato, and the focus on the Pomodoro page. */
+    val Focus = Color(0xFFE5483B)
+    /** Its leaves, and the break. */
+    val Break = Color(0xFF34A853)
 }
 
 /**

@@ -38,7 +38,7 @@ data class ShareBookmarkUiState(
     val savedIn: String? = null,
     val error: String? = null,
     val theme: ThemeMode = ThemeMode.System,
-    val lowColour: Boolean = false,
+    val lowColour: Boolean = true,
     val materialYou: Boolean = false,
 ) {
     val space: Space? get() = spaces.firstOrNull { it.id == spaceId }

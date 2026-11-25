@@ -32,7 +32,7 @@ veloce un telefono.
 
 | Test | Cosa misura |
 |------|-------------|
-| `StartupBenchmark.coldStartWithoutProfile` | Avvio a freddo fino ad Add, senza compilazione anticipata |
+| `StartupBenchmark.coldStartWithoutProfile` | Avvio a freddo fino a Tasks, senza compilazione anticipata |
 | `StartupBenchmark.coldStartWithProfile` | Lo stesso con il Baseline Profile |
 | `NotesBenchmark.openNotes` | Tocco su Notes, card della nota pesante a schermo, griglia scorsa giù e su: durata dei frame |
 | `NotesBenchmark.writeInTheHeavyNote` | Dieci lettere scritte e cancellate nella nota da 150 KB: durata dei frame |

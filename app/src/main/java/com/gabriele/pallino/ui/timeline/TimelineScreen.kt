@@ -64,6 +64,8 @@ import com.gabriele.pallino.ui.BottomNav
 import com.gabriele.pallino.ui.NavTab
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
+import com.gabriele.pallino.ui.menu.MenuActions
+import com.gabriele.pallino.ui.menu.MenuBar
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import com.gabriele.pallino.ui.theme.container
@@ -76,9 +78,9 @@ import java.util.Locale
 
 /** Timeline ([TimelineViewModel]); the lifecycle boundary. */
 @Composable
-fun TimelineRoute(viewModel: TimelineViewModel, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}) {
+fun TimelineRoute(viewModel: TimelineViewModel, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, menu: MenuActions) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    TimelineScreen(state, viewModel::onAction, onNav, onOpenTask)
+    TimelineScreen(state, viewModel::onAction, onNav, onOpenTask, menu)
 }
 
 /** Width of the times on the left, and of the track the tasks hang on. */
@@ -98,6 +100,8 @@ fun TimelineScreen(
     onAction: (TimelineAction) -> Unit,
     onNav: (NavTab) -> Unit,
     onOpenTask: (TaskId) -> Unit = {},
+    /** ☰ and Search at the top; as Focus, Timeline has no +. */
+    menu: MenuActions,
 ) {
     val h = NeutralHeader
     val plan = state.plan
@@ -105,9 +109,10 @@ fun TimelineScreen(
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize().background(h.bg)) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
-            Column(Modifier.statusBarsPadding().padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = 20.dp)) {
+            val title = dayLabel(day, state.today).let { if (it == "Overdue") dateLabel(day) else it }
+            Box(Modifier.statusBarsPadding()) { MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch) }
+            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 20.dp)) {
                 Column(Modifier.collapsible(collapsing)) {
-                    val title = dayLabel(day, state.today).let { if (it == "Overdue") dateLabel(day) else it }
                     Text(title, color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
                     Text(summary(state), color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
                 }

@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gabriele.pallino.data.NavDestination
 import com.gabriele.pallino.data.NavigationPreferences
 
 /** Presentation only: all normalization, movement and visibility rules live in NavigationPreferences. */
@@ -31,10 +30,9 @@ internal fun NavigationSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Navigation bar", color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                // the order and the tabs shown; where Search is (Search at the top, in Profile) is a switch of its own
-                TextButton(onClick = { onChange(NavigationPreferences(searchOnTop = preferences.searchOnTop)) }) { Text("Reset", color = Ink.Text) }
+                TextButton(onClick = { onChange(NavigationPreferences()) }) { Text("Reset", color = Ink.Text) }
             }
-            Text("Move tabs with the arrows and choose which to show. Keep at least 3 tabs; Add stays visible so creation and settings are always accessible.",
+            Text("Move the tabs with the arrows. Focus and Timeline can be hidden; Tasks and Notes are always there.",
                 color = Ink.Muted, fontSize = 14.sp)
             // A preview, deliberately without navigation actions while the user is editing the bar.
             Row(Modifier.fillMaxWidth().background(Ink.Chip, RoundedCornerShape(16.dp)).padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -48,15 +46,13 @@ internal fun NavigationSettingsSheet(
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 configuration.order.forEachIndexed { index, destination ->
                     val shown = destination in visible
-                    // Search at the top of Add: no tab to show or hide here
-                    val movedUp = destination == NavDestination.Search && configuration.searchMovedUp
+                    val canHide = configuration.canHide(destination)
                     Row(Modifier.fillMaxWidth().background(Ink.Chip, RoundedCornerShape(16.dp)).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(navigationIcon(destination), null, tint = if (shown) Ink.Text else Ink.Faint, modifier = Modifier.size(22.dp))
                         Column(Modifier.weight(1f)) {
                             Text(destination.label, color = if (shown) Ink.Text else Ink.Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            if (destination == NavDestination.Add) Text("Always shown", color = Ink.Faint, fontSize = 11.sp)
-                            else if (movedUp) Text("At the top of Add", color = Ink.Faint, fontSize = 11.sp)
+                            if (!canHide) Text("Always shown", color = Ink.Faint, fontSize = 11.sp)
                             else if (!shown) Text("Hidden", color = Ink.Faint, fontSize = 11.sp)
                         }
                         IconButton(onClick = { onChange(configuration.move(destination, -1)) }, enabled = index > 0) {
@@ -66,7 +62,7 @@ internal fun NavigationSettingsSheet(
                             Icon(AppIcons.ChevronDown, "Move ${destination.label} down", tint = if (index < configuration.order.lastIndex) Ink.Text else Ink.Handle)
                         }
                         Switch(checked = shown, onCheckedChange = { onChange(configuration.showing(destination, it)) },
-                            enabled = !movedUp && (!shown || configuration.canHide(destination)),
+                            enabled = canHide,
                             modifier = Modifier.semantics { contentDescription = "Show ${destination.label}" },
                             colors = SwitchDefaults.colors(checkedTrackColor = Ink.Accent, checkedThumbColor = Ink.OnAccent))
                     }

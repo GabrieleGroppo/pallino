@@ -110,12 +110,14 @@ internal fun usableTemplates(ui: CaptureUiState): List<Note> =
 /**
  * The quick toggles for what is typed, next to Project. Each writes in the text what would be typed (tomorrow, !!!,
  * #tag, ;evening…), so the text stays the one place what is written is read from. A task has one for each shortcut;
- * a note its #tags, the date, a to-do and the templates; a list its #tags and the date, in its title. The screen puts
- * them in the order set in Profile.
+ * a note its #tags, the date, a to-do, the templates and the text of a photo; a list its #tags and the date, in its
+ * title. The screen puts them in the order set in Profile.
  */
 internal fun shortcutTiles(
     mode: AddMode, parse: TaskParse, state: CaptureState, ui: CaptureUiState, today: LocalDate,
     open: (Shortcut) -> Unit, startTodo: () -> Unit,
+    /** Opens the photo picker, to write the photo's text in the note; [readingPhoto] while it is read. */
+    readPhoto: () -> Unit = {}, readingPhoto: Boolean = false,
 ): Map<QuickToggle, Tile> {
     fun tile(t: QuickToggle, set: Boolean, sub: String, onClick: () -> Unit) = t to Tile(quickToggleLabel(t), quickToggleIcon(t), set, sub, onClick = onClick)
     val date = tile(QuickToggle.Date, false, today.format(NOTE_DATE)) { open(Shortcut.InsertDate) }
@@ -140,6 +142,7 @@ internal fun shortcutTiles(
             tagsTile(noteTags(state.title.text + " " + state.body.text), open),
             date,
             tile(QuickToggle.Todo, false, TODO_MARKER.trim(), startTodo),
+            tile(QuickToggle.Photo, readingPhoto, if (readingPhoto) "Reading…" else "Its text") { if (!readingPhoto) readPhoto() },
             usableTemplates(ui).takeIf { it.isNotEmpty() }?.let { t ->
                 tile(QuickToggle.Template, false, "${t.size} " + if (t.size == 1) "template" else "templates") { open(Shortcut.Template) }
             },

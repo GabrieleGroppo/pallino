@@ -10,7 +10,6 @@ import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Space
-import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.SwipeAction
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
@@ -36,7 +35,6 @@ data class TasksUiState(
     val spaces: List<Space> = emptyList(),
     /** The space shown, or null for all. */
     val space: Space? = null,
-    val sharedNavigation: Boolean = false,
     /** The projects of the space shown. */
     val projects: List<Project> = emptyList(),
     /** The filters as they apply here (a project or a person no longer here counts as any). */
@@ -50,7 +48,6 @@ data class TasksUiState(
     val today: LocalDate = LocalDate.now(),
     /** The time it is, to the minute: a task whose day and time have come is in progress. */
     val now: LocalDateTime = today.atStartOfDay(),
-    val swipeRight: SwipeAction = SwipeAction.Complete,
     val swipeLeft: SwipeAction = SwipeAction.Snooze,
     /** The user's initials, for the tasks assigned to them. */
     val initials: String = "",
@@ -58,7 +55,6 @@ data class TasksUiState(
 )
 
 sealed interface TasksAction {
-    data class ScopePicked(val space: SpaceId?) : TasksAction
     data class FiltersChanged(val filters: TaskFilters) : TasksAction
     /** Ticks or unticks a task (alone: its subtasks stay as they are). */
     data class Toggled(val id: TaskId) : TasksAction
@@ -71,7 +67,7 @@ sealed interface TasksAction {
     data class StartToggled(val id: TaskId) : TasksAction
 }
 
-/** Tasks: the space and filters left last, the tasks they show, and what can be done to them from the list. */
+/** Tasks: the space every overview shows and the filters left last, the tasks they show, and what can be done to them from the list. */
 class TasksViewModel(
     private val tasks: TaskRepository,
     notes: NoteRepository,
@@ -97,10 +93,10 @@ class TasksViewModel(
         val spaceProjects = if (scope != null) b.projects.filter { it.space == scope } else emptyList()
         val filters = prefs.filters.keeping(spaceProjects.map { it.id.value }, space?.people.orEmpty().map { it.name })
         return TasksUiState(
-            isLoading = false, spaces = b.spaces, space = space, sharedNavigation = prefs.sharedNavigation, projects = spaceProjects,
+            isLoading = false, spaces = b.spaces, space = space, projects = spaceProjects,
             filters = filters, visible = b.tasks.filter { (scope == null || it.space == scope) && filters.matches(it, b.today, b.now) },
             tasks = b.tasks, projectNames = b.projects.associate { it.id to it.name }, noteTitles = noteTitles, today = b.today, now = b.now,
-            swipeRight = prefs.swipeRight, swipeLeft = prefs.swipeLeft, initials = prefs.initials, navigation = prefs.navigation,
+            swipeLeft = prefs.swipeLeft, initials = prefs.initials, navigation = prefs.navigation,
         )
     }
 
@@ -109,7 +105,6 @@ class TasksViewModel(
         fun task(id: TaskId) = s.tasks.firstOrNull { it.id == id }
         viewModelScope.launch {
             when (action) {
-                is TasksAction.ScopePicked -> settings.showTasksOf(action.space)
                 is TasksAction.FiltersChanged -> settings.setTaskFilters(action.filters)
                 is TasksAction.Toggled -> task(action.id)?.let { t ->
                     commands.tick(t, s.tasks, listOf(t.id), s.filters.hideDone, s.today) { tasks.toggle(t.id) }
