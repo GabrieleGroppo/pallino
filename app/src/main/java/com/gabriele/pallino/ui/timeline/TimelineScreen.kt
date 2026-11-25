@@ -69,6 +69,7 @@ import com.gabriele.pallino.ui.menu.MenuBar
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import com.gabriele.pallino.ui.theme.container
+import com.gabriele.pallino.ui.theme.header
 import com.gabriele.pallino.ui.theme.ink
 import com.gabriele.pallino.ui.theme.main
 import java.time.LocalTime
@@ -88,12 +89,15 @@ private val TimeColumn = 56.dp
 private val TrackColumn = 52.dp
 private val PillWidth = 40.dp
 
+/** Of a task of another space than the one shown: there for the time it takes, out of the way. */
+private val ElsewhereWidth = 24.dp
+
 /** A task without a duration is a moment: a round pill. One with a duration grows with it, within these. */
 private val MomentHeight = 40.dp
 private val ShortestBlock = 52.dp
 private val LongestBlock = 220.dp
 
-/** Every space has the same neutral header here: the timeline holds them all. */
+/** The header is in the colour of the space shown, or neutral with all of them, as on Focus. */
 @Composable
 fun TimelineScreen(
     state: TimelineUiState,
@@ -103,7 +107,8 @@ fun TimelineScreen(
     /** ☰ and Search at the top; as Focus, Timeline has no +. */
     menu: MenuActions,
 ) {
-    val h = NeutralHeader
+    val selectedSpace = state.space
+    val h = selectedSpace?.header ?: NeutralHeader
     val plan = state.plan
     val day = plan.day
     val collapsing = rememberCollapsingHeaderState()
@@ -114,6 +119,7 @@ fun TimelineScreen(
             Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 20.dp)) {
                 Column(Modifier.collapsible(collapsing)) {
                     Text(title, color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
+                    Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Text(summary(state), color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
                 }
                 // today and the days after it
@@ -151,10 +157,13 @@ fun TimelineScreen(
             ) {
                 fun space(t: Task) = state.spaces[t.space] ?: Space("", 7, id = t.space)
                 if (plan.isEmpty) {
+                    val nothing = if (selectedSpace == null) "Nothing to do on this day." else "Nothing to do in ${selectedSpace.name} on this day."
+                    // with the other spaces' blocks below, there is nothing to explain
+                    val alone = plan.blocks.isEmpty()
                     Text(
-                        "Nothing to do on this day.\nA task with a day and a time shows here as a block: “tomorrow 9am ~1h”.",
+                        if (alone) "$nothing\nA task with a day and a time shows here as a block: “tomorrow 9am ~1h”." else nothing,
                         color = Ink.Muted, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp, horizontal = 24.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = if (alone) 64.dp else 24.dp, horizontal = 24.dp),
                     )
                 }
                 if (plan.anytime.isNotEmpty()) {
@@ -191,8 +200,8 @@ fun TimelineScreen(
             BottomNav(
                 preferences = state.navigation,
                 selected = NavTab.Timeline,
-                activeBg = Ink.NeutralContainer,
-                activeFg = Ink.Text,
+                activeBg = selectedSpace?.container ?: Ink.NeutralContainer,
+                activeFg = selectedSpace?.ink ?: Ink.Text,
                 onSelect = onNav,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -250,31 +259,32 @@ private fun CheckRing(t: Task, c: Space, inProgress: Boolean, onToggle: () -> Un
     }
 }
 
+/** [elsewhere]: of another space than the one shown. */
 @Composable
-private fun Title(t: Task) = Text(
+private fun Title(t: Task, elsewhere: Boolean = false) = Text(
     t.title,
-    color = if (t.done) Ink.Faint else Ink.Text,
-    fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium,
+    color = if (t.done || elsewhere) Ink.Faint else Ink.Text,
+    fontSize = 16.sp, lineHeight = 22.sp, fontWeight = if (elsewhere) FontWeight.Normal else FontWeight.Medium,
     textDecoration = if (t.done) TextDecoration.LineThrough else null,
 )
 
-/** The space (all of them are here), the project, the parent, the priority: what tells two tasks apart. */
+/** The space (others are here too), the project, the parent, the priority: what tells two tasks apart. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Where(t: Task, c: Space, state: TimelineUiState, extra: @Composable RowScope.() -> Unit = {}) {
+private fun Where(t: Task, c: Space, state: TimelineUiState, elsewhere: Boolean = false, extra: @Composable RowScope.() -> Unit = {}) {
     FlowRow(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Meta {
             Box(Modifier.size(8.dp).background(c.main, CircleShape))
-            Text(c.name, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(c.name, color = if (elsewhere) Ink.Faint else c.ink, fontSize = 13.sp, fontWeight = if (elsewhere) FontWeight.Normal else FontWeight.Medium)
         }
-        t.projectId?.let(state.projectNames::get)?.let { p ->
+        if (!elsewhere) t.projectId?.let(state.projectNames::get)?.let { p ->
             Meta {
                 Icon(AppIcons.Folder, null, tint = c.ink, modifier = Modifier.size(14.dp))
                 Text(p, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
-        state.parentTitles[t.id]?.let { p -> Meta { Text("Part of “$p”", color = Ink.Muted, fontSize = 13.sp) } }
-        if (t.prio < 4) Meta {
+        if (!elsewhere) state.parentTitles[t.id]?.let { p -> Meta { Text("Part of “$p”", color = Ink.Muted, fontSize = 13.sp) } }
+        if (!elsewhere && t.prio < 4) Meta {
             val col = if (t.prio == 1) Ink.Text else Ink.Muted
             Icon(AppIcons.FlagFilled, null, tint = col, modifier = Modifier.size(14.dp))
             Text(prioMarks(t.prio), color = col, fontSize = 13.sp, fontWeight = if (t.prio == 1) FontWeight.Bold else FontWeight.Medium)
@@ -345,7 +355,10 @@ private fun TimeLabel(t: LocalTime, colour: Color, strong: Boolean) {
     }
 }
 
-/** A task at its time: a pill as long as it takes, in its space's colour, filling up while it goes on. */
+/**
+ * A task at its time: a pill as long as it takes, in its space's colour, filling up while it goes on. One of another
+ * space than the one shown is thin and pale, with no ring to tick it: a tap opens it all the same.
+ */
 @Composable
 private fun BlockRow(b: TimelineItem.Block, c: Space, state: TimelineUiState, top: Boolean, bottom: Boolean, onOpen: () -> Unit, onToggle: () -> Unit) {
     val t = b.task
@@ -369,40 +382,47 @@ private fun BlockRow(b: TimelineItem.Block, c: Space, state: TimelineUiState, to
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            TimeLabel(b.start, if (t.done) Ink.Faint else Ink.Text, strong = true)
+            TimeLabel(b.start, if (t.done || b.elsewhere) Ink.Faint else Ink.Text, strong = !b.elsewhere)
             // the end, at the bottom of a pill long enough to hold both
             if (b.end != null && pill >= 72.dp) TimeLabel(b.end!!, Ink.Faint, strong = false)
         }
         Box(Modifier.width(TrackColumn).fillMaxHeight().track(Ink.Line, top, bottom), contentAlignment = Alignment.TopCenter) {
+            val width = if (b.elsewhere) ElsewhereWidth else PillWidth
             Box(
                 Modifier
-                    .width(PillWidth)
+                    .width(width)
                     .height(pill)
-                    .clip(RoundedCornerShape(PillWidth / 2))
-                    .background(if (t.done || going) c.container else c.main),
+                    .clip(RoundedCornerShape(width / 2))
+                    .background(if (t.done || going || b.elsewhere) c.container else c.main),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                if (going) Box(Modifier.fillMaxWidth().fillMaxHeight(elapsed.coerceIn(0.08f, 1f)).background(c.main))
-                Box(Modifier.size(PillWidth), contentAlignment = Alignment.Center) {
-                    if (t.done) Icon(AppIcons.CheckBold, null, tint = c.ink, modifier = Modifier.size(18.dp))
-                    // the space's initial: with every space here, it tells them apart at a glance
+                if (going) Box(
+                    Modifier.fillMaxWidth().fillMaxHeight(elapsed.coerceIn(0.08f, 1f)).background(if (b.elsewhere) c.main.copy(alpha = 0.3f) else c.main),
+                )
+                Box(Modifier.size(width), contentAlignment = Alignment.Center) {
+                    if (t.done) Icon(AppIcons.CheckBold, null, tint = c.ink, modifier = Modifier.size(if (b.elsewhere) 12.dp else 18.dp))
+                    // the space's initial: with other spaces here too, it tells them apart at a glance
+                    else if (b.elsewhere) Text(c.name.take(1).uppercase(), color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     else Text(c.name.take(1).uppercase(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
         Column(Modifier.weight(1f).padding(top = 1.dp, bottom = 16.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Title(t)
+            Title(t, b.elsewhere)
             val span = b.end?.let { "${b.start.format(clockShort)} – ${clockLabel(it)} · ${durationLabel(minutes!!)}" } ?: clockLabel(b.start)
-            Text(span, color = Ink.Muted, fontSize = 13.sp)
-            if (going) Text("Now · ${durationLabel(b.endMinute - nowMinute)} left", color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            Where(t, c, state) {
+            Text(span, color = if (b.elsewhere) Ink.Faint else Ink.Muted, fontSize = 13.sp)
+            if (going) Text(
+                "Now · ${durationLabel(b.endMinute - nowMinute)} left",
+                color = if (b.elsewhere) Ink.Faint else c.ink, fontSize = 13.sp, fontWeight = if (b.elsewhere) FontWeight.Medium else FontWeight.Bold,
+            )
+            Where(t, c, state, b.elsewhere) {
                 if (b.overlaps) {
                     Icon(AppIcons.Warning, null, tint = Ink.Danger, modifier = Modifier.size(14.dp))
                     Text("Overlaps", color = Ink.Danger, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
-        CheckRing(t, c, inProgress, onToggle)
+        if (b.elsewhere) Spacer(Modifier.width(44.dp)) else CheckRing(t, c, inProgress, onToggle)
     }
 }
 

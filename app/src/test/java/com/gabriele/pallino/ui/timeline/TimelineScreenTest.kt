@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.tid
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.theme.PallinoTheme
@@ -73,6 +74,35 @@ class TimelineScreenTest {
         rule.onNodeWithContentDescription("Search").performClick()
         assertEquals(listOf("menu", "search"), done)
         rule.onNodeWithContentDescription("Add").assertDoesNotExist()
+    }
+
+    @Test fun theOtherSpacesTakeTheirTimeButCannotBeTicked() {
+        val opened = mutableListOf<TaskId>()
+        rule.setContent {
+            PallinoTheme {
+                TimelineScreen(
+                    TimelineSamples.state(day.atTime(11, 40), space = TimelineSamples.university), {}, onNav = {}, onOpenTask = opened::add, menu = menu,
+                )
+            }
+        }
+        // the header counts the space's own
+        rule.onNodeWithText("Wed 25 Nov · 2 to do · 1 h 30 min planned").assertExists()
+        rule.onNodeWithContentDescription("In progress. Complete: Write chapter 3").assertExists()
+        rule.onNodeWithText("Pay the rent").assertDoesNotExist()
+        // lunch is there, with the free time before it, and opens; it has no ring
+        rule.onNodeWithText("1 h 20 min free").assertExists()
+        rule.onNodeWithContentDescription("Complete: Lunch with Marta").assertDoesNotExist()
+        rule.onNodeWithText("Lunch with Marta").performScrollTo().performClick()
+        assertEquals(listOf(tid(4)), opened)
+    }
+
+    @Test fun aSpaceWithNothingToDoSaysSoOverTheOthersBlocks() {
+        rule.setContent {
+            PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1), TimelineSamples.university), {}, onNav = {}, menu = menu) }
+        }
+        rule.onNodeWithText("Nothing to do in University on this day.").assertExists()
+        rule.onNodeWithText("Board meeting").assertExists()
+        rule.onNodeWithText("Groceries").assertDoesNotExist()
     }
 
     @Test fun anEmptyDaySaysHowToFillIt() {

@@ -202,7 +202,10 @@ minuto con gli allarmi esatti; senza, o con le notifiche spente, la pagina lo di
 un pomodoro è in corso, il pomodoro in Focus mostra il tempo che resta. Le durate sono preferenze (vanno nei backup); il
 pomodoro in corso resta sul telefono (non va nei backup né in Pallino Cloud).
 
-**Timeline** (sperimentale; la linea con i blocchi): la giornata dall'alto verso il basso, con tutti gli spazi insieme.
+**Timeline** (sperimentale; la linea con i blocchi): la giornata dall'alto verso il basso, nello spazio scelto nel menù o
+in tutti insieme. Con uno spazio scelto, le task con un'ora degli altri restano sulla linea, sottili e sbiadite e senza
+cerchio (un tocco le apre): il loro tempo è occupato, quindi il tempo libero è lo stesso in ogni spazio; non sono invece
+in Anytime, nel riepilogo e nei punti dei giorni, e due di loro che si sovrappongono non lo dicono.
 In alto **Anytime**: le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
 senza giorno la cui scadenza è oggi o è passata; prima le rimaste indietro, poi le scadenze, poi le altre per priorità,
 le fatte in fondo. Sotto, la **timeline**: le task con un'ora, dalla prima, ognuna una pillola del colore del suo spazio
@@ -545,8 +548,8 @@ nei backup, seguono il riordino degli spazi e vengono rimossi quando il loro spa
 **Tasks**; in alto a sinistra **☰** apre un menù dal bordo sinistro,
 nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbox** (ciò che non è in nessun suo
 progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
-sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus segue lo spazio,
-Timeline li tiene tutti insieme), con il suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno
+sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus e Timeline
+seguono lo spazio), con il suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno
 spazio, in fondo nome e *Profile & settings*. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
 mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
 Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes, Focus e Timeline, anche partendo da una task e si

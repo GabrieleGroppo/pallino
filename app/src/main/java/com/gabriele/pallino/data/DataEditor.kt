@@ -219,8 +219,8 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     }
 
     /**
-     * The space Tasks, Notes, the archive and Focus show, or null for all of them. Kept under the name it had when Tasks
-     * alone did.
+     * The space Tasks, Notes, the archive, Focus and Timeline show, or null for all of them. Kept under the name it had
+     * when Tasks alone did.
      */
     var overviewSpace: SpaceId?
         get() = overviewSpaceState?.takeIf { spaceOf(it) != null }

@@ -6,6 +6,7 @@ import com.gabriele.pallino.data.FakeSettingsRepository
 import com.gabriele.pallino.data.FakeSpaceRepository
 import com.gabriele.pallino.data.FakeTaskRepository
 import com.gabriele.pallino.data.FakeTodayRepository
+import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.tid
 import com.gabriele.pallino.logic.timeline.TimelineItem
 import com.gabriele.pallino.ui.common.Messages
@@ -22,6 +23,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -89,6 +91,29 @@ class TimelineViewModelTest {
         s = model.uiState.value
         assertEquals(day.plusDays(2), s.plan.day)
         assertEquals(listOf("Exam: Distributed systems"), s.plan.blocks.map { it.task.title })
+    }
+
+    @Test fun theSpacePickedInTheMenuIsTheOneShown() = runTest {
+        val r = Repositories(day)
+        val model = model(r)
+        assertNull(model.uiState.value.space)
+        val all = model.uiState.value.plan.timeline
+        r.settings.showInOverviews(TimelineSamples.university.id, TimelineSamples.thesis.id.value)
+        runCurrent()
+        var s = model.uiState.value
+        assertEquals(TimelineSamples.university, s.space)
+        // the space's own tasks, whatever its project; the others only take their time
+        assertEquals(listOf(tid(10), tid(2)), s.plan.tasks.map { it.id })
+        assertEquals(listOf(tid(1), tid(3), tid(4), tid(5), tid(6), tid(7), tid(8)), s.plan.blocks.filter { it.elsewhere }.map { it.task.id })
+        assertEquals(all.filter { it !is TimelineItem.Block }, s.plan.timeline.filter { it !is TimelineItem.Block })
+        // and so for the dots of the days
+        assertEquals(listOf(2, 0, 1, 0, 0, 0, 0), s.days.map { it.open })
+        // a space that is gone shows all of them
+        r.settings.showInOverviews(SpaceId("gone"), null)
+        runCurrent()
+        s = model.uiState.value
+        assertNull(s.space)
+        assertEquals(all, s.plan.timeline)
     }
 
     @Test fun tickingStaysOnTheTimelineWithUndo() = runTest {

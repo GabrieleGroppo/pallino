@@ -33,7 +33,7 @@ import java.time.LocalDateTime
 /** How many days the strip at the top offers, today first. */
 const val TIMELINE_DAYS = 7
 
-/** A day of the strip: how many open tasks it has. */
+/** A day of the strip: how many open tasks it has, in the space shown. */
 data class TimelineDay(val day: LocalDate, val open: Int)
 
 data class TimelineUiState(
@@ -41,7 +41,9 @@ data class TimelineUiState(
     val today: LocalDate = LocalDate.now(),
     /** The time it is, to the minute: where Now goes, and which task is going on. */
     val now: LocalDateTime = today.atStartOfDay(),
-    /** The day shown and its plan, every space together. */
+    /** The space every overview shows (null: all). */
+    val space: Space? = null,
+    /** The day shown and its plan, for [space]. */
     val plan: DayPlan = DayPlan(today),
     /** Today and the days after it, to pick one. */
     val days: List<TimelineDay> = emptyList(),
@@ -59,7 +61,7 @@ sealed interface TimelineAction {
     data class Toggled(val id: TaskId) : TimelineAction
 }
 
-/** Timeline: what there is to do on a day, every space together, from the top of the day down. */
+/** Timeline: what there is to do on a day, in the space the menu shows or in all of them, from the top of the day down. */
 class TimelineViewModel(
     private val tasks: TaskRepository,
     spaces: SpaceRepository,
@@ -79,11 +81,12 @@ class TimelineViewModel(
         val now = b.now
         val shown = day?.takeIf { !it.isBefore(b.today) } ?: b.today
         val byId = b.tasks.associateBy { it.id }
-        val plan = planDay(b.tasks, shown, now)
+        val space = b.spaces.firstOrNull { it.id == prefs.space }
+        val plan = planDay(b.tasks, shown, now, space?.id)
         TimelineUiState(
-            isLoading = false, today = b.today, now = now, plan = plan,
+            isLoading = false, today = b.today, now = now, space = space, plan = plan,
             days = (0 until TIMELINE_DAYS).map { b.today.plusDays(it.toLong()) }.map { d ->
-                TimelineDay(d, if (d == shown) plan.open else planDay(b.tasks, d, now).open)
+                TimelineDay(d, if (d == shown) plan.open else planDay(b.tasks, d, now, space?.id).open)
             },
             spaces = b.spaces.associateBy { it.id }, projectNames = b.projects.associate { it.id to it.name },
             parentTitles = plan.tasks.mapNotNull { t -> t.parentId?.let(byId::get)?.let { t.id to it.title } }.toMap(),

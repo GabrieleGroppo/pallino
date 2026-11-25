@@ -20,7 +20,8 @@ class DayPlanTest {
     /** The timeline as one line per item, to compare at a glance. */
     private fun DayPlan.lines() = timeline.map {
         when (it) {
-            is TimelineItem.Block -> "${it.start} ${it.task.title}" + (it.minutes?.let { m -> " ${m}m" } ?: "") + if (it.overlaps) " overlaps" else ""
+            is TimelineItem.Block -> "${it.start} ${it.task.title}" + (it.minutes?.let { m -> " ${m}m" } ?: "") +
+                (if (it.overlaps) " overlaps" else "") + if (it.elsewhere) " elsewhere" else ""
             is TimelineItem.Free -> "free ${it.from}-${it.to}"
             is TimelineItem.Now -> "now ${it.time}"
         }
@@ -104,6 +105,73 @@ class DayPlanTest {
         )
         assertTrue(plan.timeline.isEmpty())
         assertEquals(1, plan.done)
+    }
+
+    @Test
+    fun withASpaceTheOthersTakeTheirTimeButAreNotInThePlan() {
+        val tasks = listOf(
+            task(1, "Thesis", time = "9:00 AM", minutes = 90),
+            task(2, "Lunch with Marta", time = "1:00 PM", minutes = 60, space = 1),
+            task(3, "Seminar", time = "3:00 PM", minutes = 60),
+            task(4, "Email the professor"),
+            task(5, "Water the plants", space = 1),
+            task(6, "Pay the rent", today.minusDays(2), space = 1),
+            task(7, "Renew the card", null, space = 1).copy(deadline = today),
+        )
+        val plan = planDay(tasks, today, at(11, 40), sid(0))
+        assertEquals(
+            listOf(
+                "09:00 Thesis 90m", "now 11:40", "free 11:40-13:00", "13:00 Lunch with Marta 60m elsewhere",
+                "free 14:00-15:00", "15:00 Seminar 60m",
+            ),
+            plan.lines(),
+        )
+        // neither in Anytime nor in the totals
+        assertEquals(listOf("Email the professor"), plan.anytime.map { it.title })
+        assertEquals(listOf(tid(4), tid(1), tid(3)), plan.tasks.map { it.id })
+        assertEquals(3, plan.open)
+        assertEquals(150, plan.plannedMinutes)
+        // every space together: none is elsewhere
+        assertTrue(planDay(tasks, today, at(11, 40)).blocks.none { it.elsewhere })
+    }
+
+    @Test
+    fun theFreeTimeAndNowAreTheSameWhateverTheSpace() {
+        val tasks = listOf(
+            task(1, "Run", time = "7:30 AM", minutes = 30, space = 1).copy(done = true),
+            task(2, "Thesis", time = "9:00 AM", minutes = 90),
+            task(3, "Call the bank", time = "11:00 AM", space = 1),
+            task(4, "Dinner", time = "7:00 PM", minutes = 120, space = 2),
+        )
+        for (now in listOf(at(6), at(7, 45), at(10), at(12), at(20), at(23))) {
+            val all = planDay(tasks, today, now).timeline.filter { it !is TimelineItem.Block }
+            for (space in 0..3) assertEquals(all, planDay(tasks, today, now, sid(space)).timeline.filter { it !is TimelineItem.Block })
+        }
+    }
+
+    @Test
+    fun anOverlapIsWithATaskOfTheSpace() {
+        val tomorrow = today.plusDays(1)
+        val tasks = listOf(
+            task(1, "Lecture", tomorrow, "9:00 AM", 120),
+            task(2, "Dentist", tomorrow, "10:00 AM", 120, space = 1),
+            task(3, "Haircut", tomorrow, "11:30 AM", 60, space = 1),
+            task(4, "Lab", tomorrow, "12:00 PM", 60),
+        )
+        // the dentist is over the lecture, the lab over the haircut; the haircut over the dentist is Personal's matter
+        assertEquals(
+            listOf("09:00 Lecture 120m", "10:00 Dentist 120m overlaps elsewhere", "11:30 Haircut 60m elsewhere", "12:00 Lab 60m overlaps"),
+            planDay(tasks, tomorrow, at(8), sid(0)).lines(),
+        )
+        assertEquals(3, planDay(tasks, tomorrow, at(8)).blocks.count { it.overlaps })
+    }
+
+    @Test
+    fun aSpaceWithNothingIsEmptyEvenWithTheOthersOnTheLine() {
+        val tomorrow = today.plusDays(1)
+        val plan = planDay(listOf(task(1, "Lunch", tomorrow, "1:00 PM", 60, space = 1)), tomorrow, at(8), sid(0))
+        assertTrue(plan.isEmpty)
+        assertEquals(listOf("13:00 Lunch 60m elsewhere"), plan.lines())
     }
 
     @Test

@@ -42,14 +42,14 @@ object TimelineSamples {
         t(14, personal, "Groceries", d = day.plusDays(1)),
     )
 
-    /** The screen's state at [now], showing [shown]: what the ViewModel makes of these tasks. */
-    fun state(now: LocalDateTime, shown: LocalDate = now.toLocalDate()): TimelineUiState {
+    /** The screen's state at [now], showing [shown] for [space] (null: all): what the ViewModel makes of these tasks. */
+    fun state(now: LocalDateTime, shown: LocalDate = now.toLocalDate(), space: Space? = null): TimelineUiState {
         val today = now.toLocalDate()
-        val plan = planDay(tasks, shown, now)
+        val plan = planDay(tasks, shown, now, space?.id)
         val byId = tasks.associateBy { it.id }
         return TimelineUiState(
-            isLoading = false, today = today, now = now, plan = plan,
-            days = (0 until TIMELINE_DAYS).map { today.plusDays(it.toLong()) }.map { TimelineDay(it, planDay(tasks, it, now).open) },
+            isLoading = false, today = today, now = now, space = space, plan = plan,
+            days = (0 until TIMELINE_DAYS).map { today.plusDays(it.toLong()) }.map { TimelineDay(it, planDay(tasks, it, now, space?.id).open) },
             spaces = spaces.associateBy { it.id }, projectNames = mapOf(thesis.id to thesis.name),
             parentTitles = plan.tasks.mapNotNull { t -> t.parentId?.let(byId::get)?.let { t.id to it.title } }.toMap(),
         )
