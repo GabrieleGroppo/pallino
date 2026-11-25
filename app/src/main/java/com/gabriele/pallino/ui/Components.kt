@@ -160,6 +160,7 @@ typealias NavTab = NavDestination
 internal fun navigationIcon(destination: NavTab, selected: Boolean = false): ImageVector = when (destination) {
     NavTab.Add -> AppIcons.Plus
     NavTab.Focus -> if (selected) AppIcons.StarFilled else AppIcons.Star
+    NavTab.Timeline -> AppIcons.Timeline
     NavTab.Tasks -> AppIcons.ListCheck
     NavTab.Notes -> AppIcons.NoteDoc
     NavTab.Search -> AppIcons.Search

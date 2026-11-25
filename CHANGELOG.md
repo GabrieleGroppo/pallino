@@ -18,6 +18,12 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- Timeline, a new tab: the day from the top down with every space together. The tasks with a time hang on a line, each
+  as long as it takes, with the free time between them and a red line for now; above them, what is to be done today at
+  any time, the overdue tasks and the deadlines of today included. Seven days from today to pick from at the top.
+
 ## [0.15.1] - 2026-11-23
 
 ### Fixed

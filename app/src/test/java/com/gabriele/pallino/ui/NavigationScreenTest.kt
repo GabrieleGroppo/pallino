@@ -37,9 +37,10 @@ class NavigationScreenTest {
         var navigation by mutableStateOf(data.store.navigation)
         rule.setContent { NavigationSettingsSheet(navigation, { data.store.navigation = it; navigation = data.store.navigation }, { dismissed = true }) }
         rule.onNodeWithContentDescription("Move Search up").performScrollTo().performClick()
-        assertEquals(3, data.store.navigation.order.indexOf(NavDestination.Search))
+        assertEquals(NavDestination.entries.size - 2, data.store.navigation.order.indexOf(NavDestination.Search))
         rule.onNodeWithContentDescription("Show Focus").performScrollTo().performClick()
         assertFalse(NavDestination.Focus in data.store.navigation.visible)
+        rule.onNodeWithContentDescription("Show Timeline").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Show Tasks").performScrollTo().performClick()
         assertEquals(3, data.store.navigation.visible.size)
         rule.onNodeWithContentDescription("Show Notes").assertIsNotEnabled()
@@ -52,7 +53,7 @@ class NavigationScreenTest {
 
     @Test fun theBarUsesTheSameOrderAndVisibilityAndSearchFocusesImmediately() {
         val data = TestData()
-        data.store.navigation = NavigationPreferences().move(NavDestination.Search, -4).showing(NavDestination.Focus, false)
+        data.store.navigation = NavigationPreferences().move(NavDestination.Search, -5).showing(NavDestination.Focus, false)
         val search = searchModel(data)
         var selected by mutableStateOf(NavTab.Tasks)
         rule.setContent {

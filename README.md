@@ -176,6 +176,19 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 successiva. Finite le altre, la review dice quante ne hai saltate e *Review skipped* le ripropone (nello stesso ordine,
 senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per oggi.
 
+**Timeline** (sperimentale; la linea con i blocchi): la giornata dall'alto verso il basso, con tutti gli spazi insieme.
+In alto **Anytime**: le task del giorno senza ora e, oggi, quelle rimaste indietro (*Overdue*, con il loro giorno) e quelle
+senza giorno la cui scadenza è oggi o è passata; prima le rimaste indietro, poi le scadenze, poi le altre per priorità,
+le fatte in fondo. Sotto, la **timeline**: le task con un'ora, dalla prima, ognuna una pillola del colore del suo spazio
+(con l'iniziale dello spazio) lunga quanto la sua durata (`~1h30`); senza durata è un momento, una pillola tonda. A
+sinistra l'ora d'inizio e, se il blocco è abbastanza lungo, quella di fine. Tra due task il **tempo libero** (da un quarto
+d'ora in su), oggi la linea rossa di **Now**; una task in corso si riempie man mano e dice quanto manca ("Now · 50 min
+left"); una che comincia prima che finisca quella sopra dice *Overlaps*. Un tocco apre la task, il cerchio la spunta (con
+Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("7 to do, 1 done · 4 h 15 min planned") e i sette
+giorni da oggi, con un punto dove c'è qualcosa da fare: toccandone uno si vede il suo piano. Per ora ci sono solo le
+task; le ripetizioni compaiono solo al loro prossimo giorno. Nella barra in basso va dopo Focus; chi aveva già scelto
+l'ordine delle schede la trova in fondo e la sposta o la nasconde da Profilo → *Navigation*.
+
 **Subtask** (due livelli: task e subtask, una subtask non ha subtask): nella lista Tasks stanno rientrate
 sotto il genitore, che mostra "2/3" e si può chiudere. Le subtask si fanno **per associazione**: si scrive
 la task come sempre, poi nella sua pagina *Make it a subtask of…* (o, dal genitore, *Attach a task as

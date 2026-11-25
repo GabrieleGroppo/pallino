@@ -2,7 +2,8 @@ package com.gabriele.pallino.data
 
 /** Stable keys for the app's primary destinations; presentation and routes stay in the UI layer. */
 enum class NavDestination(val key: String, val label: String) {
-    Add("add", "Add"), Focus("focus", "Focus"), Tasks("tasks", "Tasks"), Notes("notes", "Notes"), Search("search", "Search");
+    Add("add", "Add"), Focus("focus", "Focus"), Timeline("timeline", "Timeline"), Tasks("tasks", "Tasks"), Notes("notes", "Notes"),
+    Search("search", "Search");
 
     companion object {
         fun of(key: String) = entries.firstOrNull { it.key.equals(key.trim(), ignoreCase = true) }

@@ -11,6 +11,8 @@ import com.gabriele.pallino.ui.capture.CaptureRoute
 import com.gabriele.pallino.ui.capture.CaptureViewModel
 import com.gabriele.pallino.ui.focus.FocusRoute
 import com.gabriele.pallino.ui.focus.FocusViewModel
+import com.gabriele.pallino.ui.timeline.TimelineRoute
+import com.gabriele.pallino.ui.timeline.TimelineViewModel
 import com.gabriele.pallino.BuildConfig
 import com.gabriele.pallino.ui.account.AccountRoute
 import com.gabriele.pallino.ui.keys.ApiKeysRoute
@@ -104,7 +106,7 @@ import com.gabriele.pallino.ui.common.LocalMessages
 import com.gabriele.pallino.ui.notes.PictureFiles
 import com.gabriele.pallino.ui.notes.LocalPictureFiles
 
-enum class Screen { Capture, Search, Focus, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
+enum class Screen { Capture, Search, Focus, Timeline, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
 
 /** Shows a short confirmation at the top of the screen, like the design's toast, with an [action] such as Undo. */
 class Toaster {
@@ -163,6 +165,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val captureModel: CaptureViewModel = viewModel(factory = CaptureViewModel.factory(container))
     val capture = captureModel.draft
     val focusModel: FocusViewModel = viewModel(factory = FocusViewModel.factory(container))
+    val timelineModel: TimelineViewModel = viewModel(factory = TimelineViewModel.factory(container))
     var searchFocusRequest by remember { mutableIntStateOf(0) }
     val toaster = remember { Toaster() }
     val navigation = appModel.navigation
@@ -190,6 +193,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             NavTab.Add -> Screen.Capture
             NavTab.Tasks -> Screen.Tasks
             NavTab.Focus -> Screen.Focus
+            NavTab.Timeline -> Screen.Timeline
             NavTab.Notes -> Screen.Notes
             NavTab.Search -> Screen.Search
         }
@@ -231,7 +235,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             when (open) {
                 Open.App -> {
                     val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
-                    val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Archive, Screen.Templates)
+                    val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline, Screen.Archive, Screen.Templates)
                     if (overview && !hasDraft && !capture.listening) {
                         if (appModel.openApp()) screen = Screen.Capture
                     }
@@ -417,6 +421,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     onReviewStarted = { reviewNow = false },
                     onNav = ::nav,
                     onOpenTask = { openTaskFrom(Screen.Focus, it) },
+                )
+                Screen.Timeline -> TimelineRoute(
+                    viewModel = timelineModel,
+                    onNav = ::nav,
+                    onOpenTask = { openTaskFrom(Screen.Timeline, it) },
                 )
                 Screen.Notes -> NotesRoute(
                     notesModel, onNav = ::nav, onOpenNote = { openNoteFrom(Screen.Notes, it) },
