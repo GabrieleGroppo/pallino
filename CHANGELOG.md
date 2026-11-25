@@ -19,6 +19,19 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- The release stack serves pallino-web f86679e. In the web app a note's ```` ```mermaid ```` blocks are drawn as diagrams;
+  Timeline is the day from the top down with every space together; a pomodoro has a page of its own; Notes' filters are kept
+  under a name; an invitation to a space has its QR code; notes are imported from the header of Notes. Nothing changes in
+  the deploy.
+
+### Changed
+
+- The web app: headers are grey (low colour) for who starts now, and High colour in Profile brings the spaces' colours back
+  to them. Each space has the shape of its colour in place of its initial. Signing in from the welcome asks only for the
+  account, not for a name.
+
 ## [0.8.0] - 2026-11-25
 
 ### Added
