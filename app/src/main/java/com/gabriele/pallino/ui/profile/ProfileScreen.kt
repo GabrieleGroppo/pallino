@@ -517,6 +517,11 @@ fun ProfileScreen(
                 settings.spaceOpening.enabled,
             ) { change { s -> s.copy(spaceOpening = s.spaceOpening.copy(enabled = it)) } }
             ActionRow(AppIcons.Clock, "Configure space schedules", "${settings.spaceOpening.rules.size} schedules · optional local habit learning") { showSpaceSchedules = true }
+            SettingSwitch(
+                "Space dots (experimental)",
+                "The dots of Add on Tasks, Notes and Focus too, at the right edge: a tap or a slide shows another space on every tab. All spaces is in the menu.",
+                settings.spaceDots,
+            ) { change { s -> s.copy(spaceDots = it) } }
             Text(
                 "Pallino $version\nEverything is saved on this phone. With Pallino Cloud on, your profile is kept in your account too.",
                 color = Ink.Faint, fontSize = 12.sp, lineHeight = 17.sp, textAlign = TextAlign.Center,

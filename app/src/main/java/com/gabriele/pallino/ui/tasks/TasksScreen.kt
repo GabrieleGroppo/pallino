@@ -8,6 +8,7 @@ import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
 import com.gabriele.pallino.ui.menu.NavBarHeight
 import com.gabriele.pallino.ui.menu.TopOnNewChoice
+import com.gabriele.pallino.ui.spaces.SpaceRail
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.gabriele.pallino.ui.*
@@ -325,6 +326,7 @@ fun TasksScreen(
             sp?.main ?: Ink.Accent, if (sp != null) Color.White else Ink.OnAccent, menu.onAdd,
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = NavBarHeight + 16.dp),
         )
+        if (state.spaceDots) SpaceRail(state.spaces, scope, { onAction(TasksAction.SpacePicked(it)) }, Modifier.align(Alignment.CenterEnd))
 
         // filter sheet
         AnimatedVisibility(sheet, enter = fadeIn(), exit = fadeOut()) {

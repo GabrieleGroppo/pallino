@@ -39,6 +39,8 @@ data class AppSettings(
     /** How long a pomodoro's focus and its break last (Focus → the tomato). */
     val pomodoro: PomodoroLengths = PomodoroLengths(),
     val autoBackup: Boolean = true,
+    /** Labs: the dots of the spaces on Tasks, Notes and Focus too, as on Add. */
+    val spaceDots: Boolean = false,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),
     val navigation: NavigationPreferences = NavigationPreferences(),
     /** The space Add writes to. */

@@ -25,6 +25,8 @@ data class NotesPreferences(
     val navigation: NavigationPreferences = NavigationPreferences(),
     /** The filters the user kept, to apply with a tap. */
     val savedFilters: SavedNoteFilters = SavedNoteFilters(),
+    /** Labs: the dots of the spaces at the right edge. */
+    val spaceDots: Boolean = false,
 )
 
 /**
@@ -39,6 +41,8 @@ data class TasksPreferences(
     val reminderLead: Int? = 0,
     val initials: String = "",
     val navigation: NavigationPreferences = NavigationPreferences(),
+    /** Labs: the dots of the spaces at the right edge, on Tasks and Focus. */
+    val spaceDots: Boolean = false,
 )
 
 /** What Add needs: the space being written to ([currentSpace]), the quick toggles shown, the language of dictation and who the user is. */
