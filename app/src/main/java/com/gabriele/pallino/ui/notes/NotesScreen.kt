@@ -221,6 +221,8 @@ fun NotesScreen(
     val tagsHere = state.tags
     val filters = state.filters
     var sheet by remember { mutableStateOf(false) }
+    // the sheet was opened to make a filter to keep
+    var creating by remember { mutableStateOf(false) }
     val projectFilter = state.projectFilter
     val activeTag = state.activeTag
     fun pickProject(id: String?) = onAction(NotesAction.ProjectPicked(id))
@@ -246,7 +248,7 @@ fun NotesScreen(
     val filtersOn = (if (withMenu) filters.copy(project = null, kind = NoteKind.Any) else filters).any
     val filtersButton: @Composable () -> Unit = {
         Box {
-            RoundIconButton(AppIcons.Filter, if (filtersOn) "Filters (active)" else "Filters", { sheet = true },
+            RoundIconButton(AppIcons.Filter, if (filtersOn) "Filters (active)" else "Filters", { creating = false; sheet = true },
                 iconSize = 24.dp, background = fill, tint = h.fg)
             if (filtersOn) Box(Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = 8.dp)
                 .size(10.dp).background(h.accent, CircleShape).border(2.dp, h.bg, CircleShape))
@@ -319,7 +321,7 @@ fun NotesScreen(
             Row(
                 Modifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (tagsHere.isEmpty() && (withMenu || spaceProjects.isEmpty())) 24.dp else 10.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (!withMenu && tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (withMenu) {
@@ -354,7 +356,13 @@ fun NotesScreen(
                     }
                 }
             }
-            if (tagsHere.isNotEmpty()) {
+            if (withMenu) {
+                // in the place of the tags, the filters kept: one is made from the sheet
+                SavedFiltersRow(state.savedFilters, state.appliedFilter, state.filterNames, h, onAction) {
+                    creating = true
+                    sheet = true
+                }
+            } else if (tagsHere.isNotEmpty()) {
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
@@ -447,6 +455,10 @@ fun NotesScreen(
     if (sheet && !templates) NoteFiltersSheet(
         filters = filters, projects = spaceProjects, tags = tagsHere, space = sp,
         count = count, onChange = { onAction(NotesAction.FiltersChanged(it)) }, onDismiss = { sheet = false },
+        saving = if (!withMenu) null else FilterSaving(
+            first = creating, names = state.filterNames, already = state.appliedFilter != null,
+            onSave = { onAction(NotesAction.FilterSaved(it)) },
+        ),
     )
     }
 }

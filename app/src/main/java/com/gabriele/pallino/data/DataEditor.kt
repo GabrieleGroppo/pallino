@@ -34,6 +34,7 @@ import java.time.LocalDateTime
 import com.gabriele.pallino.data.settings.DayParts
 import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.settings.QuickToggleOrder
+import com.gabriele.pallino.data.settings.SavedNoteFilters
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -157,6 +158,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var sideMenuState = false
     private var notesSpaceState: SpaceId? = null
     private var noteFiltersState = NoteFilters()
+    private var savedNoteFiltersState = SavedNoteFilters()
     private var tasksSpaceState: SpaceId? = null
     private var taskFiltersState = TaskFilters()
 
@@ -469,6 +471,14 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             noteFilterSettings().forEach { (k, value) -> persistence?.setSetting(k, value) }
         }
 
+    /** The filters kept for Notes, to apply with a tap (the Labs' side menu shows them). */
+    var savedNoteFilters: SavedNoteFilters
+        get() = savedNoteFiltersState
+        set(v) {
+            savedNoteFiltersState = v
+            persistence?.setSetting("savedNoteFilters", v.encode())
+        }
+
     private fun noteFilterSettings() = mapOf(
         "notesKind" to noteFiltersState.kind.name, "notesPin" to noteFiltersState.pin.name,
         "notesProject" to choice(noteFiltersState.project), "notesTag" to choice(noteFiltersState.tag),
@@ -673,6 +683,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             project = choiceOf(get("notesProject")), tag = choiceOf(get("notesTag")),
             content = NoteContent.entries.firstOrNull { it.name == get("notesContent") } ?: NoteContent.Any,
         )
+        savedNoteFiltersState = SavedNoteFilters.read(get("savedNoteFilters"))
         tasksSpaceState = get("tasksSpace")?.takeIf { it.isNotEmpty() }?.let(::SpaceId)?.takeIf { spaceOf(it) != null }
         val none = TaskFilters()
         taskFiltersState = TaskFilters(
@@ -751,6 +762,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("tasksSpace", tasksSpaceState?.value.orEmpty())
         put("notesSpace", notesSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())
+        put("savedNoteFilters", savedNoteFiltersState.encode())
         putAll(navigationState.settings())
         put("spaceOpening", spaceOpeningState.encode())
         put("recentSearches", JSONArray(recentSearchesState).toString())

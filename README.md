@@ -542,6 +542,9 @@ o Back. Dal bordo estremo lo swipe resta il Back di Android. **Tirando giù** in
 la pagina non conta, e il gesto è fermo con un foglio aperto, mentre si scrive (salvo su Add, dove la bozza resta), nella
 review di Focus e dove uscire perderebbe ciò che non è salvato (modifica di una task, spazio nuovo, chiave API, nome del
 profilo).
+In Notes, al posto dei tag, ci sono i **filtri salvati**: **+** apre il foglio dove sceglierli (tipo, pinned, tag,
+contenuto) e *Save filter* li tiene con un nome; un tocco li applica o li toglie, una pressione lunga li rinomina o li
+elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che lì non c'è non si vede.
 In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
 Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks, *All*, *Notes*,
 *Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e resta piccolo nella barra. In basso solo **Tasks**,
@@ -704,7 +707,7 @@ Sezione **Data**:
 - *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
   riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, quick toggles, tema, High colour, Material You, spazio e filtri di Tasks) sono salvate nel database.
+Tutte le preferenze (utente, spazio, quick toggles, tema, High colour, Material You, spazio e filtri di Tasks, filtri salvati di Notes) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la

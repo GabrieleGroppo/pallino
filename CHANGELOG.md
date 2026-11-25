@@ -26,6 +26,8 @@ Tests, docs, refactors and CI get no line.
 - With Side menu: each space has an icon, the shape of its colour, and so have the kinds of note.
 - With Side menu: a swipe to the right on Tasks, Notes or Focus opens the menu (a task's swipe to the right is off
   there), and a pull down at the top of any page opens Search; Back returns to the page.
+- With Side menu, Notes has your filters in the place of the tags: + makes one (type, pinned, tag, content) and keeps it
+  under a name, a tap applies it or takes it off, a long press renames or deletes it. They are in the backups.
 
 ### Changed
 

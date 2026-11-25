@@ -7,6 +7,7 @@ import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.settings.AppSettings
 import com.gabriele.pallino.data.settings.CapturePreferences
 import com.gabriele.pallino.data.settings.NotesPreferences
+import com.gabriele.pallino.data.settings.SavedNoteFilters
 import com.gabriele.pallino.data.settings.SearchPreferences
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.settings.TasksPreferences
@@ -25,7 +26,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         NotesPreferences(
             space = if (spacesShared) sharedSpaceScope else notesSpace,
             filters = noteFilters, sharedNavigation = sharedSpaceNavigation, currentSpace = space,
-            navigation = navigation,
+            navigation = navigation, savedFilters = savedNoteFilters,
         )
     }
 
@@ -37,6 +38,9 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     }
 
     override suspend fun setNoteFilters(filters: NoteFilters) = data.edit { noteFilters = filters }
+
+    override suspend fun updateSavedNoteFilters(change: (SavedNoteFilters) -> SavedNoteFilters) =
+        data.edit { savedNoteFilters = change(savedNoteFilters) }
 
     override fun observeTasksPreferences(): Flow<TasksPreferences> = data.observe {
         TasksPreferences(

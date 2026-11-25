@@ -25,6 +25,8 @@ data class NotesPreferences(
     val sharedNavigation: Boolean = false,
     val currentSpace: SpaceId? = null,
     val navigation: NavigationPreferences = NavigationPreferences(),
+    /** The filters the user kept, to apply with a tap. */
+    val savedFilters: SavedNoteFilters = SavedNoteFilters(),
 )
 
 /**
@@ -79,6 +81,9 @@ interface SettingsRepository {
     suspend fun showNotesOf(space: SpaceId?)
 
     suspend fun setNoteFilters(filters: NoteFilters)
+
+    /** Applies [change] to the filters kept for Notes as they are now. */
+    suspend fun updateSavedNoteFilters(change: (SavedNoteFilters) -> SavedNoteFilters)
 
     fun observeTasksPreferences(): Flow<TasksPreferences>
 

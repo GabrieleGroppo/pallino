@@ -11,6 +11,11 @@ import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.settings.SavedNoteFilter
+import com.gabriele.pallino.logic.NO_PROJECT
+import com.gabriele.pallino.logic.NO_TAG
+import com.gabriele.pallino.logic.NoteFilters
+import com.gabriele.pallino.logic.NoteKind
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,13 +49,14 @@ class NotesViewModelTest {
         Note(a, space, "A", "Text", tags = listOf("home")), Note(b, space, "B", "Text"), Note(c, space, "C", "Text", archived = true),
     ))
     private val trash = FakeTrashRepository()
+    private val settings = FakeSettingsRepository()
     private lateinit var messages: Messages
 
     private fun TestScope.model(mode: NotesMode = NotesMode.Notes, saved: SavedStateHandle = SavedStateHandle()): NotesViewModel {
         messages = Messages(backgroundScope)
         val model = NotesViewModel(
             mode, notes, FakeSpaceRepository(listOf(Space("Space", palette = 0, id = space))), FakeProjectRepository(),
-            FakeSettingsRepository(), trash, messages, backgroundScope, saved, StandardTestDispatcher(testScheduler),
+            settings, trash, messages, backgroundScope, saved, StandardTestDispatcher(testScheduler),
         )
         models.put("notes", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
@@ -146,5 +152,49 @@ class NotesViewModelTest {
         runCurrent()
         act(model, NotesAction.DeleteSelected)
         assertNull(messages.current.value)
+    }
+
+    private fun NotesViewModel.filters() = uiState.value.filters
+    private fun NotesViewModel.names() = uiState.value.savedFilters.map { it.name }
+
+    @Test fun theFiltersAppliedAreKeptUnderANameAndATapAppliesThemOrTakesThemOff() = runTest {
+        val model = model()
+        act(model, NotesAction.ScopePicked(space), NotesAction.ProjectPicked(NO_PROJECT))
+        act(model, NotesAction.FiltersChanged(model.filters().copy(tag = "home")), NotesAction.FilterSaved("Home"))
+        val kept = model.uiState.value.savedFilters.single()
+        assertEquals("Home", kept.name)
+        assertEquals(NoteFilters(tag = "home"), kept.filters)
+        assertEquals(kept, model.uiState.value.appliedFilter)
+        // taken off, the project shown stays; applied, it stays too
+        act(model, NotesAction.SavedFilterPicked(kept.id))
+        assertEquals(NoteFilters(project = NO_PROJECT), model.filters())
+        assertNull(model.uiState.value.appliedFilter)
+        act(model, NotesAction.SavedFilterPicked(kept.id))
+        assertEquals(NoteFilters(project = NO_PROJECT, tag = "home"), model.filters())
+        assertEquals(listOf(a), (model.uiState.value.pinned + model.uiState.value.others).map { it.id })
+    }
+
+    @Test fun aKeptFilterIsRenamedAndADeletedOneComesBackInItsPlace() = runTest {
+        val model = model()
+        act(model, NotesAction.FiltersChanged(NoteFilters(tag = "home")), NotesAction.FilterSaved("Home"))
+        act(model, NotesAction.FiltersChanged(NoteFilters(kind = NoteKind.Lists)), NotesAction.FilterSaved("Lists"))
+        val first = model.uiState.value.savedFilters.first()
+        act(model, NotesAction.SavedFilterRenamed(first.id, "At home"))
+        assertEquals(listOf("At home", "Lists"), model.names())
+        act(model, NotesAction.SavedFilterDeleted(first.id))
+        assertEquals(listOf("Lists"), model.names())
+        undo()
+        assertEquals(listOf("At home", "Lists"), model.names())
+    }
+
+    @Test fun aKeptFilterForATagNothingHereHasIsNotOffered() = runTest {
+        val model = model()
+        settings.updateSavedNoteFilters {
+            it.with(SavedNoteFilter("Work", NoteFilters(tag = "work"))).with(SavedNoteFilter("Untagged", NoteFilters(tag = NO_TAG)))
+        }
+        runCurrent()
+        assertEquals(listOf("Untagged"), model.names())
+        // its name is still taken
+        assertEquals(listOf("Work", "Untagged"), model.uiState.value.filterNames)
     }
 }

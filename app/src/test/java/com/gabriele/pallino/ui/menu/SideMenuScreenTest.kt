@@ -31,6 +31,7 @@ import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.UNIVERSITY
 import com.gabriele.pallino.data.demoStore
 import com.gabriele.pallino.data.local.RoomPersistence
+import com.gabriele.pallino.data.settings.SavedNoteFilter
 import com.gabriele.pallino.data.store
 import com.gabriele.pallino.logic.NO_PROJECT
 import kotlinx.coroutines.runBlocking
@@ -280,5 +281,28 @@ class SideMenuScreenTest {
         shows("Thesis ideas")
         drag(0.3f, 0.7f, 0.95f, 0.7f)
         rule.waitUntil(5_000) { menuOpen() }
+    }
+
+    @Test fun aFilterIsMadeFromThePlusAndAppliedWithATap() = withTheMenu {
+        described("Menu: spaces and projects")
+        rule.onNodeWithText("Notes").performClick()
+        described("New filter")
+        // the tags aren't in the header any more
+        rule.onAllNodesWithContentDescription("Filter by #", substring = true).assertCountEquals(0)
+        rule.onNodeWithContentDescription("New filter").performClick()
+        shows("Save filter")
+        rule.onNodeWithText("Save filter").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Tags: #thesis").performScrollTo().performClick()
+        saved { it.noteFilters.tag == "thesis" }
+        rule.onNodeWithText("Save filter").assertIsEnabled()
+        // naming it is left out: a dialog with a text field never lets Robolectric rest (Material's alone either)
+        rule.onNodeWithText("Show 1 note").performClick()
+        app.store.apply { savedNoteFilters = savedNoteFilters.with(SavedNoteFilter("For the thesis", noteFilters)) }
+        described("Filter For the thesis, selected")
+        rule.onNodeWithContentDescription("Filter For the thesis, selected").performClick()
+        saved { it.noteFilters.tag == null }
+        described("Filter For the thesis")
+        rule.onNodeWithContentDescription("Filter For the thesis").performClick()
+        saved { it.noteFilters.tag == "thesis" }
     }
 }
