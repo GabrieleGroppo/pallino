@@ -7,7 +7,8 @@ import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
  *
  * CSP: what the plan asks (docs/WEB.md): only our own scripts, plus 'wasm-unsafe-eval' to compile SQLite's
  * WebAssembly. Styles need 'unsafe-inline' (CodeMirror and Svelte set style attributes); images may come from the
- * web (bookmark previews). In production the Go server sends the same policy as a header.
+ * web (bookmark previews). In production the Go server sends the same policy as a header. The hash is Mermaid's, which
+ * draws the notes' diagrams in a frame that inherits this policy (src/lib/ui/notes/diagrams.ts).
  */
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
@@ -19,7 +20,7 @@ const config = {
 			mode: 'hash',
 			directives: {
 				'default-src': ['self'],
-				'script-src': ['self', 'wasm-unsafe-eval'],
+				'script-src': ['self', 'wasm-unsafe-eval', 'sha256-WB7X10vZBI0OOpE2OSfXLvIpQtdyJUayf3zCnjU5Drg='],
 				'worker-src': ['self'],
 				'style-src': ['self', 'unsafe-inline'],
 				'img-src': ['self', 'data:', 'blob:', 'https:'],

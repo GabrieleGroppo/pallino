@@ -34,7 +34,10 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Notes**: schede (Pinned e Others), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina o **due note affiancate** con la maniglia
   per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
-  scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; to-do
+  scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; **diagrammi**
+  [Mermaid](https://mermaid.js.org) (un blocco ```` ```mermaid ````: flowchart, sequence, class, state, ER, gantt, pie,
+  mindmap e gli altri), nei colori della pagina e senza rete: un clic lo apre a schermo intero, dove si ingrandisce; nella
+  scheda la miniatura, nel PDF nero su bianco; uno con un errore si vede come codice, con l'errore sotto; to-do
   spuntabili; **callout** (`> [!TIP] Titolo`, `[!WARNING]-` chiuso) col colore e l'icona del loro tipo, come sul
   telefono; editor **CodeMirror 6** caricato a richiesta (senza titoli Setext, come l'app; con delle parole
   selezionate `*`, `_`, `=`, `~`, `` ` ``, `$`, `[`, `(` le mettono tra i loro segni: `**` per il grassetto, `=` fa
@@ -196,6 +199,7 @@ src/lib/
 src/routes/                  rotte sottili: montano la schermata
 src/service-worker.ts        cache dell'app, push e clic sulle notifiche (fase 4)
 schema/room/                 lo schema esportato da Room
+static/diagrams/             Mermaid 11.17.2, lo stesso file dell'app Android (disegna i diagrammi delle note)
 scripts/                     schema, dataset, server statico, controllo del peso
 tests/                       Playwright
 ```
@@ -204,5 +208,5 @@ Le ViewModel espongono `uiState = $state.raw(…)` e un metodo per azione; i com
 
 ## Licenza
 
-GPL-3.0-or-later, come l'app Android. Le icone vengono da `pallino-icon`; il font Roboto (SIL OFL) è servito
-dall'app, senza richieste a terzi.
+GPL-3.0-or-later, come l'app Android. Le icone vengono da `pallino-icon`; il font Roboto (SIL OFL) e Mermaid (MIT,
+`static/diagrams/LICENSE-mermaid.txt`) sono serviti dall'app, senza richieste a terzi.

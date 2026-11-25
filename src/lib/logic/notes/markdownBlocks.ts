@@ -150,6 +150,16 @@ export function fencedLines(text: string, openEnded = false): Set<number> {
 	return out;
 }
 
+/**
+ * The line that closes the code block [text] ends in, or null when it ends in none: a card is read from the start of a
+ * note, and a code block the cut goes through is one there too (NotePreviewSource.kt).
+ */
+export function closingFence(text: string): string | null {
+	const lines = text.split('\n');
+	const last = fencesIn(lines, true).at(-1);
+	return last && !last.math && last.close === lines.length ? fenceOpenRe.exec(lines[last.open])![2] : null;
+}
+
 /** "[id]: https://… "title"": what "[words][id]" opens. Unrolled, so it stays linear without possessive quantifiers. */
 const linkDefRe = /^ {0,3}\[((?:\\.|[^\]\\^])[^\]\\]*(?:\\.[^\]\\]*)*)\]:[ \t]*(<[^<>\n]+>|\S+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ \t]*$/u;
 

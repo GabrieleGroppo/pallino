@@ -3,16 +3,20 @@ import { pictureName } from '$lib/logic/notes/noteImages';
 import { shownPicture } from './pictures';
 import { calloutLook } from '$lib/logic/notes/callouts';
 import type { Seg } from '$lib/logic/notes/markdownInline';
+import { diagramKind, diagramSources, isDiagram } from '$lib/logic/notes/diagrams';
+import { PRINT_LOOK } from '$lib/logic/notes/diagramTheme';
 import { drawBlock, parseNote, referencesOf, type DrawnBlock } from '$lib/logic/notes/preview';
 import { PATHS } from '$lib/ui/components/Icon.svelte';
 import { build as buildInline } from './Inline.svelte';
+import { drawDiagram, type DrawnDiagram } from './diagrams';
 import { drawFormula, formulasReady } from './math';
 
 /*
  * A note as a PDF: the note becomes a page of HTML, white with dark text, in a frame of its own, and the browser's
  * print (Chrome's "Save as PDF", or any printer) takes it. Built as the preview is, from the note's blocks, with DOM
  * calls: the text is always a text node, never HTML. Everything is drawn, the whole note at once (the preview draws
- * only what is in view), formulas included, and a folded callout is open: a sheet of paper can't be clicked.
+ * only what is in view), formulas and diagrams included, and a folded callout is open: a sheet of paper can't be
+ * clicked.
  */
 
 export interface PrintableNote {
@@ -61,6 +65,8 @@ hr.rule { width: 100%; border: 0; border-top: 1.2px solid #c9c9d1; margin: 3pt 0
 figure.picture { margin: 4pt 0; break-inside: avoid; text-align: center; }
 figure.picture img { max-width: 100%; max-height: 70vh; border-radius: 6px; }
 figure.picture figcaption { font-size: 0.85em; color: #55555f; margin-top: 3pt; }
+figure.diagram { margin: 4pt 0; break-inside: avoid; text-align: center; }
+figure.diagram img { max-width: 100%; max-height: 20cm; height: auto; object-fit: contain; }
 table { border-collapse: collapse; font-size: 0.9em; min-width: 60%; break-inside: avoid; }
 th { background: #ececf1; font-weight: 700; }
 th, td { padding: 4px 10px; border-bottom: 1px solid #d6d6de; vertical-align: top; }
@@ -108,8 +114,11 @@ function indent(e: HTMLElement, level: number, step = 22): HTMLElement {
 	return e;
 }
 
+/** The note's diagrams by their text, drawn for a print before its page is made; one that can't be is its code. */
+type Diagrams = Map<string, DrawnDiagram>;
+
 /** One block of the note as nodes, as MarkdownBlock.svelte draws it in the preview. */
-function blockNode(b: DrawnBlock): HTMLElement | null {
+function blockNode(b: DrawnBlock, diagrams: Diagrams): HTMLElement | null {
 	switch (b.kind) {
 		case 'H1':
 			return inline('h2', b.segs);
@@ -149,6 +158,16 @@ function blockNode(b: DrawnBlock): HTMLElement | null {
 			return q;
 		}
 		case 'Code': {
+			const diagram = isDiagram(b) ? diagrams.get(b.raw ?? '') : undefined;
+			if (diagram) {
+				const fig = el('figure', 'diagram');
+				const img = el('img');
+				img.src = diagram.src;
+				img.alt = `Diagram: ${diagramKind(b.raw ?? '')}`;
+				img.style.width = `${diagram.width}px`;
+				fig.append(img);
+				return fig;
+			}
 			const pre = el('pre');
 			pre.append(el('code', '', b.raw ?? ''));
 			return pre;
@@ -225,6 +244,11 @@ async function noteNodes(note: PrintableNote): Promise<HTMLElement> {
 	const refs = referencesOf(parsed);
 	const blocks = parsed.blocks.filter((b) => bookmark || b.line !== note.skipLine).map((b) => drawBlock(b, refs));
 	if (blocks.some(hasMath)) await formulasReady().catch(() => undefined);
+	const diagrams: Diagrams = new Map();
+	for (const source of diagramSources(blocks)) {
+		const d = await drawDiagram(source, PRINT_LOOK);
+		if (d?.kind === 'drawn') diagrams.set(source, d);
+	}
 
 	const article = el('article', 'note');
 	article.append(el('h1', 'title', note.title), el('hr', 'title-rule'));
@@ -245,7 +269,7 @@ async function noteNodes(note: PrintableNote): Promise<HTMLElement> {
 		article.append(box);
 	}
 	for (const b of blocks) {
-		const node = blockNode(b);
+		const node = blockNode(b, diagrams);
 		if (node) article.append(node);
 	}
 	return article;
