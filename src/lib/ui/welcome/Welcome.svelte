@@ -4,7 +4,7 @@
 
 	/**
 	 * The first start on this browser (ui/welcome on Android): who you are, and whether to begin with the demo, empty,
-	 * or with a backup from the phone.
+	 * or with a backup from the phone. Signing in instead asks only for the account: its name is the one Profile shows.
 	 */
 	const { app, toast } = shell();
 	let first = $state('');
@@ -70,32 +70,37 @@
 		class="card"
 		onsubmit={(e) => {
 			e.preventDefault();
-			void start(false);
+			if (!signingIn) void start(false);
+			else if (login.trim() && password && !busy) void signIn();
 		}}
 	>
 		<img src="/icons/icon-192.png" alt="" width="72" height="72" />
 		<h1>Welcome to Pallino</h1>
-		<p>Tasks and notes on your {phone.current ? 'phone' : 'computer'}. They stay in this browser, and work offline.</p>
-		<div class="names">
-			<!-- svelte-ignore a11y_autofocus -->
-			<input bind:value={first} placeholder="First name" aria-label="First name" autofocus autocomplete="given-name" />
-			<input bind:value={last} placeholder="Last name" aria-label="Last name" autocomplete="family-name" />
-		</div>
-		<div class="actions">
-			<button type="button" class="primary" disabled={!first.trim() || busy} onclick={() => start(true)}>Start with the demo</button>
-			<button type="submit" class="secondary" disabled={!first.trim() || busy}>Start empty</button>
-		</div>
-		<button type="button" class="link" disabled={busy} onclick={() => fileInput?.click()}>Restore a backup from the phone…</button>
 		{#if signingIn}
+			<!-- the name comes with the account: only what signs in -->
+			<p>Sign in to Pallino Cloud: your name, tasks and notes come from the account.</p>
 			<div class="names">
-				<input bind:value={login} placeholder="Username or email" aria-label="Username or email" autocomplete="username" />
+				<!-- svelte-ignore a11y_autofocus -->
+				<input bind:value={login} placeholder="Username or email" aria-label="Username or email" autofocus autocomplete="username" />
 				<input bind:value={password} type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" />
 			</div>
 			<div class="actions">
-				<button type="button" class="primary" disabled={busy || !login.trim() || !password} onclick={signIn}>Sign in to Pallino Cloud</button>
+				<button type="submit" class="primary" disabled={busy || !login.trim() || !password}>Sign in to Pallino Cloud</button>
 			</div>
+			<button type="button" class="link" disabled={busy} onclick={() => ((signingIn = false), (error = ''))}>Start without an account</button>
 		{:else}
-			<button type="button" class="link" disabled={busy} onclick={() => (signingIn = true)}>I have a Pallino Cloud account: sign in…</button>
+			<p>Tasks and notes on your {phone.current ? 'phone' : 'computer'}. They stay in this browser, and work offline.</p>
+			<div class="names">
+				<!-- svelte-ignore a11y_autofocus -->
+				<input bind:value={first} placeholder="First name" aria-label="First name" autofocus autocomplete="given-name" />
+				<input bind:value={last} placeholder="Last name" aria-label="Last name" autocomplete="family-name" />
+			</div>
+			<div class="actions">
+				<button type="button" class="primary" disabled={!first.trim() || busy} onclick={() => start(true)}>Start with the demo</button>
+				<button type="submit" class="secondary" disabled={!first.trim() || busy}>Start empty</button>
+			</div>
+			<button type="button" class="link" disabled={busy} onclick={() => fileInput?.click()}>Restore a backup from the phone…</button>
+			<button type="button" class="link" disabled={busy} onclick={() => ((signingIn = true), (error = ''))}>I have a Pallino Cloud account: sign in…</button>
 		{/if}
 		<input
 			bind:this={fileInput}

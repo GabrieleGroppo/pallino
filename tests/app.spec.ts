@@ -1,6 +1,29 @@
 import { expect, test } from '@playwright/test';
 import { openSpace, start, TODAY } from './helpers';
 
+test.describe('Welcome', () => {
+	test('signing in asks only for the account, not for a name', async ({ page }) => {
+		await page.goto(`/tasks?today=${TODAY}`);
+		const welcome = page.getByRole('dialog', { name: 'Welcome to Pallino' });
+		await welcome.getByRole('button', { name: /I have a Pallino Cloud account/ }).click();
+		await expect(welcome.getByLabel('Username or email')).toBeFocused();
+		await expect(welcome.getByLabel('Password')).toBeVisible();
+		await expect(welcome.getByLabel('First name')).toHaveCount(0);
+		await expect(welcome.getByLabel('Last name')).toHaveCount(0);
+		await expect(welcome.getByRole('button', { name: 'Start empty' })).toHaveCount(0);
+		const signIn = welcome.getByRole('button', { name: 'Sign in to Pallino Cloud' });
+		await expect(signIn).toBeDisabled();
+		await welcome.getByLabel('Username or email').fill('ada@example.com');
+		await welcome.getByLabel('Password').fill('a few words to remember');
+		await expect(signIn).toBeEnabled();
+
+		// and back, to start on this browser with a name
+		await welcome.getByRole('button', { name: 'Start without an account' }).click();
+		await expect(welcome.getByLabel('First name')).toBeVisible();
+		await expect(welcome.getByLabel('Password')).toHaveCount(0);
+	});
+});
+
 test.describe('Tasks', () => {
 	test('shows the demo grouped by day, like the design', async ({ page }) => {
 		await start(page);
