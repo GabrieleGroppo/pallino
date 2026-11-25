@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<!--
+  Pallino draws a note's ```mermaid blocks here, in a WebView of its own with no network (WebViewDiagramRenderer).
+  mermaid.min.js is Mermaid 11.17.2 as published on npm (MIT, LICENSE-mermaid.txt); docs/DIAGRAMS.md says why this
+  version and what the page promises. draw() turns a diagram into a PNG and hands it to PallinoDiagrams.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:">
+<style>
+  html, body { margin: 0; background: transparent; }
+  /* where Mermaid measures the text: wide, out of sight */
+  /* where Mermaid measures the text, out of sight: about two phone widths, so a gantt chart stays readable */
+  #work { position: absolute; left: 0; top: 0; width: 640px; visibility: hidden; }
+</style>
+<script src="mermaid.min.js"></script>
+</head>
+<body>
+<div id="work"></div>
+<script>
+'use strict';
+
+/** The base configuration: Mermaid's own defenses on (strict: no scripts, no clicks, labels sanitized). */
+const BASE = {
+  startOnLoad: false,
+  securityLevel: 'strict',
+  theme: 'base',
+  // labels as SVG text: the PNG is drawn from the SVG as an image, where SVG text is the safest
+  htmlLabels: false,
+  flowchart: { htmlLabels: false },
+  maxTextSize: 20000,
+  maxEdges: 500,
+  fontFamily: 'sans-serif',
+  deterministicIds: true,
+};
+
+/** "#rrggbb" of a colour mixed between two others, for the shades Mermaid needs besides ink, fill and paper. */
+function mix(a, b, t) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const c = s => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
+  return '#' + [16, 8, 0].map(s => c(s).toString(16).padStart(2, '0')).join('');
+}
+
+/** How light a "#rrggbb" is, 0 to 1. */
+function lightness(hex) {
+  const p = parseInt(hex.slice(1), 16);
+  return (0.299 * ((p >> 16) & 255) + 0.587 * ((p >> 8) & 255) + 0.114 * (p & 255)) / 255;
+}
+
+/** The hue of a "#rrggbb", 0 to 360. */
+function hue(hex) {
+  const p = parseInt(hex.slice(1), 16);
+  const r = ((p >> 16) & 255) / 255, g = ((p >> 8) & 255) / 255, b = (p & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (d === 0) return 0;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+
+/**
+ * Twelve colours apart from each other, for pie slices, mind map branches and git branches: the space's accent first,
+ * then hues around the circle, light on light paper and dark on dark paper, so the ink reads on all of them.
+ */
+function palette(accent, dark) {
+  const start = hue(accent);
+  const out = [];
+  for (let i = 0; i < 12; i++) {
+    // the golden angle: neighbours far apart, however many are used
+    const h = Math.round((start + i * 137.5) % 360);
+    const l = dark ? (i % 2 ? 30 : 38) : (i % 2 ? 80 : 70);
+    out.push('hsl(' + h + ', 42%, ' + l + '%)');
+  }
+  return out;
+}
+
+/** Mermaid's theme variables from the colours of the page: ink (text and lines), fill (shapes), paper, accent. */
+function themeOf(look) {
+  const { ink, fill, paper } = look;
+  const dark = lightness(paper) < 0.5;
+  const soft = mix(fill, paper, 0.5);
+  const line = mix(ink, paper, 0.25);
+  const colours = palette(look.accent || ink, dark);
+  const scale = {};
+  colours.forEach((c, i) => {
+    scale['pie' + (i + 1)] = c;
+    scale['cScale' + i] = c;
+    scale['cScaleLabel' + i] = ink;
+    if (i < 8) {
+      scale['git' + i] = c;
+      scale['gitBranchLabel' + i] = ink;
+    }
+  });
+  return Object.assign(scale, {
+    darkMode: dark,
+    background: paper,
+    fontFamily: 'sans-serif',
+    fontSize: '16px',
+    primaryColor: fill,
+    primaryTextColor: ink,
+    primaryBorderColor: line,
+    secondaryColor: soft,
+    secondaryTextColor: ink,
+    secondaryBorderColor: line,
+    tertiaryColor: paper,
+    tertiaryTextColor: ink,
+    tertiaryBorderColor: line,
+    lineColor: line,
+    textColor: ink,
+    mainBkg: fill,
+    nodeBorder: line,
+    nodeTextColor: ink,
+    clusterBkg: soft,
+    clusterBorder: line,
+    titleColor: ink,
+    edgeLabelBackground: paper,
+    actorBkg: fill,
+    actorBorder: line,
+    actorTextColor: ink,
+    actorLineColor: line,
+    signalColor: ink,
+    signalTextColor: ink,
+    labelBoxBkgColor: fill,
+    labelBoxBorderColor: line,
+    labelTextColor: ink,
+    loopTextColor: ink,
+    noteBkgColor: soft,
+    noteBorderColor: line,
+    noteTextColor: ink,
+    activationBkgColor: soft,
+    activationBorderColor: line,
+    sequenceNumberColor: paper,
+    pieTitleTextColor: ink,
+    pieSectionTextColor: ink,
+    pieLegendTextColor: ink,
+    pieStrokeColor: paper,
+    pieOuterStrokeColor: line,
+    commitLabelColor: ink,
+    commitLabelBackground: soft,
+    taskTextColor: ink,
+    taskTextOutsideColor: ink,
+    taskTextDarkColor: ink,
+    taskTextLightColor: ink,
+    sectionBkgColor: soft,
+    altSectionBkgColor: paper,
+    gridColor: line,
+    todayLineColor: ink,
+    relationColor: line,
+    relationLabelColor: ink,
+    relationLabelBackground: paper,
+    attributeBackgroundColorOdd: paper,
+    attributeBackgroundColorEven: soft,
+    labelColor: ink,
+    stateLabelColor: ink,
+    stateBkg: fill,
+    errorBkgColor: soft,
+    errorTextColor: ink,
+  });
+}
+
+/** An SVG as an image the size of its viewBox, so it can be drawn on a canvas at any scale. */
+function sized(svgText) {
+  const doc = new DOMParser().parseFromString(svgText, 'image/svg+xml');
+  const svg = doc.documentElement;
+  if (svg.nodeName !== 'svg') throw new Error('No diagram');
+  const box = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+  let w = box.length === 4 ? box[2] : parseFloat(svg.getAttribute('width'));
+  let h = box.length === 4 ? box[3] : parseFloat(svg.getAttribute('height'));
+  if (!(w > 0 && h > 0)) throw new Error('The diagram has no size');
+  w = Math.ceil(w);
+  h = Math.ceil(h);
+  svg.setAttribute('width', String(w));
+  svg.setAttribute('height', String(h));
+  svg.removeAttribute('style');
+  return { text: new XMLSerializer().serializeToString(svg), width: w, height: h };
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('The diagram could not be drawn'));
+    img.src = src;
+  });
+}
+
+/** The first line of what went wrong: Mermaid's parse errors are long, with the text around the mistake. */
+function reason(e) {
+  const m = (e && (e.message || e.str)) || String(e);
+  return String(m).split('\n').filter(l => l.trim()).slice(0, 2).join(' ').slice(0, 300) || 'Not a diagram';
+}
+
+/**
+ * Draws [source] in the colours of [look] ({ink, fill, paper, accent} as "#rrggbb") as a PNG at [scale] pixels per CSS
+ * pixel, at most [maxSide] pixels on a side and [maxPixels] in all, and hands it to PallinoDiagrams.drawn(id, base64,
+ * width, height) with its size in CSS pixels; what goes wrong to PallinoDiagrams.failed(id, reason).
+ */
+async function draw(id, source, look, scale, maxSide, maxPixels) {
+  const bridge = window.PallinoDiagrams;
+  try {
+    mermaid.initialize(Object.assign({}, BASE, { themeVariables: themeOf(look) }));
+    const work = document.getElementById('work');
+    const { svg } = await mermaid.render('pallino-diagram-' + id, source, work);
+    work.textContent = '';
+    const s = sized(svg);
+    let k = Math.min(scale, maxSide / s.width, maxSide / s.height, Math.sqrt(maxPixels / (s.width * s.height)));
+    const pw = Math.max(1, Math.round(s.width * k)), ph = Math.max(1, Math.round(s.height * k));
+    const img = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.text));
+    const canvas = document.createElement('canvas');
+    canvas.width = pw;
+    canvas.height = ph;
+    canvas.getContext('2d').drawImage(img, 0, 0, pw, ph);
+    const png = canvas.toDataURL('image/png');
+    bridge.drawn(id, png.slice(png.indexOf(',') + 1), s.width, s.height);
+  } catch (e) {
+    document.getElementById('work').textContent = '';
+    bridge.failed(id, reason(e));
+  }
+}
+</script>
+</body>
+</html>

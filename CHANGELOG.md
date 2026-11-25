@@ -18,6 +18,13 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- Diagrams in notes: a ```` ```mermaid ```` code block (flowchart, sequence, class, state, ER, gantt, pie, mind map
+  and the other Mermaid diagrams) is drawn in the preview, on the cards and in the printed PDF, in the colours of the
+  space and without the network. A tap opens it on the whole screen, to zoom in; one with a mistake shows its code and
+  what is wrong.
+
 ## [0.15.1] - 2026-11-23
 
 ### Fixed

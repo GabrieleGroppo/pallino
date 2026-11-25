@@ -77,6 +77,8 @@ class AppContainer(
     blobScheduler: com.gabriele.pallino.data.blobs.BlobScheduler? = null,
     /** The API keys of the Pallino Cloud account; none in tests that don't need them. */
     val keys: com.gabriele.pallino.data.keys.ApiKeyRepository? = null,
+    /** Draws the notes' Mermaid diagrams; none in tests that don't need it (diagrams show as their code). */
+    val diagrams: com.gabriele.pallino.data.diagrams.DiagramRenderer? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

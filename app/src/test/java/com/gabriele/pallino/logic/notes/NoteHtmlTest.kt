@@ -3,6 +3,8 @@ package com.gabriele.pallino.logic.notes
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.diagrams.DiagramResult
+import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -38,5 +40,16 @@ class NoteHtmlTest {
         assertFalse(h.contains("<script>"))
         assertFalse(h.contains("javascript:"))
         assertTrue(h.contains("&lt;b&gt;t&lt;/b&gt;"))
+    }
+
+    @Test
+    fun aDiagramIsItsPictureWhenDrawnElseItsCode() {
+        val flow = "flowchart TD\n  A --> B"
+        val body = "```mermaid\n$flow\n```"
+        val drawn = DiagramResult.Drawn(File("/data/cache/diagrams/ab.png"), 120, 300)
+        val h = noteHtml(Note(NoteId("n"), SpaceId("s"), "D", body), mapOf(flow to drawn))
+        assertTrue(h.contains("<figure class=\"diagram\"><img src=\"file:///data/cache/diagrams/ab.png\" style=\"width:120px\" alt=\"Diagram: flowchart\"></figure>"))
+        assertFalse(h.contains("A --&gt; B"))
+        assertTrue(html(body).contains("<pre><code>flowchart TD\n  A --&gt; B</code></pre>"))
     }
 }

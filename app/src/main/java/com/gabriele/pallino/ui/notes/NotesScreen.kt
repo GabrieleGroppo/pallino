@@ -132,6 +132,9 @@ import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import com.gabriele.pallino.logic.notes.noteHtml
+import com.gabriele.pallino.logic.notes.diagramSources
+import com.gabriele.pallino.data.diagrams.DiagramLook
+import com.gabriele.pallino.data.diagrams.DiagramResult
 
 /**
  * Notes, the archive or the templates ([NotesViewModel]); the lifecycle boundary. [scroll] is where the list is: kept
@@ -513,6 +516,7 @@ fun NoteDetailScreen(
     val noteId = note.id
     val exporter = rememberExporter(toaster)
     val printer = rememberNotePrinter()
+    val diagrams = LocalDiagrams.current
     val scope = rememberCoroutineScope()
     // saved, as the page outlasts the screen when the phone turns: writing goes on after it
     var editing by rememberSaveable(noteId) { mutableStateOf(initialEditing) }
@@ -664,8 +668,16 @@ fun NoteDetailScreen(
                             onClick = {
                                 moreMenu = false
                                 current()?.let { n ->
-                                    // the page is made off the main thread: a long note takes a while to read
-                                    scope.launch { printer(n.title, withContext(Dispatchers.Default) { noteHtml(n) }) }
+                                    // the page is made off the main thread: a long note takes a while to read; its diagrams
+                                    // are drawn first, black on white, as the page runs no script
+                                    scope.launch {
+                                        val drawn = diagrams?.let { r ->
+                                            withContext(Dispatchers.Default) { diagramSources(n.body) }
+                                                .mapNotNull { source -> (r.draw(source, DiagramLook.Print) as? DiagramResult.Drawn)?.let { source to it } }
+                                                .toMap()
+                                        }.orEmpty()
+                                        printer(n.title, withContext(Dispatchers.Default) { noteHtml(n, drawn) })
+                                    }
                                 }
                             },
                         )
