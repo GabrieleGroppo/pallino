@@ -3,6 +3,7 @@ package com.gabriele.pallino
 import com.gabriele.pallino.data.capture.local.FileCaptureDraftRepository
 import com.gabriele.pallino.background.AttachmentCleanupWorker
 import com.gabriele.pallino.data.attachments.local.LocalAttachmentRepository
+import com.gabriele.pallino.data.diagrams.local.WebViewDiagramRenderer
 import com.gabriele.pallino.background.WorkBlobScheduler
 import com.gabriele.pallino.data.blobs.local.RoomBlobStore
 import com.gabriele.pallino.data.blobs.remote.CloudBlobRepository
@@ -10,6 +11,8 @@ import com.gabriele.pallino.data.blobs.remote.HttpBlobApi
 import com.gabriele.pallino.data.remote.UrlConnectionByteTransport
 import java.io.File
 import com.gabriele.pallino.data.ai.local.LiteRtAiProvider
+import com.gabriele.pallino.data.ai.local.MlKitAiProvider
+import com.gabriele.pallino.data.ai.local.PhotoJpeg
 import com.gabriele.pallino.data.ai.local.FileLocalModelRepository
 import com.gabriele.pallino.data.ai.local.KeystoreAiKeyVault
 import com.gabriele.pallino.data.ai.remote.GeminiAiProvider
@@ -49,6 +52,8 @@ import com.gabriele.pallino.data.remote.UrlConnectionTransport
 import com.gabriele.pallino.data.local.RoomStore
 import com.gabriele.pallino.notify.Notifier
 import com.gabriele.pallino.notify.ReminderAlarms
+import com.gabriele.pallino.notify.PomodoroAlarms
+import com.gabriele.pallino.data.focus.local.FilePomodoroRepository
 import com.gabriele.pallino.logic.alarms
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -99,11 +104,20 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
         val aiKeys = KeystoreAiKeyVault(this)
         // a model answering a long note takes longer than Pallino Cloud
         val aiTransport = UrlConnectionTransport(timeoutMs = 90_000)
-        val ai = RoutingAiProvider(onDevice = LiteRtAiProvider(models), cloud = GeminiAiProvider(aiKeys, aiTransport))
+        val photoJpeg = PhotoJpeg(this)
+        // photos on the phone go to ML Kit (Play builds), not to the language model
+        val ai = RoutingAiProvider(
+            onDevice = LiteRtAiProvider(models),
+            cloud = GeminiAiProvider(aiKeys, aiTransport) { uri -> photoJpeg(uri) },
+            photosOnDevice = MlKitAiProvider(this),
+        )
         AppContainer(data, account, models, ai, GoogleAiKeyRepository(aiKeys, aiTransport), contentSync = contentSync, sharing = sharing, noteVersions = versions, scheduler = syncScheduler, push = push, network = NetworkMonitor(this).changes(), drafts = FileCaptureDraftRepository(File(noBackupFilesDir, "add-draft.json")),
-            attachments = attachments, blobs = blobs, blobScheduler = blobScheduler, keys = keys).also { c ->
+            attachments = attachments, blobs = blobs, blobScheduler = blobScheduler, keys = keys,
+            pomodoro = FilePomodoroRepository(File(noBackupFilesDir, "pomodoro.json")),
+            diagrams = WebViewDiagramRenderer(this)).also { c ->
             c.appScope.launch(Dispatchers.IO) { open() }
             watchReminders(c)
+            watchPomodoro(c)
             c.keepInSync?.start()
             c.keepPictures?.start()
             // notes saved before version 8: what their text gives, worked out once, in the background
@@ -142,6 +156,22 @@ open class PallinoApp : Application(), androidx.work.Configuration.Provider {
             combine(c.tasks.observeTasks(), c.settings.observeSettings(), c.today.observeToday()) { tasks, s, today ->
                 alarms(tasks, today, s.reminderLead, s.summaryAt, s.eveningAt)
             }.distinctUntilChanged().collect { ReminderAlarms.reschedule(this@PallinoApp) }
+        }
+    }
+
+    /**
+     * Whenever the pomodoro changes, its alarm is set again for the end of its focus or break; a change after the
+     * first one read (the user's: an alarm only reads it) also takes away what was announced of the one before.
+     */
+    private fun watchPomodoro(c: AppContainer) {
+        val pomodoro = c.pomodoro ?: return
+        c.appScope.launch {
+            var first = true
+            pomodoro.observeTimer().distinctUntilChanged().collect { timer ->
+                if (!first) PomodoroAlarms.changed(this@PallinoApp)
+                first = false
+                PomodoroAlarms.schedule(this@PallinoApp, timer)
+            }
         }
     }
 

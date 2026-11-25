@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.capture
 
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -30,6 +32,12 @@ import java.time.LocalDate
 class CaptureSpaceSwitcherTest {
     @get:Rule val rule = createComposeRule()
 
+    /** The + over Tasks, where the app opens. */
+    private fun openAdd() {
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Add").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Add").performClick()
+    }
+
     @Test fun aLongSpaceNameLeavesTheModesTheirRoom() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
         app.store.completeOnboarding("Ada", "")
@@ -38,6 +46,8 @@ class CaptureSpaceSwitcherTest {
         app.store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = space, days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
         rule.setContent { Pallino(open = Open.App) }
         val switcher = "Switch space. Current: $name"
+        rule.waitUntil(5_000) { app.store.space == space }
+        openAdd()
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(switcher).fetchSemanticsNodes().isNotEmpty() }
 
         rule.onNodeWithContentDescription("Note").assertWidthIsAtLeast(40.dp)
@@ -52,6 +62,7 @@ class CaptureSpaceSwitcherTest {
         app.store.completeOnboarding("Ada", "")
         rule.setContent { Pallino(open = Open.App) }
         val switcher = "Switch space. Current: Personal"
+        openAdd()
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(switcher).fetchSemanticsNodes().isNotEmpty() }
 
         val pill = rule.onNodeWithContentDescription(switcher).getBoundsInRoot()
@@ -65,12 +76,14 @@ class CaptureSpaceSwitcherTest {
         app.store.completeOnboarding("Ada", "")
         app.store.addSpace("Work", 0)
         rule.setContent { Pallino(open = Open.App) }
+        openAdd()
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Switch space. Current: Personal").fetchSemanticsNodes().isNotEmpty() }
 
         rule.onNodeWithContentDescription("Switch space. Current: Personal").performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Switch space. Current: Work").fetchSemanticsNodes().isNotEmpty() }
-        // once the name has slid in, only the new one is on the page
-        rule.waitUntil(5_000) { rule.onAllNodesWithText("Personal").fetchSemanticsNodes().isEmpty() }
-        rule.onNodeWithText("Work").assertExists()
+        // once the name has slid in, only the new one is in the pill (the menu, closed, has them all)
+        val pill = hasContentDescription("Switch space. Current: Work")
+        rule.waitUntil(5_000) { rule.onAllNodes(pill and hasText("Personal")).fetchSemanticsNodes().isEmpty() }
+        rule.onNode(pill and hasText("Work")).assertExists()
     }
 }

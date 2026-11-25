@@ -15,28 +15,26 @@ data class SearchPreferences(
 )
 
 /**
- * How Notes and its archive were left: the space shown ([space], null for all) and the filters. With one space on every tab
- * (Same space on every tab, or the Labs' shared navigation) the space is the one of every overview; [sharedNavigation]
- * says whether the Labs' dots are shown. [currentSpace] is Add's.
+ * How Notes and its archive were left: the space shown ([space], null for all), which is every overview's, and the
+ * filters. [currentSpace] is Add's.
  */
 data class NotesPreferences(
     val space: SpaceId? = null,
     val filters: NoteFilters = NoteFilters(),
-    val sharedNavigation: Boolean = false,
     val currentSpace: SpaceId? = null,
     val navigation: NavigationPreferences = NavigationPreferences(),
+    /** The filters the user kept, to apply with a tap. */
+    val savedFilters: SavedNoteFilters = SavedNoteFilters(),
 )
 
 /**
- * How Tasks was left (the space shown, null for all, and the filters), and what the task lists need: the swipe
- * actions, the reminder every task with a time gets ([reminderLead] minutes before, null for none) and the user's
+ * How Tasks was left (the space shown, null for all, which is every overview's, and the filters), and what the task
+ * lists need: the swipe's action, the reminder every task with a time gets ([reminderLead] minutes before, null for none) and the user's
  * initials for the tasks assigned to them.
  */
 data class TasksPreferences(
     val space: SpaceId? = null,
     val filters: TaskFilters = TaskFilters(),
-    val sharedNavigation: Boolean = false,
-    val swipeRight: SwipeAction = SwipeAction.Complete,
     val swipeLeft: SwipeAction = SwipeAction.Snooze,
     val reminderLead: Int? = 0,
     val initials: String = "",
@@ -46,7 +44,6 @@ data class TasksPreferences(
 /** What Add needs: the space being written to ([currentSpace]), the quick toggles shown, the language of dictation and who the user is. */
 data class CapturePreferences(
     val currentSpace: SpaceId? = null,
-    val sharedNavigation: Boolean = false,
     val keyboardBar: Boolean = true,
     val addTiles: Boolean = true,
     /** The quick toggles for what is typed (date, priority, #tag…), next to Project. */
@@ -57,8 +54,6 @@ data class CapturePreferences(
     val dayParts: DayParts = DayParts(),
     val speechLanguage: String = "",
     val firstName: String = "",
-    val initials: String = "",
-    val navigation: NavigationPreferences = NavigationPreferences(),
 )
 
 /** The user's preferences. Grows with the screens that move to it. */
@@ -71,23 +66,29 @@ interface SettingsRepository {
     fun observeNotesPreferences(): Flow<NotesPreferences>
 
     /**
-     * Shows [space] in Notes (null: all of them), or in every overview when the tabs share one space. A project or a tag
-     * chosen in the filters belongs to the space it was picked in, so it goes back to any.
+     * Shows [space] in every overview (null: all of them). A project or a tag chosen in the filters belongs to the space
+     * it was picked in, so it goes back to any.
      */
-    suspend fun showNotesOf(space: SpaceId?)
+    suspend fun showSpace(space: SpaceId?)
 
     suspend fun setNoteFilters(filters: NoteFilters)
 
-    fun observeTasksPreferences(): Flow<TasksPreferences>
+    /** Applies [change] to the filters kept for Notes as they are now. */
+    suspend fun updateSavedNoteFilters(change: (SavedNoteFilters) -> SavedNoteFilters)
 
-    /** Shows [space] in Tasks (null: all), or in every overview when the tabs share one space; filters as for notes. */
-    suspend fun showTasksOf(space: SpaceId?)
+    fun observeTasksPreferences(): Flow<TasksPreferences>
 
     suspend fun setTaskFilters(filters: TaskFilters)
 
+    /**
+     * The side menu's choice: [space] in every overview (null: all), and in it only the tasks and notes of [project]
+     * (an id, `NO_PROJECT` for those in none, or null for all).
+     */
+    suspend fun showInOverviews(space: SpaceId?, project: String?)
+
     fun observeCapturePreferences(): Flow<CapturePreferences>
 
-    /** The space Add writes to (when the tabs share one space, every overview's). */
+    /** The space Add writes to, shown in every overview too. */
     suspend fun setCurrentSpace(space: SpaceId)
 
     fun observeSettings(): Flow<AppSettings>
@@ -96,17 +97,14 @@ interface SettingsRepository {
     suspend fun getSettings(): AppSettings
 
     /**
-     * The app is opened: Add (and, with the shared navigation, every overview) goes to the space a notification's
+     * The app is opened: Add and every overview go to the space a notification's
      * [task] is in, or to the one the space schedules pick now. Returns that space, or null when none applies.
      */
     suspend fun applyOpeningSpace(task: TaskId? = null): SpaceId?
 
-    /** Going to Add on All spaces when the tabs share one space: the overviews take Add's space, as Add has one. */
-    suspend fun alignOverviewsOnAdd()
-
     /**
-     * Changes the preferences [change] changes; the rest stay as they are. Turning on one space on every tab (or the shared space navigation)
-     * aligns every overview on Add's space; times of reminders and summaries set the alarms again.
+     * Changes the preferences [change] changes; the rest stay as they are. Times of reminders and summaries set the
+     * alarms again.
      */
     suspend fun updateSettings(change: (AppSettings) -> AppSettings)
 }

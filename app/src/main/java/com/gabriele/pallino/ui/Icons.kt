@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
+import com.gabriele.pallino.ui.theme.PomodoroColours
 
 /** The design's 24×24 stroke icons, built from the same SVG path data. Tint them with Icon(tint = …). */
 object AppIcons {
@@ -114,6 +115,17 @@ object AppIcons {
     val Skip = stroke("M6 6l8 6-8 6zM18 6v12", 2.2f)
     val Undo = stroke("M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3")
     val Folder = stroke("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
+    /** The side menu's button (Labs), and what it holds: every space, a space's Inbox, the settings. */
+    val Menu = stroke("M4 6h16M4 12h16M4 18h16")
+    val Layers = stroke("M12 3l9 5-9 5-9-5zM3 13l9 5 9-5")
+    val Inbox = stroke("M3 13l3-8h12l3 8v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 13h5l1.5 3h5L16 13h5")
+    val Settings = stroke(
+        circle(12f, 12f, 3f) + "M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1" +
+            "a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1" +
+            "a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1" +
+            "a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z",
+        1.8f,
+    )
     val Import = stroke("M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M8 11l4 4 4-4M12 15V3")
     val Export = stroke("M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6M16 7l-4-4-4 4M12 3v12")
     /** Two notes joining into one: Merge. */
@@ -121,5 +133,25 @@ object AppIcons {
     val Link = stroke("M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1")
     /** A picture: a frame, a hill and the sun. */
     val Picture = stroke("M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 16l5-5 4 4 2-2 5 5M15.5 8.5h.01")
+    /**
+     * A tomato, the pomodoro on Focus: red with green leaves, shown with `tint = Color.Unspecified`; tinted, it is
+     * one colour (low colour).
+     */
+    val Tomato: ImageVector =
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(pathData = addPathNodes("M12 7.3C7 7.3 3 10.4 3 14.3S7 21.3 12 21.3s9-3.1 9-7-4-7-9-7z"), fill = SolidColor(PomodoroColours.Focus))
+            .addPath(
+                pathData = addPathNodes("M12 7.8 7.4 7.7M12 7.8l4.6-.1M12 7.8l-2.9 2.6M12 7.8l2.9 2.6M12 7.8c0-1.7.5-3 1.7-4"),
+                stroke = SolidColor(PomodoroColours.Break), strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            )
+            .build()
+    val Minus = stroke("M5 12h14", 2.2f)
+    val Play = stroke("M7.5 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L8.7 4.5a.8.8 0 0 0-1.2.7z", 1.6f, filled = true)
+    val Pause = stroke("M8 5.5v13M16 5.5v13", 3.2f)
+    /** The tomato in outline, one colour like the other icons: in low colour. */
+    val TomatoOutline = stroke("M9.2 7.6C5.6 8.3 3 10.9 3 14.3c0 3.9 4 7 9 7s9-3.1 9-7c0-3.4-2.6-6-6.2-6.7M12 8.2 8 7.6M12 8.2l4-.6M12 8.2 9.6 11M12 8.2 14.4 11M12 8.2c0-1.8.5-3.1 1.7-4.2")
     val History = stroke("M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2")
+    /** The text of a photo: the corners of a frame around three lines. */
+    val PhotoText = stroke("M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5")
 }

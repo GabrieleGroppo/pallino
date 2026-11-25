@@ -35,6 +35,7 @@ import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.Pill
 import com.gabriele.pallino.ui.RoundIconButton
 import com.gabriele.pallino.ui.common.EntryScope
+import com.gabriele.pallino.ui.common.HoldPageGestures
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.NeutralHeader
 
@@ -52,6 +53,7 @@ fun AccountScreen(state: AccountUiState, viewModel: AccountViewModel, onBack: ()
     var first by remember(state.firstName) { mutableStateOf(state.firstName) }
     var last by remember(state.lastName) { mutableStateOf(state.lastName) }
     val changed = first.trim() != state.firstName || last.trim() != state.lastName
+    HoldPageGestures(changed)
     Column(Modifier.fillMaxSize().background(h.bg)) {
         Row(
             Modifier.statusBarsPadding().fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp),

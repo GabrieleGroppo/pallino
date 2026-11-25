@@ -2,15 +2,17 @@ package com.gabriele.pallino.logic.notes
 
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteType
+import com.gabriele.pallino.data.diagrams.DiagramResult
 import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 
 /**
  * A note as an HTML page to print (the system's print, which saves a PDF too): its title, then its blocks as the
  * preview draws them, in the typeface of the page and black on white. Pictures are img/<file> next to the page, so the
  * page is loaded with the app's files as its base. A formula is its LaTeX, in a box of its own: the engine that draws
- * them on the screen doesn't write HTML.
+ * them on the screen doesn't write HTML. A diagram is its picture from [diagrams] (by its text, drawn for a print
+ * beforehand, as the page runs no script), else its code.
  */
-fun noteHtml(note: Note): String = buildString {
+fun noteHtml(note: Note, diagrams: Map<String, DiagramResult.Drawn> = emptyMap()): String = buildString {
     val text = if (note.type == NoteType.Bookmark && BookmarkMarkdown.read(note.body) != null) {
         val page = BookmarkMarkdown.read(note.body)!!
         "[${page.title}](<${page.url}>)\n\n${page.description}\n\n" + BookmarkMarkdown.notes(note.body)
@@ -21,11 +23,11 @@ fun noteHtml(note: Note): String = buildString {
     append("</style></head><body>")
     append("<h1 class=\"title\">").append(esc(note.title)).append("</h1>")
     val titleLine = titleHeadingLine(note)
-    parseBlocks(text).filterNot { it.line == titleLine }.forEach { b -> appendBlock(b, refs) }
+    parseBlocks(text).filterNot { it.line == titleLine }.forEach { b -> appendBlock(b, refs, diagrams) }
     append("</body></html>")
 }
 
-private fun StringBuilder.appendBlock(b: Block, refs: References) {
+private fun StringBuilder.appendBlock(b: Block, refs: References, diagrams: Map<String, DiagramResult.Drawn>) {
     fun inline(s: String) = inlineHtml(s, refs)
     val indent = if (b.level > 0) " style=\"margin-left:${b.level * 1.4}em\"" else ""
     when (b.kind) {
@@ -45,7 +47,13 @@ private fun StringBuilder.appendBlock(b: Block, refs: References) {
             }
             append("<p>").append(inline(b.text).replace("\n", "<br>")).append("</p></blockquote>")
         }
-        BlockKind.Code -> append("<pre><code>").append(esc(b.text)).append("</code></pre>")
+        BlockKind.Code -> {
+            val diagram = if (b.isDiagram) diagrams[b.text] else null
+            if (diagram != null) {
+                append("<figure class=\"diagram\"><img src=\"").append(esc("file://" + diagram.file.absolutePath))
+                append("\" style=\"width:").append(diagram.width).append("px\" alt=\"").append(esc("Diagram: " + diagramKind(b.text))).append("\"></figure>")
+            } else append("<pre><code>").append(esc(b.text)).append("</code></pre>")
+        }
         BlockKind.Math -> append("<pre class=\"math\">").append(esc(b.text)).append("</pre>")
         BlockKind.Rule -> append("<hr>")
         BlockKind.Table -> b.table?.let { t ->
@@ -105,6 +113,7 @@ th, td { border-bottom: 1px solid #ccc; padding: 3pt 8pt; text-align: left; }
 th { background: #eee; }
 figure { margin: 8pt 0; text-align: center; page-break-inside: avoid; }
 figure img { max-width: 100%; max-height: 20cm; }
+figure.diagram img { height: auto; object-fit: contain; }
 figcaption { font-size: 10pt; color: #444; margin-top: 3pt; }
 hr { border: none; border-top: 1px solid #bbb; }
 a { color: #0645ad; }

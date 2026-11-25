@@ -44,6 +44,7 @@ import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.logic.notes.BlockKind
+import com.gabriele.pallino.logic.notes.isDiagram
 import com.gabriele.pallino.logic.notes.References
 import com.gabriele.pallino.ui.notes.CardFormula
 import com.gabriele.pallino.ui.notes.NoteCardUi
@@ -118,6 +119,8 @@ fun NoteCard(n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick
                         } else if (b.kind == BlockKind.Table) {
                             // a table's first rows, their cells separated by " · "
                             NoteLine(markdownText(b.text, refs = refs), c.onCard, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        } else if (b.isDiagram) {
+                            CardDiagram(b.text, cardDiagramLook(c.cardBg, c.onCard, c.main)) { CardCode(b.text, c.onCard) }
                         } else if (b.kind == BlockKind.Code) {
                             CardCode(b.text, c.onCard)
                         } else if (b.kind == BlockKind.Math) {

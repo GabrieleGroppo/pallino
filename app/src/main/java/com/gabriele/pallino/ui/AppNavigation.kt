@@ -13,8 +13,7 @@ import com.gabriele.pallino.ui.spaces.NEW_SPACE
  * when the screen is built again, as the phone turns or the system's theme changes.
  */
 class AppNavigation {
-    var screen by mutableStateOf(Screen.Capture)
-    var searchBack by mutableStateOf(Screen.Capture)
+    var screen by mutableStateOf(Screen.Tasks)
     var openNote by mutableStateOf(NoteId(""))
     var noteStartEditing by mutableStateOf(false)
     var noteBack by mutableStateOf(Screen.Notes)
@@ -25,4 +24,42 @@ class AppNavigation {
     /** Task pages opened from task pages (parent ↔ subtask), so Back walks the same way. */
     val taskTrail = mutableStateListOf<TaskId>()
     var openSpace by mutableStateOf(NEW_SPACE)
+
+    /** Where Add was opened from (its +), where closing it goes back to. */
+    var addBack by mutableStateOf(Screen.Tasks)
+
+    /**
+     * A page Search was opened from, with what Back from it needs: Search opens other notes and tasks, which take the
+     * place of the ones it was opened over.
+     */
+    private class SearchOrigin(
+        val screen: Screen, val note: NoteId, val noteBack: Screen, val task: TaskId, val taskBack: Screen, val taskTrail: List<TaskId>,
+    )
+
+    /** The pages Search was opened from, the last one on top: a note found there can be left for Search again. */
+    private val searchOrigins = ArrayDeque<SearchOrigin>()
+
+    /** Opens Search from the page shown; on Search already, does nothing. */
+    fun openSearch() {
+        if (screen == Screen.Search) return
+        // only a note's or a task's page can have been opened from Search: anywhere else the way back starts anew
+        if (screen != Screen.Note && screen != Screen.Task) searchOrigins.clear()
+        searchOrigins.addLast(SearchOrigin(screen, openNote, noteBack, openTask, taskBack, taskTrail.toList()))
+        screen = Screen.Search
+    }
+
+    /** Back from Search: the page it was opened from, as it was, or [home]. */
+    fun backFromSearch(home: Screen) {
+        val from = searchOrigins.removeLastOrNull()
+        if (from != null) {
+            openNote = from.note
+            noteStartEditing = false
+            noteBack = from.noteBack
+            openTask = from.task
+            taskBack = from.taskBack
+            taskTrail.clear()
+            taskTrail.addAll(from.taskTrail)
+        }
+        screen = from?.screen ?: home
+    }
 }

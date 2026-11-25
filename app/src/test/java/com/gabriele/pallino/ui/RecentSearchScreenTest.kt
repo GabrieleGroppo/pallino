@@ -31,7 +31,7 @@ class RecentSearchScreenTest {
     @Test fun searchAndClearShowsRealRecentQueriesAndSelectingOneRunsItAgain() {
         val data = TestData()
         val search = searchModel(data)
-        rule.setContent { SearchRoute(search, 0, onNav = {}, onOpenNote = {}, onOpenTask = {}) }
+        rule.setContent { SearchRoute(search, onNav = {}, onOpenNote = {}, onOpenTask = {}) }
         rule.onAllNodesWithText("passport").assertCountEquals(0)
         rule.onNodeWithContentDescription("Search notes and tasks").performTextInput("needle")
         rule.onNodeWithContentDescription("Clear search").performClick()

@@ -10,7 +10,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A cold start, until Add is on screen: without and with the Baseline Profile. */
+/** A cold start, until Tasks is on screen: without and with the Baseline Profile. */
 @RunWith(AndroidJUnit4::class)
 class StartupBenchmark {
     @get:Rule val rule = MacrobenchmarkRule()

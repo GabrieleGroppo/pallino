@@ -1,7 +1,11 @@
 package com.gabriele.pallino.ui.focus
 
+import com.gabriele.pallino.ui.menu.MenuActions
+import com.gabriele.pallino.ui.menu.MenuBar
+
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
+import com.gabriele.pallino.ui.common.HoldPageGestures
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import java.time.LocalDate
 import com.gabriele.pallino.ui.*
@@ -92,9 +96,15 @@ fun FocusRoute(
     onOpenTask: (TaskId) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
+    pomodoro: PomodoroViewModel? = null,
+    onOpenPomodoro: () -> Unit = {},
+    menu: MenuActions,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted)
+    val timer = pomodoro?.uiState?.collectAsStateWithLifecycle()
+    // read by the tomato alone: its countdown doesn't redraw the page
+    val pomodoroState = { timer?.value ?: PomodoroUiState(isLoading = false) }
+    FocusScreen(state, viewModel, onNav, onOpenTask, startReview, onReviewStarted, menu, pomodoroState, onOpenPomodoro)
 }
 
 @Composable
@@ -105,6 +115,10 @@ fun FocusScreen(
     onOpenTask: (TaskId) -> Unit = {},
     startReview: Boolean = false,
     onReviewStarted: () -> Unit = {},
+    /** ☰ and Search at the top; Focus has no +, Add is on Tasks and Notes. */
+    menu: MenuActions,
+    pomodoro: () -> PomodoroUiState = { PomodoroUiState(isLoading = false) },
+    onOpenPomodoro: () -> Unit = {},
 ) {
     var reviewing by remember { mutableStateOf(false) }
     // the evening summary opens the review straight away
@@ -115,45 +129,48 @@ fun FocusScreen(
         }
     }
     BackHandler(enabled = reviewing) { reviewing = false }
+    // the review's cards are swiped every way
+    HoldPageGestures(reviewing)
     if (state.isLoading) return
     if (reviewing) {
         ReviewDeck(state, viewModel, onExit = { reviewing = false })
     } else {
-        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask)
+        FocusList(state, viewModel::onAction, onReview = { reviewing = true }, onNav = onNav, onOpenTask = onOpenTask, menu = menu, pomodoro = pomodoro, onOpenPomodoro = onOpenPomodoro)
     }
 }
 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit) {
+private fun FocusList(
+    state: FocusUiState, onAction: (FocusAction) -> Unit, onReview: () -> Unit, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit,
+    menu: MenuActions, pomodoro: () -> PomodoroUiState, onOpenPomodoro: () -> Unit,
+) {
     val selectedSpace = state.space
-    val scope = selectedSpace?.id
     val ranked = state.ranked
     val today = state.todayQueue.size
 
     val h = selectedSpace?.header ?: NeutralHeader
     // scrolling the ranking takes the title up; Review today stays
     val collapsing = rememberCollapsingHeaderState()
-    Box(Modifier.fillMaxSize().background(h.bg)) {
-    Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
+    Column(Modifier.fillMaxSize().background(h.bg).nestedScroll(collapsing.connection)) {
+        Box(Modifier.statusBarsPadding()) {
+            // the pomodoro next to Search, in the bar that stays: its countdown is seen with the title gone up too
+            MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch, beforeSearch = {
+                PomodoroButton(pomodoro, if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f), h.fg, onOpenPomodoro)
+            })
+        }
         Column(
-            Modifier
-                .statusBarsPadding()
-                .padding(start = 24.dp, end = 20.dp, top = 16.dp, bottom = 24.dp),
+            Modifier.padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Column(Modifier.collapsible(collapsing)) {
                 Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                if (state.sharedNavigation) Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
                     Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
                     Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
                 }
-            }
-            // the dots on the right pick a space; All spaces is this button, as in Tasks and Notes
-            if (state.sharedNavigation) {
-                ScopeChip("All", scope == null, null, NeutralHeader.strong, NeutralHeader.onStrong, h) { onAction(FocusAction.ScopePicked(null)) }
             }
             // review today, Tinder style
             Row(
@@ -234,8 +251,6 @@ private fun FocusList(state: FocusUiState, onAction: (FocusAction) -> Unit, onRe
             onSelect = onNav,
             modifier = Modifier.fillMaxWidth(),
         )
-    }
-    if (state.sharedNavigation) SpaceNavigationRail(state.spaces, scope, { onAction(FocusAction.ScopePicked(it)) }, Modifier.align(Alignment.CenterEnd))
     }
 }
 
