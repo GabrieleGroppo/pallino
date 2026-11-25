@@ -137,6 +137,7 @@ richiede di leggere righe sta in `postgres`, nella transazione dell'operazione; 
 | `dto_member.go`, `dto_note.go`, `dto_capabilities.go` | DTO di inviti e membri, versioni, capacità | fatto (tipi) |
 | `keys.go` | `/v1/keys`: creare (con la password), elencare, cambiare, revocare le chiavi; `apiKey`, la forma `pallino_…` | fatto |
 | `agent.go` | `/v1/agent/…`: ciò che una chiave fa con progetti, note e task; parametri degli elenchi | fatto |
+| `openapi.go`, `openapi.json` | `GET /v1/api`: il contratto come documento OpenAPI 3.0, incorporato nel binario, con la versione del server | fatto |
 | `dto_keys.go` | DTO delle chiavi e dei record come li vede una chiave; `optional`, il campo assente, nullo o valorizzato; conversione verso `cloud.NoteChange` e `cloud.TaskChange` | fatto |
 
 ### `internal/postgres` — lo stato
