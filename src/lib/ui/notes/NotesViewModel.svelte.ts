@@ -1,7 +1,19 @@
 import type { AppContainer } from '$lib/app/AppContainer';
-import type { NoteId } from '$lib/data/ids';
+import { newSavedFilterId, type NoteId } from '$lib/data/ids';
 import type { NoteHeader } from '$lib/data/notes/Note';
 import type { Project } from '$lib/data/projects/Project';
+import {
+	appliesHere,
+	encodeSavedFilters,
+	readSavedFilters,
+	sameFilters,
+	SAVED_NOTE_FILTERS,
+	withFilter,
+	withoutFilter,
+	type SavedNoteFilter,
+	type SavedNoteFilters
+} from '$lib/data/settings/SavedNoteFilters';
+import { first } from '$lib/data/Flow';
 import type { Space } from '$lib/data/spaces/Space';
 import { NO_NOTE_FILTERS, noteMatches, type NoteContent, type NoteFilters } from '$lib/logic/notes/NoteFilters';
 import { NO_PROJECT } from '$lib/logic/tasks/TaskFilters';
@@ -34,6 +46,13 @@ export interface NotesUiState {
 	kinds: Record<NoteKind, number>;
 	space: Space | null;
 	quick: NoteQuick;
+	/** The filters as they are applied: what a kept one keeps of them. */
+	filters: NoteFilters;
+	/** The filters the user kept, without those on a tag nothing here has; and the one that is applied, if any is. */
+	saved: SavedNoteFilter[];
+	applied: SavedNoteFilter | null;
+	/** The names of every filter kept, those not shown here too: a name is there once. */
+	savedNames: string[];
 	edits: Map<NoteId, number>;
 }
 
@@ -73,6 +92,10 @@ export class NotesViewModel {
 		kinds: { all: 0, notes: 0, lists: 0, bookmarks: 0 },
 		space: null,
 		quick: { pinned: false, open: false, archived: false, tag: null, content: 'Any' },
+		filters: NO_NOTE_FILTERS,
+		saved: [],
+		applied: null,
+		savedNames: [],
 		edits: new Map()
 	});
 
@@ -83,6 +106,8 @@ export class NotesViewModel {
 	private spaces: Space[] = [];
 	private projects: Project[] = [];
 	private edits = new Map<NoteId, number>();
+	private saved: SavedNoteFilters = [];
+	private savedText = '';
 	private kind: NoteKind = 'all';
 	private scope: Scope = { space: null, project: null };
 	private quick: NoteQuick = { pinned: false, open: false, archived: false, tag: null, content: 'Any' };
@@ -106,7 +131,15 @@ export class NotesViewModel {
 			app.notes.observeNoteHeaders().subscribe((v) => got(0, () => (this.notes = v))),
 			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
-			app.notes.observeEdits().subscribe((v) => got(3, () => (this.edits = v)))
+			app.notes.observeEdits().subscribe((v) => got(3, () => (this.edits = v))),
+			// every preference is in there: only this one's change is the list's
+			app.settings.observeValues().subscribe((rows) => {
+				const text = rows[SAVED_NOTE_FILTERS] ?? '';
+				if (text === this.savedText) return;
+				this.savedText = text;
+				this.saved = readSavedFilters(text);
+				this.changed();
+			})
 		);
 	}
 
@@ -139,6 +172,38 @@ export class NotesViewModel {
 
 	togglePin(n: NoteHeader) {
 		return this.app.notes.setPinned(n.id, !n.pinned);
+	}
+
+	/** Keeps the filters applied now as [name], in the place of the one with that name. */
+	saveFilter(name: string) {
+		const filter: SavedNoteFilter = { id: newSavedFilterId(), name, filters: this.uiState.filters };
+		return this.updateSaved((all) => withFilter(all, filter));
+	}
+
+	renameFilter(id: string, name: string) {
+		return this.updateSaved((all) => {
+			const filter = all.find((f) => f.id === id);
+			return filter ? withFilter(all, { ...filter, name }) : all;
+		});
+	}
+
+	/** Returns the way back: the filter in the place it had. */
+	async deleteFilter(id: string): Promise<(() => Promise<void>) | null> {
+		let at = -1;
+		let filter: SavedNoteFilter | undefined;
+		await this.updateSaved((all) => {
+			at = all.findIndex((f) => f.id === id);
+			filter = all[at];
+			return withoutFilter(all, id);
+		});
+		const gone = filter;
+		return gone ? () => this.updateSaved((all) => withFilter(all, gone, at)) : null;
+	}
+
+	/** [change] on what is kept now, which another tab may have changed. */
+	private async updateSaved(change: (all: SavedNoteFilters) => SavedNoteFilters): Promise<void> {
+		const rows = await first(this.app.settings.observeValues());
+		await this.app.settings.setValues({ [SAVED_NOTE_FILTERS]: encodeSavedFilters(change(readSavedFilters(rows[SAVED_NOTE_FILTERS]))) });
 	}
 
 	private watchContent(content: NoteContent) {
@@ -183,6 +248,8 @@ export class NotesViewModel {
 			? inScope.filter((n) => noteMatches({ ...NO_NOTE_FILTERS, project: filters.project, tag: filters.tag }, { ...n, type: 'note' }))
 			: inScope.filter((n) => noteMatches(filters, n, (x) => matches?.has(x.id) ?? true));
 		const tags = new Map<string, string>();
+		/** Those of the other kinds too: a kept filter may be on another kind than the one shown. */
+		const everyTag = new Set<string>();
 		const type = templates ? 'template' : TYPE[filters.kind];
 		const kinds: Record<NoteKind, number> = { all: 0, notes: 0, lists: 0, bookmarks: 0 };
 		for (const n of inScope) {
@@ -193,9 +260,11 @@ export class NotesViewModel {
 				kinds.all++;
 				kinds[of]++;
 			}
+			for (const t of n.filterTags) everyTag.add(t);
 			if (type == null || n.type === type) for (const t of n.filterTags) if (!tags.has(t.toLowerCase())) tags.set(t.toLowerCase(), t);
 		}
 		const [one, many] = templates ? ['template', 'templates'] : NOUN[this.kind];
+		const saved = this.saved.filter((f) => appliesHere(f, [...everyTag]));
 		/** What the list is of, inside the space. */
 		const part = project ? project.name : inbox ? 'Inbox' : null;
 		const where = part ? ` · ${space?.name ?? ''}` : space ? '' : ' · all spaces';
@@ -211,6 +280,10 @@ export class NotesViewModel {
 			kinds,
 			space,
 			quick: this.quick,
+			filters,
+			saved,
+			applied: saved.find((f) => sameFilters(f.filters, filters)) ?? null,
+			savedNames: this.saved.map((f) => f.name),
 			edits: this.edits
 		};
 	}

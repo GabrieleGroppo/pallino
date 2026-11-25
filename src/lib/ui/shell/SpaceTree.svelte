@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { ALL, spacesHref, type Scope, type Section } from '$lib/ui/navigation';
-	import { paletteOf } from '$lib/ui/theme/palettes';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import type { ShellUiState } from './ShellViewModel.svelte';
 
 	/**
@@ -70,7 +70,7 @@
 	</div>
 	<div class="rows" role="group" aria-label="Spaces and projects">
 		<a class="line all" href={href(ALL)} aria-current={section && scope.space == null ? 'true' : undefined}>
-			<Icon name="layers" size={18} /><span class="name">All spaces</span><span class="count">{ui.allCount}</span>
+			<SpaceIcon spaces={ui.spaces.map((r) => r.space)} size={large ? 20 : 16} /><span class="name">All spaces</span><span class="count">{ui.allCount}</span>
 		</a>
 		{#each ui.spaces as row (row.space.id)}
 			{@const open = !collapsed.has(row.space.id)}
@@ -84,7 +84,8 @@
 					<span class="arrow"></span>
 				{/if}
 				<a class="line" href={href({ space: row.space.id, project: null })} aria-current={current ? 'true' : undefined}>
-					<span class="dot" style:--tone={paletteOf(row.space).container} style:--tone-low={paletteOf(row.space).main}></span>
+					<!-- the space shown keeps its mark when one of its projects is chosen -->
+					<SpaceIcon space={row.space} on={section != null && scope.space === row.space.id} frame size={large ? 22 : 18} />
 					<span class="name">{row.space.name}</span><span class="count">{row.count}</span>
 				</a>
 			</div>
@@ -185,17 +186,6 @@
 		font-size: 13px;
 		font-weight: 400;
 		color: var(--frame-faint);
-	}
-	/* the space's pale tint on the charcoal, its colour on the grey of low colour */
-	.dot {
-		width: 10px;
-		height: 10px;
-		border-radius: 50%;
-		flex: none;
-		background: var(--tone);
-	}
-	:global(:root[data-colour='low']) .dot {
-		background: var(--tone-low);
 	}
 	@media (hover: hover) {
 		.all:hover,

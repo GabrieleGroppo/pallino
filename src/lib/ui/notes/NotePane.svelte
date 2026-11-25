@@ -570,6 +570,9 @@
 		max-width: var(--pane-max, 900px);
 		box-shadow: var(--pane-shadow, 0 18px 48px rgba(0, 0, 0, 0.35));
 		--ground: var(--main);
+		/* the colours of a diagram on it (NoteDiagrams.kt, diagramLook) */
+		--diagram-fill: color-mix(in srgb, black 18%, var(--main));
+		--diagram-accent: #fff;
 		--md-size: 19px;
 		--md-gap: 6px;
 	}
@@ -930,6 +933,8 @@
 	 */
 	:global(:root[data-colour='low']) .pane {
 		--ground: var(--backdrop);
+		--diagram-fill: var(--neutral-container);
+		--diagram-accent: var(--main);
 		--float: var(--neutral-container);
 		background: var(--backdrop);
 		color: var(--text);

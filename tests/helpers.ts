@@ -38,6 +38,13 @@ export async function restoreBackup(page: Page, file: string) {
 	await expect(page.getByText(/Added \d+ tasks/)).toBeVisible({ timeout: 60_000 });
 }
 
+/** High colour on (Profile): the spaces' colours on the frame and the headers, which start grey. Leaves the page on Profile. */
+export async function highColour(page: Page) {
+	await page.goto('/profile');
+	await page.getByLabel('High colour').check();
+	await expect(page.locator('html')).not.toHaveAttribute('data-colour', 'low');
+}
+
 /** The card of a space in Spaces, opened. */
 export async function openSpace(page: Page, name: string) {
 	await page.goto('/spaces');

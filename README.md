@@ -31,10 +31,22 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   scorrendo diventa piccolo nella barra in alto, un **+** piccolo sopra la lista (Add a pagina piena, nel colore dello
   spazio), fogli dal basso, task e note a pagina piena, schede su due colonne. Tiene conto di notch, tastiera e zoom dei
   campi di Safari.
+- **Timeline** (`G` poi `D`): la giornata dall'alto verso il basso, con tutti gli spazi insieme, come sul telefono: le task
+  senza ora, le scadute e le scadenze di oggi da una parte (*Anytime*), quelle con un'ora su una linea, lunghe quanto durano,
+  con il tempo libero fra loro, dov'è adesso e ciò che si sovrappone; sette giorni da oggi, con un cerchio per fare e Undo.
+- **Pomodoro** (`G` poi `F`): un focus, poi la pausa; le durate si cambiano (5-180 e 1-60 minuti) e vanno nei backup; Pausa,
+  Skip, Stop. Va avanti ad app chiusa ed è lo stesso in ogni scheda; mentre va, la barra laterale dice quanto manca. La fine
+  suona (notifica, e un messaggio nell'app) solo con Pallino aperto in una scheda.
+- **Filtri salvati** in Notes: **+** accanto alle schede sceglie tipo, pinned, checklist e tag e li tiene con un nome; un clic
+  li applica o li toglie, ⋯ (o il tasto destro) li rinomina o li elimina, con Undo. Spazio e progetto non ne fanno parte; uno
+  su un tag che lì non c'è non si vede. Vanno nei backup, con quelli del telefono.
 - **Notes**: schede (Pinned e Others), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina o **due note affiancate** con la maniglia
   per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
-  scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; to-do
+  scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; **diagrammi**
+  [Mermaid](https://mermaid.js.org) (un blocco ```` ```mermaid ````: flowchart, sequence, class, state, ER, gantt, pie,
+  mindmap e gli altri), nei colori della pagina e senza rete: un clic lo apre a schermo intero, dove si ingrandisce; nella
+  scheda la miniatura, nel PDF nero su bianco; uno con un errore si vede come codice, con l'errore sotto; to-do
   spuntabili; **callout** (`> [!TIP] Titolo`, `[!WARNING]-` chiuso) col colore e l'icona del loro tipo, come sul
   telefono; editor **CodeMirror 6** caricato a richiesta (senza titoli Setext, come l'app; con delle parole
   selezionate `*`, `_`, `=`, `~`, `` ` ``, `$`, `[`, `(` le mettono tra i loro segni: `**` per il grassetto, `=` fa
@@ -53,14 +65,17 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Una nota si riapre dov'era**: il cursore e il punto a cui si stava leggendo, in questo browser; *Edit* riparte dal
   cursore se è in vista, altrimenti da ciò che si sta leggendo. Sul computer una nota lunga ha la **timeline**: un punto
   per titolo (o ogni tanto una riga, se non ne ha), la parte letta piena, un clic ci va, leggendo e scrivendo.
+- **Icona di ogni spazio**: la forma del suo colore, come sul telefono (gira quando è quello mostrato); *All spaces* è un
+  pallino che passa per i colori di tutti.
 - **Spaces** (`/spaces`, dalla matita nella barra o da *Manage spaces* nel selettore): gli spazi uno sotto l'altro; aprendone
   uno, nome, colore, cosa conta, progetti, persone, condivisione, ordine, cancellazione.
 - **Add** (`N`): task, nota, lista o bookmark, nello spazio e nel progetto mostrati (si cambiano lì); quello che è scritto resta finché non lo salvi
   (anche chiudendo Add o ricaricando), **Clear** lo svuota. **Search** (`Ctrl K` o `/`): task e note, anche
   "due this week", "assigned to me", il nome di uno spazio; sotto ogni nota trovata, la riga dove compare la parola.
   Le note si cercano in un indice FTS5 (trigrammi: una parola si trova anche dentro un'altra, come sul telefono).
-- **Profile**: nome, tema chiaro/scuro, **Low colour** (cornice e intestazioni grigie, il colore dello spazio resta
-  su nome, pallini e pulsanti principali, come sul telefono), mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
+- **Profile**: nome, tema chiaro/scuro, **High colour** (di suo l'app ha cornice e intestazioni grigie, con il colore dello
+  spazio su nome, icona e pulsanti principali, come sul telefono; High colour lo riporta su cornice e intestazioni),
+  mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
   con l'app aperta), backup e
   ripristino nel formato del telefono, note in `.zip` (Markdown o `.pallino`), demo, cancella tutto,
   stato dello storage. **Trash** per 30 giorni.
@@ -71,8 +86,8 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   il testo è. Tornando da una nota la lista è dove era rimasta.
 - **Pallino Cloud**: Profilo → Pallino Cloud (o il benvenuto, su un computer nuovo) accede o crea un account; task, note,
   liste, bookmark, progetti e spazi restano allineati con il telefono e con gli altri computer, con lo stesso protocollo e
-  le stesse regole dell'app Android (`docs/WEB.md`, «Pallino Cloud»). Spazi condivisi con un link d'invito (che apre
-  `/invite`), membri, «Leave»; la *History* di una nota dalle versioni del server; in Profilo ciò che il server ha
+  le stesse regole dell'app Android (`docs/WEB.md`, «Pallino Cloud»). Spazi condivisi con un link d'invito e il suo
+  QR (apre `/invite`), membri, «Leave»; la *History* di una nota dalle versioni del server; in Profilo ciò che il server ha
   rifiutato. Si lavora sempre sulla copia del browser: ciò che cambia offline parte al ritorno della rete.
   **Chiavi API** (Profilo → Pallino Cloud → *API keys…*): per i programmi che agiscono per te, con ciò che ognuna può
   fare spazio per spazio, il segreto mostrato una volta, rinomina, cambio dei permessi con la password, revoca.
@@ -196,6 +211,7 @@ src/lib/
 src/routes/                  rotte sottili: montano la schermata
 src/service-worker.ts        cache dell'app, push e clic sulle notifiche (fase 4)
 schema/room/                 lo schema esportato da Room
+static/diagrams/             Mermaid 11.17.2, lo stesso file dell'app Android (disegna i diagrammi delle note)
 scripts/                     schema, dataset, server statico, controllo del peso
 tests/                       Playwright
 ```
@@ -204,5 +220,5 @@ Le ViewModel espongono `uiState = $state.raw(…)` e un metodo per azione; i com
 
 ## Licenza
 
-GPL-3.0-or-later, come l'app Android. Le icone vengono da `pallino-icon`; il font Roboto (SIL OFL) è servito
-dall'app, senza richieste a terzi.
+GPL-3.0-or-later, come l'app Android. Le icone vengono da `pallino-icon`; il font Roboto (SIL OFL) e Mermaid (MIT,
+`static/diagrams/LICENSE-mermaid.txt`) sono serviti dall'app, senza richieste a terzi.
