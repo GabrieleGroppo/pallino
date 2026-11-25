@@ -470,7 +470,11 @@ dello spazio (*People*: *New person*; un tocco per cambiare nome e **ruolo**, il
 sue task restano, assegnate a nessuno) oppure scrivendo `@nome` in una task, come `&progetto` crea il progetto. `@luca` trova "Luca",
 `@anna` trova "Anna Maria" se è l'unica Anna dello spazio; `@me`, `@io` o il proprio nome sono "you". Una task salva il
 nome intero (prima solo l'iniziale, e Luca e Marta erano scritti nel codice: le task che li avevano li ritrovano tra le
-persone del loro spazio). Nell'editor della task, *Assigned to* propone *Nobody*, *You* e le persone dello spazio.
+persone del loro spazio). Una task che non dice per chi è **va a chi la crea**: da Add (il quick toggle *Person* e
+Preview mostrano *You*), come sottotask, estratta da una nota o importata; resta di nessuno solo se lo si sceglie
+nell'editor, o se il nome scritto non trova posto nello spazio. Nell'editor della task, *Assigned to* propone *Nobody*,
+*You* e le persone dello spazio. Le proprie iniziali su Tasks e "Assigned to you" in Focus ci sono solo negli spazi con
+altre persone, dove distinguono qualcosa.
 Il **ruolo** ("Prefetto", "Tesoriere") si scrive nello spazio, perché la stessa persona può avere ruoli diversi in spazi
 diversi: compare sotto il nome nelle impostazioni ("Prefetto · 2 open tasks") e nella pagina della task ("Luca ·
 Prefetto").
@@ -607,7 +611,10 @@ spazi e progetti. La scritta segue il contrasto dell'intestazione, anche con tem
 è anche il colore del benvenuto e della schermata d'avvio. I colori sono in `Brand` (codice) e `@color/brand` (icona).
 
 **Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:
-Off, On time, 10 o 30 min prima); gli altri promemoria si scrivono con `;` o si mettono dall'editor. La notifica
+Off, On time, 10 o 30 min prima); gli altri promemoria si scrivono con `;` o si mettono dall'editor. Avvisa **chi la
+deve fare**: promemoria e riepiloghi sono delle task assegnate a te e di quelle di nessuno (che in uno space condiviso
+suonano a tutti); una task di un'altra persona suona sul suo telefono e non sul tuo, e i suoi promemoria restano finché
+non sono passati lì. La notifica
 (con il colore dello spazio) ha **Done**, **In 1 h** e **Tomorrow**; toccandola si apre la task. Il permesso per le
 notifiche si chiede la prima volta che serve; subito dopo, una volta, l'app propone gli **allarmi esatti** (senza,
 Android può mostrare un promemoria fino a 10 minuti dopo; il Profilo lo ricorda finché non sono permessi). Si

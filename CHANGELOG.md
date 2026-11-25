@@ -50,6 +50,12 @@ Tests, docs, refactors and CI get no line.
 
 ### Changed
 
+- A task that doesn't say who it is for is yours, however it is made: in Add, as a subtask, from a note. Nobody is still
+  a choice in the task's editor, and the tasks made before stay as they are.
+- Reminders and the morning and evening summaries are only of the tasks assigned to you, and of those assigned to nobody.
+  Someone else's no longer ring on your phone, nor does your phone take off the reminders that are still to ring on
+  theirs.
+- Tasks shows your initials, and Focus says "Assigned to you", only in the spaces with other people.
 - Low colour is how the app looks, with grey headers; High colour, in Profile → Appearance, brings the spaces' colours
   back to them. Who had chosen either keeps it.
 

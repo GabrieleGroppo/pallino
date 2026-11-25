@@ -21,7 +21,8 @@ class SubtaskTest {
         assertEquals(PROJECT_DINNER, sub.projectId)
         assertEquals(4, sub.prio)
         assertEquals(inDays(3), sub.day)
-        assertEquals("", sub.who)
+        // not Luca's: yours, as any task that doesn't say who it is for
+        assertEquals(ME, sub.who)
         assertNull(sub.noteId)
     }
 

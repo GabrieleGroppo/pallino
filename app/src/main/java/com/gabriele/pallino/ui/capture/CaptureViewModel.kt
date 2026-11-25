@@ -12,6 +12,7 @@ import com.gabriele.pallino.data.projects.AddProjectResult
 import com.gabriele.pallino.ui.common.Messages
 import com.gabriele.pallino.ui.spaces.PEOPLE_FULL
 import com.gabriele.pallino.ui.spaces.PROJECTS_FULL
+import com.gabriele.pallino.data.ME
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.Space
@@ -71,8 +72,8 @@ data class CaptureUiState(
     /** The preview of [bookmarkUrl] couldn't be had (offline, no such site): the link can be saved all the same. */
     val bookmarkFailed: Boolean = false,
 ) {
-    /** [task] with its person as the space knows them ("@anna" for Anna Maria, "@ada" for you). */
-    fun withPerson(task: Task): Task = space?.let { task.copy(who = personFor(it, preferences.firstName, task.who)) } ?: task
+    /** [task] with its person as the space knows them ("@anna" for Anna Maria, "@ada" for you), you when it says nobody. */
+    fun withPerson(task: Task): Task = space?.let { task.copy(who = personFor(it, preferences.firstName, task.who).ifEmpty { ME }) } ?: task
 }
 
 sealed interface CaptureAction {
