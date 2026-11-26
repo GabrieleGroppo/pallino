@@ -35,4 +35,7 @@ object NewTask {
             .build()
         ShortcutManagerCompat.setDynamicShortcuts(context, listOf(shortcut))
     }
+
+    /** A task is about to be written from the home screen: the launcher learns it, to offer the shortcut when it fits. */
+    fun reportUsed(context: Context) = ShortcutManagerCompat.reportShortcutUsed(context, SHORTCUT)
 }

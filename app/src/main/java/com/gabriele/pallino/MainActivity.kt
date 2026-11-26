@@ -103,9 +103,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** New task was used, by the shortcut or the widget: the launcher learns it (off the main thread: a call to the system). */
+    private fun reportNewTask() = lifecycleScope.launch(Dispatchers.IO) {
+        runCatching { NewTask.reportUsed(applicationContext) }.onFailure { logProblem("reporting the New task shortcut", it) }
+    }
+
     private fun openIn(intent: Intent?): Open? = when {
         intent == null -> null
-        NewTask.isIn(intent) -> Open.NewTask
+        NewTask.isIn(intent) -> Open.NewTask.also { reportNewTask() }
         Notifier.taskIn(intent) != null -> Open.Task(Notifier.taskIn(intent)!!)
         intent.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_TASKS -> Open.Tasks
         intent.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_REVIEW -> Open.Review
