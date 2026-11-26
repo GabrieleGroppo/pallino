@@ -22,7 +22,7 @@ import urllib.request
 import uuid
 from datetime import datetime, timedelta, timezone
 
-BASE = os.environ.get("PALLINO_SERVER", "https://pallino-cloud.onrender.com").rstrip("/")
+BASE = os.environ.get("PALLINO_SERVER", "https://cloud.pallino.me").rstrip("/")
 UA = "pallino-device-test/1"
 STATE = os.path.expanduser("~/.cache/pallino-test/second_device.json")
 
