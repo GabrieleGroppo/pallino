@@ -18,6 +18,22 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-11-26
+
+### Added
+
+- New task from the home screen: a long press on Pallino's icon offers it, and so does a widget, Pallino's icon with a
+  white +. Both open Add for a task, with the keyboard up, in the app as it was; what is already written on Add stays.
+  Saving the task, or closing Add, goes back to the home screen (or the app you were in) with the toast on it, and
+  Pallino shows what it showed before when you return. Other apps can open it too, with the action
+  `com.gabriele.pallino.NEW_TASK`.
+
+### Changed
+
+- Notifications show Pallino in the status bar, the half pallino with its thoughts, instead of a plain dot.
+- Add opens with the keyboard up, from the + too, ready to write a task. Profile → Keyboard on Add turns it off, for the
+  + and for the New task shortcut and widget alike.
+
 ## [0.16.0] - 2026-11-26
 
 ### Breaking

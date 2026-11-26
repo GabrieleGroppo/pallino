@@ -107,14 +107,14 @@ fun TaskScreen(
 
 @Composable
 fun CaptureScreen(
-    data: TestData, state: CaptureState, toaster: Toaster, onClose: () -> Unit = {},
+    data: TestData, state: CaptureState, toaster: Toaster, onClose: () -> Unit = {}, onSaved: (String) -> Unit = {},
 ) {
     val container = data.container
     ShowMessages(container, toaster)
     val model = remember(container) {
         CaptureViewModel(container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings, container.messages)
     }
-    CaptureRoute(model, state, toaster, onClose)
+    CaptureRoute(model, state, toaster, onClose, onSaved)
 }
 
 @Composable

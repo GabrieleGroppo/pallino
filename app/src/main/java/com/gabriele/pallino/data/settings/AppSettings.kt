@@ -29,6 +29,8 @@ data class AppSettings(
     /** The language of dictation ("en", "it"), or empty for the phone's. */
     val speechLanguage: String = "",
     val keyboardBar: Boolean = true,
+    /** Add comes up with the keyboard, ready to write a task (from the + and from the New task shortcut and widget). */
+    val keyboardOnAdd: Boolean = true,
     val addTiles: Boolean = true,
     /** The quick toggles for what is typed (date, priority, #tag…) next to Project on Add. */
     val shortcutTiles: Boolean = true,

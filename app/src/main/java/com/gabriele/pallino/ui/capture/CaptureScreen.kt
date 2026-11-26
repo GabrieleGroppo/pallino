@@ -111,6 +111,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -214,6 +215,10 @@ class CaptureState {
     var projectId by mutableStateOf<ProjectId?>(null)
     /** The quick toggles above the navigation bar were pulled up: all of them show, not just the first row. */
     var moreTiles by mutableStateOf(false)
+    /** Add was opened to write a task at once (the New task shortcut or widget): its field takes the focus. */
+    var writeNow by mutableStateOf(false)
+    /** Add was opened by the New task shortcut or widget: saving or closing it leaves the app, back to where the user was. */
+    var fromOutside by mutableStateOf(false)
 
     /** What is worth finding again if the app is closed: what is written, and where. */
     fun saved() = CaptureDraft(isNote, isList, isBookmark, text.text, title.text, body.text, list.body(), bookmarkUrl.text, projectId)
@@ -266,9 +271,10 @@ fun CaptureRoute(
     state: CaptureState,
     toaster: Toaster,
     onClose: () -> Unit,
+    onSaved: (String) -> Unit = {},
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
-    CaptureScreen(ui, viewModel::onAction, state, toaster, onClose, readPhoto = viewModel::readPhoto)
+    CaptureScreen(ui, viewModel::onAction, state, toaster, onClose, readPhoto = viewModel::readPhoto, onSaved = onSaved)
 }
 
 /** Add. What is being written lives in [state] (kept while other screens are open); the rest comes from [ui]. */
@@ -283,6 +289,8 @@ fun CaptureScreen(
     onClose: () -> Unit,
     /** The text of a picked photo, or null (the user has been told why). */
     readPhoto: suspend (String) -> String? = { null },
+    /** What was saved has been said on the toast: [message] is that line, for a screen that leaves the app and takes it along. */
+    onSaved: (String) -> Unit = {},
 ) {
     var showPallinoInfo by remember { mutableStateOf(false) }
     val cur = ui.space ?: return
@@ -294,6 +302,27 @@ fun CaptureScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val taskFocus = remember { FocusRequester() }
     var taskFocused by remember { mutableStateOf(false) }
+    // Add has just opened, or the New task shortcut or widget asked for it again: with Keyboard on Add (Profile), the
+    // task's field takes the focus and the keyboard comes up once the window has the focus (the app may be still
+    // coming to the front)
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    var justOpened by remember { mutableStateOf(true) }
+    LaunchedEffect(state.writeNow, justOpened, windowFocused) {
+        if ((state.writeNow || justOpened) && windowFocused) {
+            if (prefs.keyboardOnAdd && !state.isNote && !state.preview && !state.listening) {
+                // the field may not be there yet in the frame Add opens: ask again until it takes the focus
+                var focused = false
+                for (attempt in 0 until 10) {
+                    focused = runCatching { taskFocus.requestFocus() }.isSuccess
+                    if (focused) break
+                    delay(50)
+                }
+                if (focused) keyboard?.show()
+            }
+            state.writeNow = false
+            justOpened = false
+        }
+    }
     var titleFocused by remember { mutableStateOf(false) }
     var bodyFocused by remember { mutableStateOf(false) }
     // the sheet a quick toggle for what is typed opened
@@ -511,14 +540,14 @@ fun CaptureScreen(
         if (keep != null) state.projectId = keep
         onAction(CaptureAction.ClearBookmarkPreview)
         clearFocus()
-        toaster.show(
-            when {
-                isBookmark -> "Bookmark saved to "
-                isList -> "List saved to "
-                isNote -> "Note saved to "
-                else -> "Task added to "
-            } + cur.name,
-        )
+        val message = when {
+            isBookmark -> "Bookmark saved to "
+            isList -> "List saved to "
+            isNote -> "Note saved to "
+            else -> "Task added to "
+        } + cur.name
+        toaster.show(message)
+        onSaved(message)
     }
 
     /**

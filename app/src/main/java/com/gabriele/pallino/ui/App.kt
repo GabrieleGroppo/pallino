@@ -158,7 +158,7 @@ class Toaster {
 
 /**
  * Where a notification sends the app: a task's page (a reminder), Tasks (the morning), Focus's review (the evening),
- * the Pomodoro page (a focus or a break that ended).
+ * the Pomodoro page (a focus or a break that ended); or Add for a task, from the launcher's New task shortcut or widget.
  */
 sealed interface Open {
     data object App : Open
@@ -166,6 +166,7 @@ sealed interface Open {
     data object Tasks : Open
     data object Review : Open
     data object Pomodoro : Open
+    data object NewTask : Open
 }
 
 /** The app's screens. [open] is where a notification asks to go; [onOpened] says it has been done. */
@@ -248,14 +249,17 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         screen = Screen.Task
     }
 
+    /** Add has nothing written on it, and isn't listening: it can be set up afresh. */
+    fun nothingWritten() = capture.text.text.isBlank() && capture.title.text.isBlank() && capture.body.text.isBlank() &&
+        capture.list.body().isBlank() && capture.bookmarkUrl.text.isBlank() && !capture.listening
+
     /**
      * The + over a list: Add as a page of its own, closed back to [from]. Empty, it takes what is shown there: a note (a
      * list, a bookmark) from Notes, a task elsewhere, in the project chosen in the menu.
      */
     fun openAdd(from: Screen) {
-        val empty = capture.text.text.isBlank() && capture.title.text.isBlank() && capture.body.text.isBlank() &&
-            capture.list.body().isBlank() && capture.bookmarkUrl.text.isBlank()
-        if (empty && !capture.listening) {
+        capture.fromOutside = false
+        if (nothingWritten()) {
             val notes = from == Screen.Notes
             val kind = if (notes) notesModel.uiState.value.filters.kind else NoteKind.Any
             capture.isNote = notes
@@ -272,6 +276,35 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         tasksNoteFilter = null
         addBack = from
         screen = Screen.Capture
+    }
+
+    /**
+     * The launcher's New task shortcut or the widget: Add for a task, in no project, with the keyboard up. What is
+     * already written there stays as it is; Back returns to where the app was.
+     */
+    fun openNewTask() {
+        if (nothingWritten()) {
+            capture.isNote = false
+            capture.isList = false
+            capture.isBookmark = false
+            capture.preview = false
+            capture.projectId = null
+        }
+        capture.writeNow = true
+        capture.fromOutside = true
+        tasksNoteFilter = null
+        if (screen != Screen.Capture) addBack = screen
+        screen = Screen.Capture
+    }
+
+    /**
+     * Add came from the New task shortcut or widget and has been saved or closed: the app goes back, to the home screen or
+     * the app the user was in, and shows what it was showing before when they come back.
+     */
+    fun leaveAdd() {
+        capture.fromOutside = false
+        screen = addBack
+        (context as? android.app.Activity)?.moveTaskToBack(true)
     }
 
     /** What Tasks, Notes, Focus and Timeline do with the menu, Search and the +. */
@@ -298,13 +331,19 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // a reminder's notification was tapped: its task's page, with Back going to Add
     // (named apart from openTask above: the same name hid it, and a tapped reminder never opened its task)
     var reviewNow by remember { mutableStateOf(false) }
+    // the app was started by New task (the shortcut or the widget): nothing is drawn until Add is there, so the screen
+    // the app opens on isn't seen for a moment first
+    var startingNewTask by remember { mutableStateOf(open == Open.NewTask) }
     LaunchedEffect(open, app.isLoading, app.hasUser) {
         if (open != null && !app.isLoading && app.hasUser) {
+            val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
+            val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline, Screen.Archive, Screen.Templates)
             when (open) {
-                Open.App -> {
-                    val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
-                    val overview = screen in setOf(Screen.Capture, Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline, Screen.Archive, Screen.Templates)
+                Open.App -> if (overview && !hasDraft && !capture.listening) appModel.openApp()
+                // the space the app opens in, as for the app's icon, then Add
+                Open.NewTask -> {
                     if (overview && !hasDraft && !capture.listening) appModel.openApp()
+                    openNewTask()
                 }
                 is Open.Task -> if (appModel.openTask(open.id)) openTaskFrom(Screen.Tasks, open.id)
                 Open.Tasks -> {
@@ -317,6 +356,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 }
                 Open.Pomodoro -> if (pomodoroModel != null) screen = Screen.Pomodoro
             }
+            startingNewTask = false
             onOpened()
         }
     }
@@ -397,7 +437,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             // only with the tasks of one note shown: back to the note
             Screen.Tasks -> screen = Screen.Note.also { tasksNoteFilter = null }
             // Add goes back to where its + was
-            Screen.Capture -> screen = addBack
+            Screen.Capture -> if (capture.fromOutside) leaveAdd() else screen = addBack
             Screen.Space, Screen.Account, Screen.Keys -> screen = Screen.Profile
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
             Screen.Pomodoro -> screen = Screen.Focus
@@ -432,7 +472,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         LocalPictureFiles provides pictureFiles, LocalPageGestures provides gestures, LocalDiagrams provides container.diagrams,
     ) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
-        if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
+        if (app.isLoading || (startingNewTask && app.hasUser)) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
             drawer = drawer,
             swipe = !gestures.held && screen in MENU_SCREENS,
             menu = {
@@ -457,7 +497,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     viewModel = captureModel,
                     state = capture,
                     toaster = toaster,
-                    onClose = { screen = addBack },
+                    onClose = { if (capture.fromOutside) leaveAdd() else screen = addBack },
+                    onSaved = { message ->
+                        if (capture.fromOutside) {
+                            // the app's own toast goes with it: the system's stays over the home screen
+                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                            leaveAdd()
+                        }
+                    },
                 )
                 Screen.Search -> SearchRoute(
                     viewModel = search,

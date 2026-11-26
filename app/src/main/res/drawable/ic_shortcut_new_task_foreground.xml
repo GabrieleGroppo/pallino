@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The front of ic_shortcut_new_task: inside the 66dp an adaptive icon always shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:strokeColor="@color/brand" android:strokeWidth="4.5"
+        android:pathData="M37,54a17,17 0,1 0,34 0a17,17 0,1 0,-34 0z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4.5" android:strokeLineCap="round"
+        android:pathData="M54,46v16M46,54h16" />
+</vector>
