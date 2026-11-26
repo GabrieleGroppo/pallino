@@ -18,6 +18,16 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- New task from the home screen: a long press on Pallino's icon offers it, and so does a widget, Pallino's icon with a
+  white +. Both open Add for a task, with the keyboard up, in the app as it was; what is already written on Add stays.
+  Other apps can open it too, with the action `com.gabriele.pallino.NEW_TASK`.
+
+### Changed
+
+- Notifications show Pallino in the status bar, the half pallino with its thoughts, instead of a plain dot.
+
 ## [0.16.0] - 2026-11-26
 
 ### Breaking

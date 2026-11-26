@@ -23,7 +23,7 @@ import com.gabriele.pallino.data.logProblem
 import com.gabriele.pallino.logic.sharing.InvitationLink
 
 class MainActivity : ComponentActivity() {
-    /** Where a notification sends the app (a task, Tasks, Focus's review); the app clears it once there. */
+    /** Where a notification, the New task shortcut or widget send the app; the app clears it once there. */
     private val toOpen = mutableStateOf<Open?>(null)
     private var pendingOpening: Open? = null
 
@@ -39,6 +39,10 @@ class MainActivity : ComponentActivity() {
         Appearance.wallpaper = WallpaperColours.of(this)
         if (savedInstanceState == null) pendingOpening = openIn(intent) ?: Open.App
         if (savedInstanceState == null) takeInvite(intent)
+        // the launcher's New task shortcut, off the main thread: it is a call to the system
+        if (savedInstanceState == null) lifecycleScope.launch(Dispatchers.IO) {
+            runCatching { NewTask.publishShortcut(applicationContext) }.onFailure { logProblem("setting the New task shortcut", it) }
+        }
         setContent {
             PallinoTheme {
                 Pallino(open = toOpen.value, onOpened = { toOpen.value = null })
@@ -101,6 +105,7 @@ class MainActivity : ComponentActivity() {
 
     private fun openIn(intent: Intent?): Open? = when {
         intent == null -> null
+        NewTask.isIn(intent) -> Open.NewTask
         Notifier.taskIn(intent) != null -> Open.Task(Notifier.taskIn(intent)!!)
         intent.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_TASKS -> Open.Tasks
         intent.getStringExtra(Notifier.EXTRA_OPEN) == Notifier.OPEN_REVIEW -> Open.Review

@@ -2,8 +2,8 @@
 
 A good looking task app.
 
-Icona **Notte** da [pallino-icon](pallino-icon/README.md), nel launcher Android (anche con icone a tema)
-e nel logo dentro l’app.
+Icona **Notte** da [pallino-icon](pallino-icon/README.md), nel launcher Android (anche con icone a tema),
+nella barra di stato delle notifiche (la versione monocromatica) e nel logo dentro l’app.
 
 ## Beta offline per Android (Kotlin + Jetpack Compose)
 
@@ -505,6 +505,12 @@ parole sul telefono (inglese e italiano); con Pallino Cloud il prompt andrà all
 invio, mostra la task come verrà salvata (titolo pulito, data, scadenza, priorità, progetto, tag, assegnatario, luogo;
 si tocca, o si preme *Edit*, per tornare a scrivere), come il Preview delle note. Nel Profilo Project si spegne sotto il
 testo e sopra la tastiera.
+
+**New task dalla schermata Home**: tenendo premuta l'icona di Pallino c'è **New task** (si può anche trascinare sulla
+Home), e tra i widget di Pallino c'è **New task**, l'icona dell'app con un **+** bianco in un angolo (una cella, si può
+ingrandire). Tutti e due aprono Add per una task, nello spazio in cui si apre l'app e senza progetto, con il cursore nel
+campo e la tastiera su; se l'app era aperta la ritrovano com'era (Back torna lì), e quello che era già scritto su Add
+resta com'è. Anche un'altra app (un'automazione, per esempio) può aprirlo, con l'azione `com.gabriele.pallino.NEW_TASK`.
 
 **Progetti**: dentro uno spazio, senza sottoprogetti, **al massimo 10** per spazio. Arrivati a 10 un nuovo progetto non
 si crea (una task scritta con `&nome` si salva comunque, senza progetto, e una nota tiene `&nome` nel testo); import,
