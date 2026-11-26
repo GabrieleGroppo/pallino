@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-26
+
 ### Added
 
 - The release stack serves pallino-web eb1383e. In the web app tasks are written on Add alone: `/` (or `\`) and a space's
