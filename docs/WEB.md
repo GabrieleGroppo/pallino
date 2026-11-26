@@ -196,6 +196,12 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
     in italiano) e i tasti.
   - **Una task senza persona è tua**, come sul telefono (`DataEditor.addTask`): `SqliteTaskRepository.add` mette `me` a
     quelle che non dicono per chi sono, anche alle sottotask. Add lo dice con un chip tenue *You* accanto a ciò che legge.
+- **Promemoria solo delle tue task** (26 novembre): `logic/tasks/reminders.ts` (`alarms`) suonava per ogni task aperta,
+  anche per quelle che uno spazio condiviso assegna a un altro. Ora, come sul telefono (`Reminders.kt`, `isYours` in
+  `People.kt`, portato in `logic/tasks/people.ts`), solo per le tue e per quelle di nessuno; quelle di un altro le ricorda
+  a lui, sul suo telefono o computer. Il caso è quello di `ReminderTest.onlyYoursAndNobodysGoOff`, e
+  `tests/reminders.spec.ts` lo prova dal Profilo con le notifiche del browser. Il `push` del service worker (fase 4) non
+  ha ancora un'iscrizione: quando ci sarà, sarà il server a mandare solo i tuoi.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Misure

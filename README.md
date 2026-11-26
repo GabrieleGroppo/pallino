@@ -79,7 +79,7 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Profile**: nome, tema chiaro/scuro, **High colour** (di suo l'app ha cornice e intestazioni grigie, con il colore dello
   spazio su nome, icona e pulsanti principali, come sul telefono; High colour lo riporta su cornice e intestazioni),
   mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
-  con l'app aperta), backup e
+  con l'app aperta; solo delle task tue o di nessuno, come sul telefono: quelle di un altro le ricorda a lui), backup e
   ripristino nel formato del telefono, note in `.zip` (Markdown o `.pallino`), demo, cancella tutto,
   stato dello storage. **Trash** per 30 giorni.
 - **Offline**: l'app si apre dalla cache del service worker, sulla sezione usata l'ultima volta; i dati restano nel
