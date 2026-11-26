@@ -25,10 +25,9 @@ points 2, 3 and 8 below (sharing comes before notes) and the conflict copy of po
 4. **People and the order of the spaces**, in the space's record (`/v1/spaces/sync`). People are recreated from
    tasks already (`peopleOfTasks`), so it matters little.
 5. **Places**: a global list of names.
-6. **A server to use from real phones**: the release build proposes `https://pallino-cloud.onrender.com`. On
-   21 November it spoke protocol 2 with sharing and versions, but without pictures (`blobs` false) and without API
-   keys, which reached the backend's `dev` that day; the app hides what the server lacks. Left on the backend: every
-   version reaching that host, the rate limit behind Render's proxy (one limit for everyone), then email.
+6. **A server to use from real phones**: the release build proposes `https://cloud.pallino.me`, where the backend's
+   releases run; the app hides what the server lacks. Left on the backend: the rate limit behind the proxy (one limit
+   for everyone), then email.
 7. **Email in the app**, after the backend's: verify the address, change it, reset a forgotten password.
 8. **Shared spaces: done** (17 November): invitations by QR code or link, members, leaving and removing. Left, after
    the backend's: approval by the owner, members without an account, a read-only role, handing a space to another

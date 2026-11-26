@@ -86,7 +86,7 @@ $two delete-account
 
 What went wrong before: the last field on screen may be New person rather than New project, so tap a field by name; a swipe
 that starts on the keyboard types; a password field may not empty, so close and reopen its dialog. The public server is
-`https://pallino-cloud.onrender.com`; the debug build proposes the computer, so write it in the sign-in form.
+`https://cloud.pallino.me`; the debug build proposes the computer, so write it in the sign-in form.
 `scripts/smoke.py` in pallino-cloud checks that server through its API, with no device.
 
 When done, say which build is on which device and what test data you left there or deleted.
