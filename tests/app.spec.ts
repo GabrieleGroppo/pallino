@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openSpace, start, TODAY } from './helpers';
+import { addTasks, openSpace, start, TODAY } from './helpers';
 
 test.describe('Welcome', () => {
 	test('signing in asks only for the account, not for a name', async ({ page }) => {
@@ -36,17 +36,27 @@ test.describe('Tasks', () => {
 		await expect(page.locator('[data-task]').filter({ hasText: 'Submit Machine Learning assignment' })).toContainText('Deadline Fri 6 Nov, 11:59 PM');
 	});
 
-	test('adds a task from what is written, with its chips', async ({ page }) => {
+	test('adds a task from what is written on Add, with its chips; with nobody written it is yours', async ({ page }) => {
 		await start(page);
-		const field = page.getByPlaceholder(/Add a task/);
+		// no field over the list: Add writes the tasks
+		await expect(page.getByPlaceholder(/Add a task/)).toHaveCount(0);
+		await page.keyboard.press('a');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		const field = add.getByRole('textbox', { name: 'Task' });
 		await field.fill('Call the notary tomorrow at 5pm !!! #docs');
-		await expect(page.getByLabel('What Pallino reads')).toContainText('Tomorrow · 5pm');
-		await expect(page.getByLabel('What Pallino reads')).toContainText('!!! Urgent');
+		const reads = add.getByLabel('What Pallino reads');
+		await expect(reads).toContainText('Tomorrow · 5pm');
+		await expect(reads).toContainText('!!! Urgent');
+		await expect(reads.locator('.soft')).toHaveText('You');
 		await field.press('Enter');
+		await add.getByRole('button', { name: 'Close' }).click();
 		const row = page.locator('[data-task]').filter({ hasText: 'Call the notary' });
 		await expect(row).toContainText('5:00 PM');
 		await expect(row).toContainText('#docs');
+		await expect(row.locator('.who.me')).toHaveText('GG');
 		await expect(page.getByText('17 open · all spaces')).toBeVisible();
+		await page.getByRole('button', { name: 'Assigned to me' }).click();
+		await expect(page.locator('[data-task]').filter({ hasText: 'Call the notary' })).toBeVisible();
 	});
 
 	test('completes a task, and Undo puts it back', async ({ page }) => {
@@ -153,8 +163,7 @@ test.describe('Tasks', () => {
 		await expect(page.getByRole('heading', { name: 'Inbox', level: 1 })).toBeVisible();
 		await expect(page.getByText('1 open · University')).toBeVisible();
 		await expect(tasks).toHaveCount(1);
-		await page.getByPlaceholder(/Add a task/).fill('Return the library books');
-		await page.getByPlaceholder(/Add a task/).press('Enter');
+		await addTasks(page, 'Return the library books');
 		await expect(tasks).toHaveCount(2);
 		await expect(projects.getByRole('link', { name: /Inbox/ })).toHaveText(/2$/);
 		// its notes too, and after a reload
@@ -225,6 +234,122 @@ test.describe('Tasks', () => {
 		await expect(page.locator('[data-note]').filter({ hasText: 'Tables' })).toBeVisible();
 	});
 
+	test('on Add, "/" and a space’s name move it there, and a word of two letters changes its kind', async ({ page }) => {
+		await start(page);
+		await page.keyboard.press('n');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		const space = add.getByLabel('Space', { exact: true });
+		const field = add.getByRole('textbox', { name: 'Task' });
+		await add.getByRole('radio', { name: 'Task' }).click();
+		await field.fill('');
+
+		// the spaces come up under the field; Tab takes the one chosen, and the command goes from the text
+		await field.pressSequentially('Book the hall /');
+		const offered = add.getByRole('listbox', { name: 'Spaces' });
+		await expect(offered.getByRole('option')).toHaveText(['University', 'Personal', 'Rotaract']);
+		await field.pressSequentially('r');
+		await expect(offered.getByRole('option')).toHaveText(['Rotaract']);
+		await expect(offered.getByRole('option', { name: 'Rotaract' })).toHaveAttribute('aria-selected', 'true');
+		await field.press('Tab');
+		await expect(space.locator('option:checked')).toHaveText('Rotaract');
+		await expect(field).toHaveValue('Book the hall ');
+		await expect(field).toBeFocused();
+
+		// a backslash too, and a space after a name only one space has does it by itself
+		await field.pressSequentially('\\uni tomorrow');
+		await expect(space.locator('option:checked')).toHaveText('University');
+		await expect(field).toHaveValue('Book the hall tomorrow');
+		// ↓ and Enter choose another; Esc hides the list and leaves Add open
+		await field.pressSequentially(' /');
+		await field.press('ArrowDown');
+		await field.press('Enter');
+		await expect(space.locator('option:checked')).toHaveText('Personal');
+		await field.pressSequentially('/');
+		await expect(offered).toBeVisible();
+		await field.press('Escape');
+		await expect(offered).toBeHidden();
+		await expect(add).toBeVisible();
+		await field.press('Backspace');
+
+		// "nn ": a note, with what was written as its title; Backspace right after gives the letters back
+		await field.pressSequentially('nn ');
+		await expect(add.getByRole('radio', { name: 'Note' })).toHaveAttribute('aria-checked', 'true');
+		const title = add.getByLabel('Title');
+		await expect(title).toHaveValue('Book the hall tomorrow');
+		await expect(title).toBeFocused();
+		await expect(add.getByRole('status')).toHaveText('Now a note');
+		await title.press('Backspace');
+		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
+		await expect(field).toHaveValue('Book the hall tomorrow nn');
+		// given back, the word stays a word
+		await field.pressSequentially(' ');
+		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
+		await field.fill('Book the hall tomorrow');
+
+		// "ll ": a list; "tt ": a task again, with its title
+		await field.press('End');
+		await field.pressSequentially(' ll ');
+		await expect(add.getByRole('radio', { name: 'List' })).toHaveAttribute('aria-checked', 'true');
+		await expect(title).toHaveValue('Book the hall tomorrow');
+		await title.pressSequentially(' tt ');
+		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
+		await expect(field).toHaveValue('Book the hall tomorrow');
+		await expect(title).toHaveCount(0);
+		await field.press('Enter');
+		await expect(add.getByRole('status')).toContainText('Added to Personal');
+		await add.getByRole('button', { name: 'Close' }).click();
+		// the commands did their job and went: the title is what was written
+		await expect(page.locator('[data-task] .title').filter({ hasText: 'Book the hall' })).toHaveText('Book the hall');
+	});
+
+	test('on Add, & and @ suggest the space’s projects and people', async ({ page }) => {
+		await start(page);
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Exams/ }).click();
+		await page.keyboard.press('n');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		const field = add.getByRole('textbox', { name: 'Task' });
+		await add.getByRole('radio', { name: 'Task' }).click();
+		await field.fill('');
+		await field.pressSequentially('Read chapter 5 &th');
+		const projects = add.getByRole('listbox', { name: 'Projects' });
+		await expect(projects.getByRole('option')).toHaveText(['Thesis']);
+		await field.press('Tab');
+		await expect(field).toHaveValue('Read chapter 5 &Thesis ');
+		await field.pressSequentially('@');
+		await expect(add.getByRole('listbox', { name: 'People' }).getByRole('option').first()).toHaveText('You');
+		// Enter, with nothing chosen with the arrows, adds the task as it is
+		await field.pressSequentially('me');
+		await field.press('Enter');
+		await expect(add.getByRole('status')).toContainText('Added to University');
+		await add.getByRole('button', { name: 'Close' }).click();
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Thesis/ }).click();
+		const row = page.locator('[data-task]').filter({ hasText: 'Read chapter 5' });
+		await expect(row.locator('.who.me')).toBeVisible();
+	});
+
+	test('the (i) of Add tells how to write there, with Pallino', async ({ page }) => {
+		await start(page);
+		await page.keyboard.press('n');
+		const add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('button', { name: 'How to write here' }).click();
+		const guide = page.getByRole('dialog', { name: 'How to write in Add' });
+		await expect(guide.getByRole('heading', { name: 'Hi, I’m Pallino!' })).toBeVisible();
+		await expect(guide.locator('svg.mascot')).toBeVisible();
+		const kinds = guide.getByRole('article', { name: 'Another kind' });
+		await expect(kinds).toContainText('tt');
+		await expect(kinds).toContainText('nn');
+		await expect(guide.getByRole('article', { name: 'Another space' })).toContainText('/u');
+		await expect(guide.getByRole('article', { name: 'Another space' })).toContainText('/r');
+		await page.keyboard.press('Escape');
+		await expect(guide).toBeHidden();
+		await expect(add).toBeVisible();
+		await add.getByRole('textbox', { name: 'Task' }).press('Control+/');
+		await expect(guide).toBeVisible();
+		await guide.getByRole('button', { name: 'Close' }).click();
+		await expect(guide).toBeHidden();
+		await expect(add).toBeVisible();
+	});
+
 	test('a space of the sidebar closes, and stays closed', async ({ page }) => {
 		await start(page);
 		const tree = page.getByRole('navigation', { name: 'Main' }).getByRole('group', { name: 'Spaces and projects' });
@@ -261,8 +386,7 @@ test.describe('Tasks', () => {
 
 	test('keeps everything after a reload', async ({ page }) => {
 		await start(page);
-		await page.getByPlaceholder(/Add a task/).fill('Water the plants');
-		await page.getByPlaceholder(/Add a task/).press('Enter');
+		await addTasks(page, 'Water the plants');
 		await expect(page.locator('[data-task]').filter({ hasText: 'Water the plants' })).toBeVisible();
 		await page.reload();
 		await expect(page.locator('[data-task]').filter({ hasText: 'Water the plants' })).toBeVisible();
@@ -680,13 +804,11 @@ test.describe('Everywhere', () => {
 		const other = await context.newPage();
 		await other.goto(`/tasks?today=${TODAY}`);
 		await expect(other.locator('[data-task]').filter({ hasText: 'Call the dentist' })).toBeVisible();
-		await other.getByPlaceholder(/Add a task/).fill('Written from tab two');
-		await other.getByPlaceholder(/Add a task/).press('Enter');
+		await addTasks(other, 'Written from tab two');
 		await expect(page.locator('[data-task]').filter({ hasText: 'Written from tab two' })).toBeVisible();
 		// the first tab goes; the second becomes the leader and keeps working
 		await page.close();
-		await other.getByPlaceholder(/Add a task/).fill('After the leader left');
-		await other.getByPlaceholder(/Add a task/).press('Enter');
+		await addTasks(other, 'After the leader left');
 		await expect(other.locator('[data-task]').filter({ hasText: 'After the leader left' })).toBeVisible();
 	});
 

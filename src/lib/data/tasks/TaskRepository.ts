@@ -15,7 +15,7 @@ export interface TaskRepository {
 	observeNoteTasks(id: NoteId): Flow<Task[]>;
 	/**
 	 * Adds a task with a new id at the top: its &project ([projectToken]) found or made in its space, its person known
-	 * by name there, its tags capped. Returns it as saved.
+	 * by name there (you, when it names nobody), its tags capped. Returns it as saved.
 	 */
 	add(task: NewTask, projectToken?: string | null): Promise<Task>;
 	/** Saves a change to a task; its subtasks in its project follow it to a new one. */

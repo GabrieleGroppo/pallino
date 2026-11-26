@@ -28,6 +28,22 @@ export function datasetPath(name: 'dataset' | 'heavy-notes' | 'realistic' = 'dat
 	return path;
 }
 
+/** Writes [texts] as tasks on Add (N), each added with Enter, then closes Add. */
+export async function addTasks(page: Page, ...texts: string[]) {
+	await page.keyboard.press('n');
+	const add = page.getByRole('dialog', { name: 'Add' });
+	await add.getByRole('radio', { name: 'Task' }).click();
+	const field = add.getByRole('textbox', { name: 'Task' });
+	for (const text of texts) {
+		await field.fill(text);
+		await field.press('Enter');
+		await expect(field).toHaveValue('');
+		await expect(add.getByRole('status')).toContainText('Added to');
+	}
+	await add.getByRole('button', { name: 'Close' }).click();
+	await expect(add).toBeHidden();
+}
+
 /** Imports [file] from Profile, as a user would: it is added to what is there (the phone's Import). */
 export async function restoreBackup(page: Page, file: string) {
 	await page.goto('/profile');

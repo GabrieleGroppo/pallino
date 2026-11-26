@@ -1,17 +1,15 @@
 <script lang="ts">
-	import { onDestroy, tick, untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
 	import { measureLater } from '$lib/ui/components/measureLater';
 	import type { NoteId, TaskId } from '$lib/data/ids';
 	import type { Task } from '$lib/data/tasks/Task';
-	import { personTokenAtCursor, projectSlug, projectTokenAtCursor } from '$lib/logic/tasks/TaskLanguage';
 	import BackToTop from '$lib/ui/components/BackToTop.svelte';
 	import Chip from '$lib/ui/components/Chip.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
-	import Icon from '$lib/ui/components/Icon.svelte';
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
@@ -98,7 +96,7 @@
 		estimateSize: () => 84,
 		overscan: 10
 	});
-	// the same rows (a new selection, a key in the field at the top) don't set the virtualizer up again
+	// the same rows (a new selection, another filter) don't set the virtualizer up again
 	const listRows = $derived(s.rows);
 	$effect(() => {
 		const rows = listRows;
@@ -117,55 +115,6 @@
 
 	// measured together after each batch of rows, so the page is laid out once (measureLater)
 	const measure = measureLater((node) => $virtualizer.measureElement(node as HTMLDivElement));
-
-	// ---- quick add ----
-	let draft = $state('');
-	let quickInput = $state<HTMLInputElement>();
-	let cursor = $state(0);
-	const projectToken = $derived(projectTokenAtCursor(draft, cursor));
-	const personToken = $derived(personTokenAtCursor(draft, cursor));
-	const targetSpace = $derived(s.spaces.find((x) => x.id === (scope.space ?? vm.targetSpace())) ?? null);
-	const suggestions = $derived.by(() => {
-		if (projectToken != null) {
-			return s.projects
-				.filter((p) => p.space === targetSpace?.id && projectSlug(p.name).toLowerCase().startsWith(projectToken.toLowerCase()))
-				.slice(0, 6)
-				.map((p) => ({ label: `&${projectSlug(p.name)}`, insert: `&${projectSlug(p.name)} `, token: `&${projectToken}` }));
-		}
-		if (personToken != null) {
-			const people = [{ name: 'me', label: 'You' }, ...(targetSpace?.people ?? []).map((p) => ({ name: p.name.split(' ')[0], label: p.name }))];
-			return people
-				.filter((p) => p.name.toLowerCase().startsWith(personToken.toLowerCase()))
-				.slice(0, 6)
-				.map((p) => ({ label: p.label, insert: `@${p.name} `, token: `@${personToken}` }));
-		}
-		return [];
-	});
-
-	function insertSuggestion(token: string, insert: string) {
-		const before = draft.slice(0, cursor);
-		const start = before.length - token.length;
-		draft = draft.slice(0, start) + insert + draft.slice(cursor);
-		cursor = start + insert.length;
-		vm.typed(draft);
-		void tick().then(() => {
-			quickInput?.focus();
-			quickInput?.setSelectionRange(cursor, cursor);
-		});
-	}
-
-	async function submitQuick(e: SubmitEvent) {
-		e.preventDefault();
-		const text = draft;
-		if (!text.trim()) return;
-		draft = '';
-		cursor = 0;
-		const t = await vm.quickAdd(text);
-		if (t) {
-			const sp = s.spaces.find((x) => x.id === t.space);
-			toast(`Added to ${sp?.name ?? 'Tasks'}`, async () => void (await app.tasks.deleteTree(t.id)));
-		}
-	}
 
 	// ---- actions with questions ----
 	let editing = $state<Task | null>(null);
@@ -286,22 +235,17 @@
 				break;
 			case 'a':
 				e.preventDefault();
-				quickInput?.focus();
+				openAdd('task');
 				break;
 		}
 	}
 
-	// ?add=1 (the manifest's shortcut): straight to the field, or to Add on a phone
+	// ?add=1 (the manifest's shortcut): straight to Add, for a task
 	let asked = false;
 	$effect(() => {
 		if (page.url.searchParams.get('add') !== '1' || asked) return;
-		if (phone.current) {
-			asked = true;
-			openAdd('task');
-		} else if (quickInput) {
-			asked = true;
-			quickInput.focus();
-		}
+		asked = true;
+		openAdd('task');
 	});
 </script>
 
@@ -328,53 +272,12 @@
 
 <div class="panel" style={spaceStyle(s.space)}>
 	<section class="list-col" aria-label="Task list">
-		<form class="quick-add" onsubmit={submitQuick} style={spaceStyle(targetSpace)}>
-			<label class="field">
-				<Icon name="plus" />
-				<span class="visually-hidden">Add a task</span>
-				<input
-					bind:this={quickInput}
-					id="quick-add"
-					type="text"
-					autocomplete="off"
-					placeholder={`Add a task${targetSpace && !scope.space ? ` to ${targetSpace.name}` : ''} — “tomorrow 5pm !! #tag &project”`}
-					bind:value={draft}
-					oninput={(e) => {
-						cursor = e.currentTarget.selectionStart ?? draft.length;
-						vm.typed(draft);
-					}}
-					onkeyup={(e) => (cursor = e.currentTarget.selectionStart ?? draft.length)}
-					onclick={(e) => (cursor = e.currentTarget.selectionStart ?? draft.length)}
-					onkeydown={(e) => {
-						if (e.key === 'Escape') {
-							draft = '';
-							vm.typed('');
-							e.currentTarget.blur();
-						}
-					}}
-				/>
-				<span class="kbd">Enter</span>
-			</label>
-			{#if suggestions.length > 0}
-				<div class="suggest" role="listbox" aria-label="Suggestions">
-					{#each suggestions as sug (sug.label)}
-						<button type="button" role="option" aria-selected="false" onmousedown={(e) => e.preventDefault()} onclick={() => insertSuggestion(sug.token, sug.insert)}
-							>{sug.label}</button
-						>
-					{/each}
-				</div>
-			{:else if s.chips.length > 0 && draft.trim()}
-				<div class="chips" aria-label="What Pallino reads">
-					{#each s.chips as c, i (i)}<span>{c}</span>{/each}
-				</div>
-			{/if}
-		</form>
-
 		<div class="scroller" bind:this={scrollEl} {onscroll} role="listbox" aria-label="Tasks" tabindex="-1" data-ready={s.loaded ? 'true' : undefined}>
 			{#if s.loaded && s.rows.length === 0}
 				<div class="empty">
-					<p>{quick || s.moreFilters ? 'No task matches these filters.' : phone.current ? 'Nothing to do here. Tap + to write a task.' : 'Nothing to do here. Write a task above to add one.'}</p>
-					{#if s.moreFilters}<button onclick={() => vm.clearFilters()}>Reset filters</button>{/if}
+					<p>{quick || s.moreFilters ? 'No task matches these filters.' : phone.current ? 'Nothing to do here. Tap + to write a task.' : 'Nothing to do here.'}</p>
+					{#if s.moreFilters}<button onclick={() => vm.clearFilters()}>Reset filters</button>
+					{:else if !quick && !phone.current}<button onclick={() => openAdd('task')}>Add a task <span class="kbd">N</span></button>{/if}
 				</div>
 			{/if}
 			<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
@@ -495,61 +398,9 @@
 		position: relative;
 	}
 	/* on a wide screen the rows stay as long as they can be read in one look, in the middle of the page */
-	.list-col:only-child > .quick-add,
 	.list-col:only-child > .scroller {
 		padding-left: max(0px, calc(50% - 500px));
 		padding-right: max(0px, calc(50% - 500px));
-	}
-	.quick-add {
-		margin-bottom: 14px;
-		flex: none;
-	}
-	.field {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		height: 56px;
-		padding: 0 18px;
-		border-radius: 18px;
-		background: var(--chip);
-		color: var(--muted);
-	}
-	.field:focus-within {
-		box-shadow: inset 0 0 0 2px var(--main);
-	}
-	.field input {
-		flex: 1;
-		min-width: 0;
-		border: 0;
-		background: transparent;
-		outline: none;
-		font-size: 16px;
-		color: var(--text);
-	}
-	.chips,
-	.suggest {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		padding: 8px 4px 0;
-	}
-	.chips span {
-		background: var(--tint);
-		color: var(--ink);
-		border-radius: 999px;
-		padding: 3px 10px;
-		font-size: 13px;
-		font-weight: 500;
-	}
-	.suggest button {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		border-radius: 999px;
-		padding: 4px 12px;
-		font-size: 14px;
-	}
-	.suggest button:hover {
-		background: var(--tint);
 	}
 	.scroller {
 		flex: 1;
@@ -606,10 +457,6 @@
 	@media (max-width: 860px) {
 		.list-col {
 			padding: 0;
-		}
-		/* the + of the frame writes a task here: the list has the page to itself, as on Android */
-		.quick-add {
-			display: none;
 		}
 		.list-col > .scroller {
 			padding: 8px 12px 96px 12px !important;

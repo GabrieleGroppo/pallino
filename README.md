@@ -9,9 +9,9 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 
 ## Cosa c'è
 
-- **Tasks**: lista per giorno come sul telefono (Inbox senza data, poi Overdue, Today, Tomorrow…), virtualizzata;
-  campo in cima che legge il linguaggio dell'Add (`domani alle 17 !!! #docs &progetto @luca ~1h ;stasera ogni lunedì`,
-  in inglese e in italiano) con i chip di quello che ha capito e i suggerimenti dopo `&` e `@`; filtri Today, Next 7
+- **Tasks**: lista per giorno come sul telefono (Inbox senza data, poi Overdue, Today, Tomorrow…), virtualizzata, a
+  tutta altezza: si scrive in Add (`A` o `N`), che legge il linguaggio delle task (`domani alle 17 !!! #docs &progetto
+  @luca ~1h ;stasera ogni lunedì`, in inglese e in italiano); una task senza `@persona` è tua; filtri Today, Next 7
   days, Assigned to me e Filters (progetto, priorità, persona, stato, completate); pagina della task **di lato** o **al
   centro**, con sottotask, In progress, Tomorrow; editor con tutti i campi (giorno, ora, scadenza, promemoria,
   ripetizione, durata, persona, luogo, tag, nota, task genitore); completamento delle abitudini alla data seguente;
@@ -70,7 +70,10 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Spaces** (`/spaces`, dalla matita nella barra o da *Manage spaces* nel selettore): gli spazi uno sotto l'altro; aprendone
   uno, nome, colore, cosa conta, progetti, persone, condivisione, ordine, cancellazione.
 - **Add** (`N`): task, nota, lista o bookmark, nello spazio e nel progetto mostrati (si cambiano lì); quello che è scritto resta finché non lo salvi
-  (anche chiudendo Add o ricaricando), **Clear** lo svuota. **Search** (`Ctrl K` o `/`): task e note, anche
+  (anche chiudendo Add o ricaricando), **Clear** lo svuota. Sotto il campo i chip di ciò che ha capito, e i suggerimenti
+  dopo `&` (progetti) e `@` (persone); `/` o `\` e il nome di uno spazio lo portano lì; `tt`, `nn`, `ll`, `bb` seguiti da
+  uno spazio ne fanno una task, una nota, una lista, un bookmark, con ciò che era scritto (`Backspace` subito dopo
+  rimette le lettere). La (i) in alto, o `Ctrl /`, apre la guida: la racconta Pallino, la mascotte. **Search** (`Ctrl K` o `/`): task e note, anche
   "due this week", "assigned to me", il nome di uno spazio; sotto ogni nota trovata, la riga dove compare la parola.
   Le note si cercano in un indice FTS5 (trigrammi: una parola si trova anche dentro un'altra, come sul telefono).
 - **Profile**: nome, tema chiaro/scuro, **High colour** (di suo l'app ha cornice e intestazioni grigie, con il colore dello

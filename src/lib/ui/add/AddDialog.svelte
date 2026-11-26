@@ -4,8 +4,20 @@
 	import type { ProjectId, SpaceId } from '$lib/data/ids';
 	import type { NoteType } from '$lib/data/notes/Note';
 	import { settingsFromRows } from '$lib/data/settings/AppSettings';
+	import type { Space } from '$lib/data/spaces/Space';
+	import {
+		MODE_WORDS,
+		carried,
+		cut,
+		modeWordAt,
+		spaceCommandDone,
+		spaceTokenAt,
+		spacesMatching,
+		type AddMode,
+		type ModeWord
+	} from '$lib/logic/add/AddCommands';
 	import { bookmarkUrl, writeBookmark } from '$lib/logic/notes/bookmarks';
-	import { TaskParse, projectSlug } from '$lib/logic/tasks/TaskLanguage';
+	import { TaskParse, personTokenAtCursor, projectSlug, projectTokenAtCursor } from '$lib/logic/tasks/TaskLanguage';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { grow } from '$lib/ui/components/grow';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -14,9 +26,11 @@
 	import { wrapMarks } from '$lib/ui/components/wrapMarks';
 	import { shell } from '$lib/ui/context';
 	import { noteHref, type Scope } from '$lib/ui/navigation';
+	import SpaceIcon from '$lib/ui/spaces/SpaceIcon.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import AddGuide from './AddGuide.svelte';
 
-	type Mode = 'task' | 'note' | 'list' | 'bookmark';
+	type Mode = AddMode;
 	/** [mode] null: Add opens as it was left (N, the Add button); a mode: in that one ("Add one" in Lists). */
 	let { open, mode, scope, onclose }: { open: boolean; mode: Mode | null; scope: Scope; onclose: () => void } = $props();
 
@@ -156,14 +170,264 @@
 
 	const parse = $derived(current === 'task' && text.trim() ? new TaskParse(text, places, app.clock.now(), settingsFromRows(values).dayParts) : null);
 
+	// ---- what is typed to steer Add: "tt " and the other kinds, "/space"; and the suggestions after / & @ ----
+
+	/** A kind's first field, which a command can be typed in. The body of a note is its own: none works there. */
+	type Field = 'text' | 'title' | 'url';
+	let taskField = $state<HTMLTextAreaElement>();
+	let titleField = $state<HTMLInputElement>();
+	let urlField = $state<HTMLInputElement>();
+	/** The field being written in, and where its cursor is. */
+	let caret = $state<{ field: Field; at: number } | null>(null);
+
+	const valueOf = (f: Field) => (f === 'text' ? text : f === 'title' ? title : url);
+	function setValue(f: Field, v: string) {
+		if (f === 'text') text = v;
+		else if (f === 'title') title = v;
+		else url = v;
+	}
+	const fieldEl = (f: Field) => (f === 'text' ? taskField : f === 'title' ? titleField : urlField);
+
+	/** The first field of [m]; a bookmark's is its link, unless what comes is no link. */
+	function firstField(m: Mode, moved = ''): Field {
+		if (m === 'task') return 'text';
+		if (m !== 'bookmark') return 'title';
+		return moved.trim() === '' || (!/\s/u.test(moved.trim()) && bookmarkUrl(moved.trim()) != null) ? 'url' : 'title';
+	}
+
+	/** The cursor of [f] at [at], once the page has what was just written. */
+	function place(f: Field, at: number) {
+		caret = { field: f, at };
+		void tick().then(() => {
+			const el = fieldEl(f);
+			el?.focus();
+			el?.setSelectionRange(at, at);
+		});
+	}
+
+	function follow(f: Field, e: Event) {
+		const el = e.currentTarget as HTMLInputElement | HTMLTextAreaElement;
+		caret = { field: f, at: el.selectionStart ?? el.value.length };
+	}
+
+	/**
+	 * The kind changed by a word ("nn "): what it was, to give it back with Backspace right after, or with Undo
+	 * before anything else is written.
+	 */
+	let switched = $state.raw<{ mode: Mode; word: string; field: Field; at: number; text: string; title: string; url: string } | null>(null);
+	/** A word given back: while it is there, it is a word, not a command. */
+	let keptWord: { field: Field; at: number; word: string } | null = null;
+
+	function switchKind(f: Field, w: ModeWord) {
+		const before = { mode: current, word: w.word, field: f, at: w.cursor + w.word.length, text, title, url };
+		// the field as it was before the space: the word back in its place
+		const value = valueOf(f);
+		before[f] = value.slice(0, w.cursor) + w.word + value.slice(w.cursor + w.word.length + 1);
+		const to = firstField(w.mode, w.text);
+		current = w.mode;
+		if (to === f) {
+			setValue(f, w.text);
+			place(f, w.cursor);
+		} else {
+			setValue(f, '');
+			const into = carried(valueOf(to), w.text);
+			setValue(to, into);
+			place(to, into.length);
+		}
+		switched = before;
+	}
+
+	function undoSwitch() {
+		const s = switched;
+		if (!s) return;
+		switched = null;
+		current = s.mode;
+		({ text, title, url } = s);
+		keptWord = { field: s.field, at: s.at - s.word.length, word: s.word };
+		place(s.field, s.at);
+	}
+
+	/** A field changed: a command just finished with a space does its job. */
+	function typed(f: Field, e: Event) {
+		follow(f, e);
+		const kind = (e as InputEvent).inputType ?? 'insertText';
+		switched = null;
+		const value = valueOf(f);
+		if (keptWord && (keptWord.field !== f || value.slice(keptWord.at, keptWord.at + keptWord.word.length) !== keptWord.word)) keptWord = null;
+		if (!kind.startsWith('insert') || kind === 'insertFromPaste' || kind === 'insertFromDrop' || !caret) return;
+		if (f !== 'url') {
+			const done = spaceCommandDone(value, caret.at, spaces);
+			if (done) {
+				setValue(f, done.text);
+				chooseSpace(done.space.id);
+				place(f, done.cursor);
+				return;
+			}
+		}
+		const word = modeWordAt(value, caret.at);
+		if (!word) return;
+		if (keptWord && keptWord.field === f && keptWord.at === word.cursor) return;
+		switchKind(f, word);
+	}
+
+	interface Suggestion {
+		key: string;
+		label: string;
+		/** A space to go to, or what to write in place of what was typed. */
+		space?: Space;
+		insert?: string;
+	}
+	interface Suggestions {
+		kind: 'space' | 'project' | 'person';
+		/** Where what they take the place of starts (its / & or @), up to the cursor. */
+		start: number;
+		items: Suggestion[];
+		/** Which list this is, to keep the one chosen in it, or to leave it hidden after Esc. */
+		id: string;
+	}
+
+	const offered = $derived.by((): Suggestions | null => {
+		if (!caret || caret.field === 'url') return null;
+		const value = valueOf(caret.field);
+		const at = caret.at;
+		const slash = spaceTokenAt(value, at);
+		if (slash) {
+			const items = spacesMatching(spaces, slash.typed).map((s) => ({ key: s.id, label: s.name, space: s }));
+			return items.length === 0 ? null : { kind: 'space', start: slash.start, items, id: `space:${slash.start}:${slash.typed}` };
+		}
+		if (current !== 'task') return null;
+		const project = projectTokenAtCursor(value, at);
+		if (project != null) {
+			const items = projects
+				.filter((p) => projectSlug(p.name).toLowerCase().startsWith(project.toLowerCase()))
+				.slice(0, 6)
+				.map((p) => ({ key: p.id, label: p.name, insert: `&${projectSlug(p.name)} ` }));
+			return items.length === 0 ? null : { kind: 'project', start: at - project.length - 1, items, id: `project:${at}:${project}` };
+		}
+		const person = personTokenAtCursor(value, at);
+		if (person != null) {
+			const people = [{ name: 'me', label: 'You' }, ...(space?.people ?? []).map((p) => ({ name: p.name.split(' ')[0], label: p.name }))];
+			const items = people
+				.filter((p) => p.name.toLowerCase().startsWith(person.toLowerCase()) || p.label.toLowerCase().startsWith(person.toLowerCase()))
+				.slice(0, 6)
+				.map((p) => ({ key: p.label, label: p.label, insert: `@${p.name} ` }));
+			return items.length === 0 ? null : { kind: 'person', start: at - person.length - 1, items, id: `person:${at}:${person}` };
+		}
+		return null;
+	});
+	/** Hidden with Esc, until something else is typed. */
+	let dismissed = $state<string | null>(null);
+	const suggestions = $derived(offered && offered.id !== dismissed ? offered : null);
+	/**
+	 * The one Tab or Enter takes. A space is chosen from the start (/ means nothing else); a project or a person only
+	 * once the arrows choose one, so Enter still adds a task with an &project of its own.
+	 */
+	let chosen = $state<number | null>(null);
+	let chosenIn = '';
+	$effect.pre(() => {
+		const id = suggestions?.id ?? '';
+		if (id === chosenIn) return;
+		chosenIn = id;
+		chosen = suggestions?.kind === 'space' ? 0 : null;
+	});
+
+	function pick(i: number) {
+		const list = suggestions;
+		const at = caret;
+		const item = list?.items[i];
+		if (!list || !at || !item) return;
+		const value = valueOf(at.field);
+		if (item.space) {
+			const c = cut(value, list.start, at.at);
+			setValue(at.field, c.text);
+			chooseSpace(item.space.id);
+			place(at.field, c.cursor);
+			return;
+		}
+		const rest = value.slice(at.at);
+		const insert = item.insert ?? '';
+		setValue(at.field, value.slice(0, list.start) + insert + (insert.endsWith(' ') && rest.startsWith(' ') ? rest.slice(1) : rest));
+		place(at.field, list.start + insert.length);
+	}
+
+	/** The keys of the suggestions, and Backspace right after a kind changed. True when the key was theirs. */
+	function commandKey(e: KeyboardEvent): boolean {
+		if (e.isComposing || e.altKey) return false;
+		if (switched) {
+			if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+				e.preventDefault();
+				undoSwitch();
+				return true;
+			}
+			// right after means right after: any other key, and Backspace is Backspace again
+			if (!['Shift', 'Control', 'Meta', 'Alt', 'CapsLock'].includes(e.key)) switched = null;
+		}
+		const list = suggestions;
+		if (!list) return false;
+		const n = list.items.length;
+		switch (e.key) {
+			case 'ArrowDown':
+				e.preventDefault();
+				chosen = chosen == null ? 0 : (chosen + 1) % n;
+				return true;
+			case 'ArrowUp':
+				e.preventDefault();
+				chosen = chosen == null ? n - 1 : (chosen - 1 + n) % n;
+				return true;
+			case 'Tab':
+				if (e.shiftKey || e.ctrlKey || e.metaKey) return false;
+				e.preventDefault();
+				pick(chosen ?? 0);
+				return true;
+			case 'Enter':
+				if (chosen == null || e.ctrlKey || e.metaKey || e.shiftKey) return false;
+				e.preventDefault();
+				pick(chosen);
+				return true;
+			case 'Escape':
+				// the suggestions go, Add stays: a cancelled keydown doesn't close the dialog
+				e.preventDefault();
+				e.stopPropagation();
+				dismissed = list.id;
+				return true;
+		}
+		return false;
+	}
+
+	/** The fields' own events: where the cursor is, what was typed, the keys of the commands. */
+	function field(f: Field) {
+		return {
+			oninput: (e: Event) => typed(f, e),
+			onkeyup: (e: KeyboardEvent) => {
+				if (e.key.startsWith('Arrow') && suggestions) return;
+				follow(f, e);
+			},
+			onclick: (e: MouseEvent) => {
+				switched = null;
+				follow(f, e);
+			},
+			onfocus: (e: FocusEvent) => follow(f, e),
+			onblur: () => {
+				if (caret?.field === f) caret = null;
+			}
+		};
+	}
+
+	let guideOpen = $state(false);
+
 	/** The task just added, said in Add itself (a toast would be under it), with its Undo, until the next is written. */
 	let added = $state.raw<{ where: string; undo: () => Promise<void> } | null>(null);
 	$effect(() => {
 		if (hasWords({ text, title, body, url }) || !open) untrack(() => (added = null));
 	});
+	$effect(() => {
+		if (!open) untrack(() => (switched = null));
+	});
 
 	async function save() {
 		if (!space) return;
+		switched = null;
+		keptWord = null;
 		void app.settings.update((s) => ({ ...s, currentSpace: space.id }));
 		if (current === 'task') {
 			if (!parse) return;
@@ -249,6 +513,9 @@
 			if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
 				e.preventDefault();
 				void save();
+			} else if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+				e.preventDefault();
+				guideOpen = true;
 			}
 		}}
 	>
@@ -256,6 +523,7 @@
 			<div class="brand">
 				<img src="/icons/logo.svg" alt="" width="38" height="38" />
 				<Wordmark height={27} />
+				<button type="button" class="close info" aria-label="How to write here" onclick={() => (guideOpen = true)}><Icon name="info" size={22} /></button>
 				<button type="button" class="close" aria-label="Close" onclick={onclose}><Icon name="close" size={22} /></button>
 			</div>
 		{/if}
@@ -277,11 +545,26 @@
 			{/if}
 			<div class="modes" role="radiogroup" aria-label="What to add">
 				{#each MODES as m (m.id)}
-					<button type="button" role="radio" aria-checked={current === m.id} aria-label={m.label} title={m.label} onclick={() => (current = m.id)}>
+					<button
+						type="button"
+						role="radio"
+						aria-checked={current === m.id}
+						aria-label={m.label}
+						title={`${m.label} (type “${MODE_WORDS[m.id]}” and a space)`}
+						onclick={() => {
+							switched = null;
+							current = m.id;
+						}}
+					>
 						<Icon name={m.icon} size={18} /><span class="mode-name">{m.label}</span>
 					</button>
 				{/each}
 			</div>
+			{#if !phone.current}
+				<button type="button" class="info" aria-label="How to write here" title="How to write here (Ctrl /)" aria-keyshortcuts="Control+/" onclick={() => (guideOpen = true)}
+					><Icon name="info" size={20} /></button
+				>
+			{/if}
 		</div>
 
 		<div class="body">
@@ -290,6 +573,7 @@
 				<textarea
 					class="big"
 					rows="1"
+					bind:this={taskField}
 					bind:value={text}
 					use:grow={text}
 					autofocus
@@ -297,26 +581,45 @@
 					enterkeyhint="send"
 					placeholder={phone.current ? 'What needs doing?' : 'Call the notary tomorrow at 5pm !!! #docs &paperwork'}
 					autocomplete="off"
+					{...field('text')}
 					onkeydown={(e) => {
+						if (commandKey(e)) return;
 						if (e.key === 'Enter' && !e.isComposing && !e.ctrlKey && !e.metaKey) {
 							e.preventDefault();
 							void save();
 						}
 					}}
 				></textarea>
-				<div class="chips">
-					{#each parse?.chips ?? [] as c, i (i)}<span><Icon name="check" size={15} />{c}</span>{:else}<span class="help"
-							>Dates, times, <b>!!!</b> priority, <b>#tags</b>, <b>&amp;project</b>, <b>@person</b>, <b>~1h</b> duration, <b>;tomorrow</b> reminder, <b>every monday</b></span
-						>{/each}
-				</div>
+				{#if suggestions && caret?.field === 'text'}
+					{@render suggestionRow(suggestions)}
+				{:else}
+					<div class="chips" aria-label="What Pallino reads">
+						{#each parse?.chips ?? [] as c, i (i)}<span><Icon name="check" size={15} />{c}</span>{:else}<span class="help"
+								>Dates, times, <b>!!!</b> priority, <b>#tags</b>, <b>&amp;project</b>, <b>@person</b>, <b>~1h</b> duration, <b>;tomorrow</b> reminder, <b>every monday</b> · <b>/</b>space,
+								<b>nn</b> note</span
+							>{/each}
+						{#if parse && parse.chips.length > 0 && parse.who == null}<span class="soft" title="Nobody written: it is yours"><Icon name="person" size={15} />You</span>{/if}
+					</div>
+				{/if}
 			{:else if current === 'bookmark'}
 				<!-- svelte-ignore a11y_autofocus -->
-				<input class="big" bind:value={url} autofocus aria-label="Link" placeholder="https://…" inputmode="url" />
-				<input class="line" bind:value={title} aria-label="Title" placeholder="Title (the page's, if you leave it empty)" />
+				<input class="big" bind:this={urlField} bind:value={url} autofocus aria-label="Link" placeholder="https://…" inputmode="url" {...field('url')} onkeydown={commandKey} />
+				<input class="line" bind:this={titleField} bind:value={title} aria-label="Title" placeholder="Title (the page's, if you leave it empty)" {...field('title')} onkeydown={commandKey} />
+				{#if suggestions && caret?.field === 'title'}{@render suggestionRow(suggestions)}{/if}
 				<textarea class="text" use:wrapMarks bind:value={body} rows="5" aria-label="Notes" placeholder="Your notes"></textarea>
 			{:else}
 				<!-- svelte-ignore a11y_autofocus -->
-				<input class="big" bind:value={title} autofocus aria-label="Title" placeholder={current === 'list' ? 'List title' : 'Title'} />
+				<input
+					class="big"
+					bind:this={titleField}
+					bind:value={title}
+					autofocus
+					aria-label="Title"
+					placeholder={current === 'list' ? 'List title' : 'Title'}
+					{...field('title')}
+					onkeydown={commandKey}
+				/>
+				{#if suggestions && caret?.field === 'title'}{@render suggestionRow(suggestions)}{/if}
 				<textarea
 					class="text"
 					use:wrapMarks
@@ -329,7 +632,10 @@
 		</div>
 
 		<footer>
-			{#if added}
+			{#if switched}
+				<span class="added" role="status"><Icon name={MODES.find((m) => m.id === current)?.icon ?? 'check'} size={18} />Now a {current}</span>
+				<button type="button" class="ghost" onclick={undoSwitch}><Icon name="undo" size={16} />Undo</button>
+			{:else if added}
 				<span class="added" role="status"><Icon name="check" size={18} />{added.where}</span>
 				<button
 					type="button"
@@ -351,6 +657,28 @@
 		</footer>
 	</form>
 </Dialog>
+
+<AddGuide open={guideOpen} {space} {spaces} onclose={() => (guideOpen = false)} />
+
+{#snippet suggestionRow(list: Suggestions)}
+	<div class="suggest" role="listbox" aria-label={list.kind === 'space' ? 'Spaces' : list.kind === 'project' ? 'Projects' : 'People'}>
+		{#each list.items as item, i (item.key)}
+			<button
+				type="button"
+				role="option"
+				tabindex="-1"
+				aria-selected={i === chosen}
+				style={item.space ? spaceStyle(item.space) : undefined}
+				onmousedown={(e) => e.preventDefault()}
+				onclick={() => pick(i)}
+				onmouseenter={() => (chosen = i)}
+			>
+				{#if item.space}<SpaceIcon space={item.space} size={16} />{:else}<Icon name={list.kind === 'project' ? 'folder' : 'person'} size={15} />{/if}{item.label}
+			</button>
+		{/each}
+		<span class="keys"><span class="kbd">Tab</span>{list.kind === 'space' ? 'moves it there' : 'writes it'}</span>
+	</div>
+{/snippet}
 
 <style>
 	.add {
@@ -494,6 +822,77 @@
 		font-weight: 400;
 		line-height: 1.6;
 	}
+	/* who it is for when nobody is written: you, said softly */
+	.chips .soft {
+		background: none;
+		box-shadow: inset 0 0 0 1px var(--line);
+		color: var(--faint);
+	}
+	/* what can follow a / & or @, under the field; the one Tab takes is filled */
+	.suggest {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		min-height: 28px;
+	}
+	.suggest button {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		border: 1px solid var(--line);
+		background: var(--surface);
+		color: var(--text);
+		border-radius: 999px;
+		height: 32px;
+		padding: 0 13px 0 9px;
+		font-size: 14px;
+		font-weight: 500;
+		animation: offer 0.16s ease-out both;
+	}
+	/* a space is chosen in its own colour, its shape white on it */
+	.suggest button[aria-selected='true'] {
+		background: var(--main);
+		border-color: var(--main);
+		color: #fff;
+	}
+	.suggest button[aria-selected='true'] :global(.shape) {
+		fill: #fff;
+	}
+	@keyframes offer {
+		from {
+			opacity: 0;
+			transform: translateY(-3px);
+		}
+	}
+	.suggest .keys {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin-left: 4px;
+		font-size: 13px;
+		color: var(--faint);
+	}
+	/* how to write here: beside the kinds */
+	.top .info {
+		flex: none;
+		width: 42px;
+		height: 42px;
+		border: 0;
+		border-radius: 50%;
+		background: rgba(0, 0, 0, 0.18);
+		color: #fff;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.top .info:hover {
+		background: rgba(0, 0, 0, 0.26);
+	}
+	:global(:root[data-colour='low']) .top .info {
+		background: var(--neutral-container);
+		color: var(--text);
+	}
 	footer {
 		display: flex;
 		align-items: center;
@@ -584,8 +983,10 @@
 			gap: 10px;
 			padding-bottom: 14px;
 		}
-		.close {
+		.brand .info {
 			margin-left: auto;
+		}
+		.close {
 			width: 44px;
 			height: 44px;
 			border: 0;
@@ -694,6 +1095,28 @@
 		.chips .help b {
 			color: var(--on);
 			font-weight: 500;
+		}
+		.chips .soft {
+			background: none;
+			box-shadow: inset 0 0 0 1.5px var(--fill);
+			color: var(--on-faint);
+		}
+		.suggest {
+			margin-top: auto;
+			gap: 8px;
+		}
+		.suggest button {
+			height: 36px;
+			border: 0;
+			background: var(--fill);
+			color: var(--on);
+		}
+		.suggest button[aria-selected='true'] {
+			background: var(--strong);
+			color: var(--on-strong);
+		}
+		.suggest .keys {
+			display: none;
 		}
 		footer {
 			padding: 0;

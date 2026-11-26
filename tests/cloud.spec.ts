@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { openSpace } from './helpers';
+import { addTasks, openSpace } from './helpers';
 
 /*
  * The web app signed in to Pallino Cloud, in a real browser, as the server serves it (playwright.cloud.config.ts):
@@ -48,9 +48,7 @@ async function register(page: Page, who: string, first: string) {
 
 async function addTask(page: Page, text: string) {
 	await page.goto(`/tasks?today=${TODAY}`);
-	const field = page.getByPlaceholder(/Add a task/);
-	await field.fill(text);
-	await field.press('Enter');
+	await addTasks(page, text);
 }
 
 test('a task written on one computer shows on another of the same account, and back', async ({ browser }) => {
