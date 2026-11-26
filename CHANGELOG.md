@@ -19,6 +19,24 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-26
+
+### Added
+
+- The release stack serves pallino-web eb1383e. In the web app tasks are written on Add alone: `/` (or `\`) and a space's
+  name move it to that space, `tt`, `nn`, `ll`, `bb` and a space make it a task, a note, a list, a bookmark, and the (i)
+  of Add tells how to write there, with Pallino. Nothing changes in the deploy.
+
+### Changed
+
+- The web app: the field over the task list is gone, and Add suggests the space's projects after `&` and its people
+  after `@`. A task that names nobody is yours, as on the phone.
+
+### Fixed
+
+- The web app's reminders go off only for your tasks and nobody's, as on the phone: not for those a shared space gives
+  to someone else.
+
 ## [0.9.0] - 2026-11-25
 
 ### Added

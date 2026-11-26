@@ -5,11 +5,11 @@
 name: pallino-cloud-release
 
 # The version this stack runs. scripts/release.sh writes it along with internal/version, and CI checks they agree.
-x-image: &image ghcr.io/gabrielegroppo/pallino-cloud:0.9.0
+x-image: &image ghcr.io/gabrielegroppo/pallino-cloud:0.10.0
 # The web app it serves: the image pallino-web's CI publishes from its main, named by that commit (never a tag that
 # moves, which doco-cd would not see change). A new web app reaches the host with a release of this server that names
 # its commit here (docs/DEPLOY.md, «App web»).
-x-web-image: &web-image ghcr.io/gabrielegroppo/pallino-web:sha-f86679e
+x-web-image: &web-image ghcr.io/gabrielegroppo/pallino-web:sha-eb1383e
 
 services:
   # Before every new API: the API starts only once the migrations have succeeded.
