@@ -1,4 +1,4 @@
-# Versione web: stato (25 novembre 2026)
+# Versione web: stato (26 novembre 2026)
 
 Il piano è quello del 7 novembre 2026 (PWA in Svelte, offline-first, sync e notifiche da pallino-cloud). Qui: cosa è
 fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il perché.
@@ -176,6 +176,32 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   - **Import da Notes** (⋯): nello spazio mostrato; con tutti gli spazi, in quello di Add.
   - Lasciati fuori: i sondaggi (su Android e sul server sono solo in `feature/polls`), Testo da una foto, Hop e lo switcher
     (Labs), Skip della review (con Focus), Material You.
+- **Si scrive solo su Add** (26 novembre): il campo sopra le task non c'è più; `A` in Tasks, `N` ovunque e `?add=1` aprono
+  Add per una task. Ciò che quel campo aveva in più è passato in Add: i suggerimenti dopo `&` (i progetti dello spazio) e
+  `@` (tu e le persone dello spazio), sotto il campo; `Tab` scrive quello scelto, `↑` `↓` scelgono, e `Invio` prende un
+  suggerimento solo se scelto con le frecce, così una task con un `&progetto` nuovo si aggiunge ancora con `Invio`.
+  - **Comandi di Add** (`logic/add/AddCommands.ts`, puro, con i suoi test): `/` o `\` all'inizio di una parola, poi il nome
+    di uno spazio, porta Add in quello spazio (nel suo Inbox); gli spazi compaiono sotto il campo mentre si scrive, il
+    primo già scelto, e uno spazio dopo un nome che solo uno spazio ha basta. `tt`, `nn`, `ll`, `bb` da soli e seguiti da
+    uno spazio fanno di Add una task, una nota, una lista, un bookmark: ciò che era scritto va nel primo campo dell'altro
+    tipo (il link di un bookmark se è un link, altrimenti il titolo). `Backspace` subito dopo, o *Undo*, rimette le due
+    lettere; rimesse, restano parole. Valgono nel primo campo di ogni tipo, non nel testo delle note; `3/11`, `and/or` e
+    i percorsi non sono comandi.
+  - **La guida di Add** (`ui/add/AddGuide.svelte`, la (i) nella testata di Add o `Ctrl /`): la racconta Pallino
+    (`ui/components/Mascot.svelte`: la mascotte dell'app Android, `pallino_thinking_head.xml` e
+    `pallino_thinking_animated.xml`, cioè la testa del logo senza lo sfondo e cinque pallini che ne escono nel colore dello
+    spazio, con gli stessi tempi e le stesse traiettorie; compare, e con *reduced motion* i pallini stanno fermi dove li ha
+    l'immagine ferma del telefono). Dice i comandi, con la scorciatoia
+    più corta di ogni spazio dell'utente (`/u` per University), ciò che una task legge (con un esempio colorato e le parole
+    in italiano) e i tasti.
+  - **Una task senza persona è tua**, come sul telefono (`DataEditor.addTask`): `SqliteTaskRepository.add` mette `me` a
+    quelle che non dicono per chi sono, anche alle sottotask. Add lo dice con un chip tenue *You* accanto a ciò che legge.
+- **Promemoria solo delle tue task** (26 novembre): `logic/tasks/reminders.ts` (`alarms`) suonava per ogni task aperta,
+  anche per quelle che uno spazio condiviso assegna a un altro. Ora, come sul telefono (`Reminders.kt`, `isYours` in
+  `People.kt`, portato in `logic/tasks/people.ts`), solo per le tue e per quelle di nessuno; quelle di un altro le ricorda
+  a lui, sul suo telefono o computer. Il caso è quello di `ReminderTest.onlyYoursAndNobodysGoOff`, e
+  `tests/reminders.spec.ts` lo prova dal Profilo con le notifiche del browser. Il `push` del service worker (fase 4) non
+  ha ancora un'iscrizione: quando ci sarà, sarà il server a mandare solo i tuoi.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Misure
@@ -355,9 +381,9 @@ pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di elimin
   (stile caselle/puntini, *Indent*/*Outdent*, riordino trascinando, *Clear done*).
 - **Selezione multipla** in Notes e nell'archivio (archivia ed elimina più note).
 - **Extract tasks** con le regole (to-do aperte, righe con data o priorità) e *Merge* delle note simili.
-- **Add**: niente tile e fogli delle scorciatoie, niente *Preview* della task, niente scelta del progetto (solo
-  `&progetto` o lo spazio/progetto aperto), niente ricerca in cima; i suggerimenti dopo `&` e `@` ci sono nel campo in
-  cima a Tasks, non nel dialogo Add; mancano quelli dopo `at `, `;` e `~`.
+- **Add**: niente tile e fogli delle scorciatoie, niente *Preview* della task, niente ricerca in cima; ci sono i
+  suggerimenti dopo `&`, `@` e `/` (gli spazi), mancano quelli dopo `at `, `;` e `~`. `tt`/`nn`/`ll`/`bb` e `/spazio`
+  sono solo del web, per ora.
 - **Backup automatici** (uno al giorno, gli ultimi 7).
 - **Spazi con lo stesso nome**: lo spazio che prende un numero lo dice in Profilo; sul telefono si sceglie se unirli.
 - **Azioni rapide sulle task**: su un computer niente swipe; ci sono `X`, `T` (domani) e `Canc`, e *In progress* e
