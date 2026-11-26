@@ -30,8 +30,12 @@ export function datasetPath(name: 'dataset' | 'heavy-notes' | 'realistic' = 'dat
 
 /** Writes [texts] as tasks on Add (N), each added with Enter, then closes Add. */
 export async function addTasks(page: Page, ...texts: string[]) {
-	await page.keyboard.press('n');
 	const add = page.getByRole('dialog', { name: 'Add' });
+	// N does nothing until the page has started: pressed again until Add is there
+	await expect(async () => {
+		if (!(await add.isVisible())) await page.keyboard.press('n');
+		await expect(add).toBeVisible({ timeout: 1_000 });
+	}).toPass();
 	await add.getByRole('radio', { name: 'Task' }).click();
 	const field = add.getByRole('textbox', { name: 'Task' });
 	for (const text of texts) {
