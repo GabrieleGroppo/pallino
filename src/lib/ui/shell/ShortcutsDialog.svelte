@@ -20,7 +20,7 @@
 		[
 			'Tasks',
 			[
-				['A', 'Write a task in the field at the top'],
+				['A', 'Add a task'],
 				['J / K  or  ↓ / ↑', 'Next / previous task'],
 				['X  or  Space', 'Complete or reopen'],
 				['E  or  Enter', 'Edit'],
@@ -30,14 +30,23 @@
 			]
 		],
 		[
+			'Add',
+			[
+				['tt  nn  ll  bb  then Space', 'Make it a task, a note, a list, a bookmark'],
+				['/  or  \\  then a space’s name', 'Move it to that space'],
+				['& @ /  then Tab', 'Write the project, the person, the space suggested'],
+				['Enter  /  Ctrl Enter', 'Add the task / save the note'],
+				['Ctrl /', 'How to write in Add, told by Pallino']
+			]
+		],
+		[
 			'Notes',
 			[
 				['E', 'Edit the note shown'],
 				['Ctrl P', 'Export the note as PDF (print)'],
 				['Ctrl B / I / U', 'Bold, italic, underlined'],
 				['Select, then * _ = ~ ` $ [ (', 'Put the mark around the words (twice * for bold)'],
-				['Esc', 'Back to the preview, or out of the quick view'],
-				['Ctrl Enter', 'Save in Add']
+				['Esc', 'Back to the preview, or out of the quick view']
 			]
 		]
 	];

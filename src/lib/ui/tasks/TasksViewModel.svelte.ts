@@ -61,8 +61,6 @@ export interface TasksUiState {
 	notes: NoteHeader[];
 	settings: AppSettings;
 	allTasks: Task[];
-	/** What the quick-add field reads, as chips. */
-	chips: string[];
 	today: number;
 }
 
@@ -85,7 +83,6 @@ export class TasksViewModel {
 		notes: [],
 		settings: DEFAULT_SETTINGS,
 		allTasks: [],
-		chips: [],
 		today: 0
 	});
 
@@ -100,7 +97,6 @@ export class TasksViewModel {
 	private selectedId: TaskId | null = null;
 	private noteFilter: NoteId | null = null;
 	private expanded = new Set<TaskId>();
-	private draft = '';
 	private got = false;
 	/**
 	 * The list as it was last worked out, and whether something it depends on has changed since. Moving the selection
@@ -164,31 +160,6 @@ export class TasksViewModel {
 		else this.expanded.add(id);
 		this.listDirty = true;
 		this.recompute(true);
-	}
-
-	/** What the quick-add field says, read as the task it would be. */
-	typed(text: string) {
-		this.draft = text;
-		this.recompute();
-	}
-
-	/** The space a new task goes to: the one shown, or the one Add last used, or the first. */
-	targetSpace(): SpaceId | null {
-		const s = settingsFromRows(this.values);
-		return this.scope.space ?? (this.spaces.some((x) => x.id === s.currentSpace) ? s.currentSpace : (this.spaces[0]?.id ?? null));
-	}
-
-	/** Adds what the quick-add field says; the task goes in the project shown when it names none. */
-	async quickAdd(text: string): Promise<Task | null> {
-		const space = this.targetSpace();
-		if (!text.trim() || !space) return null;
-		const settings = settingsFromRows(this.values);
-		const p = new TaskParse(text, this.places.map((x) => x.name), this.app.clock.now(), settings.dayParts);
-		const task = p.toTask(space);
-		if (!p.projectToken && this.scope.project) task.projectId = this.scope.project;
-		if (this.noteFilter) task.noteId = this.noteFilter;
-		this.draft = '';
-		return this.app.tasks.add(task, p.projectToken);
 	}
 
 	/** Ticks or unticks; a completion can be undone. Returns how to undo it. */
@@ -284,9 +255,6 @@ export class TasksViewModel {
 				};
 			}
 		}
-		const chips = this.draft.trim()
-			? new TaskParse(this.draft, this.places.map((x) => x.name), nowMoment, settings.dayParts).chips
-			: [];
 		this.uiState = {
 			loaded: true,
 			title,
@@ -304,7 +272,6 @@ export class TasksViewModel {
 			notes: this.notes,
 			settings,
 			allTasks: this.tasks,
-			chips,
 			today
 		};
 	}

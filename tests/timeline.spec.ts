@@ -1,15 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { start, TODAY } from './helpers';
+import { addTasks, start, TODAY } from './helpers';
 
 /** Half past ten of the design's day, with a task going on, one to come and one that overlaps it. */
 async function open(page: Page) {
 	await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });
 	await start(page, false);
-	for (const text of ['Thesis today at 10am ~1h30 !!!', 'Lunch today at 1pm ~1h', 'Call Luca today at 1:30pm ~15m', 'Water the plants today', 'Exam tomorrow at 9am ~2h']) {
-		const field = page.getByPlaceholder(/Add a task/);
-		await field.fill(text);
-		await field.press('Enter');
-	}
+	await addTasks(page, 'Thesis today at 10am ~1h30 !!!', 'Lunch today at 1pm ~1h', 'Call Luca today at 1:30pm ~15m', 'Water the plants today', 'Exam tomorrow at 9am ~2h');
 	await expect(page.locator('[data-task]')).toHaveCount(5);
 	await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Timeline' }).click();
 	await expect(page.locator('[data-ready="true"]')).toBeVisible();

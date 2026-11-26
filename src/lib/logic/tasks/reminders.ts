@@ -14,6 +14,7 @@ import {
 	type LocalTime
 } from '$lib/logic/time';
 import { durationLabel } from './durations';
+import { isYours } from './people';
 import { DW, dayOffset } from './words';
 
 /* Port of logic/Reminders.kt (the summaries stay on Android in v1: docs/WEB.md, phase 4). */
@@ -168,13 +169,13 @@ export interface Alarm {
 }
 
 /**
- * Every reminder of the open tasks, in time order: the ones set on each task, and for a task with a time the one
- * [lead] minutes before it (null: none). The same minute twice for a task counts once.
+ * Every reminder of the open tasks that are yours ([isYours]), in time order: the ones set on each task, and for a task
+ * with a time the one [lead] minutes before it (null: none). The same minute twice for a task counts once.
  */
 export function alarms(tasks: Task[], lead: number | null): Alarm[] {
 	const out: Alarm[] = [];
 	for (const t of tasks) {
-		if (t.done) continue;
+		if (t.done || !isYours(t)) continue;
 		const all: Reminder[] = lead != null && t.time !== '' ? [...t.reminders, { kind: 'before', minutes: lead }] : t.reminders;
 		const seen = new Set<number>();
 		for (const r of all) {
