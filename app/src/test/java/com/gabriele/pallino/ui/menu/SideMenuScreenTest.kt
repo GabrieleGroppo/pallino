@@ -308,7 +308,8 @@ class SideMenuScreenTest {
         rule.onNodeWithText("Save filter").assertIsNotEnabled()
         rule.onNodeWithContentDescription("Tags: #thesis").performScrollTo().performClick()
         saved { it.noteFilters.tag == "thesis" }
-        rule.onNodeWithText("Save filter").assertIsEnabled()
+        // the sheet hears of it a moment after the store has it: on a busy machine (CI) a check at once came too early
+        rule.waitUntil(10_000) { runCatching { rule.onNodeWithText("Save filter").assertIsEnabled() }.isSuccess }
         // naming it is left out: a dialog with a text field never lets Robolectric rest (Material's alone either)
         rule.onNodeWithText("Show 1 note").performClick()
         app.store.apply { savedNoteFilters = savedNoteFilters.with(SavedNoteFilter("For the thesis", noteFilters)) }

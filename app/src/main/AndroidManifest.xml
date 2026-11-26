@@ -62,6 +62,11 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="pallino" android:host="invite" />
             </intent-filter>
+            <!-- Add for a task, at once (NewTask): the launcher's shortcut and the widget, and any app that sends it -->
+            <intent-filter>
+                <action android:name="com.gabriele.pallino.NEW_TASK" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <activity
@@ -77,6 +82,13 @@
             </intent-filter>
         </activity>
 
+        <!-- the New task widget: exported so the launcher can place it -->
+        <receiver android:name=".NewTaskWidget" android:exported="true" android:label="@string/new_task">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_new_task_info" />
+        </receiver>
         <receiver android:name=".notify.AlarmReceiver" android:exported="false" />
         <receiver android:name=".notify.ReminderActionReceiver" android:exported="false" />
         <receiver android:name=".notify.PomodoroAlarmReceiver" android:exported="false" />

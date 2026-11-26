@@ -111,6 +111,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -214,6 +215,8 @@ class CaptureState {
     var projectId by mutableStateOf<ProjectId?>(null)
     /** The quick toggles above the navigation bar were pulled up: all of them show, not just the first row. */
     var moreTiles by mutableStateOf(false)
+    /** Add was opened to write a task at once (the New task shortcut or widget): its field takes the focus. */
+    var writeNow by mutableStateOf(false)
 
     /** What is worth finding again if the app is closed: what is written, and where. */
     fun saved() = CaptureDraft(isNote, isList, isBookmark, text.text, title.text, body.text, list.body(), bookmarkUrl.text, projectId)
@@ -294,6 +297,18 @@ fun CaptureScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val taskFocus = remember { FocusRequester() }
     var taskFocused by remember { mutableStateOf(false) }
+    // opened to write a task at once: the task's field takes the focus, and the keyboard comes up once the window
+    // has the focus (the app may be still coming to the front)
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(state.writeNow, windowFocused) {
+        if (state.writeNow && windowFocused) {
+            state.writeNow = false
+            if (!state.isNote && !state.preview && !state.listening) {
+                runCatching { taskFocus.requestFocus() }
+                keyboard?.show()
+            }
+        }
+    }
     var titleFocused by remember { mutableStateOf(false) }
     var bodyFocused by remember { mutableStateOf(false) }
     // the sheet a quick toggle for what is typed opened
