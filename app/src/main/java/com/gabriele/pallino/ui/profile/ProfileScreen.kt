@@ -407,6 +407,11 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(8.dp))
             Section("Add")
+            SettingSwitch(
+                "Keyboard on Add",
+                "Add opens ready to write a task, with the keyboard up: from the +, and from the New task shortcut and widget.",
+                settings.keyboardOnAdd,
+            ) { change { s -> s.copy(keyboardOnAdd = it) } }
             ActionRow(AppIcons.Sliders, "Quick toggles", quickTogglesSummary(settings.addTiles, settings.shortcutTiles, settings.keyboardBar)) { showQuickToggles = true }
             ActionRow(AppIcons.UpDown, "Quick toggle order", quickToggleOrderSummary(settings.quickToggles)) { showToggleOrder = true }
             DayPartsCard(settings.dayParts) { change { s -> s.copy(dayParts = it) } }

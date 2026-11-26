@@ -29,6 +29,8 @@ Tests, docs, refactors and CI get no line.
 ### Changed
 
 - Notifications show Pallino in the status bar, the half pallino with its thoughts, instead of a plain dot.
+- Add opens with the keyboard up, from the + too, ready to write a task. Profile → Keyboard on Add turns it off, for the
+  + and for the New task shortcut and widget alike.
 
 ## [0.16.0] - 2026-11-26
 

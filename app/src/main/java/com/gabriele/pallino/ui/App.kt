@@ -319,6 +319,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // a reminder's notification was tapped: its task's page, with Back going to Add
     // (named apart from openTask above: the same name hid it, and a tapped reminder never opened its task)
     var reviewNow by remember { mutableStateOf(false) }
+    // the app was started by New task (the shortcut or the widget): nothing is drawn until Add is there, so the screen
+    // the app opens on isn't seen for a moment first
+    var startingNewTask by remember { mutableStateOf(open == Open.NewTask) }
     LaunchedEffect(open, app.isLoading, app.hasUser) {
         if (open != null && !app.isLoading && app.hasUser) {
             val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
@@ -341,6 +344,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 }
                 Open.Pomodoro -> if (pomodoroModel != null) screen = Screen.Pomodoro
             }
+            startingNewTask = false
             onOpened()
         }
     }
@@ -456,7 +460,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         LocalPictureFiles provides pictureFiles, LocalPageGestures provides gestures, LocalDiagrams provides container.diagrams,
     ) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
-        if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
+        if (app.isLoading || (startingNewTask && app.hasUser)) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
             drawer = drawer,
             swipe = !gestures.held && screen in MENU_SCREENS,
             menu = {

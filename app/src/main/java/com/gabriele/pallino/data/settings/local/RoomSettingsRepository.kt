@@ -50,7 +50,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
     override fun observeCapturePreferences(): Flow<CapturePreferences> = data.observe {
         CapturePreferences(
-            currentSpace = space, keyboardBar = showKeyboardBar,
+            currentSpace = space, keyboardBar = showKeyboardBar, keyboardOnAdd = keyboardOnAdd,
             addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts,
             speechLanguage = speechLanguage, firstName = firstName,
         )
@@ -65,7 +65,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         firstName = firstName, lastName = lastName, theme = theme, lowColour = lowColour, materialYou = materialYou, noteFont = noteFont,
         swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
-        addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, pomodoro = pomodoro,
+        keyboardOnAdd = keyboardOnAdd, addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, pomodoro = pomodoro,
         autoBackup = autoBackup, spaceDots = spaceDots, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
         legacyName = legacyName,
     )
@@ -95,6 +95,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.eveningAt != before.eveningAt) eveningAt = after.eveningAt
         if (after.speechLanguage != before.speechLanguage) speechLanguage = after.speechLanguage
         if (after.keyboardBar != before.keyboardBar) showKeyboardBar = after.keyboardBar
+        if (after.keyboardOnAdd != before.keyboardOnAdd) keyboardOnAdd = after.keyboardOnAdd
         if (after.addTiles != before.addTiles) showAddTiles = after.addTiles
         if (after.shortcutTiles != before.shortcutTiles) showShortcutTiles = after.shortcutTiles
         if (after.quickToggles != before.quickToggles) quickToggleOrder = after.quickToggles

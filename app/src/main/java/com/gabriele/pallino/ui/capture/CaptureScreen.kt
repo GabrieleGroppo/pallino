@@ -297,16 +297,25 @@ fun CaptureScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val taskFocus = remember { FocusRequester() }
     var taskFocused by remember { mutableStateOf(false) }
-    // opened to write a task at once: the task's field takes the focus, and the keyboard comes up once the window
-    // has the focus (the app may be still coming to the front)
+    // Add has just opened, or the New task shortcut or widget asked for it again: with Keyboard on Add (Profile), the
+    // task's field takes the focus and the keyboard comes up once the window has the focus (the app may be still
+    // coming to the front)
     val windowFocused = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(state.writeNow, windowFocused) {
-        if (state.writeNow && windowFocused) {
-            state.writeNow = false
-            if (!state.isNote && !state.preview && !state.listening) {
-                runCatching { taskFocus.requestFocus() }
-                keyboard?.show()
+    var justOpened by remember { mutableStateOf(true) }
+    LaunchedEffect(state.writeNow, justOpened, windowFocused) {
+        if ((state.writeNow || justOpened) && windowFocused) {
+            if (prefs.keyboardOnAdd && !state.isNote && !state.preview && !state.listening) {
+                // the field may not be there yet in the frame Add opens: ask again until it takes the focus
+                var focused = false
+                for (attempt in 0 until 10) {
+                    focused = runCatching { taskFocus.requestFocus() }.isSuccess
+                    if (focused) break
+                    delay(50)
+                }
+                if (focused) keyboard?.show()
             }
+            state.writeNow = false
+            justOpened = false
         }
     }
     var titleFocused by remember { mutableStateOf(false) }

@@ -49,6 +49,8 @@ data class TasksPreferences(
 data class CapturePreferences(
     val currentSpace: SpaceId? = null,
     val keyboardBar: Boolean = true,
+    /** Add comes up with the keyboard, ready to write a task. */
+    val keyboardOnAdd: Boolean = true,
     val addTiles: Boolean = true,
     /** The quick toggles for what is typed (date, priority, #tag…), next to Project. */
     val shortcutTiles: Boolean = true,
