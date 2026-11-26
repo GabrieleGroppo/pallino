@@ -24,7 +24,9 @@ Tests, docs, refactors and CI get no line.
 
 - New task from the home screen: a long press on Pallino's icon offers it, and so does a widget, Pallino's icon with a
   white +. Both open Add for a task, with the keyboard up, in the app as it was; what is already written on Add stays.
-  Other apps can open it too, with the action `com.gabriele.pallino.NEW_TASK`.
+  Saving the task, or closing Add, goes back to the home screen (or the app you were in) with the toast on it, and
+  Pallino shows what it showed before when you return. Other apps can open it too, with the action
+  `com.gabriele.pallino.NEW_TASK`.
 
 ### Changed
 
