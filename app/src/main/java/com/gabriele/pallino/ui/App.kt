@@ -258,6 +258,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
      * list, a bookmark) from Notes, a task elsewhere, in the project chosen in the menu.
      */
     fun openAdd(from: Screen) {
+        capture.fromOutside = false
         if (nothingWritten()) {
             val notes = from == Screen.Notes
             val kind = if (notes) notesModel.uiState.value.filters.kind else NoteKind.Any
@@ -290,9 +291,20 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             capture.projectId = null
         }
         capture.writeNow = true
+        capture.fromOutside = true
         tasksNoteFilter = null
         if (screen != Screen.Capture) addBack = screen
         screen = Screen.Capture
+    }
+
+    /**
+     * Add came from the New task shortcut or widget and has been saved or closed: the app goes back, to the home screen or
+     * the app the user was in, and shows what it was showing before when they come back.
+     */
+    fun leaveAdd() {
+        capture.fromOutside = false
+        screen = addBack
+        (context as? android.app.Activity)?.moveTaskToBack(true)
     }
 
     /** What Tasks, Notes, Focus and Timeline do with the menu, Search and the +. */
@@ -319,6 +331,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // a reminder's notification was tapped: its task's page, with Back going to Add
     // (named apart from openTask above: the same name hid it, and a tapped reminder never opened its task)
     var reviewNow by remember { mutableStateOf(false) }
+    // the app was started by New task (the shortcut or the widget): nothing is drawn until Add is there, so the screen
+    // the app opens on isn't seen for a moment first
+    var startingNewTask by remember { mutableStateOf(open == Open.NewTask) }
     LaunchedEffect(open, app.isLoading, app.hasUser) {
         if (open != null && !app.isLoading && app.hasUser) {
             val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
@@ -341,6 +356,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 }
                 Open.Pomodoro -> if (pomodoroModel != null) screen = Screen.Pomodoro
             }
+            startingNewTask = false
             onOpened()
         }
     }
@@ -421,7 +437,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             // only with the tasks of one note shown: back to the note
             Screen.Tasks -> screen = Screen.Note.also { tasksNoteFilter = null }
             // Add goes back to where its + was
-            Screen.Capture -> screen = addBack
+            Screen.Capture -> if (capture.fromOutside) leaveAdd() else screen = addBack
             Screen.Space, Screen.Account, Screen.Keys -> screen = Screen.Profile
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
             Screen.Pomodoro -> screen = Screen.Focus
@@ -456,7 +472,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         LocalPictureFiles provides pictureFiles, LocalPageGestures provides gestures, LocalDiagrams provides container.diagrams,
     ) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
-        if (app.isLoading) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
+        if (app.isLoading || (startingNewTask && app.hasUser)) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
             drawer = drawer,
             swipe = !gestures.held && screen in MENU_SCREENS,
             menu = {
@@ -481,7 +497,14 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     viewModel = captureModel,
                     state = capture,
                     toaster = toaster,
-                    onClose = { screen = addBack },
+                    onClose = { if (capture.fromOutside) leaveAdd() else screen = addBack },
+                    onSaved = { message ->
+                        if (capture.fromOutside) {
+                            // the app's own toast goes with it: the system's stays over the home screen
+                            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
+                            leaveAdd()
+                        }
+                    },
                 )
                 Screen.Search -> SearchRoute(
                     viewModel = search,

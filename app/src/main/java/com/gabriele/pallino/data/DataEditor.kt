@@ -119,6 +119,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var firstNameState = ""
     private var lastNameState = ""
     private var showAddTilesState = true
+    private var keyboardOnAddState = true
     private var showShortcutTilesState = true
     private var quickToggleOrderState = QuickToggleOrder()
     private var reminderLeadState: Int? = 0
@@ -253,6 +254,14 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         set(v) {
             keyboardBarState = v
             persistence?.setSetting("keyboardBar", v.toString())
+        }
+
+    /** Add comes up with the keyboard, ready to write a task. */
+    var keyboardOnAdd: Boolean
+        get() = keyboardOnAddState
+        set(v) {
+            keyboardOnAddState = v
+            persistence?.setSetting("keyboardOnAdd", v.toString())
         }
 
     /** The Preview and Project tiles under the text on Add. */
@@ -622,6 +631,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         firstNameState = get("user_first").orEmpty()
         lastNameState = get("user_last").orEmpty()
         showAddTilesState = get("taskTiles") != "false"
+        keyboardOnAddState = get("keyboardOnAdd") != "false"
         showShortcutTilesState = get("shortcutTiles") != "false"
         quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
@@ -697,6 +707,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("user_first", firstNameState)
         put("user_last", lastNameState)
         put("taskTiles", showAddTilesState.toString())
+        put("keyboardOnAdd", keyboardOnAddState.toString())
         put("shortcutTiles", showShortcutTilesState.toString())
         put("quickToggleOrder", quickToggleOrderState.encode())
         put("theme", themeState.name.lowercase())
