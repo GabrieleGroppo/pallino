@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-11-26
+
 ### Added
 
 - New task from the home screen: a long press on Pallino's icon offers it, and so does a widget, Pallino's icon with a
