@@ -310,13 +310,13 @@
 		<button class="edit" onclick={onback}>Back</button>
 	</article>
 {:else if s.note}
-	<!-- data-quiet: on the computer, on the page's grey in high colour too (its edge in its space's colour), as in low -->
+	<!-- data-quiet: on the page's grey in high colour too (its edge in its space's colour), as in low colour -->
 	<article
 		class="pane"
 		class:split
 		class:edge={view === 'full' && !split && !phone.current}
 		class:focused={split && focused}
-		data-quiet={phone.current ? undefined : ''}
+		data-quiet=""
 		style={spaceStyle(s.space)}
 		aria-label={s.note.title}
 	>
@@ -973,9 +973,9 @@
 		background: rgba(0, 0, 0, 0.12);
 	}
 	/*
-	 * Low colour, and on the computer in high colour too (data-quiet): the note on the page's grey with the page's text
-	 * (ui/theme/Theme.kt, Space.header). The title is in the space's ink; its dot, a chosen button and Edit keep the
-	 * space's colour. A phone's note in high colour is in its space's colour, as on Android.
+	 * Low colour, and in high colour too (data-quiet): the note on the page's grey with the page's text (ui/theme/Theme.kt,
+	 * Space.header). The title is in the space's ink; its dot, a chosen button and Edit keep the space's colour. On a
+	 * phone too: in its space's colour from edge to edge, as on Android, it was too loud.
 	 */
 	:global(:root[data-colour='low']) .pane,
 	.pane[data-quiet] {
@@ -1068,6 +1068,11 @@
 		color: var(--muted);
 	}
 	@media (max-width: 860px) {
+		/* to the edges of the screen: the space's colour is a band along its top, under the bar in that colour */
+		:global(:root:not([data-colour='low'])) .pane[data-quiet]:not(.edge) {
+			border: 0;
+			box-shadow: inset 0 4px 0 var(--main);
+		}
 		.pane {
 			padding: calc(16px + var(--safe-top)) 20px 0;
 			--foot: calc(88px + var(--safe-bottom));

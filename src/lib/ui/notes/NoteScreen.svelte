@@ -6,7 +6,7 @@
 	import type { NoteHeader } from '$lib/data/notes/Note';
 	import { shell } from '$lib/ui/context';
 	import { noteHref, sectionHref } from '$lib/ui/navigation';
-	import { paletteOf, spaceStyle } from '$lib/ui/theme/palettes';
+	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import NotePane from './NotePane.svelte';
 	import SideBySideDialog from './SideBySideDialog.svelte';
 
@@ -115,7 +115,7 @@
 		</div>
 	</div>
 {:else}
-	<div class="area" style={spaceStyle(space)} style:--pane-bg={paletteOf(space).main}>
+	<div class="area" style={spaceStyle(space)}>
 		<NotePane {id} {startEditing} onview={(_, editing) => quickView(editing)} onback={back} onsideBySide={() => (pickerOpen = true)} />
 	</div>
 {/if}
@@ -171,15 +171,12 @@
 		background: var(--frame-title);
 	}
 	@media (max-width: 860px) {
-		/* a page of its own, to the edges, as on Android: in high colour in its space's colour */
+		/* a page of its own, to the edges, as on Android: on the note's grey (NotePane, data-quiet) */
 		.area,
 		:global(:root:not([data-colour='low'])) .area {
 			margin: 0;
 			border-radius: 0;
 			border: 0;
-			background: var(--pane-bg);
-		}
-		:global(:root[data-colour='low']) .area {
 			background: var(--backdrop);
 		}
 		.split-area {
