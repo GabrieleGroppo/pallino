@@ -196,7 +196,9 @@
 			padding-left: 0;
 		}
 	}
-	:global(:root[data-colour='low']) .timeline {
+	/* on the grey of low colour, and of a note on the computer (NotePane, data-quiet) */
+	:global(:root[data-colour='low']) .timeline,
+	:global([data-quiet]) .timeline {
 		--on: var(--ink);
 		--quiet: color-mix(in srgb, var(--text) 24%, transparent);
 		--sheet: var(--elevated);

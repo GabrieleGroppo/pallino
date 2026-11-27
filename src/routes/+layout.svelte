@@ -7,7 +7,7 @@
 	import { provideShell } from '$lib/ui/context';
 	import { ALL, kindFrom, lastSpace, rememberPlace, rememberSidebar, scopeFrom, sectionOf, sidebarCollapsed, type Scope, type Section } from '$lib/ui/navigation';
 	import { phone } from '$lib/ui/phone.svelte';
-	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import { spaceStyle, spectrumStyle } from '$lib/ui/theme/palettes';
 	import type { Space } from '$lib/data/spaces/Space';
 	import type { SpaceId } from '$lib/data/ids';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -121,6 +121,8 @@
 	// Profile has the charcoal of all spaces
 	const chosen = $derived(ui.spaces.find((r) => r.space.id === scope.space)?.space ?? null);
 	const tint = $derived(!phone.current ? chosen : pageTint ?? (section ? chosen : null));
+	// all the spaces: in high colour the frame goes through their colours (app.css, data-spectrum)
+	const spectrum = $derived(tint ? null : spectrumStyle(ui.spaces.map((r) => r.space)));
 	const fullscreen = $derived(phone.current && page.url.pathname.startsWith('/note/'));
 	const welcome = $derived(ui.loaded && ui.settings.firstName.trim() === '');
 
@@ -148,7 +150,7 @@
 	let frameEl = $state<HTMLDivElement>();
 	$effect(() => {
 		// what the frame's colour comes from
-		void [tint, ui.settings.lowColour, ui.settings.theme, phone.current];
+		void [tint, spectrum, ui.settings.lowColour, ui.settings.theme, phone.current];
 		const el = frameEl;
 		if (!el) return;
 		const media = matchMedia('(prefers-color-scheme: dark)');
@@ -285,7 +287,14 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="frame" class:collapsed={collapsed && !phone.current} bind:this={frameEl} data-tint={tint ? '' : undefined} style={tint ? spaceStyle(tint) : undefined}>
+<div
+	class="frame"
+	class:collapsed={collapsed && !phone.current}
+	bind:this={frameEl}
+	data-tint={tint ? '' : undefined}
+	data-spectrum={spectrum ? '' : undefined}
+	style={tint ? spaceStyle(tint) : (spectrum ?? undefined)}
+>
 	{#if !phone.current}
 		<!-- svelte-ignore a11y_no_static_element_interactions (a hover that shows it; its button and B do the same) -->
 		<div class="side" onpointerenter={(e) => collapsed && e.pointerType !== 'touch' && hover(true)} onpointerleave={() => hover(false)}>
@@ -341,7 +350,8 @@
 		grid-template-columns: 264px minmax(0, 1fr);
 		height: 100vh;
 		height: 100dvh;
-		background: var(--frame);
+		/* a colour, or the gradient of all the spaces (app.css) */
+		background: var(--frame-paint, var(--frame));
 		transition: background-color 0.3s ease;
 	}
 	.side {
@@ -383,7 +393,7 @@
 		width: 264px;
 		height: auto;
 		border-radius: 24px;
-		background: var(--frame);
+		background: var(--frame-paint, var(--frame));
 		box-shadow:
 			0 0 0 1px color-mix(in srgb, var(--frame-outline) 40%, transparent),
 			0 18px 48px rgba(0, 0, 0, 0.4);

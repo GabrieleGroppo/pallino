@@ -73,7 +73,7 @@ test.describe('A note chosen in the list', () => {
 		await page.locator('.cm-content').click();
 		await page.keyboard.press('Control+End');
 		await page.keyboard.type(' Written in the quick view');
-		await page.getByRole('button', { name: 'Expand' }).click();
+		await page.getByRole('button', { name: 'Whole page' }).click();
 		await expect(quick(page)).toHaveCount(0);
 		await expect(card(page, 'Thesis ideas')).toBeHidden();
 		// the sidebar is beside it
@@ -83,7 +83,7 @@ test.describe('A note chosen in the list', () => {
 		expect(pane.x + pane.width).toBe(1440 - 12);
 		await page.locator('.cm-content').focus();
 		await page.keyboard.type(', and on the whole page.');
-		await page.getByRole('button', { name: 'Back to the quick view' }).click();
+		await page.getByRole('button', { name: 'Quick view' }).click();
 		await expect(quick(page).locator('.cm-content')).toContainText('Written in the quick view, and on the whole page.');
 		// Esc: the editor, then the note
 		await page.locator('.cm-content').focus();
@@ -106,7 +106,7 @@ test.describe('A note chosen in the list', () => {
 		await page.keyboard.press('Control+End');
 		await page.keyboard.type(' Going on.');
 		const address = page.url();
-		await page.getByRole('button', { name: 'Back to the quick view' }).click();
+		await page.getByRole('button', { name: 'Quick view' }).click();
 		await expect(quick(page).locator('.cm-content')).toContainText('Going on.');
 		await expect(card(page, 'Thesis ideas')).toBeVisible();
 		expect(page.url()).toBe(address);
@@ -154,6 +154,30 @@ test.describe('A note chosen in the list', () => {
 		await expect(page.locator('.pane h1')).toHaveText('Passport renewal');
 		await expect(quick(page)).toHaveCount(0);
 		await expect(page.locator('[data-note]')).toHaveCount(0);
+	});
+
+	test('opens as the last one was left: the whole page, or the quick view', async ({ page }) => {
+		await notes(page);
+		await card(page, 'Thesis ideas').click();
+		const views = quick(page).getByRole('group', { name: 'Open notes' });
+		await expect(views.getByRole('button', { name: 'Quick view' })).toHaveAttribute('aria-pressed', 'true');
+		await views.getByRole('button', { name: 'Whole page' }).click();
+		await expect(quick(page)).toHaveCount(0);
+		await page.getByRole('button', { name: 'Back to notes' }).click();
+		await expect(card(page, 'Thesis ideas')).toBeVisible();
+
+		// the next one, after a reload too, takes the whole page
+		await page.reload();
+		await card(page, 'Passport renewal').click();
+		await expect(page.locator('.pane h1')).toHaveText('Passport renewal');
+		await expect(quick(page)).toHaveCount(0);
+		await expect(card(page, 'Thesis ideas')).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Whole page' })).toHaveAttribute('aria-pressed', 'true');
+		await page.getByRole('button', { name: 'Quick view' }).click();
+		await expect(quick(page).getByRole('article', { name: 'Passport renewal' })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await card(page, 'Thesis ideas').click();
+		await expect(quick(page).getByRole('article', { name: 'Thesis ideas' })).toBeVisible();
 	});
 
 	test('Ctrl and a click is another tab', async ({ page }) => {
@@ -219,7 +243,7 @@ test.describe('The sidebar', () => {
 	test('collapsed, it leaves its room to a note on the whole page', async ({ page }) => {
 		await notes(page);
 		await card(page, 'Thesis ideas').click();
-		await page.getByRole('button', { name: 'Expand' }).click();
+		await page.getByRole('button', { name: 'Whole page' }).click();
 		await page.getByRole('button', { name: 'Collapse the sidebar' }).click();
 		await expect.poll(async () => (await page.locator('.pane').boundingBox())!.x).toBe(56);
 		expect((await page.locator('.pane').boundingBox())!.width).toBe(1440 - 56 - 12);

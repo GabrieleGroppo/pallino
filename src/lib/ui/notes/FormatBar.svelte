@@ -282,11 +282,15 @@
 	.drop .on .hint {
 		color: inherit;
 	}
+	/* on the grey of low colour, and of a note on the computer (NotePane, data-quiet) */
 	:global(:root[data-colour='low']) .tools button:hover,
-	:global(:root[data-colour='low']) .tools .open {
+	:global(:root[data-colour='low']) .tools .open,
+	:global([data-quiet]) .tools button:hover,
+	:global([data-quiet]) .tools .open {
 		background: color-mix(in srgb, var(--neutral-container) 86%, var(--text));
 	}
-	:global(:root[data-colour='low']) .tools .on {
+	:global(:root[data-colour='low']) .tools .on,
+	:global([data-quiet]) .tools .on {
 		background: var(--main);
 		color: #fff;
 	}

@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { NoteId } from '$lib/data/ids';
 	import type { Space } from '$lib/data/spaces/Space';
-	import { paletteOf, spaceStyle } from '$lib/ui/theme/palettes';
+	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import NotePane from './NotePane.svelte';
 	import SideBySideDialog from './SideBySideDialog.svelte';
 
@@ -37,7 +37,7 @@
 <div class="over" class:full bind:this={el} tabindex="-1" role={full ? 'group' : 'dialog'} aria-label={full ? 'Note' : 'Quick view'}>
 	<!-- beside the note and not around it: words selected in the note, the button let go out of it, don't close it -->
 	{#if !full}<button class="scrim" tabindex="-1" aria-label="Back to the list" onclick={onclose}></button>{/if}
-	<div class="area" style={spaceStyle(space)} style:--pane-bg={paletteOf(space).main}>
+	<div class="area" style={spaceStyle(space)}>
 		<NotePane
 			{id}
 			{startEditing}
@@ -92,18 +92,20 @@
 	}
 	.over.full {
 		padding: 0;
-		background: var(--frame);
+		/* the frame's colour, or the gradient of all the spaces (app.css) */
+		background: var(--frame-paint, var(--frame));
 	}
 	/* as a note on its own page (NoteScreen.svelte) */
 	.full .area {
 		max-width: none;
 		margin: 12px 12px 12px 0;
 		border-radius: var(--radius-page);
-		background: var(--pane-bg);
+		/* the note's own grey (NotePane, data-quiet); in high colour with its space's colour for edge */
+		background: var(--backdrop);
 		overflow: hidden;
 	}
-	:global(:root[data-colour='low']) .full .area {
-		background: var(--backdrop);
+	:global(:root:not([data-colour='low'])) .full .area {
+		border: 3px solid var(--main);
 	}
 	@keyframes fade {
 		from {

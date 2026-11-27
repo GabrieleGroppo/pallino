@@ -12,12 +12,14 @@
 	import BackToTop from '$lib/ui/components/BackToTop.svelte';
 	import Chip from '$lib/ui/components/Chip.svelte';
 	import Choices from '$lib/ui/components/Choices.svelte';
+	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
+	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
-	import { kindParam, noteHref, scopeFrom, sectionHref, type NoteKind } from '$lib/ui/navigation';
+	import { kindParam, noteHref, notesOpenFull, scopeFrom, sectionHref, type NoteKind } from '$lib/ui/navigation';
 	import { phone, titleGone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import { importNoteFiles, NOTE_FILES } from './importNotes';
@@ -117,7 +119,8 @@
 	// ---- a note over the list, on the computer: in the quick view, or with the whole page ----
 	/** In the history's state: the list stays the page, the browser's Back closes the note. */
 	const over = $derived(phone.current ? null : (page.state.note ?? null));
-	const covered = $derived(over?.full === true);
+	// in the view the last note was left in, unless the history says which (its switch: NotePane)
+	const covered = $derived(over != null && (over.full ?? notesOpenFull()));
 	const overId = $derived(over?.id ?? null);
 	// a window made as narrow as a phone: there a note is a page of its own
 	$effect(() => {
@@ -232,6 +235,74 @@
 	});
 	// measured together after each batch of rows, so the page is laid out once (measureLater)
 	const measure = measureLater((node) => $virtualizer.measureElement(node as HTMLDivElement));
+
+	// ---- the right click: what can be done to a note, without opening it ----
+	let menu = $state.raw<ContextMenuState | null>(null);
+	/** The note the menu is of: its card is marked while the menu is open, so that it is clear which one it is. */
+	let menuOf = $state.raw<NoteId | null>(null);
+	const armed = $derived(menu ? menuOf : null);
+	let confirmDelete = $state.raw<NoteHeader | null>(null);
+
+	function onContextMenu(e: MouseEvent) {
+		const at = menuTarget(e, '[data-note]');
+		// its card by its row in the grid, not looked for among every note
+		const row = at && rows[Number(at.el.closest<HTMLElement>('[data-index]')?.dataset.index)];
+		const n = row?.kind === 'cards' ? row.notes.find((x) => x.id === at!.el.dataset.note) : undefined;
+		if (!at || !n) return;
+		e.preventDefault();
+		const over = (edit: boolean) => pushState(noteHref(n.id), { note: { id: n.id, below: true, edit } });
+		menuOf = n.id;
+		menu = {
+			x: at.x,
+			y: at.y,
+			label: n.title,
+			style: spaceStyle(s.spaces.get(n.space)),
+			items: [
+				{ label: 'Open', icon: 'noteDoc', onclick: () => over(false) },
+				{ label: 'Edit', icon: 'edit', onclick: () => over(true) },
+				{ label: 'Open in a new tab', icon: 'expand', onclick: () => void window.open(noteHref(n.id), '_blank') },
+				{ kind: 'rule' },
+				...(n.type === 'template'
+					? [
+							{
+								label: 'Use this template',
+								icon: 'copy',
+								onclick: async () => {
+									const made = await app.notes.useTemplate(n.id);
+									if (made) void goto(noteHref(made.id, { edit: '1' }));
+								}
+							}
+						]
+					: [
+							{ label: n.pinned ? 'Unpin' : 'Pin', icon: 'pin', onclick: () => void vm.togglePin(n) },
+							{
+								label: n.archived ? 'Unarchive' : 'Archive',
+								icon: 'archive',
+								onclick: () => {
+									void app.notes.archive(n.id, !n.archived);
+									toast(n.archived ? 'Back from the archive' : 'Archived', () => app.notes.archive(n.id, n.archived));
+								}
+							},
+							{
+								label: 'Save as template',
+								icon: 'template',
+								onclick: async () => {
+									const t = await app.notes.saveAsTemplate(n.id);
+									if (t) toast('Template saved', () => void goto(noteHref(t.id)), 'Open');
+								}
+							}
+						]),
+				{ kind: 'rule' },
+				{ label: 'Delete', icon: 'trash', danger: true, onclick: () => (confirmDelete = n) }
+			]
+		};
+	}
+
+	/** As on a note's page, deleting asks first: it goes to the trash, and Undo brings it back. */
+	async function deleteNote(n: NoteHeader) {
+		const entry = await app.notes.delete(n.id);
+		if (entry != null) toast(`Deleted “${n.title}”`, async () => void (await app.trash.restore(entry)));
+	}
 
 	let filtersOpen = $state(false);
 	/** The sheet was opened to keep a filter (the + of those kept): keeping it is its main button. */
@@ -375,7 +446,8 @@
 	</PageHeader>
 
 	<div class="panel">
-		<div class="scroller" bind:this={scrollEl} bind:clientWidth={width} {onscroll} data-ready={s.loaded ? 'true' : undefined}>
+		<!-- svelte-ignore a11y_no_static_element_interactions (the right click is the cards' own menu, which the keyboard has on the card's page) -->
+		<div class="scroller" bind:this={scrollEl} bind:clientWidth={width} {onscroll} oncontextmenu={onContextMenu} data-ready={s.loaded ? 'true' : undefined}>
 			{#if s.loaded && rows.length === 0}
 				<div class="empty">
 					<p>
@@ -406,6 +478,7 @@
 											space={s.spaces.get(n.space)}
 											project={n.projectId ? s.projects.get(n.projectId) : undefined}
 											showSpace={scope.space == null}
+											armed={n.id === armed}
 											onopen={phone.current ? undefined : openNote}
 										/>
 									{/each}
@@ -425,6 +498,20 @@
 		/>
 	</div>
 </div>
+
+<ContextMenu {menu} onclose={() => (menu = null)} />
+
+{#if confirmDelete}
+	{@const n = confirmDelete}
+	<!-- the dialog clears confirmDelete before it acts: the note is bound to its answer here -->
+	<ConfirmDialog
+		open
+		title="Delete this note?"
+		message={`“${n.title}” goes to the trash for 30 days.`}
+		choices={[{ label: 'Delete', danger: true, action: deleteNote.bind(null, n) }]}
+		onclose={() => (confirmDelete = null)}
+	/>
+{/if}
 
 {#if over && QuickView}
 	{#key over.id}
