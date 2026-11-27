@@ -875,8 +875,9 @@ automaticamente i dati privati delle precedenti.
 ```
 
 **Scaricare l'ultima versione**: a ogni push su un branch il workflow `.github/workflows/build-apk.yml` cerca
-segreti finiti nei commit (gitleaks), fa test e lint e compila l'APK: se uno di questi passi fallisce non si pubblica
-niente. Su `main`, che riceve solo i merge di release e hotfix, pubblica l'APK in una **Release** "vX.Y.Z" del
+segreti finiti nei commit (gitleaks) e compila l'APK firmato; test e lint li fa solo dove nasce una versione, su
+`main`, `release/*` e `hotfix/*` (su `dev` e sui feature branch li fa `scripts/check.sh` prima del merge). Se uno di
+questi passi fallisce non si pubblica niente. Su `main`, che riceve solo i merge di release e hotfix, pubblica l'APK in una **Release** "vX.Y.Z" del
 repository (privato: la vede solo chi ha accesso), con la sezione di quella versione del CHANGELOG come note. Si
 ferma se `versionName` non è `X.Y.Z` o se quel tag è già su un altro commit, cioè una release senza versione nuova.
 Restano le ultime 5 Release, ma i tag `v*` restano tutti. Su `dev` pubblica una prerelease "dev build N".

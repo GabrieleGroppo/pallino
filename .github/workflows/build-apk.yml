@@ -1,7 +1,10 @@
 name: Build APK
 
-# Every push to a branch: a secret scan, the tests, lint and the APK, as an artifact of the run. They are the quality
-# gate: if one fails, nothing is published. Branches and versions follow .claude/skills/gitflow and semver.
+# Every push to a branch: a secret scan and the APK, as an artifact of the run. The unit tests and lint run only where a
+# version is made, on main, release/* and hotfix/* (scripts/release.sh finish waits for them on the branch before it
+# merges into main); dev and the feature branches are checked on the computer with scripts/check.sh before they merge.
+# They are the quality gate: if one fails, nothing is published. Branches and versions follow .claude/skills/gitflow
+# and semver.
 # main only receives release and hotfix merges (scripts/release.sh). Each push there is a GitHub Release "vX.Y.Z"
 # with the APK and that version's CHANGELOG.md section, so the newest one is always at /releases/latest. It stops if
 # versionName isn't X.Y.Z or that tag is already on another commit (a release without a new version). Only the last 5
@@ -31,6 +34,8 @@ jobs:
     env:
       ON_MAIN: ${{ github.ref == 'refs/heads/main' }}
       ON_DEV: ${{ github.ref == 'refs/heads/dev' }}
+      # the whole gate, tests and lint too: where a version is made
+      FULL_GATE: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/hotfix/') }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -91,7 +96,14 @@ jobs:
         env:
           PALLINO_KEYSTORE_PASSWORD: ${{ secrets.PALLINO_KEYSTORE_PASSWORD }}
           PALLINO_KEY_ALIAS: ${{ secrets.PALLINO_KEY_ALIAS }}
-        run: ./gradlew --no-daemon testPlayDebugUnitTest lintPlayDebug assemblePlayRelease -PbuildNumber=${{ github.run_number }}
+        run: |
+          tasks="assemblePlayRelease"
+          if [ "$FULL_GATE" = "true" ]; then
+            tasks="testPlayDebugUnitTest lintPlayDebug $tasks"
+          else
+            echo "::notice::Only the APK here: the tests and lint run on main, release/* and hotfix/* (scripts/check.sh before a merge into dev)"
+          fi
+          ./gradlew --no-daemon $tasks -PbuildNumber=${{ github.run_number }}
 
       - name: Name the APK
         run: |

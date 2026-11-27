@@ -28,8 +28,10 @@ waiting on `dev`, and the open branches.
 
 What CI does with them (`.github/workflows/build-apk.yml`, on every branch push; tags don't start it):
 
-- **Every branch:** the quality gate runs in this order: secret scan (gitleaks), unit tests, lint, the signed APK.
-  If one fails, nothing is published.
+- **`main`, `release/*` and `hotfix/*`:** the whole quality gate runs in this order: secret scan (gitleaks), unit
+  tests, lint, the signed APK. If one fails, nothing is published, and `release.sh finish` doesn't merge.
+- **`dev` and the feature branches:** only the secret scan and the signed APK, as an artifact of the run. Their tests
+  and lint are `scripts/check.sh` on the computer, before a feature merges into `dev` (see below).
 - **`main`:** it publishes the GitHub Release `vX.Y.Z`, with the APK and that version's CHANGELOG section. It
   refuses a `versionName` that isn't `X.Y.Z`, and a version whose tag is already on another commit (a release
   without a new number). It keeps the last 5 Releases, but every `v*` tag stays.
@@ -102,7 +104,8 @@ A feature goes into `dev` when the user says it's done or asks to merge or ship 
      before merging.
    - Without these lines the release wouldn't know the change exists: `release.sh` and the GitHub Release read the
      CHANGELOG.
-2. **Run `scripts/check.sh`** (tests and lint, the same gate CI applies).
+2. **Run `scripts/check.sh`** (tests and lint, the gate CI applies on `main`, `release/*` and `hotfix/*`). CI doesn't
+   run them on feature branches or `dev`, so this is the only check before the merge.
 3. **Do the device check** from AGENTS.md, for a behaviour or UI change.
 
 Then merge it:
