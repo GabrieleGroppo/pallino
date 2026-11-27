@@ -19,6 +19,20 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-27
+
+### Added
+
+- The release stack serves pallino-web dd18aa7. In the web app a right click on a task or a note's card shows what can
+  be done to it without opening it: for a task its date, priority, person, completion and more, for a note opening,
+  pinning, archiving and more. A switch in a note's bar chooses between the quick view and the whole page, and the
+  next note opens as the last was left. Nothing changes in the deploy.
+
+### Changed
+
+- The web app in high colour: a note open on the computer is on the page's grey, with its space's colour for edge,
+  instead of in that colour; with All spaces the frame goes through the spaces' colours.
+
 ## [0.10.0] - 2026-11-26
 
 ### Added
