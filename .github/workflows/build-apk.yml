@@ -92,18 +92,17 @@ jobs:
             echo "PALLINO_FIREBASE_CONFIG=$config" >> "$GITHUB_ENV"
           fi
 
-      - name: Test and build
+      # skipped on dev and the feature branches: scripts/check.sh on the computer before a merge into dev
+      - name: Tests and lint
+        if: env.FULL_GATE == 'true'
+        run: ./gradlew --no-daemon testPlayDebugUnitTest lintPlayDebug
+
+      # the release build (R8, and the lint checks Android runs on every release build) takes most of a run's time
+      - name: Build the APK
         env:
           PALLINO_KEYSTORE_PASSWORD: ${{ secrets.PALLINO_KEYSTORE_PASSWORD }}
           PALLINO_KEY_ALIAS: ${{ secrets.PALLINO_KEY_ALIAS }}
-        run: |
-          tasks="assemblePlayRelease"
-          if [ "$FULL_GATE" = "true" ]; then
-            tasks="testPlayDebugUnitTest lintPlayDebug $tasks"
-          else
-            echo "::notice::Only the APK here: the tests and lint run on main, release/* and hotfix/* (scripts/check.sh before a merge into dev)"
-          fi
-          ./gradlew --no-daemon $tasks -PbuildNumber=${{ github.run_number }}
+        run: ./gradlew --no-daemon assemblePlayRelease -PbuildNumber=${{ github.run_number }}
 
       - name: Name the APK
         run: |
