@@ -46,7 +46,7 @@ test.describe('Timeline', () => {
 		await expect(page).toHaveURL(/\/tasks\?.*task=/);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(`/tasks?today=${TODAY}`);
-		await page.getByRole('button', { name: 'More: timeline, pomodoro, trash' }).click();
+		await page.getByRole('button', { name: /^More: timeline, pomodoro, trash/ }).click();
 		await page.getByRole('menuitem', { name: 'Timeline' }).click();
 		await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
 		// nothing wider than the screen

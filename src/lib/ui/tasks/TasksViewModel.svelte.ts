@@ -19,6 +19,7 @@ import {
 import { childrenOf, descendantsOf } from '$lib/logic/tasks/tasks';
 import type { Scope } from '$lib/ui/navigation';
 import type { LocalDate, LocalDateTime } from '$lib/logic/time';
+import { taskBoard, type BoardColumn, type BoardGroup } from './taskBoard';
 import { taskRows, type TaskListRow } from './taskRows';
 
 /** The quick filters of the header: each one a filter of Tasks, as the design shows them. */
@@ -31,6 +32,8 @@ interface ListPart {
 	space: Space | null;
 	project: Project | null;
 	rows: TaskListRow[];
+	/** The board's columns, when the tasks are shown as one. */
+	board: BoardColumn[] | null;
 	openCount: number;
 }
 
@@ -48,6 +51,10 @@ export interface TasksUiState {
 	title: string;
 	subtitle: string;
 	rows: TaskListRow[];
+	/** The columns of the board, or null when the tasks are a list. */
+	board: BoardColumn[] | null;
+	/** What the board's columns are, when it is one. */
+	group: BoardGroup | null;
 	openCount: number;
 	/** The space shown (its colours), or null for all. */
 	space: Space | null;
@@ -71,6 +78,8 @@ export class TasksViewModel {
 		title: 'All tasks',
 		subtitle: '',
 		rows: [],
+		board: null,
+		group: null,
 		openCount: 0,
 		space: null,
 		filters: NO_TASK_FILTERS,
@@ -96,6 +105,8 @@ export class TasksViewModel {
 	private quick: QuickFilter | null = null;
 	private selectedId: TaskId | null = null;
 	private noteFilter: NoteId | null = null;
+	/** What the board's columns are, or null for the list. */
+	private group: BoardGroup | null = null;
 	private expanded = new Set<TaskId>();
 	private got = false;
 	/**
@@ -145,6 +156,14 @@ export class TasksViewModel {
 		this.recompute(true);
 	}
 
+	/** The tasks as a board with columns of [group], or as the list with null. */
+	showBoard(group: BoardGroup | null) {
+		if (group === this.group) return;
+		this.group = group;
+		this.listDirty = true;
+		this.recompute(true);
+	}
+
 	// ---- actions ----
 
 	setFilters(f: TaskFilters) {
@@ -184,6 +203,16 @@ export class TasksViewModel {
 
 	update(task: Task) {
 		return this.app.tasks.update(task);
+	}
+
+	/**
+	 * Saves [moved], a change to [t] made by putting it in a column of the board; returns how to put it back as it was,
+	 * with its subtasks (a new project or space takes them along).
+	 */
+	async place(t: Task, moved: Task): Promise<() => Promise<void>> {
+		const before = [t, ...descendantsOf(this.tasks, t.id)];
+		await this.app.tasks.update(moved);
+		return () => this.app.tasks.restore(before);
 	}
 
 	moveToTomorrow(id: TaskId) {
@@ -233,7 +262,7 @@ export class TasksViewModel {
 			this.list = this.computeList(today, nowMoment);
 			this.listDirty = false;
 		}
-		const { filters, space, project, rows, openCount } = this.list;
+		const { filters, space, project, rows, board, openCount } = this.list;
 		const note = this.noteFilter ? this.notes.find((n) => n.id === this.noteFilter) : null;
 		const inbox = this.scope.inbox === true && space != null;
 		const title = note ? note.title : project ? project.name : inbox ? 'Inbox' : space ? space.name : 'All tasks';
@@ -260,6 +289,8 @@ export class TasksViewModel {
 			title,
 			subtitle,
 			rows,
+			board,
+			group: this.group,
 			openCount,
 			space,
 			filters,
@@ -293,28 +324,58 @@ export class TasksViewModel {
 			...filters,
 			project: project ? project.id : this.scope.inbox ? NO_PROJECT : filters.project,
 			day: this.quick === 'today' ? 'Today' : this.quick === 'week' ? 'Week' : filters.day,
-			who: this.quick === 'mine' ? ME : filters.who
+			who: this.quick === 'mine' ? ME : filters.who,
+			// on a board by status the completed tasks are a column: "Hide completed" is for the list and other boards
+			hideDone: filters.hideDone && this.group !== 'status'
 		};
-		const visible = this.tasks.filter(
-			(t) =>
-				(!space || t.space === space.id) &&
-				(!this.noteFilter || t.noteId === this.noteFilter) &&
-				taskMatches(effective, t, today, nowMoment)
-		);
-		const rows = taskRows({
-			visible,
-			all: this.tasks,
-			spaces: new Map(this.spaces.map((s) => [s.id, s])),
-			projectNames: new Map(this.projects.map((p) => [p.id, p.name])),
-			space: space?.id ?? null,
-			projectPicked: project != null || this.scope.inbox === true,
-			expanded: this.expanded,
-			today,
-			now: nowMoment
-		});
+		const visible = this.visibleFor(effective, space, today, nowMoment);
+		const board = this.group == null ? null : this.boardFor(this.group, visible, space, project != null || this.scope.inbox === true, today, nowMoment);
+		const rows: TaskListRow[] = board
+			? []
+			: taskRows({
+					visible,
+					all: this.tasks,
+					spaces: new Map(this.spaces.map((s) => [s.id, s])),
+					projectNames: new Map(this.projects.map((p) => [p.id, p.name])),
+					space: space?.id ?? null,
+					projectPicked: project != null || this.scope.inbox === true,
+					expanded: this.expanded,
+					today,
+					now: nowMoment
+				});
 		const openCount = visible.filter((t) => !t.done).length;
-		return { today, filters, space, project, rows, openCount };
+		return { today, filters, space, project, rows, board, openCount };
 	}
+
+	/**
+	 * The tasks of [space] that pass [f], kept for the same tasks, filters and minute: the board asks for them again at
+	 * each change of its columns (and by status with the completed ones), and 10,000 tasks are not filtered again for it.
+	 */
+	private visibleFor(f: TaskFilters, space: Space | null, today: LocalDate, now: LocalDateTime): Task[] {
+		const key = JSON.stringify([f, space?.id ?? null, this.noteFilter, today, now]);
+		const kept = this.visibleKept.find((k) => k.tasks === this.tasks && k.key === key);
+		if (kept) return kept.visible;
+		const visible = this.tasks.filter(
+			(t) => (!space || t.space === space.id) && (!this.noteFilter || t.noteId === this.noteFilter) && taskMatches(f, t, today, now)
+		);
+		// with completed tasks and without (a board by status and the others): two
+		this.visibleKept = [{ tasks: this.tasks, key, visible }, ...this.visibleKept.filter((k) => k.tasks === this.tasks)].slice(0, 2);
+		return visible;
+	}
+	private visibleKept: { tasks: Task[]; key: string; visible: Task[] }[] = [];
+
+	/** The columns of [group] for [visible], kept while nothing they come from changes: going back to them is at once. */
+	private boardFor(group: BoardGroup, visible: Task[], space: Space | null, projectPicked: boolean, today: LocalDate, now: LocalDateTime): BoardColumn[] {
+		const from = [visible, this.spaces, this.projects, space?.id ?? null, projectPicked, today, now] as const;
+		const kept = this.boardKept.get(group);
+		if (kept && kept.from.every((x, i) => x === from[i])) return kept.columns;
+		const columns = taskBoard({ group, visible, all: this.tasks, spaces: this.spaces, projects: this.projects, space: space?.id ?? null, projectPicked, today, now });
+		// only boards of the same tasks are worth keeping
+		for (const [g, k] of this.boardKept) if (k.from[1] !== this.spaces || k.from[2] !== this.projects || !this.visibleKept.some((v) => v.visible === k.from[0])) this.boardKept.delete(g);
+		this.boardKept.set(group, { from, columns });
+		return columns;
+	}
+	private boardKept = new Map<BoardGroup, { from: readonly unknown[]; columns: BoardColumn[] }>();
 
 	/** The project of a space by id, for the editor. */
 	projectsOf(space: SpaceId): Project[] {

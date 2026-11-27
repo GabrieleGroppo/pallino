@@ -353,4 +353,13 @@
 			margin-top: 2.5px;
 		}
 	}
+	/* with a finger, a long press is the card's menu (longPress): not the browser's callout, nor words selected */
+	@media (pointer: coarse) {
+		.card {
+			-webkit-touch-callout: none;
+			-webkit-user-select: none;
+			user-select: none;
+			-webkit-user-drag: none;
+		}
+	}
 </style>
