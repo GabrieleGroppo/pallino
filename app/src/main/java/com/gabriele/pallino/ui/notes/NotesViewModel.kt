@@ -14,6 +14,7 @@ import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Project
+import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.notes.NoteHeader
@@ -55,6 +56,8 @@ data class NotesUiState(
     val newTemplateSpace: SpaceId? = null,
     /** The projects of the space shown. */
     val projects: List<Project> = emptyList(),
+    /** Every project's name, for what a card says of where its note is. */
+    val projectNames: Map<ProjectId, String> = emptyMap(),
     /** The tags of what is shown before filtering, most used first. */
     val tags: List<String> = emptyList(),
     /** The filters as they apply here (a project or a tag no longer here counts as any). */
@@ -178,7 +181,8 @@ class NotesViewModel(
         val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }.map(::card)
         return NotesUiState(
             isLoading = false, mode = mode, spaces = spaceList, space = space,
-            newTemplateSpace = scope ?: prefs.currentSpace, projects = spaceProjects, tags = tags, filters = filters,
+            newTemplateSpace = scope ?: prefs.currentSpace, projects = spaceProjects, projectNames = projectList.associate { it.id to it.name },
+            tags = tags, filters = filters,
             projectFilter = projectFilter, activeTag = activeTag, pinned = pinned,
             savedFilters = prefs.savedFilters.all.filter { it.filters.keeping(emptyList(), tags) == it.filters },
             filterNames = prefs.savedFilters.all.map { it.name },

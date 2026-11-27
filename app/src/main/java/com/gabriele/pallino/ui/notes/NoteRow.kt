@@ -41,12 +41,15 @@ import java.net.URI
 
 /**
  * A note as one row of Notes' list (Notes ⋯ → Show as list): what kind it is, its title, the start of its text on two
- * lines at most, and where it is with its tags. Drawn from what [n] has ready, as [NoteCard], and on the same colours;
+ * lines at most, and where it is ([NotePlace]) with its tags. Drawn from what [n] has ready, as [NoteCard], and on the same colours;
  * [selected] is null unless notes are being selected, and then the kind's square becomes the tick.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun NoteRow(n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+fun NoteRow(
+    n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null,
+    showSpace: Boolean = true, project: String? = null, onClick: () -> Unit,
+) {
     val c = space
     val refs = remember(n.links) { if (n.links.isEmpty()) References.None else References(n.links) }
     val preview = remember(n.blocks, n.bookmark) { rowPreview(n) }
@@ -102,8 +105,7 @@ fun NoteRow(n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick:
                 Modifier.padding(top = 3.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Box(Modifier.size(7.dp).background(c.main, CircleShape))
-                Text(c.name, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                NotePlace(c, showSpace, project, Modifier.weight(1f, fill = false))
                 Text(
                     n.tags.joinToString(" ") { "#$it" }, color = c.onCard.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),

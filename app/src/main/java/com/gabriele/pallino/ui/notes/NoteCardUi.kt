@@ -3,6 +3,7 @@ package com.gabriele.pallino.ui.notes
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.NoteType
+import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.bookmarks.BookmarkPreview
 import com.gabriele.pallino.data.notes.NoteHeader
@@ -19,6 +20,8 @@ import com.gabriele.pallino.logic.notes.noteReferences
 data class NoteCardUi(
     val id: NoteId,
     val space: SpaceId,
+    /** Its project, if any: the card says it where the space goes without saying. */
+    val project: ProjectId? = null,
     val title: String,
     val type: NoteType,
     val pinned: Boolean,
@@ -44,7 +47,7 @@ data class NoteCardUi(
 fun noteCardUi(n: NoteHeader): NoteCardUi {
     val bookmark = if (n.type == NoteType.Bookmark) BookmarkMarkdown.read(n.preview) else null
     return NoteCardUi(
-        id = n.id, space = n.space, title = n.title, type = n.type, pinned = n.pinned, archived = n.archived,
+        id = n.id, space = n.space, project = n.projectId, title = n.title, type = n.type, pinned = n.pinned, archived = n.archived,
         blocks = if (bookmark != null) emptyList() else cardBlocks(n.preview, n.titleLine),
         links = if (bookmark != null) emptyMap() else noteReferences(n.preview).links,
         tags = n.filterTags,

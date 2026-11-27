@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -74,11 +75,14 @@ fun TitleRule(color: Color, modifier: Modifier = Modifier) {
 /**
  * Compact card used in the Notes grid and in Search results, drawn from what [n] has ready: tag-only lines are chips
  * at the bottom instead of text, the heading the title is taken from is the title. [selected] is null unless notes are
- * being selected.
+ * being selected. At the bottom, where it is ([NotePlace]): [showSpace] and its [project] (null when the page is in it).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NoteCard(n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+fun NoteCard(
+    n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick: (() -> Unit)? = null,
+    showSpace: Boolean = true, project: String? = null, onClick: () -> Unit,
+) {
     val c = space
     val bookmark = n.bookmark
     val blocks = n.blocks
@@ -179,12 +183,13 @@ fun NoteCard(n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(8.dp).background(c.main, CircleShape))
-                Text(c.name, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                progress?.let { (done, all) ->
-                    Text("$done/$all", color = c.onCard.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            if (showSpace || project != null || progress != null) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NotePlace(c, showSpace, project, Modifier.weight(1f))
+                    progress?.let { (done, all) ->
+                        Text("$done/$all", color = c.onCard.copy(alpha = 0.8f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
             }
         }
@@ -199,6 +204,27 @@ fun NoteCard(n: NoteCardUi, space: Space, selected: Boolean? = null, onLongClick
         } else if (n.pinned) {
             Icon(AppIcons.PinSmall, "Pinned", tint = c.onCard, modifier = Modifier.align(Alignment.TopEnd).size(14.dp))
         }
+    }
+}
+
+/**
+ * Where a note is, at the bottom of its card or row: its space's dot and name, with its [project] after it; or, where
+ * the page is in that space already ([showSpace] false), the project alone with its folder, and nothing without one.
+ * [modifier] is the text's.
+ */
+@Composable
+internal fun RowScope.NotePlace(c: Space, showSpace: Boolean, project: String?, modifier: Modifier = Modifier) {
+    if (showSpace) {
+        Box(Modifier.size(8.dp).background(c.main, CircleShape))
+        Text(
+            if (project != null) "${c.name} · $project" else c.name, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier,
+        )
+    } else if (project != null) {
+        Icon(AppIcons.Folder, null, tint = c.ink, modifier = Modifier.size(13.dp))
+        Text(project, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+    } else {
+        Spacer(modifier)
     }
 }
 

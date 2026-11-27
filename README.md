@@ -390,7 +390,9 @@ si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrer
 larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
 veloce che si ferma prima non fa niente. Con TalkBack l'azione è nel menu delle azioni della riga.
 
-**Notes**: griglia delle note per spazio, fissate in cima. Dal ⋯ di Notes **Show as list** le mostra una per riga, a tutta larghezza: l'icona del tipo (nota, lista, bookmark, template), il titolo, l'inizio del testo su due righe al più (un to-do col suo cerchio o la spunta, un'immagine, un diagramma o una formula detti in una parola), lo spazio, i tag e quante voci di una lista sono spuntate; **Show as grid** torna alle schede. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; `NoteRow` in `ui/notes`). Su Add una nota ha titolo e testo, come nella sua pagina.
+**Notes**: griglia delle note per spazio, fissate in cima. Dal ⋯ di Notes **Show as list** le mostra una per riga, a tutta larghezza: l'icona del tipo (nota, lista, bookmark, template), il titolo, l'inizio del testo su due righe al più (un to-do col suo cerchio o la spunta, un'immagine, un diagramma o una formula detti in una parola), lo spazio, i tag e quante voci di una lista sono spuntate; **Show as grid** torna alle schede. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una
+riga c'è dove sta la nota (`NotePlace`): dentro uno spazio il suo progetto con la cartella (niente se non ne ha, e
+niente dentro un progetto, che la pagina dice già), con All spaces lo spazio e il progetto ("University · Thesis"). Su Add una nota ha titolo e testo, come nella sua pagina.
 Il titolo si può lasciare vuoto: la nota prende il primo `# titolo` del testo, intero (in Markdown è il titolo del
 testo); senza, la prima riga (senza Markdown, #tag e &progetto), intera se sta in 25 caratteri, altrimenti fino
 all'ultima parola che ci sta, con "…"; "New note" se non c'è testo. Mentre il titolo è vuoto, al suo posto si vede in
@@ -596,14 +598,15 @@ database e nel backup.
 **Colour: Low, High, Extra high**: Profilo → *Appearance* → *Colour*. Di default l'app è in **Low**: intestazioni
 grigie (chiare o scure, col tema) con il testo della pagina; il colore dello spazio è solo sul nome, sui pallini e sui
 pulsanti principali (invio su Add, Done, Edit, scelte attive), e le schede delle note sono neutre. **High** è come
-Pallino sul web: intestazioni nel colore dello spazio, schede delle note nella sua tinta, e una nota aperta sul grigio,
-con il titolo nell'inchiostro dello spazio, una fascia nel colore dello spazio in alto (sotto la barra di stato, dello
-stesso colore) e una linea sottile lungo i lati e il fondo, che in basso segue gli angoli arrotondati dello schermo
-(Android 12+ li dice, `screenCorners()` in `ui/common`), così resta spessa uguale anche in curva. **Extra high** colora anche la nota aperta, da bordo a bordo, come faceva prima *High colour*. La
+Pallino sul web: intestazioni nel colore dello spazio e schede delle note nella sua tinta. Una nota aperta ha in alto,
+nel colore dello spazio come le intestazioni delle altre pagine, la barra di stato e la riga di Back, nome dello
+spazio, Pin, Archive e ⋯; sotto, il titolo (nell'inchiostro dello spazio) e il testo sono sul grigio, che comincia con
+gli angoli arrotondati come le liste sotto le intestazioni. **Extra high** colora anche la nota aperta, da bordo a bordo, come faceva prima *High colour*. La
 scelta si salva come `colour` (`low`, `high`, `extra`), e accanto resta `lowColour` per le versioni precedenti e per
 il web (`false` per High ed Extra high); chi non ha mai scelto è in Low, un vecchio backup con `lowColour=false` torna
 in High. Nel codice ogni schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e
-la nota aperta da `Space.noteHeader` e `Space.noteEdge`, così le modalità stanno in un posto solo.
+la nota aperta da `Space.noteHeader` (il testo) e `Space.noteBarHeader` (la riga in alto), così le modalità stanno in
+un posto solo.
 
 **Size: Standard, Small**: Profilo → *Appearance* → *Size*. **Small** compatta la cima delle schermate: su Tasks,
 Notes, Focus e Timeline il titolo grande non c'è più, e nella barra in alto, accanto a ☰, c'è dove si è: l'icona e il

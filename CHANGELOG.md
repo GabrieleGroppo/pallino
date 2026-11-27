@@ -32,9 +32,11 @@ Tests, docs, refactors and CI get no line.
 
 ### Changed
 
+- In a space, a note's card and row say its project, with its folder, instead of the space's name, which the page
+  says already; in a project they say neither. With All spaces they say the space and the project.
 - High colour is now as on the web: headers and note cards keep their space's colour, but an open note is on the
-  grey, with its title in the space's colour, a band of it at the top and a thin line of it along the sides and the
-  bottom, round the screen's own corners. Extra high colour keeps the note coloured as before.
+  grey, with its title in the space's colour; only its top row (Back, the space, Pin, Archive, ⋯) stays on the space's
+  colour, as the header of the other pages. Extra high colour keeps the whole note coloured as before.
 
 ## [0.17.0] - 2026-11-26
 

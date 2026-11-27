@@ -70,7 +70,7 @@ val Space.header: Header
 
 /**
  * Behind an open note: in extra high colour the space's colour, as its header; else the grey of low colour, with the
- * space's colour on its name, its dot and the main buttons (in high colour [noteEdge] says whose it is).
+ * space's colour on its name, its dot and the main buttons (in high colour its top row is on [noteBarHeader]).
  */
 val Space.noteHeader: Header
     get() = if (Appearance.colour == ColourMode.Extra) colouredHeader else quietHeader
@@ -90,11 +90,11 @@ private val Space.colouredHeader: Header
     )
 
 /**
- * The edge of an open note in high colour, in its space's colour: on the grey of the note, it says at a glance whose it
- * is (as Pallino on the web, on a phone a band at the top). Null in low colour, where nothing marks it, and in extra
- * high colour, where the whole note is in it.
+ * The top row of an open note (Back, the space, Pin, Archive, ⋯): in high and extra high colour on the space's colour,
+ * as the header of the other pages, so that whose note it is shows at a glance; in low colour on the grey.
  */
-val Space.noteEdge: Color? get() = if (Appearance.colour == ColourMode.High) main else null
+val Space.noteBarHeader: Header
+    get() = if (Appearance.lowColour) quietHeader else colouredHeader
 
 /** The charcoal header of Focus, Profile and "all spaces". */
 val NeutralHeader: Header

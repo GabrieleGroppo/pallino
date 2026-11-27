@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.luminance
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -91,24 +90,25 @@ class AppearanceTest {
     }
 
     @Test
-    fun anOpenNoteIsOnTheGreyUnlessExtraHighColourWithItsEdgeInHighColour() {
+    fun anOpenNoteIsOnTheGreyUnlessExtraHighColourWithItsTopRowInTheSpacesColour() {
         val s = Space("S", 2)
-        // high colour, as on the web: the header in the space's colour, the note on the grey inside an edge of it
+        // high colour, as on the web: the header in the space's colour; the note on the grey, its top row on the colour
         Appearance.colour = ColourMode.High
         assertEquals(s.main, s.header.bg)
         assertEquals(Ink.Backdrop, s.noteHeader.bg)
         assertEquals(s.ink, s.noteHeader.title)
-        assertEquals(s.main, s.noteHeader.strong) // Pin and Edit keep the colour
-        assertEquals(s.main, s.noteEdge)
+        assertEquals(s.main, s.noteHeader.strong) // Edit keeps the colour
+        assertEquals(s.main, s.noteBarHeader.bg)
+        assertEquals(Color.White, s.noteBarHeader.fg)
         // extra high colour: the note in the space's colour too, from edge to edge
         Appearance.colour = ColourMode.Extra
         assertEquals(s.main, s.noteHeader.bg)
         assertEquals(Color.White, s.noteHeader.fg)
-        assertNull(s.noteEdge)
-        // low colour: grey, and no edge
+        assertEquals(s.noteHeader, s.noteBarHeader)
+        // low colour: all of it on the grey
         Appearance.colour = ColourMode.Low
         assertEquals(Ink.Backdrop, s.noteHeader.bg)
-        assertNull(s.noteEdge)
+        assertEquals(s.noteHeader, s.noteBarHeader)
     }
 
     @Test
