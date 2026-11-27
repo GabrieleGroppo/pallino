@@ -22,6 +22,8 @@
 			[
 				['A', 'Add a task'],
 				['J / K  or  ↓ / ↑', 'Next / previous task'],
+				['← / →', 'On the board: the next column'],
+				['V', 'Show as a list or as a board'],
 				['X  or  Space', 'Complete or reopen'],
 				['E  or  Enter', 'Edit'],
 				['T', 'Move to tomorrow'],

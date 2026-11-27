@@ -295,4 +295,13 @@
 			white-space: normal;
 		}
 	}
+	/* with a finger, a long press is the row's menu (longPress): not the browser's callout, nor words selected */
+	@media (pointer: coarse) {
+		.row {
+			-webkit-touch-callout: none;
+			-webkit-user-select: none;
+			user-select: none;
+			-webkit-user-drag: none;
+		}
+	}
 </style>

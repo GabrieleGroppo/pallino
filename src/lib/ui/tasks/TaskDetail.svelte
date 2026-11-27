@@ -168,12 +168,25 @@
 	.card {
 		border-radius: 28px;
 		overflow: hidden;
-		border: 1px solid var(--line);
+		/* beside the list, on the same white or black: an edge that can be seen, as the board's cards */
+		border: 1px solid color-mix(in srgb, var(--outline) 45%, transparent);
 		background: var(--surface);
 		color: var(--text);
 	}
+	/* in the centre, over the dimmed page: an edge that says where it ends, the space's colour in high colour (as a note's) */
 	.center {
-		border: 0;
+		border: 2px solid color-mix(in srgb, var(--outline) 75%, transparent);
+		box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+	}
+	:global(:root:not([data-colour='low'])) .center {
+		border: 3px solid var(--main);
+	}
+	@media (max-width: 860px) {
+		.center,
+		:global(:root:not([data-colour='low'])) .center {
+			border: 0;
+			box-shadow: none;
+		}
 	}
 	.top {
 		background: var(--main);

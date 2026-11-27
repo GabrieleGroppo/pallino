@@ -29,10 +29,14 @@
 
 	let el = $state<HTMLDialogElement>();
 	let content = $state<HTMLDivElement>();
+	/** Closed with Esc: [onclose] was called by the cancel event, the close event that follows says nothing more. */
+	let cancelled = false;
 
 	$effect(() => {
 		if (!el) return;
 		if (open && !el.open) {
+			// opened again before the close event of Esc came: that event is not for this opening
+			cancelled = false;
 			el.showModal();
 			// on a phone the focus the browser gives to the first thing in it would bring the keyboard up, or ring a row
 			// nobody chose: only what asks for the focus (a search, Add) has it
@@ -85,7 +89,18 @@
 	class:dragging={drag != null}
 	style:--width={`${width}px`}
 	style:--drag={drag ? `${drag}px` : undefined}
+	oncancel={() => {
+		// Esc (or a phone's Back): told at once, not a moment after with the close event; asked for again right away
+		// (Ctrl / in Add, as soon as its guide is closed), the dialog opens again instead of staying closed
+		cancelled = true;
+		onclose();
+	}}
 	onclose={() => {
+		// told already by the cancel event
+		if (cancelled) {
+			cancelled = false;
+			return;
+		}
 		// the event comes a moment after: the dialog may have been opened again
 		if (!el?.open) onclose();
 	}}

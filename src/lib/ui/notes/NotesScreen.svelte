@@ -14,6 +14,7 @@
 	import Choices from '$lib/ui/components/Choices.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
+	import { longPress, underHeld, type Hold } from '$lib/ui/components/longPress';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
@@ -245,12 +246,18 @@
 
 	function onContextMenu(e: MouseEvent) {
 		const at = menuTarget(e, '[data-note]');
+		if (at && openMenu(at)) e.preventDefault();
+	}
+
+	/** The menu of a note's card ([at]: a right click, or a long press on a phone); false for none. */
+	function openMenu(at: Hold): boolean {
 		// its card by its row in the grid, not looked for among every note
-		const row = at && rows[Number(at.el.closest<HTMLElement>('[data-index]')?.dataset.index)];
-		const n = row?.kind === 'cards' ? row.notes.find((x) => x.id === at!.el.dataset.note) : undefined;
-		if (!at || !n) return;
-		e.preventDefault();
-		const over = (edit: boolean) => pushState(noteHref(n.id), { note: { id: n.id, below: true, edit } });
+		const row = rows[Number(at.el.closest<HTMLElement>('[data-index]')?.dataset.index)];
+		const n = row?.kind === 'cards' ? row.notes.find((x) => x.id === at.el.dataset.note) : undefined;
+		if (!n) return false;
+		// over the list on the computer; a page of its own on a phone, as a tap opens it
+		const over = (edit: boolean) =>
+			phone.current ? goto(noteHref(n.id, edit ? { edit: '1' } : {})) : pushState(noteHref(n.id), { note: { id: n.id, below: true, edit } });
 		menuOf = n.id;
 		menu = {
 			x: at.x,
@@ -260,7 +267,7 @@
 			items: [
 				{ label: 'Open', icon: 'noteDoc', onclick: () => over(false) },
 				{ label: 'Edit', icon: 'edit', onclick: () => over(true) },
-				{ label: 'Open in a new tab', icon: 'expand', onclick: () => void window.open(noteHref(n.id), '_blank') },
+				...(phone.current ? [] : [{ label: 'Open in a new tab', icon: 'expand', onclick: () => void window.open(noteHref(n.id), '_blank') }]),
 				{ kind: 'rule' },
 				...(n.type === 'template'
 					? [
@@ -296,6 +303,7 @@
 				{ label: 'Delete', icon: 'trash', danger: true, onclick: () => (confirmDelete = n) }
 			]
 		};
+		return true;
 	}
 
 	/** As on a note's page, deleting asks first: it goes to the trash, and Undo brings it back. */
@@ -447,7 +455,7 @@
 
 	<div class="panel">
 		<!-- svelte-ignore a11y_no_static_element_interactions (the right click is the cards' own menu, which the keyboard has on the card's page) -->
-		<div class="scroller" bind:this={scrollEl} bind:clientWidth={width} {onscroll} oncontextmenu={onContextMenu} data-ready={s.loaded ? 'true' : undefined}>
+		<div class="scroller" bind:this={scrollEl} bind:clientWidth={width} {onscroll} oncontextmenu={onContextMenu} use:longPress={{ selector: '[data-note]', onpress: (at) => void openMenu(underHeld(at)) }} data-ready={s.loaded ? 'true' : undefined}>
 			{#if s.loaded && rows.length === 0}
 				<div class="empty">
 					<p>
