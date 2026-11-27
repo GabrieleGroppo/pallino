@@ -97,12 +97,16 @@ jobs:
         if: env.FULL_GATE == 'true'
         run: ./gradlew --no-daemon testPlayDebugUnitTest lintPlayDebug
 
-      # the release build (R8, and the lint checks Android runs on every release build) takes most of a run's time
+      # The release build: R8, and the lint checks Android runs on every release build ("lint vital"), which take most
+      # of its time. Where the tests and lint don't run, the vital ones don't either.
       - name: Build the APK
         env:
           PALLINO_KEYSTORE_PASSWORD: ${{ secrets.PALLINO_KEYSTORE_PASSWORD }}
           PALLINO_KEY_ALIAS: ${{ secrets.PALLINO_KEY_ALIAS }}
-        run: ./gradlew --no-daemon assemblePlayRelease -PbuildNumber=${{ github.run_number }}
+        run: |
+          skip=""
+          [ "$FULL_GATE" = "true" ] || skip="-x lintVitalPlayRelease"
+          ./gradlew --no-daemon assemblePlayRelease $skip -PbuildNumber=${{ github.run_number }}
 
       - name: Name the APK
         run: |
