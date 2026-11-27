@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-27
+
 ### Added
 
 - The release stack serves pallino-web e26e767. In the web app the tasks can be seen as a board, as a kanban: *List |
