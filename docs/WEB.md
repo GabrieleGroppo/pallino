@@ -1,4 +1,4 @@
-# Versione web: stato (26 novembre 2026)
+# Versione web: stato (27 novembre 2026)
 
 Il piano è quello del 7 novembre 2026 (PWA in Svelte, offline-first, sync e notifiche da pallino-cloud). Qui: cosa è
 fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il perché.
@@ -141,7 +141,7 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **La vista veloce di una nota** (24 novembre, solo sul computer): una nota scelta in Notes si apre sopra la lista, che
   resta la pagina e si vede attorno attraverso il colore della cornice (`ui/notes/NoteQuickView.svelte`). È nello stato
   della cronologia (`page.state.note`, shallow routing), con l'indirizzo della nota: Indietro la chiude, un ricarico apre
-  la sua pagina, la lista non si rimonta. *Expand* le dà tutta la pagina, accanto alla barra laterale: è lo stesso
+  la sua pagina, la lista non si rimonta. *Whole page* le dà tutta la pagina, accanto alla barra laterale: è lo stesso
   `NotePane`, ciò che si sta scrivendo continua; la lista sotto si ferma. La pagina `/note/…` (dalla ricerca, da una task,
   da Add) è sempre intera, e torna alla vista veloce. Non ci sono più la nota centrata sulla cornice e *Full screen*.
 - **La barra laterale si chiude** (24 novembre): il suo pulsante, o `B`, la riduce a una striscia di 56 px
@@ -202,6 +202,31 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   a lui, sul suo telefono o computer. Il caso è quello di `ReminderTest.onlyYoursAndNobodysGoOff`, e
   `tests/reminders.spec.ts` lo prova dal Profilo con le notifiche del browser. Il `push` del service worker (fase 4) non
   ha ancora un'iscrizione: quando ci sarà, sarà il server a mandare solo i tuoi.
+- **Il tasto destro** (27 novembre): su una task o sulla scheda di una nota, ciò che vi si può fare senza aprirla. Il menu
+  (`ui/components/ContextMenu.svelte`) parte dal puntatore, e dall'altra parte dove la finestra finisce; ha la tastiera
+  (frecce, `Esc`) e la restituisce dov'era; un clic fuori, uno scorrimento o un comando lo chiudono. La riga o la scheda
+  di cui è resta segnata finché è aperto. Sul telefono (la pressione lunga), con `Shift` o su parole selezionate resta
+  il menu del browser.
+  - **Task**: Edit, Complete o Reopen, In progress; il giorno (Today, Tomorrow, Next week, No date) e la priorità in
+    righe di chip; Assign to, con le persone dello spazio; la sua nota; Delete. Un'abitudine prende il nuovo giorno come
+    quello della sua regola, e una task rimandata a un giorno dopo oggi non è più in corso (`logic/tasks/tasks.ts`,
+    `plannedOn`, con i suoi test).
+  - **Note**: Open ed Edit sopra la lista, Open in a new tab; Pin, Archive, Save as template (Use this template per un
+    template); Delete, che chiede prima, con Undo.
+- **Una nota aperta è sul grigio anche in High colour** (27 novembre, sul computer): nella vista veloce, a pagina intera
+  e affiancata non è più nel colore pieno del suo spazio, ma sul grigio della pagina con il suo testo, come in Low
+  colour, e un bordo di 3 px nel colore dello spazio dice di chi è (`data-quiet` su `NotePane`; a pagina intera il bordo
+  è della sua area). Delle due affiancate quella scelta ha anche un anello bianco. Sul telefono resta nel suo colore,
+  come su Android.
+- **Vista veloce o pagina intera, a scelta** (27 novembre): *Expand* e *Back to the quick view* sono diventati un
+  interruttore nella barra della nota, *Quick view | Whole page*, come *di lato* e *al centro* delle task. La nota scelta
+  dopo in una lista si apre come è stata lasciata l'ultima (`pallino.noteView` in `localStorage`), anche dopo un
+  ricarico, se la cronologia non dice altro.
+- **La cornice di tutti gli spazi** (27 novembre, High colour): con *All spaces* la cornice passa per i colori degli
+  spazi, nell'ordine delle loro tinte, come il loro pallino (`ui/theme/palettes.ts`, `spectrumStyle`): sul computer una
+  sfumatura scura di ciascuno, come la cornice di ogni spazio; sul telefono i loro colori, come le testate. È dipinta
+  fissa alla finestra (`--frame-paint` in `app.css`), così la nota a pagina intera sopra la lista e la barra laterale
+  sopra la pagina la continuano; ciò che vi sta sopra è più chiaro, perché la sfumatura si veda.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Misure
