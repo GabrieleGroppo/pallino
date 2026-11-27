@@ -2,6 +2,7 @@ package com.gabriele.pallino.ui.theme
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -124,8 +125,24 @@ class ColourAndSizeScreenTest {
         choose { it.copy(size = UiSize.Small) }
         until { Appearance.compact }
         val small = summaryTop()
-        // the title above it is smaller, and closer to the bar
-        assertTrue("standard $standard, small $small", small < standard - 16f)
+        // no big title: where the page is goes in the bar, beside ☰
+        assertTrue("standard $standard, small $small", small < standard - 40f)
+    }
+
+    @Test fun smallSaysTheSpaceAndTheProjectInTheBar() = withTheApp {
+        shows("7 open")
+        choose { it.copy(size = UiSize.Small, colour = ColourMode.High) }
+        until { Appearance.compact }
+        rule.onNode(hasText("University") and hasText("7 open", substring = true)).assertExists()
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Exams, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Exams, ", substring = true).performClick()
+        until { rule.onAllNodes(hasText("University") and hasText("Exams", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        shot("high_small_4_project")
+        rule.onNodeWithText("Notes").performClick()
+        shows("Algorithms – midterm topics")
+        rule.onNode(hasText("University") and hasText("Exams", substring = true)).assertExists()
+        shot("high_small_5_notes_project")
     }
 
     @Test fun eachColourAndSizeOnTasksNotesAndANote() = withTheApp { scenario ->

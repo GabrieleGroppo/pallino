@@ -2,6 +2,7 @@ package com.gabriele.pallino.ui.focus
 
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.menu.BarPlace
 import com.gabriele.pallino.ui.spaces.SpaceRail
 
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
@@ -153,14 +154,14 @@ private fun FocusList(
     val today = state.todayQueue.size
 
     val h = selectedSpace?.header ?: NeutralHeader
-    val focusSummary = "${selectedSpace?.name ?: "All spaces"} · ${ranked.size} open, ranked by importance"
+    val place = BarPlace(selectedSpace, state.spaces, "${ranked.size} open, most important first")
     // scrolling the ranking takes the title up; Review today stays
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(h.bg).nestedScroll(collapsing.connection)) {
         Box(Modifier.statusBarsPadding()) {
             // the pomodoro next to Search, in the bar that stays: its countdown is seen with the title gone up too
-            MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch, summary = focusSummary, beforeSearch = {
+            MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch, place = place, beforeSearch = {
                 PomodoroButton(pomodoro, if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f), h.fg, onOpenPomodoro)
             })
         }

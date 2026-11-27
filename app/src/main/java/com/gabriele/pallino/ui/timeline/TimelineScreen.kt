@@ -69,6 +69,7 @@ import com.gabriele.pallino.ui.theme.HeaderSizes
 import com.gabriele.pallino.ui.theme.Appearance
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.menu.BarPlace
 import com.gabriele.pallino.ui.spaces.SpaceRail
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.NeutralHeader
@@ -120,7 +121,8 @@ fun TimelineScreen(
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             val title = dayLabel(day, state.today).let { if (it == "Overdue") dateLabel(day) else it }
             val place = selectedSpace?.name ?: "All spaces"
-            Box(Modifier.statusBarsPadding()) { MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, summary = "$place · ${summary(state)}") }
+            val bar = BarPlace(selectedSpace, state.spaces.values.toList(), "$title · ${summary(state)}")
+            Box(Modifier.statusBarsPadding()) { MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, place = bar) }
             Column(Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = HeaderSizes.chipsBottom - 4.dp)) {
                 // small, the title is in the bar
                 if (!Appearance.compact) OverviewTitle(title, h, summary(state), Modifier.collapsible(collapsing), place = place)

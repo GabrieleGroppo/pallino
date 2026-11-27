@@ -606,11 +606,13 @@ in High. Nel codice ogni schermata prende i colori dell'intestazione da `Header`
 la nota aperta da `Space.noteHeader` e `Space.noteEdge`, così le modalità stanno in un posto solo.
 
 **Size: Standard, Small**: Profilo → *Appearance* → *Size*. **Small** compatta la cima delle schermate: su Tasks,
-Notes, Focus e Timeline il titolo grande non c'è più, e titolo e riassunto (con lo spazio, su Focus e Timeline) stanno
-nella barra in alto, accanto a ☰; le chip sono più basse e vicine, e il titolo di una nota aperta e di una task è più
-piccolo. Il testo delle note e i pulsanti restano come sono. Così si vede di più della lista o del testo. Le misure
-sono in `HeaderSizes` (`ui/theme`), la barra in `MenuBar` (`ui/menu`), il titolo grande in `OverviewTitle`
-(`ui/common`; Archive e Templates, senza barra, lo tengono più piccolo). Si salva come `size` (`standard`, `small`).
+Notes, Focus e Timeline il titolo grande non c'è più, e nella barra in alto, accanto a ☰, c'è dove si è: l'icona e il
+nome dello spazio (o di tutti), e sotto il progetto scelto nel menu (con la cartella, o Inbox) e quante cose ci sono
+("4 open", "2 notes", su Timeline il giorno). Il nome della pagina è già nella barra di navigazione. Le chip sono più
+basse e vicine, e il titolo di una nota aperta e di una task è più piccolo; il testo delle note e i pulsanti restano
+come sono. Le misure sono in `HeaderSizes` (`ui/theme`), la barra in `MenuBar` e `BarPlace` (`ui/menu`), il titolo
+grande in `OverviewTitle` (`ui/common`; Archive e Templates, senza barra, lo tengono più piccolo). Si salva come
+`size` (`standard`, `small`).
 
 **Material You**: Profilo → *Appearance* → *Material You* (solo da Android 12, prima l'interruttore non c'è).
 Pagine, fogli, menu, schede, testo e controlli neutri prendono i colori dello sfondo del telefono, nel tema chiaro o

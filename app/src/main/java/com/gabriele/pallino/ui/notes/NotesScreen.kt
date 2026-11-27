@@ -3,6 +3,7 @@ package com.gabriele.pallino.ui.notes
 import com.gabriele.pallino.ui.menu.AddButton
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.menu.BarPlace
 import com.gabriele.pallino.ui.menu.NavBarHeight
 import com.gabriele.pallino.ui.menu.TopOnNewChoice
 import com.gabriele.pallino.ui.spaces.SpaceRail
@@ -311,7 +312,11 @@ fun NotesScreen(
                 (if (archive) " archived" else "") +
                 (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: "") +
                 (if (menu == null) "" else if (sp == null) " · all spaces" else if (projectName != null) " · " + sp.name else "")
-            if (menu != null) MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, summary = summary) {
+            val place = BarPlace(
+                sp, state.spaces, "$count " + (if (count == 1) "note" else "notes") + (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: ""),
+                projectName, inbox = projectFilter == NO_PROJECT,
+            )
+            if (menu != null) MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, place = place) {
                 if (!selecting) {
                     filtersButton()
                     moreButton()

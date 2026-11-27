@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -250,15 +249,15 @@ private fun MenuEntry(
 /**
  * The top of an overview: ☰ at the left, Search and the screen's own [actions] at the right, [beforeSearch] just
  * left of Search (Focus's tomato). The page's [title] comes here, small, as its big title goes up ([titleShown] from
- * 0 to 1). Small ([Appearance.compact], with a [summary]) the page has no big title: the title and the summary under
- * it are here all the time, beside ☰, in the room the bar has anyway.
+ * 0 to 1). Small ([Appearance.compact], with a [place]) the page has no big title: where it is ([BarPlaceTitle]) is
+ * here all the time, beside ☰, in the room the bar has anyway.
  */
 @Composable
 fun MenuBar(
     h: Header, title: String, titleShown: Float, onMenu: () -> Unit, onSearch: () -> Unit,
     beforeSearch: @Composable RowScope.() -> Unit = {},
-    /** What the big title says under it ("7 open · all spaces"), for the bar of the small size. */
-    summary: String? = null,
+    /** Where the page is, for the bar of the small size. */
+    place: BarPlace? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
@@ -268,14 +267,8 @@ fun MenuBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         RoundIconButton(AppIcons.Menu, "Menu: spaces and projects", onMenu, iconSize = 22.dp, background = fill, tint = h.fg)
-        if (Appearance.compact && summary != null) {
-            Column(Modifier.weight(1f).padding(start = 6.dp).semantics(mergeDescendants = true) { heading() }) {
-                Text(
-                    title, color = h.title, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Text(summary, color = h.fg, fontSize = 12.5.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+        if (Appearance.compact && place != null) {
+            BarPlaceTitle(place, h, Modifier.weight(1f).padding(start = 6.dp))
         } else Text(
             title, color = h.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = 4.dp).graphicsLayer { alpha = ((titleShown - 0.6f) / 0.4f).coerceIn(0f, 1f) }

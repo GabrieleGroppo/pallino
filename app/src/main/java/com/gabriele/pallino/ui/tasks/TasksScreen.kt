@@ -7,6 +7,7 @@ import com.gabriele.pallino.ui.common.OverviewTitle
 import com.gabriele.pallino.ui.menu.AddButton
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.menu.BarPlace
 import com.gabriele.pallino.ui.menu.NavBarHeight
 import com.gabriele.pallino.ui.menu.TopOnNewChoice
 import com.gabriele.pallino.ui.spaces.SpaceRail
@@ -216,7 +217,10 @@ fun TasksScreen(
             Column(Modifier.statusBarsPadding()) {
                 // small, the title is in the bar: only the note's filter, if any, is under it
                 val small = Appearance.compact
-                MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, summary = "$openCount open$where") { filtersButton() }
+                MenuBar(
+                    h, title, collapsing.collapsed, menu.onMenu, menu.onSearch,
+                    place = BarPlace(sp, state.spaces, "$openCount open", projectName, inbox = filters.project == NO_PROJECT),
+                ) { filtersButton() }
                 if (!small || filterNoteTitle != null) Row(
                     Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop),
                     verticalAlignment = Alignment.Top,
