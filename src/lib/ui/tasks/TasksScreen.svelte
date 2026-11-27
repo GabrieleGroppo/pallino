@@ -5,15 +5,20 @@
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
 	import { measureLater } from '$lib/ui/components/measureLater';
 	import type { NoteId, TaskId } from '$lib/data/ids';
-	import type { Task } from '$lib/data/tasks/Task';
+	import { personInitials } from '$lib/data/spaces/Space';
+	import { ME, type Task } from '$lib/data/tasks/Task';
+	import { plannedOn } from '$lib/logic/tasks/tasks';
+	import { prioLabel, prioMarks } from '$lib/logic/tasks/TaskLanguage';
+	import { dateLabel } from '$lib/logic/time';
 	import BackToTop from '$lib/ui/components/BackToTop.svelte';
 	import Chip from '$lib/ui/components/Chip.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
+	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
-	import { scopeFrom, taskHref } from '$lib/ui/navigation';
+	import { noteHref, scopeFrom, taskHref } from '$lib/ui/navigation';
 	import { phone, titleGone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import TaskDetail from './TaskDetail.svelte';
@@ -158,6 +163,77 @@
 		} else void run(false);
 	}
 
+	// ---- the right click: what can be done to a task, without opening it ----
+	let menu = $state.raw<ContextMenuState | null>(null);
+	/** The task the menu is of: its row is marked while the menu is open, so that it is clear which one it is. */
+	let menuOf = $state.raw<TaskId | null>(null);
+	const armed = $derived(menu ? menuOf : null);
+
+	function onContextMenu(e: MouseEvent) {
+		const at = menuTarget(e, '[data-task]');
+		// its row by its place in the list, not looked for among every task
+		const row = at && s.rows[Number(at.el.closest<HTMLElement>('[data-index]')?.dataset.index)];
+		if (!at || row?.kind !== 'task' || row.key !== at.el.dataset.task) return;
+		e.preventDefault();
+		const t = row.task;
+		/** The task as it is when a command is chosen: another device may have changed it since the menu opened. */
+		const now = () => s.allTasks.find((x) => x.id === t.id) ?? t;
+		const plan = (day: number | null) => void vm.update(plannedOn(now(), day, s.today));
+		const assign = (who: string) => void vm.update({ ...now(), who });
+		const people = s.spaces.find((sp) => sp.id === t.space)?.people ?? [];
+		const days = [
+			{ label: 'Today', day: s.today },
+			{ label: 'Tomorrow', day: s.today + 1 },
+			{ label: 'Next week', day: s.today + 7 }
+		];
+		menuOf = t.id;
+		menu = {
+			x: at.x,
+			y: at.y,
+			label: t.title,
+			style: spaceStyle(row.space),
+			items: [
+				{ label: 'Edit…', icon: 'edit', hint: 'E', onclick: () => (editing = now()) },
+				{ label: t.done ? 'Reopen' : 'Complete', icon: t.done ? 'undo' : 'check', hint: 'X', onclick: () => void toggle(now()) },
+				...(t.done ? [] : [{ label: t.started ? 'Back to to-do' : 'In progress', icon: t.started ? 'pause' : 'play', onclick: () => void vm.setStarted(t.id, !t.started) }]),
+				{ kind: 'rule' },
+				{
+					kind: 'chips',
+					label: 'Date',
+					options: [
+						...days.map((d) => ({ label: d.label, title: dateLabel(d.day), on: t.day === d.day, onclick: () => plan(d.day) })),
+						// a habit without a day starts today, as in the editor: it keeps one
+						...(t.recurrence ? [] : [{ label: 'No date', icon: 'close', title: 'No date', on: t.day == null, onclick: () => plan(null) }])
+					]
+				},
+				{
+					kind: 'chips',
+					label: 'Priority',
+					options: [1, 2, 3, 4].map((p) => {
+						const name = p < 4 ? prioLabel(p).slice(prioMarks(p).length + 1) : 'No priority';
+						return { label: name, short: prioMarks(p) || 'None', title: name, on: t.prio === p, onclick: () => void vm.update({ ...now(), prio: p }) };
+					})
+				},
+				{ kind: 'rule' },
+				{
+					kind: 'group',
+					label: 'Assign to',
+					icon: 'person',
+					options: [
+						{ label: 'You', badge: initials, on: t.who === ME, onclick: () => assign(ME) },
+						...people.map((p) => ({ label: p.name, badge: personInitials(p.name), on: t.who === p.name, onclick: () => assign(p.name) })),
+						// somebody no longer among the space's people still has it, as in the editor
+						...(t.who && t.who !== ME && !people.some((p) => p.name === t.who) ? [{ label: t.who, badge: personInitials(t.who), on: true, onclick: () => assign(t.who) }] : []),
+						{ label: 'Nobody', on: t.who === '', onclick: () => assign('') }
+					]
+				},
+				...(t.noteId ? [{ label: 'Open its note', icon: 'note', onclick: () => void goto(noteHref(t.noteId!)) }] : []),
+				{ kind: 'rule' },
+				{ label: 'Delete', icon: 'trash', hint: 'Del', danger: true, onclick: () => remove(now(), selectedId === t.id ? neighbourOf(t.id) : null) }
+			]
+		};
+	}
+
 	// ---- the keyboard ----
 	function typing(target: EventTarget | null) {
 		const el = target as HTMLElement | null;
@@ -272,7 +348,7 @@
 
 <div class="panel" style={spaceStyle(s.space)}>
 	<section class="list-col" aria-label="Task list">
-		<div class="scroller" bind:this={scrollEl} {onscroll} role="listbox" aria-label="Tasks" tabindex="-1" data-ready={s.loaded ? 'true' : undefined}>
+		<div class="scroller" bind:this={scrollEl} {onscroll} oncontextmenu={onContextMenu} role="listbox" aria-label="Tasks" tabindex="-1" data-ready={s.loaded ? 'true' : undefined}>
 			{#if s.loaded && s.rows.length === 0}
 				<div class="empty">
 					<p>{quick || s.moreFilters ? 'No task matches these filters.' : phone.current ? 'Nothing to do here. Tap + to write a task.' : 'Nothing to do here.'}</p>
@@ -291,6 +367,7 @@
 								<TaskRow
 									{row}
 									selected={row.key === selectedId}
+									armed={row.key === armed}
 									today={s.today}
 									myInitials={initials}
 									onopen={() => open(row.key === selectedId ? null : row.task.id)}
@@ -383,6 +460,8 @@
 	onchange={(f) => vm.setFilters(f)}
 	onclose={() => (filtersOpen = false)}
 />
+
+<ContextMenu {menu} onclose={() => (menu = null)} />
 
 {#if confirm}
 	<ConfirmDialog open title={confirm.title} message={confirm.message} choices={confirm.choices} onclose={() => (confirm = null)} />

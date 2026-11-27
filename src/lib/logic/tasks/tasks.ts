@@ -104,6 +104,19 @@ export function completeOccurrence(tasks: Task[], id: TaskId, today: LocalDate):
 	return changed;
 }
 
+/**
+ * Planned for [day] (null: no date), as a right click plans it: a habit's rule takes the new day as its own, and a task
+ * put off to a later day is no longer in progress. Its time stays, as in the editor.
+ */
+export function plannedOn(t: Task, day: LocalDate | null, today: LocalDate): Task {
+	return {
+		...t,
+		day,
+		recurrence: t.recurrence ? { ...t.recurrence, anchorDay: null } : null,
+		started: day != null && day > today ? false : t.started
+	};
+}
+
 /** Moved to tomorrow: the day after its own, or after today when it was overdue or had no date. */
 export function movedToTomorrow(t: Task, today: LocalDate): Task {
 	return {

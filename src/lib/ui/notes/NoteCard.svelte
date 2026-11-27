@@ -19,12 +19,15 @@
 		space,
 		project,
 		showSpace,
+		armed = false,
 		onopen
 	}: {
 		note: NoteHeader;
 		space: Space | undefined;
 		project: Project | undefined;
 		showSpace: boolean;
+		/** Its right-click menu is open. */
+		armed?: boolean;
 		/** Opens it over the list, instead of at its address. */
 		onopen?: (id: NoteId) => void;
 	} = $props();
@@ -48,7 +51,7 @@
 
 {#snippet code(b: DrawnBlock)}<code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code>{/snippet}
 
-<a class="card" href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id} {onclick}>
+<a class="card" class:armed href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id} {onclick}>
 	<div class="head">
 		<span class="title">
 			{#if note.type === 'bookmark'}<Icon name="bookmark" size={18} />{:else if note.type === 'list'}<Icon name="lists" size={18} />{/if}
@@ -130,6 +133,22 @@
 			0 0 0 1.5px color-mix(in srgb, var(--main) 38%, transparent),
 			0 6px 18px color-mix(in srgb, var(--main) 16%, transparent);
 		transform: translateY(-1px);
+	}
+	/* the note a menu is of: a ring drawn as the menu opens, there while it is (less motion: app.css) */
+	.card.armed {
+		box-shadow:
+			0 0 0 2.5px var(--main),
+			0 6px 18px color-mix(in srgb, var(--main) 22%, transparent);
+		transform: translateY(-1px);
+		animation: armed 0.28s ease-out;
+	}
+	@keyframes armed {
+		from {
+			box-shadow:
+				0 0 0 9px color-mix(in srgb, var(--main) 30%, transparent),
+				0 0 0 0 transparent;
+			transform: scale(0.97);
+		}
 	}
 	.head {
 		display: flex;
