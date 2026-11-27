@@ -203,6 +203,49 @@
 	}
 }
 
+/*
+ * All the spaces in high colour (data-spectrum on .frame, with their colours: palettes.ts, spectrumStyle): the frame goes
+ * through their colours, as their dot does. On the computer a shade of each, as each space's own frame; on a phone their
+ * colours, as each space's header. --frame-paint is what paints it, fixed to the window, so that what else has the
+ * frame's colour (a note on the whole page over the list, the sidebar over the page) goes on with it; --frame stays a
+ * colour, where the gradient starts, for what mixes it and for the browser's bar. What is on it is lighter, as on a
+ * phone's header, so that the gradient is seen under it.
+ */
+:root:not([data-colour='low']) .frame[data-spectrum] {
+	--frame: var(--spectrum-start-deep);
+	--frame-paint: linear-gradient(135deg, var(--spectrum-deep)) fixed;
+	--frame-raised: rgba(255, 255, 255, 0.1);
+	--frame-strong: rgba(255, 255, 255, 0.16);
+	--frame-strong-hover: rgba(255, 255, 255, 0.22);
+	--frame-deep: rgba(255, 255, 255, 0.06);
+	--frame-hover: rgba(255, 255, 255, 0.06);
+	--frame-outline: rgba(255, 255, 255, 0.38);
+}
+@media (max-width: 860px) {
+	:root:not([data-colour='low']) .frame[data-spectrum] {
+		--frame: var(--spectrum-start);
+		--frame-paint: linear-gradient(135deg, var(--spectrum)) fixed;
+		--frame-raised: rgba(0, 0, 0, 0.18);
+		--frame-strong: rgba(255, 255, 255, 0.2);
+		--frame-strong-hover: rgba(255, 255, 255, 0.28);
+		--frame-text: #fff;
+		--frame-muted: rgba(255, 255, 255, 0.92);
+		--frame-faint: rgba(255, 255, 255, 0.8);
+		--frame-outline: rgba(255, 255, 255, 0.7);
+	}
+}
+/* mixed as the eye does, where the browser can: a plain gradient goes through grey */
+@supports (background: linear-gradient(in oklab, red, blue)) {
+	:root:not([data-colour='low']) .frame[data-spectrum] {
+		--frame-paint: linear-gradient(135deg in oklab, var(--spectrum-deep)) fixed;
+	}
+	@media (max-width: 860px) {
+		:root:not([data-colour='low']) .frame[data-spectrum] {
+			--frame-paint: linear-gradient(135deg in oklab, var(--spectrum)) fixed;
+		}
+	}
+}
+
 *,
 *::before,
 *::after {
