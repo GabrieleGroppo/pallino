@@ -390,7 +390,7 @@ si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrer
 larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
 veloce che si ferma prima non fa niente. Con TalkBack l'azione è nel menu delle azioni della riga.
 
-**Notes**: griglia delle note per spazio, fissate in cima. Su Add una nota ha titolo e testo, come nella sua pagina.
+**Notes**: griglia delle note per spazio, fissate in cima. Dal ⋯ di Notes **Show as list** le mostra una per riga, a tutta larghezza: l'icona del tipo (nota, lista, bookmark, template), il titolo, l'inizio del testo su due righe al più (un to-do col suo cerchio o la spunta, un'immagine, un diagramma o una formula detti in una parola), lo spazio, i tag e quante voci di una lista sono spuntate; **Show as grid** torna alle schede. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; `NoteRow` in `ui/notes`). Su Add una nota ha titolo e testo, come nella sua pagina.
 Il titolo si può lasciare vuoto: la nota prende il primo `# titolo` del testo, intero (in Markdown è il titolo del
 testo); senza, la prima riga (senza Markdown, #tag e &progetto), intera se sta in 25 caratteri, altrimenti fino
 all'ultima parola che ci sta, con "…"; "New note" se non c'è testo. Mentre il titolo è vuoto, al suo posto si vede in

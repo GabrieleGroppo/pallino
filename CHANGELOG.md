@@ -26,6 +26,9 @@ Tests, docs, refactors and CI get no line.
   says where you are instead, beside the menu button: the space's icon and name, and under it the project picked in
   the menu and how many things are there. The chips are lower and the title of an open note and task smaller, so more
   of the list or the text is seen; the text of notes stays as it is. Standard is as before.
+- Notes as a list: Notes ⋯ → Show as list puts one note per row across the page, with its kind, its title, the start
+  of its text on two lines, its space and its tags. Show as grid goes back to the cards. The archive and the templates
+  follow the same choice.
 
 ### Changed
 

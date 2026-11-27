@@ -20,6 +20,7 @@ import com.gabriele.pallino.data.demoStore
 import com.gabriele.pallino.data.local.RoomPersistence
 import com.gabriele.pallino.data.settings.AppSettings
 import com.gabriele.pallino.data.settings.ColourMode
+import com.gabriele.pallino.data.settings.NotesLayout
 import com.gabriele.pallino.data.settings.UiSize
 import com.gabriele.pallino.data.store
 import kotlinx.coroutines.runBlocking
@@ -34,7 +35,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** Profile → Colour and Size in the real app, on the demo's data: what they change on Tasks, Notes and a note. */
+/**
+ * Profile → Colour and Size in the real app, on the demo's data: what they change on Tasks, Notes and a note; and
+ * Notes as a list (⋯ → Show as list).
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -143,6 +147,33 @@ class ColourAndSizeScreenTest {
         shows("Algorithms – midterm topics")
         rule.onNode(hasText("University") and hasText("Exams", substring = true)).assertExists()
         shot("high_small_5_notes_project")
+    }
+
+    @Test fun notesShowAsAListFromTheMoreMenuAndBackAsCards() = withTheApp {
+        shows("7 open")
+        rule.onNodeWithText("Notes").performClick()
+        shows("Thesis ideas")
+        rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
+        rule.onNodeWithText("Show as list").performClick()
+        saved { it.notesLayout == NotesLayout.List }
+        rule.waitForIdle()
+        shot("notes_list_low")
+        // a row is as wide as the page: the two notes are one above the other, not side by side
+        val density = app.resources.displayMetrics.density
+        val thesis = rule.onNodeWithText("Thesis ideas").fetchSemanticsNode().boundsInRoot
+        val algo = rule.onNodeWithText("Algorithms – midterm topics").fetchSemanticsNode().boundsInRoot
+        assertTrue("thesis $thesis, algorithms $algo", algo.top > thesis.bottom && (algo.left - thesis.left) / density < 4f)
+        choose { it.copy(colour = ColourMode.High) }
+        until { Appearance.colour == ColourMode.High }
+        shot("notes_list_high")
+        rule.onNodeWithText("Thesis ideas").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Edit").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(NotesLayout.List, app.store.notesLayout) // a note opened from the list leaves it a list
+        rule.onNodeWithContentDescription("Back").performClick()
+        shows("Thesis ideas")
+        rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
+        rule.onNodeWithText("Show as grid").performClick()
+        saved { it.notesLayout == NotesLayout.Grid }
     }
 
     @Test fun eachColourAndSizeOnTasksNotesAndANote() = withTheApp { scenario ->

@@ -36,6 +36,7 @@ import com.gabriele.pallino.data.settings.PomodoroLengths
 import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.UiSize
+import com.gabriele.pallino.data.settings.NotesLayout
 import com.gabriele.pallino.data.settings.QuickToggleOrder
 import com.gabriele.pallino.data.settings.SavedNoteFilters
 import java.time.LocalTime
@@ -330,6 +331,16 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         }
 
     private var sizeState = UiSize.Standard
+
+    private var notesLayoutState = NotesLayout.Grid
+
+    /** Notes as cards in two columns or one per row; the UI applies it. */
+    var notesLayout: NotesLayout
+        get() = notesLayoutState
+        set(v) {
+            notesLayoutState = v
+            persistence?.setSetting("notesLayout", v.key)
+        }
 
     /** Standard or small tops of the screens; the UI applies it. */
     var size: UiSize
@@ -654,6 +665,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         // low colour unless high or extra high colour was chosen (or high colour, before the choice of three)
         colourState = ColourMode.read(get("colour"), get("lowColour"))
         sizeState = UiSize.read(get("size"))
+        notesLayoutState = NotesLayout.read(get("notesLayout"))
         materialYouState = get("materialYou") == "true"
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
@@ -731,6 +743,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("colour", colourState.key)
         put("lowColour", (colourState == ColourMode.Low).toString())
         put("size", sizeState.key)
+        put("notesLayout", notesLayoutState.key)
         put("materialYou", materialYouState.toString())
         put("noteFont", noteFontState.key)
         put("reminderLead", reminderLeadState?.toString() ?: "off")

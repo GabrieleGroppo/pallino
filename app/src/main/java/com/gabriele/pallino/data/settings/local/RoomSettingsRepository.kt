@@ -6,6 +6,7 @@ import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.settings.AppSettings
 import com.gabriele.pallino.data.settings.CapturePreferences
+import com.gabriele.pallino.data.settings.NotesLayout
 import com.gabriele.pallino.data.settings.NotesPreferences
 import com.gabriele.pallino.data.settings.SavedNoteFilters
 import com.gabriele.pallino.data.settings.SearchPreferences
@@ -25,13 +26,15 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     override fun observeNotesPreferences(): Flow<NotesPreferences> = data.observe {
         NotesPreferences(
             space = overviewSpace, filters = noteFilters, currentSpace = space,
-            navigation = navigation, savedFilters = savedNoteFilters, spaceDots = spaceDots,
+            navigation = navigation, savedFilters = savedNoteFilters, spaceDots = spaceDots, layout = notesLayout,
         )
     }
 
     override suspend fun showSpace(space: SpaceId?) = data.edit { selectSpaceScope(space) }
 
     override suspend fun setNoteFilters(filters: NoteFilters) = data.edit { noteFilters = filters }
+
+    override suspend fun setNotesLayout(layout: NotesLayout) = data.edit { notesLayout = layout }
 
     override suspend fun updateSavedNoteFilters(change: (SavedNoteFilters) -> SavedNoteFilters) =
         data.edit { savedNoteFilters = change(savedNoteFilters) }

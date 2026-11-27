@@ -13,6 +13,7 @@ import com.gabriele.pallino.ui.common.CollapsingHeaderState
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.OverviewTitle
+import com.gabriele.pallino.data.settings.NotesLayout
 import com.gabriele.pallino.ui.common.screenCorners
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
@@ -285,6 +286,13 @@ fun NotesScreen(
                     leadingIcon = { Icon(AppIcons.Import, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                     onClick = { more = false; onImport() },
                 )
+                // one note per row, or cards in two columns: for the archive and the templates too
+                val asList = state.layout == NotesLayout.List
+                DropdownMenuItem(
+                    text = { Text(if (asList) "Show as grid" else "Show as list", color = Ink.Text) },
+                    leadingIcon = { Icon(if (asList) AppIcons.Grid else AppIcons.Bullets, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                    onClick = { more = false; onAction(NotesAction.LayoutChanged(if (asList) NotesLayout.Grid else NotesLayout.List)) },
+                )
                 DropdownMenuItem(
                     text = { Text("Templates", color = Ink.Text) },
                     leadingIcon = { Icon(AppIcons.Template, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
@@ -404,8 +412,10 @@ fun NotesScreen(
         }
 
         // only the cards in sight are made: a space with hundreds of notes opens as one with a few
+        // as cards in two columns, or one note per row (⋯ → Show as list)
+        val rows = state.layout == NotesLayout.List
         ProvideFormulaMeasurer { LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(2),
+            columns = StaggeredGridCells.Fixed(if (rows) 1 else 2),
             state = scroll.grid,
             modifier = Modifier
                 .weight(1f)
@@ -414,7 +424,7 @@ fun NotesScreen(
                 .background(Ink.Surface),
             // in Notes, room for the + under the last card
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = if (menu != null) 96.dp else 16.dp),
-            verticalItemSpacing = 10.dp,
+            verticalItemSpacing = if (rows) 8.dp else 10.dp,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (!state.isLoading && count == 0) item(key = "empty", contentType = "text", span = StaggeredGridItemSpan.FullLine) {
@@ -431,12 +441,12 @@ fun NotesScreen(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp, horizontal = 24.dp),
                 )
             }
-            fun cards(list: List<NoteCardUi>) = items(list, key = { it.id.value }, contentType = { "card" }) { n ->
+            fun cards(list: List<NoteCardUi>) = items(list, key = { it.id.value }, contentType = { if (rows) "row" else "card" }) { n ->
                 spacesById[n.space]?.let { space ->
-                    NoteCard(
-                        n, space, selected = if (!selecting) null else n.id in state.selected,
-                        onLongClick = selectCard?.let { press -> { press(n.id) } },
-                    ) { openCard(n.id) }
+                    val selected = if (!selecting) null else n.id in state.selected
+                    val press = selectCard?.let { press -> { press(n.id) } }
+                    if (rows) NoteRow(n, space, selected, press) { openCard(n.id) }
+                    else NoteCard(n, space, selected, press) { openCard(n.id) }
                 }
             }
             if (pinned.isNotEmpty()) {

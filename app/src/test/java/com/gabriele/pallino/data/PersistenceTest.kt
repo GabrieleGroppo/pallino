@@ -19,6 +19,7 @@ import com.gabriele.pallino.logic.extractTasks
 import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.settings.UiSize
+import com.gabriele.pallino.data.settings.NotesLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -300,6 +301,8 @@ class PersistenceTest {
             assertEquals(UiSize.Standard, a.size)
             a.colour = ColourMode.Extra
             a.size = UiSize.Small
+            assertEquals(NotesLayout.Grid, a.notesLayout)
+            a.notesLayout = NotesLayout.List
             a.materialYou = true
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
@@ -312,6 +315,8 @@ class PersistenceTest {
             assertEquals("extra", b.settingsSnapshot()["colour"])
             assertEquals("false", b.settingsSnapshot()["lowColour"]) // what a version before the choice of three reads
             assertEquals("small", b.settingsSnapshot()["size"])
+            assertEquals(NotesLayout.List, b.notesLayout)
+            assertEquals("list", b.settingsSnapshot()["notesLayout"])
             assertTrue(b.materialYou)
             assertEquals("true", b.settingsSnapshot()["materialYou"])
             assertEquals(NoteFont.Literata, b.noteFont)
@@ -320,6 +325,7 @@ class PersistenceTest {
             assertEquals(ThemeMode.System, b.theme)
             assertEquals(ColourMode.Low, b.colour)
             assertEquals(UiSize.Standard, b.size)
+            assertEquals(NotesLayout.Grid, b.notesLayout)
             assertFalse(b.materialYou)
             assertEquals(NoteFont.Inter, b.noteFont)
         } finally {
