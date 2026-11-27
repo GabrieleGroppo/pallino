@@ -47,6 +47,7 @@
 		more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
 		sidePanel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/>',
 		centerPanel: '<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="7" y="8" width="10" height="8" rx="1"/>',
+		board: '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="9.5" y="4" width="5" height="10" rx="1.5"/><rect x="16" y="4" width="5" height="13" rx="1.5"/>',
 		split: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>',
 		expand: '<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>',
 		reduce: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
@@ -99,13 +100,31 @@
 		settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 2.7-1.1V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z"/>'
 	};
 	export type IconName = keyof typeof PATHS;
+
+	/** Each icon's paths, read once: an icon drawn again is a copy of them, not its markup read again. */
+	const drawn = new Map<string, SVGSVGElement>();
+
+	/** The paths of icon [name] in [svg] (an action): copied from the ones read the first time. */
+	function paths(svg: SVGSVGElement, name: string) {
+		const put = (n: string) => {
+			let read = drawn.get(n);
+			if (!read) {
+				read = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+				// the paths are this file's own constants, never text from a note
+				read.innerHTML = PATHS[n] ?? '';
+				drawn.set(n, read);
+			}
+			svg.replaceChildren(...[...read.childNodes].map((c) => c.cloneNode(true)));
+		};
+		put(name);
+		return { update: put };
+	}
 </script>
 
 <script lang="ts">
 	let { name, size = 20, strokeWidth = 2, label = undefined }: { name: string; size?: number; strokeWidth?: number; label?: string } = $props();
 </script>
 
-<!-- the paths are this file's own constants, never text from a note -->
 <svg
 	class="ico"
 	viewBox="0 0 24 24"
@@ -115,9 +134,8 @@
 	role={label ? 'img' : undefined}
 	aria-label={label}
 	aria-hidden={label ? undefined : 'true'}
->
-	{@html PATHS[name] ?? ''}
-</svg>
+	use:paths={name}
+></svg>
 
 <style>
 	.ico {

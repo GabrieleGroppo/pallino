@@ -5,7 +5,7 @@
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
 	import { measureLater } from '$lib/ui/components/measureLater';
 	import type { NoteId, TaskId } from '$lib/data/ids';
-	import { personInitials } from '$lib/data/spaces/Space';
+	import { personInitials, type Space } from '$lib/data/spaces/Space';
 	import { ME, type Task } from '$lib/data/tasks/Task';
 	import { plannedOn } from '$lib/logic/tasks/tasks';
 	import { prioLabel, prioMarks } from '$lib/logic/tasks/TaskLanguage';
@@ -15,12 +15,16 @@
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
+	import Icon from '$lib/ui/components/Icon.svelte';
+	import { longPress, underHeld, type Hold } from '$lib/ui/components/longPress';
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
 	import { noteHref, scopeFrom, taskHref } from '$lib/ui/navigation';
 	import { phone, titleGone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import TaskBoard from './TaskBoard.svelte';
+	import { BOARD_GROUPS, boardGroupOf, canMove, movedTo, type BoardColumn, type BoardGroup } from './taskBoard';
 	import TaskDetail from './TaskDetail.svelte';
 	import TaskEditor from './TaskEditor.svelte';
 	import TaskFiltersDialog from './TaskFiltersDialog.svelte';
@@ -35,13 +39,31 @@
 	const quick = $derived((page.url.searchParams.get('when') as QuickFilter | null) || null);
 	const selectedId = $derived((page.url.searchParams.get('task') as TaskId | null) || null);
 	const noteFilter = $derived((page.url.searchParams.get('note') as NoteId | null) || null);
+
+	// ---- a list, or a board of columns (kept on this computer, as the side or the centre) ----
+	let view = $state<'list' | 'board'>(stored('pallino.taskView') === 'board' ? 'board' : 'list');
+	let chosenGroup = $state<BoardGroup>(boardGroupOf(stored('pallino.taskBoard')));
+	const board = $derived(view === 'board');
+	/** What the board's columns are: with one space shown, a board of spaces would be one column, so it is by status. */
+	const group = $derived<BoardGroup>(chosenGroup === 'space' && scope.space ? 'status' : chosenGroup);
+	$effect(() => vm.showBoard(board ? group : null));
 	$effect(() => vm.show(scope, quick, selectedId, noteFilter));
+
+	function setView(v: 'list' | 'board') {
+		view = v;
+		keep('pallino.taskView', v);
+	}
+
+	function setGroup(g: BoardGroup) {
+		chosenGroup = g;
+		keep('pallino.taskBoard', g);
+	}
 
 	const s = $derived(vm.uiState);
 	const initials = $derived(shellVm.uiState.initials);
 
 	// ---- the panel beside the list, or a dialog in the centre ----
-	let panelPref = $state<'side' | 'center'>(readPanel());
+	let panelPref = $state<'side' | 'center'>(stored('pallino.taskPanel') === 'center' ? 'center' : 'side');
 	let narrow = $state(false);
 	$effect(() => {
 		const m = matchMedia('(max-width: 1180px)');
@@ -52,21 +74,26 @@
 	});
 	const mode = $derived<'side' | 'center'>(narrow ? 'center' : panelPref);
 
-	function readPanel(): 'side' | 'center' {
+	/** A choice kept on this computer; none without storage (a private window, blocked site data). */
+	function stored(key: string): string | null {
 		try {
-			return localStorage.getItem('pallino.taskPanel') === 'center' ? 'center' : 'side';
+			return localStorage.getItem(key);
 		} catch {
-			return 'side';
+			return null;
+		}
+	}
+
+	function keep(key: string, value: string) {
+		try {
+			localStorage.setItem(key, value);
+		} catch {
+			// kept for this visit
 		}
 	}
 
 	function setMode(m: 'side' | 'center') {
 		panelPref = m;
-		try {
-			localStorage.setItem('pallino.taskPanel', m);
-		} catch {
-			// kept for this visit
-		}
+		keep('pallino.taskPanel', m);
 	}
 
 	function hrefWith(extra: Record<string, string | null>) {
@@ -163,19 +190,52 @@
 		} else void run(false);
 	}
 
+	// ---- the board: a card put in another column ----
+	/** [t] as it is now: another device may have changed it since it was drawn. */
+	function fresh(t: Task): Task {
+		return s.allTasks.find((x) => x.id === t.id) ?? t;
+	}
+
+	function canMoveTo(t: Task, c: BoardColumn): boolean {
+		return s.group != null && canMove(s.group, c, t, s.spaces, s.today, app.clock.now());
+	}
+
+	/** Puts [t] in column [c]: changed to be of it (completed with Complete's questions), with Undo. */
+	async function moveTo(t: Task, c: BoardColumn) {
+		if (!s.group || !canMoveTo(t, c)) return;
+		const moved = movedTo(s.group, c, t, s.today);
+		if (moved === 'complete') return toggle(t);
+		const undo = await vm.place(t, moved);
+		toast(`Moved “${t.title}” to ${c.label}`, undo);
+	}
+
 	// ---- the right click: what can be done to a task, without opening it ----
 	let menu = $state.raw<ContextMenuState | null>(null);
 	/** The task the menu is of: its row is marked while the menu is open, so that it is clear which one it is. */
 	let menuOf = $state.raw<TaskId | null>(null);
 	const armed = $derived(menu ? menuOf : null);
 
+	/** The task of a row or a card, with its space: a row by its place in the list, not looked for among every task. */
+	function taskOf(el: HTMLElement): { task: Task; space: Space } | null {
+		const id = el.dataset.task;
+		if (s.board) {
+			for (const c of s.board) for (const t of c.tasks) if (t.id === id) return { task: t, space: c.card(t).space };
+			return null;
+		}
+		const row = s.rows[Number(el.closest<HTMLElement>('[data-index]')?.dataset.index)];
+		return row?.kind === 'task' && row.key === id ? { task: row.task, space: row.space } : null;
+	}
+
 	function onContextMenu(e: MouseEvent) {
 		const at = menuTarget(e, '[data-task]');
-		// its row by its place in the list, not looked for among every task
-		const row = at && s.rows[Number(at.el.closest<HTMLElement>('[data-index]')?.dataset.index)];
-		if (!at || row?.kind !== 'task' || row.key !== at.el.dataset.task) return;
-		e.preventDefault();
-		const t = row.task;
+		if (at && openMenu(at)) e.preventDefault();
+	}
+
+	/** The menu of the task of a row or a card ([at]: a right click, or a long press on a phone); false for none. */
+	function openMenu(at: Hold): boolean {
+		const found = taskOf(at.el);
+		if (!found) return false;
+		const t = found.task;
 		/** The task as it is when a command is chosen: another device may have changed it since the menu opened. */
 		const now = () => s.allTasks.find((x) => x.id === t.id) ?? t;
 		const plan = (day: number | null) => void vm.update(plannedOn(now(), day, s.today));
@@ -191,11 +251,25 @@
 			x: at.x,
 			y: at.y,
 			label: t.title,
-			style: spaceStyle(row.space),
+			style: spaceStyle(found.space),
 			items: [
 				{ label: 'Edit…', icon: 'edit', hint: 'E', onclick: () => (editing = now()) },
 				{ label: t.done ? 'Reopen' : 'Complete', icon: t.done ? 'undo' : 'check', hint: 'X', onclick: () => void toggle(now()) },
 				...(t.done ? [] : [{ label: t.started ? 'Back to to-do' : 'In progress', icon: t.started ? 'pause' : 'play', onclick: () => void vm.setStarted(t.id, !t.started) }]),
+				// on the board: the columns it can go to, as dragging it there
+				...(s.board
+					? [
+							{
+								kind: 'group' as const,
+								label: 'Move to',
+								icon: 'board',
+								options: s.board
+									.map((c) => ({ c, on: c.tasks.some((x) => x.id === t.id) }))
+									.filter(({ c, on }) => on || canMoveTo(t, c))
+									.map(({ c, on }) => ({ label: c.sub && s.group === 'project' ? `${c.label} · ${c.sub}` : c.label, on, onclick: () => void moveTo(now(), c) }))
+							}
+						]
+					: []),
 				{ kind: 'rule' },
 				{
 					kind: 'chips',
@@ -232,6 +306,7 @@
 				{ label: 'Delete', icon: 'trash', hint: 'Del', danger: true, onclick: () => remove(now(), selectedId === t.id ? neighbourOf(t.id) : null) }
 			]
 		};
+		return true;
 	}
 
 	// ---- the keyboard ----
@@ -240,12 +315,29 @@
 		return !!el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable);
 	}
 
-	/** The task after [id] in the list (or before it, for the last): where the keyboard goes when [id] leaves it. */
+	/** The cards of the board as they are drawn, column by column (a long column shows its first ones). */
+	function boardGrid(): TaskId[][] {
+		return [...document.querySelectorAll<HTMLElement>('[data-column]')].map((col) =>
+			[...col.querySelectorAll<HTMLElement>('[data-task]')].map((el) => el.dataset.task as TaskId)
+		);
+	}
+
+	/**
+	 * The task after [id] in the list, or in its column of the board (or before it, for the last): where the keyboard
+	 * goes when [id] leaves it.
+	 */
 	function neighbourOf(id: TaskId): TaskId | null {
-		const keys = s.rows.filter((r) => r.kind === 'task').map((r) => r.key as TaskId);
-		const at = keys.indexOf(id);
-		if (at < 0) return null;
-		return keys[at + 1] ?? keys[at - 1] ?? null;
+		const lines = s.board ? boardGrid() : [s.rows.filter((r) => r.kind === 'task').map((r) => r.key as TaskId)];
+		for (const keys of lines) {
+			const at = keys.indexOf(id);
+			if (at >= 0) return keys[at + 1] ?? keys[at - 1] ?? null;
+		}
+		return null;
+	}
+
+	/** Whether [id] is in the list, or on the board. */
+	function shown(id: TaskId): boolean {
+		return s.board ? s.board.some((c) => c.tasks.some((x) => x.id === id)) : s.rows.some((r) => r.key === id);
 	}
 
 	/** After [action] on the selected task: if it has left the list (completed, deleted), the next one is selected. */
@@ -253,8 +345,8 @@
 		const next = neighbourOf(id);
 		await action();
 		// the list follows the database a moment later; a task that stays (a habit's next date) keeps the selection
-		for (let i = 0; i < 20 && s.rows.some((r) => r.key === id); i++) await new Promise((r) => setTimeout(r, 25));
-		if (selectedId === id && !s.rows.some((r) => r.key === id)) open(next);
+		for (let i = 0; i < 20 && shown(id); i++) await new Promise((r) => setTimeout(r, 25));
+		if (selectedId === id && !shown(id)) open(next);
 	}
 
 	function move(step: number) {
@@ -266,6 +358,25 @@
 		open(next.r.key as TaskId);
 	}
 
+	/** On the board: up and down its column, or to the next column with cards ([dx]), as high as it can. */
+	function moveOnBoard(dx: number, dy: number) {
+		const grid = boardGrid();
+		const col = grid.findIndex((keys) => selectedId != null && keys.includes(selectedId));
+		if (col < 0) {
+			const first = grid.find((keys) => keys.length > 0)?.[0];
+			if (first) open(first);
+			return;
+		}
+		const at = grid[col].indexOf(selectedId!);
+		if (dx === 0) {
+			open(grid[col][Math.min(grid[col].length - 1, Math.max(0, at + dy))]);
+			return;
+		}
+		for (let c = col + dx; c >= 0 && c < grid.length; c += dx) {
+			if (grid[c].length > 0) return open(grid[c][Math.min(at, grid[c].length - 1)]);
+		}
+	}
+
 	function onKeydown(e: KeyboardEvent) {
 		if (editing || confirm || filtersOpen || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (document.querySelector('dialog[open]')) return;
@@ -274,12 +385,24 @@
 			case 'j':
 			case 'ArrowDown':
 				e.preventDefault();
-				move(1);
+				if (s.board) moveOnBoard(0, 1);
+				else move(1);
 				break;
 			case 'k':
 			case 'ArrowUp':
 				e.preventDefault();
-				move(-1);
+				if (s.board) moveOnBoard(0, -1);
+				else move(-1);
+				break;
+			case 'ArrowLeft':
+			case 'ArrowRight':
+				if (!s.board) break;
+				e.preventDefault();
+				moveOnBoard(e.key === 'ArrowLeft' ? -1 : 1, 0);
+				break;
+			case 'v':
+				e.preventDefault();
+				setView(board ? 'list' : 'board');
 				break;
 			case 'Escape':
 				if (t) open(null);
@@ -335,59 +458,110 @@
 		<Chip pressed={quick === 'mine'} onclick={() => setQuick('mine')}>Assigned to me</Chip>
 	{/snippet}
 	{#snippet actions()}
+		{#if !phone.current}
+			<div class="views" role="group" aria-label="Show tasks as">
+				<button aria-pressed={!board} title="As a list (V)" onclick={() => setView('list')}><Icon name="tasks" size={18} />List</button>
+				<button aria-pressed={board} title="As a board (V)" onclick={() => setView('board')}><Icon name="board" size={18} />Board</button>
+			</div>
+		{/if}
 		<Chip solid round={phone.current} icon="filters" label={phone.current ? (s.moreFilters ? 'Filters (active)' : 'Filters') : undefined} badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)}>Filters</Chip>
 		{#if phone.current}<MoreMenu
 				items={[
 					{ label: 'Timeline', icon: 'timeline', href: '/timeline' },
 					{ label: 'Pomodoro', icon: 'tomato', href: '/pomodoro' },
-					{ label: 'Trash', icon: 'trash', href: '/trash' }
+					{ label: 'Trash', icon: 'trash', href: '/trash' },
+					board ? { label: 'Show as a list', icon: 'tasks', onclick: () => setView('list') } : { label: 'Show as a board', icon: 'board', onclick: () => setView('board') }
 				]}
 			/>{/if}
+	{/snippet}
+	{#snippet rows()}
+		{#if board}
+			<div class="groups scroll-row" role="group" aria-label="Group by">
+				<span class="by">Group by</span>
+				{#each BOARD_GROUPS.filter((g) => g.value !== 'space' || !scope.space) as g (g.value)}
+					<Chip small pressed={group === g.value} onclick={() => setGroup(g.value)}>{g.label}</Chip>
+				{/each}
+			</div>
+		{/if}
 	{/snippet}
 </PageHeader>
 
 <div class="panel" style={spaceStyle(s.space)}>
-	<section class="list-col" aria-label="Task list">
-		<div class="scroller" bind:this={scrollEl} {onscroll} oncontextmenu={onContextMenu} role="listbox" aria-label="Tasks" tabindex="-1" data-ready={s.loaded ? 'true' : undefined}>
-			{#if s.loaded && s.rows.length === 0}
-				<div class="empty">
-					<p>{quick || s.moreFilters ? 'No task matches these filters.' : phone.current ? 'Nothing to do here. Tap + to write a task.' : 'Nothing to do here.'}</p>
-					{#if s.moreFilters}<button onclick={() => vm.clearFilters()}>Reset filters</button>
-					{:else if !quick && !phone.current}<button onclick={() => openAdd('task')}>Add a task <span class="kbd">N</span></button>{/if}
-				</div>
+	{#if board}
+		<section class="board-col" aria-label="Task board">
+			{#if s.board && s.group}
+				<TaskBoard
+					columns={s.board}
+					group={s.group}
+					space={s.space}
+					{selectedId}
+					{armed}
+					today={s.today}
+					myInitials={initials}
+					ready={s.loaded}
+					canMove={(card, c) => canMoveTo(fresh(card.task), c)}
+					onopen={(card) => open(card.key === selectedId ? null : card.key)}
+					ontoggle={(card) => void toggle(fresh(card.task))}
+					onmove={(card, c) => void moveTo(fresh(card.task), c)}
+					oncontextmenu={onContextMenu}
+					onpress={(at) => void openMenu(underHeld(at))}
+					onlift={() => (menu = null)}
+				/>
 			{/if}
-			<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
-				{#each $virtualizer.getVirtualItems() as item (item.key)}
-					{@const row = s.rows[item.index]}
-					{#if row}
-						<div class="item" data-index={item.index} use:measure style:transform={`translateY(${item.start}px)`}>
-							{#if row.kind === 'header'}
-								<h2 class:first={row.first}>{row.label}{#if row.sub}<span>{row.sub}</span>{/if}</h2>
-							{:else}
-								<TaskRow
-									{row}
-									selected={row.key === selectedId}
-									armed={row.key === armed}
-									today={s.today}
-									myInitials={initials}
-									onopen={() => open(row.key === selectedId ? null : row.task.id)}
-									ontoggle={() => toggle(row.task)}
-									onexpand={() => vm.toggleExpanded(row.task.id)}
-								/>
-							{/if}
-						</div>
-					{/if}
-				{/each}
+		</section>
+	{:else}
+		<section class="list-col" aria-label="Task list">
+			<div
+				class="scroller"
+				bind:this={scrollEl}
+				{onscroll}
+				oncontextmenu={onContextMenu}
+				use:longPress={{ selector: '[data-task]', onpress: (at) => void openMenu(underHeld(at)) }}
+				role="listbox"
+				aria-label="Tasks"
+				tabindex="-1"
+				data-ready={s.loaded ? 'true' : undefined}
+			>
+				{#if s.loaded && s.rows.length === 0}
+					<div class="empty">
+						<p>{quick || s.moreFilters ? 'No task matches these filters.' : phone.current ? 'Nothing to do here. Tap + to write a task.' : 'Nothing to do here.'}</p>
+						{#if s.moreFilters}<button onclick={() => vm.clearFilters()}>Reset filters</button>
+						{:else if !quick && !phone.current}<button onclick={() => openAdd('task')}>Add a task <span class="kbd">N</span></button>{/if}
+					</div>
+				{/if}
+				<div class="sizer" style:height={`${$virtualizer.getTotalSize()}px`}>
+					{#each $virtualizer.getVirtualItems() as item (item.key)}
+						{@const row = s.rows[item.index]}
+						{#if row}
+							<div class="item" data-index={item.index} use:measure style:transform={`translateY(${item.start}px)`}>
+								{#if row.kind === 'header'}
+									<h2 class:first={row.first}>{row.label}{#if row.sub}<span>{row.sub}</span>{/if}</h2>
+								{:else}
+									<TaskRow
+										{row}
+										selected={row.key === selectedId}
+										armed={row.key === armed}
+										today={s.today}
+										myInitials={initials}
+										onopen={() => open(row.key === selectedId ? null : row.task.id)}
+										ontoggle={() => toggle(row.task)}
+										onexpand={() => vm.toggleExpanded(row.task.id)}
+									/>
+								{/if}
+							</div>
+						{/if}
+					{/each}
+				</div>
 			</div>
-		</div>
-		<BackToTop
-			shown={scrolled}
-			onclick={() => {
-				collapsed = false;
-				scrollEl?.scrollTo({ top: 0, behavior: 'smooth' });
-			}}
-		/>
-	</section>
+			<BackToTop
+				shown={scrolled}
+				onclick={() => {
+					collapsed = false;
+					scrollEl?.scrollTo({ top: 0, behavior: 'smooth' });
+				}}
+			/>
+		</section>
+	{/if}
 
 	{#if s.selected && mode === 'side'}
 		<aside class="detail-col" aria-label="Task details">
@@ -468,6 +642,53 @@
 {/if}
 
 <style>
+	/* List | Board, as the header's chips */
+	.views {
+		height: 36px;
+		padding: 2px;
+		border-radius: 999px;
+		border: 1px solid var(--frame-outline);
+		display: flex;
+		gap: 2px;
+	}
+	.views button {
+		height: 30px;
+		padding: 0 13px 0 10px;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--frame-title);
+		font-size: 14px;
+		font-weight: 500;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.views button:hover {
+		background: var(--frame-hover);
+	}
+	.views button[aria-pressed='true'] {
+		background: var(--frame-pill);
+		color: var(--frame-on-pill);
+		font-weight: 700;
+	}
+	.groups {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+	.by {
+		font-size: 14px;
+		color: var(--frame-muted);
+		margin-right: 4px;
+		flex: none;
+	}
+	.board-col {
+		flex: 1 1 480px;
+		min-width: 0;
+		display: flex;
+	}
 	.list-col {
 		flex: 1 1 480px;
 		min-width: 0;
@@ -534,6 +755,9 @@
 		overflow-y: auto;
 	}
 	@media (max-width: 860px) {
+		.groups {
+			padding: 12px 20px 0;
+		}
 		.list-col {
 			padding: 0;
 		}

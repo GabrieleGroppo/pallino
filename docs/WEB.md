@@ -205,8 +205,8 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **Il tasto destro** (27 novembre): su una task o sulla scheda di una nota, ciò che vi si può fare senza aprirla. Il menu
   (`ui/components/ContextMenu.svelte`) parte dal puntatore, e dall'altra parte dove la finestra finisce; ha la tastiera
   (frecce, `Esc`) e la restituisce dov'era; un clic fuori, uno scorrimento o un comando lo chiudono. La riga o la scheda
-  di cui è resta segnata finché è aperto. Sul telefono (la pressione lunga), con `Shift` o su parole selezionate resta
-  il menu del browser.
+  di cui è resta segnata finché è aperto. Con `Shift` o su parole selezionate resta il menu del browser. Sul telefono è
+  la pressione lunga (vedi sotto).
   - **Task**: Edit, Complete o Reopen, In progress; il giorno (Today, Tomorrow, Next week, No date) e la priorità in
     righe di chip; Assign to, con le persone dello spazio; la sua nota; Delete. Un'abitudine prende il nuovo giorno come
     quello della sua regola, e una task rimandata a un giorno dopo oggi non è più in corso (`logic/tasks/tasks.ts`,
@@ -216,8 +216,8 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **Una nota aperta è sul grigio anche in High colour** (27 novembre, sul computer): nella vista veloce, a pagina intera
   e affiancata non è più nel colore pieno del suo spazio, ma sul grigio della pagina con il suo testo, come in Low
   colour, e un bordo di 3 px nel colore dello spazio dice di chi è (`data-quiet` su `NotePane`; a pagina intera il bordo
-  è della sua area). Delle due affiancate quella scelta ha anche un anello bianco. Sul telefono resta nel suo colore,
-  come su Android.
+  è della sua area). Delle due affiancate quella scelta ha anche un anello bianco. Dal 27 novembre anche sul telefono
+  (vedi sotto).
 - **Vista veloce o pagina intera, a scelta** (27 novembre): *Expand* e *Back to the quick view* sono diventati un
   interruttore nella barra della nota, *Quick view | Whole page*, come *di lato* e *al centro* delle task. La nota scelta
   dopo in una lista si apre come è stata lasciata l'ultima (`pallino.noteView` in `localStorage`), anche dopo un
@@ -227,6 +227,57 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   sfumatura scura di ciascuno, come la cornice di ogni spazio; sul telefono i loro colori, come le testate. È dipinta
   fissa alla finestra (`--frame-paint` in `app.css`), così la nota a pagina intera sopra la lista e la barra laterale
   sopra la pagina la continuano; ciò che vi sta sopra è più chiaro, perché la sfumatura si veda.
+- **La board delle task** (27 novembre, sul computer e sul telefono): *List | Board* nella testata di Tasks (`V`; sul
+  telefono in ⋯) mostra le task in colonne, come una kanban; *Group by* sceglie le colonne. La scelta resta sul computer
+  (`pallino.taskView`, `pallino.taskBoard` in `localStorage`, come *di lato* e *al centro*). La logica è in
+  `ui/tasks/taskBoard.ts`, con i suoi test; le colonne in `TaskBoard.svelte`, le schede in `TaskCard.svelte`.
+  - **Colonne**: per *stato* To do, In progress (iniziata a mano, o la sua ora è venuta) e Completed; per *data* No
+    date, Overdue, Today, Tomorrow, Next 7 days, Later (Overdue, ed Earlier per le completate di giorni passati, solo
+    quando hanno qualcosa); per *priorità* Urgent, High, Medium, No priority; per *progetto* No project e i progetti
+    degli spazi mostrati (con *All spaces* il nome dello spazio accanto, la colonna nei suoi colori); per *persona* You,
+    le persone degli spazi, chi non c'è più ma ha ancora task, Nobody; per *spazio* (solo con *All spaces*) gli spazi.
+  - **Le schede**: ogni task che passa i filtri, anche una sottotask, con il titolo della genitrice sopra; una genitrice
+    conta le sue (`1/3`). Ciò che la colonna dice già non è ripetuto. In una colonna per giorno e ora, quelle senza data
+    in fondo, poi per priorità; le completate dalla più recente. Una colonna disegna le prime 6 schede, che la
+    riempiono, e altre 12 quando la si scorre vicino alla fine (il pulsante *Show 12 more* in fondo si preme da sé
+    entrando in vista, una colonna per frame); le schede sono fatte solo per le task disegnate.
+  - **Filtri**: quelli della lista (Today, Next 7 days, Assigned to me, Filters); per stato *Hide completed* non conta,
+    perché le completate sono una colonna.
+  - **Spostare** una scheda in un'altra colonna (trascinandola, o con *Move to* del tasto destro) la cambia: stato,
+    giorno (Today, Tomorrow, Later = fra una settimana, No date, come *plannedOn* del tasto destro), priorità, progetto,
+    persona, spazio (senza progetto, genitrice e nota, come nell'editor). Completed la completa con le domande di
+    Complete (le sottotask aperte), un'abitudine va alla data seguente. Ogni altro spostamento ha Undo, che rimette
+    anche le sottotask. Non si può mettere una task fra le Overdue, fra le Earlier o in Next 7 days (sono più giorni),
+    in un progetto o a una persona di un altro spazio, un'abitudine senza data, né in To do una task la cui ora è già
+    venuta (sarebbe in corso lo stesso): quelle colonne si spengono mentre la si trascina, e *Move to* non le ha.
+  - **Tastiera**: `J`/`K` o le frecce su e giù per la colonna, `←`/`→` alla colonna accanto che ha schede; gli altri
+    tasti di Tasks (`X`, `E`, `T`, `Delete`, `Esc`) come nella lista. La pagina della task di lato o al centro, come
+    nella lista.
+  - **Col mouse** il trascinamento è quello del browser (HTML5). **Col dito** (`pointer: coarse`) una pressione lunga
+    su una scheda apre il suo menu, con *Move to*; se poi il dito si muove, il menu se ne va e una copia della scheda lo
+    segue, la pagina non scorre, la board va di lato vicino ai suoi bordi, e lasciandola sopra una colonna ci va (come
+    il menu contestuale e il trascinamento di iOS). `tests/board.spec.ts` e `tests/long-press.spec.ts` lo provano su
+    Chromium e Firefox.
+- **Il bordo della task aperta** (27 novembre): al centro, sopra la pagina scurita, la scheda ha un bordo di 3 px nel
+  colore del suo spazio (grigio in Low colour), come una nota; di lato il bordo è più marcato, come quello delle schede
+  della board. In tema scuro si confondeva con lo sfondo dietro.
+- **La pressione lunga** (27 novembre, sul telefono): su una riga di Tasks, una scheda della board o una scheda di Notes
+  apre il menu del tasto destro, sotto ciò che si tiene premuto, con una breve vibrazione dove c'è
+  (`ui/components/longPress.ts`). 450 ms fermi (10 px di tolleranza: di più è uno scorrimento); poi il dito è della
+  pressione: la pagina non scorre e il clic che farebbe sollevandolo non apre la task. Il menu del browser (Android) e il
+  callout di iOS non vengono su quelle righe e schede. Delle note: Open ed Edit aprono la sua pagina, come un tocco;
+  niente *Open in a new tab*.
+- **La nota aperta sul telefono è sul grigio** (27 novembre, High colour): non più nel colore pieno del suo spazio da
+  bordo a bordo, che era troppo acceso, ma come sul computer (`data-quiet`): il grigio della pagina, il titolo
+  nell'inchiostro dello spazio, il suo pallino, Pin ed Edit nel suo colore, e una fascia di 4 px in alto, sotto la barra
+  del browser nello stesso colore.
+- **Esc e un dialogo riaperto subito** (27 novembre): `Esc` chiude il `<dialog>` del browser subito, ma l'evento `close`
+  arriva un attimo dopo; chi lo apre lo sapeva solo allora. Aperto di nuovo in quel momento (`Ctrl /` in Add, appena
+  chiusa la sua guida) restava chiuso. Ora lo dice l'evento `cancel`, che arriva subito (`ui/components/Dialog.svelte`).
+  Il test della guida di Add falliva così una volta su cinque; ora 60 su 60.
+- **Le icone si copiano** (27 novembre): ogni icona (`ui/components/Icon.svelte`) legge i suoi tracciati una volta e
+  poi li copia (`cloneNode`), invece di farli rileggere al browser da una stringa (`{@html}`) a ogni icona disegnata. Lo
+  stesso DOM; nel profilo della board era la funzione più costosa.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Misure
@@ -247,6 +298,27 @@ Playwright, Chromium headless con CPU rallentata 4× (CDP), dataset di 10.000 ta
 | WebAssembly di SQLite | da misurare | 398 KB compressi (in cache dopo la prima visita) |
 | KaTeX (alla prima formula) | fuori dal JavaScript iniziale | 85 KB compressi con mhchem + 3,5 KB di CSS; 20 font woff2, 254 KB, in cache |
 | Mermaid (al primo diagramma) | fuori dal JavaScript iniziale | 953 KB compressi, 3,6 MB in cache |
+
+### La board di 10.000 task (`tests/board-perf.spec.ts`, 27 novembre)
+
+Sul computer di sviluppo, con CPU rallentata 4× su Chromium (Firefox a piena velocità). Il calcolo delle colonne in
+Node (`taskBoard.bench.test.ts`, a piena velocità) è di 2,6–4,6 ms; era di 11–22 ms prima di chiavi numeriche per
+l'ordine, indici invece di un oggetto per task e schede fatte solo per quelle disegnate.
+
+| Cosa | Soglia | Chromium 4× | Firefox |
+| :--- | :--- | :--- | :--- |
+| Dalla lista alla board (per stato: tutte le 10.000) | < 100 ms | 57–60 ms ✓ | 17–21 ms ✓ |
+| Un altro *Group by* | < 100 ms | 34–51 ms ✓ | 15–35 ms ✓ |
+| Una scheda lasciata in un'altra colonna (scrittura nel database e 10.000 task rilette) | < 200 ms | 122–149 ms ✓ | 26–34 ms ✓ |
+| 12 schede in più in una colonna | < 100 ms | 6–13 ms ✓ | 7–11 ms ✓ |
+| Long task: passaggio alla board, *Group by*, dopo un drop | ≤ 70 ms | 50–60 ms ✓ | — |
+| Long task: un tasto, altre schede | ≤ 50 ms | 0 ✓ | — |
+
+La soglia dei long task della board è 70 ms, non i 50 della lista: la lista disegna le 15 righe che si vedono, la board
+disegna da capo le prime schede di ogni colonna; con la CPU normale sono circa 15 ms. All'inizio (50 schede per
+colonna, icone lette da una stringa) erano 172–231 ms per rispondere e long task di 230 ms. Sulla stessa macchina il
+test della lista (`perf.spec.ts`) dà il clic su un filtro in 35–40 ms senza long task, e la digitazione nella nota da
+150 KB con long task di 137–148 ms, anche su `dev` prima di questi cambi: un limite di questa macchina, non della board.
 
 Prima delle ottimizzazioni la digitazione nella nota grande dava long task di 1,7 s e l'apertura della nota 1,2 s: il
 titolo automatico rileggeva tutto il testo a ogni tasto. Ora il titolo legge solo l'inizio del testo, fino al primo

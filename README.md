@@ -16,6 +16,13 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   centro**, con sottotask, In progress, Tomorrow; editor con tutti i campi (giorno, ora, scadenza, promemoria,
   ripetizione, durata, persona, luogo, tag, nota, task genitore); completamento delle abitudini alla data seguente;
   Undo.
+- **Board** (*List | Board* in alto, o `V`): le task in colonne, come una kanban, raggruppate (*Group by*) per stato
+  (To do, In progress, Completed), data, priorità, progetto, persona o spazio. Una scheda trascinata in un'altra
+  colonna ne prende il valore, con Undo (in Completed si completa, come col suo cerchio); le colonne che non possono
+  prenderla si spengono mentre la si trascina, e il tasto destro ha *Move to*. Col dito: tenendo premuta una scheda si
+  apre il suo menu, e muovendo il dito la si porta in un'altra colonna. Le frecce vanno su e giù per una colonna e da
+  una colonna all'altra. Gli stessi filtri della lista; resta scelta sul computer. Una colonna disegna le prime schede
+  e le altre man mano che la si scorre: 10.000 task restano rapide.
 - **Due sezioni**, Tasks e Notes. Le liste e i bookmark sono note, come sul telefono: le schede di Notes (*All*,
   *Notes*, *Lists*, *Bookmarks*, con i conteggi) le filtrano; `/lists` e `/bookmarks` portano lì.
 - **Selettore degli spazi** (`S`): in cima alla barra laterale. La vista (Today, Lists, l'archivio…) resta cambiando
@@ -78,12 +85,12 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   Le note si cercano in un indice FTS5 (trigrammi: una parola si trova anche dentro un'altra, come sul telefono).
 - **Tasto destro** su una task o sulla scheda di una nota: ciò che vi si fa senza aprirla. Task: Edit, Complete, In
   progress, il giorno e la priorità, Assign to, la sua nota, Delete; note: Open, Edit, Open in a new tab, Pin, Archive,
-  Save as template, Delete. Il menu ha la tastiera; con `Shift`, su parole selezionate e sul telefono resta quello del
-  browser.
+  Save as template, Delete. Il menu ha la tastiera; con `Shift` e su parole selezionate resta quello del browser. Sul
+  telefono è la **pressione lunga**: lo stesso menu, sotto ciò che si tiene premuto.
 - **Profile**: nome, tema chiaro/scuro, **High colour** (di suo l'app ha cornice e intestazioni grigie, con il colore dello
   spazio su nome, icona e pulsanti principali, come sul telefono; High colour lo riporta su cornice e intestazioni, e con
-  *All spaces* la cornice passa per i colori di tutti; una nota aperta sul computer resta sul grigio, con il bordo nel
-  colore del suo spazio),
+  *All spaces* la cornice passa per i colori di tutti; una nota aperta resta sul grigio, sul computer con il bordo nel
+  colore del suo spazio, sul telefono con una fascia in alto),
   mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
   con l'app aperta; solo delle task tue o di nessuno, come sul telefono: quelle di un altro le ricorda a lui), backup e
   ripristino nel formato del telefono, note in `.zip` (Markdown o `.pallino`), demo, cancella tutto,
@@ -183,9 +190,10 @@ npm run build && npm run check:size && npm run test:e2e && npm run test:perf
 - `check:schema`: lo schema web è quello generato da Room (`schema/room/<n>.json`).
 - `check:size`: JavaScript iniziale compresso sotto i 200 KB.
 - `test:e2e`: Playwright su Chromium e Firefox (Welcome, Add, filtri, editor, note affiancate, ricarica, due schede,
-  offline, template, la scheda chiusa subito dopo aver scritto).
+  offline, template, la scheda chiusa subito dopo aver scritto, la board, la pressione lunga e il dito sulla board).
 - `test:perf`: le soglie di `docs/WEB.md` §2 sul dataset di 10.000 task e 2.000 note (`npm run gen:dataset`), e
-  Notes su un archivio realistico (le stesse task e 3.000 note da 0,5 a 30 KB, circa 14 MB di testo).
+  Notes su un archivio realistico (le stesse task e 3.000 note da 0,5 a 30 KB, circa 14 MB di testo), e la board delle
+  10.000 task.
 - `test:sync`: il motore di sync, da Node, contro un pallino-cloud vero (`TEST_CLOUD_URL=http://127.0.0.1:8080`, con
   registrazione aperta): due browser di un account, eliminazioni, conflitti di testo e versioni, spazi condivisi, giri a
   più pagine, ID della demo, record rifiutati, cambio di account. Senza `TEST_CLOUD_URL` è saltato.
