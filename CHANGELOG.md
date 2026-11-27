@@ -19,6 +19,23 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- The release stack serves pallino-web e26e767. In the web app the tasks can be seen as a board, as a kanban: *List |
+  Board* in Tasks, and *Group by* chooses the columns (status, date, priority, project, person, space). A card dragged
+  to another column takes its value, with Undo; 10,000 tasks stay quick. On a phone a long press on a task, a board's
+  card or a note's card opens the menu of the right click, and on the board moving the finger takes the card to another
+  column. Nothing changes in the deploy.
+
+### Changed
+
+- The web app in high colour: a note open on a phone is on the page's grey, with a band of its space's colour along the
+  top, instead of in that colour from edge to edge; the open task has an edge in its space's colour.
+
+### Fixed
+
+- The web app: a dialog asked for again just after Esc closed it (Add's guide) opens instead of staying closed.
+
 ## [0.11.0] - 2026-11-27
 
 ### Added
