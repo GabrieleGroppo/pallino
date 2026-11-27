@@ -39,7 +39,7 @@
 
 	/** Over that list, in the quick view; the address stays the note's, as when it is opened from its card. */
 	async function quickView(editing: boolean) {
-		await goto(listHref(), { replaceState: true, state: { note: { id, edit: editing } } });
+		await goto(listHref(), { replaceState: true, state: { note: { id, full: false, edit: editing } } });
 		replaceState(noteHref(id), page.state);
 	}
 	// a note just made (a template used, a new template) opens ready to write
@@ -130,12 +130,12 @@
 		justify-content: center;
 		margin: 12px 12px 12px 0;
 		border-radius: var(--radius-page);
-		background: var(--pane-bg);
+		/* the note's own grey (NotePane, data-quiet); in high colour with its space's colour for edge */
+		background: var(--backdrop);
 		overflow: hidden;
 	}
-	/* the note's own grey, in low colour */
-	:global(:root[data-colour='low']) .area {
-		background: var(--backdrop);
+	:global(:root:not([data-colour='low'])) .area {
+		border: 3px solid var(--main);
 	}
 	.split-area {
 		flex: 1;
@@ -171,10 +171,16 @@
 		background: var(--frame-title);
 	}
 	@media (max-width: 860px) {
-		/* a page of its own, to the edges, as on Android */
-		.area {
+		/* a page of its own, to the edges, as on Android: in high colour in its space's colour */
+		.area,
+		:global(:root:not([data-colour='low'])) .area {
 			margin: 0;
 			border-radius: 0;
+			border: 0;
+			background: var(--pane-bg);
+		}
+		:global(:root[data-colour='low']) .area {
+			background: var(--backdrop);
 		}
 		.split-area {
 			flex-direction: column;

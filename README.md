@@ -40,7 +40,7 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Filtri salvati** in Notes: **+** accanto alle schede sceglie tipo, pinned, checklist e tag e li tiene con un nome; un clic
   li applica o li toglie, ⋯ (o il tasto destro) li rinomina o li elimina, con Undo. Spazio e progetto non ne fanno parte; uno
   su un tag che lì non c'è non si vede. Vanno nei backup, con quelli del telefono.
-- **Notes**: schede (Pinned e Others), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina o **due note affiancate** con la maniglia
+- **Notes**: schede (Pinned e Others), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina (*Quick view* o *Whole page* nella sua barra: le prossime si aprono così) o **due note affiancate** con la maniglia
   per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
   scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; **diagrammi**
@@ -76,8 +76,14 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   rimette le lettere). La (i) in alto, o `Ctrl /`, apre la guida: la racconta Pallino, la mascotte. **Search** (`Ctrl K` o `/`): task e note, anche
   "due this week", "assigned to me", il nome di uno spazio; sotto ogni nota trovata, la riga dove compare la parola.
   Le note si cercano in un indice FTS5 (trigrammi: una parola si trova anche dentro un'altra, come sul telefono).
+- **Tasto destro** su una task o sulla scheda di una nota: ciò che vi si fa senza aprirla. Task: Edit, Complete, In
+  progress, il giorno e la priorità, Assign to, la sua nota, Delete; note: Open, Edit, Open in a new tab, Pin, Archive,
+  Save as template, Delete. Il menu ha la tastiera; con `Shift`, su parole selezionate e sul telefono resta quello del
+  browser.
 - **Profile**: nome, tema chiaro/scuro, **High colour** (di suo l'app ha cornice e intestazioni grigie, con il colore dello
-  spazio su nome, icona e pulsanti principali, come sul telefono; High colour lo riporta su cornice e intestazioni),
+  spazio su nome, icona e pulsanti principali, come sul telefono; High colour lo riporta su cornice e intestazioni, e con
+  *All spaces* la cornice passa per i colori di tutti; una nota aperta sul computer resta sul grigio, con il bordo nel
+  colore del suo spazio),
   mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
   con l'app aperta; solo delle task tue o di nessuno, come sul telefono: quelle di un altro le ricorda a lui), backup e
   ripristino nel formato del telefono, note in `.zip` (Markdown o `.pallino`), demo, cancella tutto,

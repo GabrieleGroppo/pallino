@@ -14,6 +14,7 @@
 	let {
 		row,
 		selected,
+		armed = false,
 		today,
 		myInitials,
 		onopen,
@@ -22,6 +23,8 @@
 	}: {
 		row: Row;
 		selected: boolean;
+		/** Its right-click menu is open. */
+		armed?: boolean;
 		today: number;
 		myInitials: string;
 		onopen: () => void;
@@ -36,6 +39,7 @@
 <div
 	class="row"
 	class:selected
+	class:armed
 	class:done={t.done}
 	style={spaceStyle(row.space)}
 	style:margin-left={`${row.level * (phone.current ? 24 : 38)}px`}
@@ -111,6 +115,18 @@
 	.row.selected {
 		background: var(--tint-faint);
 		box-shadow: inset 0 0 0 1.5px var(--tint);
+	}
+	/* the task a menu is of: a ring drawn as the menu opens, there while it is (less motion: app.css) */
+	.row.armed {
+		background: var(--tint-faint);
+		box-shadow: inset 0 0 0 2px var(--main);
+		animation: armed 0.28s ease-out;
+	}
+	@keyframes armed {
+		from {
+			box-shadow: inset 0 0 0 7px color-mix(in srgb, var(--main) 35%, transparent);
+			transform: scale(0.985);
+		}
 	}
 	.tick {
 		position: relative;

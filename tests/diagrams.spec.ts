@@ -112,13 +112,11 @@ test.describe('Diagrams', () => {
 		const img = pane.getByRole('img', { name: 'Diagram: flowchart' });
 		await expect(img).toBeVisible();
 		const light = await svgOf(img);
-		// white ink on the space's colour
-		expect(light).toContain('fill:#ffffff');
-		await page.evaluate(() => (document.documentElement.dataset.colour = document.documentElement.dataset.colour === 'low' ? '' : 'low'));
-		await expect.poll(() => svgOf(img)).not.toBe(light);
-		expect(await svgOf(img)).toContain('fill:#1b1b21');
+		// on the computer a note is on the page's grey in high colour too: the page's ink
+		expect(light).toContain('fill:#1b1b21');
 		await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'));
-		await expect.poll(() => svgOf(img)).toContain('fill:#ededf2');
+		await expect.poll(() => svgOf(img)).not.toBe(light);
+		expect(await svgOf(img)).toContain('fill:#ededf2');
 	});
 
 	test('a click opens it on the whole screen: the wheel and + make it larger, Esc closes it and not the note', async ({ page }) => {
