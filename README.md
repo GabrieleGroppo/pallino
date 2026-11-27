@@ -597,18 +597,20 @@ database e nel backup.
 grigie (chiare o scure, col tema) con il testo della pagina; il colore dello spazio è solo sul nome, sui pallini e sui
 pulsanti principali (invio su Add, Done, Edit, scelte attive), e le schede delle note sono neutre. **High** è come
 Pallino sul web: intestazioni nel colore dello spazio, schede delle note nella sua tinta, e una nota aperta sul grigio,
-con il titolo nell'inchiostro dello spazio e un bordo nel suo colore attorno alla pagina (la barra di stato dello
-stesso colore). **Extra high** colora anche la nota aperta, da bordo a bordo, come faceva prima *High colour*. La
+con il titolo nell'inchiostro dello spazio, una fascia nel colore dello spazio in alto (sotto la barra di stato, dello
+stesso colore) e una linea sottile lungo i lati e il fondo, che in basso segue gli angoli arrotondati dello schermo
+(Android 12+ li dice, `screenCorners()` in `ui/common`), così resta spessa uguale anche in curva. **Extra high** colora anche la nota aperta, da bordo a bordo, come faceva prima *High colour*. La
 scelta si salva come `colour` (`low`, `high`, `extra`), e accanto resta `lowColour` per le versioni precedenti e per
 il web (`false` per High ed Extra high); chi non ha mai scelto è in Low, un vecchio backup con `lowColour=false` torna
 in High. Nel codice ogni schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e
 la nota aperta da `Space.noteHeader` e `Space.noteEdge`, così le modalità stanno in un posto solo.
 
-**Size: Standard, Small**: Profilo → *Appearance* → *Size*. **Small** compatta la cima delle schermate: il titolo di
-Tasks, Notes, Focus e Timeline passa da 40 a 24 sp, con lo spazio (su Focus e Timeline) e il riassunto su una riga
-sola, le chip sono più basse e vicine, e il titolo di una nota aperta e di una task è più piccolo; i pulsanti restano
-grandi per il dito. Così si vede di più della lista o del testo. Le misure sono in `HeaderSizes` (`ui/theme`), il
-titolo delle panoramiche in `OverviewTitle` (`ui/common`). Si salva come `size` (`standard`, `small`).
+**Size: Standard, Small**: Profilo → *Appearance* → *Size*. **Small** compatta la cima delle schermate: su Tasks,
+Notes, Focus e Timeline il titolo grande non c'è più, e titolo e riassunto (con lo spazio, su Focus e Timeline) stanno
+nella barra in alto, accanto a ☰; le chip sono più basse e vicine, e il titolo di una nota aperta e di una task è più
+piccolo. Il testo delle note e i pulsanti restano come sono. Così si vede di più della lista o del testo. Le misure
+sono in `HeaderSizes` (`ui/theme`), la barra in `MenuBar` (`ui/menu`), il titolo grande in `OverviewTitle`
+(`ui/common`; Archive e Templates, senza barra, lo tengono più piccolo). Si salva come `size` (`standard`, `small`).
 
 **Material You**: Profilo → *Appearance* → *Material You* (solo da Android 12, prima l'interruttore non c'è).
 Pagine, fogli, menu, schede, testo e controlli neutri prendono i colori dello sfondo del telefono, nel tema chiaro o

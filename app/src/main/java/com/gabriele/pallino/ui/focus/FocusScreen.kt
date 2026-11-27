@@ -153,21 +153,23 @@ private fun FocusList(
     val today = state.todayQueue.size
 
     val h = selectedSpace?.header ?: NeutralHeader
+    val focusSummary = "${selectedSpace?.name ?: "All spaces"} · ${ranked.size} open, ranked by importance"
     // scrolling the ranking takes the title up; Review today stays
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(h.bg).nestedScroll(collapsing.connection)) {
         Box(Modifier.statusBarsPadding()) {
             // the pomodoro next to Search, in the bar that stays: its countdown is seen with the title gone up too
-            MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch, beforeSearch = {
+            MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch, summary = focusSummary, beforeSearch = {
                 PomodoroButton(pomodoro, if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f), h.fg, onOpenPomodoro)
             })
         }
         Column(
-            Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = if (Appearance.compact) 12.dp else 16.dp),
-            verticalArrangement = Arrangement.spacedBy(if (Appearance.compact) 12.dp else 18.dp),
+            Modifier.padding(start = 24.dp, end = 20.dp, top = if (Appearance.compact) 12.dp else HeaderSizes.titleTop, bottom = if (Appearance.compact) 12.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            OverviewTitle(
+            // small, the title is in the bar
+            if (!Appearance.compact) OverviewTitle(
                 "Focus", h, "${ranked.size} open, ranked by importance", Modifier.collapsible(collapsing),
                 place = selectedSpace?.name ?: "All spaces", summaryIcon = AppIcons.Sparkle,
             )

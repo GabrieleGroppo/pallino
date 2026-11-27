@@ -12,6 +12,7 @@ import com.gabriele.pallino.ui.common.CollapsingHeaderState
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.OverviewTitle
+import com.gabriele.pallino.ui.common.screenCorners
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -306,24 +307,22 @@ fun NotesScreen(
     Box(Modifier.fillMaxSize().background(main)) {
     Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
         Column(Modifier.statusBarsPadding()) {
-            if (menu != null) MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch) {
+            val summary = "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +
+                (if (archive) " archived" else "") +
+                (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: "") +
+                (if (menu == null) "" else if (sp == null) " · all spaces" else if (projectName != null) " · " + sp.name else "")
+            if (menu != null) MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, summary = summary) {
                 if (!selecting) {
                     filtersButton()
                     moreButton()
                 }
             }
-            Row(
-                Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = if (menu != null) HeaderSizes.titleTop else HeaderSizes.titleTop * 2),
+            // small, the title is in the bar (the archive and the templates, without one, keep it here, smaller)
+            if (menu == null || !Appearance.compact) Row(
+                Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = if (menu != null) HeaderSizes.titleTop else 16.dp),
                 verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OverviewTitle(
-                    title, h,
-                    "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +
-                        (if (archive) " archived" else "") +
-                        (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: "") +
-                        (if (menu == null) "" else if (sp == null) " · all spaces" else if (projectName != null) " · " + sp.name else ""),
-                    Modifier.weight(1f),
-                )
+                OverviewTitle(title, h, summary, Modifier.weight(1f))
                 if (archive && !selecting) filtersButton()
                 if (templates) {
                     RoundIconButton(AppIcons.Plus, "New template", { state.newTemplateSpace?.let(onCreateTemplate) }, iconSize = 22.dp, background = fill, tint = h.fg)
@@ -682,9 +681,12 @@ fun NoteDetailScreen(
     val stillEditing by rememberUpdatedState(editing)
     DisposableEffect(noteId) { onDispose { if (stillEditing) onAction(NoteAction.FinishedEditing) } }
 
-    // in extra high colour the note is in its space's colour; else on the grey, in high colour inside an edge of it
+    // in extra high colour the note is in its space's colour; else on the grey, in high colour inside an edge of it:
+    // a band at the top, under the status bar in the same colour, and a thin line along the sides and the bottom that
+    // follows the screen's own rounded corners, so it is as thick round them as along the sides
     val h = c.noteHeader
     val edge = c.noteEdge
+    val corners = screenCorners()
     // the title in the space's ink inside that edge, as on the web; else in the note's text colour
     val titleInk = if (edge != null) h.title else h.fg
     Box(Modifier.fillMaxSize().then(if (edge != null) Modifier.background(edge) else Modifier)) {
@@ -692,8 +694,21 @@ fun NoteDetailScreen(
             Modifier
                 .fillMaxSize()
                 .then(
-                    if (edge != null) Modifier.statusBarsPadding().padding(NoteEdgeWidth).clip(RoundedCornerShape(28.dp)).background(h.bg)
-                    else Modifier.background(h.bg).statusBarsPadding(),
+                    if (edge != null) {
+                        Modifier
+                            .statusBarsPadding()
+                            .padding(start = NoteEdgeSide, end = NoteEdgeSide, top = NoteEdgeTop, bottom = NoteEdgeSide)
+                            .clip(
+                                RoundedCornerShape(
+                                    topStart = 24.dp, topEnd = 24.dp,
+                                    bottomStart = (corners.bottomStart - NoteEdgeSide).coerceAtLeast(0.dp),
+                                    bottomEnd = (corners.bottomEnd - NoteEdgeSide).coerceAtLeast(0.dp),
+                                ),
+                            )
+                            .background(h.bg)
+                    } else {
+                        Modifier.background(h.bg).statusBarsPadding()
+                    },
                 )
                 .navigationBarsPadding()
                 .imePadding()
@@ -1305,5 +1320,8 @@ private fun RowChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label
 /** The room left under the text being written, so its last lines scroll out from under the floating buttons. */
 private val FLOATING_ROOM = 136.dp
 
-/** How wide the edge of an open note is in high colour ([noteEdge]), at its sides and below the status bar. */
-private val NoteEdgeWidth = 4.dp
+/** The edge of an open note in high colour ([noteEdge]): the band under the status bar… */
+private val NoteEdgeTop = 12.dp
+
+/** …and the line along the sides and the bottom. */
+private val NoteEdgeSide = 3.dp

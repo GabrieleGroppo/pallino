@@ -119,9 +119,11 @@ fun TimelineScreen(
     Box(Modifier.fillMaxSize().background(h.bg)) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             val title = dayLabel(day, state.today).let { if (it == "Overdue") dateLabel(day) else it }
-            Box(Modifier.statusBarsPadding()) { MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch) }
+            val place = selectedSpace?.name ?: "All spaces"
+            Box(Modifier.statusBarsPadding()) { MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, summary = "$place · ${summary(state)}") }
             Column(Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = HeaderSizes.chipsBottom - 4.dp)) {
-                OverviewTitle(title, h, summary(state), Modifier.collapsible(collapsing), place = selectedSpace?.name ?: "All spaces")
+                // small, the title is in the bar
+                if (!Appearance.compact) OverviewTitle(title, h, summary(state), Modifier.collapsible(collapsing), place = place)
                 // today and the days after it
                 Row(Modifier.fillMaxWidth().padding(top = if (Appearance.compact) 10.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     state.days.forEach { d ->
