@@ -5,6 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.gabriele.pallino.data.Space
+import com.gabriele.pallino.data.settings.ColourMode
 
 /**
  * Material's colours, for what the app takes from it as is (dialogs, menus, text fields, switches). The light
@@ -65,17 +66,35 @@ data class Header(
 
 /** The header in this space's colour. */
 val Space.header: Header
-    get() = if (Appearance.lowColour) {
-        Header(
-            bg = Ink.Backdrop, fg = Ink.Text, fill = Ink.NeutralContainer, line = Ink.Outline,
-            strong = main, onStrong = Color.White, title = ink, accent = main,
-        )
-    } else {
-        Header(
-            bg = main, fg = Color.White, fill = OnColorFill, line = Color.White.copy(alpha = 0.7f),
-            strong = Color.White, onStrong = dark, title = Color.White, accent = Color.White,
-        )
-    }
+    get() = if (Appearance.lowColour) quietHeader else colouredHeader
+
+/**
+ * Behind an open note: in extra high colour the space's colour, as its header; else the grey of low colour, with the
+ * space's colour on its name, its dot and the main buttons (in high colour [noteEdge] says whose it is).
+ */
+val Space.noteHeader: Header
+    get() = if (Appearance.colour == ColourMode.Extra) colouredHeader else quietHeader
+
+/** Low colour's header: the page's grey and text. */
+private val Space.quietHeader: Header
+    get() = Header(
+        bg = Ink.Backdrop, fg = Ink.Text, fill = Ink.NeutralContainer, line = Ink.Outline,
+        strong = main, onStrong = Color.White, title = ink, accent = main,
+    )
+
+/** High colour's header: the space's colour, with white on it. */
+private val Space.colouredHeader: Header
+    get() = Header(
+        bg = main, fg = Color.White, fill = OnColorFill, line = Color.White.copy(alpha = 0.7f),
+        strong = Color.White, onStrong = dark, title = Color.White, accent = Color.White,
+    )
+
+/**
+ * The edge of an open note in high colour, in its space's colour: on the grey of the note, it says at a glance whose it
+ * is (as Pallino on the web, on a phone a band at the top). Null in low colour, where nothing marks it, and in extra
+ * high colour, where the whole note is in it.
+ */
+val Space.noteEdge: Color? get() = if (Appearance.colour == ColourMode.High) main else null
 
 /** The charcoal header of Focus, Profile and "all spaces". */
 val NeutralHeader: Header

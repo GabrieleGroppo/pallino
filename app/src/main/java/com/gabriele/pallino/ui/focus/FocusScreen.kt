@@ -7,6 +7,7 @@ import com.gabriele.pallino.ui.spaces.SpaceRail
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.HoldPageGestures
+import com.gabriele.pallino.ui.common.OverviewTitle
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import java.time.LocalDate
 import com.gabriele.pallino.ui.*
@@ -163,17 +164,13 @@ private fun FocusList(
             })
         }
         Column(
-            Modifier.padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = if (Appearance.compact) 12.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (Appearance.compact) 12.dp else 18.dp),
         ) {
-            Column(Modifier.collapsible(collapsing)) {
-                Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
-                    Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
-                    Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
-                }
-            }
+            OverviewTitle(
+                "Focus", h, "${ranked.size} open, ranked by importance", Modifier.collapsible(collapsing),
+                place = selectedSpace?.name ?: "All spaces", summaryIcon = AppIcons.Sparkle,
+            )
             // review today, Tinder style
             Row(
                 Modifier

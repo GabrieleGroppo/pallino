@@ -11,6 +11,7 @@ import com.gabriele.pallino.logic.NoteKind
 import com.gabriele.pallino.ui.common.CollapsingHeaderState
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
+import com.gabriele.pallino.ui.common.OverviewTitle
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -312,19 +313,17 @@ fun NotesScreen(
                 }
             }
             Row(
-                Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = if (menu != null) 8.dp else 16.dp),
+                Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = if (menu != null) HeaderSizes.titleTop else HeaderSizes.titleTop * 2),
                 verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                    Text(
-                        "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +
-                            (if (archive) " archived" else "") +
-                            (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: "") +
-                            (if (menu == null) "" else if (sp == null) " · all spaces" else if (projectName != null) " · " + sp.name else ""),
-                        color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
+                OverviewTitle(
+                    title, h,
+                    "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +
+                        (if (archive) " archived" else "") +
+                        (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: "") +
+                        (if (menu == null) "" else if (sp == null) " · all spaces" else if (projectName != null) " · " + sp.name else ""),
+                    Modifier.weight(1f),
+                )
                 if (archive && !selecting) filtersButton()
                 if (templates) {
                     RoundIconButton(AppIcons.Plus, "New template", { state.newTemplateSpace?.let(onCreateTemplate) }, iconSize = 22.dp, background = fill, tint = h.fg)
@@ -336,7 +335,7 @@ fun NotesScreen(
             Row(
                 Modifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (menu == null && tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = HeaderSizes.chipsTop, bottom = if (menu == null && tagsHere.isEmpty() && spaceProjects.isEmpty()) HeaderSizes.chipsBottom else HeaderSizes.rowGap),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (menu != null) {
@@ -345,7 +344,7 @@ fun NotesScreen(
                         Triple("All", NoteKind.Any, null), Triple("Notes", NoteKind.Text, AppIcons.NoteDoc),
                         Triple("Lists", NoteKind.Lists, AppIcons.Bullets), Triple("Bookmarks", NoteKind.Bookmarks, AppIcons.Bookmark),
                     ).forEach { (name, kind, icon) ->
-                        ScopeChip(name, filters.kind == kind, null, h.strong, h.onStrong, h, height = 40.dp, icon = icon) {
+                        ScopeChip(name, filters.kind == kind, null, h.strong, h.onStrong, h, height = HeaderSizes.chip, icon = icon) {
                             onAction(NotesAction.FiltersChanged(filters.copy(kind = kind)))
                         }
                     }
@@ -360,13 +359,13 @@ fun NotesScreen(
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, bottom = if (tagsHere.isEmpty()) 24.dp else 10.dp),
+                        .padding(start = 24.dp, end = 24.dp, bottom = if (tagsHere.isEmpty()) HeaderSizes.chipsBottom else HeaderSizes.rowGap),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ScopeChip("All projects", projectFilter == null, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(null) }
-                    if (!templates) ScopeChip("No project", projectFilter == NO_PROJECT, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(NO_PROJECT) }
+                    ScopeChip("All projects", projectFilter == null, null, h.strong, h.onStrong, h, height = HeaderSizes.smallChip) { pickProject(null) }
+                    if (!templates) ScopeChip("No project", projectFilter == NO_PROJECT, null, h.strong, h.onStrong, h, height = HeaderSizes.smallChip) { pickProject(NO_PROJECT) }
                     spaceProjects.forEach { p ->
-                        ScopeChip(p.name, projectFilter == p.id.value, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(p.id.value) }
+                        ScopeChip(p.name, projectFilter == p.id.value, null, h.strong, h.onStrong, h, height = HeaderSizes.smallChip) { pickProject(p.id.value) }
                     }
                 }
             }
@@ -380,7 +379,7 @@ fun NotesScreen(
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+                        .padding(start = 24.dp, end = 24.dp, bottom = HeaderSizes.chipsBottom - 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     tagsHere.forEach { t ->
@@ -388,7 +387,7 @@ fun NotesScreen(
                         Pill(
                             onClick = { pickTag(if (on) null else t) },
                             background = if (on) h.strong else h.fill,
-                            height = 36.dp,
+                            height = HeaderSizes.smallChip,
                             startPad = 12.dp,
                             endPad = 12.dp,
                             modifier = Modifier.semantics { contentDescription = if (on) "#$t, selected" else "Filter by #$t" },
@@ -683,17 +682,23 @@ fun NoteDetailScreen(
     val stillEditing by rememberUpdatedState(editing)
     DisposableEffect(noteId) { onDispose { if (stillEditing) onAction(NoteAction.FinishedEditing) } }
 
-    val h = c.header
-    Box(Modifier.fillMaxSize()) {
+    // in extra high colour the note is in its space's colour; else on the grey, in high colour inside an edge of it
+    val h = c.noteHeader
+    val edge = c.noteEdge
+    // the title in the space's ink inside that edge, as on the web; else in the note's text colour
+    val titleInk = if (edge != null) h.title else h.fg
+    Box(Modifier.fillMaxSize().then(if (edge != null) Modifier.background(edge) else Modifier)) {
         Column(
             Modifier
                 .fillMaxSize()
-                .background(h.bg)
-                .statusBarsPadding()
+                .then(
+                    if (edge != null) Modifier.statusBarsPadding().padding(NoteEdgeWidth).clip(RoundedCornerShape(28.dp)).background(h.bg)
+                    else Modifier.background(h.bg).statusBarsPadding(),
+                )
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(start = 20.dp, end = 20.dp, top = if (Appearance.compact) 10.dp else 16.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(if (Appearance.compact) 8.dp else 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
@@ -834,7 +839,7 @@ fun NoteDetailScreen(
             }
 
             if (editing) {
-                val titleStyle = NoteText.title.copy(color = h.fg)
+                val titleStyle = NoteText.title.copy(color = titleInk)
                 val titleField: @Composable () -> Unit = {
                 BasicTextField(
                     value = title,
@@ -849,7 +854,7 @@ fun NoteDetailScreen(
                         Box(Modifier.padding(start = WritingGutter)) {
                             // emptied, the title the note will take from its text
                             if (title.text.isEmpty()) {
-                                Text(state.titleFromText, style = titleStyle.copy(color = h.fg.copy(alpha = 0.5f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(state.titleFromText, style = titleStyle.copy(color = titleInk.copy(alpha = 0.5f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             inner()
                         }
@@ -892,7 +897,7 @@ fun NoteDetailScreen(
                     if (bodyFocused) NoteShortcuts(body, state.templates, state.spaces) { body = it; save(b = it.text) }
                 }
             } else {
-                val shownTitle: @Composable () -> Unit = { Text(shown.title, style = NoteText.title, color = h.fg, modifier = Modifier.padding(bottom = 6.dp)) }
+                val shownTitle: @Composable () -> Unit = { Text(shown.title, style = NoteText.title, color = titleInk, modifier = Modifier.padding(bottom = 6.dp)) }
                 // tags written back go after the text: the lines of the note's to-dos stay where they are
                 if (bookmark != null) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1262,13 +1267,15 @@ private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 260.dp)
-                    .background(c.header.bg, RoundedCornerShape(18.dp))
+                    .background(c.noteHeader.bg, RoundedCornerShape(18.dp))
+                    // as the open note: in high colour on the grey, inside an edge of its space's colour
+                    .then(c.noteEdge?.let { Modifier.border(3.dp, it, RoundedCornerShape(18.dp)) } ?: Modifier)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(merged.title, color = c.header.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                TitleRule(c.header.fg.copy(alpha = 0.28f))
-                NotePreview(merged.body, c.header, Modifier.heightIn(max = 200.dp)) {}
+                Text(merged.title, color = c.noteHeader.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                TitleRule(c.noteHeader.fg.copy(alpha = 0.28f))
+                NotePreview(merged.body, c.noteHeader, Modifier.heightIn(max = 200.dp)) {}
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Pill(onClick = onDismiss, background = Ink.Chip, height = 52.dp, modifier = Modifier.weight(1f)) {
@@ -1297,3 +1304,6 @@ private fun RowChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label
 
 /** The room left under the text being written, so its last lines scroll out from under the floating buttons. */
 private val FLOATING_ROOM = 136.dp
+
+/** How wide the edge of an open note is in high colour ([noteEdge]), at its sides and below the status bar. */
+private val NoteEdgeWidth = 4.dp

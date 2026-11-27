@@ -3,6 +3,7 @@ package com.gabriele.pallino.ui.tasks
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.HoldPageGestures
+import com.gabriele.pallino.ui.common.OverviewTitle
 import com.gabriele.pallino.ui.menu.AddButton
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
@@ -215,12 +216,11 @@ fun TasksScreen(
             Column(Modifier.statusBarsPadding()) {
                 MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch) { filtersButton() }
                 Row(
-                    Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = 8.dp),
+                    Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(title, color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                        Text("$openCount open$where", color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                        OverviewTitle(title, h, "$openCount open$where")
                         if (filterNoteTitle != null) {
                             Pill(
                                 onClick = onClearNoteFilter,
@@ -240,7 +240,7 @@ fun TasksScreen(
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
+                        .padding(start = 24.dp, end = 24.dp, top = HeaderSizes.chipsTop, bottom = HeaderSizes.chipsBottom),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // the menu picks the space and the project; here, the views of the web app
@@ -250,7 +250,7 @@ fun TasksScreen(
                         "Next 7 days" to filters.copy(day = DayFilter.Week, who = null),
                         "Assigned to me" to filters.copy(day = DayFilter.Any, who = ME),
                     ).forEach { (name, view) ->
-                        ScopeChip(name, filters == view, null, h.strong, h.onStrong, h, height = 40.dp) { setFilters(view) }
+                        ScopeChip(name, filters == view, null, h.strong, h.onStrong, h, height = HeaderSizes.chip) { setFilters(view) }
                     }
                 }
             }

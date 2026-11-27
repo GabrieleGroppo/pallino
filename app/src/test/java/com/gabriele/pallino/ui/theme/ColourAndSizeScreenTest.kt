@@ -1,0 +1,150 @@
+package com.gabriele.pallino.ui.theme
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import com.gabriele.pallino.MainActivity
+import com.gabriele.pallino.PallinoApp
+import com.gabriele.pallino.data.DataEditor
+import com.gabriele.pallino.data.UNIVERSITY
+import com.gabriele.pallino.data.demoStore
+import com.gabriele.pallino.data.local.RoomPersistence
+import com.gabriele.pallino.data.settings.AppSettings
+import com.gabriele.pallino.data.settings.ColourMode
+import com.gabriele.pallino.data.settings.UiSize
+import com.gabriele.pallino.data.store
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Profile → Colour and Size in the real app, on the demo's data: what they change on Tasks, Notes and a note. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ColourAndSizeScreenTest {
+    @get:Rule val rule = createEmptyComposeRule()
+    private val app get() = ApplicationProvider.getApplicationContext<PallinoApp>()
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    @After
+    fun backToDefaults() {
+        Appearance.colour = ColourMode.Default
+        Appearance.size = UiSize.Standard
+    }
+
+    private fun withTheApp(test: (ActivityScenario<MainActivity>) -> Unit) {
+        runBlocking { app.awaitOpen() }
+        demoStore(RoomPersistence(app.database))
+        app.store.apply {
+            firstName = "Gabriele"
+            lastName = "Groppo"
+            selectSpaceScope(UNIVERSITY)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            scenario = it
+            test(it)
+        }
+    }
+
+    private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun saved(there: (DataEditor) -> Boolean) = until { there(app.store) }
+
+    /** The app reads and saves off this thread, and goes on on this one: until [done]. */
+    private fun until(done: () -> Boolean) {
+        repeat(100) {
+            rule.waitForIdle()
+            if (done()) return
+            Thread.sleep(100)
+        }
+        throw AssertionError("not done")
+    }
+
+    /** With PALLINO_SHOTS=<folder> in the environment, the screen as it is: a PNG in that folder, to look at. */
+    private fun shot(name: String) {
+        val dir = System.getenv("PALLINO_SHOTS")?.let(::File) ?: return
+        rule.waitForIdle()
+        dir.mkdirs()
+        scenario?.onActivity { a ->
+            val view = a.window.decorView
+            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(image))
+            File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    /** As Profile does it: the screens hear of it. */
+    private fun choose(change: (AppSettings) -> AppSettings) = runBlocking { app.container.settings.updateSettings(change) }
+
+    /** Where the line under the big title of Tasks starts, in dp from the top of the screen. */
+    private fun summaryTop(): Float {
+        val node = rule.onAllNodesWithText("7 open", substring = true).fetchSemanticsNodes().first()
+        val density = app.resources.displayMetrics.density
+        return node.boundsInRoot.top / density
+    }
+
+    @Test fun profileChoosesLowHighOrExtraHighColourAndTheSize() = withTheApp {
+        shows("7 open")
+        assertEquals(ColourMode.Low, app.store.colour)
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.onNodeWithText("Profile & settings").performClick()
+        shows("Extra high")
+        rule.onNodeWithText("Extra high").performScrollTo().performClick()
+        saved { it.colour == ColourMode.Extra }
+        assertEquals("false", app.store.settingsSnapshot()["lowColour"]) // high colour, for a version before the choice
+        rule.onNodeWithText("High").performScrollTo().performClick()
+        saved { it.colour == ColourMode.High }
+        rule.onNodeWithText("Small").performScrollTo().performClick()
+        saved { it.size == UiSize.Small }
+        shot("profile_choices")
+        rule.onNodeWithText("Low").performScrollTo().performClick()
+        saved { it.colour == ColourMode.Low }
+        assertEquals("true", app.store.settingsSnapshot()["lowColour"])
+    }
+
+    @Test fun smallTakesTheTitleUpForMoreOfTheList() = withTheApp {
+        shows("7 open")
+        val standard = summaryTop()
+        choose { it.copy(size = UiSize.Small) }
+        until { Appearance.compact }
+        val small = summaryTop()
+        // the title above it is smaller, and closer to the bar
+        assertTrue("standard $standard, small $small", small < standard - 16f)
+    }
+
+    @Test fun eachColourAndSizeOnTasksNotesAndANote() = withTheApp { scenario ->
+        shows("7 open")
+        for (size in UiSize.entries) for (colour in ColourMode.entries) {
+            choose { it.copy(colour = colour, size = size) }
+            until { Appearance.colour == colour && Appearance.size == size }
+            val name = "${colour.key}_${size.key}"
+            rule.onNodeWithText("Tasks").performClick()
+            shows("7 open")
+            shot("${name}_1_tasks")
+            rule.onNodeWithText("Notes").performClick()
+            shows("Thesis ideas")
+            shot("${name}_2_notes")
+            rule.onNodeWithText("Thesis ideas").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Edit").fetchSemanticsNodes().isNotEmpty() }
+            shot("${name}_3_note")
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            shows("Thesis ideas")
+        }
+    }
+}

@@ -39,7 +39,7 @@ class ShareBookmarkActivity : ComponentActivity() {
             val state by model.uiState.collectAsStateWithLifecycle()
             if (!state.isLoading) {
                 Appearance.theme = state.theme
-                Appearance.lowColour = state.lowColour
+                Appearance.colour = state.colour
                 Appearance.materialYou = state.materialYou
             }
             // the page is in the space's colour, as Add's header: dark icons only on the light grey of low colour

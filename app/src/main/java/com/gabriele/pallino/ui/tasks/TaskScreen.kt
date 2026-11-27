@@ -217,7 +217,7 @@ fun TaskScreen(
                         else if (status == TaskStatus.InProgress) Icon(AppIcons.HalfDisk, null, tint = h.accent, modifier = Modifier.size(30.dp))
                     }
                     Text(
-                        t.title, color = h.fg, fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp,
+                        t.title, color = h.fg, fontSize = HeaderSizes.taskTitle, lineHeight = HeaderSizes.taskTitleLine, fontWeight = FontWeight.Medium, letterSpacing = (-0.3).sp,
                         textDecoration = if (t.done) TextDecoration.LineThrough else null,
                         modifier = Modifier.weight(1f),
                     )

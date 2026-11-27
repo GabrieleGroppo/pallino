@@ -593,13 +593,22 @@ per progetto, persona e tag; quelli generici restano.
 loro colore e sono controllati da un test (testo almeno 6,5:1 su tutte le palette). La scelta è salvata nel
 database e nel backup.
 
-**Low colour e High colour**: di default l'app è in *Low colour*: intestazioni grigie (chiare o scure, col
-tema) con il testo della pagina; il colore dello spazio è solo sul nome, sui pallini e sui pulsanti
-principali (invio su Add, Done, Edit, scelte attive), e le schede delle note sono neutre. Profilo → *Appearance* →
-**High colour** riporta le intestazioni nel colore dello spazio. La scelta si salva come `lowColour` (chi non l'ha mai
-fatta è in Low colour; un vecchio backup con `lowColour=false` torna a colori). Nel codice ogni
-schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`), così le due modalità
-stanno in un posto solo.
+**Colour: Low, High, Extra high**: Profilo → *Appearance* → *Colour*. Di default l'app è in **Low**: intestazioni
+grigie (chiare o scure, col tema) con il testo della pagina; il colore dello spazio è solo sul nome, sui pallini e sui
+pulsanti principali (invio su Add, Done, Edit, scelte attive), e le schede delle note sono neutre. **High** è come
+Pallino sul web: intestazioni nel colore dello spazio, schede delle note nella sua tinta, e una nota aperta sul grigio,
+con il titolo nell'inchiostro dello spazio e un bordo nel suo colore attorno alla pagina (la barra di stato dello
+stesso colore). **Extra high** colora anche la nota aperta, da bordo a bordo, come faceva prima *High colour*. La
+scelta si salva come `colour` (`low`, `high`, `extra`), e accanto resta `lowColour` per le versioni precedenti e per
+il web (`false` per High ed Extra high); chi non ha mai scelto è in Low, un vecchio backup con `lowColour=false` torna
+in High. Nel codice ogni schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e
+la nota aperta da `Space.noteHeader` e `Space.noteEdge`, così le modalità stanno in un posto solo.
+
+**Size: Standard, Small**: Profilo → *Appearance* → *Size*. **Small** compatta la cima delle schermate: il titolo di
+Tasks, Notes, Focus e Timeline passa da 40 a 24 sp, con lo spazio (su Focus e Timeline) e il riassunto su una riga
+sola, le chip sono più basse e vicine, e il titolo di una nota aperta e di una task è più piccolo; i pulsanti restano
+grandi per il dito. Così si vede di più della lista o del testo. Le misure sono in `HeaderSizes` (`ui/theme`), il
+titolo delle panoramiche in `OverviewTitle` (`ui/common`). Si salva come `size` (`standard`, `small`).
 
 **Material You**: Profilo → *Appearance* → *Material You* (solo da Android 12, prima l'interruttore non c'è).
 Pagine, fogli, menu, schede, testo e controlli neutri prendono i colori dello sfondo del telefono, nel tema chiaro o
@@ -662,7 +671,7 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema, High colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+(tema, Colour, Size e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 schedule e Space dots), e in fondo la versione installata
 ("X.Y.Z+build.N", per esempio "0.15.0+build.130").
 
@@ -743,7 +752,7 @@ Sezione **Data**:
 - *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
   riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, quick toggles, tema, High colour, Material You, spazio e filtri di Tasks, filtri salvati di Notes) sono salvate nel database.
+Tutte le preferenze (utente, spazio, quick toggles, tema, Colour, Size, Material You, spazio e filtri di Tasks, filtri salvati di Notes) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la

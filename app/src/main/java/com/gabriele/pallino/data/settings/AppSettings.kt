@@ -16,7 +16,10 @@ data class AppSettings(
     val firstName: String = "",
     val lastName: String = "",
     val theme: ThemeMode = ThemeMode.System,
-    val lowColour: Boolean = true,
+    /** How much of the spaces' colours the app shows. */
+    val colour: ColourMode = ColourMode.Default,
+    /** Standard, or small: the top of the screens takes less room. */
+    val size: UiSize = UiSize.Standard,
     /** Material You: the lists, sheets and menus take their colours from the phone's wallpaper (Android 12 and later). */
     val materialYou: Boolean = false,
     /** The typeface of notes. */

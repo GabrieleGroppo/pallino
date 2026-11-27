@@ -65,6 +65,7 @@ import com.gabriele.pallino.ui.theme.Appearance
 import com.gabriele.pallino.ui.theme.Brand
 import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.theme.Ink
+import com.gabriele.pallino.ui.theme.HeaderSizes
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import com.gabriele.pallino.ui.theme.header
 
@@ -258,7 +259,7 @@ fun MenuBar(
 ) {
     val fill = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f)
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = HeaderSizes.barTop),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

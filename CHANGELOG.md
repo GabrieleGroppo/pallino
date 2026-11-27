@@ -18,6 +18,20 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- Profile → Appearance → Colour has three choices instead of the High colour switch: Low (as before), High (as Pallino
+  on the web) and Extra high. Extra high is the old High colour: an open note in its space's colour from edge to edge.
+- Profile → Appearance → Size: Small makes the top of Tasks, Notes, Focus and Timeline smaller, with a smaller title,
+  the summary on one line and lower chips, and a smaller title on an open note and task, so more of the list or the
+  text is seen. Standard is as before.
+
+### Changed
+
+- High colour is now as on the web: headers and note cards keep their space's colour, but an open note is on the
+  grey, with its title in the space's colour and an edge of it around the page. Extra high colour keeps the note
+  coloured as before.
+
 ## [0.17.0] - 2026-11-26
 
 ### Added

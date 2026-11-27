@@ -1,6 +1,7 @@
 package com.gabriele.pallino.ui.theme
 
 import com.gabriele.pallino.data.*
+import com.gabriele.pallino.data.settings.ColourMode
 
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.material3.darkColorScheme
@@ -10,6 +11,7 @@ import androidx.compose.ui.graphics.luminance
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,7 +20,7 @@ class AppearanceTest {
     fun backToDefaults() {
         Appearance.theme = ThemeMode.System
         Appearance.systemDark = false
-        Appearance.lowColour = false
+        Appearance.colour = ColourMode.High
         Appearance.materialYou = false
         Appearance.wallpaper = null
     }
@@ -81,14 +83,37 @@ class AppearanceTest {
         assertEquals(Color.White, s.header.fg)
         assertEquals(s.dark, s.header.onStrong)
         assertEquals(Ink.Neutral, NeutralHeader.bg)
-        Appearance.lowColour = true
+        Appearance.colour = ColourMode.Extra
+        assertEquals(s.main, s.header.bg)
+        Appearance.colour = ColourMode.Low
         assertEquals(Ink.Backdrop, s.header.bg)
         assertEquals(s.main, s.header.strong) // the main button keeps the colour
     }
 
     @Test
+    fun anOpenNoteIsOnTheGreyUnlessExtraHighColourWithItsEdgeInHighColour() {
+        val s = Space("S", 2)
+        // high colour, as on the web: the header in the space's colour, the note on the grey inside an edge of it
+        Appearance.colour = ColourMode.High
+        assertEquals(s.main, s.header.bg)
+        assertEquals(Ink.Backdrop, s.noteHeader.bg)
+        assertEquals(s.ink, s.noteHeader.title)
+        assertEquals(s.main, s.noteHeader.strong) // Pin and Edit keep the colour
+        assertEquals(s.main, s.noteEdge)
+        // extra high colour: the note in the space's colour too, from edge to edge
+        Appearance.colour = ColourMode.Extra
+        assertEquals(s.main, s.noteHeader.bg)
+        assertEquals(Color.White, s.noteHeader.fg)
+        assertNull(s.noteEdge)
+        // low colour: grey, and no edge
+        Appearance.colour = ColourMode.Low
+        assertEquals(Ink.Backdrop, s.noteHeader.bg)
+        assertNull(s.noteEdge)
+    }
+
+    @Test
     fun lowColourHeadersReadInBothThemes() {
-        Appearance.lowColour = true
+        Appearance.colour = ColourMode.Low
         for (dark in listOf(false, true)) {
             Appearance.theme = if (dark) ThemeMode.Dark else ThemeMode.Light
             Palettes.indices.forEach { i ->
