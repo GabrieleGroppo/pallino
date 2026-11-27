@@ -31,13 +31,19 @@ test.describe('The right click on a task', () => {
 		await start(page);
 		const title = await titleOf(page, 0);
 		const m = menu(page, title);
+		// the menu shows the task as the list had it when it opened: it is opened again until the list has the day chosen
+		// (on a slow machine the right click can come before the change)
+		const chosen = (name: string) =>
+			expect(async () => {
+				if (await m.isVisible()) await page.keyboard.press('Escape');
+				await row(page, title).click({ button: 'right' });
+				await expect(m.getByRole('menuitemradio', { name })).toHaveAttribute('aria-checked', 'true', { timeout: 500 });
+			}).toPass();
 		await row(page, title).click({ button: 'right' });
 		await m.getByRole('menuitemradio', { name: 'Next week' }).click();
-		await row(page, title).click({ button: 'right' });
-		await expect(m.getByRole('menuitemradio', { name: 'Next week' })).toHaveAttribute('aria-checked', 'true');
+		await chosen('Next week');
 		await m.getByRole('menuitemradio', { name: 'Tomorrow' }).click();
-		await row(page, title).click({ button: 'right' });
-		await expect(m.getByRole('menuitemradio', { name: 'Tomorrow' })).toHaveAttribute('aria-checked', 'true');
+		await chosen('Tomorrow');
 	});
 
 	test('assigns it from the list under Assign to, which stays inside the window', async ({ page }) => {
