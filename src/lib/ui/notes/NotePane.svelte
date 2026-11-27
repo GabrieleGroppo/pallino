@@ -6,7 +6,7 @@
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
-	import { noteHref, sectionHref } from '$lib/ui/navigation';
+	import { noteHref, rememberNoteView, sectionHref } from '$lib/ui/navigation';
 	import { fillTemplateDates, noteDate, noteShortcuts, templateShortcut, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 	import { first } from '$lib/data/Flow';
 	import { imageLine } from '$lib/logic/notes/noteImages';
@@ -78,8 +78,13 @@
 		await vm.finishEditing();
 	}
 
-	/** Its other view: what is written, and where, is kept first, so that another page finds it. */
+	/**
+	 * Its other view: what is written, and where, is kept first, so that another page finds it. The next note chosen in a
+	 * list opens in it too.
+	 */
 	async function show(v: View) {
+		if (v === view) return;
+		rememberNoteView(v === 'full');
 		if (keeping) keepNow();
 		await vm.flush();
 		onview(v, editing);
@@ -305,7 +310,16 @@
 		<button class="edit" onclick={onback}>Back</button>
 	</article>
 {:else if s.note}
-	<article class="pane" class:split class:edge={view === 'full' && !split && !phone.current} class:focused={split && focused} style={spaceStyle(s.space)} aria-label={s.note.title}>
+	<!-- data-quiet: on the computer, on the page's grey in high colour too (its edge in its space's colour), as in low -->
+	<article
+		class="pane"
+		class:split
+		class:edge={view === 'full' && !split && !phone.current}
+		class:focused={split && focused}
+		data-quiet={phone.current ? undefined : ''}
+		style={spaceStyle(s.space)}
+		aria-label={s.note.title}
+	>
 		<div class="bar">
 			{#if !split && view === 'full'}
 				<button class="round" aria-label="Back to notes" title="Back" onclick={onback}><Icon name="back" /></button>
@@ -379,11 +393,13 @@
 			{:else if !phone.current}
 				<span class="sep"></span>
 				<button class="pill" title="Open another note side by side" aria-label="Side by side" onclick={onsideBySide}><Icon name="split" /><span class="words">Side by side</span></button>
+				<!-- as the tasks' side or centre: the notes chosen next open as this one is left -->
+				<div class="seg" role="group" aria-label="Open notes">
+					<button aria-pressed={view === 'quick'} aria-label="Quick view" title="Quick view" onclick={() => show('quick')}><Icon name="centerPanel" size={20} /></button>
+					<button aria-pressed={view === 'full'} aria-label="Whole page" title="Whole page" onclick={() => show('full')}><Icon name="expand" size={20} /></button>
+				</div>
 				{#if view === 'quick'}
-					<button class="round" aria-label="Expand" title="Expand" onclick={() => show('full')}><Icon name="expand" /></button>
 					<button class="round" aria-label="Close" title="Close (Esc)" onclick={onback}><Icon name="close" size={18} /></button>
-				{:else}
-					<button class="round" aria-label="Back to the quick view" title="Back to the quick view" onclick={() => show('quick')}><Icon name="reduce" /></button>
 				{/if}
 			{/if}
 		</div>
@@ -927,11 +943,42 @@
 		font-size: 16px;
 		gap: 8px;
 	}
+	/* the switch of the views, as the tasks' (TaskDetail.svelte): the one it is in, white */
+	.seg {
+		height: 44px;
+		padding: 3px;
+		border-radius: 999px;
+		background: rgba(0, 0, 0, 0.17);
+		display: flex;
+		gap: 2px;
+		flex: none;
+	}
+	.seg button {
+		width: 44px;
+		height: 38px;
+		border-radius: 999px;
+		border: 0;
+		background: transparent;
+		color: #fff;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.seg button[aria-pressed='true'] {
+		background: #fff;
+		color: var(--main);
+		cursor: default;
+	}
+	.seg button:not([aria-pressed='true']):hover {
+		background: rgba(0, 0, 0, 0.12);
+	}
 	/*
-	 * Low colour: the note on the page's grey with the page's text (ui/theme/Theme.kt, Space.header). The title is in
-	 * the space's ink; its dot, a chosen button and Edit keep the space's colour.
+	 * Low colour, and on the computer in high colour too (data-quiet): the note on the page's grey with the page's text
+	 * (ui/theme/Theme.kt, Space.header). The title is in the space's ink; its dot, a chosen button and Edit keep the
+	 * space's colour. A phone's note in high colour is in its space's colour, as on Android.
 	 */
-	:global(:root[data-colour='low']) .pane {
+	:global(:root[data-colour='low']) .pane,
+	.pane[data-quiet] {
 		--ground: var(--backdrop);
 		--diagram-fill: var(--neutral-container);
 		--diagram-accent: var(--main);
@@ -941,43 +988,83 @@
 		box-shadow: var(--pane-shadow, 0 12px 36px rgba(0, 0, 0, 0.14));
 	}
 	:global(:root[data-colour='low']) .pane.edge,
-	:global(:root[data-colour='low']) .pane.split {
+	:global(:root[data-colour='low']) .pane.split,
+	.pane[data-quiet].edge,
+	.pane[data-quiet].split:not(.focused) {
 		box-shadow: none;
 	}
 	:global(:root[data-colour='low']) .pane.split.focused {
 		box-shadow: 0 0 0 3px var(--main);
 	}
+	/*
+	 * High colour on the grey: the edge is the space's colour, to be seen at a glance; one of two side by side is chosen
+	 * with a white ring around it. On the whole page the edge is its area's (NoteScreen, NoteQuickView).
+	 */
+	:global(:root:not([data-colour='low'])) .pane[data-quiet]:not(.edge) {
+		border: 3px solid var(--main);
+	}
 	:global(:root[data-colour='low']) .round,
 	:global(:root[data-colour='low']) .pill,
 	:global(:root[data-colour='low']) .crumb,
-	:global(:root[data-colour='low']) .bookmark {
+	:global(:root[data-colour='low']) .bookmark,
+	:global(:root[data-colour='low']) .seg,
+	[data-quiet] .round,
+	[data-quiet] .pill,
+	[data-quiet] .crumb,
+	[data-quiet] .bookmark,
+	[data-quiet] .seg {
 		background: var(--neutral-container);
 		color: var(--text);
 	}
+	:global(:root[data-colour='low']) .seg button,
+	[data-quiet] .seg button {
+		color: var(--text);
+	}
 	:global(:root[data-colour='low']) .round:hover,
-	:global(:root[data-colour='low']) .pill:hover {
+	:global(:root[data-colour='low']) .pill:hover,
+	:global(:root[data-colour='low']) .seg button:not([aria-pressed='true']):hover,
+	[data-quiet] .round:hover,
+	[data-quiet] .pill:hover,
+	[data-quiet] .seg button:not([aria-pressed='true']):hover {
 		background: color-mix(in srgb, var(--neutral-container) 88%, var(--text));
 	}
 	:global(:root[data-colour='low']) .round.on,
-	:global(:root[data-colour='low']) .edit {
+	:global(:root[data-colour='low']) .edit,
+	:global(:root[data-colour='low']) .seg button[aria-pressed='true'],
+	:global(:root[data-colour='low']) .template .use,
+	[data-quiet] .round.on,
+	[data-quiet] .edit,
+	[data-quiet] .seg button[aria-pressed='true'],
+	[data-quiet] .template .use {
 		background: var(--main);
 		color: #fff;
 	}
-	:global(:root[data-colour='low']) .dot {
+	:global(:root[data-colour='low']) .template code,
+	[data-quiet] .template code {
+		background: var(--neutral-container);
+	}
+	:global(:root[data-colour='low']) .dot,
+	[data-quiet] .dot {
 		background: var(--main);
 	}
 	:global(:root[data-colour='low']) .sep,
-	:global(:root[data-colour='low']) .rule {
+	:global(:root[data-colour='low']) .rule,
+	[data-quiet] .sep,
+	[data-quiet] .rule {
 		background: color-mix(in srgb, var(--text) 18%, transparent);
 	}
 	:global(:root[data-colour='low']) h1,
-	:global(:root[data-colour='low']) .title-input {
+	:global(:root[data-colour='low']) .title-input,
+	[data-quiet] h1,
+	[data-quiet] .title-input {
 		color: var(--ink);
 	}
-	:global(:root[data-colour='low']) .title-input::placeholder {
+	:global(:root[data-colour='low']) .title-input::placeholder,
+	[data-quiet] .title-input::placeholder {
 		color: color-mix(in srgb, var(--ink) 55%, transparent);
 	}
-	:global(:root[data-colour='low']) .edited {
+	:global(:root[data-colour='low']) .edited,
+	[data-quiet] .edited {
 		color: var(--muted);
 	}
 	@media (max-width: 860px) {

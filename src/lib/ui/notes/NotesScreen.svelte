@@ -17,7 +17,7 @@
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
-	import { kindParam, noteHref, scopeFrom, sectionHref, type NoteKind } from '$lib/ui/navigation';
+	import { kindParam, noteHref, notesOpenFull, scopeFrom, sectionHref, type NoteKind } from '$lib/ui/navigation';
 	import { phone, titleGone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import { importNoteFiles, NOTE_FILES } from './importNotes';
@@ -117,7 +117,8 @@
 	// ---- a note over the list, on the computer: in the quick view, or with the whole page ----
 	/** In the history's state: the list stays the page, the browser's Back closes the note. */
 	const over = $derived(phone.current ? null : (page.state.note ?? null));
-	const covered = $derived(over?.full === true);
+	// in the view the last note was left in, unless the history says which (its switch: NotePane)
+	const covered = $derived(over != null && (over.full ?? notesOpenFull()));
 	const overId = $derived(over?.id ?? null);
 	// a window made as narrow as a phone: there a note is a page of its own
 	$effect(() => {
