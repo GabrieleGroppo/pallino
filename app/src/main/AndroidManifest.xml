@@ -8,6 +8,8 @@
     <!-- Pallino Cloud, cloud AI and web previews requested for bookmarks -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- the events of the calendars chosen in Profile, on Timeline: read only -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- the microphone, heard by Android's speech recognizer (which Pallino must be able to see) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <queries>

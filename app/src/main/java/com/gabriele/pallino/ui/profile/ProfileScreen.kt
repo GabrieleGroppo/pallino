@@ -172,6 +172,7 @@ fun ProfileScreen(
     var permissionsSeen by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         permissionsSeen++
+        viewModel.onAction(ProfileAction.CalendarAccessChecked)
         onPauseOrDispose {}
     }
     val notificationsOn = remember(permissionsSeen) { Notifier.canNotify(context) }
@@ -354,6 +355,16 @@ fun ProfileScreen(
                 ActionRow(AppIcons.Clock, "Allow exact time", "Without it Android may show a reminder up to 10 minutes late") {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${context.packageName}".toUri()))
                 }
+            }
+
+            if (state.calendarsAvailable) {
+                Spacer(Modifier.height(8.dp))
+                Section("Timeline")
+                TimelineCalendarsCard(
+                    state.calendarAccess, state.phoneCalendars, settings.timelineCalendars,
+                    onAccessChanged = { viewModel.onAction(ProfileAction.CalendarAccessChecked) },
+                    onShown = { id, on -> viewModel.onAction(ProfileAction.CalendarShown(id, on)) },
+                )
             }
 
             Spacer(Modifier.height(8.dp))

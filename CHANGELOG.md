@@ -30,6 +30,10 @@ Tests, docs, refactors and CI get no line.
 - Notes as a list: Notes ⋯ → Show as list puts one note per row across the page, with its kind, its title, the start
   of its text on two lines, its space and its tags. Show as grid goes back to the cards. The archive and the templates
   follow the same choice.
+- Your calendars on Timeline: Profile → Timeline asks to read the phone's calendars, then lists them by account to
+  choose which ones Timeline shows. Their events are on the line beside the tasks, in every space, in the calendar's
+  colour: their time isn't free, and a task that starts during one says Overlaps. Those that take the whole day are
+  under All day, at the top. A tap opens the event in the calendar app. Pallino only reads them.
 
 ### Changed
 

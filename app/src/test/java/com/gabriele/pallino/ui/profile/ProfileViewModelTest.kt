@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.profile
 
+import com.gabriele.pallino.data.FakeCalendarRepository
+import com.gabriele.pallino.data.calendar.CalendarId
+import com.gabriele.pallino.data.calendar.PhoneCalendar
 import androidx.lifecycle.ViewModelStore
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.account.CloudAccount
@@ -54,11 +57,11 @@ class ProfileViewModelTest {
 
     private lateinit var messages: Messages
 
-    private fun TestScope.model(r: Repositories, aiKeys: AiKeyRepository? = null): ProfileViewModel {
+    private fun TestScope.model(r: Repositories, aiKeys: AiKeyRepository? = null, calendars: FakeCalendarRepository? = null): ProfileViewModel {
         messages = Messages(backgroundScope)
         val model = ProfileViewModel(
             r.tasks, r.notes, r.spaces, r.projects, r.places, r.trash, r.settings, r.transfer, messages, backgroundScope, r.account,
-            SyncProfile(r.account, r.settings), "http://10.0.2.2:8080", aiKey = aiKeys,
+            SyncProfile(r.account, r.settings), "http://10.0.2.2:8080", aiKey = aiKeys, calendars = calendars,
         )
         models.put("profile", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
@@ -231,5 +234,29 @@ class ProfileViewModelTest {
         // the profile and the data stay
         assertEquals("Lovelace", r.settings.settings.value.lastName)
         assertEquals(2, model.uiState.value.spaces.size)
+    }
+
+    @Test fun theCalendarsOfThePhoneAreChosenForTimelineOnceAccessIsGiven() = runTest {
+        // a build without them: nothing to show
+        assertFalse(model(Repositories()).uiState.value.calendarsAvailable)
+        val work = PhoneCalendar(CalendarId("work"), "Work", "ada@example.com", 0)
+        val calendars = FakeCalendarRepository(listOf(work), access = false)
+        val r = Repositories()
+        val model = model(r, calendars = calendars)
+        var s = model.uiState.value
+        assertTrue(s.calendarsAvailable)
+        assertFalse(s.calendarAccess)
+        assertTrue(s.phoneCalendars.isEmpty())
+        // Android said yes
+        calendars.access.value = true
+        model.onAction(ProfileAction.CalendarAccessChecked); runCurrent()
+        assertEquals(1, calendars.asked)
+        s = model.uiState.value
+        assertTrue(s.calendarAccess)
+        assertEquals(listOf(work), s.phoneCalendars)
+        model.onAction(ProfileAction.CalendarShown(work.id, true)); runCurrent()
+        assertEquals(setOf(work.id), r.settings.settings.value.timelineCalendars)
+        model.onAction(ProfileAction.CalendarShown(work.id, false)); runCurrent()
+        assertTrue(r.settings.settings.value.timelineCalendars.isEmpty())
     }
 }

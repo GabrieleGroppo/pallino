@@ -83,6 +83,8 @@ class AppContainer(
     val pomodoro: PomodoroRepository? = null,
     /** Draws the notes' Mermaid diagrams; none in tests that don't need it (diagrams show as their code). */
     val diagrams: com.gabriele.pallino.data.diagrams.DiagramRenderer? = null,
+    /** The phone's calendars, whose events Timeline shows; none in tests that don't need them. */
+    val calendars: com.gabriele.pallino.data.calendar.CalendarRepository? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
