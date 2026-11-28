@@ -106,7 +106,7 @@ finish() {
   # Whatever main has must be in the branch already, so main ends up with exactly the tree CI is about to check.
   git diff --quiet "$(git merge-base main HEAD)" main -- || die "main has changes $branch lacks: git merge main first"
 
-  # The gate: CI green on this very commit (tests, lint, secret scan, the signed APK).
+  # The gate: CI green on this very commit (tests, lint, secret scan, the signed APK: all of it on release/* and hotfix/*).
   sha=$(git rev-parse HEAD)
   if [ "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" != "$sha" ]; then
     echo "pushing $branch for CI…"

@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.ui.notes.NoteRoute
 import com.gabriele.pallino.ui.notes.NoteViewModel
 import com.gabriele.pallino.ui.notes.NotesMode
@@ -178,10 +179,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val appModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
     val app by appModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    // the theme, low colour and Material You chosen in Profile: set before the screens below read them, so none draws with the old
+    // the theme, the colour, the size and Material You chosen in Profile: set before the screens below read them, so none draws with the old
     if (!app.isLoading) {
         if (Appearance.theme != app.theme) Appearance.theme = app.theme
-        if (Appearance.lowColour != app.lowColour) Appearance.lowColour = app.lowColour
+        if (Appearance.colour != app.colour) Appearance.colour = app.colour
+        if (Appearance.size != app.size) Appearance.size = app.size
         if (Appearance.materialYou != app.materialYou) Appearance.materialYou = app.materialYou
         if (Appearance.noteFont != app.noteFont) Appearance.noteFont = app.noteFont
     }
@@ -318,7 +320,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // header in low colour; the navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
     val dark = Appearance.dark
-    val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search
+    // a note in extra high colour is on its space's pale tint up to the top; the side menu in high colour is on the grey
+    val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search ||
+        (screen == Screen.Note && Appearance.colour == ColourMode.Extra) ||
+        (drawer.targetValue == DrawerValue.Open && Appearance.colour == ColourMode.High)
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window

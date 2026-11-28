@@ -224,6 +224,7 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
         notesPreferences.value = notesPreferences.value.copy(space = space)
     }
     override suspend fun setNoteFilters(filters: com.gabriele.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
+    override suspend fun setNotesLayout(layout: com.gabriele.pallino.data.settings.NotesLayout) { notesPreferences.value = notesPreferences.value.copy(layout = layout) }
     override suspend fun updateSavedNoteFilters(
         change: (com.gabriele.pallino.data.settings.SavedNoteFilters) -> com.gabriele.pallino.data.settings.SavedNoteFilters,
     ) { notesPreferences.value = notesPreferences.value.let { it.copy(savedFilters = change(it.savedFilters)) } }

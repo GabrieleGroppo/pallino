@@ -5,6 +5,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gabriele.pallino.ui.theme.Appearance
 import com.gabriele.pallino.ui.theme.NoteFamily
 
 /**
@@ -13,7 +14,12 @@ import com.gabriele.pallino.ui.theme.NoteFamily
  * The colour is the page's: `copy(color = …)`.
  */
 object NoteText {
-    val title: TextStyle get() = TextStyle(fontFamily = NoteFamily, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
+    /** Smaller with the small size (Profile → Size), for more of the text. */
+    val title: TextStyle get() = if (Appearance.compact) {
+        TextStyle(fontFamily = NoteFamily, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, lineHeight = 27.sp, letterSpacing = (-0.2).sp)
+    } else {
+        TextStyle(fontFamily = NoteFamily, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, lineHeight = 32.sp, letterSpacing = (-0.3).sp)
+    }
     val body: TextStyle get() = TextStyle(fontFamily = NoteFamily, fontSize = 17.sp, lineHeight = 25.sp)
 
     /** "#": under the title, smaller than it. */

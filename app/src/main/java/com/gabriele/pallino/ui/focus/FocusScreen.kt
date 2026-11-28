@@ -2,11 +2,14 @@ package com.gabriele.pallino.ui.focus
 
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.menu.BarPlace
 import com.gabriele.pallino.ui.spaces.SpaceRail
+import com.gabriele.pallino.ui.spaces.allSpacesBackground
 
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.HoldPageGestures
+import com.gabriele.pallino.ui.common.OverviewTitle
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import java.time.LocalDate
 import com.gabriele.pallino.ui.*
@@ -152,28 +155,28 @@ private fun FocusList(
     val today = state.todayQueue.size
 
     val h = selectedSpace?.header ?: NeutralHeader
+    val place = BarPlace(selectedSpace, state.spaces, "${ranked.size} open, most important first")
     // scrolling the ranking takes the title up; Review today stays
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(h.bg).nestedScroll(collapsing.connection)) {
+    // all the spaces: their colours behind the header, in high colour
+    val spectrum = if (selectedSpace == null) allSpacesBackground(state.spaces) else null
+    Column(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg)).nestedScroll(collapsing.connection)) {
         Box(Modifier.statusBarsPadding()) {
             // the pomodoro next to Search, in the bar that stays: its countdown is seen with the title gone up too
-            MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch, beforeSearch = {
+            MenuBar(h, "Focus", collapsing.collapsed, menu.onMenu, menu.onSearch, place = place, beforeSearch = {
                 PomodoroButton(pomodoro, if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f), h.fg, onOpenPomodoro)
             })
         }
         Column(
-            Modifier.padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
+            Modifier.padding(start = 24.dp, end = 20.dp, top = if (Appearance.compact) 12.dp else HeaderSizes.titleTop, bottom = if (Appearance.compact) 12.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Column(Modifier.collapsible(collapsing)) {
-                Text("Focus", color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
-                    Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(14.dp))
-                    Text("${ranked.size} open, ranked by importance", color = h.fg, fontSize = 14.sp)
-                }
-            }
+            // small, the title is in the bar
+            if (!Appearance.compact) OverviewTitle(
+                "Focus", h, "${ranked.size} open, ranked by importance", Modifier.collapsible(collapsing),
+                place = selectedSpace?.name ?: "All spaces", summaryIcon = AppIcons.Sparkle,
+            )
             // review today, Tinder style
             Row(
                 Modifier

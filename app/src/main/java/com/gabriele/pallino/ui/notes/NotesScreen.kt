@@ -3,14 +3,19 @@ package com.gabriele.pallino.ui.notes
 import com.gabriele.pallino.ui.menu.AddButton
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.menu.BarPlace
 import com.gabriele.pallino.ui.menu.NavBarHeight
 import com.gabriele.pallino.ui.menu.TopOnNewChoice
 import com.gabriele.pallino.ui.spaces.SpaceRail
+import com.gabriele.pallino.ui.spaces.allSpacesBackground
 import com.gabriele.pallino.logic.NoteKind
 
 import com.gabriele.pallino.ui.common.CollapsingHeaderState
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
+import com.gabriele.pallino.ui.common.OverviewTitle
+import com.gabriele.pallino.data.settings.ColourMode
+import com.gabriele.pallino.data.settings.NotesLayout
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -282,6 +287,13 @@ fun NotesScreen(
                     leadingIcon = { Icon(AppIcons.Import, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                     onClick = { more = false; onImport() },
                 )
+                // one note per row, or cards in two columns: for the archive and the templates too
+                val asList = state.layout == NotesLayout.List
+                DropdownMenuItem(
+                    text = { Text(if (asList) "Show as grid" else "Show as list", color = Ink.Text) },
+                    leadingIcon = { Icon(if (asList) AppIcons.Grid else AppIcons.Bullets, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                    onClick = { more = false; onAction(NotesAction.LayoutChanged(if (asList) NotesLayout.Grid else NotesLayout.List)) },
+                )
                 DropdownMenuItem(
                     text = { Text("Templates", color = Ink.Text) },
                     leadingIcon = { Icon(AppIcons.Template, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
@@ -302,29 +314,31 @@ fun NotesScreen(
     // scrolling the notes takes the title up; the chips stay
     val collapsing = scroll.header
     if (menu != null) TopOnNewChoice(scope to projectFilter) { scroll.grid.scrollToItem(0) }
-    Box(Modifier.fillMaxSize().background(main)) {
+    // all the spaces: their colours behind the header, in high colour
+    val spectrum = if (sp == null) allSpacesBackground(state.spaces) else null
+    Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(main))) {
     Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
         Column(Modifier.statusBarsPadding()) {
-            if (menu != null) MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch) {
+            val summary = "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +
+                (if (archive) " archived" else "") +
+                (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: "") +
+                (if (menu == null) "" else if (sp == null) " · all spaces" else if (projectName != null) " · " + sp.name else "")
+            val place = BarPlace(
+                sp, state.spaces, "$count " + (if (count == 1) "note" else "notes") + (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: ""),
+                projectName, inbox = projectFilter == NO_PROJECT,
+            )
+            if (menu != null) MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, place = place) {
                 if (!selecting) {
                     filtersButton()
                     moreButton()
                 }
             }
-            Row(
-                Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = if (menu != null) 8.dp else 16.dp),
+            // small, the title is in the bar (the archive and the templates, without one, keep it here, smaller)
+            if (menu == null || !Appearance.compact) Row(
+                Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = if (menu != null) HeaderSizes.titleTop else 16.dp),
                 verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                    Text(
-                        "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +
-                            (if (archive) " archived" else "") +
-                            (activeTag?.let { if (it.isEmpty()) " without tags" else " tagged #$it" } ?: "") +
-                            (if (menu == null) "" else if (sp == null) " · all spaces" else if (projectName != null) " · " + sp.name else ""),
-                        color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
+                OverviewTitle(title, h, summary, Modifier.weight(1f))
                 if (archive && !selecting) filtersButton()
                 if (templates) {
                     RoundIconButton(AppIcons.Plus, "New template", { state.newTemplateSpace?.let(onCreateTemplate) }, iconSize = 22.dp, background = fill, tint = h.fg)
@@ -336,7 +350,7 @@ fun NotesScreen(
             Row(
                 Modifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (menu == null && tagsHere.isEmpty() && spaceProjects.isEmpty()) 24.dp else 10.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = HeaderSizes.chipsTop, bottom = if (menu == null && tagsHere.isEmpty() && spaceProjects.isEmpty()) HeaderSizes.chipsBottom else HeaderSizes.rowGap),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (menu != null) {
@@ -345,7 +359,7 @@ fun NotesScreen(
                         Triple("All", NoteKind.Any, null), Triple("Notes", NoteKind.Text, AppIcons.NoteDoc),
                         Triple("Lists", NoteKind.Lists, AppIcons.Bullets), Triple("Bookmarks", NoteKind.Bookmarks, AppIcons.Bookmark),
                     ).forEach { (name, kind, icon) ->
-                        ScopeChip(name, filters.kind == kind, null, h.strong, h.onStrong, h, height = 40.dp, icon = icon) {
+                        ScopeChip(name, filters.kind == kind, null, h.strong, h.onStrong, h, height = HeaderSizes.chip, icon = icon) {
                             onAction(NotesAction.FiltersChanged(filters.copy(kind = kind)))
                         }
                     }
@@ -360,13 +374,13 @@ fun NotesScreen(
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, bottom = if (tagsHere.isEmpty()) 24.dp else 10.dp),
+                        .padding(start = 24.dp, end = 24.dp, bottom = if (tagsHere.isEmpty()) HeaderSizes.chipsBottom else HeaderSizes.rowGap),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    ScopeChip("All projects", projectFilter == null, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(null) }
-                    if (!templates) ScopeChip("No project", projectFilter == NO_PROJECT, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(NO_PROJECT) }
+                    ScopeChip("All projects", projectFilter == null, null, h.strong, h.onStrong, h, height = HeaderSizes.smallChip) { pickProject(null) }
+                    if (!templates) ScopeChip("No project", projectFilter == NO_PROJECT, null, h.strong, h.onStrong, h, height = HeaderSizes.smallChip) { pickProject(NO_PROJECT) }
                     spaceProjects.forEach { p ->
-                        ScopeChip(p.name, projectFilter == p.id.value, null, h.strong, h.onStrong, h, height = 36.dp) { pickProject(p.id.value) }
+                        ScopeChip(p.name, projectFilter == p.id.value, null, h.strong, h.onStrong, h, height = HeaderSizes.smallChip) { pickProject(p.id.value) }
                     }
                 }
             }
@@ -380,7 +394,7 @@ fun NotesScreen(
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+                        .padding(start = 24.dp, end = 24.dp, bottom = HeaderSizes.chipsBottom - 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     tagsHere.forEach { t ->
@@ -388,7 +402,7 @@ fun NotesScreen(
                         Pill(
                             onClick = { pickTag(if (on) null else t) },
                             background = if (on) h.strong else h.fill,
-                            height = 36.dp,
+                            height = HeaderSizes.smallChip,
                             startPad = 12.dp,
                             endPad = 12.dp,
                             modifier = Modifier.semantics { contentDescription = if (on) "#$t, selected" else "Filter by #$t" },
@@ -401,8 +415,10 @@ fun NotesScreen(
         }
 
         // only the cards in sight are made: a space with hundreds of notes opens as one with a few
+        // as cards in two columns, or one note per row (⋯ → Show as list)
+        val rows = state.layout == NotesLayout.List
         ProvideFormulaMeasurer { LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(2),
+            columns = StaggeredGridCells.Fixed(if (rows) 1 else 2),
             state = scroll.grid,
             modifier = Modifier
                 .weight(1f)
@@ -411,7 +427,7 @@ fun NotesScreen(
                 .background(Ink.Surface),
             // in Notes, room for the + under the last card
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = if (menu != null) 96.dp else 16.dp),
-            verticalItemSpacing = 10.dp,
+            verticalItemSpacing = if (rows) 8.dp else 10.dp,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (!state.isLoading && count == 0) item(key = "empty", contentType = "text", span = StaggeredGridItemSpan.FullLine) {
@@ -428,12 +444,14 @@ fun NotesScreen(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp, horizontal = 24.dp),
                 )
             }
-            fun cards(list: List<NoteCardUi>) = items(list, key = { it.id.value }, contentType = { "card" }) { n ->
+            fun cards(list: List<NoteCardUi>) = items(list, key = { it.id.value }, contentType = { if (rows) "row" else "card" }) { n ->
                 spacesById[n.space]?.let { space ->
-                    NoteCard(
-                        n, space, selected = if (!selecting) null else n.id in state.selected,
-                        onLongClick = selectCard?.let { press -> { press(n.id) } },
-                    ) { openCard(n.id) }
+                    val selected = if (!selecting) null else n.id in state.selected
+                    val press = selectCard?.let { press -> { press(n.id) } }
+                    // in a space its name goes without saying, and so does the project chosen
+                    val project = if (projectFilter == null) n.project?.let(state.projectNames::get) else null
+                    if (rows) NoteRow(n, space, selected, press, showSpace = sp == null, project = project) { openCard(n.id) }
+                    else NoteCard(n, space, selected, press, showSpace = sp == null, project = project) { openCard(n.id) }
                 }
             }
             if (pinned.isNotEmpty()) {
@@ -683,23 +701,28 @@ fun NoteDetailScreen(
     val stillEditing by rememberUpdatedState(editing)
     DisposableEffect(noteId) { onDispose { if (stillEditing) onAction(NoteAction.FinishedEditing) } }
 
-    val h = c.header
+    // the note on the neutral grey; in extra high colour all of it, its top row too, on a soft gradient of its space's
+    // tint. In high colour its top row (Back, the space, Pin…) is on a band of the space's colour under the status bar,
+    // as the header of the other pages is, and the note starts below it with rounded corners, as their lists do
+    val h = c.noteHeader
+    val bar = c.noteBarHeader
+    val band = Appearance.colour == ColourMode.High
+    // the title in the space's ink under that band; else in the note's text colour
+    val titleInk = if (band) h.title else h.fg
+    val small = Appearance.compact
     Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(h.bg)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RoundIconButton(AppIcons.Back, "Back", onBack, background = h.fill, tint = h.fg)
-                Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                    Box(Modifier.size(8.dp).background(h.accent, RoundedCornerShape(4.dp)))
-                    Text(c.name + if (note.isTemplate) " · Template" else if (note.archived) " · Archived" else "", color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Column(Modifier.fillMaxSize().then(if (band) Modifier.background(bar.bg) else Modifier.background(c.noteBackground))) {
+            Row(
+                Modifier
+                    .statusBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, top = if (small) 10.dp else 16.dp, bottom = if (!band) 0.dp else if (small) 12.dp else 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RoundIconButton(AppIcons.Back, "Back", onBack, background = bar.fill, tint = bar.fg)
+                Pill(onClick = null, background = bar.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                    Box(Modifier.size(8.dp).background(bar.accent, RoundedCornerShape(4.dp)))
+                    Text(c.name + if (note.isTemplate) " · Template" else if (note.archived) " · Archived" else "", color = bar.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.weight(1f))
                 // an archived note isn't pinned while it is in the archive (its pin waits for it)
@@ -708,8 +731,8 @@ fun NoteDetailScreen(
                         AppIcons.Pin,
                         if (note.pinned) "Unpin" else "Pin",
                         { onAction(NoteAction.TogglePin) },
-                        background = if (note.pinned) h.strong else h.fill,
-                        tint = if (note.pinned) h.onStrong else h.fg,
+                        background = if (note.pinned) bar.strong else bar.fill,
+                        tint = if (note.pinned) bar.onStrong else bar.fg,
                     )
                 }
                 val what = if (note.isTemplate) "Template" else if (isBookmark) "Bookmark" else if (isList) "List" else "Note"
@@ -722,14 +745,14 @@ fun NoteDetailScreen(
                         // out of the way: back to where it was opened from, with Undo
                         if (!note.archived) onBack()
                     },
-                    background = if (note.archived) h.strong else h.fill,
-                    tint = if (note.archived) h.onStrong else h.fg,
+                    background = if (note.archived) bar.strong else bar.fill,
+                    tint = if (note.archived) bar.onStrong else bar.fg,
                 )
                 Box {
                     RoundIconButton(AppIcons.More, "More: export, delete", {
                         if (editing) finishEditing()
                         moreMenu = true
-                    }, background = h.fill, tint = h.fg)
+                    }, background = bar.fill, tint = bar.fg)
                     DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                         val current = { state.note }
                         // Markdown for other apps (clean), .pallino to keep everything (title, project, tags, tasks)
@@ -817,244 +840,256 @@ fun NoteDetailScreen(
                     }
                 }
             }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    // under the band, the note's own background; else the one behind it all goes on, unbroken
+                    .then(if (band) Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.noteBackground) else Modifier)
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(start = 20.dp, end = 20.dp, top = if (band) (if (small) 14.dp else 20.dp) else if (small) 8.dp else 12.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(if (small) 8.dp else 12.dp),
+            ) {
 
-            if (note.isTemplate) {
-                Text("Type @${templateShortcut(note.title)} in a note to insert this template's Markdown. Use <!-- comments --> for instructions hidden in preview.", color = h.fg, fontSize = 13.sp)
-                Pill(
-                    onClick = {
-                        if (editing) finishEditing()
-                        onUseTemplate(noteId)
-                    },
-                    background = h.strong, height = 44.dp,
-                    startPad = 16.dp, endPad = 16.dp,
-                ) {
-                    Icon(AppIcons.Template, null, tint = h.onStrong, modifier = Modifier.size(18.dp))
-                    Text("Use template", color = h.onStrong, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                if (note.isTemplate) {
+                    Text("Type @${templateShortcut(note.title)} in a note to insert this template's Markdown. Use <!-- comments --> for instructions hidden in preview.", color = h.fg, fontSize = 13.sp)
+                    Pill(
+                        onClick = {
+                            if (editing) finishEditing()
+                            onUseTemplate(noteId)
+                        },
+                        background = h.strong, height = 44.dp,
+                        startPad = 16.dp, endPad = 16.dp,
+                    ) {
+                        Icon(AppIcons.Template, null, tint = h.onStrong, modifier = Modifier.size(18.dp))
+                        Text("Use template", color = h.onStrong, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-            }
 
-            if (editing) {
-                val titleStyle = NoteText.title.copy(color = h.fg)
-                val titleField: @Composable () -> Unit = {
-                BasicTextField(
-                    value = title,
-                    onValueChange = { title = it; save(t = it.text) },
-                    singleLine = true,
-                    textStyle = titleStyle,
-                    cursorBrush = SolidColor(h.fg),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
-                    modifier = Modifier.reachIntoMargin().fillMaxWidth().onFocusChanged { titleFocused = it.isFocused }.semantics { contentDescription = if (note.isTemplate) "Template title" else "Note title" },
-                    decorationBox = { inner ->
-                        Box(Modifier.padding(start = WritingGutter)) {
-                            // emptied, the title the note will take from its text
-                            if (title.text.isEmpty()) {
-                                Text(state.titleFromText, style = titleStyle.copy(color = h.fg.copy(alpha = 0.5f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            inner()
-                        }
-                    },
-                )
-                if (!isList && titleFocused) NoteShortcuts(title) { title = it; save(t = it.text) }
-                }
-                val draft = listDraft
-                if (draft != null) {
-                    titleField()
-                    ListEditor(draft, h, onChange = { setBody(it) }, modifier = Modifier.fillMaxWidth().weight(1f))
-                } else {
-                    // the title goes up with the text: one page that scrolls, the whole height for writing. The field is
-                    // as tall as its text, which it lays out whole anyway; a tap under it puts the cursor at the end
-                    val bodyFocus = remember { FocusRequester() }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    titleField()
+                if (editing) {
+                    val titleStyle = NoteText.title.copy(color = titleInk)
+                    val titleField: @Composable () -> Unit = {
                     BasicTextField(
-                    value = body,
-                    onValueChange = { body = noteTextTyped(body, it); save(b = body.text) },
-                    textStyle = NoteText.body.copy(color = h.fg),
-                    cursorBrush = SolidColor(h.fg),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.reachIntoMargin().fillMaxWidth().focusRequester(bodyFocus).onFocusChanged { bodyFocused = it.isFocused }.semantics { contentDescription = if (note.isTemplate) "Template Markdown" else "Note Markdown" },
-                    decorationBox = { inner ->
-                        Box(Modifier.padding(start = WritingGutter)) {
-                            if (body.text.isEmpty()) Text("Write freely. Markdown works here.", style = NoteText.body, color = h.fg.copy(alpha = 0.8f))
-                            inner()
-                        }
-                    },
-                    )
-                    // room under the text, out from under the floating buttons; a tap there writes at the end
-                    Spacer(
-                        Modifier.fillMaxWidth().height(FLOATING_ROOM).clickable(interactionSource = null, indication = null) {
-                            body = body.copy(selection = TextRange(body.text.length))
-                            bodyFocus.requestFocus()
+                        value = title,
+                        onValueChange = { title = it; save(t = it.text) },
+                        singleLine = true,
+                        textStyle = titleStyle,
+                        cursorBrush = SolidColor(h.fg),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
+                        modifier = Modifier.reachIntoMargin().fillMaxWidth().onFocusChanged { titleFocused = it.isFocused }.semantics { contentDescription = if (note.isTemplate) "Template title" else "Note title" },
+                        decorationBox = { inner ->
+                            Box(Modifier.padding(start = WritingGutter)) {
+                                // emptied, the title the note will take from its text
+                                if (title.text.isEmpty()) {
+                                    Text(state.titleFromText, style = titleStyle.copy(color = titleInk.copy(alpha = 0.5f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                inner()
+                            }
                         },
                     )
+                    if (!isList && titleFocused) NoteShortcuts(title) { title = it; save(t = it.text) }
                     }
-                    if (bodyFocused) NoteShortcuts(body, state.templates, state.spaces) { body = it; save(b = it.text) }
-                }
-            } else {
-                val shownTitle: @Composable () -> Unit = { Text(shown.title, style = NoteText.title, color = h.fg, modifier = Modifier.padding(bottom = 6.dp)) }
-                // tags written back go after the text: the lines of the note's to-dos stay where they are
-                if (bookmark != null) {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        shownTitle()
-                        BookmarkWebPreview(bookmark, h.fg, openLink = true)
-                        val personalNotes = remember(shown.body) { BookmarkMarkdown.notes(shown.body) }
-                        if (personalNotes.isNotBlank()) NotePreview(personalNotes, h, scrollable = false) { line ->
-                            onAction(NoteAction.TodoToggled(line + BookmarkMarkdown.notesLine(shown.body)))
-                        }
-                    }
-                } else NotePreview(
-                    shown.body, h, Modifier.weight(1f), titleLine = state.titleLine, pictures = state.pictures, header = shownTitle,
-                ) { line -> onAction(NoteAction.TodoToggled(line)) }
-            }
-
-            // what to do with the note: take a list's ticked items away (with Undo), make tasks from it, open its tasks
-            val noteActions: @Composable () -> Unit = {
-                if (!editing && isList) {
-                    val stats = NoteStats(note.body)
-                    if (stats.todos > stats.todosOpen) {
-                        RowChip(AppIcons.Check, "Clear done", h) { onAction(NoteAction.ClearDone) }
-                    }
-                }
-                // the smart things to do with a note, in one menu: tasks from its text, a merge with a note like it.
-                // Template to-dos become tasks only after creating a real note from the template.
-                if (!note.isTemplate) {
-                    Box {
-                        Pill(
-                            onClick = {
-                                aiMenu = true
-                                // the notes may have changed since the similar ones were looked for
-                                onAction(NoteAction.LookForSimilar)
+                    val draft = listDraft
+                    if (draft != null) {
+                        titleField()
+                        ListEditor(draft, h, onChange = { setBody(it) }, modifier = Modifier.fillMaxWidth().weight(1f))
+                    } else {
+                        // the title goes up with the text: one page that scrolls, the whole height for writing. The field is
+                        // as tall as its text, which it lays out whole anyway; a tap under it puts the cursor at the end
+                        val bodyFocus = remember { FocusRequester() }
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        titleField()
+                        BasicTextField(
+                        value = body,
+                        onValueChange = { body = noteTextTyped(body, it); save(b = body.text) },
+                        textStyle = NoteText.body.copy(color = h.fg),
+                        cursorBrush = SolidColor(h.fg),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.reachIntoMargin().fillMaxWidth().focusRequester(bodyFocus).onFocusChanged { bodyFocused = it.isFocused }.semantics { contentDescription = if (note.isTemplate) "Template Markdown" else "Note Markdown" },
+                        decorationBox = { inner ->
+                            Box(Modifier.padding(start = WritingGutter)) {
+                                if (body.text.isEmpty()) Text("Write freely. Markdown works here.", style = NoteText.body, color = h.fg.copy(alpha = 0.8f))
+                                inner()
+                            }
+                        },
+                        )
+                        // room under the text, out from under the floating buttons; a tap there writes at the end
+                        Spacer(
+                            Modifier.fillMaxWidth().height(FLOATING_ROOM).clickable(interactionSource = null, indication = null) {
+                                body = body.copy(selection = TextRange(body.text.length))
+                                bodyFocus.requestFocus()
                             },
-                            background = h.fill,
-                            height = 36.dp,
-                            startPad = 12.dp,
-                            endPad = 10.dp,
-                            modifier = Modifier.semantics { contentDescription = "AI: extract tasks, merge" },
-                        ) {
-                            Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(16.dp))
-                            Text("AI", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                            Icon(AppIcons.ChevronDown, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                        )
                         }
-                        DropdownMenu(expanded = aiMenu, onDismissRequest = { aiMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
-                            DropdownMenuItem(
-                                text = { Text("Extract tasks", color = Ink.Text) },
-                                leadingIcon = { Icon(AppIcons.ListCheck, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                                onClick = {
-                                    aiMenu = false
-                                    if (editing) finishEditing()
-                                    onAction(NoteAction.ExtractTasks)
-                                },
-                            )
-                            // the notes of the space that look like this one, in a sheet of their own: there can be many
-                            val similar = state.similar
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text(if (similar.isEmpty()) "Merge" else "Merge…", color = if (similar.isEmpty()) Ink.Muted else Ink.Text)
-                                        Text(
-                                            when (similar.size) { 0 -> "No similar notes"; 1 -> "1 similar note"; else -> "${similar.size} similar notes" },
-                                            color = Ink.Muted, fontSize = 12.sp,
-                                        )
-                                    }
-                                },
-                                leadingIcon = { Icon(AppIcons.Merge, null, tint = if (similar.isEmpty()) Ink.Faint else Ink.Muted, modifier = Modifier.size(20.dp)) },
-                                onClick = {
-                                    aiMenu = false
-                                    if (editing) finishEditing()
-                                    pickingMerge = true
-                                },
-                                enabled = similar.isNotEmpty(),
-                            )
-                        }
+                        if (bodyFocused) NoteShortcuts(body, state.templates, state.spaces) { body = it; save(b = it.text) }
                     }
-                    if (linkedCount > 0) {
-                        Pill(onClick = { onOpenTasksForNote(noteId) }, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                            Icon(AppIcons.ListCheck, null, tint = h.fg, modifier = Modifier.size(16.dp))
-                            Text("$linkedCount " + (if (linkedCount == 1) "task" else "tasks"), color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                } else {
+                    val shownTitle: @Composable () -> Unit = { Text(shown.title, style = NoteText.title, color = titleInk, modifier = Modifier.padding(bottom = 6.dp)) }
+                    // tags written back go after the text: the lines of the note's to-dos stay where they are
+                    if (bookmark != null) {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            shownTitle()
+                            BookmarkWebPreview(bookmark, h.fg, openLink = true)
+                            val personalNotes = remember(shown.body) { BookmarkMarkdown.notes(shown.body) }
+                            if (personalNotes.isNotBlank()) NotePreview(personalNotes, h, scrollable = false) { line ->
+                                onAction(NoteAction.TodoToggled(line + BookmarkMarkdown.notesLine(shown.body)))
+                            }
                         }
-                    }
+                    } else NotePreview(
+                        shown.body, h, Modifier.weight(1f), titleLine = state.titleLine, pictures = state.pictures, header = shownTitle,
+                    ) { line -> onAction(NoteAction.TodoToggled(line)) }
                 }
-            }
 
-            // writing, the page is all for the text: no row under it, Preview (and a picture) float on the page. Only a
-            // list keeps the row of its ticks or dots and indent, which it is edited with; the floating Preview is at
-            // its end
-            if (listDraft != null) {
-                val actionsScroll = rememberScrollState()
-                Row(
-                    Modifier.padding(end = 64.dp).fadeScrollEdges(actionsScroll).horizontalScroll(actionsScroll),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listDraft?.let { d ->
-                        val checks = d.style == ListStyle.Checks
-                        RowChip(if (checks) AppIcons.Todo else AppIcons.Bullets, if (checks) "Checks" else "Bullets", h) {
-                            d.style = if (checks) ListStyle.Bullets else ListStyle.Checks
-                            setBody(d.body())
+                // what to do with the note: take a list's ticked items away (with Undo), make tasks from it, open its tasks
+                val noteActions: @Composable () -> Unit = {
+                    if (!editing && isList) {
+                        val stats = NoteStats(note.body)
+                        if (stats.todos > stats.todosOpen) {
+                            RowChip(AppIcons.Check, "Clear done", h) { onAction(NoteAction.ClearDone) }
                         }
-                        RowChip(AppIcons.Indent, "Indent", h) { d.focused?.let { d.indent(it); setBody(d.body()) } }
-                        RowChip(AppIcons.Outdent, "Outdent", h) { d.focused?.let { d.outdent(it); setBody(d.body()) } }
                     }
-                }
-            }
-
-            // one row under the text, so the text keeps the room: its project and what to do with the note on the left,
-            // chips that scroll sideways when they don't fit (the actions in the row above while a text note is edited),
-            // and Preview ↔ Edit on the right. The #tags stay in the text.
-            val notesProjects = state.projects
-            // the project, if the space has any: a chip like the others, changed from its menu
-            val projectChip: @Composable () -> Unit = {
-                if (notesProjects.isNotEmpty()) {
-                    val current = notesProjects.firstOrNull { it.id == note.projectId }
-                    Box {
-                        Pill(
-                            onClick = { projectMenu = true },
-                            background = h.fill,
-                            height = 36.dp,
-                            startPad = 12.dp,
-                            endPad = 10.dp,
-                            // a long name is cut, so the chips after it stay near
-                            modifier = Modifier.widthIn(max = 160.dp).semantics { contentDescription = "Project: ${current?.name ?: "none"}. Change" },
-                        ) {
-                            Icon(AppIcons.Folder, null, tint = h.fg, modifier = Modifier.size(16.dp))
-                            Text(
-                                current?.name ?: "Project",
-                                color = h.fg.copy(alpha = if (current == null) 0.8f else 1f),
-                                fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Icon(AppIcons.ChevronDown, null, tint = h.fg, modifier = Modifier.size(14.dp))
-                        }
-                        DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
-                            (listOf(null) + notesProjects).forEach { p ->
-                                val on = note.projectId == p?.id
+                    // the smart things to do with a note, in one menu: tasks from its text, a merge with a note like it.
+                    // Template to-dos become tasks only after creating a real note from the template.
+                    if (!note.isTemplate) {
+                        Box {
+                            Pill(
+                                onClick = {
+                                    aiMenu = true
+                                    // the notes may have changed since the similar ones were looked for
+                                    onAction(NoteAction.LookForSimilar)
+                                },
+                                background = h.fill,
+                                height = 36.dp,
+                                startPad = 12.dp,
+                                endPad = 10.dp,
+                                modifier = Modifier.semantics { contentDescription = "AI: extract tasks, merge" },
+                            ) {
+                                Icon(AppIcons.Sparkle, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                                Text("AI", color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                                Icon(AppIcons.ChevronDown, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                            }
+                            DropdownMenu(expanded = aiMenu, onDismissRequest = { aiMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                                 DropdownMenuItem(
-                                    text = { Text(p?.name ?: "No project", color = Ink.Text, fontWeight = if (on) FontWeight.Bold else null) },
-                                    leadingIcon = { Icon(if (p != null) AppIcons.Folder else AppIcons.Close, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                                    trailingIcon = if (on) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
+                                    text = { Text("Extract tasks", color = Ink.Text) },
+                                    leadingIcon = { Icon(AppIcons.ListCheck, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                                     onClick = {
-                                        projectMenu = false
-                                        onAction(NoteAction.ProjectPicked(p?.id))
+                                        aiMenu = false
+                                        if (editing) finishEditing()
+                                        onAction(NoteAction.ExtractTasks)
                                     },
+                                )
+                                // the notes of the space that look like this one, in a sheet of their own: there can be many
+                                val similar = state.similar
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(if (similar.isEmpty()) "Merge" else "Merge…", color = if (similar.isEmpty()) Ink.Muted else Ink.Text)
+                                            Text(
+                                                when (similar.size) { 0 -> "No similar notes"; 1 -> "1 similar note"; else -> "${similar.size} similar notes" },
+                                                color = Ink.Muted, fontSize = 12.sp,
+                                            )
+                                        }
+                                    },
+                                    leadingIcon = { Icon(AppIcons.Merge, null, tint = if (similar.isEmpty()) Ink.Faint else Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                    onClick = {
+                                        aiMenu = false
+                                        if (editing) finishEditing()
+                                        pickingMerge = true
+                                    },
+                                    enabled = similar.isNotEmpty(),
                                 )
                             }
                         }
+                        if (linkedCount > 0) {
+                            Pill(onClick = { onOpenTasksForNote(noteId) }, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
+                                Icon(AppIcons.ListCheck, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                                Text("$linkedCount " + (if (linkedCount == 1) "task" else "tasks"), color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
+                        }
                     }
                 }
-            }
-            if (!editing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val chipsScroll = rememberScrollState()
-                Row(
-                    Modifier.weight(1f).fadeScrollEdges(chipsScroll).horizontalScroll(chipsScroll),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    projectChip()
-                    noteActions()
+
+                // writing, the page is all for the text: no row under it, Preview (and a picture) float on the page. Only a
+                // list keeps the row of its ticks or dots and indent, which it is edited with; the floating Preview is at
+                // its end
+                if (listDraft != null) {
+                    val actionsScroll = rememberScrollState()
+                    Row(
+                        Modifier.padding(end = 64.dp).fadeScrollEdges(actionsScroll).horizontalScroll(actionsScroll),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listDraft?.let { d ->
+                            val checks = d.style == ListStyle.Checks
+                            RowChip(if (checks) AppIcons.Todo else AppIcons.Bullets, if (checks) "Checks" else "Bullets", h) {
+                                d.style = if (checks) ListStyle.Bullets else ListStyle.Checks
+                                setBody(d.body())
+                            }
+                            RowChip(AppIcons.Indent, "Indent", h) { d.focused?.let { d.indent(it); setBody(d.body()) } }
+                            RowChip(AppIcons.Outdent, "Outdent", h) { d.focused?.let { d.outdent(it); setBody(d.body()) } }
+                        }
+                    }
                 }
-                // Edit: the icon alone, so the row keeps its room
-                RoundIconButton(AppIcons.Edit, "Edit", { startEditing() }, size = 48.dp, background = h.strong, tint = h.onStrong)
+
+                // one row under the text, so the text keeps the room: its project and what to do with the note on the left,
+                // chips that scroll sideways when they don't fit (the actions in the row above while a text note is edited),
+                // and Preview ↔ Edit on the right. The #tags stay in the text.
+                val notesProjects = state.projects
+                // the project, if the space has any: a chip like the others, changed from its menu
+                val projectChip: @Composable () -> Unit = {
+                    if (notesProjects.isNotEmpty()) {
+                        val current = notesProjects.firstOrNull { it.id == note.projectId }
+                        Box {
+                            Pill(
+                                onClick = { projectMenu = true },
+                                background = h.fill,
+                                height = 36.dp,
+                                startPad = 12.dp,
+                                endPad = 10.dp,
+                                // a long name is cut, so the chips after it stay near
+                                modifier = Modifier.widthIn(max = 160.dp).semantics { contentDescription = "Project: ${current?.name ?: "none"}. Change" },
+                            ) {
+                                Icon(AppIcons.Folder, null, tint = h.fg, modifier = Modifier.size(16.dp))
+                                Text(
+                                    current?.name ?: "Project",
+                                    color = h.fg.copy(alpha = if (current == null) 0.8f else 1f),
+                                    fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Icon(AppIcons.ChevronDown, null, tint = h.fg, modifier = Modifier.size(14.dp))
+                            }
+                            DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
+                                (listOf(null) + notesProjects).forEach { p ->
+                                    val on = note.projectId == p?.id
+                                    DropdownMenuItem(
+                                        text = { Text(p?.name ?: "No project", color = Ink.Text, fontWeight = if (on) FontWeight.Bold else null) },
+                                        leadingIcon = { Icon(if (p != null) AppIcons.Folder else AppIcons.Close, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                        trailingIcon = if (on) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
+                                        onClick = {
+                                            projectMenu = false
+                                            onAction(NoteAction.ProjectPicked(p?.id))
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (!editing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val chipsScroll = rememberScrollState()
+                    Row(
+                        Modifier.weight(1f).fadeScrollEdges(chipsScroll).horizontalScroll(chipsScroll),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        projectChip()
+                        noteActions()
+                    }
+                    // Edit: the icon alone, so the row keeps its room
+                    RoundIconButton(AppIcons.Edit, "Edit", { startEditing() }, size = 48.dp, background = h.strong, tint = h.onStrong)
+                }
             }
         }
 
@@ -1262,13 +1297,14 @@ private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 260.dp)
-                    .background(c.header.bg, RoundedCornerShape(18.dp))
+                    .background(c.noteBackground, RoundedCornerShape(18.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(merged.title, color = c.header.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                TitleRule(c.header.fg.copy(alpha = 0.28f))
-                NotePreview(merged.body, c.header, Modifier.heightIn(max = 200.dp)) {}
+                // as the open note: in high colour on the grey with its title in the space's ink
+                Text(merged.title, color = if (Appearance.lowColour) c.noteHeader.fg else c.noteHeader.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                TitleRule(c.noteHeader.fg.copy(alpha = 0.28f))
+                NotePreview(merged.body, c.noteHeader, Modifier.heightIn(max = 200.dp)) {}
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Pill(onClick = onDismiss, background = Ink.Chip, height = 52.dp, modifier = Modifier.weight(1f)) {

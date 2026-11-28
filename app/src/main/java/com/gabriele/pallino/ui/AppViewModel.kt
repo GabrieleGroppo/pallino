@@ -13,6 +13,8 @@ import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.settings.NoteFont
+import com.gabriele.pallino.data.settings.ColourMode
+import com.gabriele.pallino.data.settings.UiSize
 import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.time.TodayRepository
@@ -30,7 +32,8 @@ data class AppUiState(
     /** Someone has said who they are; until then the welcome screen. */
     val hasUser: Boolean = false,
     val theme: ThemeMode = ThemeMode.System,
-    val lowColour: Boolean = true,
+    val colour: ColourMode = ColourMode.Default,
+    val size: UiSize = UiSize.Standard,
     val materialYou: Boolean = false,
     val noteFont: NoteFont = NoteFont.Default,
     /** A reminder or a summary is still to come: the app needs notifications. */
@@ -52,7 +55,7 @@ class AppViewModel(
         combine(tasks.observeTasks(), settings.observeSettings(), today.observeToday()) { t, s, day ->
             val now = LocalDateTime.now(clock)
             AppUiState(
-                isLoading = false, hasUser = s.hasUser, theme = s.theme, lowColour = s.lowColour, materialYou = s.materialYou, noteFont = s.noteFont,
+                isLoading = false, hasUser = s.hasUser, theme = s.theme, colour = s.colour, size = s.size, materialYou = s.materialYou, noteFont = s.noteFont,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())

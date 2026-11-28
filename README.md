@@ -390,7 +390,9 @@ si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrer
 larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
 veloce che si ferma prima non fa niente. Con TalkBack l'azione è nel menu delle azioni della riga.
 
-**Notes**: griglia delle note per spazio, fissate in cima. Su Add una nota ha titolo e testo, come nella sua pagina.
+**Notes**: griglia delle note per spazio, fissate in cima. Dal ⋯ di Notes **Show as list** le mostra una per riga, a tutta larghezza: l'icona del tipo (nota, lista, bookmark, template), il titolo, l'inizio del testo su due righe al più (un to-do col suo cerchio o la spunta, un'immagine, un diagramma o una formula detti in una parola), lo spazio, i tag e quante voci di una lista sono spuntate; **Show as grid** torna alle schede. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una
+riga c'è dove sta la nota (`NotePlace`): dentro uno spazio il suo progetto con la cartella (niente se non ne ha, e
+niente dentro un progetto, che la pagina dice già), con All spaces lo spazio e il progetto ("University · Thesis"). Su Add una nota ha titolo e testo, come nella sua pagina.
 Il titolo si può lasciare vuoto: la nota prende il primo `# titolo` del testo, intero (in Markdown è il titolo del
 testo); senza, la prima riga (senza Markdown, #tag e &progetto), intera se sta in 25 caratteri, altrimenti fino
 all'ultima parola che ci sta, con "…"; "New note" se non c'è testo. Mentre il titolo è vuoto, al suo posto si vede in
@@ -593,13 +595,34 @@ per progetto, persona e tag; quelli generici restano.
 loro colore e sono controllati da un test (testo almeno 6,5:1 su tutte le palette). La scelta è salvata nel
 database e nel backup.
 
-**Low colour e High colour**: di default l'app è in *Low colour*: intestazioni grigie (chiare o scure, col
-tema) con il testo della pagina; il colore dello spazio è solo sul nome, sui pallini e sui pulsanti
-principali (invio su Add, Done, Edit, scelte attive), e le schede delle note sono neutre. Profilo → *Appearance* →
-**High colour** riporta le intestazioni nel colore dello spazio. La scelta si salva come `lowColour` (chi non l'ha mai
-fatta è in Low colour; un vecchio backup con `lowColour=false` torna a colori). Nel codice ogni
-schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`), così le due modalità
-stanno in un posto solo.
+**Colour: Low, High, Extra high**: Profilo → *Appearance* → *Colour*. Di default l'app è in **Low**: intestazioni
+grigie (chiare o scure, col tema) con il testo della pagina; il colore dello spazio è solo sul nome, sui pallini e sui
+pulsanti principali (invio su Add, Done, Edit, scelte attive), e le schede delle note sono neutre. **High** porta le
+intestazioni nel colore dello spazio, ma le note restano neutre: le schede, e una nota aperta, che ha nel colore dello
+spazio solo la barra di stato e la riga di Back, nome dello spazio, Pin, Archive e ⋯, come le intestazioni delle
+altre pagine; sotto, il titolo (nell'inchiostro dello spazio) e il testo sono sul grigio, che comincia con gli angoli
+arrotondati come le liste sotto le intestazioni. **Extra high** mette le note, schede e nota aperta, su un gradiente
+tenue della tinta dello spazio (`cardBrush`, `noteBackground`), con il testo nel suo inchiostro; nella nota aperta la
+tinta arriva fino in cima, riga in alto e barra di stato comprese (con le icone di stato scure, nel tema chiaro). In
+High ed Extra high, con *All spaces* lo sfondo dell'intestazione di Tasks, Notes, Focus e Timeline passa per i colori
+di tutti gli spazi, nell'ordine delle loro tinte come l'icona di All spaces e come la cornice del web
+(`allSpacesBackground` in `ui/spaces`), al posto dell'antracite o del colore di Material You; ciò che vi sta sopra
+resta com'era. Il menù laterale è sul grigio in Low e in High (`menuHeader`); in Extra high è nel colore dello spazio
+mostrato, e con *All spaces* sui colori di tutti, mai sul colore di Material You. La
+scelta si salva come `colour` (`low`, `high`, `extra`), e accanto resta `lowColour` per le versioni precedenti e per
+il web (`false` per High ed Extra high); chi non ha mai scelto è in Low, un vecchio backup con `lowColour=false` torna
+in High. Nel codice ogni schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e
+la nota aperta da `Space.noteHeader` (il testo) e `Space.noteBarHeader` (la riga in alto), così le modalità stanno in
+un posto solo.
+
+**Size: Standard, Small**: Profilo → *Appearance* → *Size*. **Small** compatta la cima delle schermate: su Tasks,
+Notes, Focus e Timeline il titolo grande non c'è più, e nella barra in alto, accanto a ☰, c'è dove si è: l'icona e il
+nome dello spazio (o di tutti), e sotto il progetto scelto nel menu (con la cartella, o Inbox) e quante cose ci sono
+("4 open", "2 notes", su Timeline il giorno). Il nome della pagina è già nella barra di navigazione. Le chip sono più
+basse e vicine, e il titolo di una nota aperta e di una task è più piccolo; il testo delle note e i pulsanti restano
+come sono. Le misure sono in `HeaderSizes` (`ui/theme`), la barra in `MenuBar` e `BarPlace` (`ui/menu`), il titolo
+grande in `OverviewTitle` (`ui/common`; Archive e Templates, senza barra, lo tengono più piccolo). Si salva come
+`size` (`standard`, `small`).
 
 **Material You**: Profilo → *Appearance* → *Material You* (solo da Android 12, prima l'interruttore non c'è).
 Pagine, fogli, menu, schede, testo e controlli neutri prendono i colori dello sfondo del telefono, nel tema chiaro o
@@ -662,7 +685,7 @@ stile Tinder) su quello che resta di oggi.
 Android, senza permessi; si salva quadrata e piccola sul telefono, non va nei backup; dal cerchio la si cambia o
 toglie), nome e cognome (toccandoli si apre la pagina **Profilo**, dove si cambiano e si salvano con *Save*), numeri di
 task e note, riepilogo per spazio, **Known locations** (luoghi riconosciuti dopo `at`), **Reminders**, **Appearance**
-(tema, High colour e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
+(tema, Colour, Size e Material You), i quick toggles di Add, **Pallino Cloud**, **Labs** (la provetta accanto al titolo della sezione: Space
 schedule e Space dots), e in fondo la versione installata
 ("X.Y.Z+build.N", per esempio "0.15.0+build.130").
 
@@ -743,7 +766,7 @@ Sezione **Data**:
 - *Erase all data*: cancella task, note e preferenze di questo telefono, esce da Pallino Cloud (l'account resta) e
   riporta alla schermata di benvenuto.
 
-Tutte le preferenze (utente, spazio, quick toggles, tema, High colour, Material You, spazio e filtri di Tasks, filtri salvati di Notes) sono salvate nel database.
+Tutte le preferenze (utente, spazio, quick toggles, tema, Colour, Size, Material You, spazio e filtri di Tasks, filtri salvati di Notes) sono salvate nel database.
 
 **Voce** (solo per le task: il dettato delle note non è ancora pronto, e in modalità Note il microfono non c'è):
 tieni premuto il microfono e rilascia, oppure scorri in su per bloccarlo, o tocca una volta per la
@@ -862,8 +885,9 @@ automaticamente i dati privati delle precedenti.
 ```
 
 **Scaricare l'ultima versione**: a ogni push su un branch il workflow `.github/workflows/build-apk.yml` cerca
-segreti finiti nei commit (gitleaks), fa test e lint e compila l'APK: se uno di questi passi fallisce non si pubblica
-niente. Su `main`, che riceve solo i merge di release e hotfix, pubblica l'APK in una **Release** "vX.Y.Z" del
+segreti finiti nei commit (gitleaks) e compila l'APK firmato; test e lint li fa solo dove nasce una versione, su
+`main`, `release/*` e `hotfix/*` (su `dev` e sui feature branch li fa `scripts/check.sh` prima del merge). Se uno di
+questi passi fallisce non si pubblica niente. Su `main`, che riceve solo i merge di release e hotfix, pubblica l'APK in una **Release** "vX.Y.Z" del
 repository (privato: la vede solo chi ha accesso), con la sezione di quella versione del CHANGELOG come note. Si
 ferma se `versionName` non è `X.Y.Z` o se quel tag è già su un altro commit, cioè una release senza versione nuova.
 Restano le ultime 5 Release, ma i tag `v*` restano tutti. Su `dev` pubblica una prerelease "dev build N".

@@ -64,9 +64,14 @@ import com.gabriele.pallino.ui.BottomNav
 import com.gabriele.pallino.ui.NavTab
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
+import com.gabriele.pallino.ui.common.OverviewTitle
+import com.gabriele.pallino.ui.theme.HeaderSizes
+import com.gabriele.pallino.ui.theme.Appearance
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.menu.BarPlace
 import com.gabriele.pallino.ui.spaces.SpaceRail
+import com.gabriele.pallino.ui.spaces.allSpacesBackground
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import com.gabriele.pallino.ui.theme.container
@@ -113,18 +118,19 @@ fun TimelineScreen(
     val plan = state.plan
     val day = plan.day
     val collapsing = rememberCollapsingHeaderState()
-    Box(Modifier.fillMaxSize().background(h.bg)) {
+    // all the spaces: their colours behind the header, in high colour
+    val spectrum = if (selectedSpace == null) allSpacesBackground(state.spaces.values.toList()) else null
+    Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg))) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             val title = dayLabel(day, state.today).let { if (it == "Overdue") dateLabel(day) else it }
-            Box(Modifier.statusBarsPadding()) { MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch) }
-            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = 8.dp, bottom = 20.dp)) {
-                Column(Modifier.collapsible(collapsing)) {
-                    Text(title, color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                    Text(selectedSpace?.name ?: "All spaces", color = h.title, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text(summary(state), color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
-                }
+            val place = selectedSpace?.name ?: "All spaces"
+            val bar = BarPlace(selectedSpace, state.spaces.values.toList(), "$title · ${summary(state)}")
+            Box(Modifier.statusBarsPadding()) { MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, place = bar) }
+            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = HeaderSizes.chipsBottom - 4.dp)) {
+                // small, the title is in the bar
+                if (!Appearance.compact) OverviewTitle(title, h, summary(state), Modifier.collapsible(collapsing), place = place)
                 // today and the days after it
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = if (Appearance.compact) 10.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     state.days.forEach { d ->
                         val on = d.day == day
                         Column(
@@ -133,7 +139,7 @@ fun TimelineScreen(
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(if (on) h.strong else Color.Transparent)
                                 .clickable(role = Role.Tab, onClickLabel = "Show ${dateLabel(d.day)}") { onAction(TimelineAction.DayPicked(d.day)) }
-                                .padding(vertical = 8.dp),
+                                .padding(vertical = if (Appearance.compact) 5.dp else 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {

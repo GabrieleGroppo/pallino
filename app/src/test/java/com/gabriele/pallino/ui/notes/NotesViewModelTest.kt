@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.data.settings.NotesLayout
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import com.gabriele.pallino.data.FakeNoteRepository
@@ -85,6 +86,16 @@ class NotesViewModelTest {
         assertEquals(setOf(b), model.selected())
         act(model, NotesAction.SelectionToggled(b))
         assertTrue(model.selected().isEmpty())
+    }
+
+    @Test fun theNotesAreCardsUntilTheyAreShownAsAList() = runTest {
+        val model = model()
+        assertEquals(NotesLayout.Grid, model.uiState.value.layout)
+        act(model, NotesAction.LayoutChanged(NotesLayout.List))
+        assertEquals(NotesLayout.List, settings.notesPreferences.value.layout)
+        assertEquals(NotesLayout.List, model.uiState.value.layout)
+        // the archive shows them as Notes does
+        assertEquals(NotesLayout.List, model(NotesMode.Archive).uiState.value.layout)
     }
 
     @Test fun clearingEndsTheSelection() = runTest {

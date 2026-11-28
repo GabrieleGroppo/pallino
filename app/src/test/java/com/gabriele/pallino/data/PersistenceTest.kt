@@ -16,7 +16,10 @@ import com.gabriele.pallino.logic.DayFilter
 import com.gabriele.pallino.logic.NO_PROJECT
 import com.gabriele.pallino.logic.TaskFilters
 import com.gabriele.pallino.logic.extractTasks
+import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.NoteFont
+import com.gabriele.pallino.data.settings.UiSize
+import com.gabriele.pallino.data.settings.NotesLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -294,29 +297,40 @@ class PersistenceTest {
             assertEquals(ThemeMode.System, a.theme)
             assertEquals(NoteFont.Inter, a.noteFont)
             a.theme = ThemeMode.Dark
-            assertTrue(a.lowColour) // low colour until high colour is chosen
-            a.lowColour = false
+            assertEquals(ColourMode.Low, a.colour) // low colour until another is chosen
+            assertEquals(UiSize.Standard, a.size)
+            a.colour = ColourMode.Extra
+            a.size = UiSize.Small
+            assertEquals(NotesLayout.Grid, a.notesLayout)
+            a.notesLayout = NotesLayout.List
             a.materialYou = true
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
-            Appearance.lowColour = true
+            Appearance.colour = ColourMode.Low
             val b = editor(db())
             assertEquals(ThemeMode.Dark, b.theme)
-            assertFalse(b.lowColour)
+            assertEquals(ColourMode.Extra, b.colour)
+            assertEquals(UiSize.Small, b.size)
             assertEquals("dark", b.settingsSnapshot()["theme"]) // so it's in the backup too
-            assertEquals("false", b.settingsSnapshot()["lowColour"])
+            assertEquals("extra", b.settingsSnapshot()["colour"])
+            assertEquals("false", b.settingsSnapshot()["lowColour"]) // what a version before the choice of three reads
+            assertEquals("small", b.settingsSnapshot()["size"])
+            assertEquals(NotesLayout.List, b.notesLayout)
+            assertEquals("list", b.settingsSnapshot()["notesLayout"])
             assertTrue(b.materialYou)
             assertEquals("true", b.settingsSnapshot()["materialYou"])
             assertEquals(NoteFont.Literata, b.noteFont)
             assertEquals("literata", b.settingsSnapshot()["noteFont"])
             b.eraseAll()
             assertEquals(ThemeMode.System, b.theme)
-            assertTrue(b.lowColour)
+            assertEquals(ColourMode.Low, b.colour)
+            assertEquals(UiSize.Standard, b.size)
+            assertEquals(NotesLayout.Grid, b.notesLayout)
             assertFalse(b.materialYou)
             assertEquals(NoteFont.Inter, b.noteFont)
         } finally {
             Appearance.theme = ThemeMode.System
-            Appearance.lowColour = true
+            Appearance.colour = ColourMode.Low
         }
     }
 
