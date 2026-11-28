@@ -84,9 +84,10 @@ Preferences, space schedules and the trash stay on each phone.
 - **Planning in Pallino (phase 3).** Tasks with a day, a time and a duration become blocks of the day; with the ones
   without a time: "I have 30 minutes, what can I do?", a filter by duration; the AI reads the duration from a note. The
   status (To do / In progress / Done), the duration and the Timeline tab (the day's blocks, free time, now and totals,
-  in one space or in all of them, on `feature/daily-timeline`) are done. Left for the Timeline: putting a task without a
-  time into a free slot (drag, or "Plan it" on a free line), the next occurrences of repeating tasks on the days ahead,
-  and other things on the line besides tasks (calendar events, habits). (Requested 2026-11-02.)
+  in one space or in all of them, on `feature/daily-timeline`) are done, and so are the events of the phone's calendars
+  on it (`feature/timeline-calendars`). Left for the Timeline: putting a task without a time into a free slot (drag, or
+  "Plan it" on a free line), the next occurrences of repeating tasks on the days ahead, and habits on the line.
+  (Requested 2026-11-02.)
 
 - **Completed tasks that don't pile up.** Hidden by default in Tasks is not enough: in a year there can be a
   thousand of them. Ideas to choose from: archive them (an archive for tasks, like the one for notes, by hand or

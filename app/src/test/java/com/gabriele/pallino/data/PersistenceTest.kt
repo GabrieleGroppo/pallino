@@ -20,6 +20,7 @@ import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.NoteFont
 import com.gabriele.pallino.data.settings.UiSize
 import com.gabriele.pallino.data.settings.NotesLayout
+import com.gabriele.pallino.data.calendar.CalendarId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -303,6 +304,9 @@ class PersistenceTest {
             a.size = UiSize.Small
             assertEquals(NotesLayout.Grid, a.notesLayout)
             a.notesLayout = NotesLayout.List
+            assertTrue(a.timelineCalendars.isEmpty())
+            val calendars = setOf(CalendarId("com.google|ada@example.com|ada@example.com"), CalendarId("LOCAL|Phone|#3"))
+            a.timelineCalendars = calendars
             a.materialYou = true
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
@@ -317,6 +321,8 @@ class PersistenceTest {
             assertEquals("small", b.settingsSnapshot()["size"])
             assertEquals(NotesLayout.List, b.notesLayout)
             assertEquals("list", b.settingsSnapshot()["notesLayout"])
+            assertEquals(calendars, b.timelineCalendars)
+            assertEquals("[\"LOCAL|Phone|#3\",\"com.google|ada@example.com|ada@example.com\"]", b.settingsSnapshot()["timelineCalendars"])
             assertTrue(b.materialYou)
             assertEquals("true", b.settingsSnapshot()["materialYou"])
             assertEquals(NoteFont.Literata, b.noteFont)
@@ -326,6 +332,7 @@ class PersistenceTest {
             assertEquals(ColourMode.Low, b.colour)
             assertEquals(UiSize.Standard, b.size)
             assertEquals(NotesLayout.Grid, b.notesLayout)
+            assertTrue(b.timelineCalendars.isEmpty())
             assertFalse(b.materialYou)
             assertEquals(NoteFont.Inter, b.noteFont)
         } finally {

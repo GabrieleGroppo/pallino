@@ -214,9 +214,21 @@ sinistra l'ora d'inizio e, se il blocco è abbastanza lungo, quella di fine. Tra
 d'ora in su), oggi la linea rossa di **Now**; una task in corso si riempie man mano e dice quanto manca ("Now · 50 min
 left"); una che comincia prima che finisca quella sopra dice *Overlaps*. Un tocco apre la task, il cerchio la spunta (con
 Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("7 to do, 1 done · 4 h 15 min planned") e i sette
-giorni da oggi, con un punto dove c'è qualcosa da fare: toccandone uno si vede il suo piano. Per ora ci sono solo le
-task; le ripetizioni compaiono solo al loro prossimo giorno. Nella barra in basso va dopo Focus; chi aveva già scelto
-l'ordine delle schede la trova in fondo e la sposta o la nasconde da Profilo → *Navigation*.
+giorni da oggi, con un punto dove c'è qualcosa da fare: toccandone uno si vede il suo piano. Le ripetizioni compaiono
+solo al loro prossimo giorno. Nella barra in basso va dopo Focus; chi aveva già scelto l'ordine delle schede la trova in
+fondo e la sposta o la nasconde da Profilo → *Navigation*.
+
+**I calendari del telefono sulla Timeline**: Profilo → *Timeline* → *Your calendars on Timeline* chiede il permesso di
+leggere i calendari (solo lettura: Pallino non li modifica); poi li elenca per account, e si spuntano quelli da mostrare.
+Se il permesso è stato negato, la riga apre la pagina di Pallino nelle impostazioni del telefono. I loro eventi sono
+sulla linea insieme alle task, in ogni spazio: una pillola bordata del colore del calendario, con l'icona del
+calendario e senza cerchio (non c'è niente da spuntare); sotto il titolo l'ora, il calendario e il luogo. Il loro tempo
+non è libero, e una task che comincia durante un evento dice *Overlaps*; a parità d'ora l'evento viene prima. Di un
+evento che comincia il giorno prima o finisce il giorno dopo conta la parte in quel giorno. Quelli di tutto il giorno
+(o che lo coprono tutto) sono in **All day**, in cima, con "Until …" se durano più giorni. Gli eventi non contano tra le
+cose da fare né nel tempo pianificato: il riepilogo dice quanti sono ("· 3 events"). Un tocco apre l'evento nell'app del
+calendario. Non ci sono gli eventi annullati né quelli rifiutati. La scelta dei calendari va nei backup: un calendario
+di un account (Google, Exchange) è riconosciuto anche su un altro telefono, uno solo del telefono no.
 
 **Subtask** (due livelli: task e subtask, una subtask non ha subtask): nella lista Tasks stanno rientrate
 sotto il genitore, che mostra "2/3" e si può chiudere. Le subtask si fanno **per associazione**: si scrive

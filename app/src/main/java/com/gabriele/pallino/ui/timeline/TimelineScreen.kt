@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,10 +48,16 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.Context
+import android.content.Intent
+import android.provider.CalendarContract
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.TaskId
+import com.gabriele.pallino.data.calendar.CalendarEvent
 import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.logic.dateLabel
 import com.gabriele.pallino.logic.dayLabel
@@ -78,7 +85,10 @@ import com.gabriele.pallino.ui.theme.container
 import com.gabriele.pallino.ui.theme.header
 import com.gabriele.pallino.ui.theme.ink
 import com.gabriele.pallino.ui.theme.main
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
@@ -87,6 +97,11 @@ import java.util.Locale
 @Composable
 fun TimelineRoute(viewModel: TimelineViewModel, onNav: (NavTab) -> Unit, onOpenTask: (TaskId) -> Unit = {}, menu: MenuActions) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // the phone's settings may have let Pallino read the calendars, or stopped it, while it was away
+    LifecycleResumeEffect(Unit) {
+        viewModel.onAction(TimelineAction.Resumed)
+        onPauseOrDispose {}
+    }
     TimelineScreen(state, viewModel::onAction, onNav, onOpenTask, menu)
 }
 
@@ -118,6 +133,7 @@ fun TimelineScreen(
     val plan = state.plan
     val day = plan.day
     val collapsing = rememberCollapsingHeaderState()
+    val context = LocalContext.current
     // all the spaces: their colours behind the header, in high colour
     val spectrum = if (selectedSpace == null) allSpacesBackground(state.spaces.values.toList()) else null
     Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg))) {
@@ -165,13 +181,17 @@ fun TimelineScreen(
                 fun space(t: Task) = state.spaces[t.space] ?: Space("", 7, id = t.space)
                 if (plan.isEmpty) {
                     val nothing = if (selectedSpace == null) "Nothing to do on this day." else "Nothing to do in ${selectedSpace.name} on this day."
-                    // with the other spaces' blocks below, there is nothing to explain
-                    val alone = plan.blocks.isEmpty()
+                    // with the other spaces' blocks or the events below, there is nothing to explain
+                    val alone = plan.timed.isEmpty() && plan.allDay.isEmpty()
                     Text(
                         if (alone) "$nothing\nA task with a day and a time shows here as a block: “tomorrow 9am ~1h”." else nothing,
                         color = Ink.Muted, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(vertical = if (alone) 64.dp else 24.dp, horizontal = 24.dp),
                     )
+                }
+                if (plan.allDay.isNotEmpty()) {
+                    SectionTitle("All day", "${plan.allDay.size}")
+                    plan.allDay.forEach { e -> AllDayRow(e, day, state) { openEvent(context, e) } }
                 }
                 if (plan.anytime.isNotEmpty()) {
                     SectionTitle("Anytime", "${plan.anytime.size}")
@@ -179,9 +199,9 @@ fun TimelineScreen(
                         AnytimeRow(t, space(t), state, onOpen = { onOpenTask(t.id) }) { onAction(TimelineAction.Toggled(t.id)) }
                     }
                 }
-                if (plan.blocks.isNotEmpty()) {
-                    val first = plan.blocks.first().start
-                    val last = plan.blocks.maxOf { it.end?.takeIf { e -> e > it.start } ?: it.start }
+                if (plan.timed.isNotEmpty()) {
+                    val first = plan.timed.first().start
+                    val last = plan.timed.maxOf { it.end?.takeIf { e -> e > it.start } ?: it.start }
                     SectionTitle("Timeline", "${clockLabel(first)} – ${clockLabel(last)}")
                     Spacer(Modifier.height(8.dp))
                     plan.timeline.forEachIndexed { i, item ->
@@ -191,6 +211,7 @@ fun TimelineScreen(
                             is TimelineItem.Block -> BlockRow(item, space(item.task), state, top, bottom, onOpen = { onOpenTask(item.task.id) }) {
                                 onAction(TimelineAction.Toggled(item.task.id))
                             }
+                            is TimelineItem.Event -> EventRow(item, state, top, bottom) { openEvent(context, item.event) }
                             is TimelineItem.Free -> FreeRow(item)
                             is TimelineItem.Now -> NowRow(item.time, top, bottom)
                         }
@@ -225,13 +246,16 @@ private fun summary(state: TimelineUiState): String {
     val parts = mutableListOf<String>()
     // the date, unless the title says it
     if (dayLabel(plan.day, state.today) in setOf("Today", "Tomorrow")) parts += dateLabel(plan.day)
+    val events = plan.events.size + plan.allDay.size
     parts += when {
+        plan.isEmpty && events > 0 -> "Nothing to do"
         plan.isEmpty -> "Nothing planned"
         plan.done == 0 -> "${plan.open} to do"
         plan.open == 0 -> "All ${plan.done} done"
         else -> "${plan.open} to do, ${plan.done} done"
     }
     if (plan.plannedMinutes > 0) parts += durationLabel(plan.plannedMinutes) + " planned"
+    if (events > 0) parts += if (events == 1) "1 event" else "$events events"
     return parts.joinToString(" · ")
 }
 
@@ -434,6 +458,135 @@ private fun BlockRow(b: TimelineItem.Block, c: Space, state: TimelineUiState, to
         }
         if (b.elsewhere) Spacer(Modifier.width(44.dp)) else CheckRing(t, c, inProgress, onToggle)
     }
+}
+
+/** The colour of a calendar or an event, opaque; the calendar app's grey for one without. */
+private fun eventColour(e: CalendarEvent): Color = if (e.color == 0) Color(0xFF9E9E9E) else Color(e.color).copy(alpha = 1f)
+
+/** "Wed 25 Nov, 9:00 PM", or the time alone on [day]. */
+private fun whenLabel(at: java.time.LocalDateTime, day: LocalDate): String =
+    if (at.toLocalDate() == day) clockLabel(at.toLocalTime()) else "${dateLabel(at.toLocalDate())}, ${clockLabel(at.toLocalTime())}"
+
+/**
+ * An event of a calendar at its time: a pill as long as it lasts, ringed in the calendar's colour and pale inside, as
+ * it is nothing to tick. A tap opens it in the calendar app.
+ */
+@Composable
+private fun EventRow(item: TimelineItem.Event, state: TimelineUiState, top: Boolean, bottom: Boolean, onOpen: () -> Unit) {
+    val e = item.event
+    val colour = eventColour(e)
+    val day = state.plan.day
+    val minutes = item.minutes
+    val pill = if (minutes == null) MomentHeight else (minutes * 1f).dp.coerceIn(ShortestBlock, LongestBlock)
+    val nowMinute = state.now.hour * 60 + state.now.minute
+    val going = day == state.today && minutes != null && nowMinute >= item.startMinute && nowMinute < item.endMinute
+    val elapsed = if (going) (nowMinute - item.startMinute).toFloat() / minutes!! else 0f
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .heightIn(min = pill + 12.dp)
+            .clickable(onClickLabel = "Open in the calendar", onClick = onOpen),
+    ) {
+        Column(
+            Modifier.width(TimeColumn).fillMaxHeight().padding(top = 2.dp, bottom = 12.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            TimeLabel(item.start, Ink.Text, strong = true)
+            if (item.end != null && pill >= 72.dp) TimeLabel(item.end!!, Ink.Faint, strong = false)
+        }
+        Box(Modifier.width(TrackColumn).fillMaxHeight().track(Ink.Line, top, bottom), contentAlignment = Alignment.TopCenter) {
+            val shape = RoundedCornerShape(PillWidth / 2)
+            Box(
+                Modifier
+                    .width(PillWidth)
+                    .height(pill)
+                    .clip(shape)
+                    // opaque under the pale colour: the line the day hangs on doesn't show through
+                    .background(Ink.Surface)
+                    .background(colour.copy(alpha = 0.18f))
+                    .border(2.dp, colour, shape),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                if (going) Box(Modifier.fillMaxWidth().fillMaxHeight(elapsed.coerceIn(0.08f, 1f)).background(colour.copy(alpha = 0.45f)))
+                Box(Modifier.size(PillWidth), contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.CalSmall, null, tint = colour, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        Column(Modifier.weight(1f).padding(top = 1.dp, bottom = 16.dp, end = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(e.title.ifBlank { "(No title)" }, color = Ink.Text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+            val span = when {
+                minutes == null -> clockLabel(item.start)
+                // all of it on this day: as a task's
+                e.start.toLocalDate() == day && e.end.toLocalDate() == day ->
+                    "${item.start.format(clockShort)} – ${clockLabel(item.end!!)} · ${durationLabel(minutes)}"
+                // it began before or goes on after: when, really
+                else -> "${whenLabel(e.start, day)} – ${whenLabel(e.end, day)}"
+            }
+            Text(span, color = Ink.Muted, fontSize = 13.sp)
+            if (going) Text("Now · ${durationLabel(item.endMinute - nowMinute)} left", color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            EventWhere(e, colour, state)
+        }
+        Spacer(Modifier.width(44.dp))
+    }
+}
+
+/** The calendar an event is in, and where it is. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EventWhere(e: CalendarEvent, colour: Color, state: TimelineUiState) {
+    FlowRow(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        state.calendarNames[e.calendar]?.let { name ->
+            Meta {
+                Box(Modifier.size(8.dp).background(colour, CircleShape))
+                Text(name, color = Ink.Muted, fontSize = 13.sp)
+            }
+        }
+        if (e.location.isNotBlank()) Meta {
+            Icon(AppIcons.Place, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
+            Text(e.location, color = Ink.Muted, fontSize = 13.sp, maxLines = 1)
+        }
+    }
+}
+
+/** An event that takes the whole [day]: a birthday, a holiday, a trip. A tap opens it in the calendar app. */
+@Composable
+private fun AllDayRow(e: CalendarEvent, day: LocalDate, state: TimelineUiState, onOpen: () -> Unit) {
+    val colour = eventColour(e)
+    // the last day it takes: an all-day event ends at the start of the day after it
+    val until = if (e.allDay) e.end.toLocalDate().minusDays(1) else e.end.toLocalDate()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClickLabel = "Open in the calendar", onClick = onOpen)
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.width(4.dp).height(36.dp).background(colour, RoundedCornerShape(2.dp)))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(e.title.ifBlank { "(No title)" }, color = Ink.Text, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+            val more = when {
+                !e.allDay -> "${whenLabel(e.start, day)} – ${whenLabel(e.end, day)}"
+                until.isAfter(day) -> "Until ${dateLabel(until)}"
+                else -> null
+            }
+            val detail = listOfNotNull(state.calendarNames[e.calendar], more, e.location.ifBlank { null }).joinToString(" · ")
+            if (detail.isNotEmpty()) Text(detail, color = Ink.Muted, fontSize = 13.sp, maxLines = 1)
+        }
+    }
+}
+
+/** Opens [event] in the phone's calendar app, at this time it happens; with none to open it, nothing happens. */
+private fun openEvent(context: Context, event: CalendarEvent) {
+    val zone = if (event.allDay) ZoneOffset.UTC else ZoneId.systemDefault()
+    val intent = Intent(Intent.ACTION_VIEW, event.link.toUri())
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.start.atZone(zone).toInstant().toEpochMilli())
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end.atZone(zone).toInstant().toEpochMilli())
+    runCatching { context.startActivity(intent) }
 }
 
 /** Free time between two tasks: a dashed stretch of the line, a little longer the more time there is. */

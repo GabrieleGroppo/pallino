@@ -42,6 +42,7 @@ import com.gabriele.pallino.data.settings.SavedNoteFilters
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import com.gabriele.pallino.data.calendar.CalendarId
 import org.json.JSONArray
 import com.gabriele.pallino.logic.notes.writtenText
 
@@ -341,6 +342,23 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             notesLayoutState = v
             persistence?.setSetting("notesLayout", v.key)
         }
+
+    private var timelineCalendarsState: Set<CalendarId> = emptySet()
+
+    /** The calendars of the phone whose events Timeline shows; none: Timeline shows only tasks. */
+    var timelineCalendars: Set<CalendarId>
+        get() = timelineCalendarsState
+        set(v) {
+            timelineCalendarsState = v
+            persistence?.setSetting("timelineCalendars", encodeCalendars(v))
+        }
+
+    private fun encodeCalendars(calendars: Set<CalendarId>) = JSONArray(calendars.map { it.value }.sorted()).toString()
+
+    private fun readCalendars(value: String?): Set<CalendarId> = runCatching {
+        val array = JSONArray(value ?: "[]")
+        (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotEmpty)?.let(::CalendarId) }.toSet()
+    }.getOrDefault(emptySet())
 
     /** Standard or small tops of the screens; the UI applies it. */
     var size: UiSize
@@ -666,6 +684,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         colourState = ColourMode.read(get("colour"), get("lowColour"))
         sizeState = UiSize.read(get("size"))
         notesLayoutState = NotesLayout.read(get("notesLayout"))
+        timelineCalendarsState = readCalendars(get("timelineCalendars"))
         materialYouState = get("materialYou") == "true"
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
@@ -744,6 +763,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("lowColour", (colourState == ColourMode.Low).toString())
         put("size", sizeState.key)
         put("notesLayout", notesLayoutState.key)
+        put("timelineCalendars", encodeCalendars(timelineCalendarsState))
         put("materialYou", materialYouState.toString())
         put("noteFont", noteFontState.key)
         put("reminderLead", reminderLeadState?.toString() ?: "off")

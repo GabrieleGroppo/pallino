@@ -128,4 +128,25 @@ class TimelineScreenTest {
         rule.onNodeWithText("Nothing to do on this day.", substring = true).assertExists()
         rule.onNodeWithText("Nothing planned", substring = true).assertExists()
     }
+
+    @Test fun theEventsOfTheCalendarsAreOnTheLineAndAllDayOnesAbove() {
+        rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), events = TimelineSamples.events), {}, onNav = {}, menu = menu) } }
+        rule.onNodeWithText("Wed 25 Nov · 10 to do, 1 done · 7 h 5 min planned · 2 events").assertExists()
+        rule.onNodeWithText("All day").assertExists()
+        rule.onNodeWithText("University closed").assertExists()
+        rule.onNodeWithText("Work · Until Thu 26 Nov").assertExists()
+        rule.onNodeWithText("Seminar on graphs").performScrollTo()
+        rule.onNodeWithText("4:00 – 5:30 PM · 1 h 30 min").assertExists()
+        rule.onNodeWithText("Room B2").assertExists()
+        // nothing to tick on an event
+        rule.onNodeWithContentDescription("Complete: Seminar on graphs").assertDoesNotExist()
+    }
+
+    @Test fun aDayWithOnlyEventsHasNothingToDoButNoHint() {
+        rule.setContent {
+            PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40), day.plusDays(1), TimelineSamples.university, TimelineSamples.events), {}, onNav = {}, menu = menu) }
+        }
+        rule.onNodeWithText("Nothing to do in University on this day.").assertExists()
+        rule.onNodeWithText("University closed").assertExists()
+    }
 }

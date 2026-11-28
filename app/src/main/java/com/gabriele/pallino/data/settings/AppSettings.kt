@@ -8,6 +8,7 @@ import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.SpaceOpeningPreferences
 import com.gabriele.pallino.data.SwipeAction
+import com.gabriele.pallino.data.calendar.CalendarId
 import com.gabriele.pallino.data.ThemeMode
 import java.time.LocalTime
 
@@ -44,6 +45,8 @@ data class AppSettings(
     /** How long a pomodoro's focus and its break last (Focus → the tomato). */
     val pomodoro: PomodoroLengths = PomodoroLengths(),
     val autoBackup: Boolean = true,
+    /** The calendars of the phone whose events Timeline shows beside the tasks; none: only the tasks. */
+    val timelineCalendars: Set<CalendarId> = emptySet(),
     /** Labs: the dots of the spaces on Tasks, Notes, Focus and Timeline too, as on Add. */
     val spaceDots: Boolean = false,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),
