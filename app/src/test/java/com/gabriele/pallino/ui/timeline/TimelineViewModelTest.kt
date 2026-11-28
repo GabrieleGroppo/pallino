@@ -8,6 +8,7 @@ import com.gabriele.pallino.data.FakeTaskRepository
 import com.gabriele.pallino.data.FakeTodayRepository
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.tid
+import com.gabriele.pallino.logic.tasks.ObserveOthersTasks
 import com.gabriele.pallino.logic.timeline.TimelineItem
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
@@ -46,9 +47,9 @@ class TimelineViewModelTest {
 
     private lateinit var messages: Messages
 
-    private fun TestScope.model(r: Repositories): TimelineViewModel {
+    private fun TestScope.model(r: Repositories, othersTasks: ObserveOthersTasks? = null): TimelineViewModel {
         messages = Messages(backgroundScope)
-        val model = TimelineViewModel(r.tasks, r.spaces, r.projects, r.settings, r.today, messages)
+        val model = TimelineViewModel(r.tasks, r.spaces, r.projects, r.settings, r.today, messages, othersTasks)
         models.put("timeline", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
@@ -131,5 +132,28 @@ class TimelineViewModelTest {
         messages.act(messages.current.value!!.id)
         runCurrent()
         assertFalse(r.tasks.tasks.value.single { it.id == tid(3) }.done)
+    }
+
+    @Test fun someoneElsesTasksAreNotOnTheirDayNorTakingTime() = runTest {
+        val r = Repositories(day)
+        // Lunch with Marta is Marta's to plan, the plants are nobody's
+        r.tasks.tasks.value = r.tasks.tasks.value.map {
+            when (it.id) {
+                tid(4) -> it.copy(who = "Marta")
+                tid(11) -> it.copy(who = "Marta")
+                else -> it
+            }
+        }
+        val model = model(r, ObserveOthersTasks(r.spaces, null, r.settings))
+        var s = model.uiState.value
+        assertFalse(s.plan.blocks.any { it.task.id == tid(4) })
+        assertFalse(s.plan.anytime.any { it.id == tid(11) })
+        assertEquals(8, s.days.first().open)
+        // the user owns every space here: with others' tasks on, they are back
+        r.settings.updateSettings { it.copy(othersTasks = true) }
+        runCurrent()
+        s = model.uiState.value
+        assertTrue(s.plan.blocks.any { it.task.id == tid(4) })
+        assertTrue(s.plan.anytime.any { it.id == tid(11) })
     }
 }

@@ -342,6 +342,16 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("notesLayout", v.key)
         }
 
+    private var othersTasksState = false
+
+    /** Focus and Timeline show the tasks assigned to others in the spaces the user owns too. */
+    var othersTasks: Boolean
+        get() = othersTasksState
+        set(v) {
+            othersTasksState = v
+            persistence?.setSetting("othersTasks", v.toString())
+        }
+
     /** Standard or small tops of the screens; the UI applies it. */
     var size: UiSize
         get() = sizeState
@@ -666,6 +676,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         colourState = ColourMode.read(get("colour"), get("lowColour"))
         sizeState = UiSize.read(get("size"))
         notesLayoutState = NotesLayout.read(get("notesLayout"))
+        othersTasksState = get("othersTasks") == "true"
         materialYouState = get("materialYou") == "true"
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
@@ -744,6 +755,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("lowColour", (colourState == ColourMode.Low).toString())
         put("size", sizeState.key)
         put("notesLayout", notesLayoutState.key)
+        put("othersTasks", othersTasksState.toString())
         put("materialYou", materialYouState.toString())
         put("noteFont", noteFontState.key)
         put("reminderLead", reminderLeadState?.toString() ?: "off")

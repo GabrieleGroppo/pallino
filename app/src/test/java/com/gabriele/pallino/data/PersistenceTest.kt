@@ -303,6 +303,8 @@ class PersistenceTest {
             a.size = UiSize.Small
             assertEquals(NotesLayout.Grid, a.notesLayout)
             a.notesLayout = NotesLayout.List
+            assertFalse(a.othersTasks)
+            a.othersTasks = true
             a.materialYou = true
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
@@ -317,6 +319,8 @@ class PersistenceTest {
             assertEquals("small", b.settingsSnapshot()["size"])
             assertEquals(NotesLayout.List, b.notesLayout)
             assertEquals("list", b.settingsSnapshot()["notesLayout"])
+            assertTrue(b.othersTasks)
+            assertEquals("true", b.settingsSnapshot()["othersTasks"])
             assertTrue(b.materialYou)
             assertEquals("true", b.settingsSnapshot()["materialYou"])
             assertEquals(NoteFont.Literata, b.noteFont)
@@ -326,6 +330,7 @@ class PersistenceTest {
             assertEquals(ColourMode.Low, b.colour)
             assertEquals(UiSize.Standard, b.size)
             assertEquals(NotesLayout.Grid, b.notesLayout)
+            assertFalse(b.othersTasks)
             assertFalse(b.materialYou)
             assertEquals(NoteFont.Inter, b.noteFont)
         } finally {

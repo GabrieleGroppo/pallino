@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.focus
 
+import com.gabriele.pallino.logic.tasks.ObserveOthersTasks
+import com.gabriele.pallino.logic.tasks.OthersTasks
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -25,6 +27,7 @@ import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -66,6 +69,8 @@ class FocusViewModel(
     today: TodayRepository,
     private val trash: TrashRepository,
     private val messages: Messages,
+    /** Which tasks of others are left out; without it, every one of them. */
+    othersTasks: ObserveOthersTasks? = null,
 ) : ViewModel() {
     private val lists = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), today.observeToday(), today.observeNow()) {
         taskList, spaceList, projectList, day, now -> Lists(taskList, spaceList, focusContextOf(spaceList, projectList, now), day)
@@ -73,9 +78,10 @@ class FocusViewModel(
 
     private data class Lists(val tasks: List<Task>, val spaces: List<Space>, val context: FocusContext, val today: LocalDate)
 
-    val uiState: StateFlow<FocusUiState> = combine(lists, settings.observeTasksPreferences()) { l, prefs ->
+    val uiState: StateFlow<FocusUiState> = combine(lists, settings.observeTasksPreferences(), othersTasks?.invoke() ?: flowOf(OthersTasks())) { l, prefs, others ->
         val space = l.spaces.firstOrNull { it.id == prefs.space }
-        val ranked = rankAll(l.tasks.filter { space == null || it.space == space.id }, l.context)
+        // what is someone else's isn't yours to do
+        val ranked = rankAll(l.tasks.filter { (space == null || it.space == space.id) && !others.hides(it) }, l.context)
         FocusUiState(
             isLoading = false, spaces = l.spaces, space = space, ranked = ranked,
             todayQueue = ranked.filter { r -> r.task.day?.let { !it.isAfter(l.today) } == true }, tasks = l.tasks,
@@ -124,7 +130,7 @@ class FocusViewModel(
             initializer {
                 FocusViewModel(
                     container.tasks, container.spaces, container.projects, container.settings, container.today,
-                    container.trash, container.messages,
+                    container.trash, container.messages, container.observeOthersTasks,
                 )
             }
         }

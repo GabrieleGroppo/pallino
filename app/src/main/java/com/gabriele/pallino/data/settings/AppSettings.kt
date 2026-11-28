@@ -44,6 +44,11 @@ data class AppSettings(
     /** How long a pomodoro's focus and its break last (Focus → the tomato). */
     val pomodoro: PomodoroLengths = PomodoroLengths(),
     val autoBackup: Boolean = true,
+    /**
+     * Focus and Timeline show the tasks assigned to others in the spaces the user owns too; in those another account
+     * shares with them, never.
+     */
+    val othersTasks: Boolean = false,
     /** Labs: the dots of the spaces on Tasks, Notes, Focus and Timeline too, as on Add. */
     val spaceDots: Boolean = false,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),

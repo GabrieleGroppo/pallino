@@ -190,6 +190,13 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 successiva. Finite le altre, la review dice quante ne hai saltate e *Review skipped* le ripropone (nello stesso ordine,
 senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per oggi.
 
+**Le task degli altri su Focus e Timeline**: Focus e Timeline mostrano quello che tocca a te, quindi lasciano fuori le
+task assegnate a un'altra persona; restano le tue e quelle di nessuno. Sulla Timeline non occupano neanche la linea: il
+loro tempo è di chi le deve fare. Negli spazi di cui sei owner (quelli solo tuoi e quelli che hai condiviso tu),
+Profilo → *Focus and Timeline* → **Tasks assigned to others** le fa vedere di nuovo (in Focus perdono qualche punto,
+come prima); in uno spazio che un altro account condivide con te restano fuori comunque. Tasks e Search le mostrano
+sempre, con i loro filtri.
+
 **Pomodoro** (il pomodoro in alto a destra in Focus): un timer per lavorare a blocchi. Toccandolo si apre la sua
 pagina, con un anello che si svuota col tempo che resta; sotto, la durata del **Focus** (a passi di 5 minuti, da 5 a
 180; 25 se non la cambi) e della **Break** (a passi di 1 minuto, da 1 a 60; 5 se non la cambi), che si cambiano con − e
