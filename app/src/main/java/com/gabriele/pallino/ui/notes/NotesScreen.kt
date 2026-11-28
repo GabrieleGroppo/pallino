@@ -195,15 +195,21 @@ fun NotesRoute(
     )
 }
 
-/** Where a list of notes is: its grid, and how far its title has gone up. */
-class NotesScroll(val grid: LazyStaggeredGridState, val header: CollapsingHeaderState)
+/**
+ * Where a list of notes is: its [cards] in two columns or its [rows], and how far its title has gone up. Cards and rows
+ * have a grid state each: Compose's, kept from two columns to one, could crash on the lanes it remembered.
+ */
+class NotesScroll(val cards: LazyStaggeredGridState, val rows: LazyStaggeredGridState, val header: CollapsingHeaderState) {
+    fun grid(layout: NotesLayout): LazyStaggeredGridState = if (layout == NotesLayout.List) rows else cards
+}
 
 /** A [NotesScroll] kept while what holds it stays, and when the activity is recreated. */
 @Composable
 fun rememberNotesScroll(): NotesScroll {
-    val grid = rememberLazyStaggeredGridState()
+    val cards = rememberLazyStaggeredGridState()
+    val rows = rememberLazyStaggeredGridState()
     val header = rememberCollapsingHeaderState()
-    return remember(grid, header) { NotesScroll(grid, header) }
+    return remember(cards, rows, header) { NotesScroll(cards, rows, header) }
 }
 
 /**
@@ -313,7 +319,16 @@ fun NotesScreen(
 
     // scrolling the notes takes the title up; the chips stay
     val collapsing = scroll.header
-    if (menu != null) TopOnNewChoice(scope to projectFilter) { scroll.grid.scrollToItem(0) }
+    val grid = scroll.grid(state.layout)
+    if (menu != null) TopOnNewChoice(scope to projectFilter) { grid.scrollToItem(0) }
+    // from cards to rows and back, the notes in sight stay in sight
+    var shownLayout by remember { mutableStateOf(state.layout) }
+    LaunchedEffect(state.layout) {
+        if (state.layout != shownLayout) {
+            grid.scrollToItem(scroll.grid(shownLayout).firstVisibleItemIndex)
+            shownLayout = state.layout
+        }
+    }
     // all the spaces: their colours behind the header, in high colour
     val spectrum = if (sp == null) allSpacesBackground(state.spaces) else null
     Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(main))) {
@@ -419,7 +434,7 @@ fun NotesScreen(
         val rows = state.layout == NotesLayout.List
         ProvideFormulaMeasurer { LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(if (rows) 1 else 2),
-            state = scroll.grid,
+            state = grid,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()

@@ -59,13 +59,13 @@ class NotesGridScreenTest {
         }
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(150)
         rule.waitForIdle()
-        val index = scroll.grid.firstVisibleItemIndex
+        val index = scroll.cards.firstVisibleItemIndex
         assertTrue(index > 100)
         shown = false
         rule.waitForIdle()
         shown = true
         rule.waitForIdle()
-        assertEquals(index, scroll.grid.firstVisibleItemIndex)
+        assertEquals(index, scroll.cards.firstVisibleItemIndex)
         rule.onAllNodesWithText("Note 200").assertCountEquals(0)
     }
 }
