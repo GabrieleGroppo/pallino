@@ -307,6 +307,8 @@ class PersistenceTest {
             assertTrue(a.timelineCalendars.isEmpty())
             val calendars = setOf(CalendarId("com.google|ada@example.com|ada@example.com"), CalendarId("LOCAL|Phone|#3"))
             a.timelineCalendars = calendars
+            assertFalse(a.othersTasks)
+            a.othersTasks = true
             a.materialYou = true
             a.noteFont = NoteFont.Literata
             Appearance.theme = ThemeMode.System // as if the app had been closed
@@ -323,6 +325,8 @@ class PersistenceTest {
             assertEquals("list", b.settingsSnapshot()["notesLayout"])
             assertEquals(calendars, b.timelineCalendars)
             assertEquals("[\"LOCAL|Phone|#3\",\"com.google|ada@example.com|ada@example.com\"]", b.settingsSnapshot()["timelineCalendars"])
+            assertTrue(b.othersTasks)
+            assertEquals("true", b.settingsSnapshot()["othersTasks"])
             assertTrue(b.materialYou)
             assertEquals("true", b.settingsSnapshot()["materialYou"])
             assertEquals(NoteFont.Literata, b.noteFont)
@@ -333,6 +337,7 @@ class PersistenceTest {
             assertEquals(UiSize.Standard, b.size)
             assertEquals(NotesLayout.Grid, b.notesLayout)
             assertTrue(b.timelineCalendars.isEmpty())
+            assertFalse(b.othersTasks)
             assertFalse(b.materialYou)
             assertEquals(NoteFont.Inter, b.noteFont)
         } finally {

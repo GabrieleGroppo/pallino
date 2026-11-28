@@ -12,6 +12,7 @@ import com.gabriele.pallino.data.calendar.CalendarEvent
 import com.gabriele.pallino.data.calendar.CalendarId
 import com.gabriele.pallino.data.calendar.PhoneCalendar
 import com.gabriele.pallino.data.tid
+import com.gabriele.pallino.logic.tasks.ObserveOthersTasks
 import com.gabriele.pallino.logic.timeline.TimelineItem
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
@@ -50,9 +51,9 @@ class TimelineViewModelTest {
 
     private lateinit var messages: Messages
 
-    private fun TestScope.model(r: Repositories, calendars: FakeCalendarRepository? = null): TimelineViewModel {
+    private fun TestScope.model(r: Repositories, calendars: FakeCalendarRepository? = null, othersTasks: ObserveOthersTasks? = null): TimelineViewModel {
         messages = Messages(backgroundScope)
-        val model = TimelineViewModel(r.tasks, r.spaces, r.projects, r.settings, r.today, messages, calendars)
+        val model = TimelineViewModel(r.tasks, r.spaces, r.projects, r.settings, r.today, messages, calendars, othersTasks)
         models.put("timeline", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
@@ -173,5 +174,28 @@ class TimelineViewModelTest {
         runCurrent()
         assertEquals(1, calendars.asked)
         assertTrue(model.uiState.value.plan.events.isEmpty())
+    }
+
+    @Test fun someoneElsesTasksAreNotOnTheirDayNorTakingTime() = runTest {
+        val r = Repositories(day)
+        // lunch with Marta and watering the plants are Marta's to do
+        r.tasks.tasks.value = r.tasks.tasks.value.map {
+            when (it.id) {
+                tid(4) -> it.copy(who = "Marta")
+                tid(11) -> it.copy(who = "Marta")
+                else -> it
+            }
+        }
+        val model = model(r, othersTasks = ObserveOthersTasks(r.spaces, null, r.settings))
+        var s = model.uiState.value
+        assertFalse(s.plan.blocks.any { it.task.id == tid(4) })
+        assertFalse(s.plan.anytime.any { it.id == tid(11) })
+        assertEquals(8, s.days.first().open)
+        // the user owns every space here: with others' tasks on, they are back
+        r.settings.updateSettings { it.copy(othersTasks = true) }
+        runCurrent()
+        s = model.uiState.value
+        assertTrue(s.plan.blocks.any { it.task.id == tid(4) })
+        assertTrue(s.plan.anytime.any { it.id == tid(11) })
     }
 }

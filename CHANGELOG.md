@@ -46,6 +46,9 @@ Tests, docs, refactors and CI get no line.
 - High colour keeps the headers in the space's colour, but the notes are neutral, light or dark with the theme: their
   cards, and an open note under its top row (Back, the space, Pin, Archive, ⋯), which stays on the space's colour as
   the header of the other pages. The open note's title is in the space's colour.
+- Focus and Timeline show what is yours to do: the tasks assigned to someone else are left out, on Timeline from the
+  line too, as their time is theirs; yours and those of nobody stay. In the spaces you own, Profile → Focus and
+  Timeline → Tasks assigned to others shows them again; in a space someone else shares with you, they stay out.
 
 ## [0.17.0] - 2026-11-26
 

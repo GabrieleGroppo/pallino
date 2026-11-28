@@ -20,6 +20,8 @@ import com.gabriele.pallino.data.settings.SettingsRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
 import com.gabriele.pallino.data.tasks.TaskRepository
 import com.gabriele.pallino.data.time.TodayRepository
+import com.gabriele.pallino.logic.tasks.ObserveOthersTasks
+import com.gabriele.pallino.logic.tasks.OthersTasks
 import com.gabriele.pallino.logic.tasks.descendantsOf
 import com.gabriele.pallino.logic.timeline.DayPlan
 import com.gabriele.pallino.logic.timeline.planDay
@@ -91,6 +93,8 @@ class TimelineViewModel(
     private val messages: Messages,
     /** The phone's calendars; none in tests that don't need them. */
     private val calendars: CalendarRepository? = null,
+    /** Which tasks of others are left out; without it, every one of them. */
+    othersTasks: ObserveOthersTasks? = null,
 ) : ViewModel() {
     /** The day picked; null follows today, also once it becomes tomorrow. */
     private val picked = MutableStateFlow<LocalDate?>(null)
@@ -112,16 +116,18 @@ class TimelineViewModel(
                 }
             }
 
-    val uiState: StateFlow<TimelineUiState> = combine(base, picked, settings.observeTasksPreferences(), shownCalendars) { b, day, prefs, cal ->
+    val uiState: StateFlow<TimelineUiState> = combine(base, picked, settings.observeTasksPreferences(), shownCalendars, othersTasks?.invoke() ?: flowOf(OthersTasks())) { b, day, prefs, cal, others ->
         val now = b.now
         val shown = day?.takeIf { !it.isBefore(b.today) } ?: b.today
         val byId = b.tasks.associateBy { it.id }
         val space = b.spaces.firstOrNull { it.id == prefs.space }
-        val plan = planDay(b.tasks, shown, now, space?.id, cal.events)
+        // someone else's time is theirs: neither in the plan nor taking time on the line
+        val mine = b.tasks.filterNot(others::hides)
+        val plan = planDay(mine, shown, now, space?.id, cal.events)
         TimelineUiState(
             isLoading = false, today = b.today, now = now, space = space, plan = plan,
             days = (0 until TIMELINE_DAYS).map { b.today.plusDays(it.toLong()) }.map { d ->
-                TimelineDay(d, if (d == shown) plan.open else planDay(b.tasks, d, now, space?.id).open)
+                TimelineDay(d, if (d == shown) plan.open else planDay(mine, d, now, space?.id).open)
             },
             spaces = b.spaces.associateBy { it.id }, projectNames = b.projects.associate { it.id to it.name },
             parentTitles = plan.tasks.mapNotNull { t -> t.parentId?.let(byId::get)?.let { t.id to it.title } }.toMap(),
@@ -152,6 +158,7 @@ class TimelineViewModel(
                 TimelineViewModel(
                     container.tasks, container.spaces, container.projects, container.settings, container.today, container.messages,
                     container.calendars,
+                    container.observeOthersTasks,
                 )
             }
         }

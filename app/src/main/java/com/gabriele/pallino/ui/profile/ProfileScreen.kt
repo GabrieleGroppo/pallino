@@ -385,6 +385,15 @@ fun ProfileScreen(
             OptionsCard("Swipe left", "From right to left; from left to right opens the menu. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
 
             Spacer(Modifier.height(8.dp))
+            Section("Focus and Timeline")
+            SettingSwitch(
+                "Tasks assigned to others",
+                "In the spaces you own, Focus and Timeline show the tasks assigned to someone else too. In a space " +
+                    "someone else shares with you, they show only yours and those of nobody.",
+                settings.othersTasks,
+            ) { change { s -> s.copy(othersTasks = it) } }
+
+            Spacer(Modifier.height(8.dp))
             Section("Appearance")
             OptionsCard(
                 "Theme",

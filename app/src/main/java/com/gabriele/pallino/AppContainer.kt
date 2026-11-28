@@ -109,6 +109,9 @@ class AppContainer(
 
     val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
 
+    /** Which tasks of others Focus and Timeline leave out. */
+    val observeOthersTasks = com.gabriele.pallino.logic.tasks.ObserveOthersTasks(spaces, sharing, settings)
+
     /** Keeps the name in Profile and in the Pallino Cloud account the same. */
     val syncProfile = SyncProfile(account, settings)
 

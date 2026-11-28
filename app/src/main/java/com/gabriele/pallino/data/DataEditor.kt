@@ -360,6 +360,16 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotEmpty)?.let(::CalendarId) }.toSet()
     }.getOrDefault(emptySet())
 
+    private var othersTasksState = false
+
+    /** Focus and Timeline show the tasks assigned to others in the spaces the user owns too. */
+    var othersTasks: Boolean
+        get() = othersTasksState
+        set(v) {
+            othersTasksState = v
+            persistence?.setSetting("othersTasks", v.toString())
+        }
+
     /** Standard or small tops of the screens; the UI applies it. */
     var size: UiSize
         get() = sizeState
@@ -685,6 +695,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         sizeState = UiSize.read(get("size"))
         notesLayoutState = NotesLayout.read(get("notesLayout"))
         timelineCalendarsState = readCalendars(get("timelineCalendars"))
+        othersTasksState = get("othersTasks") == "true"
         materialYouState = get("materialYou") == "true"
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
@@ -764,6 +775,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("size", sizeState.key)
         put("notesLayout", notesLayoutState.key)
         put("timelineCalendars", encodeCalendars(timelineCalendarsState))
+        put("othersTasks", othersTasksState.toString())
         put("materialYou", materialYouState.toString())
         put("noteFont", noteFontState.key)
         put("reminderLead", reminderLeadState?.toString() ?: "off")
