@@ -13,6 +13,7 @@ import com.gabriele.pallino.ui.common.CollapsingHeaderState
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.OverviewTitle
+import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.NotesLayout
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
@@ -697,17 +698,17 @@ fun NoteDetailScreen(
     val stillEditing by rememberUpdatedState(editing)
     DisposableEffect(noteId) { onDispose { if (stillEditing) onAction(NoteAction.FinishedEditing) } }
 
-    // the note on the neutral grey; in extra high colour on a soft gradient of its space's tint. In high and extra high
-    // colour its top row (Back, the space, Pin…) is on a band of the space's colour under the status bar, as the header
-    // of the other pages is, and the note starts below it with rounded corners, as their lists do
+    // the note on the neutral grey; in extra high colour all of it, its top row too, on a soft gradient of its space's
+    // tint. In high colour its top row (Back, the space, Pin…) is on a band of the space's colour under the status bar,
+    // as the header of the other pages is, and the note starts below it with rounded corners, as their lists do
     val h = c.noteHeader
     val bar = c.noteBarHeader
-    val band = !Appearance.lowColour
+    val band = Appearance.colour == ColourMode.High
     // the title in the space's ink under that band; else in the note's text colour
     val titleInk = if (band) h.title else h.fg
     val small = Appearance.compact
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().background(bar.bg)) {
+        Column(Modifier.fillMaxSize().then(if (band) Modifier.background(bar.bg) else Modifier.background(c.noteBackground))) {
             Row(
                 Modifier
                     .statusBarsPadding()
@@ -840,8 +841,8 @@ fun NoteDetailScreen(
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .then(if (band) Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) else Modifier)
-                    .background(c.noteBackground)
+                    // under the band, the note's own background; else the one behind it all goes on, unbroken
+                    .then(if (band) Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.noteBackground) else Modifier)
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(start = 20.dp, end = 20.dp, top = if (band) (if (small) 14.dp else 20.dp) else if (small) 8.dp else 12.dp, bottom = 20.dp),

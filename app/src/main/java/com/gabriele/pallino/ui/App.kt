@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.ui.notes.NoteRoute
 import com.gabriele.pallino.ui.notes.NoteViewModel
 import com.gabriele.pallino.ui.notes.NotesMode
@@ -319,7 +320,9 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // header in low colour; the navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
     val dark = Appearance.dark
-    val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search
+    // a note in extra high colour is on its space's pale tint up to the top
+    val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search ||
+        (screen == Screen.Note && Appearance.colour == ColourMode.Extra)
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window

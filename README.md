@@ -602,7 +602,8 @@ intestazioni nel colore dello spazio, ma le note restano neutre: le schede, e un
 spazio solo la barra di stato e la riga di Back, nome dello spazio, Pin, Archive e ⋯, come le intestazioni delle
 altre pagine; sotto, il titolo (nell'inchiostro dello spazio) e il testo sono sul grigio, che comincia con gli angoli
 arrotondati come le liste sotto le intestazioni. **Extra high** mette le note, schede e nota aperta, su un gradiente
-tenue della tinta dello spazio (`cardBrush`, `noteBackground`), con il testo nel suo inchiostro. La
+tenue della tinta dello spazio (`cardBrush`, `noteBackground`), con il testo nel suo inchiostro; nella nota aperta la
+tinta arriva fino in cima, riga in alto e barra di stato comprese (con le icone di stato scure, nel tema chiaro). La
 scelta si salva come `colour` (`low`, `high`, `extra`), e accanto resta `lowColour` per le versioni precedenti e per
 il web (`false` per High ed Extra high); chi non ha mai scelto è in Low, un vecchio backup con `lowColour=false` torna
 in High. Nel codice ogni schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e

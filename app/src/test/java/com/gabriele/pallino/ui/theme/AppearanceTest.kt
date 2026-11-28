@@ -102,12 +102,12 @@ class AppearanceTest {
         assertEquals(s.main, s.noteHeader.strong) // Edit keeps the colour
         assertEquals(s.main, s.noteBarHeader.bg)
         assertEquals(Color.White, s.noteBarHeader.fg)
-        // extra high colour: the note on a soft gradient of its tint, with its ink; the top row on the colour as in high
+        // extra high colour: all the note, its top row too, on a soft gradient of its tint, with its ink
         Appearance.colour = ColourMode.Extra
         assertEquals(s.container, s.noteHeader.bg)
         assertEquals(s.ink, s.noteHeader.fg)
         assertTrue(s.noteBackground !is SolidColor)
-        assertEquals(s.main, s.noteBarHeader.bg)
+        assertEquals(s.noteHeader, s.noteBarHeader) // its top row on the tint too
         // low colour: all of it on the grey
         Appearance.colour = ColourMode.Low
         assertEquals(Ink.Backdrop, s.noteHeader.bg)

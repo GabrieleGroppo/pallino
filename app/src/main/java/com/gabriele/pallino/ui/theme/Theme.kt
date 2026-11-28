@@ -105,11 +105,12 @@ private val Space.colouredHeader: Header
     )
 
 /**
- * The top row of an open note (Back, the space, Pin, Archive, ⋯): in high and extra high colour on the space's colour,
- * as the header of the other pages, so that whose note it is shows at a glance; in low colour on the grey.
+ * The top row of an open note (Back, the space, Pin, Archive, ⋯): in high colour on the space's colour, as the header
+ * of the other pages, so that whose note it is shows at a glance; else as the note, on the grey or, in extra high
+ * colour, on its tint with the rest of it.
  */
 val Space.noteBarHeader: Header
-    get() = if (Appearance.lowColour) quietHeader else colouredHeader
+    get() = if (Appearance.colour == ColourMode.High) colouredHeader else noteHeader
 
 /** The charcoal header of Focus, Profile and "all spaces". */
 val NeutralHeader: Header
