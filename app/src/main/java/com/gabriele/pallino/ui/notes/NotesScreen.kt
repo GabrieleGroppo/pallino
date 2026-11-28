@@ -7,6 +7,7 @@ import com.gabriele.pallino.ui.menu.BarPlace
 import com.gabriele.pallino.ui.menu.NavBarHeight
 import com.gabriele.pallino.ui.menu.TopOnNewChoice
 import com.gabriele.pallino.ui.spaces.SpaceRail
+import com.gabriele.pallino.ui.spaces.allSpacesBackground
 import com.gabriele.pallino.logic.NoteKind
 
 import com.gabriele.pallino.ui.common.CollapsingHeaderState
@@ -313,7 +314,9 @@ fun NotesScreen(
     // scrolling the notes takes the title up; the chips stay
     val collapsing = scroll.header
     if (menu != null) TopOnNewChoice(scope to projectFilter) { scroll.grid.scrollToItem(0) }
-    Box(Modifier.fillMaxSize().background(main)) {
+    // all the spaces: their colours behind the header, in high colour
+    val spectrum = if (sp == null) allSpacesBackground(state.spaces) else null
+    Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(main))) {
     Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
         Column(Modifier.statusBarsPadding()) {
             val summary = "$count " + (if (templates) { if (count == 1) "template" else "templates" } else if (count == 1) "note" else "notes") +

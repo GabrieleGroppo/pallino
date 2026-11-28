@@ -71,6 +71,7 @@ import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
 import com.gabriele.pallino.ui.menu.BarPlace
 import com.gabriele.pallino.ui.spaces.SpaceRail
+import com.gabriele.pallino.ui.spaces.allSpacesBackground
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.NeutralHeader
 import com.gabriele.pallino.ui.theme.container
@@ -117,7 +118,9 @@ fun TimelineScreen(
     val plan = state.plan
     val day = plan.day
     val collapsing = rememberCollapsingHeaderState()
-    Box(Modifier.fillMaxSize().background(h.bg)) {
+    // all the spaces: their colours behind the header, in high colour
+    val spectrum = if (selectedSpace == null) allSpacesBackground(state.spaces.values.toList()) else null
+    Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg))) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             val title = dayLabel(day, state.today).let { if (it == "Overdue") dateLabel(day) else it }
             val place = selectedSpace?.name ?: "All spaces"

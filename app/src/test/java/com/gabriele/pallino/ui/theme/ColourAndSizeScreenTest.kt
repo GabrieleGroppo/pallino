@@ -3,6 +3,7 @@ package com.gabriele.pallino.ui.theme
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -174,6 +175,41 @@ class ColourAndSizeScreenTest {
         rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
         rule.onNodeWithText("Show as grid").performClick()
         saved { it.notesLayout == NotesLayout.Grid }
+    }
+
+    /** The colour of the screen at [xDp], [yDp] from its top left. */
+    private fun pixel(xDp: Float, yDp: Float): Int {
+        rule.waitForIdle()
+        var colour = 0
+        scenario?.onActivity { a ->
+            val view = a.window.decorView
+            val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(image))
+            val density = a.resources.displayMetrics.density
+            val x = (if (xDp < 0) view.width + xDp * density else xDp * density).toInt()
+            colour = image.getPixel(x, (yDp * density).toInt())
+        }
+        return colour
+    }
+
+    @Test fun allSpacesInHighColourHasTheSpacesColoursBehindTheHeader() = withTheApp {
+        shows("7 open")
+        choose { it.copy(colour = ColourMode.High) }
+        until { Appearance.colour == ColourMode.High }
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("All spaces, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
+        shows("All tasks")
+        shot("high_all_spaces_tasks")
+        // a gradient through the spaces' colours from side to side, not the charcoal
+        val left = pixel(3f, 4f)
+        val right = pixel(-3f, 4f)
+        val charcoal = Ink.Neutral.toArgb()
+        assertTrue("left ${Integer.toHexString(left)}, right ${Integer.toHexString(right)}", left != right && left != charcoal && right != charcoal)
+        // in low colour it is grey, as before
+        choose { it.copy(colour = ColourMode.Low) }
+        until { Appearance.lowColour }
+        assertEquals(pixel(3f, 4f), pixel(-3f, 4f))
     }
 
     @Test fun eachColourAndSizeOnTasksNotesAndANote() = withTheApp { scenario ->

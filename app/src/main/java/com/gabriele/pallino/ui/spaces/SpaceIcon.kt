@@ -126,6 +126,17 @@ internal fun AllSpacesIcon(spaces: List<Space>, h: Header, modifier: Modifier = 
     }
 }
 
+/**
+ * The background of "All spaces" in high and extra high colour: a gradient across the header through every space's
+ * colour, in the order of their hues as [AllSpacesIcon] (as the frame of Pallino on the web), instead of the charcoal
+ * or the wallpaper's colour of Material You; only the background, what is on it stays as on the charcoal. Null in low
+ * colour, where the header stays grey, and without spaces.
+ */
+fun allSpacesBackground(spaces: List<Space>): Brush? {
+    if (Appearance.lowColour || spaces.isEmpty()) return null
+    return Brush.horizontalGradient(blended(byHue(spaces.map { it.main }.distinct())))
+}
+
 /** [colours] around the wheel, from the end of its widest gap: each next to the nearest, whatever the spaces' order. */
 internal fun byHue(colours: List<Color>): List<Color> {
     if (colours.size < 2) return colours
