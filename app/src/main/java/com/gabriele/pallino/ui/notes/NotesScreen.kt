@@ -14,7 +14,6 @@ import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.OverviewTitle
 import com.gabriele.pallino.data.settings.NotesLayout
-import com.gabriele.pallino.data.settings.ColourMode
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
@@ -698,12 +697,12 @@ fun NoteDetailScreen(
     val stillEditing by rememberUpdatedState(editing)
     DisposableEffect(noteId) { onDispose { if (stillEditing) onAction(NoteAction.FinishedEditing) } }
 
-    // the note on the grey, its text in the note's colour; in extra high colour all of it in its space's colour. In
-    // high colour its top row (Back, the space, Pin…) is on a band of the space's colour under the status bar, as the
-    // header of the other pages is, and the grey starts below it with rounded corners, as their lists do
+    // the note on the neutral grey; in extra high colour on a soft gradient of its space's tint. In high and extra high
+    // colour its top row (Back, the space, Pin…) is on a band of the space's colour under the status bar, as the header
+    // of the other pages is, and the note starts below it with rounded corners, as their lists do
     val h = c.noteHeader
     val bar = c.noteBarHeader
-    val band = Appearance.colour == ColourMode.High
+    val band = !Appearance.lowColour
     // the title in the space's ink under that band; else in the note's text colour
     val titleInk = if (band) h.title else h.fg
     val small = Appearance.compact
@@ -842,7 +841,7 @@ fun NoteDetailScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .then(if (band) Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) else Modifier)
-                    .background(h.bg)
+                    .background(c.noteBackground)
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(start = 20.dp, end = 20.dp, top = if (band) (if (small) 14.dp else 20.dp) else if (small) 8.dp else 12.dp, bottom = 20.dp),
@@ -1294,12 +1293,12 @@ private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = 260.dp)
-                    .background(c.noteHeader.bg, RoundedCornerShape(18.dp))
+                    .background(c.noteBackground, RoundedCornerShape(18.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // as the open note: in high colour on the grey with its title in the space's ink
-                Text(merged.title, color = if (Appearance.colour == ColourMode.High) c.noteHeader.title else c.noteHeader.fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(merged.title, color = if (Appearance.lowColour) c.noteHeader.fg else c.noteHeader.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 TitleRule(c.noteHeader.fg.copy(alpha = 0.28f))
                 NotePreview(merged.body, c.noteHeader, Modifier.heightIn(max = 200.dp)) {}
             }

@@ -3,9 +3,9 @@ package com.gabriele.pallino.data.settings
 /**
  * How much of a space's colour the app shows, chosen in Profile:
  * - [Low]: grey headers, with the space's colour on its name, its dots and the main buttons;
- * - [High]: headers in the space's colour, as Pallino on the web; an open note is on the grey, with an edge in its
- *   space's colour;
- * - [Extra]: an open note in its space's colour too, from edge to edge.
+ * - [High]: headers in the space's colour, as Pallino on the web, and an open note's top row; the notes, their cards and
+ *   an open note's text, stay on the neutral grey;
+ * - [Extra]: the notes too, their cards and an open note, on a soft gradient of their space's tint.
  *
  * [key] is how it is saved. The versions before it kept a switch, `lowColour` ("false" for high colour), which is
  * still saved with it for them: [read] takes it when there is no [key], or one from a newer version.

@@ -93,7 +93,7 @@ fun NoteCard(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(c.cardBg)
+            .background(c.cardBrush)
             .then(if (selected == true) Modifier.border(2.dp, c.onCard, RoundedCornerShape(18.dp)) else Modifier)
             .combinedClickable(
                 onClickLabel = when (selected) {

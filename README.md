@@ -597,11 +597,12 @@ database e nel backup.
 
 **Colour: Low, High, Extra high**: Profilo → *Appearance* → *Colour*. Di default l'app è in **Low**: intestazioni
 grigie (chiare o scure, col tema) con il testo della pagina; il colore dello spazio è solo sul nome, sui pallini e sui
-pulsanti principali (invio su Add, Done, Edit, scelte attive), e le schede delle note sono neutre. **High** è come
-Pallino sul web: intestazioni nel colore dello spazio e schede delle note nella sua tinta. Una nota aperta ha in alto,
-nel colore dello spazio come le intestazioni delle altre pagine, la barra di stato e la riga di Back, nome dello
-spazio, Pin, Archive e ⋯; sotto, il titolo (nell'inchiostro dello spazio) e il testo sono sul grigio, che comincia con
-gli angoli arrotondati come le liste sotto le intestazioni. **Extra high** colora anche la nota aperta, da bordo a bordo, come faceva prima *High colour*. La
+pulsanti principali (invio su Add, Done, Edit, scelte attive), e le schede delle note sono neutre. **High** porta le
+intestazioni nel colore dello spazio, ma le note restano neutre: le schede, e una nota aperta, che ha nel colore dello
+spazio solo la barra di stato e la riga di Back, nome dello spazio, Pin, Archive e ⋯, come le intestazioni delle
+altre pagine; sotto, il titolo (nell'inchiostro dello spazio) e il testo sono sul grigio, che comincia con gli angoli
+arrotondati come le liste sotto le intestazioni. **Extra high** mette le note, schede e nota aperta, su un gradiente
+tenue della tinta dello spazio (`cardBrush`, `noteBackground`), con il testo nel suo inchiostro. La
 scelta si salva come `colour` (`low`, `high`, `extra`), e accanto resta `lowColour` per le versioni precedenti e per
 il web (`false` per High ed Extra high); chi non ha mai scelto è in Low, un vecchio backup con `lowColour=false` torna
 in High. Nel codice ogni schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e

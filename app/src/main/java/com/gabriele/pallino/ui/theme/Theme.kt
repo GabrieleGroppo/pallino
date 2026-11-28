@@ -3,7 +3,10 @@ package com.gabriele.pallino.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.settings.ColourMode
 
@@ -69,16 +72,28 @@ val Space.header: Header
     get() = if (Appearance.lowColour) quietHeader else colouredHeader
 
 /**
- * Behind an open note: in extra high colour the space's colour, as its header; else the grey of low colour, with the
- * space's colour on its name, its dot and the main buttons (in high colour its top row is on [noteBarHeader]).
+ * An open note's text and buttons, under its top row ([noteBarHeader]): on the neutral grey of low colour, with the
+ * space's colour on its name, its dot and the main buttons; in extra high colour on its tint ([tintedHeader]), which
+ * [noteBackground] paints as a soft gradient.
  */
 val Space.noteHeader: Header
-    get() = if (Appearance.colour == ColourMode.Extra) colouredHeader else quietHeader
+    get() = if (Appearance.colour == ColourMode.Extra) tintedHeader else quietHeader
+
+/** Behind an open note's text: [noteHeader]'s grey, or in extra high colour a soft gradient of the space's tint. */
+val Space.noteBackground: Brush
+    get() = if (Appearance.colour == ColourMode.Extra) Brush.verticalGradient(listOf(container, bg)) else SolidColor(noteHeader.bg)
 
 /** Low colour's header: the page's grey and text. */
 private val Space.quietHeader: Header
     get() = Header(
         bg = Ink.Backdrop, fg = Ink.Text, fill = Ink.NeutralContainer, line = Ink.Outline,
+        strong = main, onStrong = Color.White, title = ink, accent = main,
+    )
+
+/** Extra high colour's note: the space's pale tint with its ink, the main buttons in its colour. */
+private val Space.tintedHeader: Header
+    get() = Header(
+        bg = container, fg = ink, fill = Ink.Surface.copy(alpha = 0.6f), line = ink.copy(alpha = 0.5f),
         strong = main, onStrong = Color.White, title = ink, accent = main,
     )
 
@@ -110,11 +125,18 @@ val NeutralHeader: Header
         )
     }
 
-/** Behind a card of this space (a note, a linked note): its tint, or a neutral chip in low colour. */
-val Space.cardBg: Color get() = if (Appearance.lowColour) Ink.Chip else container
+/**
+ * Behind a card of this space (a note, a linked note): a neutral chip, light or dark with the theme, in low and high
+ * colour; its tint in extra high colour, where [cardBrush] paints it as a soft gradient.
+ */
+val Space.cardBg: Color get() = if (Appearance.colour == ColourMode.Extra) container else Ink.Chip
 
-/** Text on [cardBg]. The space's name and dots keep the space's colour ([Space.ink]) in both modes. */
-val Space.onCard: Color get() = if (Appearance.lowColour) Ink.Text else ink
+/** What a card is painted with: [cardBg], or in extra high colour a soft gradient of the space's tint, to its fainter one. */
+val Space.cardBrush: Brush
+    get() = if (Appearance.colour == ColourMode.Extra) Brush.linearGradient(listOf(container, lerp(container, bg, 0.6f))) else SolidColor(cardBg)
+
+/** Text on [cardBg]. The space's name and dots keep the space's colour ([Space.ink]) in every mode. */
+val Space.onCard: Color get() = if (Appearance.colour == ColourMode.Extra) ink else Ink.Text
 
 /** Behind a wide row of this space (Profile, Top of Focus): its faint tint, or a neutral chip in low colour. */
 val Space.rowBg: Color get() = if (Appearance.lowColour) Ink.Chip else bg

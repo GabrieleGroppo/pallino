@@ -34,6 +34,7 @@ import com.gabriele.pallino.logic.notes.isDiagram
 import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.theme.NoteFamily
 import com.gabriele.pallino.ui.theme.cardBg
+import com.gabriele.pallino.ui.theme.cardBrush
 import com.gabriele.pallino.ui.theme.ink
 import com.gabriele.pallino.ui.theme.main
 import com.gabriele.pallino.ui.theme.onCard
@@ -58,7 +59,7 @@ fun NoteRow(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(c.cardBg)
+            .background(c.cardBrush)
             .then(if (selected == true) Modifier.border(2.dp, c.onCard, shape) else Modifier)
             .combinedClickable(
                 onClickLabel = when (selected) {

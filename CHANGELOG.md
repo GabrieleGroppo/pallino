@@ -21,7 +21,8 @@ Tests, docs, refactors and CI get no line.
 ### Added
 
 - Profile → Appearance → Colour has three choices instead of the High colour switch: Low (as before), High (as Pallino
-  on the web) and Extra high. Extra high is the old High colour: an open note in its space's colour from edge to edge.
+  on the web) and Extra high, where the notes, their cards and an open note, are on a soft gradient of their space's
+  tint.
 - Profile → Appearance → Size: Small takes the big title off Tasks, Notes, Focus and Timeline. The bar at the top
   says where you are instead, beside the menu button: the space's icon and name, and under it the project picked in
   the menu and how many things are there. The chips are lower and the title of an open note and task smaller, so more
@@ -34,9 +35,9 @@ Tests, docs, refactors and CI get no line.
 
 - In a space, a note's card and row say its project, with its folder, instead of the space's name, which the page
   says already; in a project they say neither. With All spaces they say the space and the project.
-- High colour is now as on the web: headers and note cards keep their space's colour, but an open note is on the
-  grey, with its title in the space's colour; only its top row (Back, the space, Pin, Archive, ⋯) stays on the space's
-  colour, as the header of the other pages. Extra high colour keeps the whole note coloured as before.
+- High colour keeps the headers in the space's colour, but the notes are neutral, light or dark with the theme: their
+  cards, and an open note under its top row (Back, the space, Pin, Archive, ⋯), which stays on the space's colour as
+  the header of the other pages. The open note's title is in the space's colour.
 
 ## [0.17.0] - 2026-11-26
 
