@@ -42,6 +42,7 @@ import com.gabriele.pallino.data.transfer.local.RoomTransferRepository
 import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.data.trash.local.RoomTrashRepository
 import com.gabriele.pallino.logic.search.ObserveSearchData
+import com.gabriele.pallino.ui.common.Celebrations
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +104,9 @@ class AppContainer(
 
     /** The toasts ViewModels post; the root of the UI shows them. */
     val messages = Messages(appScope)
+
+    /** The confetti and rockets of the tasks the user ticks; the root of the UI plays them. */
+    val celebrations = Celebrations(clock)
 
     val extractNoteTasks = ExtractNoteTasks(settings, tasks, ai, clock, spaces)
     val readPhotoText = ReadPhotoText(settings, ai)

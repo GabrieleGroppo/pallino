@@ -190,6 +190,21 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 successiva. Finite le altre, la review dice quante ne hai saltate e *Review skipped* le ripropone (nello stesso ordine,
 senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per oggi.
 
+**Pallino in Focus**: sopra *Review today* c'è Pallino, la mascotte, nel suo quadrato notte come nell'icona, con una
+riga che dice come sta e perché. È **felice** per 10 minuti dopo una task fatta (ovunque, non solo in Focus) e quando
+non resta niente; **preoccupato** se una scadenza è entro due giorni (dice quale) o se una o due task sono in ritardo;
+**triste** con tre task in ritardo o più (giorno o scadenza passati). Conta le task che Focus mostra, quindi lo spazio
+scelto e senza quelle degli altri. Occhi e bocca cambiano con l'umore; ogni tanto sbatte le palpebre e si guarda
+intorno, se è preoccupato suda, se è triste gli scende una lacrima; salta a ogni task fatta e quando lo tocchi. Tra un
+gesto e l'altro non disegna niente, e con le animazioni del telefono spente sta fermo. In Focus il toast con *Undo* sta
+in basso, sopra la barra, per non coprirlo.
+
+**Coriandoli e razzi**: spuntare una task (dalla lista, dalla sua pagina, da Focus, dalla review o da Timeline) lancia i
+coriandoli dagli angoli in basso. Per una task **urgente o ad alta priorità** (`!!!` o `!!`) Pallino sale invece dal
+basso: i pallini sopra la sua testa, le task, provano a scappare, e lui li abbatte con un razzo ciascuno; ognuno colpito
+diventa una spunta, l'ultimo, quello bianco, esplode in coriandoli. Durano 3 secondi, non fermano i tocchi e non partono
+dalla notifica (*Done*) né togliendo la spunta o con *Undo*. Con le animazioni del telefono spente non partono.
+
 **Le task degli altri su Focus e Timeline**: Focus e Timeline mostrano quello che tocca a te, quindi lasciano fuori le
 task assegnate a un'altra persona; restano le tue e quelle di nessuno. Sulla Timeline non occupano neanche la linea: il
 loro tempo è di chi le deve fare. Negli spazi di cui sei owner (quelli solo tuoi e quelli che hai condiviso tu),

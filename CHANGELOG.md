@@ -34,9 +34,16 @@ Tests, docs, refactors and CI get no line.
   choose which ones Timeline shows. Their events are on the line beside the tasks, in every space, in the calendar's
   colour: their time isn't free, and a task that starts during one says Overlaps. Those that take the whole day are
   under All day, at the top. A tap opens the event in the calendar app. Pallino only reads them.
+- Pallino on Focus: the mascot, in its night square, says how it feels about your tasks. It is happy when you have
+  just done one or nothing is left, worried when a deadline is two days away or less, and sad with three or more tasks
+  overdue. Its eyes and mouth move with its mood, it blinks and looks around now and then, and it hops at a tap.
+- Ticking a task off throws confetti from the bottom corners. For an urgent or high priority task (`!!!` or `!!`),
+  Pallino comes up from the bottom instead and shoots down with its rockets the tasks escaping from its head. Neither
+  plays with the phone's animations off.
 
 ### Changed
 
+- On Focus the toast (with its Undo) is above the bottom bar, so it doesn't cover Pallino.
 - In a space, a note's card and row say its project, with its folder, instead of the space's name, which the page
   says already; in a project they say neither. With All spaces they say the space and the project.
 - With All spaces, in high and extra high colour, the header of Tasks, Notes, Focus and Timeline goes through the
