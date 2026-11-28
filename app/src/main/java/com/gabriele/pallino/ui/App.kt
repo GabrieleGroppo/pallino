@@ -320,9 +320,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // header in low colour; the navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
     val dark = Appearance.dark
-    // a note in extra high colour is on its space's pale tint up to the top
+    // a note in extra high colour is on its space's pale tint up to the top; the side menu in high colour is on the grey
     val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search ||
-        (screen == Screen.Note && Appearance.colour == ColourMode.Extra)
+        (screen == Screen.Note && Appearance.colour == ColourMode.Extra) ||
+        (drawer.targetValue == DrawerValue.Open && Appearance.colour == ColourMode.High)
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window

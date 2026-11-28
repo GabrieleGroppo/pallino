@@ -112,9 +112,24 @@ private val Space.colouredHeader: Header
 val Space.noteBarHeader: Header
     get() = if (Appearance.colour == ColourMode.High) colouredHeader else noteHeader
 
+/**
+ * The side menu, on what is shown: in extra high colour with white on the colours of all the spaces (their gradient is
+ * its background); in low and high colour on the grey, with the space's colour on its name, its dots and the main
+ * buttons.
+ */
+val Space.menuHeader: Header
+    get() = if (Appearance.colour == ColourMode.Extra) colouredHeader else quietHeader
+
+/** The side menu with all the spaces: as [menuHeader], the charcoal in extra high colour, else the grey. */
+val NeutralMenuHeader: Header
+    get() = neutralHeader(low = Appearance.colour != ColourMode.Extra)
+
 /** The charcoal header of Focus, Profile and "all spaces". */
 val NeutralHeader: Header
-    get() = if (Appearance.lowColour) {
+    get() = neutralHeader(low = Appearance.lowColour)
+
+private fun neutralHeader(low: Boolean): Header =
+    if (low) {
         Header(
             bg = Ink.Backdrop, fg = Ink.Text, fill = Ink.NeutralContainer, line = Ink.Outline,
             strong = Ink.Accent, onStrong = Ink.OnAccent, title = Ink.Text, accent = Ink.Text,

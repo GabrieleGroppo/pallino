@@ -103,26 +103,30 @@ private const val TURNED = 30f
  * own colour.
  */
 @Composable
-internal fun SpaceIcon(space: Space, on: Boolean, h: Header, modifier: Modifier = Modifier, size: Dp = 24.dp) {
+internal fun SpaceIcon(
+    space: Space, on: Boolean, h: Header, modifier: Modifier = Modifier, size: Dp = 24.dp,
+    /** On the grey (low colour, or the side menu in high colour), where the spaces' colours stand out already. */
+    quiet: Boolean = Appearance.lowColour,
+) {
     val shape = SpaceShapes.of(space.palette)
     val shown by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 800f), label = "space icon")
     val part = shown.coerceIn(0f, 1f)
     Box(modifier.size(size).graphicsLayer { rotationZ = TURNED * shown }) {
         Icon(shape.fill, null, tint = lerp(space.main, h.strong, part), modifier = Modifier.size(size))
         // on a coloured header the other spaces stand out with an outline; on the grey of low colour they do already
-        if (!Appearance.lowColour) Icon(shape.outline, null, tint = h.line.copy(alpha = h.line.alpha * (1f - part)), modifier = Modifier.size(size))
+        if (!quiet) Icon(shape.outline, null, tint = h.line.copy(alpha = h.line.alpha * (1f - part)), modifier = Modifier.size(size))
     }
 }
 
 /** Every space together, on header [h]: a dot that goes through their colours. */
 @Composable
-internal fun AllSpacesIcon(spaces: List<Space>, h: Header, modifier: Modifier = Modifier, size: Dp = 22.dp) {
+internal fun AllSpacesIcon(spaces: List<Space>, h: Header, modifier: Modifier = Modifier, size: Dp = 22.dp, quiet: Boolean = Appearance.lowColour) {
     val colours = spaces.map { it.main }.distinct()
     val brush = remember(colours) { Brush.linearGradient(blended(byHue(colours))) }
     Canvas(modifier.size(size)) {
         drawCircle(brush)
         val ring = 1.6.dp.toPx()
-        if (!Appearance.lowColour || colours.isEmpty()) drawCircle(h.line, radius = (this.size.minDimension - ring) / 2, style = Stroke(ring))
+        if (!quiet || colours.isEmpty()) drawCircle(h.line, radius = (this.size.minDimension - ring) / 2, style = Stroke(ring))
     }
 }
 

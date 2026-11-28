@@ -212,6 +212,28 @@ class ColourAndSizeScreenTest {
         assertEquals(pixel(3f, 4f), pixel(-3f, 4f))
     }
 
+    @Test fun theSideMenuIsOnTheGreyInHighColourAndOnAllTheSpacesColoursInExtraHigh() = withTheApp {
+        shows("7 open")
+        for (colour in listOf(ColourMode.High, ColourMode.Extra)) {
+            choose { it.copy(colour = colour) }
+            until { Appearance.colour == colour }
+            rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("All spaces, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            rule.mainClock.advanceTimeBy(1_000) // the drawer all the way in
+            shot("menu_${colour.key}")
+            if (colour == ColourMode.High) {
+                assertEquals(Integer.toHexString(Ink.Backdrop.toArgb()), Integer.toHexString(pixel(200f, 6f)))
+            } else {
+                // the colours of all the spaces, from side to side, not University's alone
+                val left = pixel(8f, 6f)
+                val right = pixel(300f, 6f)
+                assertTrue("left ${Integer.toHexString(left)}, right ${Integer.toHexString(right)}", left != right)
+            }
+            rule.onNodeWithContentDescription("Close the menu").performClick()
+            rule.waitForIdle()
+        }
+    }
+
     @Test fun eachColourAndSizeOnTasksNotesAndANote() = withTheApp { scenario ->
         shows("7 open")
         for (size in UiSize.entries) for (colour in ColourMode.entries) {

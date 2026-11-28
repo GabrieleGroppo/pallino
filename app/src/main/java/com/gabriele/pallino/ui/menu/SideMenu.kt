@@ -61,13 +61,15 @@ import com.gabriele.pallino.ui.ProfilePhotoImage
 import com.gabriele.pallino.ui.RoundIconButton
 import com.gabriele.pallino.ui.spaces.AllSpacesIcon
 import com.gabriele.pallino.ui.spaces.SpaceIcon
+import com.gabriele.pallino.ui.spaces.allSpacesBackground
+import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.ui.theme.Appearance
 import com.gabriele.pallino.ui.theme.Brand
 import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.HeaderSizes
-import com.gabriele.pallino.ui.theme.NeutralHeader
-import com.gabriele.pallino.ui.theme.header
+import com.gabriele.pallino.ui.theme.NeutralMenuHeader
+import com.gabriele.pallino.ui.theme.menuHeader
 
 /* The side menu, as the web app has it on a phone: the spaces and their projects at the left, ☰ to open it. */
 
@@ -99,8 +101,14 @@ fun SideMenuSheet(
     onManageSpaces: () -> Unit,
     onNewSpace: () -> Unit,
 ) {
-    val h = state.spaces.firstOrNull { it.space.id == state.space }?.space?.header ?: NeutralHeader
-    val chosen = if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.16f)
+    // the colour of what is shown only in extra high colour: in low and high colour the menu is on the grey
+    val quiet = Appearance.colour != ColourMode.Extra
+    val shown = state.spaces.firstOrNull { it.space.id == state.space }?.space
+    val h = shown?.menuHeader ?: NeutralMenuHeader
+    // in extra high colour the menu, where all the spaces are, is on all their colours, whichever is shown (never on
+    // Material You's colour)
+    val spectrum = if (!quiet) allSpacesBackground(state.spaces.map { it.space }) else null
+    val chosen = if (quiet) h.fill else Color.White.copy(alpha = 0.16f)
     val project = state.project(section)
     // the spaces folded away, kept while the app is open
     var closed by rememberSaveable(stateSaver = listSaver<Set<SpaceId>, String>({ it.map(SpaceId::value) }, { it.map(::SpaceId).toSet() })) {
@@ -117,7 +125,7 @@ fun SideMenuSheet(
             .widthIn(max = 328.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp))
-            .background(h.bg)
+            .then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(h.bg))
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
@@ -125,8 +133,8 @@ fun SideMenuSheet(
             PallinoLogo(size = 36.dp)
             Spacer(Modifier.width(10.dp))
             PallinoWordmark(
-                color = if (Appearance.lowColour && !Appearance.dark) Brand.Brown else Color.White,
-                dotColor = if (Appearance.lowColour) Brand.Beige else Color.White,
+                color = if (quiet && !Appearance.dark) Brand.Brown else Color.White,
+                dotColor = if (quiet) Brand.Beige else Color.White,
                 modifier = Modifier.height(26.dp),
             )
             Spacer(Modifier.weight(1f))
@@ -146,7 +154,7 @@ fun SideMenuSheet(
         ) {
             MenuEntry(
                 "All spaces", state.all.of(section), state.space == null, h, chosen, bold = true,
-                lead = { AllSpacesIcon(state.spaces.map { it.space }, h) },
+                lead = { AllSpacesIcon(state.spaces.map { it.space }, h, quiet = quiet) },
             ) { pick(null) }
             state.spaces.forEach { s ->
                 val id = s.space.id
@@ -166,7 +174,7 @@ fun SideMenuSheet(
                             Icon(AppIcons.ChevronDown, null, tint = h.fg.copy(alpha = 0.75f), modifier = Modifier.size(18.dp).rotate(turn))
                         }
                         // the space shown keeps its mark when one of its projects is chosen
-                        SpaceIcon(s.space, on = state.space == id, h)
+                        SpaceIcon(s.space, on = state.space == id, h, quiet = quiet)
                     },
                     leadWidth = 0.dp,
                 ) { pick(id) }
