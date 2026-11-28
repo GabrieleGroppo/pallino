@@ -105,9 +105,8 @@ fun SideMenuSheet(
     val quiet = Appearance.colour != ColourMode.Extra
     val shown = state.spaces.firstOrNull { it.space.id == state.space }?.space
     val h = shown?.menuHeader ?: NeutralMenuHeader
-    // in extra high colour the menu, where all the spaces are, is on all their colours, whichever is shown (never on
-    // Material You's colour)
-    val spectrum = if (!quiet) allSpacesBackground(state.spaces.map { it.space }) else null
+    // all the spaces, in extra high colour: their colours, as behind the header of the page (never Material You's colour)
+    val spectrum = if (shown == null && !quiet) allSpacesBackground(state.spaces.map { it.space }) else null
     val chosen = if (quiet) h.fill else Color.White.copy(alpha = 0.16f)
     val project = state.project(section)
     // the spaces folded away, kept while the app is open

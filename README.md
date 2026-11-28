@@ -607,8 +607,8 @@ tinta arriva fino in cima, riga in alto e barra di stato comprese (con le icone 
 High ed Extra high, con *All spaces* lo sfondo dell'intestazione di Tasks, Notes, Focus e Timeline passa per i colori
 di tutti gli spazi, nell'ordine delle loro tinte come l'icona di All spaces e come la cornice del web
 (`allSpacesBackground` in `ui/spaces`), al posto dell'antracite o del colore di Material You; ciò che vi sta sopra
-resta com'era. Il menù laterale è sul grigio in Low e in High (`menuHeader`); in Extra high è sui colori di tutti gli
-spazi, qualunque sia quello mostrato, mai sul colore di Material You. La
+resta com'era. Il menù laterale è sul grigio in Low e in High (`menuHeader`); in Extra high è nel colore dello spazio
+mostrato, e con *All spaces* sui colori di tutti, mai sul colore di Material You. La
 scelta si salva come `colour` (`low`, `high`, `extra`), e accanto resta `lowColour` per le versioni precedenti e per
 il web (`false` per High ed Extra high); chi non ha mai scelto è in Low, un vecchio backup con `lowColour=false` torna
 in High. Nel codice ogni schermata prende i colori dell'intestazione da `Header` (`Space.header`, `NeutralHeader`) e

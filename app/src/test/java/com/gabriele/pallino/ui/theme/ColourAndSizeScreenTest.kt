@@ -212,8 +212,9 @@ class ColourAndSizeScreenTest {
         assertEquals(pixel(3f, 4f), pixel(-3f, 4f))
     }
 
-    @Test fun theSideMenuIsOnTheGreyInHighColourAndOnAllTheSpacesColoursInExtraHigh() = withTheApp {
+    @Test fun theSideMenuIsOnTheGreyInHighColourAndOnTheColourShownInExtraHigh() = withTheApp {
         shows("7 open")
+        val university = app.store.spaces.first { it.id == UNIVERSITY }
         for (colour in listOf(ColourMode.High, ColourMode.Extra)) {
             choose { it.copy(colour = colour) }
             until { Appearance.colour == colour }
@@ -224,7 +225,15 @@ class ColourAndSizeScreenTest {
             if (colour == ColourMode.High) {
                 assertEquals(Integer.toHexString(Ink.Backdrop.toArgb()), Integer.toHexString(pixel(200f, 6f)))
             } else {
-                // the colours of all the spaces, from side to side, not University's alone
+                // University's colour while it is shown…
+                assertEquals(Integer.toHexString(university.main.toArgb()), Integer.toHexString(pixel(200f, 6f)))
+                // …all the spaces' colours, from side to side, with All spaces
+                rule.onNodeWithContentDescription("All spaces, ", substring = true).performClick()
+                shows("All tasks")
+                rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+                rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("All spaces, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+                rule.mainClock.advanceTimeBy(1_000)
+                shot("menu_extra_all")
                 val left = pixel(8f, 6f)
                 val right = pixel(300f, 6f)
                 assertTrue("left ${Integer.toHexString(left)}, right ${Integer.toHexString(right)}", left != right)

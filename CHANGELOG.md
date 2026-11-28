@@ -37,8 +37,8 @@ Tests, docs, refactors and CI get no line.
   says already; in a project they say neither. With All spaces they say the space and the project.
 - With All spaces, in high and extra high colour, the header of Tasks, Notes, Focus and Timeline goes through the
   colours of all the spaces, as on the web, instead of the charcoal or Material You's colour.
-- The side menu is on the grey in high colour, as in low colour; in extra high colour it is on the colours of all the
-  spaces, whichever is shown, and never on Material You's colour.
+- The side menu is on the grey in high colour, as in low colour; in extra high colour it is in the colour of the space
+  shown, and with All spaces on the colours of all of them, never on Material You's colour.
 - High colour keeps the headers in the space's colour, but the notes are neutral, light or dark with the theme: their
   cards, and an open note under its top row (Back, the space, Pin, Archive, ⋯), which stays on the space's colour as
   the header of the other pages. The open note's title is in the space's colour.

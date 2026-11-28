@@ -113,8 +113,8 @@ val Space.noteBarHeader: Header
     get() = if (Appearance.colour == ColourMode.High) colouredHeader else noteHeader
 
 /**
- * The side menu, on what is shown: in extra high colour with white on the colours of all the spaces (their gradient is
- * its background); in low and high colour on the grey, with the space's colour on its name, its dots and the main
+ * The side menu, on what is shown: in extra high colour in its space's colour, as its header (with all the spaces, on
+ * their colours); in low and high colour on the grey, with the space's colour on its name, its dots and the main
  * buttons.
  */
 val Space.menuHeader: Header
