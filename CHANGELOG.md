@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-11-28
+
 ### Added
 
 - Profile → Appearance → Colour has three choices instead of the High colour switch: Low (as before), High (as Pallino
