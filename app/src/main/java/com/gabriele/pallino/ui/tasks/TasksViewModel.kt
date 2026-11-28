@@ -132,7 +132,7 @@ class TasksViewModel(
             initializer {
                 TasksViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.settings, container.today,
-                    TaskCommands(container.tasks, container.messages),
+                    TaskCommands(container.tasks, container.messages, container.clock, container.celebrations),
                 )
             }
         }

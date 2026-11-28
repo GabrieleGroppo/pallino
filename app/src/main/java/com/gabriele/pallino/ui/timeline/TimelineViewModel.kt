@@ -25,6 +25,7 @@ import com.gabriele.pallino.logic.tasks.OthersTasks
 import com.gabriele.pallino.logic.tasks.descendantsOf
 import com.gabriele.pallino.logic.timeline.DayPlan
 import com.gabriele.pallino.logic.timeline.planDay
+import com.gabriele.pallino.ui.common.Celebrations
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -95,6 +96,8 @@ class TimelineViewModel(
     private val calendars: CalendarRepository? = null,
     /** Which tasks of others are left out; without it, every one of them. */
     othersTasks: ObserveOthersTasks? = null,
+    /** Confetti for a task done; none in tests that don't need it. */
+    private val celebrations: Celebrations? = null,
 ) : ViewModel() {
     /** The day picked; null follows today, also once it becomes tomorrow. */
     private val picked = MutableStateFlow<LocalDate?>(null)
@@ -146,6 +149,7 @@ class TimelineViewModel(
                 // as in Focus: the task alone, and Undo puts it back with what was below it
                 val before = listOf(t) + all.descendantsOf(t.id)
                 tasks.toggle(t.id)
+                if (!t.done) celebrations?.taskDone(t)
                 if (!t.done) messages.show("“${t.title}” done", "Undo") { tasks.restore(before) }
             }
             TimelineAction.Resumed -> calendars?.refresh()
@@ -159,6 +163,7 @@ class TimelineViewModel(
                     container.tasks, container.spaces, container.projects, container.settings, container.today, container.messages,
                     container.calendars,
                     container.observeOthersTasks,
+                    container.celebrations,
                 )
             }
         }

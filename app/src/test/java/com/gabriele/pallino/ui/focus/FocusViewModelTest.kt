@@ -17,6 +17,8 @@ import com.gabriele.pallino.data.sharing.SpaceRole
 import com.gabriele.pallino.data.sharing.SpaceSharing
 import com.gabriele.pallino.data.tid
 import com.gabriele.pallino.logic.tasks.ObserveOthersTasks
+import com.gabriele.pallino.logic.focus.Mood
+import com.gabriele.pallino.ui.common.Celebrations
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,7 +34,10 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneOffset
+import org.junit.Assert.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FocusViewModelTest {
@@ -58,10 +63,12 @@ class FocusViewModelTest {
         spaces.value = mapOf(club to SpaceSharing(SpaceRole.Member, "m3", "bea", listOf(SpaceMember("m4", "Bea", SpaceRole.Owner), SpaceMember("m3", "Ada", SpaceRole.Member))))
     }
 
+    private val celebrations = Celebrations(Clock.fixed(day.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC))
+
     private fun TestScope.model(): FocusViewModel {
         val model = FocusViewModel(
             tasks, spaces, FakeProjectRepository(), settings, FakeTodayRepository(day), FakeTrashRepository(), Messages(backgroundScope),
-            ObserveOthersTasks(spaces, sharing, settings),
+            ObserveOthersTasks(spaces, sharing, settings), celebrations,
         )
         models.put("focus", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
@@ -78,5 +85,40 @@ class FocusViewModelTest {
         settings.updateSettings { it.copy(othersTasks = true) }
         runCurrent()
         assertEquals(setOf("Pay the rent", "Fix the bike", "Water the plants", "Bring the cake"), model.uiState.value.ranked.map { it.task.title }.toSet())
+    }
+
+    @Test fun aTaskTickedCelebratesAndMakesPallinoHappy() = runTest {
+        val model = model()
+        assertEquals(Mood.Calm, model.uiState.value.pallino.mood)
+        model.onAction(FocusAction.Toggled(tid(1)))
+        runCurrent()
+        assertEquals(0L, celebrations.current.value?.id)
+        assertEquals(Mood.Happy, model.uiState.value.pallino.mood)
+        assertEquals(true, model.uiState.value.pallino.justDone)
+    }
+
+    @Test fun aCardSwipedDoneCelebratesButNotOneSnoozed() = runTest {
+        val model = model()
+        val rent = model.uiState.value.tasks.single { it.id == tid(1) }
+        model.decide(rent, Decision.Snooze)
+        assertNull(celebrations.current.value)
+        model.decide(model.uiState.value.tasks.single { it.id == tid(3) }, Decision.Done)
+        assertEquals(0L, celebrations.current.value?.id)
+        assertEquals(false, celebrations.current.value?.rockets)
+    }
+
+    @Test fun anUrgentTaskDoneGetsTheRockets() = runTest {
+        tasks.tasks.value = listOf(Task(tid(20), home, "Send the thesis", day = day, prio = 1))
+        val model = model()
+        model.onAction(FocusAction.Toggled(tid(20)))
+        runCurrent()
+        assertEquals(true, celebrations.current.value?.rockets)
+    }
+
+    @Test fun overdueTasksMakePallinoSad() = runTest {
+        tasks.tasks.value = (1..3).map { Task(tid(10 + it), home, "Late $it", day = day.minusDays(1)) }
+        val model = model()
+        assertEquals(Mood.Sad, model.uiState.value.pallino.mood)
+        assertEquals(3, model.uiState.value.pallino.overdue)
     }
 }

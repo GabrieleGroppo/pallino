@@ -5,6 +5,7 @@ import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.logic.TaskFilters
 import com.gabriele.pallino.logic.tasks.statusAt
+import com.gabriele.pallino.ui.common.Celebrations
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,10 +38,11 @@ class TasksViewModelTest {
     }
 
     private lateinit var messages: Messages
+    private val celebrations = Celebrations()
 
     private fun TestScope.model(r: Repositories): TasksViewModel {
         messages = Messages(backgroundScope)
-        val model = TasksViewModel(r.tasks, r.notes, r.spaces, r.projects, r.settings, r.today, TaskCommands(r.tasks, messages))
+        val model = TasksViewModel(r.tasks, r.notes, r.spaces, r.projects, r.settings, r.today, TaskCommands(r.tasks, messages, celebrations = celebrations))
         models.put("tasks", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
@@ -85,5 +87,17 @@ class TasksViewModelTest {
         assertFalse(r.tasks.tasks.value.single { it.id == tid(1) }.started)
         assertEquals("“Revise chapter 3” is in progress since 3:00 PM", messages.current.value?.text)
         assertEquals(TaskStatus.InProgress, model.uiState.value.status(tid(1)))
+    }
+
+    @Test fun tickingATaskCelebratesAndUntickingItDoesNot() = runTest {
+        val model = model(Repositories(day))
+        model.onAction(TasksAction.Toggled(tid(2)))
+        runCurrent()
+        val first = celebrations.current.value
+        assertNotNull(first)
+        celebrations.shown(first!!.id)
+        model.onAction(TasksAction.Toggled(tid(2)))
+        runCurrent()
+        assertNull(celebrations.current.value)
     }
 }

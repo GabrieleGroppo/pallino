@@ -172,11 +172,15 @@ private fun FocusList(
             Modifier.padding(start = 24.dp, end = 20.dp, top = if (Appearance.compact) 12.dp else HeaderSizes.titleTop, bottom = if (Appearance.compact) 12.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            // small, the title is in the bar
-            if (!Appearance.compact) OverviewTitle(
-                "Focus", h, "${ranked.size} open, ranked by importance", Modifier.collapsible(collapsing),
-                place = selectedSpace?.name ?: "All spaces", summaryIcon = AppIcons.Sparkle,
-            )
+            // the title and Pallino go up together as the ranking scrolls
+            Column(Modifier.collapsible(collapsing), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                // small, the title is in the bar
+                if (!Appearance.compact) OverviewTitle(
+                    "Focus", h, "${ranked.size} open, ranked by importance",
+                    place = selectedSpace?.name ?: "All spaces", summaryIcon = AppIcons.Sparkle,
+                )
+                PallinoCard(state.pallino, h, state.today)
+            }
             // review today, Tinder style
             Row(
                 Modifier

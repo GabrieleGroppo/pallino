@@ -7,6 +7,7 @@ import com.gabriele.pallino.logic.dayLabel
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.tasks.descendantsOf
 import com.gabriele.pallino.logic.tasks.startedOnItsOwn
+import com.gabriele.pallino.ui.common.Celebrations
 import com.gabriele.pallino.ui.common.Messages
 import java.time.Clock
 import java.time.LocalDate
@@ -17,7 +18,13 @@ import java.time.temporal.ChronoUnit
  * What ticking, snoozing and rescheduling a task do wherever tasks are listed (Tasks, a task's page, Focus), with
  * their toasts and Undo. Used by those screens' ViewModels.
  */
-class TaskCommands(private val tasks: TaskRepository, private val messages: Messages, private val clock: Clock = Clock.systemDefaultZone()) {
+class TaskCommands(
+    private val tasks: TaskRepository,
+    private val messages: Messages,
+    private val clock: Clock = Clock.systemDefaultZone(),
+    /** Confetti for a task done; none in tests that don't need it. */
+    private val celebrations: Celebrations? = null,
+) {
     private suspend fun current(id: TaskId) = tasks.getTask(id)
 
     /**
@@ -27,6 +34,7 @@ class TaskCommands(private val tasks: TaskRepository, private val messages: Mess
     suspend fun tick(task: Task, all: List<Task>, ids: List<TaskId>, hideDone: Boolean, today: LocalDate, tick: suspend () -> Unit) {
         val before = (ids + all.descendantsOf(task.id).map { it.id }).distinct().mapNotNull { id -> all.firstOrNull { it.id == id } }
         tick()
+        if (!task.done) celebrations?.taskDone(task)
         if (!task.done && (hideDone || task.recurrence != null)) {
             val text = if (task.recurrence != null) "“${task.title}” done · Next: ${dayLabel(current(task.id)?.day, today)}" else "“${task.title}” done"
             messages.show(text, "Undo") { tasks.restore(before) }
