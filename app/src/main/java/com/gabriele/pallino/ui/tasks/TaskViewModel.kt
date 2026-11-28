@@ -21,6 +21,7 @@ import com.gabriele.pallino.data.time.TodayRepository
 import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.logic.dayLabel
 import com.gabriele.pallino.logic.tasks.descendantsOf
+import com.gabriele.pallino.ui.common.Celebrations
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -81,6 +82,8 @@ class TaskViewModel(
     private val trash: TrashRepository,
     private val messages: Messages,
     private val appScope: CoroutineScope,
+    /** Confetti for a task done; none in tests that don't need it. */
+    private val celebrations: Celebrations? = null,
 ) : ViewModel() {
     private val lists = combine(tasks.observeTasks(), notes.observeNotes(), spaces.observeSpaces(), projects.observeProjects(), places.observePlaces()) {
         taskList, noteList, spaceList, projectList, placeList -> TaskUiState(
@@ -89,7 +92,7 @@ class TaskViewModel(
         )
     }
 
-    private val commands = TaskCommands(tasks, messages)
+    private val commands = TaskCommands(tasks, messages, celebrations = celebrations)
 
     val uiState: StateFlow<TaskUiState> = combine(
         lists, settings.observeTasksPreferences().map { it.reminderLead }, today.observeToday(), today.observeNow(),
@@ -106,11 +109,13 @@ class TaskViewModel(
             is TaskAction.Completed -> viewModelScope.launch {
                 val before = listOf(t) + s.tasks.descendantsOf(t.id)
                 if (action.all) tasks.completeTree(t.id) else tasks.toggle(t.id)
+                if (!t.done) celebrations?.taskDone(t)
                 if (!t.done && t.recurrence != null) messages.show("Done · Next: ${dayLabel(current(t.id)?.day, s.today)}", "Undo") { tasks.restore(before) }
             }
             is TaskAction.SubtaskToggled -> viewModelScope.launch {
                 val sub = s.tasks.firstOrNull { it.id == action.id } ?: return@launch
                 tasks.toggle(sub.id)
+                if (!sub.done) celebrations?.taskDone(sub)
                 if (!sub.done && sub.recurrence != null) messages.show("Done · Next: ${dayLabel(current(sub.id)?.day, s.today)}", "Undo") { tasks.restore(listOf(sub)) }
             }
             TaskAction.Tomorrow -> viewModelScope.launch {
@@ -152,7 +157,7 @@ class TaskViewModel(
             initializer {
                 TaskViewModel(
                     id, container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings,
-                    container.today, container.trash, container.messages, container.appScope,
+                    container.today, container.trash, container.messages, container.appScope, container.celebrations,
                 )
             }
         }

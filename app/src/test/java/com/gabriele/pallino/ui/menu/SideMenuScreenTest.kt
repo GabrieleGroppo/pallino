@@ -31,6 +31,7 @@ import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.UNIVERSITY
 import com.gabriele.pallino.data.demoStore
 import com.gabriele.pallino.data.local.RoomPersistence
+import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.SavedNoteFilter
 import com.gabriele.pallino.data.store
 import com.gabriele.pallino.logic.NO_PROJECT
@@ -174,7 +175,7 @@ class SideMenuScreenTest {
         described("All spaces, ")
         shot("9_menu_low_colour")
         rule.onNodeWithContentDescription("Close the menu").performClick()
-        app.store.lowColour = false
+        app.store.colour = ColourMode.High
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         described("All spaces, ")

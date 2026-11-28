@@ -87,6 +87,8 @@ object AppIcons {
     val Bold = stroke("M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z")
     val Italic = stroke("M19 4h-9M14 20H5M15 4L9 20")
     val Bullets = stroke("M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01")
+    /** Cards in two columns: Notes ⋯ → Show as grid. */
+    val Grid = stroke("M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z")
     /** A list item one step in, and back out (lists on Add and on the note's page). */
     val Indent = stroke("M4 6h16M11 12h9M4 18h16M4 9.5l3 2.5-3 2.5")
     val Outdent = stroke("M4 6h16M11 12h9M4 18h16M7 9.5l-3 2.5 3 2.5")

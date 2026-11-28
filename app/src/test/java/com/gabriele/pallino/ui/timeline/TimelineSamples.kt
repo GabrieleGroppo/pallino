@@ -5,6 +5,8 @@ import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.calendar.CalendarEvent
+import com.gabriele.pallino.data.calendar.CalendarId
 import com.gabriele.pallino.data.tid
 import com.gabriele.pallino.logic.timeline.planDay
 import java.time.Duration
@@ -42,16 +44,27 @@ object TimelineSamples {
         t(14, personal, "Groceries", d = day.plusDays(1)),
     )
 
-    /** The screen's state at [now], showing [shown] for [space] (null: all): what the ViewModel makes of these tasks. */
-    fun state(now: LocalDateTime, shown: LocalDate = now.toLocalDate(), space: Space? = null): TimelineUiState {
+    /** A calendar of the phone, with a seminar in the afternoon and a holiday all day. */
+    val work = CalendarId("work")
+    val events: List<CalendarEvent> = listOf(
+        CalendarEvent("1", work, "Seminar on graphs", day.atTime(16, 0), day.atTime(17, 30), location = "Room B2", color = 0xFF039BE5.toInt()),
+        CalendarEvent("2", work, "University closed", day.atStartOfDay(), day.plusDays(2).atStartOfDay(), allDay = true, color = 0xFF039BE5.toInt()),
+    )
+
+    /**
+     * The screen's state at [now], showing [shown] for [space] (null: all), with [events] of the phone's calendars: what
+     * the ViewModel makes of these tasks.
+     */
+    fun state(now: LocalDateTime, shown: LocalDate = now.toLocalDate(), space: Space? = null, events: List<CalendarEvent> = emptyList()): TimelineUiState {
         val today = now.toLocalDate()
-        val plan = planDay(tasks, shown, now, space?.id)
+        val plan = planDay(tasks, shown, now, space?.id, events)
         val byId = tasks.associateBy { it.id }
         return TimelineUiState(
             isLoading = false, today = today, now = now, space = space, plan = plan,
             days = (0 until TIMELINE_DAYS).map { today.plusDays(it.toLong()) }.map { TimelineDay(it, planDay(tasks, it, now, space?.id).open) },
             spaces = spaces.associateBy { it.id }, projectNames = mapOf(thesis.id to thesis.name),
             parentTitles = plan.tasks.mapNotNull { t -> t.parentId?.let(byId::get)?.let { t.id to it.title } }.toMap(),
+            calendarNames = if (events.isEmpty()) emptyMap() else mapOf(work to "Work"),
         )
     }
 }

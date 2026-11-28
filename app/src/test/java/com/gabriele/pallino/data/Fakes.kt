@@ -224,6 +224,7 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
         notesPreferences.value = notesPreferences.value.copy(space = space)
     }
     override suspend fun setNoteFilters(filters: com.gabriele.pallino.logic.NoteFilters) { notesPreferences.value = notesPreferences.value.copy(filters = filters) }
+    override suspend fun setNotesLayout(layout: com.gabriele.pallino.data.settings.NotesLayout) { notesPreferences.value = notesPreferences.value.copy(layout = layout) }
     override suspend fun updateSavedNoteFilters(
         change: (com.gabriele.pallino.data.settings.SavedNoteFilters) -> com.gabriele.pallino.data.settings.SavedNoteFilters,
     ) { notesPreferences.value = notesPreferences.value.let { it.copy(savedFilters = change(it.savedFilters)) } }
@@ -241,6 +242,31 @@ class FakeSettingsRepository(search: SearchPreferences = SearchPreferences()) : 
         val before = search.value
         search.value = before.copy(recentSearches = (listOf(text) + before.recentSearches.filterNot { it.equals(text, true) }).take(3))
     }
+}
+
+/**
+ * The phone's [calendars] and their [events], once [access] is given; [asked] counts the times access was read again.
+ * The events are filtered by calendar and by day as the phone's would be.
+ */
+class FakeCalendarRepository(
+    calendars: List<com.gabriele.pallino.data.calendar.PhoneCalendar> = emptyList(),
+    events: List<com.gabriele.pallino.data.calendar.CalendarEvent> = emptyList(),
+    access: Boolean = true,
+) : com.gabriele.pallino.data.calendar.CalendarRepository {
+    val access = MutableStateFlow(access)
+    val calendars = MutableStateFlow(calendars)
+    val events = MutableStateFlow(events)
+    var asked = 0
+    /** The days of the last events asked for. */
+    var askedDays: Pair<LocalDate, LocalDate>? = null
+    override fun observeAccess() = access
+    override fun observeCalendars() = kotlinx.coroutines.flow.combine(access, calendars) { a, c -> if (a) c else emptyList() }
+    override fun observeEvents(calendars: Set<com.gabriele.pallino.data.calendar.CalendarId>, from: LocalDate, to: LocalDate) =
+        kotlinx.coroutines.flow.combine(access, events) { a, e ->
+            askedDays = from to to
+            if (!a) emptyList() else e.filter { it.calendar in calendars && it.end.isAfter(from.atStartOfDay()) && it.start.isBefore(to.plusDays(1).atStartOfDay()) }
+        }
+    override fun refresh() { asked++ }
 }
 
 /** Today and the time it is, set by the test; [now] starts at noon on [day]. */

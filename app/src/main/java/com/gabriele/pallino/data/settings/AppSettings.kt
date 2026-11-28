@@ -8,6 +8,7 @@ import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.SpaceOpeningPreferences
 import com.gabriele.pallino.data.SwipeAction
+import com.gabriele.pallino.data.calendar.CalendarId
 import com.gabriele.pallino.data.ThemeMode
 import java.time.LocalTime
 
@@ -16,7 +17,10 @@ data class AppSettings(
     val firstName: String = "",
     val lastName: String = "",
     val theme: ThemeMode = ThemeMode.System,
-    val lowColour: Boolean = true,
+    /** How much of the spaces' colours the app shows. */
+    val colour: ColourMode = ColourMode.Default,
+    /** Standard, or small: the top of the screens takes less room. */
+    val size: UiSize = UiSize.Standard,
     /** Material You: the lists, sheets and menus take their colours from the phone's wallpaper (Android 12 and later). */
     val materialYou: Boolean = false,
     /** The typeface of notes. */
@@ -41,6 +45,13 @@ data class AppSettings(
     /** How long a pomodoro's focus and its break last (Focus → the tomato). */
     val pomodoro: PomodoroLengths = PomodoroLengths(),
     val autoBackup: Boolean = true,
+    /** The calendars of the phone whose events Timeline shows beside the tasks; none: only the tasks. */
+    val timelineCalendars: Set<CalendarId> = emptySet(),
+    /**
+     * Focus and Timeline show the tasks assigned to others in the spaces the user owns too; in those another account
+     * shares with them, never.
+     */
+    val othersTasks: Boolean = false,
     /** Labs: the dots of the spaces on Tasks, Notes, Focus and Timeline too, as on Add. */
     val spaceDots: Boolean = false,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),

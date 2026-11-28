@@ -106,6 +106,8 @@ import com.gabriele.pallino.logic.speechLanguageName
 import com.gabriele.pallino.voice.phoneLocales
 import com.gabriele.pallino.data.ThemeMode
 import com.gabriele.pallino.data.settings.NoteFont
+import com.gabriele.pallino.data.settings.ColourMode
+import com.gabriele.pallino.data.settings.UiSize
 import com.gabriele.pallino.data.Place
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.account.CloudAccount
@@ -170,6 +172,7 @@ fun ProfileScreen(
     var permissionsSeen by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         permissionsSeen++
+        viewModel.onAction(ProfileAction.CalendarAccessChecked)
         onPauseOrDispose {}
     }
     val notificationsOn = remember(permissionsSeen) { Notifier.canNotify(context) }
@@ -354,6 +357,16 @@ fun ProfileScreen(
                 }
             }
 
+            if (state.calendarsAvailable) {
+                Spacer(Modifier.height(8.dp))
+                Section("Timeline")
+                TimelineCalendarsCard(
+                    state.calendarAccess, state.phoneCalendars, settings.timelineCalendars,
+                    onAccessChanged = { viewModel.onAction(ProfileAction.CalendarAccessChecked) },
+                    onShown = { id, on -> viewModel.onAction(ProfileAction.CalendarShown(id, on)) },
+                )
+            }
+
             Spacer(Modifier.height(8.dp))
             Section("Dictation")
             val phone = remember { phoneLocales() }
@@ -372,6 +385,15 @@ fun ProfileScreen(
             OptionsCard("Swipe left", "From right to left; from left to right opens the menu. Pick a day and Deadline open the calendar.", swipeOptions, settings.swipeLeft, wrap = true) { change { s -> s.copy(swipeLeft = it) } }
 
             Spacer(Modifier.height(8.dp))
+            Section("Focus and Timeline")
+            SettingSwitch(
+                "Tasks assigned to others",
+                "In the spaces you own, Focus and Timeline show the tasks assigned to someone else too. In a space " +
+                    "someone else shares with you, they show only yours and those of nobody.",
+                settings.othersTasks,
+            ) { change { s -> s.copy(othersTasks = it) } }
+
+            Spacer(Modifier.height(8.dp))
             Section("Appearance")
             OptionsCard(
                 "Theme",
@@ -387,11 +409,19 @@ fun ProfileScreen(
                 wrap = true,
                 fontOf = { it.family },
             ) { change { s -> s.copy(noteFont = it) } }
-            SettingSwitch(
-                "High colour",
-                "Headers in the space's colour. Off, they are grey: the space's name, dots and main buttons keep its colour.",
-                !settings.lowColour,
-            ) { change { s -> s.copy(lowColour = !it) } }
+            OptionsCard(
+                "Colour",
+                "Low: grey headers, the space's colour on its name, dots and main buttons. High: headers in the space's colour, " +
+                    "an open note on the grey with an edge in it, as on the web. Extra high: the open note in the space's colour too.",
+                listOf(ColourMode.Low to "Low", ColourMode.High to "High", ColourMode.Extra to "Extra high"),
+                settings.colour,
+            ) { change { s -> s.copy(colour = it) } }
+            OptionsCard(
+                "Size",
+                "Small makes the titles at the top of the screens and of a note smaller, with the chips closer, so more of the lists and the text is seen.",
+                listOf(UiSize.Standard to "Standard", UiSize.Small to "Small"),
+                settings.size,
+            ) { change { s -> s.copy(size = it) } }
             // the wallpaper's colours exist from Android 12: before it the switch would do nothing, so it isn't shown
             if (WallpaperColours.supported) {
                 SettingSwitch(

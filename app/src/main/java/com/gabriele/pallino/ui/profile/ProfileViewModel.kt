@@ -62,6 +62,9 @@ import kotlinx.coroutines.launch
 import com.gabriele.pallino.logic.notes.imageFiles
 import com.gabriele.pallino.data.attachments.AttachmentRepository
 import com.gabriele.pallino.data.blobs.BlobRepository
+import com.gabriele.pallino.data.calendar.CalendarId
+import com.gabriele.pallino.data.calendar.CalendarRepository
+import com.gabriele.pallino.data.calendar.PhoneCalendar
 
 /** A backup picked, waiting to be confirmed: added to what is here, or (an automatic one, [restoring]) replacing it. */
 data class PendingBackup(val contents: Backup.Contents, val restoring: Boolean)
@@ -98,6 +101,12 @@ data class ProfileUiState(
     val models: Map<LocalModel, ModelState> = emptyMap(),
     /** The Google AI Studio key saved, or null; null too when this build can't use one. */
     val aiKey: SavedAiKey? = null,
+    /** This build reads the phone's calendars, for Timeline. */
+    val calendarsAvailable: Boolean = false,
+    /** The user lets Pallino read them. */
+    val calendarAccess: Boolean = false,
+    /** The phone's calendars, to choose those Timeline shows. */
+    val phoneCalendars: List<PhoneCalendar> = emptyList(),
 )
 
 sealed interface ProfileAction {
@@ -122,6 +131,10 @@ sealed interface ProfileAction {
     data object AiKeyRemoved : ProfileAction
     data class PicturesInAdvance(val on: Boolean) : ProfileAction
     data object CloudTurnedOff : ProfileAction
+    /** Timeline shows the events of [calendar], or stops. */
+    data class CalendarShown(val calendar: CalendarId, val shown: Boolean) : ProfileAction
+    /** Access to the calendars may have changed: Android answered, or Profile is seen again. */
+    data object CalendarAccessChecked : ProfileAction
 }
 
 /** Profile: who the user is, the numbers, the spaces, the preferences and the data on this phone. */
@@ -153,6 +166,8 @@ class ProfileViewModel(
     private val blobs: BlobRepository? = null,
     /** The API keys of the account; none in tests that don't need them. */
     private val keys: ApiKeyRepository? = null,
+    /** The phone's calendars, for Timeline; none in tests that don't need them. */
+    private val calendars: CalendarRepository? = null,
 ) : ViewModel() {
     private val modelJobs = mutableMapOf<LocalModel, Job>()
     private val modelStates = models?.states ?: MutableStateFlow(emptyMap<LocalModel, ModelState>())
@@ -181,8 +196,16 @@ class ProfileViewModel(
     private val services = combine(account.observeAccount(), modelStates, aiKey?.observeKey() ?: flowOf(null),
         sync?.observeRefused() ?: flowOf(emptyList()), offers, ::Services)
 
-    val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), trash.observeTrash(), pending, services) { l, s, t, p, services ->
+    /** What is on this phone besides the data: the Trash, a backup waiting, the calendars. */
+    private data class Local(val trash: List<Trashed>, val pending: PendingBackup?, val calendarAccess: Boolean, val calendars: List<PhoneCalendar>)
+
+    private val local = combine(trash.observeTrash(), pending, calendars?.observeAccess() ?: flowOf(false),
+        calendars?.observeCalendars() ?: flowOf(emptyList()), ::Local)
+
+    val uiState: StateFlow<ProfileUiState> = combine(lists, settings.observeSettings(), local, services) { l, s, here, services ->
         val (cloud, modelStates, savedKey, refused, offered) = services
+        val t = here.trash
+        val p = here.pending
         latest = l
         ProfileUiState(
             isLoading = false, settings = s, spaces = l.spaces, canAddSpace = l.spaces.size < MAX_SPACES,
@@ -194,6 +217,7 @@ class ProfileViewModel(
             sharingAvailable = offered.sharing, picturesAvailable = offered.pictures, picturesInAdvance = offered.picturesInAdvance,
             keysAvailable = offered.keys,
             defaultServer = defaultServer, models = modelStates, aiKey = savedKey,
+            calendarsAvailable = calendars != null, calendarAccess = here.calendarAccess, phoneCalendars = here.calendars,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProfileUiState(defaultServer = defaultServer))
 
@@ -245,6 +269,10 @@ class ProfileViewModel(
                     account.signOut()
                     messages.show("Signed out of Pallino Cloud")
                 }
+                is ProfileAction.CalendarShown -> settings.updateSettings { st ->
+                    st.copy(timelineCalendars = if (action.shown) st.timelineCalendars + action.calendar else st.timelineCalendars - action.calendar)
+                }
+                ProfileAction.CalendarAccessChecked -> calendars?.refresh()
             }
         }
     }
@@ -335,6 +363,7 @@ class ProfileViewModel(
                     container.settings, container.transfer, container.messages, container.appScope, container.account,
                     container.syncProfile, defaultServer, container.localModels, container.aiKey, container.deleteCloudAccount,
                     container.eraseThisPhone, container.attachments, container.sync, container.sharing, container.blobs, container.keys,
+                    container.calendars,
                 )
             }
         }

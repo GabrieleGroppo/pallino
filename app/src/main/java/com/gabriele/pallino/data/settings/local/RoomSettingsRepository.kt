@@ -6,6 +6,7 @@ import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.settings.AppSettings
 import com.gabriele.pallino.data.settings.CapturePreferences
+import com.gabriele.pallino.data.settings.NotesLayout
 import com.gabriele.pallino.data.settings.NotesPreferences
 import com.gabriele.pallino.data.settings.SavedNoteFilters
 import com.gabriele.pallino.data.settings.SearchPreferences
@@ -25,13 +26,15 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
     override fun observeNotesPreferences(): Flow<NotesPreferences> = data.observe {
         NotesPreferences(
             space = overviewSpace, filters = noteFilters, currentSpace = space,
-            navigation = navigation, savedFilters = savedNoteFilters, spaceDots = spaceDots,
+            navigation = navigation, savedFilters = savedNoteFilters, spaceDots = spaceDots, layout = notesLayout,
         )
     }
 
     override suspend fun showSpace(space: SpaceId?) = data.edit { selectSpaceScope(space) }
 
     override suspend fun setNoteFilters(filters: NoteFilters) = data.edit { noteFilters = filters }
+
+    override suspend fun setNotesLayout(layout: NotesLayout) = data.edit { notesLayout = layout }
 
     override suspend fun updateSavedNoteFilters(change: (SavedNoteFilters) -> SavedNoteFilters) =
         data.edit { savedNoteFilters = change(savedNoteFilters) }
@@ -62,11 +65,11 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
     private fun DataEditor.current() = AppSettings(
         extractionMode = extractionMode, localModel = localModel, cloudAiSteps = cloudAiSteps,
-        firstName = firstName, lastName = lastName, theme = theme, lowColour = lowColour, materialYou = materialYou, noteFont = noteFont,
+        firstName = firstName, lastName = lastName, theme = theme, colour = colour, size = size, materialYou = materialYou, noteFont = noteFont,
         swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
         keyboardOnAdd = keyboardOnAdd, addTiles = showAddTiles, shortcutTiles = showShortcutTiles, quickToggles = quickToggleOrder, dayParts = dayParts, pomodoro = pomodoro,
-        autoBackup = autoBackup, spaceDots = spaceDots, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
+        autoBackup = autoBackup, timelineCalendars = timelineCalendars, othersTasks = othersTasks, spaceDots = spaceDots, spaceOpening = spaceOpening, navigation = navigation, currentSpace = space,
         legacyName = legacyName,
     )
 
@@ -86,7 +89,8 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.firstName != before.firstName) firstName = after.firstName
         if (after.lastName != before.lastName) lastName = after.lastName
         if (after.theme != before.theme) theme = after.theme
-        if (after.lowColour != before.lowColour) lowColour = after.lowColour
+        if (after.colour != before.colour) colour = after.colour
+        if (after.size != before.size) size = after.size
         if (after.materialYou != before.materialYou) materialYou = after.materialYou
         if (after.noteFont != before.noteFont) noteFont = after.noteFont
         if (after.swipeLeft != before.swipeLeft) swipeLeft = after.swipeLeft
@@ -102,6 +106,8 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.dayParts != before.dayParts) dayParts = after.dayParts
         if (after.pomodoro != before.pomodoro) pomodoro = after.pomodoro
         if (after.autoBackup != before.autoBackup) autoBackup = after.autoBackup
+        if (after.timelineCalendars != before.timelineCalendars) timelineCalendars = after.timelineCalendars
+        if (after.othersTasks != before.othersTasks) othersTasks = after.othersTasks
         if (after.spaceDots != before.spaceDots) spaceDots = after.spaceDots
         if (after.spaceOpening != before.spaceOpening) spaceOpening = after.spaceOpening
         if (after.navigation != before.navigation) navigation = after.navigation

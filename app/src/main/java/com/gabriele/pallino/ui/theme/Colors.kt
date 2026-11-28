@@ -8,7 +8,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.ThemeMode
+import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.data.settings.NoteFont
+import com.gabriele.pallino.data.settings.UiSize
 
 /** The dark theme's page, which the spaces' dark tones are mixed with (declared before [Palettes], which uses it). */
 private val DarkSurface = Color(0xFF131317)
@@ -62,8 +64,13 @@ val Space.pale get() = tones.container
 object Appearance {
     var theme by mutableStateOf(ThemeMode.System)
     var systemDark by mutableStateOf(false)
-    /** Low colour, unless high colour is chosen: neutral headers, with a space's colour for its name, dots and main buttons. */
-    var lowColour by mutableStateOf(true)
+    /** Low, high or extra high colour ([ColourMode]); low unless another is chosen. */
+    var colour by mutableStateOf(ColourMode.Default)
+    /** Low colour: neutral headers, with a space's colour for its name, dots and main buttons. */
+    val lowColour: Boolean get() = colour == ColourMode.Low
+    /** Standard or small tops of the screens ([UiSize]): [Sizes] reads it. */
+    var size by mutableStateOf(UiSize.Standard)
+    val compact: Boolean get() = size == UiSize.Small
     /** Material You: the neutral colours ([Ink]) come from the phone's wallpaper, when it has some ([wallpaper]). */
     var materialYou by mutableStateOf(false)
     /** The wallpaper's colours, null before Android 12. */

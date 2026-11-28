@@ -27,6 +27,8 @@ data class NotesPreferences(
     val savedFilters: SavedNoteFilters = SavedNoteFilters(),
     /** Labs: the dots of the spaces at the right edge. */
     val spaceDots: Boolean = false,
+    /** Cards in two columns, or one note per row. */
+    val layout: NotesLayout = NotesLayout.Grid,
 )
 
 /**
@@ -78,6 +80,9 @@ interface SettingsRepository {
     suspend fun showSpace(space: SpaceId?)
 
     suspend fun setNoteFilters(filters: NoteFilters)
+
+    /** Notes, its archive and the templates as cards in two columns or one note per row. */
+    suspend fun setNotesLayout(layout: NotesLayout)
 
     /** Applies [change] to the filters kept for Notes as they are now. */
     suspend fun updateSavedNoteFilters(change: (SavedNoteFilters) -> SavedNoteFilters)

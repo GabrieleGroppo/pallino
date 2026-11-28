@@ -67,6 +67,15 @@ Preferences, space schedules and the trash stay on each phone.
 
 ## Product, order to choose
 
+- **Add reads too much into what is written.** The parser takes the word after *in* or *at* for a place
+  (`LOCATION` in `logic/TaskLanguage.kt`), so "Hand in the report by tomorrow" saves a task called "Hand" at the place
+  "Report" (seen 2026-11-28), like "Hand in homework", "Check in at 18" and "in the morning". It isn't alone: dates
+  with slashes, "13pm", an email taken for @someone, "next" left in the title and two deadlines are in `docs/BUGS.md`
+  (D1–D14), and nothing says before saving that part of the title went. To fix them together: *in* a place only for a
+  known place (Profile → Known locations); phrases that stay in the title ("hand in", "check in", "in the morning",
+  "in inglese"); Add showing the title it will save when it took something out; a table test over all these sentences,
+  so that fixing one doesn't break another. What already works keeps its meaning (promise 4 of the semver skill). The
+  local AI may do it better later (`docs/BETA.md`). (Requested 2026-11-28.)
 - **Add and back-to-top buttons on the lists.** In Tasks and Notes, a button on the right opens Add, already in the
   matching mode (a task from Tasks, a note from Notes), without going through the bottom bar (where Add can be
   hidden). A small one on the left takes the list back to the top; also in Focus. It shows only once the page has
@@ -84,9 +93,10 @@ Preferences, space schedules and the trash stay on each phone.
 - **Planning in Pallino (phase 3).** Tasks with a day, a time and a duration become blocks of the day; with the ones
   without a time: "I have 30 minutes, what can I do?", a filter by duration; the AI reads the duration from a note. The
   status (To do / In progress / Done), the duration and the Timeline tab (the day's blocks, free time, now and totals,
-  in one space or in all of them, on `feature/daily-timeline`) are done. Left for the Timeline: putting a task without a
-  time into a free slot (drag, or "Plan it" on a free line), the next occurrences of repeating tasks on the days ahead,
-  and other things on the line besides tasks (calendar events, habits). (Requested 2026-11-02.)
+  in one space or in all of them, on `feature/daily-timeline`) are done, and so are the events of the phone's calendars
+  on it (`feature/timeline-calendars`). Left for the Timeline: putting a task without a time into a free slot (drag, or
+  "Plan it" on a free line), the next occurrences of repeating tasks on the days ahead, and habits on the line.
+  (Requested 2026-11-02.)
 
 - **Completed tasks that don't pile up.** Hidden by default in Tasks is not enough: in a year there can be a
   thousand of them. Ideas to choose from: archive them (an archive for tasks, like the one for notes, by hand or

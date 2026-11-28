@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.focus
 
+import com.gabriele.pallino.logic.tasks.ObserveOthersTasks
+import com.gabriele.pallino.logic.tasks.OthersTasks
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -20,11 +22,15 @@ import com.gabriele.pallino.logic.FocusContext
 import com.gabriele.pallino.logic.Ranked
 import com.gabriele.pallino.logic.focusContextOf
 import com.gabriele.pallino.logic.rankAll
+import com.gabriele.pallino.logic.focus.PallinoMood
+import com.gabriele.pallino.logic.focus.pallinoMood
 import com.gabriele.pallino.logic.tasks.descendantsOf
+import com.gabriele.pallino.ui.common.Celebrations
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -48,6 +54,8 @@ data class FocusUiState(
     val navigation: NavigationPreferences = NavigationPreferences(),
     /** Labs: the dots of the spaces at the right edge. */
     val spaceDots: Boolean = false,
+    /** How Pallino feels about the tasks shown. */
+    val pallino: PallinoMood = PallinoMood(),
 )
 
 sealed interface FocusAction {
@@ -66,6 +74,10 @@ class FocusViewModel(
     today: TodayRepository,
     private val trash: TrashRepository,
     private val messages: Messages,
+    /** Which tasks of others are left out; without it, every one of them. */
+    othersTasks: ObserveOthersTasks? = null,
+    /** The celebrations of the tasks ticked here, and when the last one was done anywhere (Pallino's mood). */
+    private val celebrations: Celebrations? = null,
 ) : ViewModel() {
     private val lists = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), today.observeToday(), today.observeNow()) {
         taskList, spaceList, projectList, day, now -> Lists(taskList, spaceList, focusContextOf(spaceList, projectList, now), day)
@@ -73,14 +85,18 @@ class FocusViewModel(
 
     private data class Lists(val tasks: List<Task>, val spaces: List<Space>, val context: FocusContext, val today: LocalDate)
 
-    val uiState: StateFlow<FocusUiState> = combine(lists, settings.observeTasksPreferences()) { l, prefs ->
+    val uiState: StateFlow<FocusUiState> = combine(
+        lists, settings.observeTasksPreferences(), othersTasks?.invoke() ?: flowOf(OthersTasks()), celebrations?.lastDone ?: flowOf(null),
+    ) { l, prefs, others, lastDone ->
         val space = l.spaces.firstOrNull { it.id == prefs.space }
-        val ranked = rankAll(l.tasks.filter { space == null || it.space == space.id }, l.context)
+        // what is someone else's isn't yours to do
+        val ranked = rankAll(l.tasks.filter { (space == null || it.space == space.id) && !others.hides(it) }, l.context)
         FocusUiState(
             isLoading = false, spaces = l.spaces, space = space, ranked = ranked,
             todayQueue = ranked.filter { r -> r.task.day?.let { !it.isAfter(l.today) } == true }, tasks = l.tasks,
             context = l.context, today = l.today,
             navigation = prefs.navigation, spaceDots = prefs.spaceDots,
+            pallino = pallinoMood(ranked.map { it.task }, l.context.now, lastDone),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FocusUiState())
 
@@ -92,6 +108,7 @@ class FocusViewModel(
                 is FocusAction.Toggled -> s.tasks.firstOrNull { it.id == action.id }?.let { t ->
                     val before = listOf(t) + s.tasks.descendantsOf(t.id)
                     tasks.toggle(t.id)
+                    if (!t.done) celebrations?.taskDone(t)
                     messages.show("“${t.title}” done", "Undo") { tasks.restore(before) }
                 }
             }
@@ -107,7 +124,10 @@ class FocusViewModel(
         val before = listOf(task) + s.tasks.descendantsOf(task.id)
         var trashed: Long? = null
         when (decision) {
-            Decision.Done -> tasks.complete(task.id)
+            Decision.Done -> {
+                tasks.complete(task.id)
+                celebrations?.taskDone(task)
+            }
             Decision.Snooze -> tasks.update(task.copy(day = maxOf(task.day ?: s.today, s.today).plusDays(1)))
             Decision.Discard -> trashed = tasks.delete(task.id)
         }
@@ -124,7 +144,7 @@ class FocusViewModel(
             initializer {
                 FocusViewModel(
                     container.tasks, container.spaces, container.projects, container.settings, container.today,
-                    container.trash, container.messages,
+                    container.trash, container.messages, container.observeOthersTasks, container.celebrations,
                 )
             }
         }

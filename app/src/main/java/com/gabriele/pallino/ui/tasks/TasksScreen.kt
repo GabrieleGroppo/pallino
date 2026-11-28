@@ -3,12 +3,15 @@ package com.gabriele.pallino.ui.tasks
 import com.gabriele.pallino.ui.common.rememberCollapsingHeaderState
 import com.gabriele.pallino.ui.common.collapsible
 import com.gabriele.pallino.ui.common.HoldPageGestures
+import com.gabriele.pallino.ui.common.OverviewTitle
 import com.gabriele.pallino.ui.menu.AddButton
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
+import com.gabriele.pallino.ui.menu.BarPlace
 import com.gabriele.pallino.ui.menu.NavBarHeight
 import com.gabriele.pallino.ui.menu.TopOnNewChoice
 import com.gabriele.pallino.ui.spaces.SpaceRail
+import com.gabriele.pallino.ui.spaces.allSpacesBackground
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.gabriele.pallino.ui.*
@@ -209,18 +212,24 @@ fun TasksScreen(
     val list = rememberLazyListState()
     HoldPageGestures(sheet)
     TopOnNewChoice(scope to filters.project) { list.scrollToItem(0) }
-    Box(Modifier.fillMaxSize().background(main)) {
+    // all the spaces: their colours behind the header, in high colour
+    val spectrum = if (sp == null) allSpacesBackground(state.spaces) else null
+    Box(Modifier.fillMaxSize().then(if (spectrum != null) Modifier.background(spectrum) else Modifier.background(main))) {
         Column(Modifier.fillMaxSize().nestedScroll(collapsing.connection)) {
             // header
             Column(Modifier.statusBarsPadding()) {
-                MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch) { filtersButton() }
-                Row(
-                    Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = 8.dp),
+                // small, the title is in the bar: only the note's filter, if any, is under it
+                val small = Appearance.compact
+                MenuBar(
+                    h, title, collapsing.collapsed, menu.onMenu, menu.onSearch,
+                    place = BarPlace(sp, state.spaces, "$openCount open", projectName, inbox = filters.project == NO_PROJECT),
+                ) { filtersButton() }
+                if (!small || filterNoteTitle != null) Row(
+                    Modifier.collapsible(collapsing).padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop),
                     verticalAlignment = Alignment.Top,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(title, color = h.title, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-                        Text("$openCount open$where", color = h.fg, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                        if (!small) OverviewTitle(title, h, "$openCount open$where")
                         if (filterNoteTitle != null) {
                             Pill(
                                 onClick = onClearNoteFilter,
@@ -228,7 +237,7 @@ fun TasksScreen(
                                 height = 36.dp,
                                 startPad = 12.dp,
                                 endPad = 10.dp,
-                                modifier = Modifier.padding(top = 10.dp).semantics { contentDescription = "Showing tasks of “$filterNoteTitle”. Tap to show all" },
+                                modifier = Modifier.padding(top = if (small) 8.dp else 10.dp).semantics { contentDescription = "Showing tasks of “$filterNoteTitle”. Tap to show all" },
                             ) {
                                 Icon(AppIcons.NoteDoc, null, tint = Ink.Text, modifier = Modifier.size(16.dp))
                                 Text(filterNoteTitle, color = Ink.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -240,7 +249,7 @@ fun TasksScreen(
                 Row(
                     Modifier
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
+                        .padding(start = 24.dp, end = 24.dp, top = HeaderSizes.chipsTop, bottom = HeaderSizes.chipsBottom),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     // the menu picks the space and the project; here, the views of the web app
@@ -250,7 +259,7 @@ fun TasksScreen(
                         "Next 7 days" to filters.copy(day = DayFilter.Week, who = null),
                         "Assigned to me" to filters.copy(day = DayFilter.Any, who = ME),
                     ).forEach { (name, view) ->
-                        ScopeChip(name, filters == view, null, h.strong, h.onStrong, h, height = 40.dp) { setFilters(view) }
+                        ScopeChip(name, filters == view, null, h.strong, h.onStrong, h, height = HeaderSizes.chip) { setFilters(view) }
                     }
                 }
             }

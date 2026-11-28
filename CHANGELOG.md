@@ -18,6 +18,47 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-11-28
+
+### Added
+
+- Profile → Appearance → Colour has three choices instead of the High colour switch: Low (as before), High (as Pallino
+  on the web) and Extra high, where the notes, their cards and an open note up to its top, are on a soft gradient of
+  their space's tint.
+- Profile → Appearance → Size: Small takes the big title off Tasks, Notes, Focus and Timeline. The bar at the top
+  says where you are instead, beside the menu button: the space's icon and name, and under it the project picked in
+  the menu and how many things are there. The chips are lower and the title of an open note and task smaller, so more
+  of the list or the text is seen; the text of notes stays as it is. Standard is as before.
+- Notes as a list: Notes ⋯ → Show as list puts one note per row across the page, with its kind, its title, the start
+  of its text on two lines, its space and its tags. Show as grid goes back to the cards. The archive and the templates
+  follow the same choice.
+- Your calendars on Timeline: Profile → Timeline asks to read the phone's calendars, then lists them by account to
+  choose which ones Timeline shows. Their events are on the line beside the tasks, in every space, in the calendar's
+  colour: their time isn't free, and a task that starts during one says Overlaps. Those that take the whole day are
+  under All day, at the top. A tap opens the event in the calendar app. Pallino only reads them.
+- Pallino on Focus: the mascot, in its night square, says how it feels about your tasks. It is happy when you have
+  just done one or nothing is left, worried when a deadline is two days away or less, and sad with three or more tasks
+  overdue. Its eyes and mouth move with its mood, it blinks and looks around now and then, and it hops at a tap.
+- Ticking a task off throws confetti from the bottom corners. For an urgent or high priority task (`!!!` or `!!`),
+  Pallino comes up from the bottom instead and shoots down with its rockets the tasks escaping from its head. Neither
+  plays with the phone's animations off.
+
+### Changed
+
+- On Focus the toast (with its Undo) is above the bottom bar, so it doesn't cover Pallino.
+- In a space, a note's card and row say its project, with its folder, instead of the space's name, which the page
+  says already; in a project they say neither. With All spaces they say the space and the project.
+- With All spaces, in high and extra high colour, the header of Tasks, Notes, Focus and Timeline goes through the
+  colours of all the spaces, as on the web, instead of the charcoal or Material You's colour.
+- The side menu is on the grey in high colour, as in low colour; in extra high colour it is in the colour of the space
+  shown, and with All spaces on the colours of all of them, never on Material You's colour.
+- High colour keeps the headers in the space's colour, but the notes are neutral, light or dark with the theme: their
+  cards, and an open note under its top row (Back, the space, Pin, Archive, ⋯), which stays on the space's colour as
+  the header of the other pages. The open note's title is in the space's colour.
+- Focus and Timeline show what is yours to do: the tasks assigned to someone else are left out, on Timeline from the
+  line too, as their time is theirs; yours and those of nobody stay. In the spaces you own, Profile → Focus and
+  Timeline → Tasks assigned to others shows them again; in a space someone else shares with you, they stay out.
+
 ## [0.17.0] - 2026-11-26
 
 ### Added

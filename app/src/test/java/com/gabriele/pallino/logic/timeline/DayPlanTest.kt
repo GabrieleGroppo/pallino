@@ -1,6 +1,8 @@
 package com.gabriele.pallino.logic.timeline
 
 import com.gabriele.pallino.data.Task
+import com.gabriele.pallino.data.calendar.CalendarEvent
+import com.gabriele.pallino.data.calendar.CalendarId
 import com.gabriele.pallino.data.sid
 import com.gabriele.pallino.data.tid
 import org.junit.Assert.assertEquals
@@ -22,6 +24,7 @@ class DayPlanTest {
         when (it) {
             is TimelineItem.Block -> "${it.start} ${it.task.title}" + (it.minutes?.let { m -> " ${m}m" } ?: "") +
                 (if (it.overlaps) " overlaps" else "") + if (it.elsewhere) " elsewhere" else ""
+            is TimelineItem.Event -> "${it.start} [${it.event.title}]" + (it.minutes?.let { m -> " ${m}m" } ?: "")
             is TimelineItem.Free -> "free ${it.from}-${it.to}"
             is TimelineItem.Now -> "now ${it.time}"
         }
@@ -184,5 +187,61 @@ class DayPlanTest {
         assertEquals(listOf("09:00 Stand-up 15m", "09:00 Review 30m overlaps"), plan.lines())
         assertEquals(LocalTime.of(9, 30), plan.blocks.last().end)
         assertTrue(planDay(emptyList(), today, LocalDateTime.of(today, LocalTime.NOON)).isEmpty)
+    }
+
+    private val work = CalendarId("com.google|ada@example.com|ada@example.com")
+    private fun event(title: String, start: LocalDateTime, end: LocalDateTime, allDay: Boolean = false) =
+        CalendarEvent(title, work, title, start, end, allDay)
+
+    @Test
+    fun eventsTakeTheirTimeOnTheLineButAreNotToDo() {
+        val tasks = listOf(task(1, "Thesis", time = "9:00 AM", minutes = 60), task(2, "Gym", time = "6:00 PM", minutes = 60))
+        val events = listOf(event("Stand-up", at(10), at(10, 15)), event("Seminar", at(14), at(16)))
+        val plan = planDay(tasks, today, at(8), events = events)
+        assertEquals(
+            listOf(
+                "now 08:00", "free 08:00-09:00", "09:00 Thesis 60m", "10:00 [Stand-up] 15m", "free 10:15-14:00",
+                "14:00 [Seminar] 120m", "free 16:00-18:00", "18:00 Gym 60m",
+            ),
+            plan.lines(),
+        )
+        // the plan is the tasks: the events don't count as to do, nor as planned time
+        assertEquals(2, plan.open)
+        assertEquals(120, plan.plannedMinutes)
+        assertEquals(listOf("Stand-up", "Seminar"), plan.events.map { it.event.title })
+        // nothing to do, but the events are there
+        val free = planDay(emptyList(), today, at(8), events = events)
+        assertTrue(free.isEmpty)
+        assertEquals(2, free.events.size)
+    }
+
+    @Test
+    fun aTaskDuringAnEventOverlapsItAndNowInsideAnEventNeedsNoLine() {
+        val tasks = listOf(task(1, "Call the bank", time = "10:30 AM", minutes = 15), task(2, "Write", time = "10:00 AM", minutes = 30))
+        val events = listOf(event("Meeting", at(10), at(11)))
+        // at the same time the event comes first, and the task that starts with it overlaps it
+        assertEquals(
+            listOf("10:00 [Meeting] 60m", "10:00 Write 30m overlaps", "10:30 Call the bank 15m overlaps"),
+            planDay(tasks, today, at(10, 20), events = events).lines(),
+        )
+    }
+
+    @Test
+    fun theDayHasThePartOfAnEventInItAndThoseTakingAllOfItAreApart() {
+        val events = listOf(
+            event("Flight", at(22).minusDays(1), at(2)), // began last night
+            event("Party", at(21), at(1).plusDays(1)), // goes on after midnight
+            event("Conference", at(9).minusDays(1), at(18).plusDays(1)), // all of today
+            event("Marta's birthday", today.atStartOfDay(), today.plusDays(1).atStartOfDay(), allDay = true),
+            event("Holiday", today.minusDays(1).atStartOfDay(), today.plusDays(2).atStartOfDay(), allDay = true),
+            event("Yesterday's dinner", at(20).minusDays(1), at(22).minusDays(1)),
+            event("Tomorrow's breakfast", at(8).plusDays(1), at(9).plusDays(1)),
+            event("A reminder", at(12), at(12)),
+        )
+        val plan = planDay(emptyList(), today, at(6), events = events)
+        assertEquals(listOf("00:00 [Flight] 120m", "now 06:00", "free 06:00-12:00", "12:00 [A reminder]", "free 12:00-21:00", "21:00 [Party] 180m"), plan.lines())
+        assertEquals(listOf("Holiday", "Conference", "Marta's birthday"), plan.allDay.map { it.title })
+        // an all-day event ends at the start of the day after it: not on that day
+        assertTrue(planDay(emptyList(), today.plusDays(1), at(6), events = listOf(events[3])).allDay.isEmpty())
     }
 }

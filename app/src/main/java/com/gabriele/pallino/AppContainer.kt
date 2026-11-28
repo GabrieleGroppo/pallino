@@ -42,6 +42,7 @@ import com.gabriele.pallino.data.transfer.local.RoomTransferRepository
 import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.data.trash.local.RoomTrashRepository
 import com.gabriele.pallino.logic.search.ObserveSearchData
+import com.gabriele.pallino.ui.common.Celebrations
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -83,6 +84,8 @@ class AppContainer(
     val pomodoro: PomodoroRepository? = null,
     /** Draws the notes' Mermaid diagrams; none in tests that don't need it (diagrams show as their code). */
     val diagrams: com.gabriele.pallino.data.diagrams.DiagramRenderer? = null,
+    /** The phone's calendars, whose events Timeline shows; none in tests that don't need them. */
+    val calendars: com.gabriele.pallino.data.calendar.CalendarRepository? = null,
 ) {
     /** For work that must finish even when the screen that started it is gone (a deletion, then Back). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -102,10 +105,16 @@ class AppContainer(
     /** The toasts ViewModels post; the root of the UI shows them. */
     val messages = Messages(appScope)
 
+    /** The confetti and rockets of the tasks the user ticks; the root of the UI plays them. */
+    val celebrations = Celebrations(clock)
+
     val extractNoteTasks = ExtractNoteTasks(settings, tasks, ai, clock, spaces)
     val readPhotoText = ReadPhotoText(settings, ai)
 
     val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
+
+    /** Which tasks of others Focus and Timeline leave out. */
+    val observeOthersTasks = com.gabriele.pallino.logic.tasks.ObserveOthersTasks(spaces, sharing, settings)
 
     /** Keeps the name in Profile and in the Pallino Cloud account the same. */
     val syncProfile = SyncProfile(account, settings)

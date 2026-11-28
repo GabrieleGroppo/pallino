@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.settings.ColourMode
 import com.gabriele.pallino.ui.notes.NoteRoute
 import com.gabriele.pallino.ui.notes.NoteViewModel
 import com.gabriele.pallino.ui.notes.NotesMode
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import android.Manifest
 import android.app.Activity
@@ -126,6 +128,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import java.time.LocalDateTime
 import com.gabriele.pallino.ui.common.LocalMessages
+import com.gabriele.pallino.ui.common.CelebrationLayer
+import com.gabriele.pallino.ui.common.CelebrationStage
+import com.gabriele.pallino.ui.common.LocalCelebrationStage
 import com.gabriele.pallino.ui.notes.PictureFiles
 import com.gabriele.pallino.ui.notes.LocalPictureFiles
 import com.gabriele.pallino.ui.notes.LocalDiagrams
@@ -178,10 +183,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val appModel: AppViewModel = viewModel(factory = AppViewModel.factory(container))
     val app by appModel.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    // the theme, low colour and Material You chosen in Profile: set before the screens below read them, so none draws with the old
+    // the theme, the colour, the size and Material You chosen in Profile: set before the screens below read them, so none draws with the old
     if (!app.isLoading) {
         if (Appearance.theme != app.theme) Appearance.theme = app.theme
-        if (Appearance.lowColour != app.lowColour) Appearance.lowColour = app.lowColour
+        if (Appearance.colour != app.colour) Appearance.colour = app.colour
+        if (Appearance.size != app.size) Appearance.size = app.size
         if (Appearance.materialYou != app.materialYou) Appearance.materialYou = app.materialYou
         if (Appearance.noteFont != app.noteFont) Appearance.noteFont = app.noteFont
     }
@@ -318,7 +324,10 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // header in low colour; the navigation bar sits on the page, so it follows the theme.
     val view = LocalView.current
     val dark = Appearance.dark
-    val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search
+    // a note in extra high colour is on its space's pale tint up to the top; the side menu in high colour is on the grey
+    val lightTop = Appearance.lowColour || !app.hasUser || screen == Screen.Search ||
+        (screen == Screen.Note && Appearance.colour == ColourMode.Extra) ||
+        (drawer.targetValue == DrawerValue.Open && Appearance.colour == ColourMode.High)
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
@@ -467,9 +476,12 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // the app's clock and day, for what the screens write or count from it
     val today by container.today.observeToday().collectAsStateWithLifecycle(LocalDate.now(container.clock))
     val pictureFiles = remember(container) { container.attachments?.let { PictureFiles(it::location, it::thumbnail) } }
+    // where Focus's Pallino is, for the rockets of the tasks done
+    val stage = remember { CelebrationStage() }
     CompositionLocalProvider(
         LocalClock provides container.clock, LocalToday provides today, LocalMessages provides container.messages,
         LocalPictureFiles provides pictureFiles, LocalPageGestures provides gestures, LocalDiagrams provides container.diagrams,
+        LocalCelebrationStage provides stage,
     ) {
     Box(Modifier.fillMaxSize().background(Ink.Surface)) {
         if (app.isLoading || (startingNewTask && app.hasUser)) Unit else if (!app.hasUser) WelcomeRoute(WelcomeViewModel.factory(container, BuildConfig.CLOUD_URL), toaster) else SideMenuHost(
@@ -613,13 +625,18 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
             }
         } } }
 
+        // confetti and rockets for the tasks done, over every screen and under the toast with its Undo
+        CelebrationLayer(container.celebrations, stage)
+
+        // on Focus it goes above the bottom bar: at the top it would cover Pallino's face
+        val low = screen == Screen.Focus
         AnimatedVisibility(
             visible = toaster.message != null,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier.align(if (low) Alignment.BottomCenter else Alignment.TopCenter),
         ) {
-            ToastBar(toaster.message.orEmpty(), toaster.action) { toaster.action?.second?.invoke() }
+            ToastBar(toaster.message.orEmpty(), toaster.action, low) { toaster.action?.second?.invoke() }
         }
     }
     }
@@ -671,8 +688,14 @@ internal fun <S> ScreenSwitch(screen: S, content: @Composable (S) -> Unit) = Ani
 ) { content(it) }
 
 @Composable
-private fun ToastBar(message: String, action: Pair<String, () -> Unit>?, onAction: () -> Unit) {
-    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 100.dp)) {
+private fun ToastBar(message: String, action: Pair<String, () -> Unit>?, low: Boolean, onAction: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().then(
+            // [low]: just above the bottom bar (80 dp)
+            if (low) Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 92.dp)
+            else Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 100.dp),
+        ),
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()

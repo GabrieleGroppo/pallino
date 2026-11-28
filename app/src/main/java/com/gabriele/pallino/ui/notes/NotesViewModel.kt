@@ -14,11 +14,13 @@ import com.gabriele.pallino.data.NavigationPreferences
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Project
+import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.notes.NoteHeader
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
+import com.gabriele.pallino.data.settings.NotesLayout
 import com.gabriele.pallino.data.settings.NotesPreferences
 import com.gabriele.pallino.data.settings.SavedNoteFilter
 import com.gabriele.pallino.data.settings.SettingsRepository
@@ -54,6 +56,8 @@ data class NotesUiState(
     val newTemplateSpace: SpaceId? = null,
     /** The projects of the space shown. */
     val projects: List<Project> = emptyList(),
+    /** Every project's name, for what a card says of where its note is. */
+    val projectNames: Map<ProjectId, String> = emptyMap(),
     /** The tags of what is shown before filtering, most used first. */
     val tags: List<String> = emptyList(),
     /** The filters as they apply here (a project or a tag no longer here counts as any). */
@@ -72,6 +76,8 @@ data class NotesUiState(
     val navigation: NavigationPreferences = NavigationPreferences(),
     /** The notes selected, among those shown: what is out of sight is never acted on. */
     val selected: Set<NoteId> = emptySet(),
+    /** Cards in two columns, or one note per row (Notes ⋯, for the archive and the templates too). */
+    val layout: NotesLayout = NotesLayout.Grid,
     /** Labs: the dots of the spaces at the right edge, on Notes (the archive and the templates have chips). */
     val spaceDots: Boolean = false,
 ) {
@@ -88,6 +94,8 @@ sealed interface NotesAction {
     data class ProjectPicked(val project: String?) : NotesAction
     data class TagPicked(val tag: String?) : NotesAction
     data class FiltersChanged(val filters: NoteFilters) : NotesAction
+    /** Cards in two columns, or one note per row. */
+    data class LayoutChanged(val layout: NotesLayout) : NotesAction
     /** A kept filter: applied, or taken off when it is the one applied. The project shown stays. */
     data class SavedFilterPicked(val id: String) : NotesAction
     /** Keeps the filters applied now as [name], in the place of the one with that name. */
@@ -173,13 +181,15 @@ class NotesViewModel(
         val pinned = if (archive || templates) emptyList() else visible.filter { it.pinned }.map(::card)
         return NotesUiState(
             isLoading = false, mode = mode, spaces = spaceList, space = space,
-            newTemplateSpace = scope ?: prefs.currentSpace, projects = spaceProjects, tags = tags, filters = filters,
+            newTemplateSpace = scope ?: prefs.currentSpace, projects = spaceProjects, projectNames = projectList.associate { it.id to it.name },
+            tags = tags, filters = filters,
             projectFilter = projectFilter, activeTag = activeTag, pinned = pinned,
             savedFilters = prefs.savedFilters.all.filter { it.filters.keeping(emptyList(), tags) == it.filters },
             filterNames = prefs.savedFilters.all.map { it.name },
             others = (if (archive || templates) visible else visible.filter { !it.pinned }).map(::card),
             archivedCount = all.count { !it.isTemplate && it.archived }, navigation = prefs.navigation,
             spaceDots = prefs.spaceDots && mode == NotesMode.Notes,
+            layout = prefs.layout,
         )
     }
 
@@ -198,6 +208,7 @@ class NotesViewModel(
                 if (mode == NotesMode.Templates) saved[TEMPLATE_TAG] = action.tag
                 else viewModelScope.launch { settings.setNoteFilters(state.filters.copy(tag = action.tag)) }
             is NotesAction.FiltersChanged -> viewModelScope.launch { settings.setNoteFilters(action.filters) }
+            is NotesAction.LayoutChanged -> viewModelScope.launch { settings.setNotesLayout(action.layout) }
             is NotesAction.SavedFilterPicked -> state.savedFilters.firstOrNull { it.id == action.id }?.let { picked ->
                 val filters = if (picked == state.appliedFilter) NoteFilters() else picked.filters
                 viewModelScope.launch { settings.setNoteFilters(filters.copy(project = state.filters.project)) }

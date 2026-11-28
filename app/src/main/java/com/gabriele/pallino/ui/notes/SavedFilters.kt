@@ -45,6 +45,7 @@ import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.Pill
 import com.gabriele.pallino.ui.theme.Header
 import com.gabriele.pallino.ui.theme.Ink
+import com.gabriele.pallino.ui.theme.HeaderSizes
 
 /**
  * The filters kept, under the kinds of note: a tap applies one, or takes it off; a long press
@@ -57,7 +58,7 @@ internal fun SavedFiltersRow(
 ) {
     var renaming by remember { mutableStateOf<SavedNoteFilter?>(null) }
     Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 20.dp),
+        Modifier.horizontalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = HeaderSizes.chipsBottom - 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         saved.forEach { f ->
@@ -67,7 +68,7 @@ internal fun SavedFiltersRow(
             )
         }
         Pill(
-            onClick = onNew, background = h.fill, height = 36.dp, startPad = 10.dp, endPad = if (saved.isEmpty()) 14.dp else 10.dp,
+            onClick = onNew, background = h.fill, height = HeaderSizes.smallChip, startPad = 10.dp, endPad = if (saved.isEmpty()) 14.dp else 10.dp,
             modifier = Modifier.semantics { contentDescription = "New filter" },
         ) {
             Icon(AppIcons.Plus, null, tint = h.fg, modifier = Modifier.size(16.dp))
@@ -89,7 +90,7 @@ private fun SavedFilterChip(f: SavedNoteFilter, on: Boolean, h: Header, onPick: 
     Box {
         Row(
             Modifier
-                .height(36.dp)
+                .height(HeaderSizes.smallChip)
                 .clip(RoundedCornerShape(18.dp))
                 .background(if (on) h.strong else h.fill)
                 .combinedClickable(

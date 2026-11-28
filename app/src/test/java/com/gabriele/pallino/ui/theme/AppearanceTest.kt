@@ -1,11 +1,13 @@
 package com.gabriele.pallino.ui.theme
 
 import com.gabriele.pallino.data.*
+import com.gabriele.pallino.data.settings.ColourMode
 
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,7 +20,7 @@ class AppearanceTest {
     fun backToDefaults() {
         Appearance.theme = ThemeMode.System
         Appearance.systemDark = false
-        Appearance.lowColour = false
+        Appearance.colour = ColourMode.High
         Appearance.materialYou = false
         Appearance.wallpaper = null
     }
@@ -81,14 +83,70 @@ class AppearanceTest {
         assertEquals(Color.White, s.header.fg)
         assertEquals(s.dark, s.header.onStrong)
         assertEquals(Ink.Neutral, NeutralHeader.bg)
-        Appearance.lowColour = true
+        Appearance.colour = ColourMode.Extra
+        assertEquals(s.main, s.header.bg)
+        Appearance.colour = ColourMode.Low
         assertEquals(Ink.Backdrop, s.header.bg)
         assertEquals(s.main, s.header.strong) // the main button keeps the colour
     }
 
     @Test
+    fun anOpenNoteIsNeutralInHighColourAndOnItsTintInExtraHighWithItsTopRowInTheSpacesColour() {
+        val s = Space("S", 2)
+        // high colour, as on the web: the header in the space's colour; the note on the grey, its top row on the colour
+        Appearance.colour = ColourMode.High
+        assertEquals(s.main, s.header.bg)
+        assertEquals(Ink.Backdrop, s.noteHeader.bg)
+        assertEquals(SolidColor(Ink.Backdrop), s.noteBackground)
+        assertEquals(s.ink, s.noteHeader.title)
+        assertEquals(s.main, s.noteHeader.strong) // Edit keeps the colour
+        assertEquals(s.main, s.noteBarHeader.bg)
+        assertEquals(Color.White, s.noteBarHeader.fg)
+        // extra high colour: all the note, its top row too, on a soft gradient of its tint, with its ink
+        Appearance.colour = ColourMode.Extra
+        assertEquals(s.container, s.noteHeader.bg)
+        assertEquals(s.ink, s.noteHeader.fg)
+        assertTrue(s.noteBackground !is SolidColor)
+        assertEquals(s.noteHeader, s.noteBarHeader) // its top row on the tint too
+        // low colour: all of it on the grey
+        Appearance.colour = ColourMode.Low
+        assertEquals(Ink.Backdrop, s.noteHeader.bg)
+        assertEquals(s.noteHeader, s.noteBarHeader)
+    }
+
+    @Test
+    fun noteCardsAreNeutralUnlessExtraHighColourGivesThemTheirTint() {
+        val s = Space("S", 3)
+        for (colour in listOf(ColourMode.Low, ColourMode.High)) {
+            Appearance.colour = colour
+            assertEquals(Ink.Chip, s.cardBg)
+            assertEquals(SolidColor(Ink.Chip), s.cardBrush)
+            assertEquals(Ink.Text, s.onCard)
+        }
+        Appearance.colour = ColourMode.Extra
+        assertEquals(s.container, s.cardBg)
+        assertTrue(s.cardBrush !is SolidColor)
+        assertEquals(s.ink, s.onCard)
+    }
+
+    @Test
+    fun extraHighNotesReadOnTheirTintInBothThemes() {
+        Appearance.colour = ColourMode.Extra
+        for (dark in listOf(false, true)) {
+            Appearance.theme = if (dark) ThemeMode.Dark else ThemeMode.Light
+            Palettes.indices.forEach { i ->
+                val s = Space("S", i)
+                val h = s.noteHeader
+                // the text on both ends of the gradient, the main buttons on their colour
+                assertTrue("text, palette $i, dark=$dark", contrast(h.fg, s.container) >= 6.5f && contrast(h.fg, s.bg) >= 6.5f)
+                assertTrue("Edit, palette $i, dark=$dark", contrast(h.onStrong, h.strong) >= 4.5f)
+            }
+        }
+    }
+
+    @Test
     fun lowColourHeadersReadInBothThemes() {
-        Appearance.lowColour = true
+        Appearance.colour = ColourMode.Low
         for (dark in listOf(false, true)) {
             Appearance.theme = if (dark) ThemeMode.Dark else ThemeMode.Light
             Palettes.indices.forEach { i ->

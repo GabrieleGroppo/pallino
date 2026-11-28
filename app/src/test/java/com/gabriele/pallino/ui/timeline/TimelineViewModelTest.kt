@@ -1,13 +1,18 @@
 package com.gabriele.pallino.ui.timeline
 
 import androidx.lifecycle.ViewModelStore
+import com.gabriele.pallino.data.FakeCalendarRepository
 import com.gabriele.pallino.data.FakeProjectRepository
 import com.gabriele.pallino.data.FakeSettingsRepository
 import com.gabriele.pallino.data.FakeSpaceRepository
 import com.gabriele.pallino.data.FakeTaskRepository
 import com.gabriele.pallino.data.FakeTodayRepository
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.calendar.CalendarEvent
+import com.gabriele.pallino.data.calendar.CalendarId
+import com.gabriele.pallino.data.calendar.PhoneCalendar
 import com.gabriele.pallino.data.tid
+import com.gabriele.pallino.logic.tasks.ObserveOthersTasks
 import com.gabriele.pallino.logic.timeline.TimelineItem
 import com.gabriele.pallino.ui.common.Messages
 import kotlinx.coroutines.Dispatchers
@@ -46,9 +51,9 @@ class TimelineViewModelTest {
 
     private lateinit var messages: Messages
 
-    private fun TestScope.model(r: Repositories): TimelineViewModel {
+    private fun TestScope.model(r: Repositories, calendars: FakeCalendarRepository? = null, othersTasks: ObserveOthersTasks? = null): TimelineViewModel {
         messages = Messages(backgroundScope)
-        val model = TimelineViewModel(r.tasks, r.spaces, r.projects, r.settings, r.today, messages)
+        val model = TimelineViewModel(r.tasks, r.spaces, r.projects, r.settings, r.today, messages, calendars, othersTasks)
         models.put("timeline", model)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.uiState.collect {} }
         runCurrent()
@@ -131,5 +136,66 @@ class TimelineViewModelTest {
         messages.act(messages.current.value!!.id)
         runCurrent()
         assertFalse(r.tasks.tasks.value.single { it.id == tid(3) }.done)
+    }
+
+    @Test fun theEventsOfTheCalendarsChosenAreOnTheLineInEverySpace() = runTest {
+        val work = PhoneCalendar(CalendarId("work"), "Work", "ada@example.com", 0xFF039BE5.toInt())
+        val family = PhoneCalendar(CalendarId("family"), "Family", "ada@example.com", 0xFF33B679.toInt())
+        val seminar = CalendarEvent("1", work.id, "Seminar", day.atTime(16, 0), day.atTime(17, 30))
+        val dinner = CalendarEvent("2", family.id, "Dinner at Nonna's", day.plusDays(1).atTime(20, 0), day.plusDays(1).atTime(22, 0))
+        val holiday = CalendarEvent("3", work.id, "Holiday", day.atStartOfDay(), day.plusDays(1).atStartOfDay(), allDay = true)
+        val calendars = FakeCalendarRepository(listOf(work, family), listOf(seminar, dinner, holiday))
+        val r = Repositories(day)
+        val model = model(r, calendars)
+        // none chosen: only the tasks
+        assertTrue(model.uiState.value.plan.events.isEmpty())
+        r.settings.updateSettings { it.copy(timelineCalendars = setOf(work.id)) }
+        runCurrent()
+        var s = model.uiState.value
+        assertEquals(listOf("Seminar"), s.plan.events.map { it.event.title })
+        assertEquals(listOf("Holiday"), s.plan.allDay.map { it.title })
+        assertEquals(mapOf(work.id to "Work"), s.calendarNames)
+        // asked for the days of the strip, not one at a time
+        assertEquals(day to day.plusDays(TIMELINE_DAYS - 1L), calendars.askedDays)
+        // they are in every space: not a space's, but their time is taken
+        r.settings.showSpace(SpaceId("university"))
+        runCurrent()
+        assertEquals(listOf("Seminar"), model.uiState.value.plan.events.map { it.event.title })
+        // the next day, with the other calendar too
+        r.settings.updateSettings { it.copy(timelineCalendars = setOf(work.id, family.id)) }
+        model.onAction(TimelineAction.DayPicked(day.plusDays(1)))
+        runCurrent()
+        s = model.uiState.value
+        assertEquals(listOf("Dinner at Nonna's"), s.plan.events.map { it.event.title })
+        assertTrue(s.plan.allDay.isEmpty())
+        // access taken away in the phone's settings: Timeline, seen again, reads it again and has no events
+        calendars.access.value = false
+        model.onAction(TimelineAction.Resumed)
+        runCurrent()
+        assertEquals(1, calendars.asked)
+        assertTrue(model.uiState.value.plan.events.isEmpty())
+    }
+
+    @Test fun someoneElsesTasksAreNotOnTheirDayNorTakingTime() = runTest {
+        val r = Repositories(day)
+        // lunch with Marta and watering the plants are Marta's to do
+        r.tasks.tasks.value = r.tasks.tasks.value.map {
+            when (it.id) {
+                tid(4) -> it.copy(who = "Marta")
+                tid(11) -> it.copy(who = "Marta")
+                else -> it
+            }
+        }
+        val model = model(r, othersTasks = ObserveOthersTasks(r.spaces, null, r.settings))
+        var s = model.uiState.value
+        assertFalse(s.plan.blocks.any { it.task.id == tid(4) })
+        assertFalse(s.plan.anytime.any { it.id == tid(11) })
+        assertEquals(8, s.days.first().open)
+        // the user owns every space here: with others' tasks on, they are back
+        r.settings.updateSettings { it.copy(othersTasks = true) }
+        runCurrent()
+        s = model.uiState.value
+        assertTrue(s.plan.blocks.any { it.task.id == tid(4) })
+        assertTrue(s.plan.anytime.any { it.id == tid(11) })
     }
 }

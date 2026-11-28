@@ -34,11 +34,15 @@ import java.time.LocalDateTime
 import com.gabriele.pallino.data.settings.DayParts
 import com.gabriele.pallino.data.settings.PomodoroLengths
 import com.gabriele.pallino.data.settings.NoteFont
+import com.gabriele.pallino.data.settings.ColourMode
+import com.gabriele.pallino.data.settings.UiSize
+import com.gabriele.pallino.data.settings.NotesLayout
 import com.gabriele.pallino.data.settings.QuickToggleOrder
 import com.gabriele.pallino.data.settings.SavedNoteFilters
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import com.gabriele.pallino.data.calendar.CalendarId
 import org.json.JSONArray
 import com.gabriele.pallino.logic.notes.writtenText
 
@@ -313,14 +317,65 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
 
     private var legacyNameState: String? = null
 
-    private var lowColourState = true
+    private var colourState = ColourMode.Default
 
-    /** Neutral headers instead of space colours; the UI applies it. */
-    var lowColour: Boolean
-        get() = lowColourState
+    /**
+     * Low, high or extra high colour; the UI applies it. The switch of the versions before ("lowColour") is kept with
+     * it, so that one of them, or a backup read by one, still shows low or high colour.
+     */
+    var colour: ColourMode
+        get() = colourState
         set(v) {
-            lowColourState = v
-            persistence?.setSetting("lowColour", v.toString())
+            colourState = v
+            persistence?.setSetting("colour", v.key)
+            persistence?.setSetting("lowColour", (v == ColourMode.Low).toString())
+        }
+
+    private var sizeState = UiSize.Standard
+
+    private var notesLayoutState = NotesLayout.Grid
+
+    /** Notes as cards in two columns or one per row; the UI applies it. */
+    var notesLayout: NotesLayout
+        get() = notesLayoutState
+        set(v) {
+            notesLayoutState = v
+            persistence?.setSetting("notesLayout", v.key)
+        }
+
+    private var timelineCalendarsState: Set<CalendarId> = emptySet()
+
+    /** The calendars of the phone whose events Timeline shows; none: Timeline shows only tasks. */
+    var timelineCalendars: Set<CalendarId>
+        get() = timelineCalendarsState
+        set(v) {
+            timelineCalendarsState = v
+            persistence?.setSetting("timelineCalendars", encodeCalendars(v))
+        }
+
+    private fun encodeCalendars(calendars: Set<CalendarId>) = JSONArray(calendars.map { it.value }.sorted()).toString()
+
+    private fun readCalendars(value: String?): Set<CalendarId> = runCatching {
+        val array = JSONArray(value ?: "[]")
+        (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotEmpty)?.let(::CalendarId) }.toSet()
+    }.getOrDefault(emptySet())
+
+    private var othersTasksState = false
+
+    /** Focus and Timeline show the tasks assigned to others in the spaces the user owns too. */
+    var othersTasks: Boolean
+        get() = othersTasksState
+        set(v) {
+            othersTasksState = v
+            persistence?.setSetting("othersTasks", v.toString())
+        }
+
+    /** Standard or small tops of the screens; the UI applies it. */
+    var size: UiSize
+        get() = sizeState
+        set(v) {
+            sizeState = v
+            persistence?.setSetting("size", v.key)
         }
 
     private var materialYouState = false
@@ -635,8 +690,12 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         showShortcutTilesState = get("shortcutTiles") != "false"
         quickToggleOrderState = QuickToggleOrder.read(get("quickToggleOrder"))
         themeState = ThemeMode.entries.firstOrNull { it.name.equals(get("theme"), ignoreCase = true) } ?: ThemeMode.System
-        // low colour unless high colour was chosen
-        lowColourState = get("lowColour") != "false"
+        // low colour unless high or extra high colour was chosen (or high colour, before the choice of three)
+        colourState = ColourMode.read(get("colour"), get("lowColour"))
+        sizeState = UiSize.read(get("size"))
+        notesLayoutState = NotesLayout.read(get("notesLayout"))
+        timelineCalendarsState = readCalendars(get("timelineCalendars"))
+        othersTasksState = get("othersTasks") == "true"
         materialYouState = get("materialYou") == "true"
         noteFontState = NoteFont.read(get("noteFont"))
         reminderLeadState = get("reminderLead").let { if (it == "off") null else it?.toIntOrNull() ?: 0 }
@@ -711,7 +770,12 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("shortcutTiles", showShortcutTilesState.toString())
         put("quickToggleOrder", quickToggleOrderState.encode())
         put("theme", themeState.name.lowercase())
-        put("lowColour", lowColourState.toString())
+        put("colour", colourState.key)
+        put("lowColour", (colourState == ColourMode.Low).toString())
+        put("size", sizeState.key)
+        put("notesLayout", notesLayoutState.key)
+        put("timelineCalendars", encodeCalendars(timelineCalendarsState))
+        put("othersTasks", othersTasksState.toString())
         put("materialYou", materialYouState.toString())
         put("noteFont", noteFontState.key)
         put("reminderLead", reminderLeadState?.toString() ?: "off")
