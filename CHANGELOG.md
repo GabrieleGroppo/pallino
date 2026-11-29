@@ -18,6 +18,11 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Changed
+
+- On Focus, Pallino and Review today are one card: under Pallino's words, the Review today button says how many
+  tasks are left for today (with none, there is no button). The card stays at the top as the ranking scrolls.
+
 ## [0.18.0] - 2026-11-28
 
 ### Added

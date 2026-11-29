@@ -190,8 +190,9 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 successiva. Finite le altre, la review dice quante ne hai saltate e *Review skipped* le ripropone (nello stesso ordine,
 senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per oggi.
 
-**Pallino in Focus**: sopra *Review today* c'è Pallino, la mascotte, nel suo quadrato notte come nell'icona, con una
-riga che dice come sta e perché. È **felice** per 10 minuti dopo una task fatta (ovunque, non solo in Focus) e quando
+**Pallino in Focus**: in cima a Focus c'è Pallino, la mascotte, nel suo quadrato notte come nell'icona, con una
+riga che dice come sta e perché; sotto, nella stessa card, il pulsante *Review today* con quante task ci sono per oggi
+(senza task per oggi non c'è). La card resta in alto quando la classifica scorre. È **felice** per 10 minuti dopo una task fatta (ovunque, non solo in Focus) e quando
 non resta niente; **preoccupato** se una scadenza è entro due giorni (dice quale) o se una o due task sono in ritardo;
 **triste** con tre task in ritardo o più (giorno o scadenza passati). Conta le task che Focus mostra, quindi lo spazio
 scelto e senza quelle degli altri. Occhi e bocca cambiano con l'umore; ogni tanto sbatte le palpebre e si guarda

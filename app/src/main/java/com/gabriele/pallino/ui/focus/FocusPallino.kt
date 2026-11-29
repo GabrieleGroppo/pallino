@@ -6,11 +6,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +33,8 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.logic.daysFrom
 import com.gabriele.pallino.logic.focus.Mood
 import com.gabriele.pallino.logic.focus.PallinoMood
+import com.gabriele.pallino.ui.AppIcons
+import com.gabriele.pallino.ui.Pill
 import com.gabriele.pallino.ui.common.LocalCelebrationStage
 import com.gabriele.pallino.ui.common.Mascot
 import com.gabriele.pallino.ui.common.PallinoMascot
@@ -36,11 +43,14 @@ import com.gabriele.pallino.ui.theme.Header
 import java.time.LocalDate
 
 /**
- * Pallino on Focus, in its night square as on the icon: how it feels about the tasks shown, and why, in two lines. It
- * hops at a tap and at every task done, and leaves the square while it is out shooting its rockets.
+ * Pallino on Focus, in its night square as on the icon: how it feels about the tasks shown, and why, in two lines;
+ * under them Review today, with the tasks left for today (none, no button). It hops at a tap and at every task done,
+ * and leaves the square while it is out shooting its rockets.
  */
 @Composable
-internal fun PallinoCard(pallino: PallinoMood, h: Header, today: LocalDate, modifier: Modifier = Modifier) {
+internal fun PallinoCard(
+    pallino: PallinoMood, h: Header, today: LocalDate, forToday: Int, onReview: () -> Unit, modifier: Modifier = Modifier,
+) {
     val stage = LocalCelebrationStage.current
     val tile = if (Appearance.compact) 56.dp else 76.dp
     var taps by remember { mutableIntStateOf(0) }
@@ -66,6 +76,27 @@ internal fun PallinoCard(pallino: PallinoMood, h: Header, today: LocalDate, modi
         Column(Modifier.weight(1f)) {
             Text(title, color = h.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Text(line, color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp, lineHeight = 19.sp)
+            if (forToday > 0) {
+                Spacer(Modifier.height(10.dp))
+                ReviewButton(forToday, h, onReview)
+            }
+        }
+    }
+}
+
+/** Review today, and how many tasks it goes through: a star, the words and the count in a badge. */
+@Composable
+private fun ReviewButton(count: Int, h: Header, onReview: () -> Unit) {
+    Pill(
+        onClick = onReview, background = h.strong, height = 36.dp, startPad = 12.dp, endPad = 6.dp,
+    ) {
+        Icon(AppIcons.StarFilled, null, tint = h.onStrong, modifier = Modifier.size(16.dp))
+        Text("Review today", color = h.onStrong, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Box(
+            Modifier.height(24.dp).widthIn(min = 24.dp).background(h.onStrong, CircleShape).padding(horizontal = 7.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("$count", color = h.strong, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
