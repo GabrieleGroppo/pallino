@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,7 +32,6 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.logic.daysFrom
 import com.gabriele.pallino.logic.focus.Mood
 import com.gabriele.pallino.logic.focus.PallinoMood
-import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.Pill
 import com.gabriele.pallino.ui.common.LocalCelebrationStage
 import com.gabriele.pallino.ui.common.Mascot
@@ -84,13 +82,12 @@ internal fun PallinoCard(
     }
 }
 
-/** Review today, and how many tasks it goes through: a star, the words and the count in a badge. */
+/** Review today, and how many tasks it goes through, in a badge. */
 @Composable
 private fun ReviewButton(count: Int, h: Header, onReview: () -> Unit) {
     Pill(
-        onClick = onReview, background = h.strong, height = 36.dp, startPad = 12.dp, endPad = 6.dp,
+        onClick = onReview, background = h.strong, height = 36.dp, startPad = 14.dp, endPad = 6.dp,
     ) {
-        Icon(AppIcons.StarFilled, null, tint = h.onStrong, modifier = Modifier.size(16.dp))
         Text("Review today", color = h.onStrong, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Box(
             Modifier.height(24.dp).widthIn(min = 24.dp).background(h.onStrong, CircleShape).padding(horizontal = 7.dp),

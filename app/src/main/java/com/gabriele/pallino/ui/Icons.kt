@@ -23,6 +23,19 @@ object AppIcons {
             )
             .build()
 
+    /** A stroke icon with a filled part over it ([fill], SVG path data too). */
+    private fun strokeAndFill(d: String, fill: String, width: Float = 2f): ImageVector =
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(
+                pathData = addPathNodes(d),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = width,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            .addPath(pathData = addPathNodes(fill), fill = SolidColor(Color.Black))
+            .build()
+
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
 
@@ -113,7 +126,9 @@ object AppIcons {
     val Edit = stroke("M4 20h4L19 9l-4-4L4 16zM14 6l4 4")
     val Stop = stroke("M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", 2.2f, filled = true)
     val Users = stroke("M12 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM3 20c0-3 2.7-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M18 15c2 .6 3 2.3 3 5")
-    val Star = stroke("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z")
+    /** Focus: a target, with a pallino in the middle; [FocusChosen] on the bottom bar when Focus is shown. */
+    val Focus = strokeAndFill(circle(12f, 12f, 9f) + circle(12f, 12f, 5f), circle(12f, 12f, 1.8f))
+    val FocusChosen = strokeAndFill(circle(12f, 12f, 9f) + circle(12f, 12f, 5f), circle(12f, 12f, 2.8f))
     val StarFilled = stroke("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z", filled = true)
     val Snooze = stroke("M12 7v5l3 2M21 12a9 9 0 1 1-2.6-6.4M21 3v5h-5", 2.2f)
     val Skip = stroke("M6 6l8 6-8 6zM18 6v12", 2.2f)
