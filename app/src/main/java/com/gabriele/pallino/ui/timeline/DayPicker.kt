@@ -81,7 +81,8 @@ private fun monthOf(page: Int): YearMonth = FirstMonth.plusMonths(page.toLong())
 /**
  * The days at the top of Timeline: the week of the day [shown], from Monday, swiped to the weeks before and after it;
  * pulled down by its handle (or with a tap on it), the month, with its arrows. A day tapped is shown, and the month
- * closes. Away from today, Today goes back to it. A dot under a day: open tasks on it ([openOn]).
+ * stays open to look at another one: the handle closes it. Away from today, Today goes back to it. A dot under a day:
+ * open tasks on it ([openOn]).
  */
 @Composable
 internal fun DayPicker(shown: LocalDate, today: LocalDate, openOn: (LocalDate) -> Int, h: Header, onPick: (LocalDate) -> Unit) {
@@ -93,10 +94,6 @@ internal fun DayPicker(shown: LocalDate, today: LocalDate, openOn: (LocalDate) -
     LaunchedEffect(shown) { weeks.goTo(weekPage(shown)) }
     // the month opens on the day shown
     LaunchedEffect(monthly) { if (monthly) months.scrollToPage(monthPage(shown)) }
-    val pick: (LocalDate) -> Unit = { d ->
-        monthly = false
-        onPick(d)
-    }
     val away = shown != today || (if (monthly) months.currentPage != monthPage(today) else weeks.currentPage != weekPage(today))
     Column(Modifier.fillMaxWidth()) {
         AnimatedContent(
@@ -104,8 +101,8 @@ internal fun DayPicker(shown: LocalDate, today: LocalDate, openOn: (LocalDate) -
             transitionSpec = { (fadeIn() + expandVertically()) togetherWith (fadeOut() + shrinkVertically()) using SizeTransform(clip = true) },
             label = "days",
         ) { open ->
-            if (open) Month(months, shown, today, openOn, h, pick) { by -> scope.launch { months.goTo(months.currentPage + by) } }
-            else Week(weeks, shown, today, openOn, h, pick)
+            if (open) Month(months, shown, today, openOn, h, onPick) { by -> scope.launch { months.goTo(months.currentPage + by) } }
+            else Week(weeks, shown, today, openOn, h, onPick)
         }
         Handle(
             monthly, h, onOpen = { monthly = it },

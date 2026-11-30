@@ -24,8 +24,8 @@ Tests, docs, refactors and CI get no line.
 
 - Timeline goes back in time and has the month: the days at the top are the week of the day shown, from Monday, and a
   swipe takes them to the week before or after. Pulled down (or tapped), the handle under them opens the month, with
-  arrows to the months before and after; a day tapped is shown and the month closes. A day gone by shows what was
-  planned on it. Away from today, Today goes back to it.
+  arrows to the months before and after; a day tapped is shown and the month stays open, to look at another one, until
+  the handle closes it. A day gone by shows what was planned on it. Away from today, Today goes back to it.
 - Writing goes on where it stopped: Pallino remembers where the cursor was in each note, in a list the item and where
   in it, also after the app was closed. Edit puts it back there, with the keyboard, and the text scrolls to it.
 

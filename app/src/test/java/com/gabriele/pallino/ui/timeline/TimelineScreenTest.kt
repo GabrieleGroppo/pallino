@@ -187,13 +187,19 @@ class TimelineScreenTest {
         rule.onNodeWithText("October 2026").assertExists()
         rule.onNode(hasClickLabel("Show Thu 15 Oct")).performClick()
         assertEquals(java.time.LocalDate.of(2026, 10, 15), picked.last())
-        // the month closes, on that day's week
+        // the month stays open, to look at another day
+        rule.onNodeWithText("October 2026").assertExists()
+        rule.onNode(hasClickLabel("Show Tue 20 Oct")).performClick()
+        assertEquals(java.time.LocalDate.of(2026, 10, 20), picked.last())
+        rule.onNodeWithText("October 2026").assertExists()
+        // the handle pushed up closes it, on that day's week
+        rule.onNode(hasClickLabel("Show the week")).performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
         rule.onNodeWithText("October 2026").assertDoesNotExist()
-        rule.onNode(hasClickLabel("Show Mon 12 Oct")).assertExists()
-        // and a tap on the handle opens it too, on the day shown
+        rule.onNode(hasClickLabel("Show Mon 19 Oct")).assertExists()
+        // and a tap on the handle opens it again, on the day shown
         rule.onNode(hasClickLabel("Show the month")).performClick()
         rule.onNodeWithText("October 2026").assertExists()
-        rule.onNode(hasClickLabel("Show the week")).performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
+        rule.onNode(hasClickLabel("Show the week")).performClick()
         rule.onNodeWithText("October 2026").assertDoesNotExist()
     }
 }
