@@ -88,7 +88,6 @@ object AppIcons {
     val Cal = stroke("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4")
     val Flag = stroke("M5 21V4M5 4h11l-2 4 2 4H5")
     val Bell = stroke("M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0")
-    val Alarm = stroke("M20 13a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM12 9v4l2 2M5 3L2 6M19 3l3 3")
     val Tag = stroke("M3 12V4h8l9 9-8 8-9-9zM7.5 8h.01")
     /** A person (of a space, or who a task is for). */
     val Person = stroke("M15.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM5 20c0-3.5 3-6 7-6s7 2.5 7 6")
@@ -126,9 +125,11 @@ object AppIcons {
     val Edit = stroke("M4 20h4L19 9l-4-4L4 16zM14 6l4 4")
     val Stop = stroke("M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", 2.2f, filled = true)
     val Users = stroke("M12 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM3 20c0-3 2.7-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M18 15c2 .6 3 2.3 3 5")
-    /** Focus: a target, with a pallino in the middle; [FocusChosen] on the bottom bar when Focus is shown. */
-    val Focus = strokeAndFill(circle(12f, 12f, 9f) + circle(12f, 12f, 5f), circle(12f, 12f, 1.8f))
-    val FocusChosen = strokeAndFill(circle(12f, 12f, 9f) + circle(12f, 12f, 5f), circle(12f, 12f, 2.8f))
+    /** Focus: a pallino in its ring; [FocusChosen], a bigger pallino, on the bottom bar when Focus is shown. */
+    val Focus = strokeAndFill(circle(12f, 12f, 9f), circle(12f, 12f, 3f))
+    val FocusChosen = strokeAndFill(circle(12f, 12f, 9f), circle(12f, 12f, 5.5f))
+    /** A deadline: a target, with a pallino in the middle. */
+    val Deadline = strokeAndFill(circle(12f, 12f, 9f) + circle(12f, 12f, 5f), circle(12f, 12f, 1.8f))
     val StarFilled = stroke("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z", filled = true)
     val Snooze = stroke("M12 7v5l3 2M21 12a9 9 0 1 1-2.6-6.4M21 3v5h-5", 2.2f)
     val Skip = stroke("M6 6l8 6-8 6zM18 6v12", 2.2f)

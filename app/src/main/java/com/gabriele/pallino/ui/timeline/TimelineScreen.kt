@@ -351,7 +351,7 @@ private fun AnytimeRow(t: Task, c: Space, state: TimelineUiState, onOpen: () -> 
                             val passed = t.deadline.isBefore(day)
                             val colour = if (passed) Ink.Danger else Ink.Muted
                             val at = if (t.deadlineTime.isEmpty()) "" else ", ${t.deadlineTime}"
-                            Icon(AppIcons.Flag, null, tint = colour, modifier = Modifier.size(14.dp))
+                            Icon(AppIcons.Deadline, null, tint = colour, modifier = Modifier.size(14.dp))
                             Text(
                                 if (passed) "Deadline passed · ${deadlineLabel(t)}" else "Deadline today$at",
                                 color = colour, fontSize = 13.sp, fontWeight = if (passed) FontWeight.Medium else FontWeight.Normal,

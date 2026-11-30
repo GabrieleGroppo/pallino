@@ -541,7 +541,7 @@ private fun TaskRow(
                         }
                         deadlineLabel(t)?.let { d ->
                             Meta {
-                                Icon(AppIcons.CalSmall, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
+                                Icon(AppIcons.Deadline, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
                                 Text("Deadline $d", color = Ink.Muted, fontSize = 13.sp)
                             }
                         }

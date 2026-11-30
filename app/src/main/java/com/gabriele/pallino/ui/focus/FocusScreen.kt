@@ -488,7 +488,7 @@ private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, pl
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, t.time, h)
                 t.duration?.let { CardMeta(AppIcons.Hourglass, durationLabel(it), h) }
-                deadlineLabel(t)?.let { CardMeta(AppIcons.CalSmall, "Deadline $it", h) }
+                deadlineLabel(t)?.let { CardMeta(AppIcons.Deadline, "Deadline $it", h) }
                 if (t.prio < 4) CardMeta(AppIcons.FlagFilled, prioMarks(t.prio), h)
                 t.tags.forEach { Text("#$it", color = h.fg, fontSize = 14.sp) }
             }

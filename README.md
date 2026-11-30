@@ -181,7 +181,7 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   "10 min before", "1 h before", "1 day before" (se la task ha una data), "This evening", "Tomorrow morning/evening".
   Un promemoria relativo segue la task se la sposti; uno a un momento preciso resta lì.
 
-**Focus** (il bersaglio): le task aperte raggruppate per importanza in *Do now*, *Up next* e *Later*,
+**Focus** (il pallino nel cerchio): le task aperte raggruppate per importanza in *Do now*, *Up next* e *Later*,
 ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Una scadenza basta da sola: scaduta (anche
 oggi, passata la sua ora) o di oggi è *Do now*, di domani in cima a *Up next*, entro tre giorni in *Up next*. Nel prototipo la
 "scelta dell'AI" è un punteggio a regole. **Review today** passa le task di oggi una alla volta,

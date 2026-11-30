@@ -247,7 +247,7 @@ fun TaskScreen(
                 Detail(AppIcons.Repeat, "Repeat", repeat.label)
                 Detail(AppIcons.TaskCircle, "Habit", "${t.habit.total} completed · Streak ${t.currentStreak(LocalToday.current)} · Best ${t.habit.best}")
             }
-            deadlineLabel(t)?.let { Detail(AppIcons.Alarm, "Deadline", it) }
+            deadlineLabel(t)?.let { Detail(AppIcons.Deadline, "Deadline", it) }
             // the ones set on the task, and the one at its time from Profile
             val reminders = (t.reminders + listOfNotNull(state.reminderLead?.takeIf { t.day != null && t.time.isNotEmpty() }?.let { Reminder.Before(it) })).distinct()
             if (reminders.isNotEmpty()) Detail(AppIcons.Bell, "Reminders", reminders.joinToString(" · ") { reminderLabel(it) })

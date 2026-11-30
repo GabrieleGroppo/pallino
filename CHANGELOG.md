@@ -22,7 +22,10 @@ Tests, docs, refactors and CI get no line.
 
 - On Focus, Pallino and Review today are one card: under Pallino's words, the Review today button says how many
   tasks are left for today (with none, there is no button). The card stays at the top as the ranking scrolls.
-- Focus's icon on the bottom bar is a target with a pallino in the middle, instead of a star.
+- Focus's icon on the bottom bar is a pallino in its ring, instead of a star.
+- A deadline has one icon everywhere, a target with a pallino in the middle: on Tasks, Timeline, a task's page and
+  editor, Add, the swipe actions and Focus's review. It was an alarm clock, a calendar or a flag, which also stands for
+  priority.
 
 ## [0.18.0] - 2026-11-28
 
