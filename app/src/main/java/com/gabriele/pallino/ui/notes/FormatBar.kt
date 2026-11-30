@@ -75,11 +75,14 @@ internal fun FormatBar(
     canRedo: Boolean,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
-    onPicture: () -> Unit,
+    /** A picture from the phone; null where there is none to add. */
+    onPicture: (() -> Unit)?,
     modifier: Modifier = Modifier,
     /** The text of a photo, where a note can have it; null where it can't. */
     onPhotoText: (() -> Unit)? = null,
     readingPhoto: Boolean = false,
+    /** Buttons of the page before the formatting ones (Add's Project), as a group of their own. */
+    leading: (@Composable RowScope.() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf<FormatList?>(null) }
     // not focusable, the lists don't get Back: it closes them here, before it leaves the note
@@ -153,6 +156,43 @@ internal fun FormatBar(
         }
     }
 
+    EditorBar(h, "Formatting", modifier) {
+        leading?.let { Group(it) }
+        Group {
+            Many(FormatList.Heading, "Heading", AppIcons.Heading)
+            BarButton(AppIcons.Checkbox, "To-do", h, on = line == LineKind.Todo, onClick = run(FormatCommand.Line(LineKind.Todo)))
+            Many(FormatList.Lists, "Lists", AppIcons.Bullets)
+        }
+        Group {
+            BarButton(AppIcons.Bold, "Bold", h, on = mark(FormatMark.Bold), onClick = run(FormatCommand.Mark(FormatMark.Bold)))
+            BarButton(AppIcons.Italic, "Italic", h, on = mark(FormatMark.Italic), onClick = run(FormatCommand.Mark(FormatMark.Italic)))
+            Many(FormatList.Marks, "Highlight and more", AppIcons.Highlighter)
+        }
+        Group {
+            BarButton(AppIcons.Link, "Link", h, onClick = run(FormatCommand.Link))
+            BarButton(AppIcons.Table, "Table", h, onClick = run(FormatCommand.Block(FormatBlock.Table)))
+            if (onPicture != null) BarButton(AppIcons.Picture, "Add a picture", h) {
+                open = null
+                onPicture()
+            }
+            if (onPhotoText != null) Box(contentAlignment = Alignment.Center) {
+                BarButton(AppIcons.PhotoText, if (readingPhoto) "Reading the photo…" else "Text from a photo", h, enabled = !readingPhoto) {
+                    open = null
+                    onPhotoText()
+                }
+                if (readingPhoto) CircularProgressIndicator(Modifier.size(24.dp), color = h.fg, strokeWidth = 2.dp)
+            }
+            Many(FormatList.More, "More formatting", AppIcons.More)
+        }
+    }
+}
+
+/**
+ * A bar over the keyboard while something is written, as a note's: a pill of the space's fill with [Group]s of
+ * [BarButton]s, that scrolls sideways when they don't fit. [label] is what TalkBack calls it.
+ */
+@Composable
+internal fun EditorBar(h: Header, label: String, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val scroll = rememberScrollState()
     Surface(modifier, shape = RoundedCornerShape(28.dp), color = h.fill, contentColor = h.fg) {
         Row(
@@ -160,42 +200,17 @@ internal fun FormatBar(
                 .fadeScrollEdges(scroll)
                 .horizontalScroll(scroll)
                 .padding(4.dp)
-                .semantics { contentDescription = "Formatting" },
+                .semantics { contentDescription = label },
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Group {
-                Many(FormatList.Heading, "Heading", AppIcons.Heading)
-                BarButton(AppIcons.Checkbox, "To-do", h, on = line == LineKind.Todo, onClick = run(FormatCommand.Line(LineKind.Todo)))
-                Many(FormatList.Lists, "Lists", AppIcons.Bullets)
-            }
-            Group {
-                BarButton(AppIcons.Bold, "Bold", h, on = mark(FormatMark.Bold), onClick = run(FormatCommand.Mark(FormatMark.Bold)))
-                BarButton(AppIcons.Italic, "Italic", h, on = mark(FormatMark.Italic), onClick = run(FormatCommand.Mark(FormatMark.Italic)))
-                Many(FormatList.Marks, "Highlight and more", AppIcons.Highlighter)
-            }
-            Group {
-                BarButton(AppIcons.Link, "Link", h, onClick = run(FormatCommand.Link))
-                BarButton(AppIcons.Table, "Table", h, onClick = run(FormatCommand.Block(FormatBlock.Table)))
-                BarButton(AppIcons.Picture, "Add a picture", h) {
-                    open = null
-                    onPicture()
-                }
-                if (onPhotoText != null) Box(contentAlignment = Alignment.Center) {
-                    BarButton(AppIcons.PhotoText, if (readingPhoto) "Reading the photo…" else "Text from a photo", h, enabled = !readingPhoto) {
-                        open = null
-                        onPhotoText()
-                    }
-                    if (readingPhoto) CircularProgressIndicator(Modifier.size(24.dp), color = h.fg, strokeWidth = 2.dp)
-                }
-                Many(FormatList.More, "More formatting", AppIcons.More)
-            }
-        }
+            content = content,
+        )
     }
 }
 
+/** Buttons of a bar that go together, closer to each other than to the next group. */
 @Composable
-private fun Group(content: @Composable RowScope.() -> Unit) =
+internal fun Group(content: @Composable RowScope.() -> Unit) =
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 
 /**
@@ -203,7 +218,7 @@ private fun Group(content: @Composable RowScope.() -> Unit) =
  * list is; with a [chevron] when it opens one.
  */
 @Composable
-private fun BarButton(
+internal fun BarButton(
     icon: ImageVector,
     label: String,
     h: Header,

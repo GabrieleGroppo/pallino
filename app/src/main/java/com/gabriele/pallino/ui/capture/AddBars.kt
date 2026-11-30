@@ -1,0 +1,60 @@
+package com.gabriele.pallino.ui.capture
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.gabriele.pallino.logic.ListStyle
+import com.gabriele.pallino.ui.AppIcons
+import com.gabriele.pallino.ui.notes.BarButton
+import com.gabriele.pallino.ui.notes.EditorBar
+import com.gabriele.pallino.ui.notes.Group
+import com.gabriele.pallino.ui.notes.ListDraft
+import com.gabriele.pallino.ui.theme.Header
+
+/*
+ * Add's bars over the keyboard: the editor of notes' bar, with what fits what is written. A note has the formatting
+ * (FormatBar), a task its shortcuts, a list its ticks and indent; Project is on each of them.
+ */
+
+/**
+ * A quick toggle as a button of a bar over the keyboard: its icon, lit when what it writes is written ([Tile.set]); a
+ * menu (Project) opens over the keyboard, which stays up.
+ */
+@Composable
+internal fun BarTile(t: Tile, h: Header) = WithMenu(t, Modifier, keepKeyboard = true) { tap ->
+    BarButton(t.icon, if (t.sub.isEmpty()) t.label else "${t.label}: ${t.sub}", h, on = t.set, chevron = t.menu != null, onClick = tap)
+}
+
+/**
+ * Writing a task: the bar a note has over the keyboard, with the task's shortcuts instead of the formatting ([tiles],
+ * in the order set in Profile, each opening its sheet), then Undo and Redo.
+ */
+@Composable
+internal fun TaskBar(
+    tiles: List<Tile>,
+    h: Header,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    modifier: Modifier = Modifier,
+) = EditorBar(h, "Task shortcuts", modifier) {
+    if (tiles.isNotEmpty()) Group { tiles.forEach { BarTile(it, h) } }
+    Group {
+        BarButton(AppIcons.Undo, "Undo", h, enabled = canUndo, onClick = onUndo)
+        BarButton(AppIcons.Redo, "Redo", h, enabled = canRedo, onClick = onRedo)
+    }
+}
+
+/** Writing a list: its ticks or dots and the indent of the item with the cursor, as on its page, then its [project]. */
+@Composable
+internal fun ListBar(list: ListDraft, project: Tile?, h: Header, modifier: Modifier = Modifier) = EditorBar(h, "List", modifier) {
+    Group {
+        val checks = list.style == ListStyle.Checks
+        BarButton(if (checks) AppIcons.Todo else AppIcons.Bullets, if (checks) "Checks: switch to bullets" else "Bullets: switch to checks", h) {
+            list.style = if (checks) ListStyle.Bullets else ListStyle.Checks
+        }
+        BarButton(AppIcons.Indent, "Indent", h, enabled = list.canIndent(list.focused)) { list.focused?.let(list::indent) }
+        BarButton(AppIcons.Outdent, "Outdent", h, enabled = list.canOutdent(list.focused)) { list.focused?.let(list::outdent) }
+    }
+    project?.let { Group { BarTile(it, h) } }
+}

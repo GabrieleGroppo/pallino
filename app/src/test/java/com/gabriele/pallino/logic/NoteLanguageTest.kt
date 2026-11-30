@@ -105,21 +105,23 @@ class ExportTest {
             tags = listOf("thesis"),
         )
         val md = noteMarkdown(note)
-        assertEquals("# Thesis ideas\n\n- Privacy trade-offs\n- [ ] Ask Rossi about **datasets**, *soon*\nsnake_case stays\n", md)
+        // the text alone: the note's name is its file's, never a heading over the text
+        assertEquals("- Privacy trade-offs\n- [ ] Ask Rossi about **datasets**, *soon*\nsnake_case stays\n", md)
         assertFalse("---" in md)
-        // read back: the heading is the title
-        val back = parseNoteMarkdown(md)
+        // read back from its file, it takes the name again
+        val back = parseNoteMarkdown(md, "Thesis ideas")
         assertEquals("Thesis ideas", back.title)
         assertTrue(back.tags.isEmpty())
     }
 
     @Test
-    fun markdownNeverHasTwoHeadings() {
+    fun markdownIsTheTextAlone() {
         fun note(title: String, body: String) = com.gabriele.pallino.data.Note(NoteId("n-5"), sid(0), title, body)
-        // a written title over a text with a heading of its own: the text's heading only
+        // a name given apart is the file's, not a heading: the text as it is
         assertEquals("# Agenda\n\n- budget\n", noteMarkdown(note("Meeting", "# Agenda\n\n- budget")))
         assertEquals("Monday\n\n# Agenda\n", noteMarkdown(note("Meeting", "Monday\n\n# Agenda")))
-        // a title taken from the text is already there: the text as it is
+        assertEquals("- budget\n", noteMarkdown(note("Meeting", "- budget")))
+        // a name taken from the text: the text as it is
         assertEquals("# Agenda\n- budget\n", noteMarkdown(note("Agenda", "# Agenda\n- budget")))
         val words = note("Ideas for the charity…", "Ideas for the charity dinner menu\n- risotto")
         assertEquals("Ideas for the charity dinner menu\n- risotto\n", noteMarkdown(words))
@@ -129,6 +131,10 @@ class ExportTest {
         assertEquals(words.body, back.body)
         // a file named otherwise keeps its name as the title
         assertEquals("Menu", parseNoteMarkdown("Risotto\n", "Menu").title)
+        // a list has its title over its items, when it was written apart; one taken from them isn't repeated
+        fun list(title: String) = note(title, "- [ ] milk\n- [ ] eggs").copy(type = com.gabriele.pallino.data.NoteType.List)
+        assertEquals("# Groceries\n\n- [ ] milk\n- [ ] eggs\n", noteMarkdown(list("Groceries")))
+        assertEquals("- [ ] milk\n- [ ] eggs\n", noteMarkdown(list("milk, eggs")))
     }
 
     @Test

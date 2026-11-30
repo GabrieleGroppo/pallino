@@ -187,10 +187,13 @@ class CaptureDraftOnDiskTest {
     }
 
     @Test fun addOpensAsItWasLeft() = runTest {
-        val left = CaptureDraft(isNote = true, title = "Title", body = "Words", task = "Also a task", bookmarkUrl = "https://x.org", project = ProjectId("p"))
+        val left = CaptureDraft(isNote = true, body = "Words", task = "Also a task", listTitle = "Groceries", bookmarkUrl = "https://x.org", project = ProjectId("p"))
         drafts.draft = left
         val state = model().draft
         assertEquals(left, state.saved())
+        // one an earlier version left with a title: it leads the text, which is saved without one
+        drafts.draft = left.copy(title = "Title")
+        assertEquals(left.copy(body = "# Title\n\nWords"), model().draft.saved())
     }
 
     @Test fun aListComesBackWithItsItemsAndStyle() = runTest {

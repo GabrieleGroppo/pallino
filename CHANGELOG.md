@@ -18,6 +18,19 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Changed
+
+- Notes have no title over their text: a note or a bookmark is its text, on its page, on Add, in its card and in its
+  row, where a first `# heading` leads, as big as the titles were. What was the title is the note's name: taken from
+  the text when the note is made, as the title was, it follows the text; Rename in the note's ⋯ menu gives it another,
+  and left empty it follows the text again. The name is the file's when a note is saved, and how Search, tasks, Merge
+  and templates (`@name`) call it. A list keeps its title over its items, as they alone don't say what it is.
+- Add writes a note with the note's editor: the text alone, with the formatting bar over the keyboard as on a note's
+  page, Undo and Redo, a picture and the text of a photo, and the project first. A task is written in the same
+  editor, whose bar has the task's shortcuts instead (Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place,
+  Repeat, lit when written, each opening its sheet), the project, Undo and Redo; a list's has its ticks or dots, the
+  indent and the project.
+
 ## [0.19.0] - 2026-11-30
 
 ### Added

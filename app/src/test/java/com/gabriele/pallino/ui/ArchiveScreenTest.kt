@@ -39,8 +39,8 @@ class ArchiveScreenTest {
         rule.setContent {
             NotesScreen(data, onNav = {}, onOpenNote = {}, archive = archive, onOpenArchive = { opened++ }, onBack = { archive = false })
         }
-        rule.onAllNodesWithText("Algorithms – midterm topics").assertCountEquals(0)
-        rule.onNodeWithText("Thesis ideas").assertExists()
+        rule.onAllNodesWithContentDescription("Algorithms – midterm topics").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Thesis ideas").assertExists()
         rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
         rule.onNode(hasText("Archive") and hasText("1")).performClick() // with how many notes wait there
         assertEquals(1, opened)
@@ -49,8 +49,8 @@ class ArchiveScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("Archive").assertExists()
         rule.onNodeWithText("1 note archived").assertExists()
-        rule.onNodeWithText("Algorithms – midterm topics").assertExists()
-        rule.onAllNodesWithText("Thesis ideas").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Algorithms – midterm topics").assertExists()
+        rule.onAllNodesWithContentDescription("Thesis ideas").assertCountEquals(0)
         rule.onAllNodesWithContentDescription("Archived").assertCountEquals(1) // the mark on its card
         rule.onNodeWithContentDescription("Close the archive").performClick()
         assertFalse(archive)

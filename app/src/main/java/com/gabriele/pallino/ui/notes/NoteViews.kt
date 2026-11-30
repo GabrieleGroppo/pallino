@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.selected as isSelected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.NoteId
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.logic.notes.BlockKind
 import com.gabriele.pallino.logic.notes.isDiagram
 import com.gabriele.pallino.logic.notes.References
@@ -73,8 +75,8 @@ fun TitleRule(color: Color, modifier: Modifier = Modifier) {
 }
 
 /**
- * Compact card used in the Notes grid and in Search results, drawn from what [n] has ready: tag-only lines are chips
- * at the bottom instead of text, the heading the title is taken from is the title. [selected] is null unless notes are
+ * Compact card used in the Notes grid and in Search results, drawn from what [n] has ready: the start of its text, with
+ * no title over it (a first heading leads, a little bigger) unless it is a list, tag-only lines as chips at the bottom. [selected] is null unless notes are
  * being selected. At the bottom, where it is ([NotePlace]): [showSpace] and its [project] (null when the page is in it).
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -108,14 +110,21 @@ fun NoteCard(
             .then(if (selected != null) Modifier.semantics { isSelected = selected } else Modifier)
             .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 12.dp),
     ) {
-        // the typeface of notes for its title and text; the space's name below keeps the app's
-        Column {
+        // the typeface of notes for its text; the space's name below keeps the app's. A note's name, never over its
+        // text, is what TalkBack calls it; a list has its title over its items
+        val titled = n.type == NoteType.List
+        Column(if (titled) Modifier else Modifier.semantics { contentDescription = n.title }) {
             ProvideTextStyle(TextStyle(fontFamily = NoteFamily)) {
-                Text(n.title, color = c.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(end = 18.dp))
-                TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 6.dp))
+                if (titled) {
+                    Text(n.title, color = c.onCard, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp, modifier = Modifier.padding(end = 18.dp))
+                    TitleRule(c.onCard.copy(alpha = 0.18f), Modifier.padding(vertical = 6.dp))
+                }
                 if (bookmark != null) {
                     BookmarkWebPreview(bookmark, c.onCard, compact = true)
-                } else Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                } else if (blocks.isEmpty()) {
+                    // nothing written yet: its name, faint, so the card isn't blank (a list's is its title, above)
+                    if (!titled) Text(n.title, color = c.onCard.copy(alpha = 0.6f), fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(end = 18.dp))
+                } else Column(Modifier.padding(end = 18.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     blocks.forEach { b ->
                         // code as it is written, its first lines
                         if (b.kind == BlockKind.Rule) {
@@ -163,7 +172,8 @@ fun NoteCard(
                                     },
                                     refs = refs,
                                 ),
-                                c.onCard, fontSize = 13.sp, lineHeight = 18.sp,
+                                // a first-level heading as big as a list's title: it is what leads a note
+                                c.onCard, fontSize = if (b.kind == BlockKind.H1) 15.sp else 13.sp, lineHeight = if (b.kind == BlockKind.H1) 20.sp else 18.sp,
                                 fontWeight = if (b.kind == BlockKind.H1 || b.kind == BlockKind.H2 || b.kind == BlockKind.H3) FontWeight.Bold else null,
                                 textDecoration = if (b.done) TextDecoration.LineThrough else null,
                                 maxLines = 3, overflow = TextOverflow.Ellipsis,

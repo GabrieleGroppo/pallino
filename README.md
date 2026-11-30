@@ -50,8 +50,8 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   nome) e le persone dello spazio il cui nome, o una sua parola, comincia con quello che è scritto; toccandone una si
   scrive il suo `@nome`. Nelle note `@` resta per le date e i template.
 - Pulsante unico: con testo diventa invio e salva il task nella lista Tasks.
-- **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, titolo e testo della
-  nota, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
+- **Clear**: quando c'è qualcosa di scritto, in basso a sinistra un pulsante svuota tutto (task, testo della nota o
+  lista col suo titolo, progetto scelto) per ripartire da capo senza tenere premuto Backspace; il toast ha *Undo*. Modalità e spazio restano.
 - Task / Note / List / Bookmark si sceglie con i pulsanti in alto (niente più doppio tap), con una vibrazione a ogni cambio come per
   lo spazio. Accanto, lo spazio ha la grafica
   delle altre schermate (come nella pagina di una task o di una nota): il pallino del suo colore e il nome, più le
@@ -140,7 +140,7 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   cloud non porta le immagini (25 MB di limite); il passaggio diretto a un altro telefono sì. Con Invio su un elemento
   di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
-  Il titolo scorre con il testo, in anteprima e mentre si scrive. Scrivendo una nota, sopra la tastiera c'è la
+  Una nota non ha titolo sopra il testo: è il suo testo (vedi **Notes**). Scrivendo una nota, sopra la tastiera c'è la
   **barra della formattazione**, la stessa del web, con **Preview** alla sua fine: il titolo (*Heading 1–3*, *Text*),
   il to-do, gli elenchi (puntato, numerato, *Indent* e *Outdent* di due spazi), grassetto e corsivo,
   evidenziato/sottolineato/barrato/codice, link, tabella, **Picture**, il testo da una foto e **⋯** con citazione,
@@ -171,6 +171,13 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   *Tags* (su una riga di soli tag in fondo, come li riscrive l'app), *Date* (la data, o data e ora, nel punto del
   cursore: come `@date` e `@datetime`), *To-do* (una riga `- [ ] ` e il cursore pronto a scriverla) e *Template*
   (quando ce ne sono: il suo Markdown nel punto del cursore, come `@nome`); per una lista *Tags* e *Date* nel titolo.
+- **L'editor delle note, anche su Add**: una nota si scrive su Add come nella sua pagina, senza titolo, con la barra
+  della formattazione sopra la tastiera (con *Project* in testa, *Undo* e *Redo*, *Picture* e il testo da una foto).
+  Anche una task si scrive nello stesso editor (a caratteri grandi), ma la sua barra ha altro: *Project*, poi le
+  scorciatoie della task nell'ordine del Profilo (*Date*, *Priority*, *Reminder*, *Deadline*, *Duration*, *Tags*,
+  *Person*, *Place*, *Repeat*), accese quando sono scritte, e *Undo*/*Redo*; ognuna apre il suo foglio e, chiuso,
+  si torna a scrivere. Una lista ha il suo titolo sopra gli elementi, e nella barra spunte o pallini, *Indent*, *Outdent* e *Project*. La barra di task e liste segue
+  l'interruttore *Above the keyboard* dei quick toggles.
   Ogni foglio ha *Remove* quando c'è già qualcosa; un valore scritto che non si legge (una durata come `presto`) lo dice
   e non scrive niente.
 - Sono accese di default; si spengono dal Profilo → *Add* → **Quick toggles**, un foglio dal basso come quello della
@@ -380,7 +387,7 @@ Undo ripristina data, statistiche e subtasks. Per terminare una habit si mette *
 per eliminarla si usa il cestino come per le altre task. Regola e statistiche restano nel database (v14), nei backup
 manuali e automatici e nel cestino; i vecchi dati restano task ordinarie.
 
-**Tag delle note**: i `#tag` restano scritti nel testo (o nel titolo), dove si leggono e si cambiano: niente chip
+**Tag delle note**: i `#tag` restano scritti nel testo (o nel nome), dove si leggono e si cambiano: niente chip
 flottanti in fondo alla pagina. I tag della nota, per i filtri, le schede e la ricerca, sono quelli scritti: togliendo
 un `#tag` dal testo la nota lo perde. Le versioni di prima spostavano i tag fuori dal testo: quelli che il testo non
 nomina tornano in un'ultima riga del testo (in fondo al titolo per una lista, dove una riga sarebbe un elemento in più),
@@ -441,18 +448,21 @@ si sposta solo con un trascinamento ben orizzontale (uno in diagonale fa scorrer
 larghezza lo sfondo si colora, con una vibrazione: lasciando lì l'azione parte e la riga torna al suo posto. Un colpetto
 veloce che si ferma prima non fa niente. Con TalkBack l'azione è nel menu delle azioni della riga.
 
-**Notes**: griglia delle note per spazio, fissate in cima. Dal ⋯ di Notes **Show as list** le mostra una per riga, a tutta larghezza: l'icona del tipo (nota, lista, bookmark, template), il titolo, l'inizio del testo su due righe al più (un to-do col suo cerchio o la spunta, un'immagine, un diagramma o una formula detti in una parola), lo spazio, i tag e quante voci di una lista sono spuntate; **Show as grid** torna alle schede. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una
+**Notes**: griglia delle note per spazio, fissate in cima. Dal ⋯ di Notes **Show as list** le mostra una per riga, a tutta larghezza: l'icona del tipo (nota, lista, bookmark, template), la prima riga del testo in grassetto, quello che segue su due righe al più (un to-do col suo cerchio o la spunta, un'immagine, un diagramma o una formula detti in una parola), lo spazio, i tag e quante voci di una lista sono spuntate; **Show as grid** torna alle schede. La scelta vale anche per Archive e Templates e si salva come `notesLayout` (`grid`, `list`; `NoteRow` in `ui/notes`). In fondo a una scheda o a una
 riga c'è dove sta la nota (`NotePlace`): dentro uno spazio il suo progetto con la cartella (niente se non ne ha, e
-niente dentro un progetto, che la pagina dice già), con All spaces lo spazio e il progetto ("University · Thesis"). Su Add una nota ha titolo e testo, come nella sua pagina.
-Il titolo si può lasciare vuoto: la nota prende il primo `# titolo` del testo, intero (in Markdown è il titolo del
-testo); senza, la prima riga (senza Markdown, #tag e &progetto), intera se sta in 25 caratteri, altrimenti fino
-all'ultima parola che ci sta, con "…"; "New note" se non c'è testo. Mentre il titolo è vuoto, al suo posto si vede in
-trasparenza quello che verrà usato. Un titolo preso dal testo **segue il testo**: cambiando il `# titolo` (o la prima
-riga, o gli elementi di una lista) cambia anche lui, comunque si modifichi la nota; nella pagina della nota il suo
-campo resta vuoto, con il titolo in trasparenza. Scriverci un titolo lo fissa, svuotarlo lo riporta al testo.
-Quando il titolo viene da un `# titolo` del testo, in cima o più in basso, la scheda e la pagina della nota lo mostrano
-una volta sola, come titolo; nell'editor resta nel testo, dov'è scritto.
-Una linea sotto il titolo lo separa dal Markdown (nella pagina della nota, nelle schede e nell'anteprima dell'unione). Il dettaglio permette di spuntare i to-do,
+niente dentro un progetto, che la pagina dice già), con All spaces lo spazio e il progetto ("University · Thesis").
+**Le note non hanno titolo**: una nota (come un bookmark) è il suo testo, nella sua pagina, su Add, nelle schede e
+nelle righe; un primo `# titolo` del testo apre la scheda un po' più grande, come il titolo di prima. Quello che
+era il titolo è il **nome** della nota, che non si vede sopra il testo: è il nome del file quando la si salva, e come la
+chiamano la ricerca, le task collegate, l'unione e i template (`@nome`). Quando la nota nasce il nome è preso dal testo
+come prima il titolo: il primo `# titolo`, intero; senza, la prima riga (senza Markdown, #tag e &progetto), intera se
+sta in 25 caratteri, altrimenti fino all'ultima parola che ci sta, con "…"; gli elementi di una lista; la pagina di un
+bookmark; "New note" se non c'è testo. Un nome preso dal testo **segue il testo**, comunque si modifichi la nota. Dal
+menu **⋯** della nota, **Rename** gli dà un nome scritto, che resta; svuotato, torna a seguire il testo (nel campo si
+vede in trasparenza quello che darebbe). Un `#tag` nel nome conta come uno nel testo. Una **lista** invece tiene il suo
+**titolo** sopra gli elementi, perché gli elementi da soli non dicono cos'è: si scrive lì, nella sua pagina e su Add,
+con i suoi `#tag`; lasciato vuoto si vede in trasparenza quello preso dagli elementi, che li segue. Le schede, le righe e
+la stampa lo mostrano, il Markdown esportato quando è scritto e non preso dagli elementi; per una lista il titolo è il nome, quindi nel suo menu non c'è Rename. Il dettaglio permette di spuntare i to-do,
 modificare (Edit ↔ Preview), fissare, archiviare ed eliminare: in alto *Pin*, *Archive* e il menu ⋯ con gli export e
 *Delete*. Sotto il testo c'è una sola riga, così il testo ha quasi tutta la
 pagina: a sinistra il progetto (un chip con il suo menu, se lo spazio ha progetti), il menu ✦ *AI* (*Extract tasks* e
@@ -485,9 +495,9 @@ quante note restano e un pallino indica i filtri attivi. Spazio e filtri sono sa
 backup; cambiando spazio si tolgono progetto e tag specifici, mentre No project e No tags restano. Le righe di
 progetti e tag sono scorciatoie degli stessi filtri. Notes e archivio li condividono; Templates resta indipendente.
 
-**Scorciatoie nelle note**: digitando `@` nel titolo o nel testo si possono inserire `@date` e `@datetime`.
+**Scorciatoie nelle note**: digitando `@` nel testo si possono inserire `@date` e `@datetime`.
 Nel testo sono disponibili anche i template: crea un template chiamato `event` e scegli `@event` per inserire
-il suo Markdown nel punto del cursore, senza il titolo. Gli spazi nei nomi diventano trattini; `date` e `datetime`
+il suo Markdown nel punto del cursore, senza il nome. Il nome di un template si cambia con **Rename**. Gli spazi nei nomi diventano trattini; `date` e `datetime`
 sono riservati. I template con lo stesso nome appaiono come scelte separate. Per istruzioni visibili solo in
 modifica usa i commenti Markdown `<!-- istruzioni -->`; i segnaposto come `%luogo%` restano visibili. Un `@date` o
 `@datetime` scritto nel template diventa la data (o data e ora) del momento in cui lo si usa: inserito con `@nome` o

@@ -23,13 +23,19 @@ class FileCaptureDraftRepositoryTest {
     private val everything = CaptureDraft(
         isNote = true, isList = true, isBookmark = true, task = "Call \"Ada\"", title = "Titolo è",
         body = "# Testo\n- [ ] a\r\n\$x^2\$ 😀", list = "- [x] b\n  - [ ] c", bookmarkUrl = "https://x.org/?a=1&b=2",
-        project = ProjectId("p1"),
+        project = ProjectId("p1"), listTitle = "Spesa #casa",
     )
 
     @Test fun whatIsWrittenIsReadBackWhole() = runTest {
         repository().write(everything)
         // by another repository, as after the app is closed
         assertEquals(everything, repository().read())
+    }
+
+    /** One an earlier version wrote has no list title of its own: its title, a note's or a list's, is read as it was. */
+    @Test fun anEarlierVersionsDraftIsReadWithoutAListTitle() = runTest {
+        file.writeText("""{"version":1,"isNote":true,"isList":true,"title":"Groceries","list":"- [ ] milk"}""")
+        assertEquals(CaptureDraft(isNote = true, isList = true, title = "Groceries", list = "- [ ] milk"), repository().read())
     }
 
     @Test fun aDraftWithoutAProjectHasNone() = runTest {

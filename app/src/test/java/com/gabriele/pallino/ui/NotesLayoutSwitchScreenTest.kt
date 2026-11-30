@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.lifecycle.SavedStateHandle
@@ -72,6 +73,6 @@ class NotesLayoutSwitchScreenTest {
         rule.waitForIdle()
         assertTrue("cards at ${scroll.cards.firstVisibleItemIndex}", scroll.cards.firstVisibleItemIndex >= 44)
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
-        rule.onNodeWithText("Note 60").assertExists()
+        rule.onNodeWithContentDescription("Note 60").assertExists()
     }
 }

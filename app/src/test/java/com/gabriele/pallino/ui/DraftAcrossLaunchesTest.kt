@@ -40,8 +40,8 @@ class DraftAcrossLaunchesTest {
         runBlocking { drafts.write(left) }
         ActivityScenario.launch(MainActivity::class.java).use {
             openAdd()
-            rule.waitUntil(10_000) { rule.onAllNodesWithText("Words left behind").fetchSemanticsNodes().isNotEmpty() }
-            rule.onAllNodesWithText("Unfinished").fetchSemanticsNodes().single()
+            // the title an earlier version kept apart leads the text, as notes have none any more
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("# Unfinished\n\nWords left behind").fetchSemanticsNodes().isNotEmpty() }
         }
     }
 
@@ -50,11 +50,11 @@ class DraftAcrossLaunchesTest {
         runBlocking { drafts.write(left) }
         ActivityScenario.launch(MainActivity::class.java).use {
             openAdd()
-            rule.waitUntil(10_000) { rule.onAllNodesWithText("Words left behind").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Words left behind", substring = true).fetchSemanticsNodes().isNotEmpty() }
             runBlocking { app.container.transfer.eraseAll() }
             // asking for the nodes lets the app's main thread go on: reading the file alone wouldn't
             rule.waitUntil(10_000) { rule.onAllNodesWithText("Welcome", substring = true).fetchSemanticsNodes().isNotEmpty() && runBlocking { drafts.read() } == null }
-            rule.onAllNodesWithText("Words left behind").assertCountEquals(0)
+            rule.onAllNodesWithText("Words left behind", substring = true).assertCountEquals(0)
         }
     }
 

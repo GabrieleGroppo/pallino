@@ -281,9 +281,10 @@ class BackupTest {
     }
 
     @Test
-    fun plainMarkdownUsesTheHeadingAsTitle() {
+    fun plainMarkdownIsNamedByItsHeadingWhichStaysInTheText() {
         val n = parseNoteMarkdown("# Groceries\n\n- [ ] milk", "fallback")
         assertEquals("Groceries", n.title)
-        assertEquals("- [ ] milk", n.body)
+        // a note has no title over its text: the heading is seen where it is written
+        assertEquals("# Groceries\n\n- [ ] milk", n.body)
     }
 }
