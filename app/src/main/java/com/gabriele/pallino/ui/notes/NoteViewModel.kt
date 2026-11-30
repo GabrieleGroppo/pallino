@@ -13,6 +13,8 @@ import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.ProjectId
 import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.notes.NoteRepository
+import com.gabriele.pallino.data.notes.NoteCursor
+import com.gabriele.pallino.data.notes.NoteCursorRepository
 import com.gabriele.pallino.data.places.PlaceRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
@@ -111,6 +113,8 @@ data class NoteUiState(
     val titleLine: Int? = null,
     /** The sizes of the pictures the note shows, by file name: the preview keeps their room before reading them. */
     val pictures: Map<String, Picture> = emptyMap(),
+    /** Where the cursor was left in the note, on this phone: writing goes on from there. */
+    val cursor: NoteCursor? = null,
 )
 
 sealed interface NoteAction {
@@ -125,6 +129,8 @@ sealed interface NoteAction {
     data object LookForSimilar : NoteAction
     /** Editing ended: the #tags written become the note's tags (they stay in the text), an &project its project. */
     data object FinishedEditing : NoteAction
+    /** The cursor is at [cursor] while writing: kept, to go on from there next time. */
+    data class CursorMoved(val cursor: NoteCursor) : NoteAction
     data object TogglePin : NoteAction
     data class Archive(val archived: Boolean) : NoteAction
     data class ProjectPicked(val project: ProjectId?) : NoteAction
@@ -169,6 +175,8 @@ class NoteViewModel(
     private val blobs: BlobRepository? = null,
     /** Reads the text of a photo; none where a test doesn't need it. */
     private val readPhotoText: ReadPhotoText? = null,
+    /** Where the cursor was left in each note; none where a test doesn't need it. */
+    private val cursors: NoteCursorRepository? = null,
 ) : ViewModel() {
     private data class Review(
         val source: Note? = null, val proposals: List<Proposed>? = null,
@@ -183,10 +191,25 @@ class NoteViewModel(
     private val draft = MutableStateFlow<Draft?>(null)
     private val saving = Mutex()
 
+    /** Where Edit puts the cursor: where it was left last time, read once, then where writing stopped. */
+    private val cursor = MutableStateFlow<NoteCursor?>(null)
+    /** Where it is as it moves: not in the state, which isn't worked out again at every key. */
+    private var lastCursor: NoteCursor? = null
+    /** Where it moved to and isn't kept yet. */
+    private val cursorMoved = MutableStateFlow<NoteCursor?>(null)
+
     init {
         viewModelScope.launch { places.observePlaces().collect { list -> placeNames.value = list.map { it.name } } }
         // one save after a pause in writing, however many keys
         viewModelScope.launch { draft.filterNotNull().debounce(SAVE_PAUSE_MS).collect { saveDraft() } }
+        viewModelScope.launch { cursors?.read(id)?.let { kept -> if (cursor.value == null && lastCursor == null) cursor.value = kept } }
+        // the cursor too, after a pause
+        viewModelScope.launch { cursorMoved.filterNotNull().debounce(SAVE_PAUSE_MS).collect { keepCursor(it) } }
+    }
+
+    private suspend fun keepCursor(at: NoteCursor) {
+        cursors?.write(id, at)
+        cursorMoved.compareAndSet(at, null)
     }
 
     /** Asks for the similar notes: 0 not yet; then once the note is shown, and each time the menu with Merge opens. */
@@ -221,7 +244,7 @@ class NoteViewModel(
     /** What the page shows besides the note: Extract tasks' review, the places, the similar notes, the templates. */
     private data class Around(
         val review: Review, val places: List<String>, val similar: List<Pair<Note, Double>>, val templates: List<Note>,
-        val longText: FromText?, val pictures: Map<String, Picture> = emptyMap(),
+        val longText: FromText?, val pictures: Map<String, Picture> = emptyMap(), val cursor: NoteCursor? = null,
     )
 
     /**
@@ -247,7 +270,8 @@ class NoteViewModel(
     private val around = combine(
         combine(review, placeNames, similar, notes.observeTemplates().map { all -> all.filter { it.id != id } }, longText, ::Around),
         pictures,
-    ) { a, p -> a.copy(pictures = p) }
+        cursor,
+    ) { a, p, c -> a.copy(pictures = p, cursor = c) }
 
     val uiState: StateFlow<NoteUiState> = combine(
         theNote, tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), around,
@@ -259,6 +283,7 @@ class NoteViewModel(
             similar = alike, templates = templates, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces, pictures = a.pictures,
+            cursor = a.cursor,
         ).withText(note, long?.takeIf { it.note == note } ?: if (note.body.length <= READ_APART_CHARS) fromText(note) else null)
     }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteUiState())
 
@@ -326,7 +351,15 @@ class NoteViewModel(
             is NoteAction.Edited -> draft.value = Draft(action.title, action.body)
             NoteAction.SaveNow -> appScope.launch { saveDraft() }
             NoteAction.LookForSimilar -> lookForSimilar.value++
-            NoteAction.FinishedEditing -> afterSaving { notes.commit(id) }
+            NoteAction.FinishedEditing -> {
+                lastCursor?.let { cursor.value = it }
+                cursorMoved.value?.let { at -> appScope.launch { keepCursor(at) } }
+                afterSaving { notes.commit(id) }
+            }
+            is NoteAction.CursorMoved -> {
+                lastCursor = action.cursor
+                cursorMoved.value = action.cursor
+            }
             NoteAction.TogglePin -> afterSaving { n -> notes.update(n.copy(pinned = !n.pinned)) }
             is NoteAction.Archive -> afterSaving { n ->
                 val what = what(n)
@@ -413,6 +446,7 @@ class NoteViewModel(
     /** Closing, the page leaves no draft behind: it is saved in the app's scope, which outlives it. */
     override fun onCleared() {
         if (draft.value != null) appScope.launch { saveDraft() }
+        cursorMoved.value?.let { at -> appScope.launch { keepCursor(at) } }
     }
 
     fun dismissExtraction() {
@@ -490,7 +524,7 @@ class NoteViewModel(
                     id, container.notes, container.tasks, container.spaces, container.projects, container.places, container.settings,
                     container.trash,
                     container.messages, container.appScope, container.extractNoteTasks, compute, container.attachments, container.blobs,
-                    container.readPhotoText,
+                    container.readPhotoText, container.noteCursors,
                 )
             }
         }

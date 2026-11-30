@@ -18,7 +18,9 @@ import kotlinx.coroutines.runBlocking
 class TestData(context: Context = ApplicationProvider.getApplicationContext()) {
     val database: PallinoDatabase = PallinoDatabase.inMemory(context)
     val account = FakeAccountRepository()
-    val container = AppContainer(RoomStore(database, io = Dispatchers.Unconfined).also { it.prepare() }, account)
+    /** Where the cursor was left in each note, as the phone keeps it. */
+    val cursors = FakeNoteCursorRepository()
+    val container = AppContainer(RoomStore(database, io = Dispatchers.Unconfined).also { it.prepare() }, account, noteCursors = cursors)
     val store: DataEditor get() = editor(RoomPersistence(database))
 }
 

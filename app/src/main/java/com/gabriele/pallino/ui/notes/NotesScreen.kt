@@ -76,6 +76,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.gabriele.pallino.data.notes.NoteCursor
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -647,6 +656,9 @@ fun NoteDetailScreen(
     // a title taken from the text is shown empty, with that title in transparency: it keeps following the text
     var title by remember(noteId) { mutableStateOf(TextFieldValue(state.shownTitle)) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
+    val bodyFocus = remember(noteId) { FocusRequester() }
+    // Edit puts the cursor back where it was left: the text takes the focus there, and scrolls to it
+    var restoring by remember(noteId) { mutableStateOf(false) }
     // a list being edited: its items, one per row
     var listDraft by remember(noteId) { mutableStateOf<ListDraft?>(null) }
     val isList = note.type == NoteType.List
@@ -698,9 +710,14 @@ fun NoteDetailScreen(
     }
 
     fun startEditing() {
+        val kept = state.cursor
+        val b = shown.body
         title = state.shownTitle.let { TextFieldValue(it, TextRange(it.length)) }
-        body = TextFieldValue(shown.body, TextRange(shown.body.length))
-        listDraft = if (isList) ListDraft(shown.body) else null
+        // where the cursor was left, else at the end as before
+        val at = kept?.takeIf { it.item == null }?.offset?.coerceIn(0, b.length)
+        body = TextFieldValue(b, TextRange(at ?: b.length))
+        listDraft = if (isList) ListDraft(b).also { d -> kept?.item?.let { d.placeCursor(it, kept.offset) } } else null
+        restoring = !isList && at != null
         editing = true
     }
 
@@ -710,6 +727,19 @@ fun NoteDetailScreen(
         editing = false
         listDraft = null
         onAction(NoteAction.FinishedEditing)
+    }
+
+    // where the cursor is while writing, kept to go on from there next time
+    LaunchedEffect(noteId) {
+        snapshotFlow {
+            val d = listDraft
+            when {
+                !editing -> null
+                d != null -> d.cursor()?.let { (item, at) -> NoteCursor(at, item) }
+                bodyFocused -> NoteCursor(body.selection.end)
+                else -> null
+            }
+        }.filterNotNull().distinctUntilChanged().collect { onAction(NoteAction.CursorMoved(it)) }
     }
 
     // leaving the page while editing settles the note too
@@ -913,16 +943,21 @@ fun NoteDetailScreen(
                     } else {
                         // the title goes up with the text: one page that scrolls, the whole height for writing. The field is
                         // as tall as its text, which it lays out whole anyway; a tap under it puts the cursor at the end
-                        val bodyFocus = remember { FocusRequester() }
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val bodyScroll = rememberScrollState()
+                        // where the text is in the page, and how it is laid out: where the cursor put back is
+                        var bodyTop by remember { mutableFloatStateOf(0f) }
+                        var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                        Column(Modifier.weight(1f).verticalScroll(bodyScroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         titleField()
                         BasicTextField(
                         value = body,
+                        onTextLayout = { bodyLayout = it },
                         onValueChange = { body = noteTextTyped(body, it); save(b = body.text) },
                         textStyle = NoteText.body.copy(color = h.fg),
                         cursorBrush = SolidColor(h.fg),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.reachIntoMargin().fillMaxWidth().focusRequester(bodyFocus).onFocusChanged { bodyFocused = it.isFocused }.semantics { contentDescription = if (note.isTemplate) "Template Markdown" else "Note Markdown" },
+                        modifier = Modifier.reachIntoMargin().fillMaxWidth().onPlaced { bodyTop = it.positionInParent().y }
+                            .focusRequester(bodyFocus).onFocusChanged { bodyFocused = it.isFocused }.semantics { contentDescription = if (note.isTemplate) "Template Markdown" else "Note Markdown" },
                         decorationBox = { inner ->
                             Box(Modifier.padding(start = WritingGutter)) {
                                 if (body.text.isEmpty()) Text("Write freely. Markdown works here.", style = NoteText.body, color = h.fg.copy(alpha = 0.8f))
@@ -930,6 +965,21 @@ fun NoteDetailScreen(
                             }
                         },
                         )
+                        // the cursor put back: focused there, and its line a third of the way down, clear of the buttons
+                        // at the bottom and of the keyboard about to come up
+                        LaunchedEffect(restoring) {
+                            if (restoring) {
+                                runCatching { bodyFocus.requestFocus() }
+                                withFrameNanos { }
+                                bodyLayout?.let { layout ->
+                                    val line = layout.getCursorRect(body.selection.end.coerceIn(0, layout.layoutInput.text.length))
+                                    val target = bodyTop + line.top - bodyScroll.viewportSize / 3f
+                                    bodyScroll.scrollTo(target.toInt().coerceIn(0, bodyScroll.maxValue))
+                                }
+                                // last: the key changing ends this effect
+                                restoring = false
+                            }
+                        }
                         // room under the text, out from under the floating buttons; a tap there writes at the end
                         Spacer(
                             Modifier.fillMaxWidth().height(FLOATING_ROOM).clickable(interactionSource = null, indication = null) {

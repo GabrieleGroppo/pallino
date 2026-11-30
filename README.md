@@ -451,6 +451,10 @@ pagina: a sinistra il progetto (un chip con il suo menu, se lo spazio ha progett
 Edit ↔ Preview, solo icona (matita, occhio). In Edit, con la tastiera aperta, quello che si tocca scrivendo sale in una
 riga sua, sopra quella in fondo: *AI* e *N tasks* per una nota, lo stile e i rientri per una lista (le cui azioni
 restano in fondo, dopo il progetto). I tag restano nel testo.
+**Si riprende da dove si era**: Pallino ricorda dove era il cursore in ogni nota (in una lista, l'elemento e il punto in
+esso), anche dopo aver chiuso l'app. *Edit* lo rimette lì, con la tastiera, e il testo scorre fino a quella riga, a un
+terzo della pagina. Le posizioni restano sul telefono (`note-cursors.json` fuori dai backup, le ultime 200 note): non
+vanno nei backup né in Pallino Cloud.
 
 **Selezione multipla**: in Notes e nell'archivio, una pressione lunga su una scheda la seleziona; da lì un tocco
 aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate,
