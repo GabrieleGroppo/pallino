@@ -851,7 +851,7 @@ ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla c
 
 **Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
-Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina: campo e tastiera
+Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina (non in quella di una nota, dove tirare giù è risalire il testo o scrivere): campo e tastiera
 si aprono subito. Si torna usando la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 

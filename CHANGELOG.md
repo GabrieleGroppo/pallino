@@ -40,6 +40,7 @@ Tests, docs, refactors and CI get no line.
 - Focus's review ends with a tick when all is clear for today, instead of a star.
 - Profile → Timeline: the phone's calendars are in a row that opens and closes. Closed, it says which ones Timeline
   shows and how many of all; open, they are listed by account, to tick.
+- A pull down on a note's page no longer opens Search: there it is going back up the text, or writing.
 - Tasks' list is more compact: a row shows no description (it is on the task's page) and no words for what its icons
   say: the deadline is the target and its date, the task it is part of the arrow and its title. TalkBack still reads
   them whole.
