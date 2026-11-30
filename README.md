@@ -478,7 +478,10 @@ Cloud.
 **Scrivere comodi**: la riga con il cursore va a un terzo dello spazio che la tastiera lascia, e scrivendo il testo sale
 una riga alla volta perché il cursore resti nella metà alta, lontano dalla tastiera e dai pulsanti in fondo (le loro
 misure vere, non stimate); sotto il testo c'è sempre spazio perché anche l'ultima riga possa salire. Una riga toccata in
-basso sale allo stesso modo, e così l'elemento di una lista. La regola è `comfortableScroll` (`ui/notes`).
+basso sale allo stesso modo quando si comincia a scrivere, e così l'elemento di una lista. Mentre si scrive, invece, la
+pagina resta ferma sotto il dito quando si selezionano parole (con le due maniglie, anche trascinando) o si sposta il
+cursore con un tocco o con la sua maniglia, come in ogni editor: la riga sale con ciò che si scrive dopo. La regola è
+`comfortableScroll` (`ui/notes`).
 
 **Selezione multipla**: in Notes e nell'archivio, una pressione lunga su una scheda la seleziona; da lì un tocco
 aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate,
