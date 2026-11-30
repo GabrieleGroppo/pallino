@@ -25,6 +25,11 @@ Tests, docs, refactors and CI get no line.
   photo, quote, callout, code block, formula, line, Undo and Redo. It writes the Markdown, lights up what the cursor
   is in, and keeps the keyboard up while its lists are open.
 
+### Changed
+
+- Timeline's Today is at the top, beside Search: a calendar with today's date, there whenever today is out of sight
+  (another day shown, or another week or month).
+
 ## [0.19.0] - 2026-11-30
 
 ### Added

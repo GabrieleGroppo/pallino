@@ -87,6 +87,8 @@ object AppIcons {
 
     // tile icons
     val Cal = stroke("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4")
+    /** A calendar with room in it for a date, written over it: Today on Timeline. */
+    val CalFrame = stroke("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 9h16M8 3v4M16 3v4", 1.8f)
     val Flag = stroke("M5 21V4M5 4h11l-2 4 2 4H5")
     val Bell = stroke("M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0")
     val Tag = stroke("M3 12V4h8l9 9-8 8-9-9zM7.5 8h.01")
