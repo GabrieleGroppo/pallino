@@ -37,7 +37,7 @@ jobs:
       # the whole gate, tests and lint too: where a version is made
       FULL_GATE: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/hotfix/') }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the release notes list the commits since the last release
       # Shift left: a key or password in a commit stops the build before anything is published.
