@@ -80,12 +80,13 @@ motore, sicurezza e prove in `docs/DIAGRAMS.md`. Il parser non cambia: è un blo
 
 ## La libreria delle formule
 
-`huarangmeng/latex` 1.6.3-kt2.1.0 (`latex-renderer`, `latex-fonts-katex`), decisa il 2026-11-06. `jlatexmath-android` è
+`huarangmeng/latex` (`latex-renderer`, `latex-fonts-katex`), decisa il 2026-11-06, oggi alla 1.8.1. `jlatexmath-android` è
 GPL, e Pallino deve poter uscire closed source. AndroidMath (MIT) era l'alternativa prevista, ma è una View con FreeType
 nativo su quattro architetture, solo su JitPack, e non serve a iOS e Linux. Questa è MIT, come i font KaTeX, sta su Maven
-Central, è tutta Kotlin e Compose, senza codice nativo, e gira anche su iOS e Desktop. L'APK di debug cresce di 2,5 MB, aggiornamento di Compose compreso. La 1.7 chiede
-Compose 1.12 e compileSdk 37; la linea `-kt2.1.0` chiede Compose 1.9 e compileSdk 36, ed è l'ultima:
-per aggiornarla servirà prima Compose nuovo. Il suo `ui-tooling-preview` 1.10 è escluso, altrimenti porta tutta Compose a 1.10.
+Central, è tutta Kotlin e Compose, senza codice nativo, e gira anche su iOS e Desktop. L'APK di debug cresce di 2,5 MB, aggiornamento di Compose compreso. Fino alla 0.21 era
+ferma alla linea `1.6.3-kt2.1.0` (Compose 1.9, compileSdk 36); dal 2026-12-01 è alla 1.8.1, che chiede Compose 1.12.2 e
+compileSdk 37 ed è compilata con il nostro Kotlin 2.4.21: l'app è passata a compileSdk 37 e a Compose 1.12 (BOM 2026.09.00)
+insieme, anche per `coil` 3.6, che chiede lo stesso. Compose 1.13 chiede compileSdk 37.1: un passo a parte. Il suo `ui-tooling-preview` resta escluso: l'app ha il suo.
 Ha un solo autore: se si ferma, resta il codice MIT.
 
 `ui/notes/NoteMath.kt` passa solo dal misuratore (`inlineContent`), mai dal composable `Latex`, e ne usa il disegno anche per
