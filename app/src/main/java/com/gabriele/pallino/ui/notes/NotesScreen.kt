@@ -80,11 +80,14 @@ import com.gabriele.pallino.data.notes.NoteCursor
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -657,8 +660,13 @@ fun NoteDetailScreen(
     var title by remember(noteId) { mutableStateOf(TextFieldValue(state.shownTitle)) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
     val bodyFocus = remember(noteId) { FocusRequester() }
+    // the top of the buttons floating at the bottom while writing, in the window: the text keeps clear of them
+    var floatingTop by remember(noteId) { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
     // Edit puts the cursor back where it was left: the text takes the focus there, and scrolls to it
     var restoring by remember(noteId) { mutableStateOf(false) }
+    // where the cursor was while writing this time; Preview starts from its line
+    var writtenAt by remember(noteId) { mutableStateOf<NoteCursor?>(null) }
+    var previewFrom by remember(noteId) { mutableStateOf<Int?>(null) }
     // a list being edited: its items, one per row
     var listDraft by remember(noteId) { mutableStateOf<ListDraft?>(null) }
     val isList = note.type == NoteType.List
@@ -718,12 +726,14 @@ fun NoteDetailScreen(
         body = TextFieldValue(b, TextRange(at ?: b.length))
         listDraft = if (isList) ListDraft(b).also { d -> kept?.item?.let { d.placeCursor(it, kept.offset) } } else null
         restoring = !isList && at != null
+        writtenAt = null
         editing = true
     }
 
     LaunchedEffect(noteId) { if (editing) startEditing() }
 
     fun finishEditing() {
+        writtenAt?.let { previewFrom = cursorLine(body.text, it) }
         editing = false
         listDraft = null
         onAction(NoteAction.FinishedEditing)
@@ -739,7 +749,10 @@ fun NoteDetailScreen(
                 bodyFocused -> NoteCursor(body.selection.end)
                 else -> null
             }
-        }.filterNotNull().distinctUntilChanged().collect { onAction(NoteAction.CursorMoved(it)) }
+        }.filterNotNull().distinctUntilChanged().collect {
+            writtenAt = it
+            onAction(NoteAction.CursorMoved(it))
+        }
     }
 
     // leaving the page while editing settles the note too
@@ -939,15 +952,53 @@ fun NoteDetailScreen(
                     val draft = listDraft
                     if (draft != null) {
                         titleField()
-                        ListEditor(draft, h, onChange = { setBody(it) }, modifier = Modifier.fillMaxWidth().weight(1f))
+                        ListEditor(draft, h, onChange = { setBody(it) }, modifier = Modifier.fillMaxWidth().weight(1f), floatingTop = { floatingTop })
                     } else {
                         // the title goes up with the text: one page that scrolls, the whole height for writing. The field is
                         // as tall as its text, which it lays out whole anyway; a tap under it puts the cursor at the end
                         val bodyScroll = rememberScrollState()
-                        // where the text is in the page, and how it is laid out: where the cursor put back is
+                        // where the text is in the page, how it is laid out, and where the page's room ends in the
+                        // window: where the cursor is, and how much of the room the floating buttons take
                         var bodyTop by remember { mutableFloatStateOf(0f) }
                         var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
-                        Column(Modifier.weight(1f).verticalScroll(bodyScroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        var roomBottom by remember { mutableFloatStateOf(0f) }
+                        val guard = with(LocalDensity.current) { 24.dp.toPx() }
+                        // writing stays comfortable: the line with the cursor kept in the upper part of the room left,
+                        // clear of the keyboard and of the buttons, as the text, the cursor or the room change (the
+                        // keyboard coming or going); scrolling by hand is left alone
+                        LaunchedEffect(bodyScroll) {
+                            var room = -1
+                            var wasFocused = false
+                            snapshotFlow { Comfort(bodyFocused, bodyLayout, body.selection.end, bodyScroll.viewportSize, (roomBottom - floatingTop).coerceAtLeast(0f)) }
+                                .collect { c ->
+                                    if (!c.focused || c.layout == null) {
+                                        wasFocused = c.focused
+                                        return@collect
+                                    }
+                                    // the room changed (the keyboard, the shortcuts) or writing starts: the line goes a third down
+                                    val jump = c.viewport != room || !wasFocused
+                                    room = c.viewport
+                                    wasFocused = true
+                                    suspend fun settle(jump: Boolean) {
+                                        val layout = bodyLayout ?: return
+                                        val line = layout.getCursorRect(body.selection.end.coerceIn(0, layout.layoutInput.text.length))
+                                        val covered = (roomBottom - floatingTop).coerceAtLeast(0f)
+                                        comfortableScroll(bodyTop + line.top, bodyTop + line.bottom, bodyScroll.value, bodyScroll.viewportSize, covered, guard, jump)
+                                            ?.let { bodyScroll.scrollTo(it.coerceIn(0, bodyScroll.maxValue)) }
+                                    }
+                                    settle(jump)
+                                    // the focus also brings the cursor into sight as it was a moment before (the end of the
+                                    // text, before a tap moved it): once that is done, the line is put back where it belongs
+                                    if (jump) {
+                                        repeat(3) { withFrameNanos { } }
+                                        settle(jump = true)
+                                    }
+                                }
+                        }
+                        Column(
+                            Modifier.weight(1f).onGloballyPositioned { roomBottom = it.boundsInWindow().bottom }.verticalScroll(bodyScroll),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
                         titleField()
                         BasicTextField(
                         value = body,
@@ -965,24 +1016,19 @@ fun NoteDetailScreen(
                             }
                         },
                         )
-                        // the cursor put back: focused there, and its line a third of the way down, clear of the buttons
-                        // at the bottom and of the keyboard about to come up
+                        // the cursor put back: focused there, which takes the page to it (above)
                         LaunchedEffect(restoring) {
                             if (restoring) {
                                 runCatching { bodyFocus.requestFocus() }
-                                withFrameNanos { }
-                                bodyLayout?.let { layout ->
-                                    val line = layout.getCursorRect(body.selection.end.coerceIn(0, layout.layoutInput.text.length))
-                                    val target = bodyTop + line.top - bodyScroll.viewportSize / 3f
-                                    bodyScroll.scrollTo(target.toInt().coerceIn(0, bodyScroll.maxValue))
-                                }
                                 // last: the key changing ends this effect
                                 restoring = false
                             }
                         }
-                        // room under the text, out from under the floating buttons; a tap there writes at the end
+                        // room under the text, out from under the floating buttons, and enough for its last line to go up
+                        // where writing is comfortable (comfortableScroll); a tap there writes at the end
+                        val under = with(LocalDensity.current) { (bodyScroll.viewportSize * 0.45f).toDp() }
                         Spacer(
-                            Modifier.fillMaxWidth().height(FLOATING_ROOM).clickable(interactionSource = null, indication = null) {
+                            Modifier.fillMaxWidth().height(maxOf(FLOATING_ROOM, under)).clickable(interactionSource = null, indication = null) {
                                 body = body.copy(selection = TextRange(body.text.length))
                                 bodyFocus.requestFocus()
                             },
@@ -1004,6 +1050,8 @@ fun NoteDetailScreen(
                         }
                     } else NotePreview(
                         shown.body, h, Modifier.weight(1f), titleLine = state.titleLine, pictures = state.pictures, header = shownTitle,
+                        // from where the cursor was: written in just now, or left last time
+                        startLine = previewFrom ?: state.cursor?.let { cursorLine(shown.body, it) },
                     ) { line -> onAction(NoteAction.TodoToggled(line)) }
                 }
 
@@ -1161,7 +1209,8 @@ fun NoteDetailScreen(
         // writing: Preview floats at the bottom of the page, over the room left under the text, and a text note's
         // Add picture above it
         if (editing) Column(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding().padding(end = 20.dp, bottom = 20.dp),
+            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding().padding(end = 20.dp, bottom = 20.dp)
+                .onGloballyPositioned { floatingTop = it.boundsInWindow().top },
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1398,3 +1447,6 @@ private fun RowChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label
 
 /** The room left under the text being written, so its last lines scroll out from under the floating buttons. */
 private val FLOATING_ROOM = 136.dp
+
+/** What says whether the line being written in is comfortable: see [comfortableScroll]. */
+private data class Comfort(val focused: Boolean, val layout: TextLayoutResult?, val at: Int, val viewport: Int, val covered: Float)

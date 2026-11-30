@@ -36,6 +36,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -104,6 +111,9 @@ class ListDraft(body: String = "", style: ListStyle = listStyle(body)) {
 
     /** Each row's height on screen, to know when a dragged item passes the next one. */
     val heights = mutableMapOf<Long, Int>()
+
+    /** Where each row is in the list, from its top to its bottom: the one with the cursor is kept in sight. */
+    val rows = mutableStateMapOf<Long, ClosedFloatingPointRange<Float>>()
 
     init {
         listItems(body).forEach { items += Entry(nextId++, it.text, it.done, it.level) }
@@ -281,10 +291,35 @@ class ListDraft(body: String = "", style: ListStyle = listStyle(body)) {
  * written. [onChange] gets the list as note text after every change.
  */
 @Composable
-fun ListEditor(draft: ListDraft, h: Header, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ListEditor(
+    draft: ListDraft, h: Header, onChange: (String) -> Unit, modifier: Modifier = Modifier,
+    /** Where the buttons floating at the bottom of the page start, in the window: the item written in keeps clear of them. */
+    floatingTop: () -> Float = { Float.POSITIVE_INFINITY },
+) {
     val style = NoteText.body.copy(color = h.fg)
     val latestChange by rememberUpdatedState(onChange)
-    Column(modifier.verticalScroll(rememberScrollState())) {
+    val scroll = rememberScrollState()
+    var roomBottom by remember { mutableFloatStateOf(0f) }
+    val guard = with(LocalDensity.current) { 24.dp.toPx() }
+    // the item with the cursor stays comfortable to write in, as in a note's text (comfortableScroll)
+    LaunchedEffect(draft) {
+        var room = -1
+        var focusedBefore: Long? = null
+        snapshotFlow { Triple(draft.focusedId?.let { id -> draft.rows[id] }, draft.focusedId, scroll.viewportSize to (roomBottom - floatingTop()).coerceAtLeast(0f)) }
+            .collect { (row, id, roomAndCovered) ->
+                val (viewport, covered) = roomAndCovered
+                if (row == null || id == null) {
+                    focusedBefore = id
+                    return@collect
+                }
+                val jump = viewport != room || focusedBefore == null
+                room = viewport
+                focusedBefore = id
+                comfortableScroll(row.start, row.endInclusive, scroll.value, viewport, covered, guard, jump)
+                    ?.let { scroll.scrollTo(it.coerceIn(0, scroll.maxValue)) }
+            }
+    }
+    Column(modifier.onGloballyPositioned { roomBottom = it.boundsInWindow().bottom }.verticalScroll(scroll)) {
         draft.items.forEach { e ->
             key(e.id) { ItemRow(draft, e, h, style) { latestChange(draft.body()) } }
         }
@@ -312,6 +347,7 @@ private fun ItemRow(draft: ListDraft, e: ListDraft.Entry, h: Header, style: Text
             .graphicsLayer { translationY = if (dragging) draft.dragOffset else 0f }
             .background(if (dragging) h.fill else Color.Transparent, RoundedCornerShape(12.dp))
             .onSizeChanged { draft.heights[e.id] = it.height }
+            .onPlaced { c -> c.positionInParent().y.let { y -> draft.rows[e.id] = y..(y + c.size.height) } }
             // a sub-item sits one step in
             .padding(start = if (e.level == 1) 28.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,

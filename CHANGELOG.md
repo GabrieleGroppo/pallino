@@ -27,7 +27,11 @@ Tests, docs, refactors and CI get no line.
   arrows to the months before and after; a day tapped is shown and the month stays open, to look at another one, until
   the handle closes it. A day gone by shows what was planned on it. Away from today, Today goes back to it.
 - Writing goes on where it stopped: Pallino remembers where the cursor was in each note, in a list the item and where
-  in it, also after the app was closed. Edit puts it back there, with the keyboard, and the text scrolls to it.
+  in it, also after the app was closed. Edit puts it back there, with the keyboard, and Preview, or the note opened
+  again, starts from there too.
+- Writing is comfortable at once: the line with the cursor goes a third of the way down the room the keyboard leaves,
+  and as you write on, the text goes up a line at a time so that the cursor stays in the upper half, clear of the
+  keyboard and of the buttons at the bottom. A line tapped low down goes up the same way; so does a list's item.
 
 ### Changed
 

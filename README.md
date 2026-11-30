@@ -452,9 +452,14 @@ Edit ↔ Preview, solo icona (matita, occhio). In Edit, con la tastiera aperta, 
 riga sua, sopra quella in fondo: *AI* e *N tasks* per una nota, lo stile e i rientri per una lista (le cui azioni
 restano in fondo, dopo il progetto). I tag restano nel testo.
 **Si riprende da dove si era**: Pallino ricorda dove era il cursore in ogni nota (in una lista, l'elemento e il punto in
-esso), anche dopo aver chiuso l'app. *Edit* lo rimette lì, con la tastiera, e il testo scorre fino a quella riga, a un
-terzo della pagina. Le posizioni restano sul telefono (`note-cursors.json` fuori dai backup, le ultime 200 note): non
-vanno nei backup né in Pallino Cloud.
+esso), anche dopo aver chiuso l'app. *Edit* lo rimette lì, con la tastiera; *Preview*, e la nota riaperta, ripartono
+dal suo blocco, a un terzo della pagina (verso la fine della nota, dove la fine del testo lo lascia). Le posizioni
+restano sul telefono (`note-cursors.json` fuori dai backup, le ultime 200 note): non vanno nei backup né in Pallino
+Cloud.
+**Scrivere comodi**: la riga con il cursore va a un terzo dello spazio che la tastiera lascia, e scrivendo il testo sale
+una riga alla volta perché il cursore resti nella metà alta, lontano dalla tastiera e dai pulsanti in fondo (le loro
+misure vere, non stimate); sotto il testo c'è sempre spazio perché anche l'ultima riga possa salire. Una riga toccata in
+basso sale allo stesso modo, e così l'elemento di una lista. La regola è `comfortableScroll` (`ui/notes`).
 
 **Selezione multipla**: in Notes e nell'archivio, una pressione lunga su una scheda la seleziona; da lì un tocco
 aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate,
