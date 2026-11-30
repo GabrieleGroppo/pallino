@@ -26,6 +26,12 @@ Tests, docs, refactors and CI get no line.
 - A deadline has one icon everywhere, a target with a pallino in the middle: on Tasks, Timeline, a task's page and
   editor, Add, the swipe actions and Focus's review. It was an alarm clock, a calendar or a flag, which also stands for
   priority.
+- When the big title of Tasks, Notes, Focus or Timeline goes up as the list scrolls, the bar at the top says where you
+  are, as in the small size: the space or All spaces, and how many things are there.
+
+### Fixed
+
+- The bar at the top could stay empty when the big title went up as the list scrolled.
 
 ## [0.18.0] - 2026-11-28
 

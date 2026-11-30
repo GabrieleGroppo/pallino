@@ -611,7 +611,8 @@ contenuto) e *Save filter* li tiene con un nome; un tocco li applica o li toglie
 elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che lì non c'è non si vede.
 In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
 Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks, *All*, *Notes*,
-*Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e resta piccolo nella barra. In basso solo **Tasks**,
+*Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e nella barra compare dove si è, come in *Small*
+(lo spazio o *All spaces*, e quante cose ci sono). In basso solo **Tasks**,
 **Focus** e **Timeline** (se non sono nascoste) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore
 dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes, una lista da *Lists*,
 il progetto scelto nel menù). Il progetto sta nel riquadro *Project*, anche per le task (un `&progetto` scritto vince),

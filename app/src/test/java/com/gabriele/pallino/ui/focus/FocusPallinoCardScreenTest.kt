@@ -49,6 +49,8 @@ class FocusPallinoCardScreenTest {
         // the title goes up with the ranking; Pallino and Review today stay
         rule.onNodeWithText("Book the dentist").performTouchInput { swipeUp() }
         rule.onNodeWithText("A deadline is close").assertIsDisplayed()
+        // where Focus is comes into the bar, as in Small
+        rule.onNodeWithText("5 open, most important first").assertIsDisplayed()
         shot("focus-scrolled")
         rule.onNodeWithText("Review today").assertIsDisplayed().performClick()
         rule.onNodeWithText("1 of 3").assertExists()
