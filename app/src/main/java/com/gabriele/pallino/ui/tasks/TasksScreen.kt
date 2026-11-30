@@ -96,6 +96,9 @@ import com.gabriele.pallino.logic.TaskFilters
 import com.gabriele.pallino.logic.tasks.statusAt
 import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.logic.prioMarks
+import com.gabriele.pallino.logic.prioLabel
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import com.gabriele.pallino.logic.tasks.durationLabel
@@ -502,8 +505,7 @@ private fun TaskRow(
                         fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium,
                         textDecoration = if (t.done) TextDecoration.LineThrough else null,
                     )
-                    if (parentTitle != null) Text("Subtask of “$parentTitle”", color = Ink.Muted, fontSize = 13.sp)
-                    if (t.desc.isNotEmpty()) Text(t.desc, color = Ink.Muted, fontSize = 14.sp, lineHeight = 19.sp)
+                    // a list shows what tells tasks apart, as icons and values: the description is on the task's page
                     FlowRow(
                         Modifier.padding(top = 3.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -518,6 +520,10 @@ private fun TaskRow(
                         if (project != null) Meta {
                             Icon(AppIcons.Folder, null, tint = c.ink, modifier = Modifier.size(14.dp))
                             Text(project, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+                        if (parentTitle != null) Meta(said = "Subtask of “$parentTitle”") {
+                            Icon(AppIcons.Subtask, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
+                            Text(parentTitle, color = Ink.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (showDay) Meta {
                             Icon(AppIcons.CalSmall, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
@@ -540,12 +546,12 @@ private fun TaskRow(
                             }
                         }
                         deadlineLabel(t)?.let { d ->
-                            Meta {
+                            Meta(said = "Deadline $d") {
                                 Icon(AppIcons.Deadline, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
-                                Text("Deadline $d", color = Ink.Muted, fontSize = 13.sp)
+                                Text(d, color = Ink.Muted, fontSize = 13.sp)
                             }
                         }
-                        if (t.prio < 4) Meta {
+                        if (t.prio < 4) Meta(said = prioLabel(t.prio)) {
                             val col = if (t.prio == 1) Ink.Text else Ink.Muted
                             Icon(AppIcons.FlagFilled, null, tint = col, modifier = Modifier.size(14.dp))
                             Text(prioMarks(t.prio), color = col, fontSize = 13.sp, fontWeight = if (t.prio == 1) FontWeight.Bold else FontWeight.Medium)
@@ -592,9 +598,13 @@ private fun TaskRow(
     }
 }
 
+/** An icon and its value in a task's row; [said] reads it out whole where the icon stands for a word. */
 @Composable
-private fun Meta(content: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+private fun Meta(said: String? = null, content: @Composable () -> Unit) {
+    Row(
+        if (said != null) Modifier.clearAndSetSemantics { contentDescription = said } else Modifier,
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) { content() }
 }
 
 /** A filter's choices as a row of chips (wrapping), [selected] filled with [accent]. */

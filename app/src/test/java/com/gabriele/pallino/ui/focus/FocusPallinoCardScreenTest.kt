@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -46,6 +47,9 @@ class FocusPallinoCardScreenTest {
         rule.onNodeWithText("A deadline is close").assertExists()
         rule.onNodeWithText("“Send the slides”, due tomorrow").assertExists()
         shot("focus")
+        // the list says why with icons and values: the whole reason is read out
+        rule.onNodeWithContentDescription("Deadline tomorrow").assertExists()
+        rule.onAllNodesWithText("Deadline", substring = true).assertCountEquals(0)
         // the title goes up with the ranking; Pallino and Review today stay
         rule.onNodeWithText("Book the dentist").performTouchInput { swipeUp() }
         rule.onNodeWithText("A deadline is close").assertIsDisplayed()

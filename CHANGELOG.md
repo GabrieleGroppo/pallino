@@ -31,6 +31,10 @@ Tests, docs, refactors and CI get no line.
 - Focus's review ends with a tick when all is clear for today, instead of a star.
 - Profile → Timeline: the phone's calendars are in a row that opens and closes. Closed, it says which ones Timeline
   shows and how many of all; open, they are listed by account, to tick.
+- A task's row in Tasks, Focus and Timeline shows no description (it is on the task's page) and no words for what its
+  icons say: the deadline is the target and its date, the priority the flag and its marks, the task it is part of the
+  arrow and its title. Focus's reasons are an icon and a value too ("!!", "Tomorrow 5:00 PM"); TalkBack still reads
+  them whole.
 
 ### Fixed
 

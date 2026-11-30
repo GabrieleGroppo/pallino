@@ -37,9 +37,10 @@ class TimelineScreenTest {
         rule.setContent { PallinoTheme { TimelineScreen(TimelineSamples.state(day.atTime(11, 40)), actions::add, onNav = {}, menu = menu) } }
         rule.onNodeWithText("Today").assertExists()
         rule.onNodeWithText("Wed 25 Nov · 10 to do, 1 done · 7 h 5 min planned").assertExists()
-        // why each task with no time is today's
-        rule.onNodeWithText("Overdue · Mon 23 Nov").assertExists()
-        rule.onNodeWithText("Deadline today, 5:00 PM").assertExists()
+        // why each task with no time is today's: an icon and the date, said whole
+        rule.onNodeWithContentDescription("Overdue · Mon 23 Nov").assertExists()
+        rule.onNodeWithContentDescription("Deadline today, 5:00 PM").assertExists()
+        rule.onAllNodesWithText("Deadline", substring = true).assertCountEquals(0)
         // the time it is, the free time left before lunch, and two tasks at once
         rule.onNodeWithContentDescription("Now, 11:40 AM").assertExists()
         rule.onNodeWithText("1 h 20 min free").assertExists()
