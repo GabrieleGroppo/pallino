@@ -29,6 +29,8 @@ Tests, docs, refactors and CI get no line.
 - When the big title of Tasks, Notes, Focus or Timeline goes up as the list scrolls, the bar at the top says where you
   are, as in the small size: the space or All spaces, and how many things are there.
 - Focus's review ends with a tick when all is clear for today, instead of a star.
+- Profile → Timeline: the phone's calendars are in a row that opens and closes. Closed, it says which ones Timeline
+  shows and how many of all; open, they are listed by account, to tick.
 
 ### Fixed
 

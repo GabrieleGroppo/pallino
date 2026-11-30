@@ -5,6 +5,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +44,8 @@ import com.gabriele.pallino.ui.theme.Ink
 
 /**
  * Profile → Timeline: which of the phone's calendars Timeline shows. Without access, a row that asks for it; once it
- * has been refused, the row opens Pallino's page in the phone's settings, the only place left to allow it.
+ * has been refused, the row opens Pallino's page in the phone's settings, the only place left to allow it. With it, a
+ * row that says which are shown and opens the list of them, by account, and closes it: a phone can have many.
  */
 @Composable
 internal fun TimelineCalendarsCard(
@@ -56,6 +58,7 @@ internal fun TimelineCalendarsCard(
 ) {
     val context = LocalContext.current
     var refused by rememberSaveable { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         refused = !granted
         onAccessChanged()
@@ -90,22 +93,55 @@ internal fun TimelineCalendarsCard(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Ink.Chip)
-            .padding(vertical = 12.dp),
+            .background(Ink.Chip),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp)) {
-            Text("Calendars on Timeline", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            Text(
-                "Their events show on Timeline beside your tasks, and the time they take isn't free. Pallino only reads them.",
-                color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp,
-            )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (calendars.isEmpty()) Modifier
+                    else Modifier.clickable(role = Role.Button, onClickLabel = if (open) "Hide the calendars" else "Show the calendars") { open = !open },
+                )
+                .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = if (open) 4.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(AppIcons.Cal, null, tint = Ink.Text, modifier = Modifier.size(20.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Calendars on Timeline", color = Ink.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    when {
+                        calendars.isEmpty() -> "There are no calendars on this phone yet. Add an account with a calendar in the phone's settings."
+                        open -> "Their events show on Timeline beside your tasks, and the time they take isn't free. Pallino only reads them."
+                        else -> shownSummary(calendars, shown)
+                    },
+                    color = Ink.Muted, fontSize = 13.sp, lineHeight = 18.sp,
+                )
+            }
+            if (calendars.isNotEmpty()) Icon(if (open) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = Ink.Muted, modifier = Modifier.size(20.dp))
         }
-        if (calendars.isEmpty()) {
-            Text(
-                "There are no calendars on this phone yet. Add an account with a calendar in the phone's settings.",
-                color = Ink.Faint, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp),
-            )
+        AnimatedVisibility(open && calendars.isNotEmpty()) {
+            CalendarList(calendars, shown, onShown)
         }
+    }
+}
+
+/** Which calendars are shown, closed: "Work and Family · 2 of 5", or that none are yet. */
+private fun shownSummary(calendars: List<PhoneCalendar>, shown: Set<CalendarId>): String {
+    val names = calendars.filter { it.id in shown }.map { it.name }
+    if (names.isEmpty()) return "None yet. Tap to choose them."
+    val which = when (names.size) {
+        1 -> names[0]
+        2 -> "${names[0]} and ${names[1]}"
+        else -> "${names[0]}, ${names[1]} and ${names.size - 2} more"
+    }
+    return "$which · ${names.size} of ${calendars.size}"
+}
+
+/** Each account's calendars, ticked when Timeline shows them. */
+@Composable
+private fun CalendarList(calendars: List<PhoneCalendar>, shown: Set<CalendarId>, onShown: (CalendarId, Boolean) -> Unit) {
+    Column(Modifier.padding(bottom = 12.dp)) {
         calendars.groupBy { it.account }.forEach { (account, mine) ->
             if (account.isNotBlank()) Text(
                 account, color = Ink.Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold,
