@@ -24,6 +24,8 @@ import com.gabriele.pallino.logic.tasks.ObserveOthersTasks
 import com.gabriele.pallino.logic.tasks.OthersTasks
 import com.gabriele.pallino.logic.tasks.descendantsOf
 import com.gabriele.pallino.logic.timeline.DayPlan
+import com.gabriele.pallino.logic.mondayOf
+import com.gabriele.pallino.logic.timeline.openByDay
 import com.gabriele.pallino.logic.timeline.planDay
 import com.gabriele.pallino.ui.common.Celebrations
 import com.gabriele.pallino.ui.common.Messages
@@ -42,12 +44,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** How many days the strip at the top offers, today first. */
-const val TIMELINE_DAYS = 7
-
-/** A day of the strip: how many open tasks it has, in the space shown. */
-data class TimelineDay(val day: LocalDate, val open: Int)
-
 data class TimelineUiState(
     val isLoading: Boolean = true,
     val today: LocalDate = LocalDate.now(),
@@ -57,8 +53,8 @@ data class TimelineUiState(
     val space: Space? = null,
     /** The day shown and its plan, for [space]. */
     val plan: DayPlan = DayPlan(today),
-    /** Today and the days after it, to pick one. */
-    val days: List<TimelineDay> = emptyList(),
+    /** How many open tasks each day has that has some, in [space]: the dots of the week and of the month. */
+    val open: Map<LocalDate, Int> = emptyMap(),
     val spaces: Map<SpaceId, Space> = emptyMap(),
     val projectNames: Map<ProjectId, String> = emptyMap(),
     /** The title of each task's parent, for a subtask on its own in the plan. */
@@ -70,10 +66,13 @@ data class TimelineUiState(
     val spaceDots: Boolean = false,
 )
 
+/** The open tasks of [day], in the space shown: a dot under it when there are some. */
+fun TimelineUiState.openOn(day: LocalDate): Int = open[day] ?: 0
+
 sealed interface TimelineAction {
     /** A space picked on the dots (Labs), shown in every overview. */
     data class SpacePicked(val space: SpaceId) : TimelineAction
-    /** Shows [day]'s plan (today's again with today). */
+    /** Shows [day]'s plan, gone by or to come (today's again with today). */
     data class DayPicked(val day: LocalDate) : TimelineAction
     /** Ticks a task, with Undo; or unticks it. */
     data class Toggled(val id: TaskId) : TimelineAction
@@ -99,29 +98,36 @@ class TimelineViewModel(
     /** Confetti for a task done; none in tests that don't need it. */
     private val celebrations: Celebrations? = null,
 ) : ViewModel() {
-    /** The day picked; null follows today, also once it becomes tomorrow. */
-    private val picked = MutableStateFlow<LocalDate?>(null)
+    /** The day picked, and the day it was picked on: a new day starts on today. None follows today. */
+    private val picked = MutableStateFlow<Picked?>(null)
+
+    private data class Picked(val day: LocalDate, val on: LocalDate)
 
     private val base = combine(tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), today.observeToday(), today.observeNow(), ::Base)
 
     private data class Base(val tasks: List<Task>, val spaces: List<Space>, val projects: List<Project>, val today: LocalDate, val now: LocalDateTime)
 
-    /** The events of the calendars chosen, over the days of the strip, and the names of those calendars. */
+    /** The events of the calendars chosen, over the week of the day shown, and the names of those calendars. */
     private data class Calendars(val events: List<CalendarEvent> = emptyList(), val names: Map<CalendarId, String> = emptyMap())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val shownCalendars: Flow<Calendars> =
-        combine(today.observeToday(), settings.observeSettings().map { it.timelineCalendars }.distinctUntilChanged(), ::Pair)
-            .flatMapLatest { (first, chosen) ->
+        combine(
+            // a week at a time: picking another day of it asks for nothing new
+            combine(picked, today.observeToday()) { p, t -> mondayOf(shownDay(p, t)) }.distinctUntilChanged(),
+            settings.observeSettings().map { it.timelineCalendars }.distinctUntilChanged(),
+            ::Pair,
+        )
+            .flatMapLatest { (monday, chosen) ->
                 if (calendars == null || chosen.isEmpty()) flowOf(Calendars())
-                else combine(calendars.observeEvents(chosen, first, first.plusDays(TIMELINE_DAYS - 1L)), calendars.observeCalendars()) { e, c ->
+                else combine(calendars.observeEvents(chosen, monday, monday.plusDays(6)), calendars.observeCalendars()) { e, c ->
                     Calendars(e, c.filter { it.id in chosen }.associate { it.id to it.name })
                 }
             }
 
     val uiState: StateFlow<TimelineUiState> = combine(base, picked, settings.observeTasksPreferences(), shownCalendars, othersTasks?.invoke() ?: flowOf(OthersTasks())) { b, day, prefs, cal, others ->
         val now = b.now
-        val shown = day?.takeIf { !it.isBefore(b.today) } ?: b.today
+        val shown = shownDay(day, b.today)
         val byId = b.tasks.associateBy { it.id }
         val space = b.spaces.firstOrNull { it.id == prefs.space }
         // someone else's time is theirs: neither in the plan nor taking time on the line
@@ -129,9 +135,7 @@ class TimelineViewModel(
         val plan = planDay(mine, shown, now, space?.id, cal.events)
         TimelineUiState(
             isLoading = false, today = b.today, now = now, space = space, plan = plan,
-            days = (0 until TIMELINE_DAYS).map { b.today.plusDays(it.toLong()) }.map { d ->
-                TimelineDay(d, if (d == shown) plan.open else planDay(mine, d, now, space?.id).open)
-            },
+            open = openByDay(mine, now, space?.id),
             spaces = b.spaces.associateBy { it.id }, projectNames = b.projects.associate { it.id to it.name },
             parentTitles = plan.tasks.mapNotNull { t -> t.parentId?.let(byId::get)?.let { t.id to it.title } }.toMap(),
             calendarNames = cal.names,
@@ -142,7 +146,10 @@ class TimelineViewModel(
     fun onAction(action: TimelineAction) {
         when (action) {
             is TimelineAction.SpacePicked -> viewModelScope.launch { settings.showSpace(action.space) }
-            is TimelineAction.DayPicked -> picked.value = action.day.takeIf { it != uiState.value.today }
+            is TimelineAction.DayPicked -> {
+                val today = uiState.value.today
+                picked.value = action.day.takeIf { it != today }?.let { Picked(it, today) }
+            }
             is TimelineAction.Toggled -> viewModelScope.launch {
                 val all = tasks.getTasks()
                 val t = all.firstOrNull { it.id == action.id } ?: return@launch
@@ -155,6 +162,9 @@ class TimelineViewModel(
             TimelineAction.Resumed -> calendars?.refresh()
         }
     }
+
+    /** The day [p] picked, on the day it was picked; else today. */
+    private fun shownDay(p: Picked?, today: LocalDate): LocalDate = p?.takeIf { it.on == today }?.day ?: today
 
     companion object {
         fun factory(container: AppContainer) = viewModelFactory {

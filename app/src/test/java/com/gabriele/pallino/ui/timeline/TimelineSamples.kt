@@ -8,6 +8,7 @@ import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.calendar.CalendarEvent
 import com.gabriele.pallino.data.calendar.CalendarId
 import com.gabriele.pallino.data.tid
+import com.gabriele.pallino.logic.timeline.openByDay
 import com.gabriele.pallino.logic.timeline.planDay
 import java.time.Duration
 import java.time.LocalDate
@@ -61,7 +62,7 @@ object TimelineSamples {
         val byId = tasks.associateBy { it.id }
         return TimelineUiState(
             isLoading = false, today = today, now = now, space = space, plan = plan,
-            days = (0 until TIMELINE_DAYS).map { today.plusDays(it.toLong()) }.map { TimelineDay(it, planDay(tasks, it, now, space?.id).open) },
+            open = openByDay(tasks, now, space?.id),
             spaces = spaces.associateBy { it.id }, projectNames = mapOf(thesis.id to thesis.name),
             parentTitles = plan.tasks.mapNotNull { t -> t.parentId?.let(byId::get)?.let { t.id to it.title } }.toMap(),
             calendarNames = if (events.isEmpty()) emptyMap() else mapOf(work to "Work"),

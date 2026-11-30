@@ -18,6 +18,13 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- Timeline goes back in time and has the month: the days at the top are the week of the day shown, from Monday, and a
+  swipe takes them to the week before or after. Pulled down (or tapped), the handle under them opens the month, with
+  arrows to the months before and after; a day tapped is shown and the month closes. A day gone by shows what was
+  planned on it. Away from today, Today goes back to it.
+
 ### Changed
 
 - On Focus, Pallino and Review today are one card: under Pallino's words, the Review today button says how many

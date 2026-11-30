@@ -8,6 +8,7 @@ import com.gabriele.pallino.data.FakeSpaceRepository
 import com.gabriele.pallino.data.FakeTaskRepository
 import com.gabriele.pallino.data.FakeTodayRepository
 import com.gabriele.pallino.data.SpaceId
+import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.calendar.CalendarEvent
 import com.gabriele.pallino.data.calendar.CalendarId
 import com.gabriele.pallino.data.calendar.PhoneCalendar
@@ -32,6 +33,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import com.gabriele.pallino.logic.mondayOf
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimelineViewModelTest {
@@ -69,9 +71,8 @@ class TimelineViewModelTest {
         assertEquals(listOf(tid(1), tid(2), tid(3), tid(4), tid(5), tid(6), tid(7), tid(8)), s.plan.blocks.map { it.task.id })
         assertTrue(s.plan.timeline.any { it is TimelineItem.Now })
         assertEquals(listOf(tid(9), tid(10), tid(11)), s.plan.anytime.map { it.id })
-        // a week from today, each with what is open on it
-        assertEquals(TIMELINE_DAYS, s.days.size)
-        assertEquals(listOf(10, 2, 1, 0, 0, 0, 0), s.days.map { it.open })
+        // the days from today on, each with what is open on it
+        assertEquals(listOf(10, 2, 1, 0, 0, 0, 0), (0..6L).map { s.openOn(day.plusDays(it)) })
     }
 
     @Test fun anotherDayAndBackToToday() = runTest {
@@ -88,7 +89,7 @@ class TimelineViewModelTest {
         model.onAction(TimelineAction.DayPicked(day))
         runCurrent()
         assertEquals(day, model.uiState.value.plan.day)
-        // a day picked that has gone by shows today
+        // a new day starts on today, whatever was picked the day before
         model.onAction(TimelineAction.DayPicked(day.plusDays(1)))
         r.today.today.value = day.plusDays(2)
         r.today.now.value = day.plusDays(2).atTime(8, 0)
@@ -112,7 +113,7 @@ class TimelineViewModelTest {
         assertEquals(listOf(tid(1), tid(3), tid(4), tid(5), tid(6), tid(7), tid(8)), s.plan.blocks.filter { it.elsewhere }.map { it.task.id })
         assertEquals(all.filter { it !is TimelineItem.Block }, s.plan.timeline.filter { it !is TimelineItem.Block })
         // and so for the dots of the days
-        assertEquals(listOf(2, 0, 1, 0, 0, 0, 0), s.days.map { it.open })
+        assertEquals(listOf(2, 0, 1, 0, 0, 0, 0), (0..6L).map { s.openOn(day.plusDays(it)) })
         // the dots of Labs pick it too
         model.onAction(TimelineAction.SpacePicked(TimelineSamples.rotaract.id))
         runCurrent()
@@ -155,8 +156,8 @@ class TimelineViewModelTest {
         assertEquals(listOf("Seminar"), s.plan.events.map { it.event.title })
         assertEquals(listOf("Holiday"), s.plan.allDay.map { it.title })
         assertEquals(mapOf(work.id to "Work"), s.calendarNames)
-        // asked for the days of the strip, not one at a time
-        assertEquals(day to day.plusDays(TIMELINE_DAYS - 1L), calendars.askedDays)
+        // asked for the week of the day shown, Monday to Sunday, not one day at a time
+        assertEquals(mondayOf(day) to mondayOf(day).plusDays(6), calendars.askedDays)
         // they are in every space: not a space's, but their time is taken
         r.settings.showSpace(SpaceId("university"))
         runCurrent()
@@ -190,12 +191,36 @@ class TimelineViewModelTest {
         var s = model.uiState.value
         assertFalse(s.plan.blocks.any { it.task.id == tid(4) })
         assertFalse(s.plan.anytime.any { it.id == tid(11) })
-        assertEquals(8, s.days.first().open)
+        assertEquals(8, s.openOn(day))
         // the user owns every space here: with others' tasks on, they are back
         r.settings.updateSettings { it.copy(othersTasks = true) }
         runCurrent()
         s = model.uiState.value
         assertTrue(s.plan.blocks.any { it.task.id == tid(4) })
         assertTrue(s.plan.anytime.any { it.id == tid(11) })
+    }
+
+    @Test fun aDayGoneByShowsWhatWasPlannedOnItAndItsDotsAreThere() = runTest {
+        val r = Repositories(day)
+        val before = day.minusDays(9)
+        r.tasks.tasks.value = r.tasks.tasks.value + listOf(
+            Task(tid(40), SpaceId("personal"), "Old errand", day = before, done = true),
+            Task(tid(41), SpaceId("personal"), "Old call", day = before, time = "10:00 AM"),
+        )
+        val calendars = FakeCalendarRepository(emptyList(), emptyList())
+        val model = model(r, calendars)
+        r.settings.updateSettings { it.copy(timelineCalendars = setOf(CalendarId("work"))) }
+        // a dot on that day for what was left open on it
+        assertEquals(1, model.uiState.value.openOn(before))
+        model.onAction(TimelineAction.DayPicked(before))
+        runCurrent()
+        val s = model.uiState.value
+        assertEquals(before, s.plan.day)
+        assertEquals(listOf("Old errand"), s.plan.anytime.map { it.title })
+        assertEquals(listOf("Old call"), s.plan.blocks.map { it.task.title })
+        // nor is it today's: no Now on it, and what is left behind is today's
+        assertFalse(s.plan.timeline.any { it is TimelineItem.Now })
+        // its week's events
+        assertEquals(mondayOf(before) to mondayOf(before).plusDays(6), calendars.askedDays)
     }
 }

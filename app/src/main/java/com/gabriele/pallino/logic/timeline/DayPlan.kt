@@ -63,6 +63,17 @@ data class DayPlan(
  *   first, then those with a deadline, then the day's own, the most important first; done ones at the bottom. With a
  *   [space], only its own.
  */
+/**
+ * How many open tasks each day has that has some, in [space] (null: all), as [planDay] counts them: a day's own, and
+ * today's also what was left behind and what is due by today. The dots of the days to pick from.
+ */
+fun openByDay(tasks: List<Task>, now: LocalDateTime, space: SpaceId? = null): Map<LocalDate, Int> {
+    val today = now.toLocalDate()
+    val open = tasks.filter { !it.done && it.day != null && (space == null || it.space == space) }.groupingBy { it.day!! }.eachCount().toMutableMap()
+    planDay(tasks, today, now, space).open.let { if (it > 0) open[today] = it else open.remove(today) }
+    return open
+}
+
 fun planDay(tasks: List<Task>, day: LocalDate, now: LocalDateTime, space: SpaceId? = null, events: List<CalendarEvent> = emptyList()): DayPlan {
     val today = now.toLocalDate()
     val isToday = day == today

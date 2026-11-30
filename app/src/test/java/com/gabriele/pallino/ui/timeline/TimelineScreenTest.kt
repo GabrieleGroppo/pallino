@@ -6,6 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -28,6 +34,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "w400dp-h900dp")
 class TimelineScreenTest {
     @get:Rule val rule = createComposeRule()
+
+    /** What a tap does, as TalkBack says it: "Show Mon 23 Nov", "Show the month". */
+    private fun hasClickLabel(label: String) = SemanticsMatcher("tap: $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
     private val day = TimelineSamples.day
     private val menu = MenuActions({}, {}, {})
@@ -148,5 +157,43 @@ class TimelineScreenTest {
         }
         rule.onNodeWithText("Nothing to do in University on this day.").assertExists()
         rule.onNodeWithText("University closed").assertExists()
+    }
+
+    @Test fun theWeekGoesBackAndAheadAndItsHandleOpensTheMonth() {
+        val picked = mutableListOf<java.time.LocalDate>()
+        var shown by mutableStateOf(day)
+        rule.setContent {
+            PallinoTheme {
+                TimelineScreen(
+                    TimelineSamples.state(day.atTime(11, 40), shown),
+                    { if (it is TimelineAction.DayPicked) { picked += it.day; shown = it.day } }, onNav = {}, menu = menu,
+                )
+            }
+        }
+        // the week from Monday: the days before today are there too
+        rule.onNode(hasClickLabel("Show Mon 23 Nov")).performClick()
+        assertEquals(day.minusDays(2), picked.last())
+        // away from today, Today goes back to it
+        rule.onNodeWithText("Today").performClick()
+        assertEquals(day, picked.last())
+        rule.onAllNodesWithText("Today").assertCountEquals(1)
+        // a swipe to the right shows the week before
+        rule.onNode(hasClickLabel("Show Mon 23 Nov")).performTouchInput { swipeRight(startX = centerX, endX = centerX + width * 5, durationMillis = 300) }
+        rule.onNode(hasClickLabel("Show Mon 16 Nov")).assertExists()
+        // the handle, pulled down, opens the month: back to October with its arrow, and a day of it
+        rule.onNode(hasClickLabel("Show the month")).performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f) }
+        rule.onNodeWithText("November 2026").assertExists()
+        rule.onNodeWithContentDescription("Previous month").performClick()
+        rule.onNodeWithText("October 2026").assertExists()
+        rule.onNode(hasClickLabel("Show Thu 15 Oct")).performClick()
+        assertEquals(java.time.LocalDate.of(2026, 10, 15), picked.last())
+        // the month closes, on that day's week
+        rule.onNodeWithText("October 2026").assertDoesNotExist()
+        rule.onNode(hasClickLabel("Show Mon 12 Oct")).assertExists()
+        // and a tap on the handle opens it too, on the day shown
+        rule.onNode(hasClickLabel("Show the month")).performClick()
+        rule.onNodeWithText("October 2026").assertExists()
+        rule.onNode(hasClickLabel("Show the week")).performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
+        rule.onNodeWithText("October 2026").assertDoesNotExist()
     }
 }
