@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-11-30
+
 ### Added
 
 - Timeline goes back in time and has the month: the days at the top are the week of the day shown, from Monday, and a
