@@ -565,7 +565,7 @@ private fun ReviewDone(history: List<Step>, skipped: Int, h: Header, modifier: M
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
     ) {
         Box(Modifier.size(88.dp).background(h.strong, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(if (skipped > 0) AppIcons.Skip else AppIcons.StarFilled, null, tint = h.onStrong, modifier = Modifier.size(44.dp))
+            Icon(if (skipped > 0) AppIcons.Skip else AppIcons.CheckBold, null, tint = h.onStrong, modifier = Modifier.size(44.dp))
         }
         Text(
             if (skipped > 0) "$skipped " + (if (skipped == 1) "task" else "tasks") + " skipped" else "All clear for today",

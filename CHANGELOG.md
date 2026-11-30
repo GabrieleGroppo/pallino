@@ -28,6 +28,7 @@ Tests, docs, refactors and CI get no line.
   priority.
 - When the big title of Tasks, Notes, Focus or Timeline goes up as the list scrolls, the bar at the top says where you
   are, as in the small size: the space or All spaces, and how many things are there.
+- Focus's review ends with a tick when all is clear for today, instead of a star.
 
 ### Fixed
 
