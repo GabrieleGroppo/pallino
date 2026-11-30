@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.menu
 
+import com.gabriele.pallino.data.TASKS_FIRST
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.semantics.SemanticsActions
@@ -67,6 +68,7 @@ class SideMenuScreenTest {
             firstName = "Gabriele"
             lastName = "Groppo"
             selectSpaceScope(UNIVERSITY)
+            navigation = TASKS_FIRST
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             scenario = it

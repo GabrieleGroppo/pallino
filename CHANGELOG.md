@@ -18,6 +18,11 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Changed
+
+- The app opens on the first tab of the bar, from the left, after it was closed (Focus, unless the tabs were moved in
+  Profile → Navigation bar), and Back ends there before leaving the app. It opened on Tasks whatever the order.
+
 ## [0.20.0] - 2026-11-30
 
 ### Changed
