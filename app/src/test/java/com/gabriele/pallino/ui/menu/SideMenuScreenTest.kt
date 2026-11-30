@@ -244,15 +244,15 @@ class SideMenuScreenTest {
         back()
         shows("7 open")
 
-        // over a note: the note is there again, and Back from it still goes to Notes
+        // not on a note's page, where pulling down is reading or writing: Back from it still goes to Notes
         rule.onNodeWithText("Notes").performClick()
         shows("Thesis ideas")
         rule.onNodeWithText("Thesis ideas").performClick()
         shows("Federated learning")
         described("Back")
         drag(0.5f, 0.4f, 0.5f, 0.75f)
-        described("Search notes and tasks")
-        back()
+        drag(0.5f, 0.12f, 0.5f, 0.6f)
+        assertFalse(onSearch())
         described("Archive")
         shows("Federated learning")
         back()

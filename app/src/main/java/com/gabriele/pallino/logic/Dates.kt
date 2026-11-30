@@ -31,6 +31,9 @@ fun createdLabel(at: Instant, zone: ZoneId, today: LocalDate): String {
 /** Days from [today] to [date]: 0 today, 1 tomorrow, negative in the past. */
 fun daysFrom(today: LocalDate, date: LocalDate): Int = ChronoUnit.DAYS.between(today, date).toInt()
 
+/** The Monday of [day]'s week: weeks start on Monday, as in Italy. */
+fun mondayOf(day: LocalDate): LocalDate = day.minusDays(day.dayOfWeek.value - 1L)
+
 /** "Fri 30 Oct". */
 fun dateLabel(date: LocalDate): String = date.format(dayFormat)
 

@@ -131,6 +131,16 @@ class ListDraft(body: String = "", style: ListStyle = listStyle(body)) {
 
     val focused: Entry? get() = items.firstOrNull { it.id == focusedId }
 
+    /** Where the cursor is: the item with it (from 0) and where in its text; null when no item has it. */
+    fun cursor(): Pair<Int, Int>? = focused?.let { e -> items.indexOf(e) to e.text.selection.end }
+
+    /** Puts the cursor back in item [index] at [offset], as far as there are such: it takes the focus once on screen. */
+    fun placeCursor(index: Int, offset: Int) {
+        val e = items.getOrNull(index.coerceIn(0, items.lastIndex)) ?: return
+        e.text = e.text.copy(selection = TextRange(offset.coerceIn(0, e.text.text.length)))
+        focusId = e.id
+    }
+
     /** An item can go under the one above it (one level only); the first can't. */
     fun canIndent(e: Entry?) = e != null && e.level == 0 && items.indexOf(e) > 0
     fun canOutdent(e: Entry?) = e != null && e.level == 1

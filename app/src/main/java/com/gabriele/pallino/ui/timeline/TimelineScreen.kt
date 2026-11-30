@@ -142,31 +142,11 @@ fun TimelineScreen(
             val place = selectedSpace?.name ?: "All spaces"
             val bar = BarPlace(selectedSpace, state.spaces.values.toList(), "$title · ${summary(state)}")
             Box(Modifier.statusBarsPadding()) { MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, place = bar) }
-            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = HeaderSizes.chipsBottom - 4.dp)) {
+            Column(Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = if (Appearance.compact) 2.dp else 8.dp)) {
                 // small, the title is in the bar
                 if (!Appearance.compact) OverviewTitle(title, h, summary(state), Modifier.collapsible(collapsing), place = place)
-                // today and the days after it
-                Row(Modifier.fillMaxWidth().padding(top = if (Appearance.compact) 10.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    state.days.forEach { d ->
-                        val on = d.day == day
-                        Column(
-                            Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(if (on) h.strong else Color.Transparent)
-                                .clickable(role = Role.Tab, onClickLabel = "Show ${dateLabel(d.day)}") { onAction(TimelineAction.DayPicked(d.day)) }
-                                .padding(vertical = if (Appearance.compact) 5.dp else 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            val fg = if (on) h.onStrong else h.fg
-                            Text(d.day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH), color = fg.copy(alpha = 0.8f), fontSize = 12.sp)
-                            Text("${d.day.dayOfMonth}", color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            // a dot when there is something to do
-                            Box(Modifier.size(5.dp).background(if (d.open > 0) fg else Color.Transparent, CircleShape))
-                        }
-                    }
-                }
+                // the week of the day shown, and the month under its handle
+                DayPicker(day, state.today, state::openOn, h) { onAction(TimelineAction.DayPicked(it)) }
             }
 
             Column(

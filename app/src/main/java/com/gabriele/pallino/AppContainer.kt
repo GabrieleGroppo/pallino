@@ -73,6 +73,8 @@ class AppContainer(
     network: kotlinx.coroutines.flow.Flow<Unit>? = null,
     /** What Add has written and not saved; none in tests that don't need it. */
     val drafts: CaptureDraftRepository? = null,
+    /** Where the cursor was left in each note, on this phone; none in tests that don't need it. */
+    val noteCursors: com.gabriele.pallino.data.notes.NoteCursorRepository? = null,
     /** The pictures of the notes, in the app's files; none in tests that don't need them. */
     val attachments: com.gabriele.pallino.data.attachments.AttachmentRepository? = null,
     /** The pictures of the notes on Pallino Cloud; none in tests that don't need them. */

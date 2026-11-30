@@ -236,8 +236,13 @@ le fatte in fondo. Sotto, la **timeline**: le task con un'ora, dalla prima, ognu
 sinistra l'ora d'inizio e, se il blocco è abbastanza lungo, quella di fine. Tra due task il **tempo libero** (da un quarto
 d'ora in su), oggi la linea rossa di **Now**; una task in corso si riempie man mano e dice quanto manca ("Now · 50 min
 left"); una che comincia prima che finisca quella sopra dice *Overlaps*. Un tocco apre la task, il cerchio la spunta (con
-Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("7 to do, 1 done · 4 h 15 min planned") e i sette
-giorni da oggi, con un punto dove c'è qualcosa da fare: toccandone uno si vede il suo piano. Le ripetizioni compaiono
+Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("7 to do, 1 done · 4 h 15 min planned") e la
+**settimana** del giorno mostrato, da lunedì a domenica, con un punto dove c'è qualcosa da fare e oggi cerchiato:
+toccando un giorno si vede il suo piano, anche di un giorno passato (ciò che c'era quel giorno, le fatte barrate); uno
+swipe la porta alla settimana prima o dopo. Sotto, una **maniglia**: tirata giù (o toccata) apre il **mese**, con le frecce
+per i mesi prima e dopo (anche con uno swipe) e gli stessi punti; un giorno toccato si apre e il mese si richiude, e
+spinta su la maniglia lo richiude. Lontano da oggi compare **Today**, che ci torna. Un nuovo giorno riparte da oggi. Gli
+eventi dei calendari si leggono una settimana alla volta. Le ripetizioni compaiono
 solo al loro prossimo giorno. Nella barra in basso va dopo Focus; chi aveva già scelto l'ordine delle schede la trova in
 fondo e la sposta o la nasconde da Profilo → *Navigation*.
 
@@ -446,6 +451,10 @@ pagina: a sinistra il progetto (un chip con il suo menu, se lo spazio ha progett
 Edit ↔ Preview, solo icona (matita, occhio). In Edit, con la tastiera aperta, quello che si tocca scrivendo sale in una
 riga sua, sopra quella in fondo: *AI* e *N tasks* per una nota, lo stile e i rientri per una lista (le cui azioni
 restano in fondo, dopo il progetto). I tag restano nel testo.
+**Si riprende da dove si era**: Pallino ricorda dove era il cursore in ogni nota (in una lista, l'elemento e il punto in
+esso), anche dopo aver chiuso l'app. *Edit* lo rimette lì, con la tastiera, e il testo scorre fino a quella riga, a un
+terzo della pagina. Le posizioni restano sul telefono (`note-cursors.json` fuori dai backup, le ultime 200 note): non
+vanno nei backup né in Pallino Cloud.
 
 **Selezione multipla**: in Notes e nell'archivio, una pressione lunga su una scheda la seleziona; da lì un tocco
 aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate,
@@ -842,14 +851,16 @@ ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla c
 
 **Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
-Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina: campo e tastiera
+Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina (non in quella di una nota, dove tirare giù è risalire il testo o scrivere): campo e tastiera
 si aprono subito. Si torna usando la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 
 **Tasks**: elenco raggruppato per giorno, con in cima **Inbox** per le task senza data (una task senza
 data resta senza data, anche con una scadenza: non diventa "oggi"; solo un orario da solo, "at 6pm", vuol dire oggi;
-nella Inbox le task con la scadenza più vicina stanno in cima), filtro per spazio, task spuntabili,
-foglio **Filtri**, che si sommano tra loro:
+nella Inbox le task con la scadenza più vicina stanno in cima), filtro per spazio, task spuntabili. Le righe sono
+compatte: titolo, spazio e icone con i valori (il bersaglio e la data della scadenza, la freccia e il titolo della task
+madre), senza descrizione (è nella pagina della task) né le parole *Deadline* o *Subtask of*; TalkBack le legge intere.
+Foglio **Filtri**, che si sommano tra loro:
 - *Priority*: Any, !!!, !!, !, *No priority*;
 - *When*: Any, *Overdue* (aperte, con il giorno o la scadenza passati), *Today* e *Next 7 days* (con il giorno o la scadenza), *With a deadline*, *No date* (nella Inbox, anche con una scadenza);
 - *Project*: Any, *No project* (anche su tutti gli spazi) e, scelto uno spazio, i suoi progetti (gli stessi dei chip in alto);
