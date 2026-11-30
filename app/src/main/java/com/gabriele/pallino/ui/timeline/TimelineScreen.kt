@@ -41,10 +41,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
@@ -66,7 +64,6 @@ import com.gabriele.pallino.logic.dayLabel
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.durationLabel
 import com.gabriele.pallino.logic.prioMarks
-import com.gabriele.pallino.logic.prioLabel
 import com.gabriele.pallino.logic.tasks.statusAt
 import com.gabriele.pallino.logic.timeline.TimelineItem
 import com.gabriele.pallino.ui.AppIcons
@@ -320,13 +317,8 @@ private fun Where(t: Task, c: Space, state: TimelineUiState, elsewhere: Boolean 
                 Text(p, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
-        if (!elsewhere) state.parentTitles[t.id]?.let { p ->
-            Meta(said = "Part of “$p”") {
-                Icon(AppIcons.Subtask, null, tint = Ink.Muted, modifier = Modifier.size(14.dp))
-                Text(p, color = Ink.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (!elsewhere && t.prio < 4) Meta(said = prioLabel(t.prio)) {
+        if (!elsewhere) state.parentTitles[t.id]?.let { p -> Meta { Text("Part of “$p”", color = Ink.Muted, fontSize = 13.sp) } }
+        if (!elsewhere && t.prio < 4) Meta {
             val col = if (t.prio == 1) Ink.Text else Ink.Muted
             Icon(AppIcons.FlagFilled, null, tint = col, modifier = Modifier.size(14.dp))
             Text(prioMarks(t.prio), color = col, fontSize = 13.sp, fontWeight = if (t.prio == 1) FontWeight.Bold else FontWeight.Medium)
@@ -335,12 +327,9 @@ private fun Where(t: Task, c: Space, state: TimelineUiState, elsewhere: Boolean 
     }
 }
 
-/** An icon and its value in a task's row; [said] reads it out whole where the icon stands for a word. */
 @Composable
-private fun Meta(said: String? = null, content: @Composable RowScope.() -> Unit) = Row(
-    if (said != null) Modifier.clearAndSetSemantics { contentDescription = said } else Modifier,
-    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), content = content,
-)
+private fun Meta(content: @Composable RowScope.() -> Unit) =
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), content = content)
 
 /** A task of the day with no time: why it is today (left behind, its deadline) and how long it takes. */
 @Composable
@@ -353,21 +342,20 @@ private fun AnytimeRow(t: Task, c: Space, state: TimelineUiState, onOpen: () -> 
                 Title(t)
                 Where(t, c, state) {
                     val left = t.day?.isBefore(day) == true
-                    // in red when late: the icon says which date it is
                     when {
-                        left -> Meta(said = "Overdue · ${dateLabel(t.day)}") {
+                        left -> {
                             Icon(AppIcons.CalSmall, null, tint = Ink.Danger, modifier = Modifier.size(14.dp))
-                            Text(dateLabel(t.day), color = Ink.Danger, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text("Overdue · ${dateLabel(t.day)}", color = Ink.Danger, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         }
                         t.day == null && t.deadline != null -> {
                             val passed = t.deadline.isBefore(day)
                             val colour = if (passed) Ink.Danger else Ink.Muted
                             val at = if (t.deadlineTime.isEmpty()) "" else ", ${t.deadlineTime}"
-                            val shown = if (passed) deadlineLabel(t).orEmpty() else "Today$at"
-                            Meta(said = if (passed) "Deadline passed · ${deadlineLabel(t)}" else "Deadline today$at") {
-                                Icon(AppIcons.Deadline, null, tint = colour, modifier = Modifier.size(14.dp))
-                                Text(shown, color = colour, fontSize = 13.sp, fontWeight = if (passed) FontWeight.Medium else FontWeight.Normal)
-                            }
+                            Icon(AppIcons.Deadline, null, tint = colour, modifier = Modifier.size(14.dp))
+                            Text(
+                                if (passed) "Deadline passed · ${deadlineLabel(t)}" else "Deadline today$at",
+                                color = colour, fontSize = 13.sp, fontWeight = if (passed) FontWeight.Medium else FontWeight.Normal,
+                            )
                         }
                     }
                     t.duration?.let { d ->

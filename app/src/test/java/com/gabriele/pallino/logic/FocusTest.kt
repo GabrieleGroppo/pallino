@@ -62,32 +62,4 @@ class FocusTest {
         assertEquals(listOf("Deadline passed"), rank(Task(tid(1), sid(0), "Send the slides", deadline = noon.now.toLocalDate().plusDays(-1)), noon).reasons)
         assertEquals(Bucket.Now, rank(Task(tid(1), sid(0), "Send the slides", deadline = noon.now.toLocalDate().plusDays(-1)), noon).bucket)
     }
-
-    @Test
-    fun aListShowsEachReasonAsItsValueBesideAnIconAndSaysItWhole() {
-        val day = noon.now.toLocalDate()
-        val slides = Task(tid(1), sid(0), "Send the slides", prio = 2, day = day, deadline = day.plusDays(1), deadlineTime = "12:00 PM", who = ME)
-        val shared = noon.copy(withOthers = setOf(sid(0)))
-        assertEquals(
-            listOf(
-                Mark(Mark.About.Priority, "!!", "!! High"),
-                Mark(Mark.About.Day, "Today", "Due today"),
-                Mark(Mark.About.Deadline, "Tomorrow 12:00 PM", "Deadline tomorrow 12:00 PM"),
-                Mark(Mark.About.Assigned, "You", "Assigned to you"),
-            ),
-            rank(slides, shared).marks,
-        )
-        // late, of either kind
-        val late = rank(Task(tid(2), sid(0), "Pay the bill", day = day.minusDays(2), deadline = day.minusDays(1)), noon)
-        assertEquals(listOf(Mark(Mark.About.Late, "Overdue", "Overdue"), Mark(Mark.About.DeadlinePassed, "Passed", "Deadline passed")), late.marks)
-        assertEquals(listOf(Mark(Mark.About.Deadline, "In 3 days", "Deadline in 3 days")), rank(Task(tid(3), sid(0), "Renew", deadline = day.plusDays(3)), noon).marks)
-        // in progress has no mark: the ring says it
-        assertEquals(emptyList<Mark>(), rank(Task(tid(4), sid(0), "Sketch", started = true), noon).marks)
-        // a step of something: the task it is part of
-        val parent = Task(tid(5), sid(0), "Charity dinner")
-        val step = rankAll(listOf(parent, Task(tid(6), sid(0), "Choose the main", parentId = parent.id)), noon).single()
-        assertEquals(Mark(Mark.About.Part, "Charity dinner", "Part of “Charity dinner”"), step.marks.first())
-        // the marks say what the reasons say
-        assertEquals(rank(slides, shared).reasons, rank(slides, shared).marks.map { it.said })
-    }
 }

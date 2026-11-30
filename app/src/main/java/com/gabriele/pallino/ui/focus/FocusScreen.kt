@@ -64,7 +64,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -81,7 +80,6 @@ import com.gabriele.pallino.data.tasks.TaskStatus
 import com.gabriele.pallino.logic.tasks.statusAt
 import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.logic.Bucket
-import com.gabriele.pallino.logic.Mark
 import com.gabriele.pallino.logic.Ranked
 import com.gabriele.pallino.logic.rank
 import com.gabriele.pallino.logic.prioMarks
@@ -274,42 +272,19 @@ private fun FocusRow(n: Int, r: Ranked, c: Space, inProgress: Boolean, onOpen: (
                     Box(Modifier.size(7.dp).background(c.main, CircleShape))
                     Text(c.name, color = c.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
-                r.marks.forEach { MarkChip(it) }
+                r.reasons.forEach { reason ->
+                    Box(
+                        Modifier.height(24.dp).background(Ink.Chip, RoundedCornerShape(12.dp)).padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(reason, color = Ink.Muted, fontSize = 12.sp)
+                    }
+                }
             }
             Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(1.dp).background(Ink.Line))
         }
     }
 }
-
-/** A reason for the rank, in a list: its icon and its value alone ("!!", "Tomorrow"); read out whole. */
-@Composable
-private fun MarkChip(m: Mark) {
-    val late = m.about == Mark.About.Late || m.about == Mark.About.DeadlinePassed
-    val urgent = m.about == Mark.About.Priority && m.value == prioMarks(1)
-    val tint = if (late) Ink.Danger else if (urgent) Ink.Text else Ink.Muted
-    Row(
-        Modifier
-            .height(24.dp)
-            .background(Ink.Chip, RoundedCornerShape(12.dp))
-            .padding(horizontal = 8.dp)
-            .clearAndSetSemantics { contentDescription = m.said },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Icon(m.about.icon, null, tint = tint, modifier = Modifier.size(13.dp))
-        Text(m.value, color = tint, fontSize = 12.sp, fontWeight = if (late || urgent) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
-    }
-}
-
-private val Mark.About.icon: ImageVector
-    get() = when (this) {
-        Mark.About.Priority -> AppIcons.FlagFilled
-        Mark.About.Day, Mark.About.Late -> AppIcons.CalSmall
-        Mark.About.Deadline, Mark.About.DeadlinePassed -> AppIcons.Deadline
-        Mark.About.Assigned -> AppIcons.Person
-        Mark.About.Prompt -> AppIcons.Sparkle
-        Mark.About.Part -> AppIcons.Subtask
-    }
 
 // ---------------------------------------------------------------- swipe review
 
@@ -513,7 +488,7 @@ private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, pl
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, t.time, h)
                 t.duration?.let { CardMeta(AppIcons.Hourglass, durationLabel(it), h) }
-                deadlineLabel(t)?.let { CardMeta(AppIcons.Deadline, it, h, said = "Deadline $it") }
+                deadlineLabel(t)?.let { CardMeta(AppIcons.Deadline, "Deadline $it", h) }
                 if (t.prio < 4) CardMeta(AppIcons.FlagFilled, prioMarks(t.prio), h)
                 t.tags.forEach { Text("#$it", color = h.fg, fontSize = 14.sp) }
             }
@@ -549,11 +524,8 @@ private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, pl
 }
 
 @Composable
-private fun CardMeta(icon: ImageVector, text: String, h: Header, said: String? = null) {
-    Row(
-        if (said != null) Modifier.clearAndSetSemantics { contentDescription = said } else Modifier,
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
+private fun CardMeta(icon: ImageVector, text: String, h: Header) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Icon(icon, null, tint = h.fg, modifier = Modifier.size(15.dp))
         Text(text, color = h.fg, fontSize = 14.sp)
     }

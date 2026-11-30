@@ -24,19 +24,7 @@ enum class Bucket(val title: String, val hint: String) {
     Later("Later", "Can wait"),
 }
 
-/**
- * [reasons] are said whole ("Deadline tomorrow 5:00 PM"), as the review and a task's page show them; [marks] are the
- * same reasons as a list shows them, an icon beside the value alone.
- */
-data class Ranked(val task: Task, val score: Int, val reasons: List<String>, val bucket: Bucket, val marks: List<Mark> = emptyList())
-
-/**
- * A reason as a list shows it: what it is [about], for its icon, and its [value] alone ("!!", "Tomorrow 5:00 PM");
- * [said] is the whole reason, for whoever can't see the icon. In progress has none: the task's ring says it.
- */
-data class Mark(val about: About, val value: String, val said: String) {
-    enum class About { Priority, Day, Late, Deadline, DeadlinePassed, Assigned, Prompt, Part }
-}
+data class Ranked(val task: Task, val score: Int, val reasons: List<String>, val bucket: Bucket)
 
 /**
  * What a space's prompt asks for, as the rule-based stand-in for the AI reads it: the words of sentences
@@ -103,26 +91,18 @@ fun spaceGuide(prompt: String): SpaceGuide {
 fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
     var score = 0
     val reasons = mutableListOf<String>()
-    val marks = mutableListOf<Mark>()
-    fun because(about: Mark.About, value: String, said: String) {
-        reasons += said
-        marks += Mark(about, value, said)
-    }
     when (t.prio) {
-        1 -> { score += 40; because(Mark.About.Priority, prioMarks(1), "!!! Urgent") }
-        2 -> { score += 25; because(Mark.About.Priority, prioMarks(2), "!! High") }
-        3 -> { score += 12; because(Mark.About.Priority, prioMarks(3), "! Medium") }
+        1 -> { score += 40; reasons += "!!! Urgent" }
+        2 -> { score += 25; reasons += "!! High" }
+        3 -> { score += 12; reasons += "! Medium" }
     }
     // no date (Inbox): nothing for the day
     t.day?.let { date ->
         val day = daysFrom(context.now.toLocalDate(), date)
         when {
-            day < 0 -> { score += 35; because(Mark.About.Late, "Overdue", "Overdue") }
-            day == 0 -> {
-                score += 30
-                if (t.time.isNotEmpty()) because(Mark.About.Day, "Today ${t.time}", "Today ${t.time}") else because(Mark.About.Day, "Today", "Due today")
-            }
-            day == 1 -> { score += 15; because(Mark.About.Day, "Tomorrow", "Tomorrow") }
+            day < 0 -> { score += 35; reasons += "Overdue" }
+            day == 0 -> { score += 30; reasons += if (t.time.isNotEmpty()) "Today ${t.time}" else "Due today" }
+            day == 1 -> { score += 15; reasons += "Tomorrow" }
             day <= 7 -> score += 5
         }
     }
@@ -133,17 +113,17 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
         val at = if (t.deadlineTime.isEmpty()) "" else " ${t.deadlineTime}"
         val passed = d < 0 || (d == 0 && timeOf(t.deadlineTime)?.isBefore(context.now.toLocalTime()) == true)
         when {
-            passed -> { score += 60; because(Mark.About.DeadlinePassed, "Passed", "Deadline passed") }
-            d == 0 -> { score += 55; because(Mark.About.Deadline, "Today$at", "Deadline today$at") }
-            d == 1 -> { score += 40; because(Mark.About.Deadline, "Tomorrow$at", "Deadline tomorrow$at") }
-            d <= 3 -> { score += 25; because(Mark.About.Deadline, "In $d days", "Deadline in $d days") }
+            passed -> { score += 60; reasons += "Deadline passed" }
+            d == 0 -> { score += 55; reasons += "Deadline today$at" }
+            d == 1 -> { score += 40; reasons += "Deadline tomorrow$at" }
+            d <= 3 -> { score += 25; reasons += "Deadline in $d days" }
             d <= 7 -> score += 10
         }
     }
     // started, by hand or by its time: better finished than left halfway
     if (t.statusAt(context.now) == TaskStatus.InProgress) { score += 20; reasons += "In progress" }
     when (t.who) {
-        ME -> if (t.space in context.withOthers) { score += 10; because(Mark.About.Assigned, "You", "Assigned to you") }
+        ME -> if (t.space in context.withOthers) { score += 10; reasons += "Assigned to you" }
         "" -> Unit // nobody's: no change
         else -> score -= 5 // someone else owns it
     }
@@ -154,11 +134,11 @@ fun rank(t: Task, context: FocusContext = FocusContext()): Ranked {
         val hit = g.focus.entries.firstOrNull { it.key in text }?.value
         val wait = g.later.entries.firstOrNull { it.key in text }?.value
         when {
-            hit != null -> { score += 15; because(Mark.About.Prompt, "$hit first", "$space prompt: $hit first") }
-            wait != null -> { score -= 15; because(Mark.About.Prompt, "$wait can wait", "$space prompt: $wait can wait") }
+            hit != null -> { score += 15; reasons += "$space prompt: $hit first" }
+            wait != null -> { score -= 15; reasons += "$space prompt: $wait can wait" }
         }
     }
-    return Ranked(t, score, reasons, bucketFor(score), marks)
+    return Ranked(t, score, reasons, bucketFor(score))
 }
 
 private fun bucketFor(score: Int) = when {
@@ -180,11 +160,7 @@ fun rankAll(tasks: List<Task>, context: FocusContext = FocusContext()): List<Ran
             val parent = t.parentId?.let(byId::get) ?: return@map r
             // a step of something important is nearly as important (ranking only: the subtask's own data is untouched)
             val score = maxOf(r.score, rank(parent, context).score - 5)
-            val part = "Part of “${parent.title}”"
-            r.copy(
-                score = score, reasons = listOf(part) + r.reasons, bucket = bucketFor(score),
-                marks = listOf(Mark(Mark.About.Part, parent.title, part)) + r.marks,
-            )
+            r.copy(score = score, reasons = listOf("Part of “${parent.title}”") + r.reasons, bucket = bucketFor(score))
         }
         .sortedWith(compareByDescending<Ranked> { it.score }.thenBy(nullsLast()) { it.task.day }.thenBy(nullsLast()) { it.task.deadline })
 }
