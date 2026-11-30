@@ -18,6 +18,11 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Changed
+
+- Back shows where it goes, as Android asks of apps made for Android 16: from the first page Pallino shrinks over the
+  home screen while the finger moves, and the side menu follows the finger as it closes.
+
 ## [0.19.0] - 2026-11-30
 
 ### Added
