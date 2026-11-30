@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-30
+
 ### Changed
 
 - The app opens on the first tab of the bar, from the left, after it was closed (Focus, unless the tabs were moved in
