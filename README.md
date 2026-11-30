@@ -242,7 +242,9 @@ solo al loro prossimo giorno. Nella barra in basso va dopo Focus; chi aveva già
 fondo e la sposta o la nasconde da Profilo → *Navigation*.
 
 **I calendari del telefono sulla Timeline**: Profilo → *Timeline* → *Your calendars on Timeline* chiede il permesso di
-leggere i calendari (solo lettura: Pallino non li modifica); poi li elenca per account, e si spuntano quelli da mostrare.
+leggere i calendari (solo lettura: Pallino non li modifica); poi la riga *Calendars on Timeline*, chiusa, dice quali
+sono mostrati e quanti su tutti ("Personale, Lezioni and 1 more · 3 of 8"); toccandola si apre l'elenco per account, in
+cui si spuntano quelli da mostrare, e toccandola di nuovo si richiude.
 Se il permesso è stato negato, la riga apre la pagina di Pallino nelle impostazioni del telefono. I loro eventi sono
 sulla linea insieme alle task, in ogni spazio: una pillola bordata del colore del calendario, con l'icona del
 calendario e senza cerchio (non c'è niente da spuntare); sotto il titolo l'ora, il calendario e il luogo. Il loro tempo

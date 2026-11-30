@@ -130,7 +130,6 @@ object AppIcons {
     val FocusChosen = strokeAndFill(circle(12f, 12f, 9f), circle(12f, 12f, 5.5f))
     /** A deadline: a target, with a pallino in the middle. */
     val Deadline = strokeAndFill(circle(12f, 12f, 9f) + circle(12f, 12f, 5f), circle(12f, 12f, 1.8f))
-    val StarFilled = stroke("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z", filled = true)
     val Snooze = stroke("M12 7v5l3 2M21 12a9 9 0 1 1-2.6-6.4M21 3v5h-5", 2.2f)
     val Skip = stroke("M6 6l8 6-8 6zM18 6v12", 2.2f)
     val Undo = stroke("M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3")
