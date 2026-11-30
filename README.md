@@ -871,6 +871,9 @@ e Notes. Le frecce le spostano su e giù e l'interruttore nasconde Focus e Timel
 l'anteprima si aggiorna subito, **Done** chiude e **Reset** ripristina l'ordine iniziale. Nascondere una voce cambia solo la barra: i suoi dati e
 i collegamenti interni restano. Ordine e
 visibilità sono salvati nel database e nei backup; impostazioni vecchie o incomplete vengono normalizzate.
+**La prima voce da sinistra è la pagina di partenza**: l'app, riaperta dopo essere stata chiusa, parte da lì (Focus,
+se l'ordine non è cambiato; la prima visibile, se Focus è nascosto), e l'Indietro torna lì prima di uscire dall'app. Riaperta
+dall'icona mentre era in background, resta dov'era (`AppNavigation.start`).
 La configurazione è un modello immutabile (`NavigationPreferences`), con un unico renderer `BottomNav` per tutte
 le schermate, e non una serie di condizioni replicate per ogni tab.
 

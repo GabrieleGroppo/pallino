@@ -18,6 +18,11 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Changed
+
+- The app opens on the first tab of the bar, from the left, after it was closed (Focus, unless the tabs were moved in
+  Profile → Navigation bar), and Back ends there before leaving the app. It opened on Tasks whatever the order.
+
 ### Fixed
 
 - A pull down could open Search when it wasn't meant to: Profile → Navigation → Pull down for Search turns the gesture

@@ -137,6 +137,14 @@ import com.gabriele.pallino.ui.notes.LocalDiagrams
 
 enum class Screen { Capture, Search, Focus, Pomodoro, Timeline, Tasks, Notes, Archive, Templates, Note, Task, Profile, Account, Space, Keys }
 
+/** The page of a tab of the bar. */
+private fun screenOf(tab: NavTab) = when (tab) {
+    NavTab.Tasks -> Screen.Tasks
+    NavTab.Focus -> Screen.Focus
+    NavTab.Timeline -> Screen.Timeline
+    NavTab.Notes -> Screen.Notes
+}
+
 /** The overviews, with ☰ and the swipe that opens the side menu. */
 private val MENU_SCREENS = setOf(Screen.Tasks, Screen.Notes, Screen.Focus, Screen.Timeline)
 
@@ -217,7 +225,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     val taskTrail = navigation.taskTrail
     var openSpace by navigation::openSpace
     var addBack by navigation::addBack
-    // the spaces and projects in a drawer, Add as the + over the lists, Tasks where Back ends
+    // the spaces and projects in a drawer, Add as the + over the lists, the first tab where Back ends
     val sideMenuModel: SideMenuViewModel = viewModel(factory = SideMenuViewModel.factory(container))
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val gestures = remember { PageGestures() }
@@ -228,12 +236,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
 
     fun nav(tab: NavTab) {
         tasksNoteFilter = null
-        screen = when (tab) {
-            NavTab.Tasks -> Screen.Tasks
-            NavTab.Focus -> Screen.Focus
-            NavTab.Timeline -> Screen.Timeline
-            NavTab.Notes -> Screen.Notes
-        }
+        screen = screenOf(tab)
     }
 
     fun openSearch() {
@@ -343,6 +346,11 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // the app was started by New task (the shortcut or the widget): nothing is drawn until Add is there, so the screen
     // the app opens on isn't seen for a moment first
     var startingNewTask by remember { mutableStateOf(open == Open.NewTask) }
+    // the first tab of the bar: the app opened after it was closed starts there, and Back ends there. Before what the
+    // app was opened for (below), which may open another page
+    LaunchedEffect(app.isLoading, app.firstTab) {
+        if (!app.isLoading) navigation.start(screenOf(app.firstTab))
+    }
     LaunchedEffect(open, app.isLoading, app.hasUser) {
         if (open != null && !app.isLoading && app.hasUser) {
             val hasDraft = capture.text.text.isNotBlank() || capture.title.text.isNotBlank() || capture.body.text.isNotBlank() || capture.list.body().isNotBlank()
@@ -425,7 +433,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
     // No name saved (first launch, or after Erase data): start over from the welcome screen.
     LaunchedEffect(app.isLoading, app.hasUser) {
         if (!app.isLoading && !app.hasUser) {
-            screen = Screen.Tasks
+            screen = navigation.home
             tasksNoteFilter = null
             taskTrail.clear()
             capture.emptied()
@@ -438,19 +446,20 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
         if (drawer.isOpen && screen !in MENU_SCREENS) drawer.snapTo(DrawerValue.Closed)
     }
 
-    BackHandler(enabled = app.hasUser && (screen != Screen.Tasks || tasksNoteFilter != null)) {
+    // Back ends on the first tab of the bar (navigation.home), from where it leaves the app
+    BackHandler(enabled = app.hasUser && (screen != navigation.home || tasksNoteFilter != null)) {
         when (screen) {
             Screen.Note -> screen = noteBack
-            Screen.Search -> navigation.backFromSearch(Screen.Tasks)
+            Screen.Search -> navigation.backFromSearch(navigation.home)
             Screen.Task -> taskBackStep()
-            // only with the tasks of one note shown: back to the note
-            Screen.Tasks -> screen = Screen.Note.also { tasksNoteFilter = null }
+            // with the tasks of one note shown: back to the note
+            Screen.Tasks -> if (tasksNoteFilter != null) screen = Screen.Note.also { tasksNoteFilter = null } else screen = navigation.home
             // Add goes back to where its + was
             Screen.Capture -> if (capture.fromOutside) leaveAdd() else screen = addBack
             Screen.Space, Screen.Account, Screen.Keys -> screen = Screen.Profile
             Screen.Archive, Screen.Templates -> screen = Screen.Notes
             Screen.Pomodoro -> screen = Screen.Focus
-            else -> screen = Screen.Tasks
+            else -> screen = navigation.home
         }
     }
 
@@ -548,7 +557,7 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                     toaster = toaster,
                     // no link yet: the dialog asks for one
                     onJoinSpace = { container.openedInvite.value = "" },
-                    onBack = { screen = Screen.Tasks },
+                    onBack = { screen = navigation.home },
                     onOpenSpace = {
                         openSpace = it
                         screen = Screen.Space

@@ -29,6 +29,28 @@ class AppNavigation {
     var addBack by mutableStateOf(Screen.Tasks)
 
     /**
+     * The first tab of the bar, from the left: where the app opens after it was closed, and where Back ends. Tasks until
+     * the settings are read ([start]).
+     */
+    var home by mutableStateOf(Screen.Tasks)
+        private set
+    private var started = false
+
+    /**
+     * The settings are read, and [first] is the first tab of the bar. The app, opened just now, starts there, once; a
+     * tab moved later changes only where Back ends, not the page shown.
+     */
+    fun start(first: Screen) {
+        home = first
+        if (started) return
+        started = true
+        // nothing opened meanwhile (a notification opens its page after this)
+        if (screen == Screen.Tasks) screen = first
+        if (taskBack == Screen.Tasks) taskBack = first
+        if (addBack == Screen.Tasks) addBack = first
+    }
+
+    /**
      * A page Search was opened from, with what Back from it needs: Search opens other notes and tasks, which take the
      * place of the ones it was opened over.
      */

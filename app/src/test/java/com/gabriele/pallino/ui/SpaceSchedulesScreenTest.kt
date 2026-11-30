@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.TASKS_FIRST
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -46,6 +47,7 @@ class SpaceSchedulesScreenTest {
     @Test fun notificationTaskAndItsSpaceWinOverAnActiveDifferentSchedule() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
         app.store.completeOnboarding("Ada", "")
+        app.store.navigation = TASKS_FIRST
         val work = app.store.addSpace("Work", 0)
         val task = app.store.addTask(Task(tid(0), work, "Notification target"))
         app.store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = sid(0), days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
@@ -60,6 +62,7 @@ class SpaceSchedulesScreenTest {
     @Test fun normalOpeningAppliesSchedules() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
         app.store.completeOnboarding("Ada", "")
+        app.store.navigation = TASKS_FIRST
         val work = app.store.addSpace("Work", 0)
         app.store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = work, days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
         rule.setContent { Pallino(open = Open.App) }
@@ -71,6 +74,7 @@ class SpaceSchedulesScreenTest {
     @Test fun returningToAnExistingDraftKeepsItsTextAndSpace() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
         app.store.completeOnboarding("Ada", "")
+        app.store.navigation = TASKS_FIRST
         val work = app.store.addSpace("Work", 0)
         var opening by mutableStateOf<Open?>(null)
         rule.setContent { Pallino(open = opening, onOpened = { opening = null }) }
