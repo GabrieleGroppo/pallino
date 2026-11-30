@@ -42,7 +42,7 @@ jobs:
           fetch-depth: 0 # the release notes list the commits since the last release
       # Shift left: a key or password in a commit stops the build before anything is published.
       - name: Secret scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: false
