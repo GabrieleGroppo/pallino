@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-11-30
+
 ### Changed
 
 - Notes have no title over their text: a note or a bookmark is its text, on its page, on Add, in its card and in its
