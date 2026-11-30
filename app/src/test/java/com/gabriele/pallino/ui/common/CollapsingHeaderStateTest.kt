@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.common
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import org.junit.Assert.assertEquals
@@ -38,5 +39,13 @@ class CollapsingHeaderStateTest {
         assertEquals(200f, h.offset)
         assertEquals(30f, h.downAtTheStart(30f))
         assertEquals(170f, h.offset)
+    }
+
+    /** The bar's title reads how far the header has gone before the header is measured: it must hear of both. */
+    @Test fun whatReadsHowFarItHasGoneHearsOfTheHeaderMeasuredAndMoved() {
+        val h = CollapsingHeaderState()
+        val read = mutableSetOf<Any>()
+        Snapshot.observe(readObserver = { read += it }) { h.collapsed }
+        assertEquals(2, read.size)
     }
 }

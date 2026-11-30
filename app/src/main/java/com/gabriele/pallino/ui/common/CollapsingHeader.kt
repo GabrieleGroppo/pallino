@@ -27,11 +27,16 @@ class CollapsingHeaderState(initial: Float = 0f) {
     var offset by mutableFloatStateOf(initial)
         private set
 
-    /** The part's whole height, as last measured. */
-    internal var height = 0f
+    /** The part's whole height, as last measured: state too, so [collapsed] read before the first measure hears of it. */
+    internal var height by mutableFloatStateOf(0f)
 
-    /** 0 when the part is all there, 1 when it has gone. */
-    val collapsed: Float get() = if (height > 0f) (offset / height).coerceIn(0f, 1f) else 0f
+    /** 0 when the part is all there, 1 when it has gone. It reads both states, whatever their values, so its readers follow them. */
+    val collapsed: Float
+        get() {
+            val gone = offset
+            val whole = height
+            return if (whole > 0f) (gone / whole).coerceIn(0f, 1f) else 0f
+        }
 
     val connection: NestedScrollConnection = object : NestedScrollConnection {
         // going towards the end: the part goes up first, then the page scrolls

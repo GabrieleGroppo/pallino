@@ -156,7 +156,7 @@ private fun FocusList(
 
     val h = selectedSpace?.header ?: NeutralHeader
     val place = BarPlace(selectedSpace, state.spaces, "${ranked.size} open, most important first")
-    // scrolling the ranking takes the title up; Review today stays
+    // scrolling the ranking takes the title up; Pallino, with Review today, stays
     val collapsing = rememberCollapsingHeaderState()
     Box(Modifier.fillMaxSize()) {
     // all the spaces: their colours behind the header, in high colour
@@ -172,43 +172,14 @@ private fun FocusList(
             Modifier.padding(start = 24.dp, end = 20.dp, top = if (Appearance.compact) 12.dp else HeaderSizes.titleTop, bottom = if (Appearance.compact) 12.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            // the title and Pallino go up together as the ranking scrolls
-            Column(Modifier.collapsible(collapsing), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                // small, the title is in the bar
-                if (!Appearance.compact) OverviewTitle(
-                    "Focus", h, "${ranked.size} open, ranked by importance",
-                    place = selectedSpace?.name ?: "All spaces", summaryIcon = AppIcons.Sparkle,
-                )
-                PallinoCard(state.pallino, h, state.today)
-            }
-            // review today, Tinder style
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(h.fill)
-                    .clickable(enabled = today > 0, role = Role.Button, onClick = onReview)
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Box(Modifier.size(48.dp).background(h.strong, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(AppIcons.StarFilled, null, tint = h.onStrong, modifier = Modifier.size(24.dp))
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Review today", color = h.fg, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (today > 0) "$today " + (if (today == 1) "task" else "tasks") + ", most important first. Swipe through them."
-                        else "Nothing left for today.",
-                        color = h.fg.copy(alpha = 0.85f), fontSize = 14.sp, lineHeight = 19.sp,
-                    )
-                }
-                if (today > 0) {
-                    Pill(onClick = onReview, background = h.strong, height = 40.dp, startPad = 16.dp, endPad = 16.dp) {
-                        Text("Start", color = h.onStrong, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+            // small, the title is in the bar
+            if (!Appearance.compact) OverviewTitle(
+                "Focus", h, "${ranked.size} open, ranked by importance",
+                place = selectedSpace?.name ?: "All spaces", summaryIcon = AppIcons.Sparkle,
+                modifier = Modifier.collapsible(collapsing),
+            )
+            // Pallino, with Review today (Tinder style) under its words: it stays as the ranking scrolls
+            PallinoCard(state.pallino, h, state.today, forToday = today, onReview = onReview)
         }
 
         Column(
@@ -517,7 +488,7 @@ private fun TaskCard(t: Task, c: Space, r: Ranked, position: Int, total: Int, pl
             FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (t.time.isNotEmpty()) CardMeta(AppIcons.Clock, t.time, h)
                 t.duration?.let { CardMeta(AppIcons.Hourglass, durationLabel(it), h) }
-                deadlineLabel(t)?.let { CardMeta(AppIcons.CalSmall, "Deadline $it", h) }
+                deadlineLabel(t)?.let { CardMeta(AppIcons.Deadline, "Deadline $it", h) }
                 if (t.prio < 4) CardMeta(AppIcons.FlagFilled, prioMarks(t.prio), h)
                 t.tags.forEach { Text("#$it", color = h.fg, fontSize = 14.sp) }
             }

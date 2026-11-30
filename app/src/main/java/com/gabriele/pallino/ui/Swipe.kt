@@ -63,7 +63,7 @@ val SwipeAction.icon: ImageVector
         SwipeAction.Snooze -> AppIcons.Snooze
         SwipeAction.RemindLater -> AppIcons.Bell
         SwipeAction.Day -> AppIcons.Cal
-        SwipeAction.Deadline -> AppIcons.Flag
+        SwipeAction.Deadline -> AppIcons.Deadline
         SwipeAction.Start -> AppIcons.InProgress
     }
 

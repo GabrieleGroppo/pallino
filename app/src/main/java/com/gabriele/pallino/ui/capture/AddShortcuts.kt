@@ -216,7 +216,7 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
                 onRemove = if (parse.deadlineSet) ({ task(parse.withDeadline(null)) }) else null,
                 groups = listOf(
                     ChoiceGroup("By", offered.mapIndexed { i, (label, word) ->
-                        Choice(label, AppIcons.Alarm, i == on) { task(parse.withDeadline(word, parse.deadlineAt)) }
+                        Choice(label, AppIcons.Deadline, i == on) { task(parse.withDeadline(word, parse.deadlineAt)) }
                     } + Choice("Pick a date…", AppIcons.CalSmall, closes = false) {
                         pickDay = { d -> task(parse.withDeadline(dateWordFor(d, today), parse.deadlineAt)) }
                     }),

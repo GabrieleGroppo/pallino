@@ -295,7 +295,7 @@ internal fun quickToggleIcon(t: QuickToggle): ImageVector = when (t) {
     QuickToggle.Date -> AppIcons.Cal
     QuickToggle.Priority -> AppIcons.Flag
     QuickToggle.Reminder -> AppIcons.Bell
-    QuickToggle.Deadline -> AppIcons.Alarm
+    QuickToggle.Deadline -> AppIcons.Deadline
     QuickToggle.Duration -> AppIcons.Hourglass
     QuickToggle.Tags -> AppIcons.Tag
     QuickToggle.Person -> AppIcons.Person

@@ -181,7 +181,7 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   "10 min before", "1 h before", "1 day before" (se la task ha una data), "This evening", "Tomorrow morning/evening".
   Un promemoria relativo segue la task se la sposti; uno a un momento preciso resta lì.
 
-**Focus** (stella): le task aperte raggruppate per importanza in *Do now*, *Up next* e *Later*,
+**Focus** (il pallino nel cerchio): le task aperte raggruppate per importanza in *Do now*, *Up next* e *Later*,
 ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Una scadenza basta da sola: scaduta (anche
 oggi, passata la sua ora) o di oggi è *Do now*, di domani in cima a *Up next*, entro tre giorni in *Up next*. Nel prototipo la
 "scelta dell'AI" è un punteggio a regole. **Review today** passa le task di oggi una alla volta,
@@ -190,8 +190,9 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 successiva. Finite le altre, la review dice quante ne hai saltate e *Review skipped* le ripropone (nello stesso ordine,
 senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per oggi.
 
-**Pallino in Focus**: sopra *Review today* c'è Pallino, la mascotte, nel suo quadrato notte come nell'icona, con una
-riga che dice come sta e perché. È **felice** per 10 minuti dopo una task fatta (ovunque, non solo in Focus) e quando
+**Pallino in Focus**: in cima a Focus c'è Pallino, la mascotte, nel suo quadrato notte come nell'icona, con una
+riga che dice come sta e perché; sotto, nella stessa card, il pulsante *Review today* con quante task ci sono per oggi
+(senza task per oggi non c'è). La card resta in alto quando la classifica scorre. È **felice** per 10 minuti dopo una task fatta (ovunque, non solo in Focus) e quando
 non resta niente; **preoccupato** se una scadenza è entro due giorni (dice quale) o se una o due task sono in ritardo;
 **triste** con tre task in ritardo o più (giorno o scadenza passati). Conta le task che Focus mostra, quindi lo spazio
 scelto e senza quelle degli altri. Occhi e bocca cambiano con l'umore; ogni tanto sbatte le palpebre e si guarda
@@ -610,7 +611,8 @@ contenuto) e *Save filter* li tiene con un nome; un tocco li applica o li toglie
 elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che lì non c'è non si vede.
 In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
 Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks, *All*, *Notes*,
-*Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e resta piccolo nella barra. In basso solo **Tasks**,
+*Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e nella barra compare dove si è, come in *Small*
+(lo spazio o *All spaces*, e quante cose ci sono). In basso solo **Tasks**,
 **Focus** e **Timeline** (se non sono nascoste) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore
 dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes, una lista da *Lists*,
 il progetto scelto nel menù). Il progetto sta nel riquadro *Project*, anche per le task (un `&progetto` scritto vince),

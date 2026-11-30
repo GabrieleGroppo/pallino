@@ -291,7 +291,7 @@ fun TaskEditor(
 
             Field("Deadline") {
                 Choice("None", deadline == null, c.main) { deadline = null }
-                Choice(deadline?.let { "By " + dateLabel(it) } ?: "Pick a date…", deadline != null, c.main, icon = AppIcons.Alarm) { picker = "deadline" }
+                Choice(deadline?.let { "By " + dateLabel(it) } ?: "Pick a date…", deadline != null, c.main, icon = AppIcons.Deadline) { picker = "deadline" }
             }
 
             // only with a deadline; without a time, it's any time that day

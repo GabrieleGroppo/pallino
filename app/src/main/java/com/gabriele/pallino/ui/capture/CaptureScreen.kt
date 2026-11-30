@@ -1380,7 +1380,7 @@ private fun TaskPreview(task: Task, project: String?, h: Header, modifier: Modif
             whenLabel(task, today)?.let { add(AppIcons.Cal to it) }
             task.duration?.let { add(AppIcons.Hourglass to durationLabel(it)) }
             task.recurrence?.let { add(AppIcons.Repeat to it.label) }
-            deadlineLabel(task)?.let { add(AppIcons.Alarm to "Deadline $it") }
+            deadlineLabel(task)?.let { add(AppIcons.Deadline to "Deadline $it") }
             if (task.prio < 4) add(AppIcons.FlagFilled to prioLabel(task.prio))
             project?.let { add(AppIcons.Folder to it) }
             task.tags.forEach { add(AppIcons.Tag to "#$it") }
