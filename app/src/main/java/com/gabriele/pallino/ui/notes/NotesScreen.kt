@@ -98,7 +98,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.material3.CircularProgressIndicator
+import com.gabriele.pallino.logic.notes.FormatCommand
+import com.gabriele.pallino.logic.notes.formatState
+import com.gabriele.pallino.logic.notes.formatText
 import com.gabriele.pallino.logic.notes.insertPhotoText
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -660,7 +662,8 @@ fun NoteDetailScreen(
     var title by remember(noteId) { mutableStateOf(TextFieldValue(state.shownTitle)) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
     val bodyFocus = remember(noteId) { FocusRequester() }
-    // the top of the buttons floating at the bottom while writing, in the window: the text keeps clear of them
+    // the top of Preview floating at the bottom while a list is written, in the window: its items keep clear of it (a
+    // text's bar is under the room it is written in)
     var floatingTop by remember(noteId) { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
     // Edit puts the cursor back where it was left: the text takes the focus there, and scrolls to it
     var restoring by remember(noteId) { mutableStateOf(false) }
@@ -679,21 +682,28 @@ fun NoteDetailScreen(
         // a title left empty is taken from the text (or a list's items), as on Add
         onAction(NoteAction.Edited(t, b))
     }
+    // what the text was while it is written, for Undo and Redo on the bar over the keyboard
+    val history = remember(noteId) { EditHistory() }
+
+    /** The text as it is now, by typing or as a step of its own ([step]: a command, a picture), and saved. */
+    fun write(next: TextFieldValue, step: Boolean = false) {
+        history.changed(body, next, step)
+        body = next
+        save(b = next.text)
+    }
+
+    /** What the bar asks for, where the cursor is in the text, which has the focus then. */
+    fun format(command: FormatCommand) {
+        val done = formatText(body.text, body.selection.min, body.selection.max, command)
+        write(TextFieldValue(done.text, TextRange(done.start, done.end)), step = true)
+        runCatching { bodyFocus.requestFocus() }
+    }
     // a picture from the system's picker (no permission needed), on its own line where the cursor is
     val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val line = addPicture(uri.toString())
-            if (line == null) toaster.show("Couldn’t read that picture") else {
-                val t = body.text
-                val at = body.selection.max.coerceIn(0, t.length)
-                val before = t.substring(0, at)
-                val lead = if (before.isEmpty() || before.endsWith('\n')) "" else "\n"
-                val after = t.substring(at)
-                val trail = if (after.startsWith('\n')) "" else "\n"
-                val text = before + lead + line + trail + after
-                body = TextFieldValue(text, TextRange((before + lead + line + trail).length))
-                save(b = text)
-            }
+            // on a line of its own, as the web's bar puts it
+            if (line == null) toaster.show("Couldn’t read that picture") else format(FormatCommand.Insert(line))
         }
     }
 
@@ -705,8 +715,7 @@ fun NoteDetailScreen(
             val read = try { readPhoto(uri.toString()) } finally { readingPhoto = false }
             if (read != null) {
                 val e = insertPhotoText(body.text, body.selection.min, body.selection.max, read)
-                body = TextFieldValue(e.text, TextRange(e.cursor))
-                save(b = e.text)
+                write(TextFieldValue(e.text, TextRange(e.cursor)), step = true)
             }
         }
     }
@@ -727,6 +736,7 @@ fun NoteDetailScreen(
         listDraft = if (isList) ListDraft(b).also { d -> kept?.item?.let { d.placeCursor(it, kept.offset) } } else null
         restoring = !isList && at != null
         writtenAt = null
+        history.clear()
         editing = true
     }
 
@@ -1003,7 +1013,7 @@ fun NoteDetailScreen(
                         BasicTextField(
                         value = body,
                         onTextLayout = { bodyLayout = it },
-                        onValueChange = { body = noteTextTyped(body, it); save(b = body.text) },
+                        onValueChange = { write(noteTextTyped(body, it)) },
                         textStyle = NoteText.body.copy(color = h.fg),
                         cursorBrush = SolidColor(h.fg),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -1024,17 +1034,17 @@ fun NoteDetailScreen(
                                 restoring = false
                             }
                         }
-                        // room under the text, out from under the floating buttons, and enough for its last line to go up
-                        // where writing is comfortable (comfortableScroll); a tap there writes at the end
+                        // room under the text, enough for its last line to go up where writing is comfortable
+                        // (comfortableScroll); a tap there writes at the end
                         val under = with(LocalDensity.current) { (bodyScroll.viewportSize * 0.45f).toDp() }
                         Spacer(
-                            Modifier.fillMaxWidth().height(maxOf(FLOATING_ROOM, under)).clickable(interactionSource = null, indication = null) {
+                            Modifier.fillMaxWidth().height(maxOf(TAP_ROOM, under)).clickable(interactionSource = null, indication = null) {
                                 body = body.copy(selection = TextRange(body.text.length))
                                 bodyFocus.requestFocus()
                             },
                         )
                         }
-                        if (bodyFocused) NoteShortcuts(body, state.templates, state.spaces) { body = it; save(b = it.text) }
+                        if (bodyFocused) NoteShortcuts(body, state.templates, state.spaces) { write(it, step = true) }
                     }
                 } else {
                     val shownTitle: @Composable () -> Unit = { Text(shown.title, style = NoteText.title, color = titleInk, modifier = Modifier.padding(bottom = 6.dp)) }
@@ -1146,6 +1156,30 @@ fun NoteDetailScreen(
                     }
                 }
 
+                // writing a text: the bar of what Markdown writes, over the keyboard, and Preview at its end
+                if (editing && listDraft == null && !isList) Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    val formatting = remember(body.text, body.selection) { formatState(body.text, body.selection.min, body.selection.max) }
+                    Box(Modifier.weight(1f)) {
+                        FormatBar(
+                            formatting, h, ::format,
+                            canUndo = history.canUndo,
+                            canRedo = history.canRedo,
+                            onUndo = { history.undo(body)?.let { body = it; save(b = it.text) } },
+                            onRedo = { history.redo(body)?.let { body = it; save(b = it.text) } },
+                            onPicture = { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            onPhotoText = if (isBookmark) null else ({
+                                if (!readingPhoto) pickPhotoText.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }),
+                            readingPhoto = readingPhoto,
+                        )
+                    }
+                    RoundIconButton(AppIcons.Eye, "Preview", { finishEditing() }, size = 56.dp, background = h.strong, tint = h.onStrong)
+                }
+
                 // one row under the text, so the text keeps the room: its project and what to do with the note on the left,
                 // chips that scroll sideways when they don't fit (the actions in the row above while a text note is edited),
                 // and Preview ↔ Edit on the right. The #tags stay in the text.
@@ -1206,29 +1240,14 @@ fun NoteDetailScreen(
             }
         }
 
-        // writing: Preview floats at the bottom of the page, over the room left under the text, and a text note's
-        // Add picture above it
-        if (editing) Column(
+        // writing a list: Preview floats at the bottom of the page, over the room left under its items, which keep clear
+        // of it (a text has it at the end of its bar, under the room it is written in)
+        if (editing && (listDraft != null || isList)) RoundIconButton(
+            AppIcons.Eye, "Preview", { finishEditing() },
             Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding().padding(end = 20.dp, bottom = 20.dp)
                 .onGloballyPositioned { floatingTop = it.boundsInWindow().top },
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            if (listDraft == null && !isList && !isBookmark) Box(contentAlignment = Alignment.Center) {
-                RoundIconButton(
-                    AppIcons.PhotoText, if (readingPhoto) "Reading the photo…" else "Text from a photo",
-                    { if (!readingPhoto) pickPhotoText.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    size = 44.dp, background = h.fill, tint = if (readingPhoto) h.fg.copy(alpha = 0.3f) else h.fg,
-                )
-                if (readingPhoto) CircularProgressIndicator(Modifier.size(28.dp), color = h.fg, strokeWidth = 2.dp)
-            }
-            if (listDraft == null && !isList) RoundIconButton(
-                AppIcons.Picture, "Add a picture",
-                { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                size = 44.dp, background = h.fill, tint = h.fg,
-            )
-            RoundIconButton(AppIcons.Eye, "Preview", { finishEditing() }, size = 56.dp, background = h.strong, tint = h.onStrong)
-        }
+            size = 56.dp, background = h.strong, tint = h.onStrong,
+        )
 
         if (confirmDelete) {
             AlertDialog(
@@ -1445,8 +1464,8 @@ private fun RowChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label
     }
 }
 
-/** The room left under the text being written, so its last lines scroll out from under the floating buttons. */
-private val FLOATING_ROOM = 136.dp
+/** The least room left under the text being written: a tap there writes at its end. */
+private val TAP_ROOM = 48.dp
 
 /** What says whether the line being written in is comfortable: see [comfortableScroll]. */
 private data class Comfort(val focused: Boolean, val layout: TextLayoutResult?, val at: Int, val viewport: Int, val covered: Float)
