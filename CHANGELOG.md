@@ -27,6 +27,8 @@ Tests, docs, refactors and CI get no line.
 
 ### Changed
 
+- What Pallino is (its version and how much it keeps on the phone) opens from its logo at the top of the side menu;
+  Add's logo no longer opens it.
 - Timeline's Today is at the top, beside Search: a calendar with today's date, there whenever today is out of sight
   (another day shown, or another week or month).
 

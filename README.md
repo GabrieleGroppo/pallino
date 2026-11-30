@@ -622,7 +622,7 @@ nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbo
 progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
 sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus e Timeline
 seguono lo spazio), con il suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno
-spazio, in fondo nome e *Profile & settings*. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
+spazio, in fondo nome e *Profile & settings*; il logo in cima apre la scheda con versione e conteggi. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
 mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
 Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes, Focus e Timeline, anche partendo da una task e si
 chiude con la X, uno swipe verso sinistra, un tocco fuori
@@ -714,9 +714,9 @@ salgono foto, nome e conteggi, il titolo della task con la sua descrizione, il n
 una nota non cambiano.
 
 **Logo e colore dell'app**: due pallini bianchi semitrasparenti e una pillola bianca su beige (marrone chiaro,
-`#CBAE8B`), come l'icona. In alto a sinistra su Add il logo è affiancato dalla scritta **pallino** in DM Sans,
-con il punto ingrandito sulla “i”: toccandoli si apre una scheda con versione e conteggi di task, note, template,
-spazi e progetti. La scritta segue il contrasto dell'intestazione, anche con tema scuro e Low colour. Il beige
+`#CBAE8B`), come l'icona. In alto a sinistra su Add e in cima al menù laterale il logo è affiancato dalla scritta
+**pallino** in DM Sans, con il punto ingrandito sulla “i”. Nel menù laterale toccandoli si apre una scheda con versione
+e conteggi di task, note, template, spazi e progetti; su Add sono solo il logo. La scritta segue il contrasto dell'intestazione, anche con tema scuro e Low colour. Il beige
 è anche il colore del benvenuto e della schermata d'avvio. I colori sono in `Brand` (codice) e `@color/brand` (icona).
 
 **Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:
