@@ -9,7 +9,7 @@ plugins {
  */
 android {
     namespace = "com.gabriele.pallino.benchmark"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 28
