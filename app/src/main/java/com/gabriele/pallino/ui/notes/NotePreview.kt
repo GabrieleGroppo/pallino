@@ -26,6 +26,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -167,6 +170,11 @@ fun NotePreview(
     pictures: Map<String, Picture> = emptyMap(),
     /** What comes before the text and scrolls with it (the note's title). */
     header: (@Composable () -> Unit)? = null,
+    /**
+     * The line of the text to start from, a third of the way down, as soon as it is read: where the cursor was. Once
+     * only, and not when the page was scrolled meanwhile.
+     */
+    startLine: Int? = null,
     onToggle: (Int) -> Unit,
 ) {
     val read = rememberRead(body)
@@ -178,7 +186,21 @@ fun NotePreview(
     // the typeface of notes for all that is written in it
     ProvideTextStyle(NoteText.body) {
         ProvideFormulaMeasurer {
-            if (scrollable) LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val list = rememberLazyListState()
+            var started by remember { mutableStateOf(false) }
+            LaunchedEffect(startLine, blocks) {
+                if (!scrollable || started || startLine == null || blocks.isEmpty()) return@LaunchedEffect
+                started = true
+                if (list.firstVisibleItemIndex != 0 || list.firstVisibleItemScrollOffset != 0) return@LaunchedEffect
+                val block = blocks.indexOfLast { it.block.line <= startLine }.coerceAtLeast(0)
+                val index = (if (header != null) 1 else 0) + block
+                list.scrollToItem(index)
+                // the block a third of the way down, with what comes before it above; near the end of the note the
+                // list can't go so far, and the block stays where the end of the text leaves it
+                val shown = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return@LaunchedEffect
+                list.scrollBy(shown.offset - list.layoutInfo.viewportSize.height / 3f)
+            }
+            if (scrollable) LazyColumn(modifier.fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (header != null) item(key = "header", contentType = "header") { header() }
                 if (nothing) item(key = "nothing") { Text("Nothing to preview yet.", color = h.fg) }
                 items(blocks, key = { it.block.line }, contentType = { it.block.kind }) { PreviewBlock(it, h, md, pictures, onToggle) }

@@ -158,7 +158,7 @@ fun Pill(
 typealias NavTab = NavDestination
 
 internal fun navigationIcon(destination: NavTab, selected: Boolean = false): ImageVector = when (destination) {
-    NavTab.Focus -> if (selected) AppIcons.StarFilled else AppIcons.Star
+    NavTab.Focus -> if (selected) AppIcons.FocusChosen else AppIcons.Focus
     NavTab.Timeline -> AppIcons.Timeline
     NavTab.Tasks -> AppIcons.ListCheck
     NavTab.Notes -> AppIcons.NoteDoc

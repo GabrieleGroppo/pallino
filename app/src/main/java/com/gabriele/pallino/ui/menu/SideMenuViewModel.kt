@@ -39,6 +39,12 @@ data class MenuCount(val tasks: Int = 0, val notes: Int = 0) {
 /** A project of a space, as the side menu lists it. */
 data class MenuProject(val project: Project, val count: MenuCount)
 
+/** How much is kept on this device, in the sheet behind the logo at the top of the menu ([PallinoInfoSheet]). */
+data class DataCounts(
+    val openTasks: Int = 0, val doneTasks: Int = 0, val notes: Int = 0, val archived: Int = 0, val templates: Int = 0,
+    val spaces: Int = 0, val projects: Int = 0,
+)
+
 /** A space, its Inbox (what is in none of its projects) and its projects, as the side menu lists them. */
 data class MenuSpace(val space: Space, val count: MenuCount, val inbox: MenuCount, val projects: List<MenuProject>)
 
@@ -56,6 +62,8 @@ data class SideMenuUiState(
     /** Who the user is, at the bottom of the menu. */
     val name: String = "",
     val initials: String = "",
+    /** Everything, for the sheet behind the logo. */
+    val counts: DataCounts = DataCounts(),
 ) {
     fun project(section: MenuSection) = if (section == MenuSection.Tasks) taskProject else noteProject
 }
@@ -113,6 +121,10 @@ class SideMenuViewModel(
             noteProject = noteProject?.takeIf { space != null && it in here },
             name = listOf(s.firstName, s.lastName).filter { it.isNotBlank() }.joinToString(" "),
             initials = s.initials,
+            counts = DataCounts(
+                open.size, c.tasks.size - open.size, shown.size, c.notes.count { !it.isTemplate && it.archived },
+                c.notes.count { it.isTemplate }, c.spaces.size, c.projects.size,
+            ),
         )
     }
 

@@ -18,6 +18,52 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-11-30
+
+### Added
+
+- The web's formatting bar is over the keyboard while a note is written, with Preview at its end: headings, to-do,
+  lists and their indent, bold, italic, highlight, underline, strikethrough, code, link, table, picture, text from a
+  photo, quote, callout, code block, formula, line, Undo and Redo. It writes the Markdown, lights up what the cursor
+  is in, and keeps the keyboard up while its lists are open.
+
+- Timeline goes back in time and has the month: the days at the top are the week of the day shown, from Monday, and a
+  swipe takes them to the week before or after. Pulled down (or tapped), the handle under them opens the month, with
+  arrows to the months before and after; a day tapped is shown and the month stays open, to look at another one, until
+  the handle closes it. A day gone by shows what was planned on it. Away from today, Today goes back to it.
+- Writing goes on where it stopped: Pallino remembers where the cursor was in each note, in a list the item and where
+  in it, also after the app was closed. Edit puts it back there, with the keyboard, and Preview, or the note opened
+  again, starts from there too.
+- Writing is comfortable at once: the line with the cursor goes a third of the way down the room the keyboard leaves,
+  and as you write on, the text goes up a line at a time so that the cursor stays in the upper half, clear of the
+  keyboard and of the buttons at the bottom. A line tapped low down goes up the same way; so does a list's item.
+
+### Changed
+
+- On Focus, Pallino and Review today are one card: under Pallino's words, the Review today button says how many
+  tasks are left for today (with none, there is no button). The card stays at the top as the ranking scrolls.
+- Focus's icon on the bottom bar is a pallino in its ring, instead of a star.
+- A deadline has one icon everywhere, a target with a pallino in the middle: on Tasks, Timeline, a task's page and
+  editor, Add, the swipe actions and Focus's review. It was an alarm clock, a calendar or a flag, which also stands for
+  priority.
+- When the big title of Tasks, Notes, Focus or Timeline goes up as the list scrolls, the bar at the top says where you
+  are, as in the small size: the space or All spaces, and how many things are there.
+- Focus's review ends with a tick when all is clear for today, instead of a star.
+- Profile → Timeline: the phone's calendars are in a row that opens and closes. Closed, it says which ones Timeline
+  shows and how many of all; open, they are listed by account, to tick.
+- A pull down on a note's page no longer opens Search: there it is going back up the text, or writing.
+- Tasks' list is more compact: a row shows no description (it is on the task's page) and no words for what its icons
+  say: the deadline is the target and its date, the task it is part of the arrow and its title. TalkBack still reads
+  them whole.
+- What Pallino is (its version and how much it keeps on the phone) opens from its logo at the top of the side menu;
+  Add's logo no longer opens it.
+- Timeline's Today is at the top, beside Search: a calendar with today's date, there whenever today is out of sight
+  (another day shown, or another week or month).
+
+### Fixed
+
+- The bar at the top could stay empty when the big title went up as the list scrolled.
+
 ## [0.18.0] - 2026-11-28
 
 ### Added

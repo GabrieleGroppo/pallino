@@ -23,6 +23,19 @@ object AppIcons {
             )
             .build()
 
+    /** A stroke icon with a filled part over it ([fill], SVG path data too). */
+    private fun strokeAndFill(d: String, fill: String, width: Float = 2f): ImageVector =
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(
+                pathData = addPathNodes(d),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = width,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+            .addPath(pathData = addPathNodes(fill), fill = SolidColor(Color.Black))
+            .build()
+
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
 
@@ -50,6 +63,7 @@ object AppIcons {
     val ChevronUp = stroke("M6 15l6-6 6 6", 2.4f)
     val ChevronDown = stroke("M6 9l6 6 6-6", 2.4f)
     val ChevronRight = stroke("M9 6l6 6-6 6", 2.4f)
+    val ChevronLeft = stroke("M15 6l-6 6 6 6", 2.4f)
     val Subtask = stroke("M5 4v9a3 3 0 0 0 3 3h11M15 12l4 4-4 4")
     val Trash = stroke("M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3")
     val Mic = stroke("M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3")
@@ -73,9 +87,10 @@ object AppIcons {
 
     // tile icons
     val Cal = stroke("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4")
+    /** A calendar with room in it for a date, written over it: Today on Timeline. */
+    val CalFrame = stroke("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 9h16M8 3v4M16 3v4", 1.8f)
     val Flag = stroke("M5 21V4M5 4h11l-2 4 2 4H5")
     val Bell = stroke("M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0")
-    val Alarm = stroke("M20 13a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM12 9v4l2 2M5 3L2 6M19 3l3 3")
     val Tag = stroke("M3 12V4h8l9 9-8 8-9-9zM7.5 8h.01")
     /** A person (of a space, or who a task is for). */
     val Person = stroke("M15.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM5 20c0-3.5 3-6 7-6s7 2.5 7 6")
@@ -103,6 +118,18 @@ object AppIcons {
     val Important = stroke("M4 5h16v11H9l-5 4zM12 8v4M12 14.5h.01")
     val Success = stroke("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6")
     val Quote = stroke("M10 7H6a2 2 0 0 0-2 2v3h6zM10 12c0 3-1.5 5-4 6M20 7h-4a2 2 0 0 0-2 2v3h6zM20 12c0 3-1.5 5-4 6")
+    /** The bar over the keyboard while a note is written: what the web's bar has (Icon.svelte). */
+    val Checkbox = stroke("M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM8 12.5l2.7 2.7L16 9.5")
+    val Numbers = stroke("M10 6h10M10 12h10M10 18h10M4 4.5l1.5-.5v4M3.8 11h2.4l-2.4 3h2.4M3.8 16.5h2.4L5 18.2c.8 0 1.3.5 1.3 1.1S5.7 20.5 5 20.5s-1-.2-1.2-.5")
+    val Underline = stroke("M7 4v7a5 5 0 0 0 10 0V4M5 20h14")
+    val Strike = stroke("M4 12h16M16.5 7.5C16 5.5 14.3 4.5 12 4.5c-2.6 0-4.5 1.3-4.5 3.5 0 1.2.6 2.1 1.7 2.7M7.5 16c.5 2.2 2.3 3.5 4.7 3.5 2.7 0 4.6-1.4 4.6-3.6 0-.7-.2-1.3-.5-1.9")
+    val Highlighter = stroke("M14.5 4.5l5 5L11 18H6v-5zM11.5 7.5l5 5M4 21.5h16")
+    val Code = stroke("M8 7l-5 5 5 5M16 7l5 5-5 5")
+    val CodeBlock = stroke("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 9l-3 3 3 3M15 9l3 3-3 3")
+    val Formula = stroke("M18 6V4H6l6 8-6 8h12v-2")
+    val Table = stroke("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18M3 15h18M12 4v16")
+    val Rule = stroke("M4 12h16")
+    val Redo = stroke("M15 14l5-5-5-5M20 9H9a5 5 0 0 0 0 10h3")
     /** A box with its lid: the archive of notes. */
     val Archive = stroke("M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4")
     val ArchiveSmall = stroke("M3 4h18v4H3zM5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4", 2.4f)
@@ -113,8 +140,11 @@ object AppIcons {
     val Edit = stroke("M4 20h4L19 9l-4-4L4 16zM14 6l4 4")
     val Stop = stroke("M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z", 2.2f, filled = true)
     val Users = stroke("M12 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM3 20c0-3 2.7-5 6-5s6 2 6 5M16 5.5a3 3 0 0 1 0 5M18 15c2 .6 3 2.3 3 5")
-    val Star = stroke("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z")
-    val StarFilled = stroke("M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z", filled = true)
+    /** Focus: a pallino in its ring; [FocusChosen], a bigger pallino, on the bottom bar when Focus is shown. */
+    val Focus = strokeAndFill(circle(12f, 12f, 9f), circle(12f, 12f, 3f))
+    val FocusChosen = strokeAndFill(circle(12f, 12f, 9f), circle(12f, 12f, 5.5f))
+    /** A deadline: a target, with a pallino in the middle. */
+    val Deadline = strokeAndFill(circle(12f, 12f, 9f) + circle(12f, 12f, 5f), circle(12f, 12f, 1.8f))
     val Snooze = stroke("M12 7v5l3 2M21 12a9 9 0 1 1-2.6-6.4M21 3v5h-5", 2.2f)
     val Skip = stroke("M6 6l8 6-8 6zM18 6v12", 2.2f)
     val Undo = stroke("M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3")

@@ -117,7 +117,7 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
   un indirizzo `#` e `&` non sono tag né progetti.
-  **Testo da una foto** (OCR): in modifica il pulsante con la cornice e le righe, sopra **Picture**, apre il selettore
+  **Testo da una foto** (OCR): in modifica il pulsante con la cornice e le righe, nella barra dopo **Picture**, apre il selettore
   di foto di sistema e scrive il testo della foto dove c'è il cursore, su righe sue; la foto non resta nella nota. Lo
   stesso da **Notes → ⋯ → Note from a photo**, che ne fa una nota nuova dello spazio mostrato (con *All*, quello di
   Add) e la apre, e da Add in modalità Note con la tile **Photo text**. Di default la foto si legge sul telefono con
@@ -129,7 +129,7 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   restituisce Markdown: titoli, elenchi, to-do spuntati o no, tabelle. Una foto senza testo, una chiave mancante e
   gli altri errori hanno messaggi propri.
   Immagini: in modifica **Picture** apre il selettore di foto di sistema (nessun permesso) e scrive
-  `![](img/<impronta>.webp)` sulla riga del cursore. Il file, ridotto a 2048 px e senza i dati della fotocamera, sta
+  `![](img/<impronta>.webp)` su una riga sua dove c'è il cursore, come sul web. Il file, ridotto a 2048 px e senza i dati della fotocamera, sta
   nell'app con il nome dato dall'impronta SHA-256: la stessa foto in due note è un file solo. Da sola su una riga è un
   blocco a tutta larghezza, con le parole tra le parentesi quadre sotto come didascalia (`![Al mare](img/…)`); un tocco
   la apre a schermo intero, dove si ingrandisce. Nella scheda se ne vede la miniatura. Un'immagine dal web
@@ -140,9 +140,16 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   cloud non porta le immagini (25 MB di limite); il passaggio diretto a un altro telefono sì. Con Invio su un elemento
   di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
-  L'unico controllo è **Preview** (to-do spuntabili). Il titolo scorre con il testo, in anteprima e mentre si scrive;
-  scrivendo non c'è la barra in basso: **Preview** e l'aggiunta di un'immagine galleggiano sulla pagina (una lista tiene
-  la riga di spunte e rientri). Dal menu **⋯** di una nota, **Print or save as PDF** apre la stampa di sistema, dove
+  Il titolo scorre con il testo, in anteprima e mentre si scrive. Scrivendo una nota, sopra la tastiera c'è la
+  **barra della formattazione**, la stessa del web, con **Preview** alla sua fine: il titolo (*Heading 1–3*, *Text*),
+  il to-do, gli elenchi (puntato, numerato, *Indent* e *Outdent* di due spazi), grassetto e corsivo,
+  evidenziato/sottolineato/barrato/codice, link, tabella, **Picture**, il testo da una foto e **⋯** con citazione,
+  callout, blocco di codice, formula, linea, *Undo* e *Redo*. Scrive il Markdown che si scriverebbe a mano (nei menu
+  c'è accanto, ma non le scorciatoie da tastiera del web): sulle parole selezionate o su quella del cursore, e di
+  nuovo lo toglie; il titolo e gli elenchi valgono per tutte le righe selezionate. Si accende quello in cui è il
+  cursore. La tastiera resta aperta, anche con un menu aperto (Indietro lo chiude), e la barra scorre di lato quando
+  non ci sta. *Undo* torna indietro di una pausa di scrittura o di un comando, finché si scrive la nota. Una lista
+  tiene la sua riga di spunte e rientri, con **Preview** che galleggia sulla pagina. Dal menu **⋯** di una nota, **Print or save as PDF** apre la stampa di sistema, dove
   "Salva come PDF" fa un PDF della nota con le sue immagini (le formule vi compaiono come LaTeX). In **Notes**, il
   menu **⋯** in alto (con Templates e Archive) ha **Import notes**, che aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le
   immagini) allo space mostrato.
@@ -181,7 +188,7 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   "10 min before", "1 h before", "1 day before" (se la task ha una data), "This evening", "Tomorrow morning/evening".
   Un promemoria relativo segue la task se la sposti; uno a un momento preciso resta lì.
 
-**Focus** (stella): le task aperte raggruppate per importanza in *Do now*, *Up next* e *Later*,
+**Focus** (il pallino nel cerchio): le task aperte raggruppate per importanza in *Do now*, *Up next* e *Later*,
 ognuna con il motivo della scelta (priorità, scadenza, data, assegnatario). Una scadenza basta da sola: scaduta (anche
 oggi, passata la sua ora) o di oggi è *Do now*, di domani in cima a *Up next*, entro tre giorni in *Up next*. Nel prototipo la
 "scelta dell'AI" è un punteggio a regole. **Review today** passa le task di oggi una alla volta,
@@ -190,8 +197,9 @@ in ordine di priorità, stile Tinder: swipe a destra = fatta, a sinistra = scart
 successiva. Finite le altre, la review dice quante ne hai saltate e *Review skipped* le ripropone (nello stesso ordine,
 senza quelle fatte nel frattempo); *Back to Focus* le lascia lì, ancora per oggi.
 
-**Pallino in Focus**: sopra *Review today* c'è Pallino, la mascotte, nel suo quadrato notte come nell'icona, con una
-riga che dice come sta e perché. È **felice** per 10 minuti dopo una task fatta (ovunque, non solo in Focus) e quando
+**Pallino in Focus**: in cima a Focus c'è Pallino, la mascotte, nel suo quadrato notte come nell'icona, con una
+riga che dice come sta e perché; sotto, nella stessa card, il pulsante *Review today* con quante task ci sono per oggi
+(senza task per oggi non c'è). La card resta in alto quando la classifica scorre. È **felice** per 10 minuti dopo una task fatta (ovunque, non solo in Focus) e quando
 non resta niente; **preoccupato** se una scadenza è entro due giorni (dice quale) o se una o due task sono in ritardo;
 **triste** con tre task in ritardo o più (giorno o scadenza passati). Conta le task che Focus mostra, quindi lo spazio
 scelto e senza quelle degli altri. Occhi e bocca cambiano con l'umore; ogni tanto sbatte le palpebre e si guarda
@@ -235,13 +243,22 @@ le fatte in fondo. Sotto, la **timeline**: le task con un'ora, dalla prima, ognu
 sinistra l'ora d'inizio e, se il blocco è abbastanza lungo, quella di fine. Tra due task il **tempo libero** (da un quarto
 d'ora in su), oggi la linea rossa di **Now**; una task in corso si riempie man mano e dice quanto manca ("Now · 50 min
 left"); una che comincia prima che finisca quella sopra dice *Overlaps*. Un tocco apre la task, il cerchio la spunta (con
-Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("7 to do, 1 done · 4 h 15 min planned") e i sette
-giorni da oggi, con un punto dove c'è qualcosa da fare: toccandone uno si vede il suo piano. Le ripetizioni compaiono
+Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("7 to do, 1 done · 4 h 15 min planned") e la
+**settimana** del giorno mostrato, da lunedì a domenica, con un punto dove c'è qualcosa da fare e oggi cerchiato:
+toccando un giorno si vede il suo piano, anche di un giorno passato (ciò che c'era quel giorno, le fatte barrate); uno
+swipe la porta alla settimana prima o dopo. Sotto, una **maniglia**: tirata giù (o toccata) apre il **mese**, con le frecce
+per i mesi prima e dopo (anche con uno swipe) e gli stessi punti; un giorno toccato si apre e il mese resta aperto,
+per guardarne un altro: la maniglia, spinta su o toccata, lo richiude. Lontano da oggi (un altro giorno, o un'altra
+settimana o mese in vista) compare in alto, accanto a Search, **Today**: un calendario con il giorno di oggi, come
+nelle app di calendario, che ci torna. Un nuovo giorno riparte da oggi. Gli
+eventi dei calendari si leggono una settimana alla volta. Le ripetizioni compaiono
 solo al loro prossimo giorno. Nella barra in basso va dopo Focus; chi aveva già scelto l'ordine delle schede la trova in
 fondo e la sposta o la nasconde da Profilo → *Navigation*.
 
 **I calendari del telefono sulla Timeline**: Profilo → *Timeline* → *Your calendars on Timeline* chiede il permesso di
-leggere i calendari (solo lettura: Pallino non li modifica); poi li elenca per account, e si spuntano quelli da mostrare.
+leggere i calendari (solo lettura: Pallino non li modifica); poi la riga *Calendars on Timeline*, chiusa, dice quali
+sono mostrati e quanti su tutti ("Personale, Lezioni and 1 more · 3 of 8"); toccandola si apre l'elenco per account, in
+cui si spuntano quelli da mostrare, e toccandola di nuovo si richiude.
 Se il permesso è stato negato, la riga apre la pagina di Pallino nelle impostazioni del telefono. I loro eventi sono
 sulla linea insieme alle task, in ogni spazio: una pillola bordata del colore del calendario, con l'icona del
 calendario e senza cerchio (non c'è niente da spuntare); sotto il titolo l'ora, il calendario e il luogo. Il loro tempo
@@ -443,6 +460,15 @@ pagina: a sinistra il progetto (un chip con il suo menu, se lo spazio ha progett
 Edit ↔ Preview, solo icona (matita, occhio). In Edit, con la tastiera aperta, quello che si tocca scrivendo sale in una
 riga sua, sopra quella in fondo: *AI* e *N tasks* per una nota, lo stile e i rientri per una lista (le cui azioni
 restano in fondo, dopo il progetto). I tag restano nel testo.
+**Si riprende da dove si era**: Pallino ricorda dove era il cursore in ogni nota (in una lista, l'elemento e il punto in
+esso), anche dopo aver chiuso l'app. *Edit* lo rimette lì, con la tastiera; *Preview*, e la nota riaperta, ripartono
+dal suo blocco, a un terzo della pagina (verso la fine della nota, dove la fine del testo lo lascia). Le posizioni
+restano sul telefono (`note-cursors.json` fuori dai backup, le ultime 200 note): non vanno nei backup né in Pallino
+Cloud.
+**Scrivere comodi**: la riga con il cursore va a un terzo dello spazio che la tastiera lascia, e scrivendo il testo sale
+una riga alla volta perché il cursore resti nella metà alta, lontano dalla tastiera e dai pulsanti in fondo (le loro
+misure vere, non stimate); sotto il testo c'è sempre spazio perché anche l'ultima riga possa salire. Una riga toccata in
+basso sale allo stesso modo, e così l'elemento di una lista. La regola è `comfortableScroll` (`ui/notes`).
 
 **Selezione multipla**: in Notes e nell'archivio, una pressione lunga su una scheda la seleziona; da lì un tocco
 aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate,
@@ -596,7 +622,7 @@ nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbo
 progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
 sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus e Timeline
 seguono lo spazio), con il suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno
-spazio, in fondo nome e *Profile & settings*. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
+spazio, in fondo nome e *Profile & settings*; il logo in cima apre la scheda con versione e conteggi. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
 mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
 Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes, Focus e Timeline, anche partendo da una task e si
 chiude con la X, uno swipe verso sinistra, un tocco fuori
@@ -610,7 +636,8 @@ contenuto) e *Save filter* li tiene con un nome; un tocco li applica o li toglie
 elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che lì non c'è non si vede.
 In alto, accanto a ☰, **Search** e i **Filters** (in Notes anche ⋯ con Import, Templates e
 Archive); i chip sono le viste del web: *All*, *Today*, *Next 7 days*, *Assigned to me* in Tasks, *All*, *Notes*,
-*Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e resta piccolo nella barra. In basso solo **Tasks**,
+*Lists*, *Bookmarks* in Notes. Scorrendo, il titolo grande sale e nella barra compare dove si è, come in *Small*
+(lo spazio o *All spaces*, e quante cose ci sono). In basso solo **Tasks**,
 **Focus** e **Timeline** (se non sono nascoste) e **Notes**: Add è il **+** sopra la lista, una pagina piena nel colore
 dello spazio che si chiude con la X o Back e torna dov'era; vuota, prende ciò che è mostrato (una nota da Notes, una lista da *Lists*,
 il progetto scelto nel menù). Il progetto sta nel riquadro *Project*, anche per le task (un `&progetto` scritto vince),
@@ -687,9 +714,9 @@ salgono foto, nome e conteggi, il titolo della task con la sua descrizione, il n
 una nota non cambiano.
 
 **Logo e colore dell'app**: due pallini bianchi semitrasparenti e una pillola bianca su beige (marrone chiaro,
-`#CBAE8B`), come l'icona. In alto a sinistra su Add il logo è affiancato dalla scritta **pallino** in DM Sans,
-con il punto ingrandito sulla “i”: toccandoli si apre una scheda con versione e conteggi di task, note, template,
-spazi e progetti. La scritta segue il contrasto dell'intestazione, anche con tema scuro e Low colour. Il beige
+`#CBAE8B`), come l'icona. In alto a sinistra su Add e in cima al menù laterale il logo è affiancato dalla scritta
+**pallino** in DM Sans, con il punto ingrandito sulla “i”. Nel menù laterale toccandoli si apre una scheda con versione
+e conteggi di task, note, template, spazi e progetti; su Add sono solo il logo. La scritta segue il contrasto dell'intestazione, anche con tema scuro e Low colour. Il beige
 è anche il colore del benvenuto e della schermata d'avvio. I colori sono in `Brand` (codice) e `@color/brand` (icona).
 
 **Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:
@@ -838,14 +865,16 @@ ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla c
 
 **Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
-Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina: campo e tastiera
+Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina (non in quella di una nota, dove tirare giù è risalire il testo o scrivere): campo e tastiera
 si aprono subito. Si torna usando la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 
 **Tasks**: elenco raggruppato per giorno, con in cima **Inbox** per le task senza data (una task senza
 data resta senza data, anche con una scadenza: non diventa "oggi"; solo un orario da solo, "at 6pm", vuol dire oggi;
-nella Inbox le task con la scadenza più vicina stanno in cima), filtro per spazio, task spuntabili,
-foglio **Filtri**, che si sommano tra loro:
+nella Inbox le task con la scadenza più vicina stanno in cima), filtro per spazio, task spuntabili. Le righe sono
+compatte: titolo, spazio e icone con i valori (il bersaglio e la data della scadenza, la freccia e il titolo della task
+madre), senza descrizione (è nella pagina della task) né le parole *Deadline* o *Subtask of*; TalkBack le legge intere.
+Foglio **Filtri**, che si sommano tra loro:
 - *Priority*: Any, !!!, !!, !, *No priority*;
 - *When*: Any, *Overdue* (aperte, con il giorno o la scadenza passati), *Today* e *Next 7 days* (con il giorno o la scadenza), *With a deadline*, *No date* (nella Inbox, anche con una scadenza);
 - *Project*: Any, *No project* (anche su tutti gli spazi) e, scelto uno spazio, i suoi progetti (gli stessi dei chip in alto);

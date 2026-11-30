@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -113,6 +114,8 @@ fun SideMenuSheet(
     var closed by rememberSaveable(stateSaver = listSaver<Set<SpaceId>, String>({ it.map(SpaceId::value) }, { it.map(::SpaceId).toSet() })) {
         mutableStateOf(emptySet())
     }
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    if (aboutOpen) PallinoInfoSheet(state.counts) { aboutOpen = false }
     fun pick(space: SpaceId?, project: String? = null) {
         onAction(SideMenuAction.Picked(space, project))
         onClose()
@@ -128,14 +131,24 @@ fun SideMenuSheet(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            PallinoLogo(size = 36.dp)
-            Spacer(Modifier.width(10.dp))
-            PallinoWordmark(
-                color = if (quiet && !Appearance.dark) Brand.Brown else Color.White,
-                dotColor = if (quiet) Brand.Beige else Color.White,
-                modifier = Modifier.height(26.dp),
-            )
+        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // the logo opens what Pallino is: its version and how much it keeps
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClickLabel = "About Pallino") { aboutOpen = true }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PallinoLogo(size = 36.dp)
+                PallinoWordmark(
+                    color = if (quiet && !Appearance.dark) Brand.Brown else Color.White,
+                    dotColor = if (quiet) Brand.Beige else Color.White,
+                    modifier = Modifier.height(26.dp),
+                )
+            }
             Spacer(Modifier.weight(1f))
             RoundIconButton(AppIcons.Close, "Close the menu", onClose, iconSize = 22.dp, background = Color.Transparent, tint = h.fg)
         }
@@ -255,9 +268,10 @@ private fun MenuEntry(
 
 /**
  * The top of an overview: ☰ at the left, Search and the screen's own [actions] at the right, [beforeSearch] just
- * left of Search (Focus's tomato). The page's [title] comes here, small, as its big title goes up ([titleShown] from
- * 0 to 1). Small ([Appearance.compact], with a [place]) the page has no big title: where it is ([BarPlaceTitle]) is
- * here all the time, beside ☰, in the room the bar has anyway.
+ * left of Search (Focus's tomato). As the page's big title goes up ([titleShown] from 0 to 1), where the page is
+ * ([BarPlaceTitle]: the space or All spaces, and what is there) comes here, as the small size has it; without a
+ * [place], the page's [title]. Small ([Appearance.compact], with a [place]) the page has no big title: where it is
+ * is here all the time, beside ☰, in the room the bar has anyway.
  */
 @Composable
 fun MenuBar(
@@ -276,12 +290,16 @@ fun MenuBar(
         RoundIconButton(AppIcons.Menu, "Menu: spaces and projects", onMenu, iconSize = 22.dp, background = fill, tint = h.fg)
         if (Appearance.compact && place != null) {
             BarPlaceTitle(place, h, Modifier.weight(1f).padding(start = 6.dp))
-        } else Text(
-            title, color = h.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 4.dp).graphicsLayer { alpha = ((titleShown - 0.6f) / 0.4f).coerceIn(0f, 1f) }
+        } else {
+            val shown = Modifier.graphicsLayer { alpha = ((titleShown - 0.6f) / 0.4f).coerceIn(0f, 1f) }
                 // read once, from the big title, while this one can't be seen
-                .then(if (titleShown < 0.6f) Modifier.clearAndSetSemantics {} else Modifier),
-        )
+                .then(if (titleShown < 0.6f) Modifier.clearAndSetSemantics {} else Modifier)
+            if (place != null) BarPlaceTitle(place, h, Modifier.weight(1f).padding(start = 6.dp).then(shown))
+            else Text(
+                title, color = h.title, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 4.dp).then(shown),
+            )
+        }
         beforeSearch()
         RoundIconButton(AppIcons.Search, "Search", onSearch, iconSize = 22.dp, background = fill, tint = h.fg)
         actions()

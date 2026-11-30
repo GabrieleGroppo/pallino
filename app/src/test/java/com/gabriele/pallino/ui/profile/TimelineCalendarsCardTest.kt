@@ -32,11 +32,27 @@ class TimelineCalendarsCardTest {
         rule.onNodeWithText("Calendars on Timeline").assertDoesNotExist()
     }
 
+    @Test fun closedItSaysWhichAreShownAndATapOpensAndClosesTheList() {
+        rule.setContent { TimelineCalendarsCard(true, listOf(birthdays, work, phone), setOf(work.id, phone.id), {}, { _, _ -> }) }
+        rule.onNodeWithText("Work and Phone · 2 of 3").assertExists()
+        rule.onNodeWithText("Birthdays").assertDoesNotExist()
+        rule.onNodeWithText("Calendars on Timeline").performClick()
+        rule.onNodeWithText("Birthdays").assertExists()
+        rule.onNodeWithText("Calendars on Timeline").performClick()
+        rule.onNodeWithText("Birthdays").assertDoesNotExist()
+    }
+
+    @Test fun withNoneShownItSaysSo() {
+        rule.setContent { TimelineCalendarsCard(true, listOf(birthdays, work), emptySet(), {}, { _, _ -> }) }
+        rule.onNodeWithText("None yet. Tap to choose them.").assertExists()
+    }
+
     @Test fun eachCalendarOfEachAccountIsTickedOnItsOwn() {
         var shown by mutableStateOf(setOf(work.id))
         rule.setContent {
             TimelineCalendarsCard(true, listOf(birthdays, work, phone), shown, {}) { id, on -> shown = if (on) shown + id else shown - id }
         }
+        rule.onNodeWithText("Calendars on Timeline").performClick()
         rule.onNodeWithText("ada@example.com").assertExists()
         rule.onNodeWithText("Work").assertIsOn()
         rule.onNodeWithText("Birthdays").assertIsOff().performClick()

@@ -2,6 +2,8 @@ package com.gabriele.pallino.ui.menu
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -72,6 +74,9 @@ class SideMenuScreenTest {
         }
     }
 
+    /** What a tap does, as TalkBack says it. */
+    private fun hasClickLabel(label: String) = SemanticsMatcher("tap: $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
+
     /** The app reads its database off this thread, where the test rule doesn't wait for it. */
     private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun described(text: String) =
@@ -138,6 +143,21 @@ class SideMenuScreenTest {
         saved { it.overviewSpace == null }
         assertNull(app.store.noteFilters.project)
         shows("All notes")
+    }
+
+    @Test fun theLogoInTheMenuOpensAboutPallinoAndAddsLogoOpensNothing() = withTheMenu {
+        shows("7 open")
+        rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
+        described("All spaces, ")
+        rule.onNode(hasClickLabel("About Pallino")).performClick()
+        shows("Your data on this device")
+        rule.onNodeWithText("Done").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Your data on this device").fetchSemanticsNodes().isEmpty() }
+        // on Add the logo is only the logo
+        scenario?.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithContentDescription("Add").performClick()
+        described("Close Add")
+        rule.onNode(hasClickLabel("Pallino information")).assertDoesNotExist()
     }
 
     @Test fun thePlusOpensAddAsAPageThatClosesBackToTheList() = withTheMenu { scenario ->
@@ -244,15 +264,15 @@ class SideMenuScreenTest {
         back()
         shows("7 open")
 
-        // over a note: the note is there again, and Back from it still goes to Notes
+        // not on a note's page, where pulling down is reading or writing: Back from it still goes to Notes
         rule.onNodeWithText("Notes").performClick()
         shows("Thesis ideas")
         rule.onNodeWithText("Thesis ideas").performClick()
         shows("Federated learning")
         described("Back")
         drag(0.5f, 0.4f, 0.5f, 0.75f)
-        described("Search notes and tasks")
-        back()
+        drag(0.5f, 0.12f, 0.5f, 0.6f)
+        assertFalse(onSearch())
         described("Archive")
         shows("Federated learning")
         back()
