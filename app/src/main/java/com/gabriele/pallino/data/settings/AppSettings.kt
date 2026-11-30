@@ -56,6 +56,8 @@ data class AppSettings(
     val spaceDots: Boolean = false,
     val spaceOpening: SpaceOpeningPreferences = SpaceOpeningPreferences(),
     val navigation: NavigationPreferences = NavigationPreferences(),
+    /** A pull down at the top of a page opens Search; off, Search is only its button at the top. */
+    val pullToSearch: Boolean = true,
     /** The space Add writes to. */
     val currentSpace: SpaceId? = null,
     /** A name typed before 0.9 (one field), offered on the welcome screen. */

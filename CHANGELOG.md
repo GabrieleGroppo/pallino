@@ -18,6 +18,11 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Fixed
+
+- A pull down could open Search when it wasn't meant to: Profile → Navigation → Pull down for Search turns the gesture
+  off, and Search stays its button at the top. It is on as before until you turn it off.
+
 ## [0.20.0] - 2026-11-30
 
 ### Changed

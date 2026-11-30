@@ -640,7 +640,8 @@ o Back. Dal bordo estremo lo swipe resta il Back di Android. **Tirando giù** in
 **Search**, e Back riporta alla pagina com'era (la nota o la task che era aperta); un trascinamento che ha fatto scorrere
 la pagina non conta, e il gesto è fermo con un foglio aperto, mentre si scrive (salvo su Add, dove la bozza resta), nella
 review di Focus e dove uscire perderebbe ciò che non è salvato (modifica di una task, spazio nuovo, chiave API, nome del
-profilo).
+profilo). Chi lo attiva per sbaglio lo spegne in Profilo → *Navigation* → **Pull down for Search**: Search resta la lente
+in alto.
 In Notes, al posto dei tag, ci sono i **filtri salvati**: **+** apre il foglio dove sceglierli (tipo, pinned, tag,
 contenuto) e *Save filter* li tiene con un nome; un tocco li applica o li toglie, una pressione lunga li rinomina o li
 elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che lì non c'è non si vede.
@@ -875,7 +876,7 @@ ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla c
 
 **Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
-Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina (non in quella di una nota, dove tirare giù è risalire il testo o scrivere): campo e tastiera
+Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina (non in quella di una nota, dove tirare giù è risalire il testo o scrivere; il gesto si spegne in Profilo → *Navigation* → **Pull down for Search**): campo e tastiera
 si aprono subito. Si torna usando la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 

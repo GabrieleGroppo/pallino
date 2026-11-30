@@ -36,6 +36,8 @@ data class AppUiState(
     val size: UiSize = UiSize.Standard,
     val materialYou: Boolean = false,
     val noteFont: NoteFont = NoteFont.Default,
+    /** A pull down at the top of a page opens Search (Profile → Navigation). */
+    val pullToSearch: Boolean = true,
     /** A reminder or a summary is still to come: the app needs notifications. */
     val needsNotifications: Boolean = false,
 )
@@ -56,6 +58,7 @@ class AppViewModel(
             val now = LocalDateTime.now(clock)
             AppUiState(
                 isLoading = false, hasUser = s.hasUser, theme = s.theme, colour = s.colour, size = s.size, materialYou = s.materialYou, noteFont = s.noteFont,
+                pullToSearch = s.pullToSearch,
                 needsNotifications = s.hasUser && alarms(t, day, s.reminderLead, s.summaryAt, s.eveningAt).any { it.at.isAfter(now) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())

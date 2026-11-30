@@ -501,8 +501,8 @@ fun Pallino(open: Open? = null, onOpened: () -> Unit = {}) {
                 )
             },
         ) { PullToSearch(
-            // not on a note's page: pulling down there is going back up the text, or writing
-            on = !gestures.held && screen != Screen.Note, typingToo = screen == Screen.Capture,
+            // not on a note's page: pulling down there is going back up the text, or writing; nowhere when turned off in Profile
+            on = app.pullToSearch && !gestures.held && screen != Screen.Note, typingToo = screen == Screen.Capture,
             onSearch = { if (screen != Screen.Search) { openSearch(); true } else false },
         ) { ScreenSwitch(screen) { s ->
             when (s) {
