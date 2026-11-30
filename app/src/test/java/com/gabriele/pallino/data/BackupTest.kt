@@ -59,6 +59,7 @@ class BackupTest {
         store.completeOnboarding("Ada", "")
         store.showAddTiles = false
         store.keyboardOnAdd = false
+        store.pullToSearch = false
         store.showShortcutTiles = false
         store.quickToggleOrder = com.gabriele.pallino.data.settings.QuickToggleOrder(listOf(com.gabriele.pallino.data.settings.QuickToggle.Repeat))
         store.eraseAll()
@@ -66,6 +67,7 @@ class BackupTest {
         assertTrue(store.tasks.isEmpty() && store.notes.isEmpty())
         assertTrue(store.showAddTiles) // the preferences back to their defaults
         assertTrue(store.keyboardOnAdd)
+        assertTrue(store.pullToSearch)
         assertTrue(store.showShortcutTiles)
         assertEquals(com.gabriele.pallino.data.settings.QuickToggleOrder(), store.quickToggleOrder)
         assertEquals(listOf("Personal"), Spaces.map { it.name })
@@ -80,6 +82,7 @@ class BackupTest {
         val a = demoStore(db())
         a.completeOnboarding("Ada", "Lovelace")
         a.showKeyboardBar = false
+        a.pullToSearch = false
         val work = a.addSpace("Work", 5)
         a.updateSpace(work, spaceFor(work).copy(prompt = "Clients first"))
         val clients = a.addProject(work, "Clients")
@@ -103,6 +106,7 @@ class BackupTest {
         assertEquals(NoteType.Note, reopened.note(NOTE_THESIS)!!.type)
         assertEquals(a.tasks.map { it.noteId }, reopened.tasks.map { it.noteId })
         assertFalse(reopened.showKeyboardBar)
+        assertFalse(reopened.pullToSearch)
         assertEquals("Clients first", spaceFor(work).prompt)
         assertEquals(clients, reopened.project(clients.id))
         assertEquals(demoPlaces().map { it.name } + "Office", reopened.placeNames)

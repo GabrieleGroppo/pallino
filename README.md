@@ -478,7 +478,10 @@ Cloud.
 **Scrivere comodi**: la riga con il cursore va a un terzo dello spazio che la tastiera lascia, e scrivendo il testo sale
 una riga alla volta perché il cursore resti nella metà alta, lontano dalla tastiera e dai pulsanti in fondo (le loro
 misure vere, non stimate); sotto il testo c'è sempre spazio perché anche l'ultima riga possa salire. Una riga toccata in
-basso sale allo stesso modo, e così l'elemento di una lista. La regola è `comfortableScroll` (`ui/notes`).
+basso sale allo stesso modo quando si comincia a scrivere, e così l'elemento di una lista. Mentre si scrive, invece, la
+pagina resta ferma sotto il dito quando si selezionano parole (con le due maniglie, anche trascinando) o si sposta il
+cursore con un tocco o con la sua maniglia, come in ogni editor: la riga sale con ciò che si scrive dopo. La regola è
+`comfortableScroll` (`ui/notes`).
 
 **Selezione multipla**: in Notes e nell'archivio, una pressione lunga su una scheda la seleziona; da lì un tocco
 aggiunge o toglie altre schede. Al posto della navigazione compare una barra con il numero delle selezionate,
@@ -640,7 +643,8 @@ o Back. Dal bordo estremo lo swipe resta il Back di Android. **Tirando giù** in
 **Search**, e Back riporta alla pagina com'era (la nota o la task che era aperta); un trascinamento che ha fatto scorrere
 la pagina non conta, e il gesto è fermo con un foglio aperto, mentre si scrive (salvo su Add, dove la bozza resta), nella
 review di Focus e dove uscire perderebbe ciò che non è salvato (modifica di una task, spazio nuovo, chiave API, nome del
-profilo).
+profilo). Chi lo attiva per sbaglio lo spegne in Profilo → *Navigation* → **Pull down for Search**: Search resta la lente
+in alto.
 In Notes, al posto dei tag, ci sono i **filtri salvati**: **+** apre il foglio dove sceglierli (tipo, pinned, tag,
 contenuto) e *Save filter* li tiene con un nome; un tocco li applica o li toglie, una pressione lunga li rinomina o li
 elimina (con Undo). Spazio e progetto non ne fanno parte, e un filtro su un tag che lì non c'è non si vede.
@@ -875,7 +879,7 @@ ripetuta torna in cima senza duplicati. Si aggiorna dopo una breve pausa, alla c
 
 **Search**: ricerca testuale su task e note, anche archiviate (dopo le altre; tocca una nota per aprirla), filtri Tutti/Task/Note e per spazio,
 domande tipo "What's due this week?", "Rotaract tasks assigned to me".
-Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina (non in quella di una nota, dove tirare giù è risalire il testo o scrivere): campo e tastiera
+Si apre dalla lente in alto su Tasks, Notes, Focus e Timeline, o tirando giù in cima a qualsiasi pagina (non in quella di una nota, dove tirare giù è risalire il testo o scrivere; il gesto si spegne in Profilo → *Navigation* → **Pull down for Search**): campo e tastiera
 si aprono subito. Si torna usando la barra inferiore, oppure Indietro alla pagina di provenienza. Aprendo un risultato e tornando alla ricerca,
 testo e filtri restano come erano.
 
