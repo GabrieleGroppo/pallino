@@ -136,6 +136,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
     private var pomodoroState = PomodoroLengths()
     private var autoBackupState = true
     private var spaceDotsState = false
+    private var pullToSearchState = true
     private var speechLanguageState = ""
     private var swipeLeftState = SwipeAction.Snooze
     private var spaceOpeningState = SpaceOpeningPreferences()
@@ -463,6 +464,14 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
             persistence?.setSetting("sharedSpaceNavigation", v.toString())
         }
 
+    /** A pull down at the top of a page opens Search. */
+    var pullToSearch: Boolean
+        get() = pullToSearchState
+        set(v) {
+            pullToSearchState = v
+            persistence?.setSetting("pullToSearch", v.toString())
+        }
+
     /** The language dictation was last in ("en", "it"), or "" for the phone's first. */
     var speechLanguage: String
         get() = speechLanguageState
@@ -710,6 +719,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         swipeLeftState = SwipeAction.entries.firstOrNull { it.name == get("swipeLeft") } ?: SwipeAction.Snooze
         autoBackupState = get("autoBackup") != "false"
         spaceDotsState = get("sharedSpaceNavigation") == "true"
+        pullToSearchState = get("pullToSearch") != "false"
         speechLanguageState = get("speechLanguage").orEmpty()
         noteFiltersState = NoteFilters(
             kind = NoteKind.entries.firstOrNull { it.name == get("notesKind") } ?: NoteKind.Any,
@@ -789,6 +799,7 @@ class DataEditor(private val persistence: Persistence? = null, internal val cloc
         put("swipeLeft", swipeLeftState.name)
         put("autoBackup", autoBackupState.toString())
         put("sharedSpaceNavigation", spaceDotsState.toString())
+        put("pullToSearch", pullToSearchState.toString())
         put("speechLanguage", speechLanguageState)
         put("tasksSpace", overviewSpaceState?.value.orEmpty())
         putAll(noteFilterSettings())

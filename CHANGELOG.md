@@ -18,6 +18,22 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-30
+
+### Changed
+
+- The app opens on the first tab of the bar, from the left, after it was closed (Focus, unless the tabs were moved in
+  Profile → Navigation bar), and Back ends there before leaving the app. It opened on Tasks whatever the order.
+
+### Fixed
+
+- A pull down could open Search when it wasn't meant to: Profile → Navigation → Pull down for Search turns the gesture
+  off, and Search stays its button at the top. It is on as before until you turn it off.
+- Selecting words in a note was hard: as the finger held and dragged them, the page moved under it, so the selection
+  ran ahead of the finger and its first handle went out of sight, leaving one. Now the page stays still while words
+  are selected or the cursor is moved with a tap or its handle, and both handles stay where the finger left them; the
+  line goes up as you write, as before.
+
 ## [0.20.0] - 2026-11-30
 
 ### Changed

@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui
 
+import com.gabriele.pallino.data.TASKS_FIRST
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,6 +38,7 @@ class DraftAcrossLaunchesTest {
 
     @Test fun addOpensWithTheNoteLeftOnIt() {
         app.store.firstName = "Ada"
+        app.store.navigation = TASKS_FIRST
         runBlocking { drafts.write(left) }
         ActivityScenario.launch(MainActivity::class.java).use {
             openAdd()
@@ -47,6 +49,7 @@ class DraftAcrossLaunchesTest {
 
     @Test fun erasingTheDataTakesTheDraftWithIt() {
         app.store.firstName = "Ada"
+        app.store.navigation = TASKS_FIRST
         runBlocking { drafts.write(left) }
         ActivityScenario.launch(MainActivity::class.java).use {
             openAdd()

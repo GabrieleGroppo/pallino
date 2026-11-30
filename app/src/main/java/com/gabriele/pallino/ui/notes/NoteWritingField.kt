@@ -49,8 +49,9 @@ import com.gabriele.pallino.ui.reachIntoMargin
  * The text of a note being written, the one editor of the app: on a note's page and on Add, for a note and for a task.
  * One page that scrolls, the whole height for writing: the field is as tall as its text, and a tap anywhere under it
  * writes at the end. Writing stays comfortable ([comfortableScroll]): the line with the cursor is kept in the upper part of the
- * room left, clear of the keyboard and of what floats at the bottom ([floatingTop], in the window), as the text, the
- * cursor or the room change; scrolling by hand is left alone. What the bar over the keyboard writes goes through
+ * room left, clear of the keyboard and of what floats at the bottom ([floatingTop], in the window), as the text or the
+ * room change; scrolling by hand is left alone, and so is the finger choosing where to write (words selected, the
+ * cursor moved with a tap or its handle), so that both handles of a selection stay where the finger left them. What the bar over the keyboard writes goes through
  * [onValueChange] too, so the field doesn't know about it: the page puts its bar where it fits.
  */
 @Composable
@@ -84,7 +85,13 @@ internal fun NoteWritingField(
     LaunchedEffect(scroll) {
         var room = -1
         var wasFocused = false
-        snapshotFlow { Comfort(focused, layout, latest.selection.end, scroll.viewportSize, (roomBottom - floating()).coerceAtLeast(0f)) }
+        var written: String? = null
+        snapshotFlow {
+            Comfort(
+                focused, layout, latest.selection.end, scroll.viewportSize, (roomBottom - floating()).coerceAtLeast(0f),
+                latest.text, selecting = !latest.selection.collapsed,
+            )
+        }
             .collect { c ->
                 if (!c.focused || c.layout == null) {
                     wasFocused = c.focused
@@ -92,10 +99,19 @@ internal fun NoteWritingField(
                 }
                 // the room changed (the keyboard, the shortcuts) or writing starts: the line goes a third down
                 val jump = c.viewport != room || !wasFocused
+                // the text changed (typed, pasted, a command of the bar), not only where the cursor is
+                val wrote = c.text != written
                 room = c.viewport
                 wasFocused = true
+                written = c.text
+                // words being selected, or the cursor moved by the finger (a tap, its handle dragged): the page stays
+                // still under it, as in any editor, so that both handles stay where the finger left them; what is
+                // written next brings the line up
+                if (c.selecting || !(jump || wrote)) return@collect
                 suspend fun settle(jump: Boolean) {
                     val laid = layout ?: return
+                    // words selected in the meantime (the frames waited below) are left alone too
+                    if (!latest.selection.collapsed) return
                     val line = laid.getCursorRect(latest.selection.end.coerceIn(0, laid.layoutInput.text.length))
                     val covered = (roomBottom - floating()).coerceAtLeast(0f)
                     comfortableScroll(top + line.top, top + line.bottom, scroll.value, scroll.viewportSize, covered, guard, jump)
@@ -152,5 +168,11 @@ internal fun NoteWritingField(
 /** The least room left under the text being written. */
 private val TAP_ROOM = 48.dp
 
-/** What says whether the line being written in is comfortable: see [comfortableScroll]. */
-private data class Comfort(val focused: Boolean, val layout: TextLayoutResult?, val at: Int, val viewport: Int, val covered: Float)
+/**
+ * What says whether the line being written in is comfortable: see [comfortableScroll]. The [text], and whether words
+ * are [selecting], say whether it was written or only the selection moved.
+ */
+private data class Comfort(
+    val focused: Boolean, val layout: TextLayoutResult?, val at: Int, val viewport: Int, val covered: Float,
+    val text: String, val selecting: Boolean,
+)

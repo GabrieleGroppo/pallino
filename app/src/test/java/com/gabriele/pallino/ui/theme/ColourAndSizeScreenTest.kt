@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.theme
 
+import com.gabriele.pallino.data.TASKS_FIRST
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.test.hasText
@@ -58,6 +59,7 @@ class ColourAndSizeScreenTest {
         runBlocking { app.awaitOpen() }
         demoStore(RoomPersistence(app.database))
         app.store.apply {
+            navigation = TASKS_FIRST
             firstName = "Gabriele"
             lastName = "Groppo"
             selectSpaceScope(UNIVERSITY)

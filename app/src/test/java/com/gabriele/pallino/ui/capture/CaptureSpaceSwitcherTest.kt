@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.capture
 
+import com.gabriele.pallino.data.TASKS_FIRST
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -41,6 +42,7 @@ class CaptureSpaceSwitcherTest {
     @Test fun aLongSpaceNameLeavesTheModesTheirRoom() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
         app.store.completeOnboarding("Ada", "")
+        app.store.navigation = TASKS_FIRST
         val name = "A space with a very long name that cannot fit on one line of the screen"
         val space = app.store.addSpace(name, 0)
         app.store.spaceOpening = SpaceOpeningPreferences(enabled = true, rules = listOf(SpaceSchedule(space = space, days = setOf(LocalDate.now().dayOfWeek), allDay = true)))
@@ -60,6 +62,7 @@ class CaptureSpaceSwitcherTest {
     @Test fun theSpacePillIsAsTallAsTheModesAndInLineWithThem() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
         app.store.completeOnboarding("Ada", "")
+        app.store.navigation = TASKS_FIRST
         rule.setContent { Pallino(open = Open.App) }
         val switcher = "Switch space. Current: Personal"
         openAdd()
@@ -74,6 +77,7 @@ class CaptureSpaceSwitcherTest {
     @Test fun tappingTheSpaceGoesOnToTheNextSpace() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
         app.store.completeOnboarding("Ada", "")
+        app.store.navigation = TASKS_FIRST
         app.store.addSpace("Work", 0)
         rule.setContent { Pallino(open = Open.App) }
         openAdd()

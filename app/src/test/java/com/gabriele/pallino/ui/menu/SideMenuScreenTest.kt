@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.menu
 
+import com.gabriele.pallino.data.TASKS_FIRST
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.ui.semantics.SemanticsActions
@@ -60,13 +61,15 @@ class SideMenuScreenTest {
 
     private var scenario: ActivityScenario<MainActivity>? = null
 
-    private fun withTheMenu(test: (ActivityScenario<MainActivity>) -> Unit) {
+    private fun withTheMenu(pullToSearch: Boolean = true, test: (ActivityScenario<MainActivity>) -> Unit) {
         runBlocking { app.awaitOpen() }
         demoStore(RoomPersistence(app.database))
         app.store.apply {
             firstName = "Gabriele"
             lastName = "Groppo"
             selectSpaceScope(UNIVERSITY)
+            navigation = TASKS_FIRST
+            this.pullToSearch = pullToSearch
         }
         ActivityScenario.launch(MainActivity::class.java).use {
             scenario = it
@@ -277,6 +280,16 @@ class SideMenuScreenTest {
         shows("Federated learning")
         back()
         described("Menu: spaces and projects")
+    }
+
+    @Test fun turnedOffInProfileAPullDownOpensNothingAndSearchIsStillAtTheTop() = withTheMenu(pullToSearch = false) {
+        shows("7 open")
+        drag(0.5f, 0.4f, 0.5f, 0.7f) // the list
+        drag(0.5f, 0.15f, 0.5f, 0.4f) // the header
+        assertFalse(onSearch())
+        shows("7 open")
+        rule.onAllNodesWithContentDescription("Search")[0].performClick()
+        described("Search notes and tasks")
     }
 
     @Test fun aPullThatScrolledTheListDoesNotOpenSearch() = withTheMenu {
