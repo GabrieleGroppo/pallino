@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.timeline
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
@@ -85,6 +87,7 @@ import com.gabriele.pallino.ui.theme.container
 import com.gabriele.pallino.ui.theme.header
 import com.gabriele.pallino.ui.theme.ink
 import com.gabriele.pallino.ui.theme.main
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -141,12 +144,24 @@ fun TimelineScreen(
             val title = dayLabel(day, state.today).let { if (it == "Overdue") dateLabel(day) else it }
             val place = selectedSpace?.name ?: "All spaces"
             val bar = BarPlace(selectedSpace, state.spaces.values.toList(), "$title · ${summary(state)}")
-            Box(Modifier.statusBarsPadding()) { MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, place = bar) }
+            val days = rememberDayPickerState(day)
+            val scope = rememberCoroutineScope()
+            Box(Modifier.statusBarsPadding()) {
+                MenuBar(h, title, collapsing.collapsed, menu.onMenu, menu.onSearch, place = bar, beforeSearch = {
+                    // away from today, the way back to it, where the page's own actions are
+                    AnimatedVisibility(days.isAway(day, state.today)) {
+                        TodayButton(state.today, if (Appearance.lowColour) h.fill else Color.White.copy(alpha = 0.2f), h.fg) {
+                            scope.launch { days.showDaysOf(state.today) }
+                            onAction(TimelineAction.DayPicked(state.today))
+                        }
+                    }
+                })
+            }
             Column(Modifier.padding(start = 24.dp, end = 20.dp, top = HeaderSizes.titleTop, bottom = if (Appearance.compact) 2.dp else 8.dp)) {
                 // small, the title is in the bar
                 if (!Appearance.compact) OverviewTitle(title, h, summary(state), Modifier.collapsible(collapsing), place = place)
                 // the week of the day shown, and the month under its handle
-                DayPicker(day, state.today, state::openOn, h) { onAction(TimelineAction.DayPicked(it)) }
+                DayPicker(days, day, state.today, state::openOn, h) { onAction(TimelineAction.DayPicked(it)) }
             }
 
             Column(

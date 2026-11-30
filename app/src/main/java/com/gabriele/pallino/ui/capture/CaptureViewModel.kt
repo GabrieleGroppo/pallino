@@ -46,12 +46,6 @@ import com.gabriele.pallino.data.bookmarks.BookmarkPreview
 import com.gabriele.pallino.data.bookmarks.BookmarkPreviewRepository
 import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 
-/** What the sheet behind the logo counts. */
-data class Counts(
-    val openTasks: Int = 0, val doneTasks: Int = 0, val notes: Int = 0, val archived: Int = 0, val templates: Int = 0,
-    val spaces: Int = 0, val projects: Int = 0,
-)
-
 data class CaptureUiState(
     val isLoading: Boolean = true,
     val spaces: List<Space> = emptyList(),
@@ -65,7 +59,6 @@ data class CaptureUiState(
     /** The tags of the space's tasks and notes, the most used first: what the Tags quick toggle offers. */
     val tags: List<String> = emptyList(),
     val preferences: CapturePreferences = CapturePreferences(),
-    val counts: Counts = Counts(),
     val bookmarkUrl: String? = null,
     val bookmarkPreview: BookmarkPreview? = null,
     val bookmarkLoading: Boolean = false,
@@ -136,10 +129,6 @@ class CaptureViewModel(
             placeNames = l.places, notes = l.notes, preferences = prefs,
             tags = space?.let { tagsIn(it.id, l.tasks, l.notes) }.orEmpty(),
             bookmarkUrl = web.url, bookmarkPreview = web.page, bookmarkLoading = web.busy, bookmarkFailed = web.failed,
-            counts = Counts(
-                l.tasks.count { !it.done }, l.tasks.count { it.done }, l.notes.count { !it.isTemplate && !it.archived },
-                l.notes.count { !it.isTemplate && it.archived }, l.notes.count { it.isTemplate }, l.spaces.size, l.projects.size,
-            ),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CaptureUiState())
 

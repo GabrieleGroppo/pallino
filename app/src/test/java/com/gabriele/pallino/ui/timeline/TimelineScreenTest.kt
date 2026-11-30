@@ -173,13 +173,14 @@ class TimelineScreenTest {
         // the week from Monday: the days before today are there too
         rule.onNode(hasClickLabel("Show Mon 23 Nov")).performClick()
         assertEquals(day.minusDays(2), picked.last())
-        // away from today, Today goes back to it
-        rule.onNodeWithText("Today").performClick()
+        // away from today, Today in the bar at the top goes back to it, and is gone there
+        rule.onNode(hasClickLabel("Go to today")).performClick()
         assertEquals(day, picked.last())
-        rule.onAllNodesWithText("Today").assertCountEquals(1)
-        // a swipe to the right shows the week before
+        rule.onNode(hasClickLabel("Go to today")).assertDoesNotExist()
+        // a swipe to the right shows the week before; today out of sight, Today is back, though today is still shown
         rule.onNode(hasClickLabel("Show Mon 23 Nov")).performTouchInput { swipeRight(startX = centerX, endX = centerX + width * 5, durationMillis = 300) }
         rule.onNode(hasClickLabel("Show Mon 16 Nov")).assertExists()
+        rule.onNode(hasClickLabel("Go to today")).assertExists()
         // the handle, pulled down, opens the month: back to October with its arrow, and a day of it
         rule.onNode(hasClickLabel("Show the month")).performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f) }
         rule.onNodeWithText("November 2026").assertExists()
@@ -187,13 +188,23 @@ class TimelineScreenTest {
         rule.onNodeWithText("October 2026").assertExists()
         rule.onNode(hasClickLabel("Show Thu 15 Oct")).performClick()
         assertEquals(java.time.LocalDate.of(2026, 10, 15), picked.last())
-        // the month closes, on that day's week
-        rule.onNodeWithText("October 2026").assertDoesNotExist()
-        rule.onNode(hasClickLabel("Show Mon 12 Oct")).assertExists()
-        // and a tap on the handle opens it too, on the day shown
-        rule.onNode(hasClickLabel("Show the month")).performClick()
+        // the month stays open, to look at another day
         rule.onNodeWithText("October 2026").assertExists()
+        rule.onNode(hasClickLabel("Show Tue 20 Oct")).performClick()
+        assertEquals(java.time.LocalDate.of(2026, 10, 20), picked.last())
+        rule.onNodeWithText("October 2026").assertExists()
+        // the handle pushed up closes it, on that day's week
         rule.onNode(hasClickLabel("Show the week")).performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
         rule.onNodeWithText("October 2026").assertDoesNotExist()
+        rule.onNode(hasClickLabel("Show Mon 19 Oct")).assertExists()
+        // and a tap on the handle opens it again, on the day shown
+        rule.onNode(hasClickLabel("Show the month")).performClick()
+        rule.onNodeWithText("October 2026").assertExists()
+        // Today, with the month open, goes to today's month and shows today
+        rule.onNode(hasClickLabel("Go to today")).performClick()
+        rule.onNodeWithText("November 2026").assertExists()
+        assertEquals(day, picked.last())
+        rule.onNode(hasClickLabel("Show the week")).performClick()
+        rule.onNodeWithText("November 2026").assertDoesNotExist()
     }
 }
