@@ -80,10 +80,11 @@ class BookmarkMarkdownTest {
 
     @Test fun bothFileFormatsAndZipKeepTheBookmark() {
         val note = Note(NoteId("b"), SpaceId("s"), "My saved page", BookmarkMarkdown.write(page, personal), type = NoteType.Bookmark)
-        listOf(noteMarkdown(note), notePallino(note, emptyList())).forEach { file ->
+        // the .pallino file keeps the name; plain Markdown is the text alone, so the bookmark is named after its page
+        listOf(noteMarkdown(note) to page.title, notePallino(note, emptyList()) to note.title).forEach { (file, name) ->
             val restored = parseNoteMarkdown(file)
             assertEquals(NoteType.Bookmark, restored.type)
-            assertEquals(note.title, restored.title)
+            assertEquals(name, restored.title)
             assertEquals(note.body, restored.body)
         }
         val restored = notesFromZip(notesZip(listOf(note), emptyList())).single()

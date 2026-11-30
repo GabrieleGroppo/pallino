@@ -2,6 +2,7 @@ package com.gabriele.pallino.logic.notes
 
 import com.gabriele.pallino.data.Note
 import com.gabriele.pallino.data.NoteId
+import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.data.SpaceId
 import com.gabriele.pallino.data.diagrams.DiagramResult
 import java.io.File
@@ -14,15 +15,24 @@ class NoteHtmlTest {
     private fun html(body: String, title: String = "Al mare") = noteHtml(Note(NoteId("n"), SpaceId("s"), title, body))
 
     @Test
-    fun theTitleAndTheBlocksAreThere() {
+    fun theBlocksAreThereWithNoTitleOverThem() {
         val h = html("# Giorno\n- [x] **pane** e <sale>\n- [ ] latte\n> citazione\n\n| a | b |\n|---|--:|\n| 1 | 2 |\n\n```\nx < y\n```")
-        assertTrue(h.contains("<h1 class=\"title\">Al mare</h1>"))
+        // the name is the document's, not a heading of the page
+        assertTrue(h.contains("<title>Al mare</title>"))
+        assertFalse(h.contains("<h1 class=\"title\">"))
         assertTrue(h.contains("<h1>Giorno</h1>"))
         assertTrue(h.contains("☑ <s><b>pane</b> e &lt;sale&gt;</s>"))
         assertTrue(h.contains("☐ latte"))
         assertTrue(h.contains("<blockquote><p>citazione</p></blockquote>"))
         assertTrue(h.contains("<th style=\"text-align:right\">b</th>"))
         assertTrue(h.contains("<pre><code>x &lt; y</code></pre>"))
+    }
+
+    @Test
+    fun aListHasItsTitleOverItsItems() {
+        val h = noteHtml(Note(NoteId("n"), SpaceId("s"), "Spesa & casa", "- [ ] latte", type = NoteType.List))
+        assertTrue(h.contains("<h1 class=\"title\">Spesa &amp; casa</h1>"))
+        assertTrue(h.indexOf("<h1 class=\"title\">") < h.indexOf("☐ latte"))
     }
 
     @Test

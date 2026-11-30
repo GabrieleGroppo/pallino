@@ -45,17 +45,18 @@ class NotesSelectionScreenTest {
         NotesScreen(data, onNav = {}, onOpenNote = { opened++ }, archive = archive, templates = templates)
     }
 
-    private fun longPress(title: String) = rule.onNodeWithText(title).performTouchInput { longClick() }
+    /** A card, found by the note's name: it isn't shown over the text, it is what TalkBack calls the card. */
+    private fun longPress(name: String) = rule.onNodeWithContentDescription(name).performTouchInput { longClick() }
 
     @Test fun aLongPressStartsSelectingAndThenATapSelects() {
         show()
         longPress("Alpha")
         rule.onNodeWithText("1 selected").assertExists()
-        rule.onNodeWithText("Alpha").assertIsSelected()
-        rule.onNodeWithText("Beta").assertIsNotSelected()
-        rule.onNodeWithText("Beta").performClick()
+        rule.onNodeWithContentDescription("Alpha").assertIsSelected()
+        rule.onNodeWithContentDescription("Beta").assertIsNotSelected()
+        rule.onNodeWithContentDescription("Beta").performClick()
         rule.onNodeWithText("2 selected").assertExists()
-        rule.onNodeWithText("Alpha").performClick()
+        rule.onNodeWithContentDescription("Alpha").performClick()
         rule.onNodeWithText("1 selected").assertExists()
         assertEquals(0, opened)
     }
@@ -69,7 +70,7 @@ class NotesSelectionScreenTest {
         rule.onNodeWithContentDescription("Clear selection").performClick()
         rule.onNode(isSelectable() and hasText("Notes")).assertExists()
         rule.onAllNodesWithText("1 selected").assertCountEquals(0)
-        rule.onNodeWithText("Alpha").performClick()
+        rule.onNodeWithContentDescription("Alpha").performClick()
         assertEquals(1, opened)
     }
 
@@ -83,17 +84,17 @@ class NotesSelectionScreenTest {
     @Test fun theSelectedGoToTheArchiveWithUndo() {
         show()
         longPress("Alpha")
-        rule.onNodeWithText("Beta").performClick()
+        rule.onNodeWithContentDescription("Beta").performClick()
         rule.onNodeWithContentDescription("Archive").performClick()
         rule.waitForIdle()
         assertTrue(data.store.note(alpha.id)!!.archived && data.store.note(beta.id)!!.archived)
         assertFalse(data.store.note(gamma.id)!!.archived)
-        rule.onAllNodesWithText("Alpha").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Alpha").assertCountEquals(0)
         rule.onNode(isSelectable() and hasText("Notes")).assertExists()
         assertEquals("2 notes archived", toaster.message)
         toaster.action!!.second() // Undo
         rule.waitForIdle()
-        rule.onNodeWithText("Alpha").assertExists()
+        rule.onNodeWithContentDescription("Alpha").assertExists()
         assertFalse(data.store.note(alpha.id)!!.archived)
     }
 
@@ -111,7 +112,7 @@ class NotesSelectionScreenTest {
     @Test fun deletingAsksFirstAndGoesToTheTrashWithUndo() {
         show()
         longPress("Alpha")
-        rule.onNodeWithText("Beta").performClick()
+        rule.onNodeWithContentDescription("Beta").performClick()
         rule.onNodeWithContentDescription("Delete").performClick()
         rule.onNodeWithText("Delete 2 notes?").assertExists()
         rule.onNodeWithText("Cancel").performClick()

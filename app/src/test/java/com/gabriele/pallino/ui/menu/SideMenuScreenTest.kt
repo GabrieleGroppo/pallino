@@ -126,7 +126,7 @@ class SideMenuScreenTest {
 
         // Notes shows the same space and project, and counts its notes in the menu
         rule.onNodeWithText("Notes").performClick()
-        shows("Algorithms – midterm topics")
+        described("Algorithms – midterm topics")
         shot("4_notes_exams")
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         rule.waitForIdle()
@@ -134,7 +134,7 @@ class SideMenuScreenTest {
         // Back closes the menu first, also while it is still coming in, and Notes stays
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         rule.waitForIdle()
-        shows("Algorithms – midterm topics")
+        described("Algorithms – midterm topics")
         rule.onNodeWithContentDescription("Menu: spaces and projects").performClick()
         rule.onAllNodesWithContentDescription("Inbox, ", substring = true)[0].performClick()
         saved { it.noteFilters.project == NO_PROJECT }
@@ -166,19 +166,19 @@ class SideMenuScreenTest {
         rule.onNodeWithContentDescription("University, ", substring = true).performClick()
         shows("University")
         rule.onNodeWithText("Notes").performClick()
-        shows("Thesis ideas")
+        described("Thesis ideas")
         rule.onNodeWithContentDescription("Add").performClick()
         described("Close Add")
         // from Notes, a note
         rule.onNodeWithContentDescription("Note, selected", substring = true).assertExists()
         shot("6_add_from_notes")
         rule.onNodeWithContentDescription("Close Add").performClick()
-        shows("Thesis ideas")
+        described("Thesis ideas")
         // Back from Add goes back to the list too
         rule.onNodeWithContentDescription("Add").performClick()
         described("Close Add")
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        shows("Thesis ideas")
+        described("Thesis ideas")
     }
 
     @Test fun theMenuTakesTheThemesAndBothColours() = withTheMenu {
@@ -266,8 +266,8 @@ class SideMenuScreenTest {
 
         // not on a note's page, where pulling down is reading or writing: Back from it still goes to Notes
         rule.onNodeWithText("Notes").performClick()
-        shows("Thesis ideas")
-        rule.onNodeWithText("Thesis ideas").performClick()
+        described("Thesis ideas")
+        rule.onNodeWithContentDescription("Thesis ideas").performClick()
         shows("Federated learning")
         described("Back")
         drag(0.5f, 0.4f, 0.5f, 0.75f)
@@ -313,7 +313,7 @@ class SideMenuScreenTest {
         rule.waitUntil(5_000) { !menuOpen() }
         // Notes has it too; a task's page doesn't
         rule.onNodeWithText("Notes").performClick()
-        shows("Thesis ideas")
+        described("Thesis ideas")
         drag(0.3f, 0.7f, 0.95f, 0.7f)
         rule.waitUntil(5_000) { menuOpen() }
     }

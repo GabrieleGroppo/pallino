@@ -35,7 +35,7 @@ class NoteTagsTest {
         val note = Note(NoteId("note"), PERSONAL, "Thesis", "Ideas #thesis #research", tags = listOf("thesis", "research"))
         val notes = FakeNoteRepository(listOf(note))
         val model = model(notes, note.id)
-        model.onAction(NoteAction.Edited("Thesis", "Ideas #research #draft")); advanceTimeBy(SAVE_PAUSE_MS + 1); runCurrent()
+        model.onAction(NoteAction.Edited("Ideas #research #draft")); advanceTimeBy(SAVE_PAUSE_MS + 1); runCurrent()
         val saved = notes.notes.value.single()
         assertEquals("Ideas #research #draft", saved.body)
         assertEquals(listOf("research", "draft"), saved.tags)

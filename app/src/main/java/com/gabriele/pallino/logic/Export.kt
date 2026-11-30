@@ -2,11 +2,9 @@ package com.gabriele.pallino.logic
 
 import com.gabriele.pallino.logic.notes.BOLD_UNDERLINE
 import com.gabriele.pallino.data.withPlainLineEnds
-import com.gabriele.pallino.logic.notes.BlockKind
 import com.gabriele.pallino.logic.notes.HIGHLIGHT
 import com.gabriele.pallino.logic.notes.UNDERLINE
 import com.gabriele.pallino.logic.notes.headingWords
-import com.gabriele.pallino.logic.notes.parseBlocks
 import com.gabriele.pallino.logic.notes.replaceInProse
 import com.gabriele.pallino.data.ImportedNote
 import com.gabriele.pallino.data.NoteType
@@ -56,9 +54,9 @@ fun notePallino(note: Note, tasks: List<Task>, project: String? = null): String 
 }
 
 /**
- * A note as plain Markdown: its text without what only Pallino understands, under "# Title" only when the title is
- * one written apart and the text has no "# heading" of its own. Never two headings, nor a title repeating the text's
- * first words: a title taken from the text is already in it, and the file's name ([noteFileName]) says it too.
+ * A note as plain Markdown: its text without what only Pallino understands, and nothing else. A note has no title over
+ * its text: its name is the file's ([noteFileName]), and read back from it ([parseNoteMarkdown]). A list has one, over
+ * its items: "# Title" when it was written apart, not when it is taken from the items.
  */
 fun noteMarkdown(note: Note): String {
     val text = note.body.trim()
@@ -66,7 +64,7 @@ fun noteMarkdown(note: Note): String {
         BookmarkMarkdown.withNotes(text, portableMarkdown(BookmarkMarkdown.notes(text)))
     } else portableMarkdown(text)
     val title = note.title.replace('\n', ' ').trim()
-    val heading = title.isNotEmpty() && !hasAutoTitle(note) && (note.type == NoteType.Bookmark || parseBlocks(body).none { it.kind == BlockKind.H1 })
+    val heading = note.type == NoteType.List && title.isNotEmpty() && !hasAutoTitle(note)
     return (if (heading) "# $title\n\n" else "") + body + "\n"
 }
 
@@ -132,9 +130,10 @@ fun isNoteFile(name: String) = listOf(".md", ".markdown", ".txt", ".pallino").an
 private val firstHeadingRe = Regex("^#\\s+(.+)")
 
 /**
- * Reads back a note: a .pallino file (front matter with title, project, tags and tasks), or any Markdown
- * file, where the first "# heading", or [fallbackTitle], is the title. Old .md exports had the front matter
- * too, so it is read wherever it is there.
+ * Reads back a note: a .pallino file (front matter with its name as title, project, tags and tasks), or any Markdown
+ * file, whose text is kept whole: a note has no title over it, so a first "# heading" stays in the text, where it is
+ * seen, and the name is taken from it and follows it; without one, the file's name ([fallbackTitle]). Old .md exports
+ * had the front matter too, so it is read wherever it is there.
  */
 fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): ImportedNote {
     val lines = text.withPlainLineEnds().split('\n')
@@ -161,14 +160,11 @@ fun parseNoteMarkdown(text: String, fallbackTitle: String = "Imported note"): Im
             bodyStart = end + 2
         }
     }
-    var body = lines.drop(bodyStart).joinToString("\n").trim()
+    val body = lines.drop(bodyStart).joinToString("\n").trim()
     if (title == null) {
-        // no front matter: a leading "# Heading" becomes the title
+        // no front matter: a leading "# Heading" names the note, and stays in its text, which the name then follows
         val heading = body.lineSequence().firstOrNull()?.let { firstHeadingRe.matchEntire(it) }?.groupValues?.get(1)?.let(::headingWords)?.trim()
-        if (!heading.isNullOrEmpty()) {
-            title = heading
-            body = body.lines().drop(1).joinToString("\n").trim()
-        }
+        if (!heading.isNullOrEmpty()) title = autoTitle(NoteType.Note, body)
     }
     if (type == NoteType.Note && BookmarkMarkdown.read(body) != null) type = NoteType.Bookmark
     if (title == null && type == NoteType.Bookmark) title = BookmarkMarkdown.read(body)?.title

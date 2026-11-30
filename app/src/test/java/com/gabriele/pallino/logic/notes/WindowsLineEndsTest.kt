@@ -57,8 +57,8 @@ class WindowsLineEndsTest {
 
     @Test
     fun aFileHasNone() {
-        assertEquals("Words\nMore", parseNoteMarkdown("# Title\r\nWords\r\nMore\r\n").body)
-        assertEquals("Words\nMore", parseNoteMarkdown("# Title\rWords\rMore\r").body)
+        assertEquals("# Title\nWords\nMore", parseNoteMarkdown("# Title\r\nWords\r\nMore\r\n").body)
+        assertEquals("# Title\nWords\nMore", parseNoteMarkdown("# Title\rWords\rMore\r").body)
     }
 
     @Test

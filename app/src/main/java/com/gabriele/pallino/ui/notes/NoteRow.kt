@@ -21,7 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.selected as isSelected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,8 +43,8 @@ import com.gabriele.pallino.ui.theme.onCard
 import java.net.URI
 
 /**
- * A note as one row of Notes' list (Notes ⋯ → Show as list): what kind it is, its title, the start of its text on two
- * lines at most, and where it is ([NotePlace]) with its tags. Drawn from what [n] has ready, as [NoteCard], and on the same colours;
+ * A note as one row of Notes' list (Notes ⋯ → Show as list): what kind it is, the first line of its text in bold (a
+ * note has no title over its text; a list's title), what comes after it on two lines at most, and where it is ([NotePlace]) with its tags. Drawn from what [n] has ready, as [NoteCard], and on the same colours;
  * [selected] is null unless notes are being selected, and then the kind's square becomes the tick.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -53,7 +55,7 @@ fun NoteRow(
 ) {
     val c = space
     val refs = remember(n.links) { if (n.links.isEmpty()) References.None else References(n.links) }
-    val preview = remember(n.blocks, n.bookmark) { rowPreview(n) }
+    val (lead, preview) = remember(n.blocks, n.bookmark) { rowLines(n) }
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier
@@ -86,10 +88,17 @@ fun NoteRow(
             if (selected == true) Icon(AppIcons.Check, null, tint = c.cardBg, modifier = Modifier.size(18.dp))
             else Icon(kindIcon(n.type), null, tint = c.ink, modifier = Modifier.size(18.dp))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        // a note's name, never shown over its text, is what TalkBack calls it; a list's title is in the row
+        Column(
+            Modifier.weight(1f).then(if (n.type == NoteType.List) Modifier else Modifier.semantics { contentDescription = n.title }),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // nothing written yet: its name, faint
                 Text(
-                    n.title, color = c.onCard, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, fontFamily = NoteFamily,
+                    if (lead.isBlank()) AnnotatedString(n.title) else markdownText(lead, refs = refs),
+                    color = c.onCard.copy(alpha = if (lead.isBlank()) 0.6f else 1f), fontSize = 15.sp, lineHeight = 20.sp,
+                    fontWeight = FontWeight.Bold, fontFamily = NoteFamily,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
                 when {
@@ -128,6 +137,17 @@ private fun kindIcon(type: NoteType) = when (type) {
 }
 
 /**
+ * [n]'s row as two parts, Markdown kept: the line in bold (its first block; a bookmark's page, a list's title) and what
+ * follows it on one line ([rowPreview]). Both empty when nothing is written.
+ */
+internal fun rowLines(n: NoteCardUi): Pair<String, String> {
+    n.bookmark?.let { b -> return b.title to rowPreview(n) }
+    if (n.type == NoteType.List) return n.title to rowPreview(n)
+    val parts = blockLines(n)
+    return (parts.firstOrNull() ?: "") to parts.drop(1).joinToString("  ·  ")
+}
+
+/**
  * The start of [n]'s text on one line, Markdown kept: its first blocks one after the other, a to-do with its circle or
  * tick, a picture, a diagram or a formula said in a word; a bookmark's site and what it says of itself.
  */
@@ -136,7 +156,12 @@ internal fun rowPreview(n: NoteCardUi): String {
         val site = runCatching { URI(b.url).host?.removePrefix("www.") }.getOrNull().orEmpty()
         return listOf(site, b.description).filter { it.isNotBlank() }.joinToString(" · ")
     }
-    return n.blocks.mapNotNull { b ->
+    return blockLines(n).joinToString("  ·  ")
+}
+
+/** Each of [n]'s first blocks said on one line, as [rowPreview] has them. */
+private fun blockLines(n: NoteCardUi): List<String> =
+    n.blocks.mapNotNull { b ->
         when {
             b.kind == BlockKind.Rule -> null
             b.isDiagram -> "Diagram"
@@ -147,5 +172,4 @@ internal fun rowPreview(n: NoteCardUi): String {
             b.kind == BlockKind.Quote -> b.callout?.let { "**${calloutTitle(it)}:** " }.orEmpty() + quoteLines(b.text).replace('\n', ' ')
             else -> b.text.replace('\n', ' ')
         }?.takeIf { it.isNotBlank() }
-    }.joinToString("  ·  ")
-}
+    }
