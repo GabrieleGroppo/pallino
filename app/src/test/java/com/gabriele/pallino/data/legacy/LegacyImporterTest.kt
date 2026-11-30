@@ -71,8 +71,9 @@ class LegacyImporterTest {
             LegacyNote("note-list", 1, "Shopping", "- [ ] Milk", type = NoteType.List, archived = true),
             LegacyNote("note-template", 0, "Meeting", "## Agenda", type = NoteType.Template),
         )
-        // a task deleted with its subtask, whose parent is still here; it was in Rotaract (position 2 then)
-        val trashed = JSONObject().put("id", 1_700_000_000_000L).put("at", "2026-10-30T10:00").put("label", "Task “Old step”").put("base", 20_000)
+        // a task deleted with its subtask, whose parent is still here; it was in Rotaract (position 2 then). Deleted
+        // yesterday: a fixed date would leave the trash after its 30 days, and the test with it
+        val trashed = JSONObject().put("id", 1_700_000_000_000L).put("at", inDays(-1).atTime(10, 0).toString()).put("label", "Task “Old step”").put("base", 20_000)
             .put("spaceNames", JSONArray(listOf("University", "Personal", "Rotaract")))
             .put("tasks", JSONArray(listOf(JSONObject().put("id", 104).put("space", 2).put("title", "Old step").put("due", JSONObject.NULL).put("parentId", 100))))
             .put("taskIndex", 1).put("notes", JSONArray()).put("noteIndex", 0).put("projects", JSONArray()).put("projectIndex", 0)
