@@ -95,7 +95,7 @@ Rilettura del codice delle parti toccate di recente, Android lint (0 errori, 11 
 | Microfono simulato | La scelta (riconoscimento vocale di Android o Whisper sul telefono) va fatta con l'integrazione dell'AI locale, che è il prossimo passo. |
 | Notifiche locali e a tutto schermo | Funzione grande (permessi, pianificazione, impostazioni): è nel backlog come blocco a sé. |
 | Solo inglese (interfaccia e parser) | Tocca tutti i testi: conviene farlo quando l'interfaccia è stabile, in un passaggio unico. |
-| `targetSdk 35` (lint *OldTargetApi*) | Google Play chiede un target recente per le nuove app; aggiornare a 36 richiede la piattaforma nuova e un giro di prove: da fare prima di pubblicare, non per l'APK di prova. |
+| ~~`targetSdk 35` (lint *OldTargetApi*)~~ | **Fatto** il 30 novembre 2026: `targetSdk` 36, vedi `docs/PLAY-STORE.md`. |
 | Firma con la chiave di debug | Serve un keystore che resti solo tuo (fuori dal repo, nei secret della CI): lo devi creare tu. |
 | Ogni modifica riscrive tutta la tabella | Va bene per centinaia di elementi; le scritture per riga vanno fatte insieme alle basi della sync (`updatedAt`, outbox), altrimenti si rifà due volte. |
 | "in the morning" diventa il luogo "Morning" | Senza luoghi noti il parser prende una parola dopo *at/in*. I luoghi noti riducono il problema; distinguere bene luoghi e frasi è un buon compito per l'AI locale. |

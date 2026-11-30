@@ -1,6 +1,8 @@
 package com.gabriele.pallino.ui.capture
 
 import com.gabriele.pallino.logic.notes.ReadPhotoText
+import com.gabriele.pallino.logic.notes.imageLine
+import com.gabriele.pallino.data.attachments.AttachmentRepository
 import com.gabriele.pallino.data.ai.PhotoReading
 import com.gabriele.pallino.ui.notes.photoReadingMessage
 import androidx.lifecycle.ViewModel
@@ -109,6 +111,8 @@ class CaptureViewModel(
     private val drafts: CaptureDraftRepository? = null,
     /** Reads the text of a photo into the note; none in tests that don't need it. */
     private val readPhotoText: ReadPhotoText? = null,
+    /** Keeps the pictures put in a note; none in tests that don't need it. */
+    private val attachments: AttachmentRepository? = null,
 ) : ViewModel() {
     /** What is being written: here it outlasts the screen, which is built again when the phone turns. */
     val draft = CaptureState()
@@ -218,6 +222,15 @@ class CaptureViewModel(
         }
     }
 
+    /** Whether a picture can be put in the note being written ([addPicture]). */
+    val canAddPictures: Boolean get() = attachments != null
+
+    /**
+     * Keeps the picture at [uri] (one the user picked) and gives the line that shows it in the note being written, or
+     * null. Not saved yet, the note doesn't hold it: a picture no note shows is forgotten after a few days.
+     */
+    suspend fun addPicture(uri: String): String? = attachments?.addImage(uri)?.let { imageLine(it.file) }
+
     /** The text of the photo at [uri] (one the user picked), to write in the note; null when none came, and why is told. */
     suspend fun readPhoto(uri: String): String? {
         val reading = readPhotoText?.invoke(uri) ?: PhotoReading.Unavailable
@@ -230,7 +243,7 @@ class CaptureViewModel(
             initializer {
                 CaptureViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings,
-                    container.messages, container.bookmarkPreviews, container.drafts, container.readPhotoText,
+                    container.messages, container.bookmarkPreviews, container.drafts, container.readPhotoText, container.attachments,
                 )
             }
         }

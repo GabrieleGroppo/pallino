@@ -84,7 +84,7 @@ motore, sicurezza e prove in `docs/DIAGRAMS.md`. Il parser non cambia: è un blo
 GPL, e Pallino deve poter uscire closed source. AndroidMath (MIT) era l'alternativa prevista, ma è una View con FreeType
 nativo su quattro architetture, solo su JitPack, e non serve a iOS e Linux. Questa è MIT, come i font KaTeX, sta su Maven
 Central, è tutta Kotlin e Compose, senza codice nativo, e gira anche su iOS e Desktop. L'APK di debug cresce di 2,5 MB, aggiornamento di Compose compreso. La 1.7 chiede
-Compose 1.12 e compileSdk 37; la linea `-kt2.1.0` chiede Compose 1.9 e compileSdk 36 (`targetSdk` resta 35), ed è l'ultima:
+Compose 1.12 e compileSdk 37; la linea `-kt2.1.0` chiede Compose 1.9 e compileSdk 36, ed è l'ultima:
 per aggiornarla servirà prima Compose nuovo. Il suo `ui-tooling-preview` 1.10 è escluso, altrimenti porta tutta Compose a 1.10.
 Ha un solo autore: se si ferma, resta il codice MIT.
 

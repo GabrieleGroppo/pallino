@@ -26,9 +26,10 @@ class NotesFiltersScreenTest {
         rule.onNodeWithContentDescription("Type: Lists").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Pinned: Pinned").performScrollTo().performClick()
         rule.onNodeWithText("Show 1 note").performClick()
+        // lists show their titles; a note is called by its name
         rule.onNodeWithText("Shopping").assertExists()
         rule.onAllNodesWithText("Reading list").assertCountEquals(0)
-        rule.onAllNodesWithText("Thoughts").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Thoughts").assertCountEquals(0)
         rule.onNodeWithContentDescription("Filters (active)").performClick()
         rule.onNodeWithText("Reset").performClick()
         rule.onNodeWithText("Show 3 notes").performClick()
@@ -47,7 +48,7 @@ class NotesFiltersScreenTest {
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}, archive = true) }
         rule.onNodeWithContentDescription("Home, selected").assertExists()
         rule.onNodeWithContentDescription("Work").performClick()
-        rule.onNodeWithText("Meeting").assertExists()
+        rule.onNodeWithContentDescription("Meeting").assertExists()
         assertEquals(NoteFilters(), data.store.noteFilters)
         assertEquals(work, data.store.overviewSpace)
     }

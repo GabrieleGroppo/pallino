@@ -41,13 +41,13 @@ class FileCaptureDraftRepository(file: File, private val io: CoroutineDispatcher
     private fun json(d: CaptureDraft) = JSONObject()
         .put(VERSION, CURRENT).put(IS_NOTE, d.isNote).put(IS_LIST, d.isList).put(IS_BOOKMARK, d.isBookmark)
         .put(TASK, d.task).put(TITLE, d.title).put(BODY, d.body).put(LIST, d.list).put(URL, d.bookmarkUrl)
-        .put(PROJECT, d.project?.value.orEmpty())
+        .put(PROJECT, d.project?.value.orEmpty()).put(LIST_TITLE, d.listTitle)
 
     /** A draft from a later version, which this one can't be sure to read, is left out. */
     private fun parse(j: JSONObject): CaptureDraft? = if (j.optInt(VERSION) != CURRENT) null else CaptureDraft(
         j.optBoolean(IS_NOTE), j.optBoolean(IS_LIST), j.optBoolean(IS_BOOKMARK),
         j.optString(TASK), j.optString(TITLE), j.optString(BODY), j.optString(LIST), j.optString(URL),
-        j.optString(PROJECT).takeIf { it.isNotEmpty() }?.let(::ProjectId),
+        j.optString(PROJECT).takeIf { it.isNotEmpty() }?.let(::ProjectId), j.optString(LIST_TITLE),
     )
 
     private companion object {
@@ -62,5 +62,7 @@ class FileCaptureDraftRepository(file: File, private val io: CoroutineDispatcher
         const val LIST = "list"
         const val URL = "bookmarkUrl"
         const val PROJECT = "project"
+        /** A list's title: [TITLE] was a note's or a list's, before notes lost theirs. Earlier versions leave it out. */
+        const val LIST_TITLE = "listTitle"
     }
 }

@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
@@ -44,9 +46,10 @@ class NotesGridScreenTest {
 
     @Test fun onlyTheCardsInSightAreMade() {
         rule.setContent { NotesRoute(model, onNav = {}, onOpenNote = {}) }
-        rule.onNodeWithText("Note 200").assertExists()
-        rule.onAllNodesWithText("Note 1").assertCountEquals(0)
-        val made = rule.onAllNodesWithText("Note ", substring = true).fetchSemanticsNodes().size
+        rule.onNodeWithContentDescription("Note 200").assertExists()
+        rule.onAllNodesWithContentDescription("Note 1").assertCountEquals(0)
+        // a card shows the note's text (it has no title over it)
+        val made = rule.onAllNodesWithText("Words of note ", substring = true).fetchSemanticsNodes().size
         assertTrue("$made cards made", made in 2..40)
     }
 
@@ -66,6 +69,6 @@ class NotesGridScreenTest {
         shown = true
         rule.waitForIdle()
         assertEquals(index, scroll.cards.firstVisibleItemIndex)
-        rule.onAllNodesWithText("Note 200").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Note 200").assertCountEquals(0)
     }
 }

@@ -67,10 +67,10 @@ class SpaceRailScreenTest {
         rule.onAllNodesWithText("Personal task").assertCountEquals(0)
         rule.onNodeWithText("Notes").performClick()
         rule.onNodeWithContentDescription("Space: Work, 2 of 2. Tap or slide to change.").assertExists()
-        rule.onNodeWithText("Work note").assertExists()
-        rule.onAllNodesWithText("Personal note").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Work note").assertExists()
+        rule.onAllNodesWithContentDescription("Personal note").assertCountEquals(0)
         rail().performSemanticsAction(SemanticsActions.OnClick)
-        rule.onNodeWithText("Personal note").assertExists()
+        rule.onNodeWithContentDescription("Personal note").assertExists()
         rule.onNodeWithText("Focus").performClick()
         rule.onNodeWithText("Personal task").assertExists()
         rule.onAllNodesWithText("Work task").assertCountEquals(0)
@@ -118,7 +118,7 @@ class SpaceRailScreenTest {
         archive = false
         rule.waitForIdle()
         rail().assertExists()
-        rule.onNodeWithText("Personal note").performTouchInput { longClick() }
+        rule.onNodeWithContentDescription("Personal note").performTouchInput { longClick() }
         rule.onAllNodes(hasContentDescription("Space:", substring = true)).assertCountEquals(0)
     }
 }

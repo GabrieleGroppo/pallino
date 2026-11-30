@@ -26,7 +26,6 @@ import com.gabriele.pallino.data.ai.AiExtraction
 import com.gabriele.pallino.logic.notes.ExtractNoteTasks
 import com.gabriele.pallino.logic.notes.ReadPhotoText
 import com.gabriele.pallino.data.ai.PhotoReading
-import com.gabriele.pallino.logic.notes.titleHeadingLine
 import com.gabriele.pallino.logic.notes.NoteExtraction
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -67,6 +66,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import com.gabriele.pallino.logic.notes.writtenText
+import com.gabriele.pallino.logic.notes.writtenTitle
 import com.gabriele.pallino.logic.notes.imageLine
 import com.gabriele.pallino.logic.notes.imageFiles
 import com.gabriele.pallino.data.attachments.Picture
@@ -101,16 +101,15 @@ data class NoteUiState(
     val extractionStale: Boolean = false,
     /** The known places, for the location of a proposed task. */
     val placeNames: List<String> = emptyList(),
-    /** The title the saved text gives: shown in an emptied title field, as the title the note will take. */
+    /** The name the saved text gives: shown in an emptied name field, as the name the note will take. */
     val titleFromText: String = "",
     /**
      * The note as it is shown and edited: with the tags older versions kept apart written in it ([withTagsWritten]);
-     * [shownTitle] is what its title field holds (empty when the title is taken from the text), [titleLine] the line
-     * of the heading the title is taken from, not shown again under it. All read off the main thread.
+     * [shownTitle] is what Rename's field, or a list's title over its items, holds (empty when the name is taken from the
+     * text). Read off the main thread.
      */
     val shown: Note? = null,
     val shownTitle: String = "",
-    val titleLine: Int? = null,
     /** The sizes of the pictures the note shows, by file name: the preview keeps their room before reading them. */
     val pictures: Map<String, Picture> = emptyMap(),
     /** Where the cursor was left in the note, on this phone: writing goes on from there. */
@@ -119,10 +118,16 @@ data class NoteUiState(
 
 sealed interface NoteAction {
     /**
-     * The title or the text was changed in the editor; a title left empty is taken from the text. Kept as a draft and
-     * saved after a pause in writing ([SAVE_PAUSE_MS]), or at once before anything else is done with the note.
+     * The text was changed in the editor; a name taken from the text follows it. A list has its [title] over its items
+     * too, as its field holds it: left empty, it is taken from the items. Kept as a draft and saved after a pause in
+     * writing ([SAVE_PAUSE_MS]), or at once before anything else is done with the note.
      */
-    data class Edited(val title: String, val body: String) : NoteAction
+    data class Edited(val body: String, val title: String? = null) : NoteAction
+    /**
+     * The note's name, from its menu: what it is called where it is named (its file, Search, a task's note), never
+     * shown over its text. Left empty, it is taken from the text again and follows it.
+     */
+    data class Renamed(val name: String) : NoteAction
     /** The page went out of sight (the app in the background, the screen off): what is written is saved at once. */
     data object SaveNow : NoteAction
     /** The menu with Merge opens: the similar notes are looked for again, as the notes may have changed. */
@@ -186,8 +191,11 @@ class NoteViewModel(
     private var extractionJob: Job? = null
     private val placeNames = MutableStateFlow<List<String>>(emptyList())
 
-    /** What is written and not saved yet: the title field as it is (empty: taken from the text) and the text. */
-    private data class Draft(val title: String, val body: String)
+    /**
+     * What is written and not saved yet: the text (the name follows it, when it is taken from it), and a list's title
+     * field as it is (empty: taken from the items; null: not a list).
+     */
+    private data class Draft(val body: String, val title: String?)
     private val draft = MutableStateFlow<Draft?>(null)
     private val saving = Mutex()
 
@@ -299,35 +307,36 @@ class NoteViewModel(
     private val note get() = uiState.value.note
 
     /**
-     * What [note]'s text gives the page: the title it takes from it, the note as shown (with the tags older versions
-     * kept apart written in it), what its title field holds, the line of the heading its title is taken from.
+     * What [note]'s text gives the page: the name it takes from it, the note as shown (with the tags older versions
+     * kept apart written in it), what Rename's field holds.
      */
-    private class FromText(val note: Note, val fromText: String, val shown: Note, val shownTitle: String, val titleLine: Int?)
+    private class FromText(val note: Note, val fromText: String, val shown: Note, val shownTitle: String)
 
     private fun fromText(note: Note): FromText {
         val fromText = autoTitle(note.type, note.body)
         val shown = withTagsWritten(note)
-        // the tags older versions kept apart go at the end: the title the text gives is the same
+        // the tags older versions kept apart go at the end: the name the text gives is the same
         val shownFromText = if (shown.body == note.body) fromText else autoTitle(shown.type, shown.body)
-        val line = if (note.type == NoteType.Bookmark) null else titleHeadingLine(shown, shownFromText)
-        return FromText(note, fromText, shown, if (shown.title == shownFromText) "" else shown.title, line)
+        return FromText(note, fromText, shown, if (shown.title == shownFromText) "" else shown.title)
     }
 
     /** With what [note]'s text gives, once it has been worked out ([text]); until then the note as it is. */
     private fun NoteUiState.withText(note: Note, text: FromText?): NoteUiState = if (text == null) copy(shown = note, shownTitle = note.title)
-    else copy(titleFromText = text.fromText, shown = text.shown, shownTitle = text.shownTitle, titleLine = text.titleLine)
+    else copy(titleFromText = text.fromText, shown = text.shown, shownTitle = text.shownTitle)
 
     /**
-     * Saves the draft, if there is one, on [compute]: the title a blank one takes from the text, the #tags written
-     * (one taken out of the text leaves the note). True if it saved.
+     * Saves the draft, if there is one, on [compute]: a name taken from the text follows it (the repository keeps it in
+     * step), a list's title left empty is taken from its items, the #tags written (one taken out of the text leaves the
+     * note). True if it saved.
      */
     private suspend fun saveDraft(): Boolean = saving.withLock {
         val d = draft.value ?: return@withLock false
         val n = note ?: return@withLock false
         val edited = withContext(compute) {
+            val title = d.title ?: n.writtenTitle
             n.copy(
-                title = d.title.ifBlank { autoTitle(n.type, d.body) }, body = d.body,
-                tags = writtenTags(n.tags, d.title, writtenText(n.type, d.body)),
+                title = if (d.title == null) n.title else d.title.ifBlank { autoTitle(n.type, d.body) }, body = d.body,
+                tags = writtenTags(n.tags, title, writtenText(n.type, d.body)),
             )
         }
         notes.update(edited)
@@ -348,7 +357,12 @@ class NoteViewModel(
     fun onAction(action: NoteAction) {
         if (note == null) return
         when (action) {
-            is NoteAction.Edited -> draft.value = Draft(action.title, action.body)
+            is NoteAction.Edited -> draft.value = Draft(action.body, action.title)
+            is NoteAction.Renamed -> afterSaving { n ->
+                // emptied, the name is the text's again, and follows it from now on
+                val name = action.name.trim().ifEmpty { autoTitle(n.type, n.body) }
+                if (name != n.title) notes.update(n.copy(title = name, tags = writtenTags(n.tags, name, n.writtenText)))
+            }
             NoteAction.SaveNow -> appScope.launch { saveDraft() }
             NoteAction.LookForSimilar -> lookForSimilar.value++
             NoteAction.FinishedEditing -> {

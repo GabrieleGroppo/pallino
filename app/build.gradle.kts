@@ -53,11 +53,11 @@ android {
         // The Android identity and Firebase registration share the Pallino package name.
         applicationId = pallinoApplicationId
         minSdk = 26
-        targetSdk = 35
-        versionCode = 24
+        targetSdk = 36
+        versionCode = 25
         // SemVer, set by scripts/release.sh. CI adds its build number as build metadata (-PbuildNumber=…, "+build.N"),
         // so each published APK says which one it is
-        versionName = "0.19.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
+        versionName = "0.20.0" + (project.findProperty("buildNumber")?.let { "+build.$it" } ?: "")
     }
 
     flavorDimensions += "push"

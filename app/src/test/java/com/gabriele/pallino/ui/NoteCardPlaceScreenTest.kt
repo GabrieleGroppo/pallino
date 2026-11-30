@@ -34,7 +34,7 @@ class NoteCardPlaceScreenTest {
     @Test fun inASpaceACardSaysItsProjectNotTheSpace() {
         val data = data()
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
-        rule.onNodeWithText("Plan").assertExists()
+        rule.onNodeWithContentDescription("Plan").assertExists()
         // "Work" is the page's title only: the cards don't repeat it, and a note without a project says nothing
         cardsSay("Launch", absent = listOf("Work · Launch"))
         rule.onAllNodesWithText("Work").assertCountEquals(1)
@@ -52,7 +52,7 @@ class NoteCardPlaceScreenTest {
         val data = data()
         data.store.noteFilters = data.store.noteFilters.copy(project = data.store.projects.first { it.name == "Launch" }.id.value)
         rule.setContent { NotesScreen(data, onNav = {}, onOpenNote = {}) }
-        rule.onNodeWithText("Plan").assertExists()
+        rule.onNodeWithContentDescription("Plan").assertExists()
         rule.onAllNodesWithText("Launch").assertCountEquals(1) // the page's title only
     }
 

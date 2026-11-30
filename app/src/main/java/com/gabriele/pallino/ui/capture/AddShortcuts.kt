@@ -139,7 +139,7 @@ internal fun shortcutTiles(
             )
         }
         AddMode.Note -> listOfNotNull(
-            tagsTile(noteTags(state.title.text + " " + state.body.text), open),
+            tagsTile(noteTags(state.body.text), open),
             date,
             tile(QuickToggle.Todo, false, TODO_MARKER.trim(), startTodo),
             tile(QuickToggle.Photo, readingPhoto, if (readingPhoto) "Reading…" else "Its text") { if (!readingPhoto) readPhoto() },
@@ -147,7 +147,7 @@ internal fun shortcutTiles(
                 tile(QuickToggle.Template, false, "${t.size} " + if (t.size == 1) "template" else "templates") { open(Shortcut.Template) }
             },
         ).toMap()
-        AddMode.Bookmark -> mapOf(tagsTile(noteTags(state.title.text + " " + state.body.text), open), date)
+        AddMode.Bookmark -> mapOf(tagsTile(noteTags(state.body.text), open), date)
         AddMode.List -> mapOf(tagsTile(noteTags(state.title.text), open), date)
     }
 }
@@ -289,10 +289,10 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
             free = FreeText("Somewhere else", "at ") { typed -> null.also { task(parse.withPlace(typed)) } },
         )
         Shortcut.Tags -> {
-            // a task's tags are in its text, a note's in its title and text, a list's in its title
+            // a task's tags are in its text, a note's in its text, a list's in its title
             val written = when (mode) {
                 AddMode.Task -> parse.tagsWritten
-                AddMode.Note, AddMode.Bookmark -> noteTags(state.title.text + " " + state.body.text)
+                AddMode.Note, AddMode.Bookmark -> noteTags(state.body.text)
                 AddMode.List -> noteTags(state.title.text)
             }
             val has = { t: String -> written.any { it.equals(t, ignoreCase = true) } }
@@ -308,8 +308,9 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
                     task(parse.withoutTag(t))
                     return
                 }
-                if (hasTag(state.title.text, t)) title(withoutTagWritten(state.title.text, t))
-                if (mode in setOf(AddMode.Note, AddMode.Bookmark) && hasTag(state.body.text, t)) withoutTagWritten(state.body.text, t).let { body(TextEdit(it, it.length)) }
+                if (mode == AddMode.List) {
+                    if (hasTag(state.title.text, t)) title(withoutTagWritten(state.title.text, t))
+                } else if (hasTag(state.body.text, t)) withoutTagWritten(state.body.text, t).let { body(TextEdit(it, it.length)) }
             }
             ShortcutSheet(
                 "Tags", cur, onDismiss, stayOpen = true,

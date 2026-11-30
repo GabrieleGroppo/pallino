@@ -57,8 +57,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -80,20 +78,14 @@ import com.gabriele.pallino.data.notes.NoteCursor
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -104,7 +96,6 @@ import com.gabriele.pallino.logic.notes.formatText
 import com.gabriele.pallino.logic.notes.insertPhotoText
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.style.TextAlign
@@ -656,9 +647,11 @@ fun NoteDetailScreen(
     // the note to merge with, while the merge sheet is open
     var merging by remember(noteId) { mutableStateOf<Note?>(null) }
     var confirmDelete by remember(noteId) { mutableStateOf(false) }
-    var titleFocused by remember(noteId) { mutableStateOf(false) }
     var bodyFocused by remember(noteId) { mutableStateOf(false) }
-    // a title taken from the text is shown empty, with that title in transparency: it keeps following the text
+    // Rename, from the menu: the note's name, never shown over its text
+    var renaming by remember(noteId) { mutableStateOf(false) }
+    // a list's title, over its items: one taken from them is shown empty, with that title in transparency, and keeps
+    // following them
     var title by remember(noteId) { mutableStateOf(TextFieldValue(state.shownTitle)) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
     val bodyFocus = remember(noteId) { FocusRequester() }
@@ -678,9 +671,9 @@ fun NoteDetailScreen(
     // tags kept apart from the text by older versions are shown, and edited, in it
     val shown = state.shown ?: note
 
-    fun save(t: String = title.text, b: String = body.text) {
-        // a title left empty is taken from the text (or a list's items), as on Add
-        onAction(NoteAction.Edited(t, b))
+    fun save(b: String = body.text, t: String = title.text) {
+        // a name taken from the text (or a list's items) follows it, as on Add; a list has its title too
+        onAction(NoteAction.Edited(b, title = if (isList) t else null))
     }
     // what the text was while it is written, for Undo and Redo on the bar over the keyboard
     val history = remember(noteId) { EditHistory() }
@@ -775,7 +768,7 @@ fun NoteDetailScreen(
     val h = c.noteHeader
     val bar = c.noteBarHeader
     val band = Appearance.colour == ColourMode.High
-    // the title in the space's ink under that band; else in the note's text colour
+    // a list's title in the space's ink under that band; else in the note's text colour
     val titleInk = if (band) h.title else h.fg
     val small = Appearance.compact
     Box(Modifier.fillMaxSize()) {
@@ -823,7 +816,17 @@ fun NoteDetailScreen(
                     }, background = bar.fill, tint = bar.fg)
                     DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                         val current = { state.note }
-                        // Markdown for other apps (clean), .pallino to keep everything (title, project, tags, tasks)
+                        // its name: the file it is saved as, what Search and its tasks call it; never over its text. A
+                        // list's is its title, over its items
+                        if (!isList) DropdownMenuItem(
+                            text = { Text("Rename", color = Ink.Text) },
+                            leadingIcon = { Icon(AppIcons.Edit, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                moreMenu = false
+                                renaming = true
+                            },
+                        )
+                        // Markdown for other apps (clean), .pallino to keep everything (name, project, tags, tasks)
                         DropdownMenuItem(
                             text = { Text("Share as Markdown", color = Ink.Text) },
                             leadingIcon = { Icon(AppIcons.Export, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
@@ -936,97 +939,30 @@ fun NoteDetailScreen(
                 }
 
                 if (editing) {
-                    val titleStyle = NoteText.title.copy(color = titleInk)
-                    val titleField: @Composable () -> Unit = {
-                    BasicTextField(
-                        value = title,
-                        onValueChange = { title = it; save(t = it.text) },
-                        singleLine = true,
-                        textStyle = titleStyle,
-                        cursorBrush = SolidColor(h.fg),
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
-                        modifier = Modifier.reachIntoMargin().fillMaxWidth().onFocusChanged { titleFocused = it.isFocused }.semantics { contentDescription = if (note.isTemplate) "Template title" else "Note title" },
-                        decorationBox = { inner ->
-                            Box(Modifier.padding(start = WritingGutter)) {
-                                // emptied, the title the note will take from its text
-                                if (title.text.isEmpty()) {
-                                    Text(state.titleFromText, style = titleStyle.copy(color = titleInk.copy(alpha = 0.5f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                inner()
-                            }
-                        },
-                    )
-                    if (!isList && titleFocused) NoteShortcuts(title) { title = it; save(t = it.text) }
-                    }
+                    // no title over a note's text: its name is in its menu (Rename), and follows the text unless one is
+                    // given. A list has its title over its items, as nothing else says what it is
                     val draft = listDraft
                     if (draft != null) {
-                        titleField()
+                        ListTitleField(title, state.titleFromText, NoteText.title.copy(color = titleInk), h.fg) {
+                            title = it
+                            save(t = it.text)
+                        }
                         ListEditor(draft, h, onChange = { setBody(it) }, modifier = Modifier.fillMaxWidth().weight(1f), floatingTop = { floatingTop })
                     } else {
-                        // the title goes up with the text: one page that scrolls, the whole height for writing. The field is
-                        // as tall as its text, which it lays out whole anyway; a tap under it puts the cursor at the end
-                        val bodyScroll = rememberScrollState()
-                        // where the text is in the page, how it is laid out, and where the page's room ends in the
-                        // window: where the cursor is, and how much of the room the floating buttons take
-                        var bodyTop by remember { mutableFloatStateOf(0f) }
-                        var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
-                        var roomBottom by remember { mutableFloatStateOf(0f) }
-                        val guard = with(LocalDensity.current) { 24.dp.toPx() }
-                        // writing stays comfortable: the line with the cursor kept in the upper part of the room left,
-                        // clear of the keyboard and of the buttons, as the text, the cursor or the room change (the
-                        // keyboard coming or going); scrolling by hand is left alone
-                        LaunchedEffect(bodyScroll) {
-                            var room = -1
-                            var wasFocused = false
-                            snapshotFlow { Comfort(bodyFocused, bodyLayout, body.selection.end, bodyScroll.viewportSize, (roomBottom - floatingTop).coerceAtLeast(0f)) }
-                                .collect { c ->
-                                    if (!c.focused || c.layout == null) {
-                                        wasFocused = c.focused
-                                        return@collect
-                                    }
-                                    // the room changed (the keyboard, the shortcuts) or writing starts: the line goes a third down
-                                    val jump = c.viewport != room || !wasFocused
-                                    room = c.viewport
-                                    wasFocused = true
-                                    suspend fun settle(jump: Boolean) {
-                                        val layout = bodyLayout ?: return
-                                        val line = layout.getCursorRect(body.selection.end.coerceIn(0, layout.layoutInput.text.length))
-                                        val covered = (roomBottom - floatingTop).coerceAtLeast(0f)
-                                        comfortableScroll(bodyTop + line.top, bodyTop + line.bottom, bodyScroll.value, bodyScroll.viewportSize, covered, guard, jump)
-                                            ?.let { bodyScroll.scrollTo(it.coerceIn(0, bodyScroll.maxValue)) }
-                                    }
-                                    settle(jump)
-                                    // the focus also brings the cursor into sight as it was a moment before (the end of the
-                                    // text, before a tap moved it): once that is done, the line is put back where it belongs
-                                    if (jump) {
-                                        repeat(3) { withFrameNanos { } }
-                                        settle(jump = true)
-                                    }
-                                }
-                        }
-                        Column(
-                            Modifier.weight(1f).onGloballyPositioned { roomBottom = it.boundsInWindow().bottom }.verticalScroll(bodyScroll),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                        titleField()
-                        BasicTextField(
-                        value = body,
-                        onTextLayout = { bodyLayout = it },
-                        onValueChange = { write(noteTextTyped(body, it)) },
-                        textStyle = NoteText.body.copy(color = h.fg),
-                        cursorBrush = SolidColor(h.fg),
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        modifier = Modifier.reachIntoMargin().fillMaxWidth().onPlaced { bodyTop = it.positionInParent().y }
-                            .focusRequester(bodyFocus).onFocusChanged { bodyFocused = it.isFocused }.semantics { contentDescription = if (note.isTemplate) "Template Markdown" else "Note Markdown" },
-                        decorationBox = { inner ->
-                            Box(Modifier.padding(start = WritingGutter)) {
-                                if (body.text.isEmpty()) Text("Write freely. Markdown works here.", style = NoteText.body, color = h.fg.copy(alpha = 0.8f))
-                                inner()
-                            }
-                        },
+                        NoteWritingField(
+                            value = body,
+                            onValueChange = { write(noteTextTyped(body, it)) },
+                            textStyle = NoteText.body.copy(color = h.fg),
+                            cursor = h.fg,
+                            placeholder = "Write freely. Markdown works here.",
+                            placeholderColor = h.fg.copy(alpha = 0.8f),
+                            description = if (note.isTemplate) "Template Markdown" else "Note Markdown",
+                            modifier = Modifier.weight(1f),
+                            focusRequester = bodyFocus,
+                            onFocusChanged = { bodyFocused = it },
+                            floatingTop = { floatingTop },
                         )
-                        // the cursor put back: focused there, which takes the page to it (above)
+                        // the cursor put back: focused there, which takes the page to it
                         LaunchedEffect(restoring) {
                             if (restoring) {
                                 runCatching { bodyFocus.requestFocus() }
@@ -1034,24 +970,12 @@ fun NoteDetailScreen(
                                 restoring = false
                             }
                         }
-                        // room under the text, enough for its last line to go up where writing is comfortable
-                        // (comfortableScroll); a tap there writes at the end
-                        val under = with(LocalDensity.current) { (bodyScroll.viewportSize * 0.45f).toDp() }
-                        Spacer(
-                            Modifier.fillMaxWidth().height(maxOf(TAP_ROOM, under)).clickable(interactionSource = null, indication = null) {
-                                body = body.copy(selection = TextRange(body.text.length))
-                                bodyFocus.requestFocus()
-                            },
-                        )
-                        }
                         if (bodyFocused) NoteShortcuts(body, state.templates, state.spaces) { write(it, step = true) }
                     }
                 } else {
-                    val shownTitle: @Composable () -> Unit = { Text(shown.title, style = NoteText.title, color = titleInk, modifier = Modifier.padding(bottom = 6.dp)) }
                     // tags written back go after the text: the lines of the note's to-dos stay where they are
                     if (bookmark != null) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            shownTitle()
                             BookmarkWebPreview(bookmark, h.fg, openLink = true)
                             val personalNotes = remember(shown.body) { BookmarkMarkdown.notes(shown.body) }
                             if (personalNotes.isNotBlank()) NotePreview(personalNotes, h, scrollable = false) { line ->
@@ -1059,7 +983,11 @@ fun NoteDetailScreen(
                             }
                         }
                     } else NotePreview(
-                        shown.body, h, Modifier.weight(1f), titleLine = state.titleLine, pictures = state.pictures, header = shownTitle,
+                        shown.body, h, Modifier.weight(1f), pictures = state.pictures,
+                        // a list's title, over its items and scrolling with them
+                        header = if (isList) {
+                            { Text(shown.title, style = NoteText.title, color = titleInk, modifier = Modifier.padding(bottom = 6.dp)) }
+                        } else null,
                         // from where the cursor was: written in just now, or left last time
                         startLine = previewFrom ?: state.cursor?.let { cursorLine(shown.body, it) },
                     ) { line -> onAction(NoteAction.TodoToggled(line)) }
@@ -1249,6 +1177,19 @@ fun NoteDetailScreen(
             size = 56.dp, background = h.strong, tint = h.onStrong,
         )
 
+        if (renaming) {
+            RenameNoteDialog(
+                kind = if (note.isTemplate) "template" else if (isBookmark) "bookmark" else if (isList) "list" else "note",
+                name = state.shownTitle,
+                fromText = state.titleFromText,
+                template = note.isTemplate,
+                onDismiss = { renaming = false },
+                onRename = { name ->
+                    renaming = false
+                    onAction(NoteAction.Renamed(name))
+                },
+            )
+        }
         if (confirmDelete) {
             AlertDialog(
                 onDismissRequest = { confirmDelete = false },
@@ -1434,9 +1375,11 @@ private fun MergeSheet(current: Note, other: Note, space: Space, onDismiss: () -
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                // as the open note: in high colour on the grey with its title in the space's ink
-                Text(merged.title, color = if (Appearance.lowColour) c.noteHeader.fg else c.noteHeader.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                TitleRule(c.noteHeader.fg.copy(alpha = 0.28f))
+                // as the open note: its text, with no title over it; a list under its title, in high colour in the space's ink
+                if (merged.type == NoteType.List) {
+                    Text(merged.title, color = if (Appearance.lowColour) c.noteHeader.fg else c.noteHeader.title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    TitleRule(c.noteHeader.fg.copy(alpha = 0.28f))
+                }
                 NotePreview(merged.body, c.noteHeader, Modifier.heightIn(max = 200.dp)) {}
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1463,9 +1406,3 @@ private fun RowChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label
         Text(label, color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
-
-/** The least room left under the text being written: a tap there writes at its end. */
-private val TAP_ROOM = 48.dp
-
-/** What says whether the line being written in is comfortable: see [comfortableScroll]. */
-private data class Comfort(val focused: Boolean, val layout: TextLayoutResult?, val at: Int, val viewport: Int, val covered: Float)

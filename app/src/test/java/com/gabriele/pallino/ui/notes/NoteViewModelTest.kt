@@ -105,7 +105,7 @@ class NoteViewModelTest {
         val model = model(notes, compute = StandardTestDispatcher(testScheduler))
         runCurrent()
         repeat(10) { i ->
-            model.onAction(NoteAction.Edited("Dinner menu", dinner.body + "x".repeat(i + 1)))
+            model.onAction(NoteAction.Edited(dinner.body + "x".repeat(i + 1)))
             advanceTimeBy(50); runCurrent()
         }
         assertTrue(notes.calls.isEmpty())
@@ -118,26 +118,80 @@ class NoteViewModelTest {
         val notes = Recorded(FakeNoteRepository(listOf(dinner)))
         val model = model(notes, compute = StandardTestDispatcher(testScheduler))
         runCurrent()
-        model.onAction(NoteAction.Edited("", "# Menu\n- risotto #dinner"))
+        model.onAction(NoteAction.Edited("# Menu\n- risotto #dinner"))
         model.onAction(NoteAction.FinishedEditing); runCurrent()
         assertEquals(listOf("update", "commit"), notes.calls)
         val saved = notes.fake.notes.value.single()
         assertEquals("# Menu\n- risotto #dinner", saved.body)
-        // a title left empty is taken from the text, the #tags written are the note's
-        assertEquals("Menu", saved.title)
+        // a name given keeps, the #tags written are the note's
+        assertEquals("Dinner menu", saved.title)
         assertEquals(listOf("dinner"), saved.tags)
-        // and the emptied title field shows it, from the saved text
+        // Rename offers the one the text gives
         assertEquals("Menu", model.uiState.value.titleFromText)
         // nothing left to save after the pause
         advanceTimeBy(SAVE_PAUSE_MS + 1); runCurrent()
         assertEquals(listOf("update", "commit"), notes.calls)
     }
 
+    @Test fun aNameTakenFromTheTextFollowsIt() = runTest {
+        val fresh = dinner.copy(title = "Shopping", body = "# Shopping\n- milk")
+        val notes = FakeNoteRepository(listOf(fresh))
+        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        model.onAction(NoteAction.Edited("# Groceries\n- milk"))
+        model.onAction(NoteAction.SaveNow); runCurrent()
+        assertEquals("Groceries", notes.notes.value.single().title)
+        // Rename's field is empty: the name is the text's
+        assertEquals("", model.uiState.value.shownTitle)
+    }
+
+    @Test fun renamingGivesTheNoteAName() = runTest {
+        val fresh = dinner.copy(title = "Shopping", body = "# Shopping\n- milk")
+        val notes = FakeNoteRepository(listOf(fresh))
+        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        model.onAction(NoteAction.Renamed("  Weekly shop #home ")); runCurrent()
+        val named = notes.notes.value.single()
+        assertEquals("Weekly shop #home", named.title)
+        // a #tag in the name is the note's, as one in its title was
+        assertEquals(listOf("home"), named.tags)
+        assertEquals("Weekly shop #home", model.uiState.value.shownTitle)
+        // the text changing doesn't change a name given
+        model.onAction(NoteAction.Edited("# Groceries\n- milk"))
+        model.onAction(NoteAction.SaveNow); runCurrent()
+        assertEquals("Weekly shop #home", notes.notes.value.single().title)
+        // emptied, the name is the text's again, and follows it
+        model.onAction(NoteAction.Renamed("")); runCurrent()
+        assertEquals("Groceries", notes.notes.value.single().title)
+        assertEquals(emptyList<String>(), notes.notes.value.single().tags)
+        model.onAction(NoteAction.Edited("# Market\n- milk"))
+        model.onAction(NoteAction.SaveNow); runCurrent()
+        assertEquals("Market", notes.notes.value.single().title)
+    }
+
+    /** A list has its title over its items: written there, with its #tags; emptied, it is taken from the items again. */
+    @Test fun aListsTitleIsWrittenOverItsItems() = runTest {
+        val list = dinner.copy(title = "milk", body = "- [ ] milk", type = NoteType.List, tags = emptyList())
+        val notes = FakeNoteRepository(listOf(list))
+        val model = model(notes, compute = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        assertEquals("", model.uiState.value.shownTitle)
+        model.onAction(NoteAction.Edited("- [ ] milk\n- [ ] eggs", title = "Groceries #home"))
+        model.onAction(NoteAction.SaveNow); runCurrent()
+        val titled = notes.notes.value.single()
+        assertEquals("Groceries #home" to listOf("home"), titled.title to titled.tags)
+        assertEquals("Groceries #home", model.uiState.value.shownTitle)
+        model.onAction(NoteAction.Edited("- [ ] milk\n- [ ] eggs", title = ""))
+        model.onAction(NoteAction.SaveNow); runCurrent()
+        val untitled = notes.notes.value.single()
+        assertEquals("milk, eggs" to emptyList<String>(), untitled.title to untitled.tags)
+    }
+
     @Test fun pinningRightAfterWritingKeepsTheText() = runTest {
         val notes = FakeNoteRepository(listOf(dinner))
         val model = model(notes, compute = StandardTestDispatcher(testScheduler))
         runCurrent()
-        model.onAction(NoteAction.Edited("Dinner menu", "New text"))
+        model.onAction(NoteAction.Edited("New text"))
         model.onAction(NoteAction.TogglePin); runCurrent()
         val saved = notes.notes.value.single()
         assertEquals("New text", saved.body)
@@ -148,7 +202,7 @@ class NoteViewModelTest {
         val notes = FakeNoteRepository(listOf(dinner))
         val model = model(notes, compute = StandardTestDispatcher(testScheduler))
         runCurrent()
-        model.onAction(NoteAction.Edited("Dinner menu", "Written before the screen went off"))
+        model.onAction(NoteAction.Edited("Written before the screen went off"))
         model.onAction(NoteAction.SaveNow); runCurrent()
         assertEquals("Written before the screen went off", notes.notes.value.single().body)
     }
@@ -157,7 +211,7 @@ class NoteViewModelTest {
         val notes = FakeNoteRepository(listOf(dinner))
         val model = model(notes, compute = StandardTestDispatcher(testScheduler))
         runCurrent()
-        model.onAction(NoteAction.Edited("Dinner menu", "Written right before Back"))
+        model.onAction(NoteAction.Edited("Written right before Back"))
         store.clear(); runCurrent()
         assertEquals("Written right before Back", notes.notes.value.single().body)
         assertFalse(notes.notes.value.single().pinned)

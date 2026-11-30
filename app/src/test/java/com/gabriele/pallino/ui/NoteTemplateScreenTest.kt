@@ -39,16 +39,16 @@ class NoteTemplateScreenTest {
                 onOpenTemplates = { templates = true }, onBack = { templates = false },
                 onCreateTemplate = { createdIn = it })
         }
-        rule.onNodeWithText("An ordinary note").assertExists()
-        rule.onAllNodesWithText("Meeting template").assertCountEquals(0)
+        rule.onNodeWithContentDescription("An ordinary note").assertExists()
+        rule.onAllNodesWithContentDescription("Meeting template").assertCountEquals(0)
         // in the header's menu, with import and the archive
         rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
         rule.onNodeWithText("Import notes").assertExists()
         rule.onNodeWithText("Archive").assertExists()
         rule.onNodeWithText("Templates").performClick()
         rule.onNodeWithText("1 template").assertExists()
-        rule.onNodeWithText("Meeting template").assertExists()
-        rule.onAllNodesWithText("An ordinary note").assertCountEquals(0)
+        rule.onNodeWithContentDescription("Meeting template").assertExists()
+        rule.onAllNodesWithContentDescription("An ordinary note").assertCountEquals(0)
         rule.onNodeWithContentDescription("Work").performClick()
         rule.onNodeWithText("0 templates").assertExists()
         rule.onNodeWithContentDescription("New template").performClick()
@@ -70,15 +70,29 @@ class NoteTemplateScreenTest {
         assertEquals("Template saved", toaster.message)
     }
 
+    /**
+     * A note has no title over its text: its name (a template's @shortcut) is changed from its menu. The dialog itself
+     * isn't opened here, as a text field in a dialog never lets Robolectric's Compose be idle; renaming is tested in
+     * NoteViewModelTest.
+     */
+    @Test fun theNameIsChangedFromTheMenu() {
+        val data = TestData()
+        val template = data.store.addNote(Note(NoteId(""), sid(0), "Meeting", markdown, type = NoteType.Template))
+        rule.setContent { NoteDetailScreen(data, template.id, Toaster(), onBack = {}) }
+        rule.onAllNodesWithText("Meeting").assertCountEquals(0)
+        rule.onNodeWithText("Type @meeting in a note", substring = true).assertExists()
+        rule.onNodeWithContentDescription("More: export, delete").performClick()
+        rule.onNodeWithText("Rename").assertExists()
+    }
+
     @Test fun aNewTemplateCanBeEditedUsedAndFilledWithoutChangingTheOriginal() {
         val data = TestData()
-        val template = data.store.addNote(Note(NoteId(""), sid(0), "New template", "", type = NoteType.Template))
+        val template = data.store.addNote(Note(NoteId(""), sid(0), "Meeting", "", type = NoteType.Template))
         var noteId by mutableStateOf(template.id)
         rule.setContent {
             NoteDetailScreen(data, noteId, Toaster(), onBack = {}, initialEditing = true,
                 onUseTemplate = { id -> noteId = data.store.useTemplate(id)!!.id })
         }
-        rule.onNodeWithContentDescription("Template title").performTextReplacement("Meeting")
         rule.onNodeWithContentDescription("Template Markdown").performTextReplacement(markdown)
         rule.onNodeWithContentDescription("Preview").performClick()
         rule.onNodeWithText("Agenda").assertExists()

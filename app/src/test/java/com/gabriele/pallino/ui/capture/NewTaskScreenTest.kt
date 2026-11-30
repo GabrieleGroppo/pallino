@@ -39,8 +39,8 @@ class NewTaskScreenTest {
         app.store.firstName = "Ada"
         runBlocking { app.container.drafts!!.write(CaptureDraft(isNote = true, title = "Unfinished", body = "Words left behind")) }
         ActivityScenario.launch<MainActivity>(NewTask.intent(app)).use {
-            shows("Words left behind")
-            shows("Unfinished")
+            // the title an earlier version kept apart leads the text, as notes have none any more
+            shows("# Unfinished\n\nWords left behind")
         }
     }
 }

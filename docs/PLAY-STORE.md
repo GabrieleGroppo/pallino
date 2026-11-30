@@ -28,9 +28,12 @@ Il lavoro sul server va in parallelo e non blocca niente.
 
 ## L'app
 
-- [ ] **`targetSdk` da 35 a 36.** Obbligatorio per app nuove e aggiornamenti dal 31 agosto 2026. Android 16 cambia il
+- [x] **`targetSdk` da 35 a 36.** Obbligatorio per app nuove e aggiornamenti dal 31 agosto 2026. Android 16 cambia il
   gesto Indietro (anteprima predefinita), rende obbligatorio il layout a tutto schermo e ignora i blocchi di
-  orientamento sugli schermi grandi. Da provare sull'emulatore. `compileSdk` è già 36.
+  orientamento sugli schermi grandi. Fatto il 30 novembre 2026: l'app era già a tutto schermo, non blocca
+  l'orientamento e usa solo i `BackHandler` di Compose, che reggono l'Indietro predittivo. I test di Robolectric restano
+  su API 35 (`robolectric.properties`): la sua API 36 non gira su JDK 25. Il lint segnala ancora *OldTargetApi* perché
+  esiste già la 37, che il Play Store non chiede ancora.
 - [ ] **Bundle AAB.** Il Play Store vuole un AAB: `./gradlew :app:bundlePlayRelease`, flavor `play`. Oggi
   `build-apk.yml` e `scripts/release.sh` producono solo l'APK.
 - [ ] **Sveglie esatte.** L'app già controlla `canScheduleExactAlarms()` e chiede il permesso
@@ -91,6 +94,8 @@ Il lavoro sul server va in parallelo e non blocca niente.
 | QR code | Porta `pallino://invite#<segreto>`, senza dominio: apre l'app su qualunque server. |
 | Link incollato in Join | Conta solo il segreto, mandato al server dell'account di chi entra. |
 | Logout | Cancella sessione e server; il login propone `cloud.pallino.me`. Una sessione scaduta propone il server su cui era (voluto, 0.15.1). |
+| `targetSdk` 36 | Emulatore Pixel 10a, Android 17, build di debug: avvio, Indietro (anche a metà gesto) sulla pagina di una task, il menù laterale, i filtri, Add e la prima pagina, che esce mostrando la Home. Nessun crash. |
+| Pagine da 16 KB | Le librerie native dell'APK (LiteRT-LM, DataStore, graphics-path) hanno i segmenti allineati a 16 KB e lo zip passa `zipalign -P 16`: il requisito di Google Play per `targetSdk` 35 e oltre è già rispettato. |
 | Self-hosting | Funziona senza `assetlinks.json`: QR code, o il link incollato in Join. Chi invita e chi entra devono essere sullo stesso server. |
 
 ## Fonti

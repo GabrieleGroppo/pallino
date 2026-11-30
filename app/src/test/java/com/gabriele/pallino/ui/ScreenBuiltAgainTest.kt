@@ -33,8 +33,10 @@ class ScreenBuiltAgainTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             shows("Notes")
             rule.onNodeWithText("Notes").performClick()
-            shows("A note")
-            rule.onNodeWithText("A note").performClick()
+            described("A note")
+            rule.onNodeWithContentDescription("A note").performClick()
+            // its page: the card shows its words too, as a note has no title over them
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Edit").fetchSemanticsNodes().isNotEmpty() }
             shows("Its words")
             test(scenario)
         }
@@ -42,6 +44,8 @@ class ScreenBuiltAgainTest {
 
     /** The app reads its database off this thread, where the test rule doesn't wait for it. */
     private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    /** A note's card, by its name (what TalkBack calls it: it isn't shown over the text). */
+    private fun described(name: String) = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(name).fetchSemanticsNodes().isNotEmpty() }
 
     private fun ActivityScenario<MainActivity>.builtAgain() {
         recreate()
@@ -52,7 +56,7 @@ class ScreenBuiltAgainTest {
         scenario.builtAgain()
         shows("Its words")
         rule.onNodeWithContentDescription("Back").performClick()
-        shows("A note")
+        described("A note")
         rule.onAllNodesWithContentDescription("Back").assertCountEquals(0)
     }
 

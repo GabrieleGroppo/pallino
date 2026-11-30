@@ -69,6 +69,8 @@ class ColourAndSizeScreenTest {
     }
 
     private fun shows(text: String) = rule.waitUntil(10_000) { rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    /** A note's card, by its name (what TalkBack calls it: it isn't shown over the text). */
+    private fun described(name: String) = rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription(name).fetchSemanticsNodes().isNotEmpty() }
 
     private fun saved(there: (DataEditor) -> Boolean) = until { there(app.store) }
 
@@ -145,7 +147,7 @@ class ColourAndSizeScreenTest {
         until { rule.onAllNodes(hasText("University") and hasText("Exams", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         shot("high_small_4_project")
         rule.onNodeWithText("Notes").performClick()
-        shows("Algorithms – midterm topics")
+        described("Algorithms – midterm topics")
         rule.onNode(hasText("University") and hasText("Exams", substring = true)).assertExists()
         shot("high_small_5_notes_project")
     }
@@ -153,7 +155,7 @@ class ColourAndSizeScreenTest {
     @Test fun notesShowAsAListFromTheMoreMenuAndBackAsCards() = withTheApp {
         shows("7 open")
         rule.onNodeWithText("Notes").performClick()
-        shows("Thesis ideas")
+        described("Thesis ideas")
         rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
         rule.onNodeWithText("Show as list").performClick()
         saved { it.notesLayout == NotesLayout.List }
@@ -161,17 +163,17 @@ class ColourAndSizeScreenTest {
         shot("notes_list_low")
         // a row is as wide as the page: the two notes are one above the other, not side by side
         val density = app.resources.displayMetrics.density
-        val thesis = rule.onNodeWithText("Thesis ideas").fetchSemanticsNode().boundsInRoot
-        val algo = rule.onNodeWithText("Algorithms – midterm topics").fetchSemanticsNode().boundsInRoot
+        val thesis = rule.onNodeWithContentDescription("Thesis ideas").fetchSemanticsNode().boundsInRoot
+        val algo = rule.onNodeWithContentDescription("Algorithms – midterm topics").fetchSemanticsNode().boundsInRoot
         assertTrue("thesis $thesis, algorithms $algo", algo.top > thesis.bottom && (algo.left - thesis.left) / density < 4f)
         choose { it.copy(colour = ColourMode.High) }
         until { Appearance.colour == ColourMode.High }
         shot("notes_list_high")
-        rule.onNodeWithText("Thesis ideas").performClick()
+        rule.onNodeWithContentDescription("Thesis ideas").performClick()
         rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Edit").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(NotesLayout.List, app.store.notesLayout) // a note opened from the list leaves it a list
         rule.onNodeWithContentDescription("Back").performClick()
-        shows("Thesis ideas")
+        described("Thesis ideas")
         rule.onNodeWithContentDescription("More: import, templates, archive").performClick()
         rule.onNodeWithText("Show as grid").performClick()
         saved { it.notesLayout == NotesLayout.Grid }
@@ -253,13 +255,13 @@ class ColourAndSizeScreenTest {
             shows("7 open")
             shot("${name}_1_tasks")
             rule.onNodeWithText("Notes").performClick()
-            shows("Thesis ideas")
+            described("Thesis ideas")
             shot("${name}_2_notes")
-            rule.onNodeWithText("Thesis ideas").performClick()
+            rule.onNodeWithContentDescription("Thesis ideas").performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Edit").fetchSemanticsNodes().isNotEmpty() }
             shot("${name}_3_note")
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            shows("Thesis ideas")
+            described("Thesis ideas")
         }
     }
 }

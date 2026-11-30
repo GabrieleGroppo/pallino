@@ -6,7 +6,7 @@ import com.gabriele.pallino.data.diagrams.DiagramResult
 import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
 
 /**
- * A note as an HTML page to print (the system's print, which saves a PDF too): its title, then its blocks as the
+ * A note as an HTML page to print (the system's print, which saves a PDF too): a list's title, then its blocks as the
  * preview draws them, in the typeface of the page and black on white. Pictures are img/<file> next to the page, so the
  * page is loaded with the app's files as its base. A formula is its LaTeX, in a box of its own: the engine that draws
  * them on the screen doesn't write HTML. A diagram is its picture from [diagrams] (by its text, drawn for a print
@@ -21,9 +21,9 @@ fun noteHtml(note: Note, diagrams: Map<String, DiagramResult.Drawn> = emptyMap()
     append("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>").append(esc(note.title)).append("</title><style>")
     append(STYLE)
     append("</style></head><body>")
-    append("<h1 class=\"title\">").append(esc(note.title)).append("</h1>")
-    val titleLine = titleHeadingLine(note)
-    parseBlocks(text).filterNot { it.line == titleLine }.forEach { b -> appendBlock(b, refs, diagrams) }
+    // no title over a note's text, as on its page: its name is the document's (the PDF's file). A list has its title
+    if (note.type == NoteType.List) append("<h1 class=\"title\">").append(esc(note.title)).append("</h1>")
+    parseBlocks(text).forEach { b -> appendBlock(b, refs, diagrams) }
     append("</body></html>")
 }
 
