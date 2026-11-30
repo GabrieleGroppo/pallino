@@ -18,6 +18,20 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- The web's formatting bar is over the keyboard while a note is written, with Preview at its end: headings, to-do,
+  lists and their indent, bold, italic, highlight, underline, strikethrough, code, link, table, picture, text from a
+  photo, quote, callout, code block, formula, line, Undo and Redo. It writes the Markdown, lights up what the cursor
+  is in, and keeps the keyboard up while its lists are open.
+
+### Changed
+
+- What Pallino is (its version and how much it keeps on the phone) opens from its logo at the top of the side menu;
+  Add's logo no longer opens it.
+- Timeline's Today is at the top, beside Search: a calendar with today's date, there whenever today is out of sight
+  (another day shown, or another week or month).
+
 ## [0.19.0] - 2026-11-30
 
 ### Added

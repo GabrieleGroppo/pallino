@@ -1,0 +1,257 @@
+package com.gabriele.pallino.ui.notes
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupProperties
+import com.gabriele.pallino.logic.notes.FormatBlock
+import com.gabriele.pallino.logic.notes.FormatCommand
+import com.gabriele.pallino.logic.notes.FormatMark
+import com.gabriele.pallino.logic.notes.FormatState
+import com.gabriele.pallino.logic.notes.LineKind
+import com.gabriele.pallino.ui.AppIcons
+import com.gabriele.pallino.ui.fadeScrollEdges
+import com.gabriele.pallino.ui.theme.Header
+import com.gabriele.pallino.ui.theme.Ink
+
+/** The lists that open from the bar. */
+private enum class FormatList { Heading, Lists, Marks, More }
+
+/** A choice in one of the bar's lists: [hint] is how it is written in Markdown. */
+private class Choice(
+    val label: String,
+    val icon: ImageVector,
+    val hint: String? = null,
+    val on: Boolean = false,
+    val enabled: Boolean = true,
+    val divided: Boolean = false,
+    val run: () -> Unit,
+)
+
+/**
+ * The bar over the keyboard while a note is written: what Markdown would be written by hand, by a tap, as the web's bar
+ * has it. The text keeps the focus and the keyboard stays up: the bar's buttons don't take it, and its lists open in a
+ * popup that isn't focusable, as Add's do. What the cursor is in ([state]) is lit. It scrolls sideways when it doesn't
+ * fit.
+ */
+@Composable
+internal fun FormatBar(
+    state: FormatState,
+    h: Header,
+    onCommand: (FormatCommand) -> Unit,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onPicture: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** The text of a photo, where a note can have it; null where it can't. */
+    onPhotoText: (() -> Unit)? = null,
+    readingPhoto: Boolean = false,
+) {
+    var open by remember { mutableStateOf<FormatList?>(null) }
+    // not focusable, the lists don't get Back: it closes them here, before it leaves the note
+    BackHandler(enabled = open != null) { open = null }
+    fun run(command: FormatCommand): () -> Unit = {
+        open = null
+        onCommand(command)
+    }
+    val line = state.line
+    fun mark(m: FormatMark) = m in state.marks
+    fun choices(list: FormatList): List<Choice> = when (list) {
+        FormatList.Heading -> listOf(
+            Choice("Heading 1", AppIcons.Heading, "#", line == LineKind.H1, run = run(FormatCommand.Line(LineKind.H1))),
+            Choice("Heading 2", AppIcons.Heading, "##", line == LineKind.H2, run = run(FormatCommand.Line(LineKind.H2))),
+            Choice("Heading 3", AppIcons.Heading, "###", line == LineKind.H3, run = run(FormatCommand.Line(LineKind.H3))),
+            Choice("Text", AppIcons.NoteDoc, on = line == LineKind.Text, run = run(FormatCommand.Line(LineKind.Text))),
+        )
+        FormatList.Lists -> listOf(
+            Choice("Bulleted list", AppIcons.Bullets, "-", line == LineKind.Bullet, run = run(FormatCommand.Line(LineKind.Bullet))),
+            Choice("Numbered list", AppIcons.Numbers, "1.", line == LineKind.Number, run = run(FormatCommand.Line(LineKind.Number))),
+            Choice("Indent", AppIcons.Indent, divided = true, run = run(FormatCommand.Indent(more = true))),
+            Choice("Outdent", AppIcons.Outdent, run = run(FormatCommand.Indent(more = false))),
+        )
+        FormatList.Marks -> listOf(
+            Choice("Highlight", AppIcons.Highlighter, "==", mark(FormatMark.Highlight), run = run(FormatCommand.Mark(FormatMark.Highlight))),
+            Choice("Underline", AppIcons.Underline, "_", mark(FormatMark.Underline), run = run(FormatCommand.Mark(FormatMark.Underline))),
+            Choice("Strikethrough", AppIcons.Strike, "~~", mark(FormatMark.Strike), run = run(FormatCommand.Mark(FormatMark.Strike))),
+            Choice("Code", AppIcons.Code, "`", mark(FormatMark.Code), run = run(FormatCommand.Mark(FormatMark.Code))),
+        )
+        FormatList.More -> listOf(
+            Choice("Quote", AppIcons.Quote, ">", line == LineKind.Quote, run = run(FormatCommand.Line(LineKind.Quote))),
+            Choice("Callout", AppIcons.Info, "> [!NOTE]", run = run(FormatCommand.Block(FormatBlock.Callout))),
+            Choice("Code block", AppIcons.CodeBlock, "```", run = run(FormatCommand.Block(FormatBlock.Code))),
+            Choice("Formula", AppIcons.Formula, "$$", run = run(FormatCommand.Block(FormatBlock.Formula))),
+            Choice("Line", AppIcons.Rule, "---", run = run(FormatCommand.Block(FormatBlock.Rule))),
+            Choice("Undo", AppIcons.Undo, enabled = canUndo, divided = true) {
+                open = null
+                onUndo()
+            },
+            Choice("Redo", AppIcons.Redo, enabled = canRedo) {
+                open = null
+                onRedo()
+            },
+        )
+    }
+    val lit = mapOf(
+        FormatList.Heading to (line == LineKind.H1 || line == LineKind.H2 || line == LineKind.H3),
+        FormatList.Lists to (line == LineKind.Bullet || line == LineKind.Number),
+        FormatList.Marks to listOf(FormatMark.Highlight, FormatMark.Underline, FormatMark.Strike, FormatMark.Code).any(::mark),
+        FormatList.More to (line == LineKind.Quote),
+    )
+
+    @Composable
+    fun Many(list: FormatList, label: String, icon: ImageVector) = Box {
+        BarButton(
+            icon, label, h, on = lit.getValue(list), open = open == list, chevron = list != FormatList.More,
+            onClick = { open = if (open == list) null else list },
+        )
+        DropdownMenu(
+            expanded = open == list,
+            onDismissRequest = { open = null },
+            // a focusable popup would take the focus from the text, and the keyboard would go down with the bar on it
+            properties = PopupProperties(focusable = false),
+            shape = RoundedCornerShape(16.dp),
+            containerColor = Ink.Elevated,
+        ) {
+            choices(list).forEach { c ->
+                if (c.divided) HorizontalDivider(Modifier.padding(vertical = 4.dp), color = Ink.Line)
+                ChoiceItem(c)
+            }
+        }
+    }
+
+    val scroll = rememberScrollState()
+    Surface(modifier, shape = RoundedCornerShape(28.dp), color = h.fill, contentColor = h.fg) {
+        Row(
+            Modifier
+                .fadeScrollEdges(scroll)
+                .horizontalScroll(scroll)
+                .padding(4.dp)
+                .semantics { contentDescription = "Formatting" },
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Group {
+                Many(FormatList.Heading, "Heading", AppIcons.Heading)
+                BarButton(AppIcons.Checkbox, "To-do", h, on = line == LineKind.Todo, onClick = run(FormatCommand.Line(LineKind.Todo)))
+                Many(FormatList.Lists, "Lists", AppIcons.Bullets)
+            }
+            Group {
+                BarButton(AppIcons.Bold, "Bold", h, on = mark(FormatMark.Bold), onClick = run(FormatCommand.Mark(FormatMark.Bold)))
+                BarButton(AppIcons.Italic, "Italic", h, on = mark(FormatMark.Italic), onClick = run(FormatCommand.Mark(FormatMark.Italic)))
+                Many(FormatList.Marks, "Highlight and more", AppIcons.Highlighter)
+            }
+            Group {
+                BarButton(AppIcons.Link, "Link", h, onClick = run(FormatCommand.Link))
+                BarButton(AppIcons.Table, "Table", h, onClick = run(FormatCommand.Block(FormatBlock.Table)))
+                BarButton(AppIcons.Picture, "Add a picture", h) {
+                    open = null
+                    onPicture()
+                }
+                if (onPhotoText != null) Box(contentAlignment = Alignment.Center) {
+                    BarButton(AppIcons.PhotoText, if (readingPhoto) "Reading the photo…" else "Text from a photo", h, enabled = !readingPhoto) {
+                        open = null
+                        onPhotoText()
+                    }
+                    if (readingPhoto) CircularProgressIndicator(Modifier.size(24.dp), color = h.fg, strokeWidth = 2.dp)
+                }
+                Many(FormatList.More, "More formatting", AppIcons.More)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Group(content: @Composable RowScope.() -> Unit) =
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically, content = content)
+
+/**
+ * A button of the bar: lit ([on], as the space's strong colour) when the cursor is in what it writes; [open] while its
+ * list is; with a [chevron] when it opens one.
+ */
+@Composable
+private fun BarButton(
+    icon: ImageVector,
+    label: String,
+    h: Header,
+    on: Boolean = false,
+    open: Boolean = false,
+    chevron: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(percent = 50),
+        color = when {
+            on -> h.strong
+            open -> h.fg.copy(alpha = 0.14f)
+            else -> Color.Transparent
+        },
+        contentColor = if (on) h.onStrong else h.fg.copy(alpha = if (enabled) 1f else 0.4f),
+        modifier = Modifier.semantics {
+            contentDescription = label
+            if (on) stateDescription = "On"
+        },
+    ) {
+        Row(
+            Modifier.height(48.dp).widthIn(min = 48.dp).padding(start = if (chevron) 12.dp else 0.dp, end = if (chevron) 8.dp else 0.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, Modifier.size(20.dp))
+            if (chevron) Icon(AppIcons.ChevronDown, null, Modifier.size(14.dp).padding(top = 1.dp))
+        }
+    }
+}
+
+/** A choice in a list, as Add's menus have them: the one the cursor is in, bold and ticked; how it is written, faint. */
+@Composable
+private fun ChoiceItem(c: Choice) {
+    DropdownMenuItem(
+        text = { Text(c.label, color = if (c.enabled) Ink.Text else Ink.Faint, fontSize = 15.sp, fontWeight = if (c.on) FontWeight.Bold else null) },
+        onClick = c.run,
+        enabled = c.enabled,
+        leadingIcon = { Icon(c.icon, null, tint = if (c.enabled) Ink.Muted else Ink.Faint, modifier = Modifier.size(20.dp)) },
+        trailingIcon = if (c.hint != null || c.on) ({
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                c.hint?.let { Text(it, color = Ink.Faint, fontSize = 13.sp, fontFamily = FontFamily.Monospace) }
+                if (c.on) Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp))
+            }
+        }) else null,
+    )
+}

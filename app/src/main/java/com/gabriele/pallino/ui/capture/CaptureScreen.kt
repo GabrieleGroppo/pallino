@@ -292,7 +292,6 @@ fun CaptureScreen(
     /** What was saved has been said on the toast: [message] is that line, for a screen that leaves the app and takes it along. */
     onSaved: (String) -> Unit = {},
 ) {
-    var showPallinoInfo by remember { mutableStateOf(false) }
     val cur = ui.space ?: return
     val idx = cur.id
     val prefs = ui.preferences
@@ -789,11 +788,9 @@ fun CaptureScreen(
             ) {
                 // top bar
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // what Pallino is (its version, how much it keeps) opens from its logo in the side menu
                     Row(
-                        Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(role = Role.Button, onClickLabel = "Pallino information") { showPallinoInfo = true }
-                            .heightIn(min = 48.dp),
+                        Modifier.heightIn(min = 48.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -1283,7 +1280,6 @@ fun CaptureScreen(
         }
     }
 
-    if (showPallinoInfo) PallinoInfoSheet(ui.counts) { showPallinoInfo = false }
 
     shortcut?.let { AddShortcutSheet(it, mode, parse, state, ui) { shortcut = null } }
 

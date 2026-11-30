@@ -30,6 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,6 +48,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -54,7 +58,6 @@ import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.logic.dateLabel
 import com.gabriele.pallino.logic.mondayOf
 import com.gabriele.pallino.ui.AppIcons
-import com.gabriele.pallino.ui.Pill
 import com.gabriele.pallino.ui.theme.Appearance
 import com.gabriele.pallino.ui.theme.Header
 import kotlinx.coroutines.launch
@@ -78,40 +81,75 @@ private fun weekOf(page: Int): LocalDate = FirstMonday.plusWeeks(page.toLong())
 private fun monthPage(day: LocalDate): Int = ChronoUnit.MONTHS.between(FirstMonth, YearMonth.from(day)).toInt()
 private fun monthOf(page: Int): YearMonth = FirstMonth.plusMonths(page.toLong())
 
+/** Where the days at the top of Timeline are: the week or the month shown, and which of the two is open. */
+@Stable
+internal class DayPickerState(val weeks: PagerState, val months: PagerState, monthly: MutableState<Boolean>) {
+    var monthly by monthly
+
+    /** Whether today is out of sight: another day is shown, or the week or the month shown isn't today's. */
+    fun isAway(shown: LocalDate, today: LocalDate): Boolean =
+        shown != today || if (monthly) months.currentPage != monthPage(today) else weeks.currentPage != weekPage(today)
+
+    /** The week or the month of [day] shown, whichever is open. */
+    suspend fun showDaysOf(day: LocalDate) = if (monthly) months.goTo(monthPage(day)) else weeks.goTo(weekPage(day))
+}
+
+/** The days at the top of Timeline, starting on the week of [shown]; the month open or not is kept as the phone turns. */
+@Composable
+internal fun rememberDayPickerState(shown: LocalDate): DayPickerState {
+    val monthly = rememberSaveable { mutableStateOf(false) }
+    val weeks = rememberPagerState(initialPage = weekPage(shown)) { PAGES }
+    val months = rememberPagerState(initialPage = monthPage(shown)) { PAGES }
+    return remember(weeks, months, monthly) { DayPickerState(weeks, months, monthly) }
+}
+
 /**
  * The days at the top of Timeline: the week of the day [shown], from Monday, swiped to the weeks before and after it;
  * pulled down by its handle (or with a tap on it), the month, with its arrows. A day tapped is shown, and the month
- * stays open to look at another one: the handle closes it. Away from today, Today goes back to it. A dot under a day:
- * open tasks on it ([openOn]).
+ * stays open to look at another one: the handle closes it. A dot under a day: open tasks on it ([openOn]). Back to today
+ * is [TodayButton], in the bar at the top.
  */
 @Composable
-internal fun DayPicker(shown: LocalDate, today: LocalDate, openOn: (LocalDate) -> Int, h: Header, onPick: (LocalDate) -> Unit) {
-    var monthly by rememberSaveable { mutableStateOf(false) }
-    val weeks = rememberPagerState(initialPage = weekPage(shown)) { PAGES }
-    val months = rememberPagerState(initialPage = monthPage(shown)) { PAGES }
+internal fun DayPicker(
+    state: DayPickerState, shown: LocalDate, today: LocalDate, openOn: (LocalDate) -> Int, h: Header, onPick: (LocalDate) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     // a day picked elsewhere (Today, the month): its week comes along
-    LaunchedEffect(shown) { weeks.goTo(weekPage(shown)) }
+    LaunchedEffect(shown) { state.weeks.goTo(weekPage(shown)) }
     // the month opens on the day shown
-    LaunchedEffect(monthly) { if (monthly) months.scrollToPage(monthPage(shown)) }
-    val away = shown != today || (if (monthly) months.currentPage != monthPage(today) else weeks.currentPage != weekPage(today))
+    LaunchedEffect(state.monthly) { if (state.monthly) state.months.scrollToPage(monthPage(shown)) }
     Column(Modifier.fillMaxWidth()) {
         AnimatedContent(
-            monthly,
+            state.monthly,
             transitionSpec = { (fadeIn() + expandVertically()) togetherWith (fadeOut() + shrinkVertically()) using SizeTransform(clip = true) },
             label = "days",
         ) { open ->
-            if (open) Month(months, shown, today, openOn, h, onPick) { by -> scope.launch { months.goTo(months.currentPage + by) } }
-            else Week(weeks, shown, today, openOn, h, onPick)
+            if (open) Month(state.months, shown, today, openOn, h, onPick) { by -> scope.launch { state.months.goTo(state.months.currentPage + by) } }
+            else Week(state.weeks, shown, today, openOn, h, onPick)
         }
-        Handle(
-            monthly, h, onOpen = { monthly = it },
-            onToday = if (away) {
-                {
-                    scope.launch { if (monthly) months.goTo(monthPage(today)) else weeks.goTo(weekPage(today)) }
-                    onPick(today)
-                }
-            } else null,
+        Handle(state.monthly, h) { state.monthly = it }
+    }
+}
+
+/**
+ * Back to today, at the top of Timeline beside Search, where the page's own actions are (as Focus's tomato): a
+ * calendar with today's date in it, as the phone's calendars have it. It is there only away from today.
+ */
+@Composable
+internal fun TodayButton(today: LocalDate, background: Color, tint: Color, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(background)
+            .clickable(role = Role.Button, onClickLabel = "Go to today", onClick = onClick)
+            .semantics { contentDescription = "Today, ${dateLabel(today)}" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(AppIcons.CalFrame, null, tint = tint, modifier = Modifier.size(24.dp))
+        Text(
+            "${today.dayOfMonth}", color = tint, fontSize = 9.sp, lineHeight = 9.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 5.dp),
         )
     }
 }
@@ -229,12 +267,9 @@ private suspend fun PagerState.goTo(page: Int) {
 @Composable
 private fun Dot(on: Boolean, colour: Color, size: Dp = 5.dp) = Box(Modifier.size(size).background(if (on) colour else Color.Transparent, CircleShape))
 
-/**
- * The handle under the days: pulled down it opens the month, pushed up it closes it, and a tap does either. Beside it,
- * away from today, Today.
- */
+/** The handle under the days: pulled down it opens the month, pushed up it closes it, and a tap does either. */
 @Composable
-private fun Handle(monthly: Boolean, h: Header, onOpen: (Boolean) -> Unit, onToday: (() -> Unit)?) {
+private fun Handle(monthly: Boolean, h: Header, onOpen: (Boolean) -> Unit) {
     val far = with(LocalDensity.current) { 24.dp.toPx() }
     var dragged by remember { mutableFloatStateOf(0f) }
     Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
@@ -257,11 +292,6 @@ private fun Handle(monthly: Boolean, h: Header, onOpen: (Boolean) -> Unit, onTod
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.width(36.dp).height(4.dp).background(h.fg.copy(alpha = 0.35f), RoundedCornerShape(2.dp)))
-        }
-        if (onToday != null) {
-            Pill(onClick = onToday, background = h.fill, height = 28.dp, startPad = 12.dp, endPad = 12.dp, modifier = Modifier.align(Alignment.CenterEnd)) {
-                Text("Today", color = h.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
         }
     }
 }

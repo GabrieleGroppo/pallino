@@ -117,7 +117,7 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   Link `[testo](https://…)`, `<https://…>` e indirizzi scritti così come sono (`https://…`, `www.…`): in anteprima si
   aprono con un tocco; incollando un indirizzo su parole selezionate diventano `[parole](indirizzo)`. Dentro un link o
   un indirizzo `#` e `&` non sono tag né progetti.
-  **Testo da una foto** (OCR): in modifica il pulsante con la cornice e le righe, sopra **Picture**, apre il selettore
+  **Testo da una foto** (OCR): in modifica il pulsante con la cornice e le righe, nella barra dopo **Picture**, apre il selettore
   di foto di sistema e scrive il testo della foto dove c'è il cursore, su righe sue; la foto non resta nella nota. Lo
   stesso da **Notes → ⋯ → Note from a photo**, che ne fa una nota nuova dello spazio mostrato (con *All*, quello di
   Add) e la apre, e da Add in modalità Note con la tile **Photo text**. Di default la foto si legge sul telefono con
@@ -129,7 +129,7 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   restituisce Markdown: titoli, elenchi, to-do spuntati o no, tabelle. Una foto senza testo, una chiave mancante e
   gli altri errori hanno messaggi propri.
   Immagini: in modifica **Picture** apre il selettore di foto di sistema (nessun permesso) e scrive
-  `![](img/<impronta>.webp)` sulla riga del cursore. Il file, ridotto a 2048 px e senza i dati della fotocamera, sta
+  `![](img/<impronta>.webp)` su una riga sua dove c'è il cursore, come sul web. Il file, ridotto a 2048 px e senza i dati della fotocamera, sta
   nell'app con il nome dato dall'impronta SHA-256: la stessa foto in due note è un file solo. Da sola su una riga è un
   blocco a tutta larghezza, con le parole tra le parentesi quadre sotto come didascalia (`![Al mare](img/…)`); un tocco
   la apre a schermo intero, dove si ingrandisce. Nella scheda se ne vede la miniatura. Un'immagine dal web
@@ -140,9 +140,16 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   cloud non porta le immagini (25 MB di limite); il passaggio diretto a un altro telefono sì. Con Invio su un elemento
   di lista non vuoto
   la riga successiva riparte con lo stesso prefisso; su un elemento vuoto la lista si chiude.
-  L'unico controllo è **Preview** (to-do spuntabili). Il titolo scorre con il testo, in anteprima e mentre si scrive;
-  scrivendo non c'è la barra in basso: **Preview** e l'aggiunta di un'immagine galleggiano sulla pagina (una lista tiene
-  la riga di spunte e rientri). Dal menu **⋯** di una nota, **Print or save as PDF** apre la stampa di sistema, dove
+  Il titolo scorre con il testo, in anteprima e mentre si scrive. Scrivendo una nota, sopra la tastiera c'è la
+  **barra della formattazione**, la stessa del web, con **Preview** alla sua fine: il titolo (*Heading 1–3*, *Text*),
+  il to-do, gli elenchi (puntato, numerato, *Indent* e *Outdent* di due spazi), grassetto e corsivo,
+  evidenziato/sottolineato/barrato/codice, link, tabella, **Picture**, il testo da una foto e **⋯** con citazione,
+  callout, blocco di codice, formula, linea, *Undo* e *Redo*. Scrive il Markdown che si scriverebbe a mano (nei menu
+  c'è accanto, ma non le scorciatoie da tastiera del web): sulle parole selezionate o su quella del cursore, e di
+  nuovo lo toglie; il titolo e gli elenchi valgono per tutte le righe selezionate. Si accende quello in cui è il
+  cursore. La tastiera resta aperta, anche con un menu aperto (Indietro lo chiude), e la barra scorre di lato quando
+  non ci sta. *Undo* torna indietro di una pausa di scrittura o di un comando, finché si scrive la nota. Una lista
+  tiene la sua riga di spunte e rientri, con **Preview** che galleggia sulla pagina. Dal menu **⋯** di una nota, **Print or save as PDF** apre la stampa di sistema, dove
   "Salva come PDF" fa un PDF della nota con le sue immagini (le formule vi compaiono come LaTeX). In **Notes**, il
   menu **⋯** in alto (con Templates e Archive) ha **Import notes**, che aggiunge le note di un `.md`, di un `.pallino` o di uno zip (con le
   immagini) allo space mostrato.
@@ -241,7 +248,9 @@ Undo): le fatte restano al loro posto, barrate. In cima il riepilogo ("7 to do, 
 toccando un giorno si vede il suo piano, anche di un giorno passato (ciò che c'era quel giorno, le fatte barrate); uno
 swipe la porta alla settimana prima o dopo. Sotto, una **maniglia**: tirata giù (o toccata) apre il **mese**, con le frecce
 per i mesi prima e dopo (anche con uno swipe) e gli stessi punti; un giorno toccato si apre e il mese resta aperto,
-per guardarne un altro: la maniglia, spinta su o toccata, lo richiude. Lontano da oggi compare **Today**, che ci torna. Un nuovo giorno riparte da oggi. Gli
+per guardarne un altro: la maniglia, spinta su o toccata, lo richiude. Lontano da oggi (un altro giorno, o un'altra
+settimana o mese in vista) compare in alto, accanto a Search, **Today**: un calendario con il giorno di oggi, come
+nelle app di calendario, che ci torna. Un nuovo giorno riparte da oggi. Gli
 eventi dei calendari si leggono una settimana alla volta. Le ripetizioni compaiono
 solo al loro prossimo giorno. Nella barra in basso va dopo Focus; chi aveva già scelto l'ordine delle schede la trova in
 fondo e la sposta o la nasconde da Profilo → *Navigation*.
@@ -613,7 +622,7 @@ nel colore dello spazio mostrato: *All spaces*, poi ogni spazio con sotto **Inbo
 progetto) e i suoi **progetti**, ciascuno con quante task aperte ha (in Notes, quante note); uno spazio si chiude con la
 sua freccia. Scegliere uno spazio o un progetto lo mostra in Tasks e in Notes insieme (Focus e Timeline
 seguono lo spazio), con il suo nome come titolo; la matita porta agli spazi in Profilo, **+** crea uno
-spazio, in fondo nome e *Profile & settings*. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
+spazio, in fondo nome e *Profile & settings*; il logo in cima apre la scheda con versione e conteggi. Ogni spazio ha un'icona, una forma per colore (Material 3 Expressive, `SpaceIcon`), che gira quando è quello
 mostrato; *All spaces* è un pallino che sfuma tra i loro colori.
 Si apre da ☰ o con uno **swipe da sinistra a destra** su Tasks, Notes, Focus e Timeline, anche partendo da una task e si
 chiude con la X, uno swipe verso sinistra, un tocco fuori
@@ -705,9 +714,9 @@ salgono foto, nome e conteggi, il titolo della task con la sua descrizione, il n
 una nota non cambiano.
 
 **Logo e colore dell'app**: due pallini bianchi semitrasparenti e una pillola bianca su beige (marrone chiaro,
-`#CBAE8B`), come l'icona. In alto a sinistra su Add il logo è affiancato dalla scritta **pallino** in DM Sans,
-con il punto ingrandito sulla “i”: toccandoli si apre una scheda con versione e conteggi di task, note, template,
-spazi e progetti. La scritta segue il contrasto dell'intestazione, anche con tema scuro e Low colour. Il beige
+`#CBAE8B`), come l'icona. In alto a sinistra su Add e in cima al menù laterale il logo è affiancato dalla scritta
+**pallino** in DM Sans, con il punto ingrandito sulla “i”. Nel menù laterale toccandoli si apre una scheda con versione
+e conteggi di task, note, template, spazi e progetti; su Add sono solo il logo. La scritta segue il contrasto dell'intestazione, anche con tema scuro e Low colour. Il beige
 è anche il colore del benvenuto e della schermata d'avvio. I colori sono in `Brand` (codice) e `@color/brand` (icona).
 
 **Promemoria e notifiche**: una task con giorno e ora avvisa da sola all'ora della task (Profilo → *Reminders*:

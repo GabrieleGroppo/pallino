@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -113,6 +114,8 @@ fun SideMenuSheet(
     var closed by rememberSaveable(stateSaver = listSaver<Set<SpaceId>, String>({ it.map(SpaceId::value) }, { it.map(::SpaceId).toSet() })) {
         mutableStateOf(emptySet())
     }
+    var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    if (aboutOpen) PallinoInfoSheet(state.counts) { aboutOpen = false }
     fun pick(space: SpaceId?, project: String? = null) {
         onAction(SideMenuAction.Picked(space, project))
         onClose()
@@ -128,14 +131,24 @@ fun SideMenuSheet(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            PallinoLogo(size = 36.dp)
-            Spacer(Modifier.width(10.dp))
-            PallinoWordmark(
-                color = if (quiet && !Appearance.dark) Brand.Brown else Color.White,
-                dotColor = if (quiet) Brand.Beige else Color.White,
-                modifier = Modifier.height(26.dp),
-            )
+        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // the logo opens what Pallino is: its version and how much it keeps
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClickLabel = "About Pallino") { aboutOpen = true }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PallinoLogo(size = 36.dp)
+                PallinoWordmark(
+                    color = if (quiet && !Appearance.dark) Brand.Brown else Color.White,
+                    dotColor = if (quiet) Brand.Beige else Color.White,
+                    modifier = Modifier.height(26.dp),
+                )
+            }
             Spacer(Modifier.weight(1f))
             RoundIconButton(AppIcons.Close, "Close the menu", onClose, iconSize = 22.dp, background = Color.Transparent, tint = h.fg)
         }

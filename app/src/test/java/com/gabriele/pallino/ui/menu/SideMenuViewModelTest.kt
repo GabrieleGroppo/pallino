@@ -55,6 +55,11 @@ class SideMenuViewModelTest {
         return model
     }
 
+    @Test fun theSheetBehindTheLogoCountsEverythingOnTheDevice() = runTest {
+        val counts = model(Repositories()).uiState.value.counts
+        assertEquals(DataCounts(openTasks = 6, doneTasks = 1, notes = 3, archived = 1, templates = 1, spaces = 2, projects = 3), counts)
+    }
+
     @Test fun eachSpaceItsInboxAndItsProjectsCountTheOpenTasksAndTheNotes() = runTest {
         val state = model(Repositories()).uiState.value
         assertFalse(state.isLoading)
