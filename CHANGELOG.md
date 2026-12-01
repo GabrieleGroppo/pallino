@@ -24,10 +24,11 @@ Tests, docs, refactors and CI get no line.
   a service over a network has to publish their changes too. A section 7 permission lets the `play` build use
   Firebase, ML Kit and Google Play services, and the name and logo stay Pallino's own.
 - A task on Add has one bar with its Project and shortcuts (date, priority, #tag…), as a note's page has: it stays at
-  the bottom and goes up and down with the keyboard, instead of giving way to tiles under the text. Priority and
-  Repeat open their few choices as a menu above it, as Project does, and No priority and Never take them away; the
-  other sheets come up once the keyboard is down, not over it. With that bar off in Profile → Quick toggles, the tiles
-  are back.
+  the bottom and goes up and down with the keyboard, instead of giving way to tiles under the text. A shortcut opens
+  its choices right above the bar, with no sheet and without the keyboard going down, and another shortcut switches
+  them; Remove takes away what is written. While you write, Reminder, Duration, Person, Place and Tags start their `;`,
+  `~`, `@`, `at` or `#` in the task, and the choices follow what you type after it, as when you type it yourself. With
+  that bar off in Profile → Quick toggles, the tiles and their sheets are back.
 
 ## [0.21.0] - 2026-11-30
 

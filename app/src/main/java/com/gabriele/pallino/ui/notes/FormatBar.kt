@@ -1,6 +1,7 @@
 package com.gabriele.pallino.ui.notes
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -215,7 +216,7 @@ internal fun Group(content: @Composable RowScope.() -> Unit) =
 
 /**
  * A button of the bar: lit ([on], as the space's strong colour) when the cursor is in what it writes; [open] while its
- * list is; with a [chevron] when it opens one.
+ * list is, ringed so it shows when it is lit too; with a [chevron] when it opens one.
  */
 @Composable
 internal fun BarButton(
@@ -237,10 +238,11 @@ internal fun BarButton(
             open -> h.fg.copy(alpha = 0.14f)
             else -> Color.Transparent
         },
+        border = if (open) BorderStroke(2.dp, h.fg.copy(alpha = 0.6f)) else null,
         contentColor = if (on) h.onStrong else h.fg.copy(alpha = if (enabled) 1f else 0.4f),
         modifier = Modifier.semantics {
             contentDescription = label
-            if (on) stateDescription = "On"
+            listOfNotNull("On".takeIf { on }, "Choices shown".takeIf { open }).takeIf { it.isNotEmpty() }?.let { stateDescription = it.joinToString(", ") }
         },
     ) {
         Row(

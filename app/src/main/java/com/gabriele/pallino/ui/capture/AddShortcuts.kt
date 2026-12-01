@@ -1,17 +1,23 @@
 package com.gabriele.pallino.ui.capture
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.selected
@@ -44,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.data.ME
@@ -86,8 +94,11 @@ import com.gabriele.pallino.ui.LocalClock
 import com.gabriele.pallino.ui.LocalToday
 import com.gabriele.pallino.ui.Pill
 import com.gabriele.pallino.ui.theme.Ink
+import com.gabriele.pallino.ui.theme.container
+import com.gabriele.pallino.ui.theme.ink
 import com.gabriele.pallino.ui.theme.main
 import kotlinx.coroutines.launch
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -96,7 +107,7 @@ import java.time.LocalTime
 private val SPACES = Regex("\\s+")
 
 
-/** What a quick toggle for what is typed opens: a sheet that writes it in the text. */
+/** What a quick toggle for what is typed opens: a sheet from a tile, or its choices above a task's bar; they write it in the text. */
 internal enum class Shortcut { Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, InsertDate, Template }
 
 /** What Repeat offers, as it is written. */
@@ -124,26 +135,27 @@ internal fun shortcutTiles(
     open: (Shortcut) -> Unit, startTodo: () -> Unit,
     /** Opens the photo picker, to write the photo's text in the note; [readingPhoto] while it is read. */
     readPhoto: () -> Unit = {}, readingPhoto: Boolean = false,
+    /** The shortcut whose choices are open above a task's bar: its button shows it. */
+    opened: Shortcut? = null,
 ): Map<QuickToggle, Tile> {
-    fun tile(t: QuickToggle, set: Boolean, sub: String, keyboardMenu: List<MenuEntry>? = null, onClick: () -> Unit) =
-        t to Tile(quickToggleLabel(t), quickToggleIcon(t), set, sub, keyboardMenu = keyboardMenu, onClick = onClick)
+    fun tile(t: QuickToggle, set: Boolean, sub: String, onClick: () -> Unit) = t to Tile(quickToggleLabel(t), quickToggleIcon(t), set, sub, onClick = onClick)
+    // a task's: it opens [s], on a sheet from a tile or above the bar
+    fun shortcut(t: QuickToggle, s: Shortcut, set: Boolean, sub: String) =
+        t to Tile(quickToggleLabel(t), quickToggleIcon(t), set, sub, open = s == opened) { open(s) }
     val date = tile(QuickToggle.Date, false, today.format(NOTE_DATE)) { open(Shortcut.InsertDate) }
     return when (mode) {
         AddMode.Task -> {
             val who = ui.withPerson(parse.toTask(ui.space?.id ?: SpaceId(""))).who
             mapOf(
-                tile(QuickToggle.Date, parse.dateSet, parse.dateVal.ifEmpty { "None" }) { open(Shortcut.Date) },
-                // over the keyboard, their few choices are a menu, as Project's
-                tile(QuickToggle.Priority, parse.prio != null, parse.prioVal.ifEmpty { "None" }, priorityMenu(parse, state)) { open(Shortcut.Priority) },
-                tile(QuickToggle.Reminder, parse.reminders.isNotEmpty(), parse.reminders.firstOrNull()?.let { reminderLabel(it, today) } ?: "None") {
-                    open(Shortcut.Reminder)
-                },
-                tile(QuickToggle.Deadline, parse.deadlineSet, parse.deadlineVal.ifEmpty { "None" }) { open(Shortcut.Deadline) },
-                tile(QuickToggle.Duration, parse.duration != null, parse.duration?.let(::durationLabel) ?: "None") { open(Shortcut.Duration) },
-                tile(QuickToggle.Tags, parse.tags.isNotEmpty(), parse.tagVal.ifEmpty { "None" }) { open(Shortcut.Tags) },
-                tile(QuickToggle.Person, parse.who != null, if (who.isEmpty()) "None" else whoLabel(who).cap()) { open(Shortcut.Person) },
-                tile(QuickToggle.Place, parse.location != null, parse.locVal.ifEmpty { "None" }) { open(Shortcut.Place) },
-                tile(QuickToggle.Repeat, parse.recurrence != null, parse.recurrence?.label ?: "Never", repeatMenu(parse, state)) { open(Shortcut.Repeat) },
+                shortcut(QuickToggle.Date, Shortcut.Date, parse.dateSet, parse.dateVal.ifEmpty { "None" }),
+                shortcut(QuickToggle.Priority, Shortcut.Priority, parse.prio != null, parse.prioVal.ifEmpty { "None" }),
+                shortcut(QuickToggle.Reminder, Shortcut.Reminder, parse.reminders.isNotEmpty(), parse.reminders.firstOrNull()?.let { reminderLabel(it, today) } ?: "None"),
+                shortcut(QuickToggle.Deadline, Shortcut.Deadline, parse.deadlineSet, parse.deadlineVal.ifEmpty { "None" }),
+                shortcut(QuickToggle.Duration, Shortcut.Duration, parse.duration != null, parse.duration?.let(::durationLabel) ?: "None"),
+                shortcut(QuickToggle.Tags, Shortcut.Tags, parse.tags.isNotEmpty(), parse.tagVal.ifEmpty { "None" }),
+                shortcut(QuickToggle.Person, Shortcut.Person, parse.who != null, if (who.isEmpty()) "None" else whoLabel(who).cap()),
+                shortcut(QuickToggle.Place, Shortcut.Place, parse.location != null, parse.locVal.ifEmpty { "None" }),
+                shortcut(QuickToggle.Repeat, Shortcut.Repeat, parse.recurrence != null, parse.recurrence?.label ?: "Never"),
             )
         }
         AddMode.Note -> listOfNotNull(
@@ -170,41 +182,36 @@ private fun CaptureState.writeTask(s: String) {
     text = TextFieldValue(s, TextRange(s.length))
 }
 
-/** Priority over the keyboard: the three, and No priority once one is written. */
-private fun priorityMenu(parse: TaskParse, state: CaptureState): List<MenuEntry> = buildList {
-    (1..3).forEach { p -> add(MenuEntry.Item(prioLabel(p), AppIcons.FlagFilled, selected = parse.prio == p) { state.writeTask(parse.withPrio(p)) }) }
-    if (parse.prio != null) {
-        add(MenuEntry.Divider)
-        add(MenuEntry.Item("No priority", AppIcons.Close) { state.writeTask(parse.withPrio(null)) })
-    }
-}
-
-/** Repeat over the keyboard: every day, week, month…, and Never once one is written. */
-private fun repeatMenu(parse: TaskParse, state: CaptureState): List<MenuEntry> = buildList {
-    val r = parse.recurrence
-    REPEATS.forEach { (unit, phrase) ->
-        add(MenuEntry.Item(phrase.cap(), AppIcons.Repeat, selected = r != null && r.unit == unit && r.interval == 1) { state.writeTask(parse.withRepeat(phrase)) })
-    }
-    if (r != null) {
-        add(MenuEntry.Divider)
-        add(MenuEntry.Item("Never", AppIcons.Close) { state.writeTask(parse.withRepeat(null)) })
-    }
-}
-
 /** A tag as it can be written: "#" and spaces out, "two words" → "two-words"; null when nothing is left. */
 internal fun tagWord(typed: String): String? =
     typed.trim().trimStart('#').trim().replace(SPACES, "-").filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { null }
 
-/** The sheet [shortcut] opens, writing in what [state] holds (a task's text, a note's text, a list's title). */
-@Composable
-internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskParse, state: CaptureState, ui: CaptureUiState, onDismiss: () -> Unit) {
-    val cur = ui.space ?: return
-    val today = LocalToday.current
-    val clock = LocalClock.current
-    // the date and time pickers a choice opens, over the sheet
-    var pickDay by remember { mutableStateOf<((LocalDate) -> Unit)?>(null) }
-    var pickTime by remember { mutableStateOf<Pair<LocalTime, (LocalTime) -> Unit>?>(null) }
+/**
+ * What a shortcut offers, on its sheet (from a tile) or above a task's bar: its choices, Remove once something is
+ * written, and a field for what the choices don't have (on the sheet only: above the bar it is typed in the task). It
+ * stays open for more ([stayOpen]: a day then a time, tags); [empty] says what to do when it has no choices.
+ */
+internal class ShortcutContent(
+    val title: String,
+    val groups: List<ChoiceGroup>,
+    val free: FreeText? = null,
+    val onRemove: (() -> Unit)? = null,
+    val stayOpen: Boolean = false,
+    val empty: String? = null,
+)
 
+/**
+ * What [shortcut] offers, writing in what [state] holds (a task's text, a note's text, a list's title). [pickDay] and
+ * [pickTime] open the calendar and the clock, with what to do with the day or time picked; [close] closes what it is
+ * shown in.
+ */
+internal fun shortcutContent(
+    shortcut: Shortcut, mode: AddMode, parse: TaskParse, state: CaptureState, ui: CaptureUiState, cur: Space,
+    today: LocalDate, clock: Clock,
+    pickDay: (onPick: (LocalDate) -> Unit) -> Unit,
+    pickTime: (initial: LocalTime, onPick: (LocalTime) -> Unit) -> Unit,
+    close: () -> Unit,
+): ShortcutContent {
     fun task(s: String) = state.writeTask(s)
     fun body(e: TextEdit) {
         state.body = TextFieldValue(e.text, TextRange(e.cursor))
@@ -217,24 +224,24 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
     else body(insertWord(state.body.text, state.body.selection.min, state.body.selection.max, word))
     val days = listOf("Today" to "today", "Tomorrow" to "tomorrow")
 
-    when (shortcut) {
+    return when (shortcut) {
         Shortcut.Date -> {
             val offered = days + ("This weekend" to "sat") + ("Next week" to "next week")
             val on = dayChoice(parse.dateWord, offered.map { it.second }, today)
             val time = parse.time?.let(::formatTime)
-            ShortcutSheet(
-                "Date", cur, onDismiss, stayOpen = true,
+            ShortcutContent(
+                "Date", stayOpen = true,
                 onRemove = if (parse.dateSet) ({ task(parse.withoutDate()) }) else null,
                 groups = listOf(
                     ChoiceGroup("Day", offered.mapIndexed { i, (label, word) ->
                         Choice(label, AppIcons.Cal, i == on) { task(parse.withDate(word)) }
-                    } + Choice("Pick a date…", AppIcons.CalSmall, closes = false) { pickDay = { d -> task(parse.withDate(dateWordFor(d, today))) } }),
+                    } + Choice("Pick a date…", AppIcons.CalSmall, closes = false) { pickDay { d -> task(parse.withDate(dateWordFor(d, today))) } }),
                     ChoiceGroup("Time", DayPart.entries.map { part ->
                         val at = ui.preferences.dayParts.at(part)
                         // labelled as it is written: "at 21:00"
                         Choice("${part.name} · ${timeWordFor(at)}", AppIcons.Clock, time == formatTime(timeWordFor(at))) { task(parse.withTime(timeWordFor(at))) }
                     } + Choice("Pick a time…", AppIcons.Clock, closes = false) {
-                        pickTime = (ui.preferences.dayParts.morning) to { t -> task(parse.withTime(timeWordFor(t))) }
+                        pickTime(ui.preferences.dayParts.morning) { t -> task(parse.withTime(timeWordFor(t))) }
                     }),
                 ),
             )
@@ -243,32 +250,32 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
             val offered = days + ("Friday" to "fri") + ("Next week" to "next week")
             val on = dayChoice(parse.deadlineWord, offered.map { it.second }, today)
             val time = parse.deadlineAt?.let(::formatTime)
-            ShortcutSheet(
-                "Deadline", cur, onDismiss, stayOpen = true,
+            ShortcutContent(
+                "Deadline", stayOpen = true,
                 onRemove = if (parse.deadlineSet) ({ task(parse.withDeadline(null)) }) else null,
                 groups = listOf(
                     ChoiceGroup("By", offered.mapIndexed { i, (label, word) ->
                         Choice(label, AppIcons.Deadline, i == on) { task(parse.withDeadline(word, parse.deadlineAt)) }
                     } + Choice("Pick a date…", AppIcons.CalSmall, closes = false) {
-                        pickDay = { d -> task(parse.withDeadline(dateWordFor(d, today), parse.deadlineAt)) }
+                        pickDay { d -> task(parse.withDeadline(dateWordFor(d, today), parse.deadlineAt)) }
                     }),
                     ChoiceGroup("Time", listOf("12:00", "18:00", "23:59").map { t ->
                         Choice(t, AppIcons.Clock, time == formatTime(t)) { task(parse.withDeadline(parse.deadlineWord, t)) }
                     } + Choice("Pick a time…", AppIcons.Clock, closes = false) {
-                        pickTime = LocalTime.NOON to { t -> task(parse.withDeadline(parse.deadlineWord, timeWordFor(t))) }
+                        pickTime(LocalTime.NOON) { t -> task(parse.withDeadline(parse.deadlineWord, timeWordFor(t))) }
                     }),
                 ),
             )
         }
-        Shortcut.Priority -> ShortcutSheet(
-            "Priority", cur, onDismiss,
+        Shortcut.Priority -> ShortcutContent(
+            "Priority",
             onRemove = if (parse.prio != null) ({ task(parse.withPrio(null)) }) else null,
             groups = listOf(ChoiceGroup(null, (1..3).map { p -> Choice(prioLabel(p), AppIcons.FlagFilled, parse.prio == p) { task(parse.withPrio(p)) } })),
         )
         Shortcut.Reminder -> {
             val now = parse.reminders.firstOrNull()
-            ShortcutSheet(
-                "Reminder", cur, onDismiss,
+            ShortcutContent(
+                "Reminder",
                 onRemove = if (now != null) ({ task(parse.withReminder(null)) }) else null,
                 groups = listOf(ChoiceGroup(null, reminderSuggestions("", hasDate = parse.dateSet).map { (label, token) ->
                     Choice(label, AppIcons.Bell, now != null && reminderTyped(token) == now) { task(parse.withReminder(token)) }
@@ -278,8 +285,8 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
                 },
             )
         }
-        Shortcut.Duration -> ShortcutSheet(
-            "Duration", cur, onDismiss,
+        Shortcut.Duration -> ShortcutContent(
+            "Duration",
             onRemove = if (parse.duration != null) ({ task(parse.withDuration(null)) }) else null,
             groups = listOf(ChoiceGroup(null, durationSuggestions("").map { d ->
                 Choice(durationLabel(d), AppIcons.Hourglass, parse.duration == d) { task(parse.withDuration(d)) }
@@ -289,8 +296,8 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
                 if (d == null) "Not a duration" else null.also { task(parse.withDuration(d)) }
             },
         )
-        Shortcut.Repeat -> ShortcutSheet(
-            "Repeat", cur, onDismiss,
+        Shortcut.Repeat -> ShortcutContent(
+            "Repeat",
             onRemove = if (parse.recurrence != null) ({ task(parse.withRepeat(null)) }) else null,
             groups = listOf(ChoiceGroup(null, REPEATS.map { (unit, phrase) ->
                 val r = parse.recurrence
@@ -300,8 +307,8 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
         Shortcut.Person -> {
             val who = ui.withPerson(parse.toTask(cur.id)).who
             val people = cur.people.map { it.name }
-            ShortcutSheet(
-                "Person", cur, onDismiss,
+            ShortcutContent(
+                "Person",
                 onRemove = if (parse.who != null) ({ task(parse.withPerson(null)) }) else null,
                 groups = listOf(ChoiceGroup(null, listOf(Choice("You", AppIcons.User, who == ME) { task(parse.withPerson("me")) }) +
                     people.map { name -> Choice(name, AppIcons.Person, personKey(who) == personKey(name)) { task(parse.withPerson(mentionOf(name, people))) } })),
@@ -311,11 +318,12 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
                 },
             )
         }
-        Shortcut.Place -> ShortcutSheet(
-            "Place", cur, onDismiss,
+        Shortcut.Place -> ShortcutContent(
+            "Place",
             onRemove = if (parse.location != null) ({ task(parse.withPlace(null)) }) else null,
             groups = listOf(ChoiceGroup(null, ui.placeNames.map { p -> Choice(p, AppIcons.Place, parse.locVal.equals(p, ignoreCase = true)) { task(parse.withPlace(p)) } })),
             free = FreeText("Somewhere else", "at ") { typed -> null.also { task(parse.withPlace(typed)) } },
+            empty = "None known yet: type where after “at”",
         )
         Shortcut.Tags -> {
             // a task's tags are in its text, a note's in its text, a list's in its title
@@ -341,8 +349,8 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
                     if (hasTag(state.title.text, t)) title(withoutTagWritten(state.title.text, t))
                 } else if (hasTag(state.body.text, t)) withoutTagWritten(state.body.text, t).let { body(TextEdit(it, it.length)) }
             }
-            ShortcutSheet(
-                "Tags", cur, onDismiss, stayOpen = true,
+            ShortcutContent(
+                "Tags", stayOpen = true,
                 groups = listOf(ChoiceGroup(null, (written + ui.tags).distinctBy { it.lowercase() }.map { t ->
                     Choice("#$t", AppIcons.Tag, has(t)) { if (has(t)) remove(t) else add(t) }
                 })),
@@ -350,20 +358,21 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
                     val t = tagWord(typed)
                     if (t == null) "Letters and numbers only" else null.also { if (!has(t)) add(t) }
                 },
+                empty = "None yet: type one after #",
             )
         }
-        Shortcut.InsertDate -> ShortcutSheet(
-            "Date", cur, onDismiss,
+        Shortcut.InsertDate -> ShortcutContent(
+            "Date",
             groups = listOf(ChoiceGroup(null, listOf(
                 LocalDate.now(clock).format(NOTE_DATE).let { d -> Choice(d, AppIcons.CalSmall) { putWord(d) } },
                 LocalDateTime.now(clock).format(NOTE_DATE_TIME).let { d -> Choice(d, AppIcons.Clock) { putWord(d) } },
-                Choice("Pick a date…", AppIcons.Cal, closes = false) { pickDay = { d -> putWord(d.format(NOTE_DATE)); onDismiss() } },
+                Choice("Pick a date…", AppIcons.Cal, closes = false) { pickDay { d -> putWord(d.format(NOTE_DATE)); close() } },
             ))),
         )
         Shortcut.Template -> {
             val templates = usableTemplates(ui)
-            ShortcutSheet(
-                "Template", cur, onDismiss,
+            ShortcutContent(
+                "Template",
                 groups = listOf(ChoiceGroup(null, templates.map { n ->
                     // two of the same name say which space they are in
                     val where = if (templates.count { it.title.equals(n.title, ignoreCase = true) } > 1) ui.spaces.firstOrNull { it.id == n.space }?.name?.let { " · $it" }.orEmpty() else ""
@@ -376,9 +385,98 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
             )
         }
     }
+}
 
+/** The sheet [shortcut] opens from a tile, writing in what [state] holds (a task's text, a note's text, a list's title). */
+@Composable
+internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskParse, state: CaptureState, ui: CaptureUiState, onDismiss: () -> Unit) {
+    val cur = ui.space ?: return
+    // the date and time pickers a choice opens, over the sheet
+    var pickDay by remember { mutableStateOf<((LocalDate) -> Unit)?>(null) }
+    var pickTime by remember { mutableStateOf<Pair<LocalTime, (LocalTime) -> Unit>?>(null) }
+    val c = shortcutContent(
+        shortcut, mode, parse, state, ui, cur, LocalToday.current, LocalClock.current,
+        pickDay = { pickDay = it }, pickTime = { initial, pick -> pickTime = initial to pick }, close = onDismiss,
+    )
+    ShortcutSheet(c.title, cur, onDismiss, c.groups, c.free, c.onRemove, c.stayOpen)
     pickDay?.let { pick -> DayPickerDialog(initial = null, onPick = pick, onDismiss = { pickDay = null }) }
     pickTime?.let { (initial, pick) -> TimePickDialog(initial, onPick = pick, onDismiss = { pickTime = null }) }
+}
+
+/**
+ * The choices of the shortcut open on a task's bar, right above it: a row for each group, scrolled sideways, Remove
+ * once something is written and Done when it stays open for more. It goes up and down with the bar, over the
+ * keyboard or at the bottom, and the keyboard stays where it is. A choice closes it ([onClose]), unless it stays open.
+ */
+@Composable
+internal fun BarPanel(content: ShortcutContent, cur: Space, onClose: () -> Unit, modifier: Modifier = Modifier) = PanelSurface(modifier) {
+    val groups = content.groups.filter { it.choices.isNotEmpty() }
+    // the last row ends with Remove and Done
+    @Composable
+    fun RowScope.Ends() {
+        content.onRemove?.let { remove ->
+            PanelChip("Remove", AppIcons.Close, false, cur, chip = true) { remove(); if (!content.stayOpen) onClose() }
+        }
+        if (content.stayOpen) PanelChip("Done", AppIcons.Check, false, cur, chip = true, onClick = onClose)
+    }
+    if (groups.isEmpty()) {
+        ChipRow(content.title) {
+            content.empty?.let { Text(it, color = Ink.Faint, fontSize = 13.sp, maxLines = 1) }
+            Ends()
+        }
+    }
+    groups.forEachIndexed { i, g ->
+        ChipRow(g.title ?: content.title) {
+            g.choices.forEach { c ->
+                PanelChip(c.label, c.icon, c.selected, cur) {
+                    c.onPick()
+                    if (c.closes && !content.stayOpen) onClose()
+                }
+            }
+            if (i == groups.lastIndex) Ends()
+        }
+    }
+}
+
+/** What opens above a task's bar: rounded, the colour of the panels of tiles. */
+@Composable
+internal fun PanelSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Ink.Surface).padding(vertical = 4.dp), content = content)
+
+/** A row of chips under its name, scrolled sideways: a shortcut's choices, or what is being typed could be. */
+@Composable
+internal fun ChipRow(title: String, modifier: Modifier = Modifier, height: Dp = 52.dp, content: @Composable RowScope.() -> Unit) = Row(
+    modifier
+        .fillMaxWidth()
+        .height(height)
+        .horizontalScroll(rememberScrollState())
+        .padding(horizontal = 12.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+) {
+    Text(title, color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
+    content()
+}
+
+/** A choice in a [ChipRow]: in the space's colours, ticked when it is what is written; [chip] grey (Remove, Done). */
+@Composable
+internal fun PanelChip(label: String, icon: ImageVector, selected: Boolean, cur: Space, chip: Boolean = false, onClick: () -> Unit) = Pill(
+    onClick = onClick,
+    background = when {
+        selected -> cur.main
+        chip -> Ink.Chip
+        else -> cur.container
+    },
+    startPad = 12.dp, endPad = 14.dp,
+    modifier = Modifier.semantics { this.selected = selected },
+) {
+    val fg = when {
+        selected -> Color.White
+        chip -> Ink.Text
+        else -> cur.ink
+    }
+    Icon(if (selected) AppIcons.Check else icon, null, tint = fg, modifier = Modifier.size(18.dp))
+    Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
 }
 
 /** One choice on a quick toggle's sheet; one that opens a picker ([closes] false) leaves the sheet open. */
@@ -490,7 +588,7 @@ private fun FreeTextField(free: FreeText, cur: Space, onWritten: () -> Unit) {
 /** A time picked on the clock, starting at [initial]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimePickDialog(initial: LocalTime, onPick: (LocalTime) -> Unit, onDismiss: () -> Unit) {
+internal fun TimePickDialog(initial: LocalTime, onPick: (LocalTime) -> Unit, onDismiss: () -> Unit) {
     val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute)
     AlertDialog(
         onDismissRequest = onDismiss,

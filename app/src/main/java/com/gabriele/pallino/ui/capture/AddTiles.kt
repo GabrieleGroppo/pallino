@@ -68,11 +68,8 @@ internal class Tile(
     val sub: String = "",
     /** When set, a tap opens this menu instead of running [onClick]. */
     val menu: List<MenuEntry>? = null,
-    /**
-     * A menu for the bar over the keyboard only (a few choices, picked without the keyboard going down); on the
-     * tiles, with the keyboard down, a tap runs [onClick], which opens its sheet.
-     */
-    val keyboardMenu: List<MenuEntry>? = null,
+    /** Its choices are open above a task's bar. */
+    val open: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -83,14 +80,11 @@ internal sealed class MenuEntry {
     data object Divider : MenuEntry()
 }
 
-/**
- * Runs the tile's action on tap, or opens its context menu when it has one. [keepKeyboard]: the tile is on the bar
- * over the keyboard, where its [Tile.keyboardMenu] is its menu too.
- */
+/** Runs the tile's action on tap, or opens its context menu when it has one. */
 @Composable
 internal fun WithMenu(t: Tile, modifier: Modifier, keepKeyboard: Boolean = false, content: @Composable (tap: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val menu = t.menu ?: t.keyboardMenu?.takeIf { keepKeyboard }
+    val menu = t.menu
     Box(modifier) {
         content { if (menu != null) open = true else t.onClick() }
         if (menu != null) {

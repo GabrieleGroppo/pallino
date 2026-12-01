@@ -8,6 +8,7 @@ import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.capTags
 import com.gabriele.pallino.data.settings.DayPart
 import com.gabriele.pallino.data.settings.DayParts
+import com.gabriele.pallino.logic.notes.TextEdit
 import com.gabriele.pallino.logic.tasks.durationLabel
 import com.gabriele.pallino.logic.tasks.durationToken
 import com.gabriele.pallino.logic.tasks.findDuration
@@ -374,6 +375,34 @@ fun projectTokenAtCursor(text: String, cursor: Int): String? =
 fun personTokenAtCursor(text: String, cursor: Int): String? =
     PERSON_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
+/** A # word being typed right before the cursor: what follows # so far (a tag), or null. */
+fun tagTokenAtCursor(text: String, cursor: Int): String? =
+    TAG_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
+
+/**
+ * [text] with [prefix] (";", "~", "@", "at ", "#") written at [cursor], set apart from the words around it: what
+ * follows it is typed next, so the cursor is right after it.
+ */
+fun startToken(text: String, cursor: Int, prefix: String): TextEdit {
+    val cut = cursor.coerceIn(0, text.length)
+    val before = text.substring(0, cut).let { if (it.isEmpty() || it.last().isWhitespace()) it else "$it " }
+    val after = text.substring(cut).let { if (it.isEmpty() || it.first().isWhitespace()) it else " $it" }
+    return TextEdit(before + prefix + after, before.length + prefix.length)
+}
+
+/**
+ * [text] without the [prefix] [startToken] wrote right before [cursor], when nothing was typed after it, and without
+ * the space it was set apart with; null when it isn't there.
+ */
+fun dropEmptyToken(text: String, cursor: Int, prefix: String): TextEdit? {
+    val cut = cursor.coerceIn(0, text.length)
+    val before = text.substring(0, cut)
+    if (!before.endsWith(prefix)) return null
+    val after = text.substring(cut)
+    val kept = before.dropLast(prefix.length).let { if (it.endsWith(" ") && (after.isEmpty() || after.first().isWhitespace())) it.dropLast(1) else it }
+    return TextEdit(kept + after, kept.length)
+}
+
 fun String.cap(): String = replaceFirstChar { it.uppercase() }
 
 /** "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov". */
@@ -398,6 +427,7 @@ private val PLACE_AT_CURSOR = Regex("(?i)\\b(?:at|in)\\s+(?:the\\s+)?((?:[\\p{L}
 private val REMINDER_AT_CURSOR = Regex("(?<!\\S);\\S*(?:\\s+\\S+){0,2}\\s+(?:at\\s+\\S*)?$")
 private val PROJECT_AT_CURSOR = Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}_-]*)$")
 private val PERSON_AT_CURSOR = Regex("(?<![\\p{L}\\p{N}_@])@([\\p{L}\\p{N}_]*)$")
+private val TAG_AT_CURSOR = Regex("(?<![\\w#-])#([\\w-]*)$")
 
 /**
  * Which of [words] (the days a menu offers: "tomorrow", "fri") is the one [written]: the same word, or the same

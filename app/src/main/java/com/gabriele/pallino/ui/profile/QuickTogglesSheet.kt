@@ -60,7 +60,7 @@ internal fun QuickTogglesSheet(
                 ) { onChange(underText, it, aboveKeyboard) }
                 ToggleRow(
                     "Above the keyboard",
-                    "A task's Project and shortcuts in one bar, at the bottom and up with the keyboard; a note's Project and a list's style and indent while you type. Suggestions for & show up anyway.",
+                    "A task's Project and shortcuts in one bar, at the bottom and up with the keyboard, their choices right above it; a note's Project and a list's style and indent while you type. Suggestions for & show up anyway.",
                     aboveKeyboard,
                 ) { onChange(underText, shortcuts, it) }
             }

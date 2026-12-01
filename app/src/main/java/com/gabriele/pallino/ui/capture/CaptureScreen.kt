@@ -70,7 +70,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -93,10 +92,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.platform.LocalDensity
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -133,8 +128,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gabriele.pallino.logic.personSuggestions
+import com.gabriele.pallino.logic.dropEmptyToken
 import com.gabriele.pallino.logic.personTokenAtCursor
 import com.gabriele.pallino.logic.projectTokenAtCursor
+import com.gabriele.pallino.logic.startToken
+import com.gabriele.pallino.logic.tagTokenAtCursor
 import com.gabriele.pallino.logic.projectSlug
 import com.gabriele.pallino.logic.projectNameFrom
 import com.gabriele.pallino.logic.placeAtCursor
@@ -169,7 +167,10 @@ import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.listItems
 import com.gabriele.pallino.logic.toggleTodoLine
 import com.gabriele.pallino.logic.notes.startLine
+import androidx.compose.foundation.layout.RowScope
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneOffset
 import com.gabriele.pallino.logic.tasks.durationLabel
 import com.gabriele.pallino.logic.tasks.durationSuggestions
@@ -193,9 +194,6 @@ import com.gabriele.pallino.logic.notes.formatText
 // compiled once, not at every call
 private val LEADING_HEADING = Regex("^#\\s+(.+)")
 private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
-
-/** How long a sheet asked for from the bar over the keyboard waits for the keyboard to be down, at most. */
-private const val KEYBOARD_DOWN_MS = 600L
 
 
 /**
@@ -394,12 +392,15 @@ fun CaptureScreen(
     // a list's title, over its items
     var titleFocused by remember { mutableStateOf(false) }
     val bodyFocus = remember { FocusRequester() }
-    // a shortcut's sheet opened from the bar over the keyboard: writing goes on when it closes
-    var refocus by remember { mutableStateOf(false) }
-    // the sheet a quick toggle for what is typed opened
+    // the sheet a quick toggle for what is typed opened, from a tile
     var shortcut by remember { mutableStateOf<Shortcut?>(null) }
-    // one asked for from the bar over the keyboard: it comes up once the keyboard is down, not over it
-    var shortcutAfterKeyboard by remember { mutableStateOf<Shortcut?>(null) }
+    // the shortcut whose choices are open above a task's bar, and the one whose prefix (";", "~"…) was written for
+    // them, while nothing is typed after it
+    var barPanel by remember { mutableStateOf<Shortcut?>(null) }
+    var prefixFor by remember { mutableStateOf<Shortcut?>(null) }
+    // the calendar and the clock a choice above the bar opens, with what to do with the day or the time picked
+    var pickDay by remember { mutableStateOf<((LocalDate) -> Unit)?>(null) }
+    var pickTime by remember { mutableStateOf<Pair<LocalTime, (LocalTime) -> Unit>?>(null) }
     // a to-do started from its quick toggle: the note's text takes the focus, to write it
     var focusBody by remember { mutableStateOf(false) }
     // the text of a photo from the system's picker, written in the note where the cursor is; the photo isn't kept
@@ -719,6 +720,11 @@ fun CaptureScreen(
         isNote && bodyFocused && !isList -> state.body
         else -> null
     }
+    // a token completed from what it could be: the choices above a task's bar have done their part
+    fun typedDone() {
+        barPanel = null
+        prefixFor = null
+    }
     val typingProject = activeField?.let { projectTokenAtCursor(it.text, it.selection.end) }
     val projectSuggestions = typingProject?.let { part -> projectsHere.filter { projectKey(it.name).startsWith(projectKey(part)) } }.orEmpty()
     // "@…" being typed in a task: you and the space's people it could be
@@ -731,6 +737,7 @@ fun CaptureScreen(
         val before = f.text.substring(0, cut).dropLast(part.length) + mention + " "
         val after = f.text.substring(cut).trimStart()
         state.text = TextFieldValue(before + after, TextRange(before.length))
+        typedDone()
     }
     // "at …" being typed in a task: the known locations it could be
     val typingPlace = if (isNote || typingProject != null) null else activeField?.let { f ->
@@ -747,6 +754,7 @@ fun CaptureScreen(
         val before = f.text.substring(0, cut).dropLast(part.length) + name + " "
         val after = f.text.substring(cut).trimStart()
         state.text = TextFieldValue(before + after, TextRange(before.length))
+        typedDone()
     }
     // "~…" being typed in a task: how long it takes
     val typingDuration = if (isNote || typingProject != null) null else activeField?.let { durationTokenAtCursor(it.text, it.selection.end) }
@@ -760,6 +768,7 @@ fun CaptureScreen(
         val before = f.text.substring(0, cut).dropLast(part.length) + durationToken(d) + " "
         val after = f.text.substring(cut).trimStart()
         state.text = TextFieldValue(before + after, TextRange(before.length))
+        typedDone()
     }
     // ";…" being typed in a task: reminders to pick from
     val typingReminder = if (isNote || typingProject != null) null else activeField?.let { reminderTokenAtCursor(it.text, it.selection.end) }
@@ -773,6 +782,7 @@ fun CaptureScreen(
         val before = f.text.substring(0, cut).dropLast(part.length) + token + " "
         val after = f.text.substring(cut).trimStart()
         state.text = TextFieldValue(before + after, TextRange(before.length))
+        typedDone()
     }
     fun completeProject(name: String) {
         val f = activeField ?: return
@@ -785,6 +795,91 @@ fun CaptureScreen(
             !isNote -> state.text = v
             isList && titleFocused -> state.title = v
             else -> state.body = v
+        }
+        typedDone()
+    }
+    // "#…" being typed in a task: the space's tags it could be
+    val typingTag = if (isNote || typingProject != null) null else activeField?.let { tagTokenAtCursor(it.text, it.selection.end) }
+    val tagOptions = typingTag?.let { part ->
+        ui.tags.filter { t -> t.startsWith(part, ignoreCase = true) && !t.equals(part, true) && parse.tagsWritten.none { it.equals(t, true) } }
+    }.orEmpty()
+    fun completeTag(tag: String) {
+        val f = activeField ?: return
+        val part = typingTag ?: return
+        val cut = f.selection.end
+        val before = f.text.substring(0, cut).dropLast(part.length) + tag + " "
+        val after = f.text.substring(cut).trimStart()
+        state.text = TextFieldValue(before + after, TextRange(before.length))
+        typedDone()
+    }
+    // the shortcut what is being typed belongs to: its button on the bar is marked open
+    val typedShortcut = when {
+        typingProject != null -> null
+        personOptions.isNotEmpty() -> Shortcut.Person
+        placeSuggestions.isNotEmpty() -> Shortcut.Place
+        typingDuration != null -> Shortcut.Duration
+        typingReminder != null -> Shortcut.Reminder
+        typingTag != null -> Shortcut.Tags
+        else -> null
+    }
+
+    // ---------- a task's bar: Project and its shortcuts in the order of Profile, then Undo and Redo. As a note's page
+    // has its own, it stays at the bottom and goes up and down with the keyboard; a shortcut opens its choices right
+    // above it, without the keyboard going down, and another switches them ----------
+    val taskBar = mode == AddMode.Task && prefs.keyboardBar
+    // another mode, or the bar turned off: no choices left open
+    LaunchedEffect(taskBar) {
+        if (!taskBar) {
+            barPanel = null
+            prefixFor = null
+        }
+    }
+    // what a shortcut of the bar writes first, for the rest to be typed in the task
+    fun prefixOf(s: Shortcut): String? = when (s) {
+        Shortcut.Reminder -> ";"
+        Shortcut.Duration -> "~"
+        Shortcut.Person -> "@"
+        Shortcut.Place -> "at "
+        Shortcut.Tags -> "#"
+        else -> null
+    }
+    // only while the task is being written, and when what it writes isn't there yet (a task has one duration, person
+    // and place; reminders and tags can be more, but one is enough to start from the choices)
+    fun startsToken(s: Shortcut): Boolean = showKb && taskFocused && when (s) {
+        Shortcut.Reminder -> typingReminder == null && parse.reminders.isEmpty()
+        Shortcut.Duration -> typingDuration == null && parse.duration == null
+        Shortcut.Person -> typingPerson == null && parse.who == null
+        Shortcut.Place -> typingPlace == null && parse.location == null
+        Shortcut.Tags -> typingTag == null
+        else -> false
+    }
+    // the prefix written for choices that close goes too, if nothing was typed after it
+    fun dropPrefix() {
+        val s = prefixFor ?: return
+        prefixFor = null
+        val p = prefixOf(s) ?: return
+        val f = state.text
+        dropEmptyToken(f.text, f.selection.end, p)?.let { state.text = TextFieldValue(it.text, TextRange(it.cursor)) }
+    }
+    fun closeBarPanel() {
+        dropPrefix()
+        barPanel = null
+    }
+    // a shortcut of the bar: its choices above it, or closed when they were open
+    fun toggleBarPanel(s: Shortcut) {
+        val was = barPanel
+        dropPrefix()
+        if (was == s) {
+            barPanel = null
+            return
+        }
+        barPanel = s
+        val p = prefixOf(s)
+        if (p != null && startsToken(s)) {
+            val f = state.text
+            val e = startToken(f.text, f.selection.end, p)
+            state.text = TextFieldValue(e.text, TextRange(e.cursor))
+            prefixFor = s
         }
     }
 
@@ -802,18 +897,13 @@ fun CaptureScreen(
     // next to them, one for each shortcut that is typed (tomorrow, !!!, #tag…); both can be turned off in Profile, and
     // all of them go in the order set there: the first two make the row always shown
     val today = LocalToday.current
+    val clock = LocalClock.current
     val order = prefs.quickToggles.normalized().order
     val shortcutMap = if (!prefs.shortcutTiles) emptyMap() else shortcutTiles(
         mode, parse, state, ui, today,
-        // from the bar over the keyboard: the keyboard goes down, then the sheet comes up; writing goes on once it is
-        // closed
-        open = {
-            if (showKb) {
-                refocus = true
-                keyboard?.hide()
-                shortcutAfterKeyboard = it
-            } else shortcut = it
-        },
+        // a task's bar opens the choices above it; a tile, its sheet
+        open = { if (taskBar) toggleBarPanel(it) else shortcut = it },
+        opened = if (typingProject != null) null else typedShortcut ?: barPanel,
         startTodo = {
             val b = state.body
             val e = startLine(b.text, b.selection.min, TODO_MARKER)
@@ -1175,22 +1265,154 @@ fun CaptureScreen(
             )
         }
 
-        // ---------- below: quick-settings tiles, or the bar above the keyboard ----------
-        // a task's bar, Project and its shortcuts in the order of Profile, then Undo and Redo: as a note's page has its
-        // own, it stays at the bottom and goes up and down with the keyboard, instead of giving way to the tiles
-        val taskBar = mode == AddMode.Task && prefs.keyboardBar
+        // ---------- below: a task's bar, the quick-settings tiles, or the bar above the keyboard ----------
+        // what is typed after &, @, at, ~, ; or # could be, in a row: above a task's bar, in place of a note's or a
+        // list's (rounded at the top, as the tiles' panel)
         @Composable
-        fun TaskBarHere() = Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            TaskBar(
-                taskBarTiles, h,
-                canUndo = state.taskHistory.canUndo,
-                canRedo = state.taskHistory.canRedo,
-                onUndo = { state.undo(note = false, back = true) },
-                onRedo = { state.undo(note = false, back = false) },
-            )
+        fun SuggestionRow(title: String, content: @Composable RowScope.() -> Unit) =
+            if (taskBar) PanelSurface { ChipRow(title, content = content) }
+            else ChipRow(title, Modifier.background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)), height = 64.dp, content = content)
+        val typedRow: (@Composable () -> Unit)? = when {
+            // writing "&…": the space's projects that match, or a new one
+            typingProject != null -> {
+                {
+                    SuggestionRow("Project") {
+                        projectSuggestions.forEach { p ->
+                            Pill(onClick = { completeProject(p.name) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
+                                modifier = Modifier.semantics { contentDescription = "Project ${p.name}" }) {
+                                Icon(AppIcons.Folder, null, tint = cur.ink, modifier = Modifier.size(18.dp))
+                                Text(p.name, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
+                        }
+                        val exact = projectsHere.any { projectKey(it.name) == projectKey(typingProject) }
+                        val full = projectsHere.size >= MAX_PROJECTS
+                        if (full && !exact && projectSuggestions.isEmpty()) {
+                            Text(PROJECTS_FULL, color = Ink.Faint, fontSize = 13.sp)
+                        } else if (!full && typingProject.isNotEmpty() && !exact) {
+                            val name = projectNameFrom(typingProject)
+                            Pill(onClick = { completeProject(name) }, background = Ink.Chip, startPad = 12.dp, endPad = 14.dp,
+                                modifier = Modifier.semantics { contentDescription = "New project $name" }) {
+                                Icon(AppIcons.Plus, null, tint = Ink.Text, modifier = Modifier.size(18.dp))
+                                Text("New “$name”", color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
+                        }
+                        if (!full && projectSuggestions.isEmpty() && typingProject.isEmpty()) {
+                            Text("Type a name: a new project is made when you save", color = Ink.Faint, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+            // writing "@…": who the task is for
+            personOptions.isNotEmpty() -> {
+                {
+                    SuggestionRow("Person") {
+                        personOptions.forEach { (name, mention) ->
+                            val label = if (name == ME) "You" else name
+                            Pill(onClick = { completePerson(mention) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
+                                modifier = Modifier.semantics { contentDescription = "Person $label" }) {
+                                Icon(if (name == ME) AppIcons.User else AppIcons.Person, null, tint = cur.ink, modifier = Modifier.size(18.dp))
+                                Text(label, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+            // writing "at …": the known locations that match
+            placeSuggestions.isNotEmpty() -> {
+                {
+                    SuggestionRow("Place") {
+                        placeSuggestions.forEach { p ->
+                            Pill(onClick = { completePlace(p) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
+                                modifier = Modifier.semantics { contentDescription = "Place $p" }) {
+                                Icon(AppIcons.Place, null, tint = cur.ink, modifier = Modifier.size(18.dp))
+                                Text(p, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+            // writing "~…": how long it takes
+            typingDuration != null -> {
+                {
+                    SuggestionRow("Takes") {
+                        (listOfNotNull(typedDuration) + durationOptions).forEach { d ->
+                            val typed = d == typedDuration
+                            Pill(onClick = { completeDuration(d) }, background = if (typed) cur.main else cur.container, startPad = 12.dp, endPad = 14.dp,
+                                modifier = Modifier.semantics { contentDescription = "Takes ${durationLabel(d)}" }) {
+                                val fg = if (typed) Color.White else cur.ink
+                                Icon(if (typed) AppIcons.Check else AppIcons.Hourglass, null, tint = fg, modifier = Modifier.size(18.dp))
+                                Text(durationLabel(d), color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
+            // writing ";…": when to be reminded
+            typingReminder != null -> {
+                {
+                    SuggestionRow("Remind") {
+                        typedReminder?.let { r ->
+                            Pill(onClick = { completeReminder(typingReminder) }, background = cur.main, startPad = 12.dp, endPad = 14.dp,
+                                modifier = Modifier.semantics { contentDescription = "Remind ${reminderLabel(r)}" }) {
+                                Icon(AppIcons.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                Text(reminderLabel(r), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
+                        }
+                        reminderOptions.forEach { (label, token) ->
+                            Pill(onClick = { completeReminder(token) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
+                                modifier = Modifier.semantics { contentDescription = "Remind $label" }) {
+                                Icon(AppIcons.Bell, null, tint = cur.ink, modifier = Modifier.size(18.dp))
+                                Text(label, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                            }
+                        }
+                        if (reminderOptions.isEmpty() && typedReminder == null) {
+                            Text("Like tomorrow 9am, fri evening or 30m (before the task)", color = Ink.Faint, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+            // writing "#…": the space's tags that match
+            tagOptions.isNotEmpty() -> {
+                { SuggestionRow("Tags") { tagOptions.forEach { t -> PanelChip("#$t", AppIcons.Tag, false, cur) { completeTag(t) } } } }
+            }
+            // …or one it hasn't: a new one
+            !typingTag.isNullOrEmpty() -> {
+                {
+                    val t = typingTag.orEmpty()
+                    SuggestionRow("Tags") { PanelChip("New #$t", AppIcons.Plus, false, cur, chip = true) { completeTag(t) } }
+                }
+            }
+            // writing after the "@" or "at" of the bar's choices, and none fits
+            barPanel == Shortcut.Person && typingPerson != null || barPanel == Shortcut.Place && typingPlace != null -> {
+                { SuggestionRow(if (barPanel == Shortcut.Person) "Person" else "Place") { Text("None fits: keep typing", color = Ink.Faint, fontSize = 13.sp) } }
+            }
+            else -> null
         }
-        if (!showKb && taskBar) {
-            TaskBarHere()
+        if (taskBar) {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // what is being typed could be, or the choices of the shortcut open
+                val open = barPanel
+                when {
+                    typedRow != null -> typedRow()
+                    open != null -> BarPanel(
+                        shortcutContent(
+                            open, mode, parse, state, ui, cur, today, clock,
+                            pickDay = { pickDay = it }, pickTime = { initial, pick -> pickTime = initial to pick }, close = { closeBarPanel() },
+                        ),
+                        cur, onClose = { closeBarPanel() },
+                    )
+                }
+                TaskBar(
+                    taskBarTiles, h,
+                    canUndo = state.taskHistory.canUndo,
+                    canRedo = state.taskHistory.canRedo,
+                    onUndo = { state.undo(note = false, back = true) },
+                    onRedo = { state.undo(note = false, back = false) },
+                )
+            }
         } else if (!showKb) {
             // the quick toggles' panel has round top corners
             Column(
@@ -1205,139 +1427,8 @@ fun CaptureScreen(
                 }
                 Spacer(Modifier.fillMaxWidth().navigationBarsPadding())
             }
-        } else if (typingProject != null) {
-            // writing "&…": the space's projects that match, or a new one
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("Project", color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
-                projectSuggestions.forEach { p ->
-                    Pill(onClick = { completeProject(p.name) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
-                        modifier = Modifier.semantics { contentDescription = "Project ${p.name}" }) {
-                        Icon(AppIcons.Folder, null, tint = cur.ink, modifier = Modifier.size(18.dp))
-                        Text(p.name, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    }
-                }
-                val exact = projectsHere.any { projectKey(it.name) == projectKey(typingProject) }
-                val full = projectsHere.size >= MAX_PROJECTS
-                if (full && !exact && projectSuggestions.isEmpty()) {
-                    Text(PROJECTS_FULL, color = Ink.Faint, fontSize = 13.sp)
-                } else if (!full && typingProject.isNotEmpty() && !exact) {
-                    val name = projectNameFrom(typingProject)
-                    Pill(onClick = { completeProject(name) }, background = Ink.Chip, startPad = 12.dp, endPad = 14.dp,
-                        modifier = Modifier.semantics { contentDescription = "New project $name" }) {
-                        Icon(AppIcons.Plus, null, tint = Ink.Text, modifier = Modifier.size(18.dp))
-                        Text("New “$name”", color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    }
-                }
-                if (!full && projectSuggestions.isEmpty() && typingProject.isEmpty()) {
-                    Text("Type a name: a new project is made when you save", color = Ink.Faint, fontSize = 13.sp)
-                }
-            }
-        } else if (personOptions.isNotEmpty()) {
-            // writing "@…": who the task is for
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("Person", color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
-                personOptions.forEach { (name, mention) ->
-                    val label = if (name == ME) "You" else name
-                    Pill(onClick = { completePerson(mention) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
-                        modifier = Modifier.semantics { contentDescription = "Person $label" }) {
-                        Icon(if (name == ME) AppIcons.User else AppIcons.Person, null, tint = cur.ink, modifier = Modifier.size(18.dp))
-                        Text(label, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    }
-                }
-            }
-        } else if (placeSuggestions.isNotEmpty()) {
-            // writing "at …": the known locations that match
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("Place", color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
-                placeSuggestions.forEach { p ->
-                    Pill(onClick = { completePlace(p) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
-                        modifier = Modifier.semantics { contentDescription = "Place $p" }) {
-                        Icon(AppIcons.Place, null, tint = cur.ink, modifier = Modifier.size(18.dp))
-                        Text(p, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    }
-                }
-            }
-        } else if (typingDuration != null) {
-            // writing "~…": how long it takes
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("Takes", color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
-                (listOfNotNull(typedDuration) + durationOptions).forEach { d ->
-                    val typed = d == typedDuration
-                    Pill(onClick = { completeDuration(d) }, background = if (typed) cur.main else cur.container, startPad = 12.dp, endPad = 14.dp,
-                        modifier = Modifier.semantics { contentDescription = "Takes ${durationLabel(d)}" }) {
-                        val fg = if (typed) Color.White else cur.ink
-                        Icon(if (typed) AppIcons.Check else AppIcons.Hourglass, null, tint = fg, modifier = Modifier.size(18.dp))
-                        Text(durationLabel(d), color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    }
-                }
-            }
-        } else if (typingReminder != null) {
-            // writing ";…": when to be reminded
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text("Remind", color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
-                typedReminder?.let { r ->
-                    Pill(onClick = { completeReminder(typingReminder) }, background = cur.main, startPad = 12.dp, endPad = 14.dp,
-                        modifier = Modifier.semantics { contentDescription = "Remind ${reminderLabel(r)}" }) {
-                        Icon(AppIcons.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Text(reminderLabel(r), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    }
-                }
-                reminderOptions.forEach { (label, token) ->
-                    Pill(onClick = { completeReminder(token) }, background = cur.container, startPad = 12.dp, endPad = 14.dp,
-                        modifier = Modifier.semantics { contentDescription = "Remind $label" }) {
-                        Icon(AppIcons.Bell, null, tint = cur.ink, modifier = Modifier.size(18.dp))
-                        Text(label, color = cur.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                    }
-                }
-                if (reminderOptions.isEmpty() && typedReminder == null) {
-                    Text("Like tomorrow 9am, fri evening or 30m (before the task)", color = Ink.Faint, fontSize = 13.sp)
-                }
-            }
+        } else if (typedRow != null) {
+            typedRow()
         } else if (mode == AddMode.Note && bodyFocused) {
             // writing a note: the formatting bar of a note's page, with Undo and Redo; its project before it
             val formatting = remember(state.body.text, state.body.selection) { formatState(state.body.text, state.body.selection.min, state.body.selection.max) }
@@ -1354,9 +1445,6 @@ fun CaptureScreen(
                     leading = projectPill?.takeIf { prefs.keyboardBar }?.let { t -> { BarTile(t, h) } },
                 )
             }
-        } else if (taskBar && taskFocused) {
-            // writing a task: the same bar, over the keyboard
-            TaskBarHere()
         } else if (mode == AddMode.List && prefs.keyboardBar) {
             // writing a list: its ticks or dots and the items' indent, as on its page
             Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -1370,26 +1458,9 @@ fun CaptureScreen(
     }
 
 
-    val ime = WindowInsets.ime
-    val density = LocalDensity.current
-    LaunchedEffect(shortcutAfterKeyboard) {
-        val next = shortcutAfterKeyboard ?: return@LaunchedEffect
-        // the keyboard all the way down; a keyboard plugged in has none on screen to wait for, so not for long
-        withTimeoutOrNull(KEYBOARD_DOWN_MS) { snapshotFlow { ime.getBottom(density) }.first { it == 0 } }
-        shortcutAfterKeyboard = null
-        shortcut = next
-    }
-    shortcut?.let {
-        AddShortcutSheet(it, mode, parse, state, ui) {
-            shortcut = null
-            // opened from the bar over the keyboard: back to writing where the cursor was
-            if (refocus) {
-                refocus = false
-                runCatching { if (isNote) bodyFocus.requestFocus() else taskFocus.requestFocus() }
-                keyboard?.show()
-            }
-        }
-    }
+    shortcut?.let { AddShortcutSheet(it, mode, parse, state, ui) { shortcut = null } }
+    pickDay?.let { pick -> DayPickerDialog(initial = null, onPick = pick, onDismiss = { pickDay = null }) }
+    pickTime?.let { (initial, pick) -> TimePickDialog(initial, onPick = pick, onDismiss = { pickTime = null }) }
 
     heardTasks?.let { tasks ->
         HeardTasksSheet(
