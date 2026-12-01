@@ -5,6 +5,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -74,7 +76,7 @@ class CaptureSpaceSwitcherTest {
         assertEquals(pill.bottom.value, mode.bottom.value, 0.5f)
     }
 
-    @Test fun tappingTheSpaceGoesOnToTheNextSpace() {
+    @Test fun tappingTheSpaceOpensTheSpacesToPickFrom() {
         val app: PallinoApp = ApplicationProvider.getApplicationContext()
         app.store.completeOnboarding("Ada", "")
         app.store.navigation = TASKS_FIRST
@@ -84,6 +86,7 @@ class CaptureSpaceSwitcherTest {
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Switch space. Current: Personal").fetchSemanticsNodes().isNotEmpty() }
 
         rule.onNodeWithContentDescription("Switch space. Current: Personal").performClick()
+        rule.onNode(hasText("Work") and hasAnyAncestor(isPopup())).performClick()
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Switch space. Current: Work").fetchSemanticsNodes().isNotEmpty() }
         // once the name has slid in, only the new one is in the pill (the menu, closed, has them all)
         val pill = hasContentDescription("Switch space. Current: Work")

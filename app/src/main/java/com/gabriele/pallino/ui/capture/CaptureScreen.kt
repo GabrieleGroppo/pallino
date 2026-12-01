@@ -117,6 +117,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
@@ -1025,7 +1026,10 @@ fun CaptureScreen(
                 // space name gives way
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).padding(end = 8.dp)) {
-                        SpacePill(cur.name, ui.spaces.indexOfFirst { it.id == idx }, h) { go(1) }
+                        SpacePill(cur.name, ui.spaces.indexOfFirst { it.id == idx }, h, ui.spaces, keepKeyboard = showKb) { s ->
+                            onAction(CaptureAction.SpacePicked(s.id))
+                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        }
                     }
                     Row(
                         Modifier
@@ -1534,28 +1538,57 @@ private val TopRowHeight = 44.dp
 private val BottomActionsHeight = 20.dp + 56.dp + 12.dp + 44.dp
 
 /**
- * The space what is written goes in, as on the pages of a task or a note (its dot, then its name); the arrows say a
- * tap goes on to the next. The name slides the way the side dots moved ([index] is its place among them).
+ * The space what is written goes in, as on the pages of a task or a note (its dot, then its name); a tap opens the
+ * [spaces] to pick from, each with its dot, the one it is in ticked. The name slides the way the side dots moved
+ * ([index] is its place among them). Opened while writing ([keepKeyboard]), the menu leaves the keyboard up.
  */
 @Composable
-internal fun SpacePill(name: String, index: Int, h: Header, onNext: () -> Unit) {
-    Pill(onClick = onNext, background = h.fill, height = TopRowHeight, startPad = 14.dp, endPad = 12.dp,
-        modifier = Modifier.semantics { contentDescription = "Switch space. Current: $name" }) {
-        Box(Modifier.size(8.dp).background(h.accent, CircleShape))
-        AnimatedContent(
-            targetState = index to name,
-            transitionSpec = {
-                val down = targetState.first > initialState.first
-                (slideInVertically(tween(220)) { if (down) it else -it } + fadeIn(tween(220))) togetherWith
-                    (slideOutVertically(tween(180)) { if (down) -it else it } + fadeOut(tween(140)))
-            },
-            contentKey = { it.first },
-            modifier = Modifier.weight(1f, fill = false),
-            label = "space name",
-        ) { (_, shown) ->
-            Text(shown, color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+internal fun SpacePill(
+    name: String, index: Int, h: Header, spaces: List<Space>, enabled: Boolean = true, keepKeyboard: Boolean = false,
+    onPick: (Space) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Pill(onClick = { if (enabled) open = true }, background = h.fill, height = TopRowHeight, startPad = 14.dp, endPad = 12.dp,
+            modifier = Modifier.semantics { contentDescription = "Switch space. Current: $name" }) {
+            Box(Modifier.size(8.dp).background(h.accent, CircleShape))
+            AnimatedContent(
+                targetState = index to name,
+                transitionSpec = {
+                    val down = targetState.first > initialState.first
+                    (slideInVertically(tween(220)) { if (down) it else -it } + fadeIn(tween(220))) togetherWith
+                        (slideOutVertically(tween(180)) { if (down) -it else it } + fadeOut(tween(140)))
+                },
+                contentKey = { it.first },
+                modifier = Modifier.weight(1f, fill = false),
+                label = "space name",
+            ) { (_, shown) ->
+                Text(shown, color = h.title, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(AppIcons.ChevronDown, null, tint = h.title.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
         }
-        Icon(AppIcons.UpDown, null, tint = h.title.copy(alpha = 0.8f), modifier = Modifier.size(14.dp))
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            properties = PopupProperties(focusable = !keepKeyboard),
+            shape = RoundedCornerShape(16.dp),
+            containerColor = Ink.Elevated,
+        ) {
+            Text("Space", color = Ink.Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp))
+            spaces.forEachIndexed { i, s ->
+                val on = i == index
+                DropdownMenuItem(
+                    text = { Text(s.name, color = Ink.Text, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else null, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    onClick = {
+                        open = false
+                        if (!on) onPick(s)
+                    },
+                    leadingIcon = { Box(Modifier.size(12.dp).background(s.main, CircleShape)) },
+                    trailingIcon = if (on) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
+                    modifier = Modifier.semantics { selected = on },
+                )
+            }
+        }
     }
 }
 

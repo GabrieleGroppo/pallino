@@ -29,6 +29,8 @@ Tests, docs, refactors and CI get no line.
   them; Remove takes away what is written. While you write, Reminder, Duration, Person, Place and Tags start their `;`,
   `~`, `@`, `at` or `#` in the task, and the choices follow what you type after it, as when you type it yourself. With
   that bar off in Profile → Quick toggles, the tiles and their sheets are back.
+- The space on Add, and on the sheet that saves a shared link, opens a menu of the spaces to pick from, each with its
+  colour, instead of going on to the next one at each tap.
 
 ## [0.21.0] - 2026-11-30
 
