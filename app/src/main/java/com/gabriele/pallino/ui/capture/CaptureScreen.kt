@@ -70,6 +70,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -92,6 +93,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -188,6 +193,9 @@ import com.gabriele.pallino.logic.notes.formatText
 // compiled once, not at every call
 private val LEADING_HEADING = Regex("^#\\s+(.+)")
 private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
+
+/** How long a sheet asked for from the bar over the keyboard waits for the keyboard to be down, at most. */
+private const val KEYBOARD_DOWN_MS = 600L
 
 
 /**
@@ -390,6 +398,8 @@ fun CaptureScreen(
     var refocus by remember { mutableStateOf(false) }
     // the sheet a quick toggle for what is typed opened
     var shortcut by remember { mutableStateOf<Shortcut?>(null) }
+    // one asked for from the bar over the keyboard: it comes up once the keyboard is down, not over it
+    var shortcutAfterKeyboard by remember { mutableStateOf<Shortcut?>(null) }
     // a to-do started from its quick toggle: the note's text takes the focus, to write it
     var focusBody by remember { mutableStateOf(false) }
     // the text of a photo from the system's picker, written in the note where the cursor is; the photo isn't kept
@@ -795,10 +805,14 @@ fun CaptureScreen(
     val order = prefs.quickToggles.normalized().order
     val shortcutMap = if (!prefs.shortcutTiles) emptyMap() else shortcutTiles(
         mode, parse, state, ui, today,
-        // from the bar over the keyboard, writing goes on once the sheet is closed
+        // from the bar over the keyboard: the keyboard goes down, then the sheet comes up; writing goes on once it is
+        // closed
         open = {
-            refocus = showKb
-            shortcut = it
+            if (showKb) {
+                refocus = true
+                keyboard?.hide()
+                shortcutAfterKeyboard = it
+            } else shortcut = it
         },
         startTodo = {
             val b = state.body
@@ -810,7 +824,9 @@ fun CaptureScreen(
         readPhoto = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         readingPhoto = readingPhoto,
     )
-    val panelTiles = buildMap {
+    // a task has its Project and shortcuts on the bar over the keyboard, where it is written: no tiles under it, unless
+    // that bar is off in Profile. A note, a list and a bookmark keep them (their tags, date and templates are only here)
+    val panelTiles = if (!isNote && prefs.keyboardBar) emptyList() else buildMap {
         if (prefs.addTiles) {
             if (isList) put(QuickToggle.Style, styleTile)
             projectTile?.let { put(QuickToggle.Project, it) }
@@ -1349,6 +1365,15 @@ fun CaptureScreen(
     }
 
 
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    LaunchedEffect(shortcutAfterKeyboard) {
+        val next = shortcutAfterKeyboard ?: return@LaunchedEffect
+        // the keyboard all the way down; a keyboard plugged in has none on screen to wait for, so not for long
+        withTimeoutOrNull(KEYBOARD_DOWN_MS) { snapshotFlow { ime.getBottom(density) }.first { it == 0 } }
+        shortcutAfterKeyboard = null
+        shortcut = next
+    }
     shortcut?.let {
         AddShortcutSheet(it, mode, parse, state, ui) {
             shortcut = null
