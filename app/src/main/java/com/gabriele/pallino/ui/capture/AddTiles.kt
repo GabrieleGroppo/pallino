@@ -68,6 +68,11 @@ internal class Tile(
     val sub: String = "",
     /** When set, a tap opens this menu instead of running [onClick]. */
     val menu: List<MenuEntry>? = null,
+    /**
+     * A menu for the bar over the keyboard only (a few choices, picked without the keyboard going down); on the
+     * tiles, with the keyboard down, a tap runs [onClick], which opens its sheet.
+     */
+    val keyboardMenu: List<MenuEntry>? = null,
     val onClick: () -> Unit,
 )
 
@@ -78,13 +83,17 @@ internal sealed class MenuEntry {
     data object Divider : MenuEntry()
 }
 
-/** Runs the tile's action on tap, or opens its context menu when it has one. */
+/**
+ * Runs the tile's action on tap, or opens its context menu when it has one. [keepKeyboard]: the tile is on the bar
+ * over the keyboard, where its [Tile.keyboardMenu] is its menu too.
+ */
 @Composable
 internal fun WithMenu(t: Tile, modifier: Modifier, keepKeyboard: Boolean = false, content: @Composable (tap: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val menu = t.menu ?: t.keyboardMenu?.takeIf { keepKeyboard }
     Box(modifier) {
-        content { if (t.menu != null) open = true else t.onClick() }
-        if (t.menu != null) {
+        content { if (menu != null) open = true else t.onClick() }
+        if (menu != null) {
             DropdownMenu(
                 expanded = open,
                 onDismissRequest = { open = false },
@@ -94,7 +103,7 @@ internal fun WithMenu(t: Tile, modifier: Modifier, keepKeyboard: Boolean = false
                 shape = RoundedCornerShape(16.dp),
                 containerColor = Ink.Elevated,
             ) {
-                t.menu.forEach { e ->
+                menu.forEach { e ->
                     when (e) {
                         is MenuEntry.Header -> Text(
                             e.label, color = Ink.Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold,

@@ -23,6 +23,10 @@ Tests, docs, refactors and CI get no line.
 - Pallino is under the GNU Affero General Public License v3.0 or later, instead of the GPL v3: whoever offers it as
   a service over a network has to publish their changes too. A section 7 permission lets the `play` build use
   Firebase, ML Kit and Google Play services, and the name and logo stay Pallino's own.
+- Writing a task, Priority and Repeat on the bar above the keyboard open their few choices as a menu above it, as
+  Project does, instead of a sheet from the bottom, and the keyboard stays up; No priority and Never take them away.
+  The others' sheets come up once the keyboard is down, instead of over it while it goes, and the tiles under the text
+  don't show while it is down for them. With the keyboard down, the tiles open their sheet as before.
 
 ## [0.21.0] - 2026-11-30
 

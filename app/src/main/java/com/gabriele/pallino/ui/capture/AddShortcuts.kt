@@ -99,6 +99,12 @@ private val SPACES = Regex("\\s+")
 /** What a quick toggle for what is typed opens: a sheet that writes it in the text. */
 internal enum class Shortcut { Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, InsertDate, Template }
 
+/** What Repeat offers, as it is written. */
+private val REPEATS = listOf(
+    RepeatUnit.Day to "every day", RepeatUnit.Weekday to "every weekday", RepeatUnit.Week to "every week",
+    RepeatUnit.Month to "every month", RepeatUnit.Year to "every year",
+)
+
 /** The Markdown a to-do starts with. */
 internal const val TODO_MARKER = "- [ ] "
 
@@ -119,14 +125,16 @@ internal fun shortcutTiles(
     /** Opens the photo picker, to write the photo's text in the note; [readingPhoto] while it is read. */
     readPhoto: () -> Unit = {}, readingPhoto: Boolean = false,
 ): Map<QuickToggle, Tile> {
-    fun tile(t: QuickToggle, set: Boolean, sub: String, onClick: () -> Unit) = t to Tile(quickToggleLabel(t), quickToggleIcon(t), set, sub, onClick = onClick)
+    fun tile(t: QuickToggle, set: Boolean, sub: String, keyboardMenu: List<MenuEntry>? = null, onClick: () -> Unit) =
+        t to Tile(quickToggleLabel(t), quickToggleIcon(t), set, sub, keyboardMenu = keyboardMenu, onClick = onClick)
     val date = tile(QuickToggle.Date, false, today.format(NOTE_DATE)) { open(Shortcut.InsertDate) }
     return when (mode) {
         AddMode.Task -> {
             val who = ui.withPerson(parse.toTask(ui.space?.id ?: SpaceId(""))).who
             mapOf(
                 tile(QuickToggle.Date, parse.dateSet, parse.dateVal.ifEmpty { "None" }) { open(Shortcut.Date) },
-                tile(QuickToggle.Priority, parse.prio != null, parse.prioVal.ifEmpty { "None" }) { open(Shortcut.Priority) },
+                // over the keyboard, their few choices are a menu, as Project's
+                tile(QuickToggle.Priority, parse.prio != null, parse.prioVal.ifEmpty { "None" }, priorityMenu(parse, state)) { open(Shortcut.Priority) },
                 tile(QuickToggle.Reminder, parse.reminders.isNotEmpty(), parse.reminders.firstOrNull()?.let { reminderLabel(it, today) } ?: "None") {
                     open(Shortcut.Reminder)
                 },
@@ -135,13 +143,13 @@ internal fun shortcutTiles(
                 tile(QuickToggle.Tags, parse.tags.isNotEmpty(), parse.tagVal.ifEmpty { "None" }) { open(Shortcut.Tags) },
                 tile(QuickToggle.Person, parse.who != null, if (who.isEmpty()) "None" else whoLabel(who).cap()) { open(Shortcut.Person) },
                 tile(QuickToggle.Place, parse.location != null, parse.locVal.ifEmpty { "None" }) { open(Shortcut.Place) },
-                tile(QuickToggle.Repeat, parse.recurrence != null, parse.recurrence?.label ?: "Never") { open(Shortcut.Repeat) },
+                tile(QuickToggle.Repeat, parse.recurrence != null, parse.recurrence?.label ?: "Never", repeatMenu(parse, state)) { open(Shortcut.Repeat) },
             )
         }
         AddMode.Note -> listOfNotNull(
             tagsTile(noteTags(state.body.text), open),
             date,
-            tile(QuickToggle.Todo, false, TODO_MARKER.trim(), startTodo),
+            tile(QuickToggle.Todo, false, TODO_MARKER.trim(), onClick = startTodo),
             tile(QuickToggle.Photo, readingPhoto, if (readingPhoto) "Reading…" else "Its text") { if (!readingPhoto) readPhoto() },
             usableTemplates(ui).takeIf { it.isNotEmpty() }?.let { t ->
                 tile(QuickToggle.Template, false, "${t.size} " + if (t.size == 1) "template" else "templates") { open(Shortcut.Template) }
@@ -157,6 +165,32 @@ private fun tagsTile(tags: List<String>, open: (Shortcut) -> Unit) = QuickToggle
     if (tags.isEmpty()) "None" else "#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else "",
 ) { open(Shortcut.Tags) }
 
+/** Writes [s] as the task, the cursor at its end: a step of Undo of its own. */
+private fun CaptureState.writeTask(s: String) {
+    text = TextFieldValue(s, TextRange(s.length))
+}
+
+/** Priority over the keyboard: the three, and No priority once one is written. */
+private fun priorityMenu(parse: TaskParse, state: CaptureState): List<MenuEntry> = buildList {
+    (1..3).forEach { p -> add(MenuEntry.Item(prioLabel(p), AppIcons.FlagFilled, selected = parse.prio == p) { state.writeTask(parse.withPrio(p)) }) }
+    if (parse.prio != null) {
+        add(MenuEntry.Divider)
+        add(MenuEntry.Item("No priority", AppIcons.Close) { state.writeTask(parse.withPrio(null)) })
+    }
+}
+
+/** Repeat over the keyboard: every day, week, month…, and Never once one is written. */
+private fun repeatMenu(parse: TaskParse, state: CaptureState): List<MenuEntry> = buildList {
+    val r = parse.recurrence
+    REPEATS.forEach { (unit, phrase) ->
+        add(MenuEntry.Item(phrase.cap(), AppIcons.Repeat, selected = r != null && r.unit == unit && r.interval == 1) { state.writeTask(parse.withRepeat(phrase)) })
+    }
+    if (r != null) {
+        add(MenuEntry.Divider)
+        add(MenuEntry.Item("Never", AppIcons.Close) { state.writeTask(parse.withRepeat(null)) })
+    }
+}
+
 /** A tag as it can be written: "#" and spaces out, "two words" → "two-words"; null when nothing is left. */
 internal fun tagWord(typed: String): String? =
     typed.trim().trimStart('#').trim().replace(SPACES, "-").filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { null }
@@ -171,9 +205,7 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
     var pickDay by remember { mutableStateOf<((LocalDate) -> Unit)?>(null) }
     var pickTime by remember { mutableStateOf<Pair<LocalTime, (LocalTime) -> Unit>?>(null) }
 
-    fun task(s: String) {
-        state.text = TextFieldValue(s, TextRange(s.length))
-    }
+    fun task(s: String) = state.writeTask(s)
     fun body(e: TextEdit) {
         state.body = TextFieldValue(e.text, TextRange(e.cursor))
     }
@@ -260,10 +292,7 @@ internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskPars
         Shortcut.Repeat -> ShortcutSheet(
             "Repeat", cur, onDismiss,
             onRemove = if (parse.recurrence != null) ({ task(parse.withRepeat(null)) }) else null,
-            groups = listOf(ChoiceGroup(null, listOf(
-                RepeatUnit.Day to "every day", RepeatUnit.Weekday to "every weekday", RepeatUnit.Week to "every week",
-                RepeatUnit.Month to "every month", RepeatUnit.Year to "every year",
-            ).map { (unit, phrase) ->
+            groups = listOf(ChoiceGroup(null, REPEATS.map { (unit, phrase) ->
                 val r = parse.recurrence
                 Choice(phrase.cap(), AppIcons.Repeat, r != null && r.unit == unit && r.interval == 1) { task(parse.withRepeat(phrase)) }
             })),

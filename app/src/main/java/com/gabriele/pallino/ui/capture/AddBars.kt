@@ -17,16 +17,16 @@ import com.gabriele.pallino.ui.theme.Header
 
 /**
  * A quick toggle as a button of a bar over the keyboard: its icon, lit when what it writes is written ([Tile.set]); a
- * menu (Project) opens over the keyboard, which stays up.
+ * menu (Project, a task's Priority and Repeat) opens over the keyboard, which stays up.
  */
 @Composable
 internal fun BarTile(t: Tile, h: Header) = WithMenu(t, Modifier, keepKeyboard = true) { tap ->
-    BarButton(t.icon, if (t.sub.isEmpty()) t.label else "${t.label}: ${t.sub}", h, on = t.set, chevron = t.menu != null, onClick = tap)
+    BarButton(t.icon, if (t.sub.isEmpty()) t.label else "${t.label}: ${t.sub}", h, on = t.set, chevron = t.menu != null || t.keyboardMenu != null, onClick = tap)
 }
 
 /**
  * Writing a task: the bar a note has over the keyboard, with the task's shortcuts instead of the formatting ([tiles],
- * in the order set in Profile, each opening its sheet), then Undo and Redo.
+ * in the order set in Profile, each opening its sheet or, with a few choices, its menu), then Undo and Redo.
  */
 @Composable
 internal fun TaskBar(
