@@ -31,8 +31,7 @@ import androidx.compose.ui.unit.sp
 /**
  * Which quick toggles Add shows, from the bottom like the navigation bar's sheet: under the text (Project, a list's
  * style), the shortcuts next to them (date, priority, #tag…, the first row and the rest pulled up) and above the
- * keyboard, where a task has all of its own (under it only with that bar off). All are on until turned off here;
- * Reset turns them on again.
+ * keyboard. All are on until turned off here; Reset turns them on again.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,16 +49,13 @@ internal fun QuickTogglesSheet(
                 TextButton(onClick = { onChange(true, true, true) }) { Text("Reset", color = Ink.Text) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToggleRow("Under the text", "Project, for tasks and notes, and a list's style.", underText) { onChange(it, shortcuts, aboveKeyboard) }
                 ToggleRow(
-                    "Under the text", "Project, for notes, and a list's style. A task has them above the keyboard, or here with that off.",
-                    underText,
-                ) { onChange(it, shortcuts, aboveKeyboard) }
-                ToggleRow(
-                    "Shortcuts", "Date, priority, reminder, #tag…: they write what you would type. Next to Project; pull the tiles up for the others.",
+                    "Shortcuts", "Date, priority, reminder, #tag… next to Project: they write what you would type. Pull the tiles up for the others.",
                     shortcuts,
                 ) { onChange(underText, it, aboveKeyboard) }
                 ToggleRow(
-                    "Above the keyboard", "A task's Project and shortcuts while you type, a note's Project, a list's style and indent. Suggestions for & show up anyway.",
+                    "Above the keyboard", "Project in one row while you type, and a list's style and indent. Suggestions for & show up anyway.",
                     aboveKeyboard,
                 ) { onChange(underText, shortcuts, it) }
             }

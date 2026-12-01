@@ -194,8 +194,11 @@ import com.gabriele.pallino.logic.notes.formatText
 private val LEADING_HEADING = Regex("^#\\s+(.+)")
 private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
 
-/** How long a sheet asked for from the bar over the keyboard waits for the keyboard to be down, at most. */
+/** How long a sheet asked for from the bar over the keyboard waits for the keyboard to be down, at most… */
 private const val KEYBOARD_DOWN_MS = 600L
+
+/** …and, once it is closed, for the keyboard to be back before the tiles under the text show again. */
+private const val KEYBOARD_BACK_MS = 1_000L
 
 
 /**
@@ -394,7 +397,8 @@ fun CaptureScreen(
     // a list's title, over its items
     var titleFocused by remember { mutableStateOf(false) }
     val bodyFocus = remember { FocusRequester() }
-    // a shortcut's sheet opened from the bar over the keyboard: writing goes on when it closes
+    // a shortcut's sheet opened from the bar over the keyboard: writing goes on when it closes. Until the keyboard is
+    // back, it is still being written: the tiles under the text don't come up while the keyboard is down for the sheet
     var refocus by remember { mutableStateOf(false) }
     // the sheet a quick toggle for what is typed opened
     var shortcut by remember { mutableStateOf<Shortcut?>(null) }
@@ -824,9 +828,7 @@ fun CaptureScreen(
         readPhoto = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         readingPhoto = readingPhoto,
     )
-    // a task has its Project and shortcuts on the bar over the keyboard, where it is written: no tiles under it, unless
-    // that bar is off in Profile. A note, a list and a bookmark keep them (their tags, date and templates are only here)
-    val panelTiles = if (!isNote && prefs.keyboardBar) emptyList() else buildMap {
+    val panelTiles = buildMap {
         if (prefs.addTiles) {
             if (isList) put(QuickToggle.Style, styleTile)
             projectTile?.let { put(QuickToggle.Project, it) }
@@ -1179,15 +1181,17 @@ fun CaptureScreen(
 
         // ---------- below: quick-settings tiles, or the bar above the keyboard ----------
         if (!showKb) {
+            // not while writing goes on through a sheet of the bar (the keyboard is down only for it)
+            val panel = panelTiles.isNotEmpty() && !refocus
             // the quick toggles' panel has round top corners
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .then(if (panelTiles.isNotEmpty()) Modifier.clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) else Modifier)
+                    .then(if (panel) Modifier.clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) else Modifier)
                     .background(Ink.Surface),
             ) {
                 // Project (and a list's Style), then the shortcuts: the first row, the others pulled up
-                if (panelTiles.isNotEmpty()) {
+                if (panel) {
                     TilePanel(panelTiles, cur, expanded = state.moreTiles, onExpanded = { state.moreTiles = it })
                 }
                 Spacer(Modifier.fillMaxWidth().navigationBarsPadding())
@@ -1374,12 +1378,17 @@ fun CaptureScreen(
         shortcutAfterKeyboard = null
         shortcut = next
     }
+    // the sheet closed and the keyboard back up (or not coming, with one plugged in): writing through it is over
+    LaunchedEffect(refocus, shortcut, shortcutAfterKeyboard, showKb) {
+        if (!refocus || shortcut != null || shortcutAfterKeyboard != null) return@LaunchedEffect
+        if (!showKb) delay(KEYBOARD_BACK_MS)
+        refocus = false
+    }
     shortcut?.let {
         AddShortcutSheet(it, mode, parse, state, ui) {
             shortcut = null
             // opened from the bar over the keyboard: back to writing where the cursor was
             if (refocus) {
-                refocus = false
                 runCatching { if (isNote) bodyFocus.requestFocus() else taskFocus.requestFocus() }
                 keyboard?.show()
             }

@@ -3,7 +3,6 @@ package com.gabriele.pallino.ui.capture
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
@@ -41,11 +40,8 @@ import java.time.LocalDate
 class AddShortcutsScreenTest {
     @get:Rule val rule = createComposeRule()
 
-    /** A task's tiles are under it only with the bar over the keyboard off (Profile → Quick toggles). */
-    private fun withoutKeyboardBar() = TestData().apply { store.showKeyboardBar = false }
-
     /** Add, once [first] (a tile of the first row) is there. */
-    private fun show(state: CaptureState = CaptureState(), data: TestData = withoutKeyboardBar(), first: String = "Date: None"): CaptureState {
+    private fun show(state: CaptureState = CaptureState(), data: TestData = TestData(), first: String = "Date: None"): CaptureState {
         rule.setContent { CaptureScreen(data, state, Toaster()) }
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(first).fetchSemanticsNodes().isNotEmpty() }
         return state
@@ -58,14 +54,6 @@ class AddShortcutsScreenTest {
 
     /** A row of the menu a tile opened (its tile may say the same). */
     private fun menuItem(label: String) = rule.onNode(hasText(label) and hasAnyAncestor(isPopup()))
-
-    @Test fun aTaskHasItsShortcutsOverTheKeyboardAndNoTilesUnderIt() {
-        rule.setContent { CaptureScreen(TestData(), CaptureState(), Toaster()) }
-        rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Switch space", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        gone("Date: None")
-        gone("Priority: None")
-        gone("More quick toggles")
-    }
 
     @Test fun theFirstRowShowsAndTheOthersComeUpWhenPulled() {
         val state = show()
@@ -121,7 +109,7 @@ class AddShortcutsScreenTest {
             val two = listOf(tiles.getValue(QuickToggle.Priority), tiles.getValue(QuickToggle.Repeat))
             Column {
                 TaskBar(two, NeutralHeader, canUndo = false, canRedo = false, onUndo = {}, onRedo = {})
-                // the same, as tiles with the keyboard down (when the bar over it is off)
+                // the same, as tiles with the keyboard down
                 TilePanel(two, space, expanded = false, onExpanded = {})
             }
         }
@@ -179,7 +167,7 @@ class AddShortcutsScreenTest {
     }
 
     @Test fun theOrderSetInProfileSaysWhichComeFirst() {
-        val data = withoutKeyboardBar()
+        val data = TestData()
         data.store.quickToggleOrder = QuickToggleOrder(listOf(QuickToggle.Repeat, QuickToggle.Place))
         show(data = data, first = "Repeat: Never")
         rule.onNodeWithContentDescription("Place: None").assertExists()
