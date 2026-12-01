@@ -123,9 +123,20 @@ class AddShortcutsScreenTest {
         data.store.showShortcutTiles = false
         rule.setContent { CaptureScreen(data, CaptureState().apply { isNote = true; isList = true }, Toaster()) }
         // a list's bar: its style, and no tags
-        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Checks: switch to bullets").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Style: Checks").fetchSemanticsNodes().isNotEmpty() }
         gone("Tags: None")
         gone("More quick toggles")
+    }
+
+    @Test fun aListTakesItsStyleFromTheChoicesAboveTheBar() {
+        val state = CaptureState().apply { isNote = true; isList = true; list = com.gabriele.pallino.ui.notes.ListDraft("- [ ] milk\n- [ ] bread") }
+        show(state = state, first = "Style: Checks")
+        rule.onNodeWithContentDescription("Style: Checks").performClick()
+        rule.onNode(hasText("Numbers") and hasClickAction()).performClick()
+        assertEquals("1. milk\n2. bread", state.list.body())
+        // a single choice: it closes
+        rule.onAllNodes(hasText("Bullets") and hasClickAction()).assertCountEquals(0)
+        rule.onNodeWithContentDescription("Style: Numbers").assertExists()
     }
 
     @Test fun theOrderSetInProfileSaysWhichComeFirstOnTheBar() {

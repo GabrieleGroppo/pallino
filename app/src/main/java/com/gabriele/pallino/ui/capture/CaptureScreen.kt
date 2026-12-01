@@ -1132,8 +1132,8 @@ fun CaptureScreen(
                             }
                         }
 
-                        // Preview ↔ Edit floats above the send button, as on a note's page; a list has none (its
-                        // editor already shows it as it is), nor has a task (what is read is coloured as it is typed)
+                        // Preview ↔ Edit floats over the writing, as on a note's page; a list has none (its editor
+                        // already shows it as it is), nor has a task (what is read is coloured as it is typed)
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (isNote && !isList && !isBookmark && (hasText || state.preview) && !listening && !state.transcribing) {
                                 val on = state.preview
@@ -1149,84 +1149,6 @@ fun CaptureScreen(
                                 }
                             }
 
-                            // Mic when empty (hold to talk, slide up to lock, tap for hands-free), send when there is text.
-                            // A note has no mic (its dictation isn't ready): send, faded until there is text.
-                            val holdScale by animateFloatAsState(if (state.holding && !locked) 1.18f else 1f, label = "hold")
-                            val aria = when {
-                                listening -> if (locked) "Done" else "Release to finish"
-                                canAdd -> if (isBookmark) "Save bookmark" else if (isList) "Save list" else if (isNote) "Save note" else "Add task"
-                                isBookmark -> "Save bookmark: enter a web address first"
-                                isList -> "Save list: write an item first"
-                                isNote -> "Save note: write something first"
-                                else -> "Hold to talk, tap for hands-free"
-                            }
-                            Box(
-                                Modifier
-                                    .scale(holdScale)
-                                    .size(56.dp)
-                                    .shadow(8.dp, CircleShape)
-                                    .clip(CircleShape)
-                                    .background(if (listening && locked) Ink.Toast else h.strong)
-                                    .semantics {
-                                        role = Role.Button
-                                        contentDescription = aria
-                                    }
-                                    .pointerInput(Unit) {
-                                        val lockDist = 60.dp.toPx()
-                                        awaitEachGesture {
-                                            val down = awaitFirstDown()
-                                            down.consume()
-                                            when {
-                                                state.listening && state.locked -> {
-                                                    if (waitForUpOrCancellation() != null) onFinishListening()
-                                                }
-                                                !state.listening && latestCanAdd -> {
-                                                    if (waitForUpOrCancellation() != null) onAddAction()
-                                                }
-                                                latestIsNote -> waitForUpOrCancellation()
-                                                state.listening -> waitForUpOrCancellation()
-                                                else -> {
-                                                    onStartListening()
-                                                    var upTime = down.uptimeMillis
-                                                    while (true) {
-                                                        val ev = awaitPointerEvent()
-                                                        val c = ev.changes.firstOrNull { it.id == down.id } ?: break
-                                                        if (!state.locked && c.position.y - down.position.y < -lockDist) {
-                                                            state.locked = true
-                                                            state.holding = false
-                                                        }
-                                                        c.consume()
-                                                        if (!c.pressed) {
-                                                            upTime = c.uptimeMillis
-                                                            break
-                                                        }
-                                                    }
-                                                    val short = upTime - down.uptimeMillis < 300
-                                                    when {
-                                                        state.locked -> state.holding = false
-                                                        short -> {
-                                                            state.locked = true
-                                                            state.holding = false
-                                                        }
-                                                        else -> onFinishListening()
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                val icon = when {
-                                    listening && locked -> AppIcons.Check
-                                    !listening && (canAdd || isNote) -> AppIcons.Send
-                                    else -> AppIcons.Mic
-                                }
-                                Icon(icon, null, tint = when {
-                                    listening && locked -> Color.White
-                                    Appearance.lowColour -> h.onStrong
-                                    else -> cur.main
-                                }.copy(alpha = if (isNote && !canAdd) 0.4f else 1f), modifier = Modifier.size(24.dp))
-                            }
                         }
                     }
                     if (listening && state.holding && !locked) {
@@ -1383,32 +1305,115 @@ fun CaptureScreen(
                     cur, onClose = { closeBarPanel() },
                 )
             }
-            when (mode) {
-                AddMode.Task -> TaskBar(
-                    taskBarTiles, h,
-                    canUndo = state.taskHistory.canUndo,
-                    canRedo = state.taskHistory.canRedo,
-                    onUndo = { state.undo(note = false, back = true) },
-                    onRedo = { state.undo(note = false, back = false) },
-                )
-                // its ticks or dots and the indent of the item being written, as on its page
-                AddMode.List -> ListBar(list, pageBarTiles, h)
-                // the formatting bar of a note's page, with Undo and Redo
-                AddMode.Note -> {
-                    val formatting = remember(state.body.text, state.body.selection) { formatState(state.body.text, state.body.selection.min, state.body.selection.max) }
-                    FormatBar(
-                        formatting, h, ::format,
-                        canUndo = state.bodyHistory.canUndo,
-                        canRedo = state.bodyHistory.canRedo,
-                        onUndo = { state.undo(note = true, back = true) },
-                        onRedo = { state.undo(note = true, back = false) },
-                        onPicture = addPicture?.let { { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
-                        onPhotoText = { if (!readingPhoto) pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        readingPhoto = readingPhoto,
-                        leading = pageBarTiles.takeIf { it.isNotEmpty() }?.let { tiles -> { tiles.forEach { BarTile(it, h) } } },
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    when (mode) {
+                        AddMode.Task -> TaskBar(
+                            taskBarTiles, h,
+                            canUndo = state.taskHistory.canUndo,
+                            canRedo = state.taskHistory.canRedo,
+                            onUndo = { state.undo(note = false, back = true) },
+                            onRedo = { state.undo(note = false, back = false) },
+                        )
+                        // its ticks or dots and the indent of the item being written, as on its page
+                        AddMode.List -> ListBar(list, pageBarTiles, h, styleOpen = barPanel == Shortcut.ListStyle, onStyle = { toggleBarPanel(Shortcut.ListStyle) })
+                        // the formatting bar of a note's page, with Undo and Redo
+                        AddMode.Note -> {
+                            val formatting = remember(state.body.text, state.body.selection) { formatState(state.body.text, state.body.selection.min, state.body.selection.max) }
+                            FormatBar(
+                                formatting, h, ::format,
+                                canUndo = state.bodyHistory.canUndo,
+                                canRedo = state.bodyHistory.canRedo,
+                                onUndo = { state.undo(note = true, back = true) },
+                                onRedo = { state.undo(note = true, back = false) },
+                                onPicture = addPicture?.let { { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+                                onPhotoText = { if (!readingPhoto) pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                readingPhoto = readingPhoto,
+                                leading = pageBarTiles.takeIf { it.isNotEmpty() }?.let { tiles -> { tiles.forEach { BarTile(it, h) } } },
+                            )
+                        }
+                        AddMode.Bookmark -> if (pageBarTiles.isNotEmpty()) EditorBar(h, "Bookmark") { Group { pageBarTiles.forEach { BarTile(it, h) } } }
                 }
-                AddMode.Bookmark -> if (pageBarTiles.isNotEmpty()) EditorBar(h, "Bookmark") { Group { pageBarTiles.forEach { BarTile(it, h) } } }
+            }
+                    // next to the bar, on its level, always in reach: mic when empty (hold to talk, slide up to lock, tap
+                    // for hands-free), send when there is text. A note has no mic (its dictation isn't ready): send,
+                    // faded until there is text
+                    val holdScale by animateFloatAsState(if (state.holding && !locked) 1.18f else 1f, label = "hold")
+                    val aria = when {
+                        listening -> if (locked) "Done" else "Release to finish"
+                        canAdd -> if (isBookmark) "Save bookmark" else if (isList) "Save list" else if (isNote) "Save note" else "Add task"
+                        isBookmark -> "Save bookmark: enter a web address first"
+                        isList -> "Save list: write an item first"
+                        isNote -> "Save note: write something first"
+                        else -> "Hold to talk, tap for hands-free"
+                    }
+                    Box(
+                        Modifier
+                            .scale(holdScale)
+                            .size(56.dp)
+                            .shadow(8.dp, CircleShape)
+                            .clip(CircleShape)
+                            .background(if (listening && locked) Ink.Toast else h.strong)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = aria
+                            }
+                            .pointerInput(Unit) {
+                                val lockDist = 60.dp.toPx()
+                                awaitEachGesture {
+                                    val down = awaitFirstDown()
+                                    down.consume()
+                                    when {
+                                        state.listening && state.locked -> {
+                                            if (waitForUpOrCancellation() != null) onFinishListening()
+                                        }
+                                        !state.listening && latestCanAdd -> {
+                                            if (waitForUpOrCancellation() != null) onAddAction()
+                                        }
+                                        latestIsNote -> waitForUpOrCancellation()
+                                        state.listening -> waitForUpOrCancellation()
+                                        else -> {
+                                            onStartListening()
+                                            var upTime = down.uptimeMillis
+                                            while (true) {
+                                                val ev = awaitPointerEvent()
+                                                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                                if (!state.locked && c.position.y - down.position.y < -lockDist) {
+                                                    state.locked = true
+                                                    state.holding = false
+                                                }
+                                                c.consume()
+                                                if (!c.pressed) {
+                                                    upTime = c.uptimeMillis
+                                                    break
+                                                }
+                                            }
+                                            val short = upTime - down.uptimeMillis < 300
+                                            when {
+                                                state.locked -> state.holding = false
+                                                short -> {
+                                                    state.locked = true
+                                                    state.holding = false
+                                                }
+                                                else -> onFinishListening()
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val icon = when {
+                            listening && locked -> AppIcons.Check
+                            !listening && (canAdd || isNote) -> AppIcons.Send
+                            else -> AppIcons.Mic
+                        }
+                        Icon(icon, null, tint = when {
+                            listening && locked -> Color.White
+                            Appearance.lowColour -> h.onStrong
+                            else -> cur.main
+                        }.copy(alpha = if (isNote && !canAdd) 0.4f else 1f), modifier = Modifier.size(24.dp))
+                    }
             }
         }
     }
@@ -1462,10 +1467,10 @@ fun CaptureScreen(
 private val TopRowHeight = 44.dp
 
 /**
- * What stands at the bottom right of the writing area, under the space dots' strip: the margin, the send button and
- * Preview above it. The dots keep above it.
+ * What stands at the bottom right of the writing area, under the space dots' strip: the margin and a note's Preview.
+ * The dots keep above it.
  */
-private val BottomActionsHeight = 20.dp + 56.dp + 12.dp + 44.dp
+private val BottomActionsHeight = 20.dp + 44.dp
 
 /**
  * The space what is written goes in, as on the pages of a task or a note (its dot, then its name); a tap opens the

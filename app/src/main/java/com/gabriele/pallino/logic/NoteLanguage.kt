@@ -234,26 +234,51 @@ fun autoTitle(type: NoteType, body: String): String = when (type) {
 
 // ---------- lists: a note of type List, written one item per row ----------
 
-/** A list's items are all ticks ("- [ ] milk") or all dots ("- milk"). */
-enum class ListStyle { Checks, Bullets }
+/** A list's items are all ticks ("- [ ] milk"), all dots ("- milk") or all numbered ("1. milk"). */
+enum class ListStyle { Checks, Bullets, Numbers }
 
 /** One item of a list: its text, whether it is ticked (ticks only), and its [level] (1: under the item above). */
 data class ListItem(val text: String, val done: Boolean = false, val level: Int = 0)
 
-/** A list's style, read from its text: ticks if any item has one, and for an empty list. */
-fun listStyle(body: String): ListStyle =
-    if (body.isBlank() || body.split('\n').any { todoLineRe.matches(it) }) ListStyle.Checks else ListStyle.Bullets
+/** A list's style, read from its text: ticks if any item has one, and for an empty list; numbers if its first has one. */
+fun listStyle(body: String): ListStyle = when {
+    body.isBlank() || body.split('\n').any { todoLineRe.matches(it) } -> ListStyle.Checks
+    body.split('\n').firstOrNull { it.isNotBlank() }?.let { numberedLineRe.matches(it) } == true -> ListStyle.Numbers
+    else -> ListStyle.Bullets
+}
 
 /** A list's text as items: every line is one, without its Markdown mark; the first can't be indented. */
 fun listItems(body: String): List<ListItem> =
     parseBlocks(body, perLine = true).mapIndexed { i, b -> ListItem(b.text.trim(), b.done, if (i == 0) 0 else b.level) }
 
-/** Items back to the list's text, in its [style]: "- [ ] milk" or "- milk", two spaces before an indented one. */
-fun listBody(items: List<ListItem>, style: ListStyle): String =
-    items.filter { it.text.isNotBlank() }.mapIndexed { i, it ->
-        val mark = if (style == ListStyle.Checks) "- [${if (it.done) "x" else " "}] " else "- "
-        "  ".repeat(if (i == 0) 0 else it.level.coerceIn(0, 1)) + mark + it.text.trim()
+/**
+ * Items back to the list's text, in its [style]: "- [ ] milk", "- milk" or "1. milk", two spaces before an indented
+ * one (three under a number, as Markdown has it).
+ */
+fun listBody(items: List<ListItem>, style: ListStyle): String {
+    val kept = items.filter { it.text.isNotBlank() }
+    val levels = kept.mapIndexed { i, it -> if (i == 0) 0 else it.level.coerceIn(0, 1) }
+    val numbers = listNumbers(levels)
+    return kept.mapIndexed { i, it ->
+        when (style) {
+            ListStyle.Checks -> "  ".repeat(levels[i]) + "- [${if (it.done) "x" else " "}] "
+            ListStyle.Bullets -> "  ".repeat(levels[i]) + "- "
+            ListStyle.Numbers -> "   ".repeat(levels[i]) + "${numbers[i]}. "
+        } + it.text.trim()
     }.joinToString("\n")
+}
+
+/** The number each item of a numbered list shows, by its level: 1, 2, 3… and again from 1 under each item. */
+fun listNumbers(levels: List<Int>): List<Int> {
+    var top = 0
+    var under = 0
+    return levels.map { level ->
+        if (level == 0) {
+            under = 0
+            ++top
+        } else ++under
+    }
+}
 
 /** Items in groups: an item with the sub-items under it. */
 private fun groups(items: List<ListItem>): List<List<ListItem>> = buildList<MutableList<ListItem>> {

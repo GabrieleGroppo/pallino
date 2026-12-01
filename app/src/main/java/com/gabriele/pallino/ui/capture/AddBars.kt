@@ -8,6 +8,8 @@ import com.gabriele.pallino.ui.notes.BarButton
 import com.gabriele.pallino.ui.notes.EditorBar
 import com.gabriele.pallino.ui.notes.Group
 import com.gabriele.pallino.ui.notes.ListDraft
+import com.gabriele.pallino.ui.notes.listStyleIcon
+import com.gabriele.pallino.ui.notes.listStyleLabel
 import com.gabriele.pallino.ui.theme.Header
 
 /*
@@ -48,16 +50,16 @@ internal fun TaskBar(
 }
 
 /**
- * A list's bar: its ticks or dots and the indent of the item with the cursor, as on its page, then [tiles] (its
- * Project, tags and the date of its title), which open their choices above the bar.
+ * A list's bar: its style (ticks, dots or numbers, picked from the choices above the bar: [styleOpen] while they are)
+ * and the indent of the item with the cursor, as on its page, then [tiles] (its Project, tags and the date of its
+ * title), which open their choices above the bar too.
  */
 @Composable
-internal fun ListBar(list: ListDraft, tiles: List<Tile>, h: Header, modifier: Modifier = Modifier) = EditorBar(h, "List", modifier) {
+internal fun ListBar(
+    list: ListDraft, tiles: List<Tile>, h: Header, styleOpen: Boolean, onStyle: () -> Unit, modifier: Modifier = Modifier,
+) = EditorBar(h, "List", modifier) {
     Group {
-        val checks = list.style == ListStyle.Checks
-        BarButton(if (checks) AppIcons.Todo else AppIcons.Bullets, if (checks) "Checks: switch to bullets" else "Bullets: switch to checks", h) {
-            list.style = if (checks) ListStyle.Bullets else ListStyle.Checks
-        }
+        BarButton(listStyleIcon(list.style), "Style: ${listStyleLabel(list.style)}", h, open = styleOpen, onClick = onStyle)
         BarButton(AppIcons.Indent, "Indent", h, enabled = list.canIndent(list.focused)) { list.focused?.let(list::indent) }
         BarButton(AppIcons.Outdent, "Outdent", h, enabled = list.canOutdent(list.focused)) { list.focused?.let(list::outdent) }
     }

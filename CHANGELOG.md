@@ -18,6 +18,12 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- A list can be numbered (1. 2. 3., and again from 1 under an item), besides ticks and dots: its style is picked from
+  the bar on Add and from a menu on its page. Pallino on the web and older versions show it with dots until they have
+  it too; its items stay as they are.
+
 ### Changed
 
 - Pallino is under the GNU Affero General Public License v3.0 or later, instead of the GPL v3: whoever offers it as
@@ -36,6 +42,8 @@ Tests, docs, refactors and CI get no line.
 - Profile no longer has Quick toggles and Quick toggle order, for now: what they were set to stays as it was.
 - The space on Add, and on the sheet that saves a shared link, opens a menu of the spaces to pick from, each with its
   colour, instead of going on to the next one at each tap.
+- The send button of Add is next to the bar, on its level, always in reach.
+- On a note's bar, To-do is in the Lists menu, with bulleted and numbered lists; Enter goes on with a new to-do.
 
 ## [0.21.0] - 2026-11-30
 

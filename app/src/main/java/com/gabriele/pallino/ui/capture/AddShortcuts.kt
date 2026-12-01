@@ -58,6 +58,7 @@ import com.gabriele.pallino.data.personKey
 import com.gabriele.pallino.data.settings.DayPart
 import com.gabriele.pallino.data.settings.QuickToggle
 import com.gabriele.pallino.data.whoLabel
+import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.cap
 import com.gabriele.pallino.logic.dateWordFor
@@ -85,6 +86,8 @@ import com.gabriele.pallino.logic.timeWordFor
 import com.gabriele.pallino.ui.AppIcons
 import com.gabriele.pallino.ui.LocalToday
 import com.gabriele.pallino.ui.Pill
+import com.gabriele.pallino.ui.notes.listStyleIcon
+import com.gabriele.pallino.ui.notes.listStyleLabel
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.container
 import com.gabriele.pallino.ui.theme.ink
@@ -101,7 +104,7 @@ private val SPACES = Regex("\\s+")
 
 
 /** What a quick toggle for what is typed opens: a sheet from a tile, or its choices above a task's bar; they write it in the text. */
-internal enum class Shortcut { Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, InsertDate, Template }
+internal enum class Shortcut { Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat, InsertDate, Template, ListStyle }
 
 /** What Repeat offers, as it is written. */
 private val REPEATS = listOf(
@@ -334,6 +337,13 @@ internal fun shortcutContent(
                 empty = "None yet: type one after #",
             )
         }
+        // a list's ticks, dots or numbers
+        Shortcut.ListStyle -> ShortcutContent(
+            "Style",
+            groups = listOf(ChoiceGroup(null, ListStyle.entries.map { st ->
+                Choice(listStyleLabel(st), listStyleIcon(st), state.list.style == st) { state.list.style = st }
+            })),
+        )
         Shortcut.InsertDate -> ShortcutContent(
             "Date",
             groups = listOf(ChoiceGroup(null, listOf(

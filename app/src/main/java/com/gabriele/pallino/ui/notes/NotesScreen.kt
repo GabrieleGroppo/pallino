@@ -1073,10 +1073,24 @@ fun NoteDetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         listDraft?.let { d ->
-                            val checks = d.style == ListStyle.Checks
-                            RowChip(if (checks) AppIcons.Todo else AppIcons.Bullets, if (checks) "Checks" else "Bullets", h) {
-                                d.style = if (checks) ListStyle.Bullets else ListStyle.Checks
-                                setBody(d.body())
+                            // ticks, dots or numbers, from a menu
+                            var styles by remember { mutableStateOf(false) }
+                            Box {
+                                RowChip(listStyleIcon(d.style), listStyleLabel(d.style), h) { styles = true }
+                                DropdownMenu(expanded = styles, onDismissRequest = { styles = false }, shape = RoundedCornerShape(16.dp), containerColor = Ink.Elevated) {
+                                    ListStyle.entries.forEach { st ->
+                                        DropdownMenuItem(
+                                            text = { Text(listStyleLabel(st), color = Ink.Text, fontSize = 15.sp, fontWeight = if (st == d.style) FontWeight.Bold else null) },
+                                            onClick = {
+                                                styles = false
+                                                d.style = st
+                                                setBody(d.body())
+                                            },
+                                            leadingIcon = { Icon(listStyleIcon(st), null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                            trailingIcon = if (st == d.style) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
+                                        )
+                                    }
+                                }
                             }
                             RowChip(AppIcons.Indent, "Indent", h) { d.focused?.let { d.indent(it); setBody(d.body()) } }
                             RowChip(AppIcons.Outdent, "Outdent", h) { d.focused?.let { d.outdent(it); setBody(d.body()) } }

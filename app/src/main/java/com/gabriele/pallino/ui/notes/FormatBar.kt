@@ -102,6 +102,7 @@ internal fun FormatBar(
             Choice("Text", AppIcons.NoteDoc, on = line == LineKind.Text, run = run(FormatCommand.Line(LineKind.Text))),
         )
         FormatList.Lists -> listOf(
+            Choice("To-do list", AppIcons.Checkbox, "- [ ]", line == LineKind.Todo, run = run(FormatCommand.Line(LineKind.Todo))),
             Choice("Bulleted list", AppIcons.Bullets, "-", line == LineKind.Bullet, run = run(FormatCommand.Line(LineKind.Bullet))),
             Choice("Numbered list", AppIcons.Numbers, "1.", line == LineKind.Number, run = run(FormatCommand.Line(LineKind.Number))),
             Choice("Indent", AppIcons.Indent, divided = true, run = run(FormatCommand.Indent(more = true))),
@@ -131,7 +132,7 @@ internal fun FormatBar(
     }
     val lit = mapOf(
         FormatList.Heading to (line == LineKind.H1 || line == LineKind.H2 || line == LineKind.H3),
-        FormatList.Lists to (line == LineKind.Bullet || line == LineKind.Number),
+        FormatList.Lists to (line == LineKind.Todo || line == LineKind.Bullet || line == LineKind.Number),
         FormatList.Marks to listOf(FormatMark.Highlight, FormatMark.Underline, FormatMark.Strike, FormatMark.Code).any(::mark),
         FormatList.More to (line == LineKind.Quote),
     )
@@ -161,7 +162,6 @@ internal fun FormatBar(
         leading?.let { Group(it) }
         Group {
             Many(FormatList.Heading, "Heading", AppIcons.Heading)
-            BarButton(AppIcons.Checkbox, "To-do", h, on = line == LineKind.Todo, onClick = run(FormatCommand.Line(LineKind.Todo)))
             Many(FormatList.Lists, "Lists", AppIcons.Bullets)
         }
         Group {

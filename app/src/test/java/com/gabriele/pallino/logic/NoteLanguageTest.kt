@@ -217,6 +217,17 @@ class ExportTest {
     }
 
     @Test
+    fun aNumberedListCountsEachLevel() {
+        val items = listOf(ListItem("milk"), ListItem("skimmed", level = 1), ListItem("whole", level = 1), ListItem("bread"), ListItem("rye", level = 1))
+        val body = listBody(items, ListStyle.Numbers)
+        // three spaces under a number, as Markdown has it
+        assertEquals("1. milk\n   1. skimmed\n   2. whole\n2. bread\n   1. rye", body)
+        assertEquals(ListStyle.Numbers, listStyle(body))
+        assertEquals(items, listItems(body))
+        assertEquals(listOf(1, 1, 2, 2, 1), listNumbers(listOf(0, 1, 1, 0, 1)))
+    }
+
+    @Test
     fun aListWithoutTitleTakesItsTopItems() {
         assertEquals("milk, bread, eggs", listTitleFrom("- [ ] milk\n  - [ ] skimmed\n- [x] **bread**\n- [ ] eggs #shop"))
         assertEquals("milk, bread, eggs, flour…", listTitleFrom("- milk\n- bread\n- eggs\n- flour\n- sugar"))
