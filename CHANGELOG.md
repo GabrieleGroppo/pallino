@@ -18,6 +18,12 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Changed
+
+- Pallino is under the GNU Affero General Public License v3.0 or later, instead of the GPL v3: whoever offers it as
+  a service over a network has to publish their changes too. A section 7 permission lets the `play` build use
+  Firebase, ML Kit and Google Play services, and the name and logo stay Pallino's own.
+
 ## [0.21.0] - 2026-11-30
 
 ### Changed
