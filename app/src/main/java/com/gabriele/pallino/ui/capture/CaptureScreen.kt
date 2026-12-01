@@ -69,6 +69,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -92,6 +93,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -194,6 +199,9 @@ import com.gabriele.pallino.logic.notes.formatText
 // compiled once, not at every call
 private val LEADING_HEADING = Regex("^#\\s+(.+)")
 private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
+
+/** How long the calendar or the clock, asked for while the keyboard is up, waits for it to be down, at most. */
+private const val KEYBOARD_DOWN_MS = 600L
 
 
 /**
@@ -401,6 +409,10 @@ fun CaptureScreen(
     // the calendar and the clock a choice above the bar opens, with what to do with the day or the time picked
     var pickDay by remember { mutableStateOf<((LocalDate) -> Unit)?>(null) }
     var pickTime by remember { mutableStateOf<Pair<LocalTime, (LocalTime) -> Unit>?>(null) }
+    // asked for while the keyboard is up: it goes down first and the picker comes up after, over Add, not under the
+    // keyboard; once the picker is closed, the keyboard is back for writing
+    var pickerAfterKeyboard by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var keyboardBack by remember { mutableStateOf(false) }
     // a to-do started from its quick toggle: the note's text takes the focus, to write it
     var focusBody by remember { mutableStateOf(false) }
     // the text of a photo from the system's picker, written in the note where the cursor is; the photo isn't kept
@@ -864,6 +876,13 @@ fun CaptureScreen(
     fun closeBarPanel() {
         dropPrefix()
         barPanel = null
+    }
+    // the calendar or the clock of a choice above the bar: once the keyboard is down, if it is up
+    fun openPicker(show: () -> Unit) {
+        if (!showKb) return show()
+        keyboardBack = true
+        keyboard?.hide()
+        pickerAfterKeyboard = show
     }
     // a shortcut of the bar: its choices above it, or closed when they were open
     fun toggleBarPanel(s: Shortcut) {
@@ -1400,7 +1419,9 @@ fun CaptureScreen(
                     open != null -> BarPanel(
                         shortcutContent(
                             open, mode, parse, state, ui, cur, today, clock,
-                            pickDay = { pickDay = it }, pickTime = { initial, pick -> pickTime = initial to pick }, close = { closeBarPanel() },
+                            pickDay = { pick -> openPicker { pickDay = pick } },
+                            pickTime = { initial, pick -> openPicker { pickTime = initial to pick } },
+                            close = { closeBarPanel() },
                         ),
                         cur, onClose = { closeBarPanel() },
                     )
@@ -1459,8 +1480,28 @@ fun CaptureScreen(
 
 
     shortcut?.let { AddShortcutSheet(it, mode, parse, state, ui) { shortcut = null } }
-    pickDay?.let { pick -> DayPickerDialog(initial = null, onPick = pick, onDismiss = { pickDay = null }) }
-    pickTime?.let { (initial, pick) -> TimePickDialog(initial, onPick = pick, onDismiss = { pickTime = null }) }
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    LaunchedEffect(pickerAfterKeyboard) {
+        val show = pickerAfterKeyboard ?: return@LaunchedEffect
+        // the keyboard all the way down: the picker is heavy to make, and made sooner it would stop the keyboard
+        // halfway. One plugged in has none on screen to wait for, so not for long
+        withTimeoutOrNull(KEYBOARD_DOWN_MS) { snapshotFlow { ime.getBottom(density) }.first { it == 0 } }
+        // the task lets go of the focus, now that the keyboard is down: kept, it brings the keyboard back up for a
+        // moment as the picker comes; it gets it back when the picker closes
+        focusManager.clearFocus()
+        pickerAfterKeyboard = null
+        show()
+    }
+    // the picker closed: back to writing, if it was being written
+    fun pickerClosed() {
+        if (!keyboardBack) return
+        keyboardBack = false
+        runCatching { taskFocus.requestFocus() }
+        keyboard?.show()
+    }
+    pickDay?.let { pick -> DayPickerOverlay(onPick = pick, onDismiss = { pickDay = null; pickerClosed() }) }
+    pickTime?.let { (initial, pick) -> TimePickerOverlay(initial, onPick = pick, onDismiss = { pickTime = null; pickerClosed() }) }
 
     heardTasks?.let { tasks ->
         HeardTasksSheet(

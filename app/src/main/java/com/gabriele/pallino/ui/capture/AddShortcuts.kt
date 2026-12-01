@@ -1,8 +1,15 @@
 package com.gabriele.pallino.ui.capture
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,27 +17,34 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -44,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -99,9 +114,11 @@ import com.gabriele.pallino.ui.theme.ink
 import com.gabriele.pallino.ui.theme.main
 import kotlinx.coroutines.launch
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneOffset
 
 // compiled once, not at every call
 private val SPACES = Regex("\\s+")
@@ -583,6 +600,58 @@ private fun FreeTextField(free: FreeText, cur: Space, onWritten: () -> Unit) {
         ),
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/**
+ * The calendar of a choice above a task's bar: over Add, as a dialog looks, but in Add's own window. A window of its
+ * own, opening, would bring back up for a moment the keyboard just put down for it. Set writes the day picked;
+ * Cancel, Back or a tap around it close it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DayPickerOverlay(onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val today = LocalToday.current
+    val state = rememberDatePickerState(initialSelectedDateMillis = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+    PickerOverlay("Select date", onDismiss, onSet = { state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) } }) {
+        DatePicker(state = state, colors = DatePickerDefaults.colors(containerColor = AlertDialogDefaults.containerColor))
+    }
+}
+
+/** The clock of a choice above a task's bar, over Add as [DayPickerOverlay] is, starting at [initial]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TimePickerOverlay(initial: LocalTime, onPick: (LocalTime) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute)
+    PickerOverlay("Select time", onDismiss, onSet = { onPick(LocalTime.of(state.hour, state.minute)) }) {
+        TimePicker(state = state, modifier = Modifier.padding(top = 24.dp))
+    }
+}
+
+/** A picker over Add, fading in: the page dimmed around it, and Cancel and Set under it. */
+@Composable
+private fun PickerOverlay(title: String, onDismiss: () -> Unit, onSet: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    BackHandler(onBack = onDismiss)
+    val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+    AnimatedVisibility(shown, enter = fadeIn(tween(150))) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.5f))
+                .clickable(interactionSource = null, indication = null, onClickLabel = "Close", onClick = onDismiss)
+                .semantics { paneTitle = title },
+            contentAlignment = Alignment.Center,
+        ) {
+            Surface(shape = RoundedCornerShape(28.dp), color = AlertDialogDefaults.containerColor, modifier = Modifier.padding(16.dp).widthIn(max = 360.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    content()
+                    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onDismiss) { Text("Cancel") }
+                        TextButton(onClick = { onSet(); onDismiss() }) { Text("Set") }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** A time picked on the clock, starting at [initial]. */
