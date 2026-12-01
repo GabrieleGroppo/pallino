@@ -54,7 +54,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,16 +82,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.flow.first
@@ -119,16 +116,11 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -164,15 +156,12 @@ import com.gabriele.pallino.logic.buildNote
 import com.gabriele.pallino.ui.notes.noteTextTyped
 import com.gabriele.pallino.ui.notes.NotePreview
 import com.gabriele.pallino.ui.notes.NoteText
-import com.gabriele.pallino.logic.ListStyle
 import com.gabriele.pallino.logic.listItems
 import com.gabriele.pallino.logic.toggleTodoLine
 import com.gabriele.pallino.logic.notes.startLine
 import androidx.compose.foundation.layout.RowScope
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneOffset
 import com.gabriele.pallino.logic.tasks.durationLabel
 import com.gabriele.pallino.logic.tasks.durationSuggestions
 import com.gabriele.pallino.logic.tasks.durationToken
@@ -266,8 +255,6 @@ class CaptureState {
     var transcribing by mutableStateOf(false)
     /** Project for what is being written; ignored if it isn't in the current space. */
     var projectId by mutableStateOf<ProjectId?>(null)
-    /** The quick toggles above the navigation bar were pulled up: all of them show, not just the first row. */
-    var moreTiles by mutableStateOf(false)
     /** Add was opened to write a task at once (the New task shortcut or widget): its field takes the focus. */
     var writeNow by mutableStateOf(false)
     /** Add was opened by the New task shortcut or widget: saving or closing it leaves the app, back to where the user was. */
@@ -396,8 +383,6 @@ fun CaptureScreen(
     // a list's title, over its items
     var titleFocused by remember { mutableStateOf(false) }
     val bodyFocus = remember { FocusRequester() }
-    // the sheet a quick toggle for what is typed opened, from a tile
-    var shortcut by remember { mutableStateOf<Shortcut?>(null) }
     // the shortcut whose choices are open above a task's bar, and the one whose prefix (";", "~"…) was written for
     // them, while nothing is typed after it
     var barPanel by remember { mutableStateOf<Shortcut?>(null) }
@@ -831,19 +816,14 @@ fun CaptureScreen(
         else -> null
     }
 
-    // ---------- a task's bar: Project and its shortcuts in the order of Profile, then Undo and Redo. As a note's page
-    // has its own, it stays at the bottom and goes up and down with the keyboard; a shortcut opens its choices right
-    // above it, without the keyboard going down, and another switches them ----------
-    val taskBar = mode == AddMode.Task && prefs.keyboardBar
-    // a list has its own, as tasks do: its style and indent, Project, its tags and the date
-    val listBar = mode == AddMode.List && prefs.keyboardBar
-    val bar = taskBar || listBar
-    // another mode, or the bar turned off: no choices left open
-    LaunchedEffect(mode, bar) {
-        if (!bar) {
-            barPanel = null
-            prefixFor = null
-        }
+    // ---------- the bar of what is written: a task's (Project and its shortcuts in the order of Profile, then Undo and
+    // Redo), a note's formatting, a list's style and indent, a bookmark's, each with Project, the tags and the date. As
+    // a note's page has its own, it stays at the bottom and goes up and down with the keyboard; a shortcut opens its
+    // choices right above it, without the keyboard going down, and another switches them ----------
+    // another mode: no choices left open
+    LaunchedEffect(mode) {
+        barPanel = null
+        prefixFor = null
     }
     // what a shortcut of the bar writes first, for the rest to be typed in the task
     fun prefixOf(s: Shortcut): String? = when (s) {
@@ -902,26 +882,18 @@ fun CaptureScreen(
         }
     }
 
-    // ---------- tiles: Project (and a list's Style), and the shortcuts next to them (tomorrow 5pm, !!!, #tag…).
-    // Preview floats over the writing, next to the send button, as on a note's page ----------
-    val noop = {}
+    // ---------- the buttons of the bar: Project, and the shortcuts next to it (tomorrow 5pm, !!!, #tag…). A note's
+    // Preview floats over the writing, next to the send button, as on its page ----------
     // Project only when the space has projects, or one is being written
-    val projectTile = if (projectsHere.isEmpty() && projectLabel == null) null else
-        Tile("Project", AppIcons.Folder, projectLabel != null, sub = projectLabel ?: "None", menu = projectMenu, onClick = noop)
-    // a list: ticks or dots (the editor already shows the list as it is, so it has no Preview)
-    val checks = list.style == ListStyle.Checks
-    val styleTile = Tile("Style", if (checks) AppIcons.Todo else AppIcons.Bullets, false, sub = if (checks) "Checks" else "Bullets") {
-        list.style = if (checks) ListStyle.Bullets else ListStyle.Checks
-    }
-    // next to them, one for each shortcut that is typed (tomorrow, !!!, #tag…); both can be turned off in Profile, and
-    // all of them go in the order set there: the first two make the row always shown
+    val projectPill = if (projectsHere.isEmpty() && projectLabel == null) null else
+        Tile("Project", AppIcons.Folder, projectLabel != null, sub = projectLabel ?: "None", menu = projectMenu, onClick = {})
+    // one for each shortcut that is typed (tomorrow, !!!, #tag…), in the order set in Profile
     val today = LocalToday.current
     val clock = LocalClock.current
     val order = prefs.quickToggles.normalized().order
     val shortcutMap = if (!prefs.shortcutTiles) emptyMap() else shortcutTiles(
         mode, parse, state, ui, today,
-        // a task's bar opens the choices above it; a tile, its sheet
-        open = { if (bar) toggleBarPanel(it) else shortcut = it },
+        open = { toggleBarPanel(it) },
         opened = if (typingProject != null) null else typedShortcut ?: barPanel,
         startTodo = {
             val b = state.body
@@ -933,20 +905,12 @@ fun CaptureScreen(
         readPhoto = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         readingPhoto = readingPhoto,
     )
-    val panelTiles = buildMap {
-        if (prefs.addTiles) {
-            if (isList) put(QuickToggle.Style, styleTile)
-            projectTile?.let { put(QuickToggle.Project, it) }
-        }
-        putAll(shortcutMap)
-    }.let { byToggle -> order.mapNotNull { byToggle[it] } }
-
-    // the same above the keyboard: the bar of the editor, with what fits what is written (the shortcuts of a task, the
-    // formatting of a note, the indent of a list's items); a bookmark has its project only
-    val projectPill = projectTile?.let { Tile("Project", it.icon, it.set, sub = projectLabel ?: "None", menu = projectMenu, onClick = noop) }
-    val pills: List<Tile> = listOfNotNull(projectPill)
     // a task's: its project and shortcuts, in the order of Profile
     val taskBarTiles = (shortcutMap + listOfNotNull(projectPill?.let { QuickToggle.Project to it })).let { byToggle -> order.mapNotNull { byToggle[it] } }
+    // a note's, a list's and a bookmark's: Project, then their tags, the date and a note's templates (a note's bar has
+    // its to-do and the text of a photo already)
+    val pageBarTiles = listOfNotNull(projectPill) +
+        order.filter { it != QuickToggle.Todo && it != QuickToggle.Photo }.mapNotNull { shortcutMap[it] }
 
     // ---------- feedback row ----------
     val chips: List<String> = when {
@@ -1281,13 +1245,10 @@ fun CaptureScreen(
             )
         }
 
-        // ---------- below: a task's bar, the quick-settings tiles, or the bar above the keyboard ----------
-        // what is typed after &, @, at, ~, ; or # could be, in a row: above a task's bar, in place of a note's or a
-        // list's (rounded at the top, as the tiles' panel)
+        // ---------- below: the bar of what is written, and the choices or the suggestions over it ----------
+        // what is typed after &, @, at, ~, ; or # could be, in a row above the bar
         @Composable
-        fun SuggestionRow(title: String, content: @Composable RowScope.() -> Unit) =
-            if (bar) PanelSurface { ChipRow(title, content = content) }
-            else ChipRow(title, Modifier.background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)), height = 64.dp, content = content)
+        fun SuggestionRow(title: String, content: @Composable RowScope.() -> Unit) = PanelSurface { ChipRow(title, content = content) }
         val typedRow: (@Composable () -> Unit)? = when {
             // writing "&…": the space's projects that match, or a new one
             typingProject != null -> {
@@ -1404,74 +1365,55 @@ fun CaptureScreen(
             }
             else -> null
         }
-        if (bar) {
-            Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // what is being typed could be, or the choices of the shortcut open
-                val open = barPanel
-                when {
-                    typedRow != null -> typedRow()
-                    open != null -> BarPanel(
-                        shortcutContent(
-                            open, mode, parse, state, ui, cur, today, clock,
-                            pickDay = { pick -> openPicker { pickDay = pick } },
-                            pickTime = { initial, pick -> openPicker { pickTime = initial to pick } },
-                            close = { closeBarPanel() },
-                        ),
-                        cur, onClose = { closeBarPanel() },
-                    )
-                }
-                if (taskBar) TaskBar(
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // what is being typed could be, or the choices of the shortcut open
+            val open = barPanel
+            when {
+                typedRow != null -> typedRow()
+                open != null -> BarPanel(
+                    shortcutContent(
+                        open, mode, parse, state, ui, cur, today, clock,
+                        pickDay = { pick -> openPicker { pickDay = pick } },
+                        pickTime = { initial, pick -> openPicker { pickTime = initial to pick } },
+                        close = { closeBarPanel() },
+                    ),
+                    cur, onClose = { closeBarPanel() },
+                )
+            }
+            when (mode) {
+                AddMode.Task -> TaskBar(
                     taskBarTiles, h,
                     canUndo = state.taskHistory.canUndo,
                     canRedo = state.taskHistory.canRedo,
                     onUndo = { state.undo(note = false, back = true) },
                     onRedo = { state.undo(note = false, back = false) },
-                ) else ListBar(list, projectPill, h, tiles = order.mapNotNull { shortcutMap[it] })
-            }
-        } else if (!showKb) {
-            // the quick toggles' panel has round top corners
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .then(if (panelTiles.isNotEmpty()) Modifier.clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)) else Modifier)
-                    .background(Ink.Surface),
-            ) {
-                // Project (and a list's Style), then the shortcuts: the first row, the others pulled up
-                if (panelTiles.isNotEmpty()) {
-                    TilePanel(panelTiles, cur, expanded = state.moreTiles, onExpanded = { state.moreTiles = it })
-                }
-                Spacer(Modifier.fillMaxWidth().navigationBarsPadding())
-            }
-        } else if (typedRow != null) {
-            typedRow()
-        } else if (mode == AddMode.Note && bodyFocused) {
-            // writing a note: the formatting bar of a note's page, with Undo and Redo; its project before it
-            val formatting = remember(state.body.text, state.body.selection) { formatState(state.body.text, state.body.selection.min, state.body.selection.max) }
-            Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                FormatBar(
-                    formatting, h, ::format,
-                    canUndo = state.bodyHistory.canUndo,
-                    canRedo = state.bodyHistory.canRedo,
-                    onUndo = { state.undo(note = true, back = true) },
-                    onRedo = { state.undo(note = true, back = false) },
-                    onPicture = addPicture?.let { { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
-                    onPhotoText = { if (!readingPhoto) pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    readingPhoto = readingPhoto,
-                    leading = projectPill?.takeIf { prefs.keyboardBar }?.let { t -> { BarTile(t, h) } },
                 )
-            }
-        } else if (prefs.keyboardBar && pills.isNotEmpty()) {
-            Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                EditorBar(h, "Bookmark") { Group { pills.forEach { BarTile(it, h) } } }
+                // its ticks or dots and the indent of the item being written, as on its page
+                AddMode.List -> ListBar(list, pageBarTiles, h)
+                // the formatting bar of a note's page, with Undo and Redo
+                AddMode.Note -> {
+                    val formatting = remember(state.body.text, state.body.selection) { formatState(state.body.text, state.body.selection.min, state.body.selection.max) }
+                    FormatBar(
+                        formatting, h, ::format,
+                        canUndo = state.bodyHistory.canUndo,
+                        canRedo = state.bodyHistory.canRedo,
+                        onUndo = { state.undo(note = true, back = true) },
+                        onRedo = { state.undo(note = true, back = false) },
+                        onPicture = addPicture?.let { { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+                        onPhotoText = { if (!readingPhoto) pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        readingPhoto = readingPhoto,
+                        leading = pageBarTiles.takeIf { it.isNotEmpty() }?.let { tiles -> { tiles.forEach { BarTile(it, h) } } },
+                    )
+                }
+                AddMode.Bookmark -> if (pageBarTiles.isNotEmpty()) EditorBar(h, "Bookmark") { Group { pageBarTiles.forEach { BarTile(it, h) } } }
             }
         }
     }
 
 
-    shortcut?.let { AddShortcutSheet(it, mode, parse, state, ui) { shortcut = null } }
     val ime = WindowInsets.ime
     val density = LocalDensity.current
     LaunchedEffect(pickerAfterKeyboard) {

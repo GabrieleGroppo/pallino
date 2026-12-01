@@ -12,47 +12,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,8 +45,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -101,18 +81,14 @@ import com.gabriele.pallino.logic.reminderSuggestions
 import com.gabriele.pallino.logic.reminderTyped
 import com.gabriele.pallino.logic.tasks.durationLabel
 import com.gabriele.pallino.logic.tasks.durationSuggestions
-import com.gabriele.pallino.logic.tasks.parseDuration
 import com.gabriele.pallino.logic.timeWordFor
 import com.gabriele.pallino.ui.AppIcons
-import com.gabriele.pallino.ui.DayPickerDialog
-import com.gabriele.pallino.ui.LocalClock
 import com.gabriele.pallino.ui.LocalToday
 import com.gabriele.pallino.ui.Pill
 import com.gabriele.pallino.ui.theme.Ink
 import com.gabriele.pallino.ui.theme.container
 import com.gabriele.pallino.ui.theme.ink
 import com.gabriele.pallino.ui.theme.main
-import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -200,19 +176,14 @@ private fun CaptureState.writeTask(s: String) {
     text = TextFieldValue(s, TextRange(s.length))
 }
 
-/** A tag as it can be written: "#" and spaces out, "two words" → "two-words"; null when nothing is left. */
-internal fun tagWord(typed: String): String? =
-    typed.trim().trimStart('#').trim().replace(SPACES, "-").filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { null }
-
 /**
- * What a shortcut offers, on its sheet (from a tile) or above a task's bar: its choices, Remove once something is
- * written, and a field for what the choices don't have (on the sheet only: above the bar it is typed in the task). It
- * stays open for more ([stayOpen]: a day then a time, tags); [empty] says what to do when it has no choices.
+ * What a shortcut offers above the bar: its choices, and Remove once something is written (what the choices don't
+ * have is typed in the text). It stays open for more ([stayOpen]: a day then a time, tags); [empty] says what to do
+ * when it has no choices.
  */
 internal class ShortcutContent(
     val title: String,
     val groups: List<ChoiceGroup>,
-    val free: FreeText? = null,
     val onRemove: (() -> Unit)? = null,
     val stayOpen: Boolean = false,
     val empty: String? = null,
@@ -298,9 +269,6 @@ internal fun shortcutContent(
                 groups = listOf(ChoiceGroup(null, reminderSuggestions("", hasDate = parse.dateSet).map { (label, token) ->
                     Choice(label, AppIcons.Bell, now != null && reminderTyped(token) == now) { task(parse.withReminder(token)) }
                 })),
-                free = FreeText("fri 18:00, 30m…", ";") { typed ->
-                    if (reminderTyped(typed) == null) "Not a time" else null.also { task(parse.withReminder(typed.lowercase())) }
-                },
             )
         }
         Shortcut.Duration -> ShortcutContent(
@@ -309,10 +277,6 @@ internal fun shortcutContent(
             groups = listOf(ChoiceGroup(null, durationSuggestions("").map { d ->
                 Choice(durationLabel(d), AppIcons.Hourglass, parse.duration == d) { task(parse.withDuration(d)) }
             })),
-            free = FreeText("45m, 1h30…", "~") { typed ->
-                val d = parseDuration(typed, bareMinutes = true)
-                if (d == null) "Not a duration" else null.also { task(parse.withDuration(d)) }
-            },
         )
         Shortcut.Repeat -> ShortcutContent(
             "Repeat",
@@ -330,17 +294,12 @@ internal fun shortcutContent(
                 onRemove = if (parse.who != null) ({ task(parse.withPerson(null)) }) else null,
                 groups = listOf(ChoiceGroup(null, listOf(Choice("You", AppIcons.User, who == ME) { task(parse.withPerson("me")) }) +
                     people.map { name -> Choice(name, AppIcons.Person, personKey(who) == personKey(name)) { task(parse.withPerson(mentionOf(name, people))) } })),
-                free = FreeText("Someone else", "@") { typed ->
-                    val m = mentionOf(typed, emptyList())
-                    if (m.isEmpty()) "Letters and numbers only" else null.also { task(parse.withPerson(m)) }
-                },
             )
         }
         Shortcut.Place -> ShortcutContent(
             "Place",
             onRemove = if (parse.location != null) ({ task(parse.withPlace(null)) }) else null,
             groups = listOf(ChoiceGroup(null, ui.placeNames.map { p -> Choice(p, AppIcons.Place, parse.locVal.equals(p, ignoreCase = true)) { task(parse.withPlace(p)) } })),
-            free = FreeText("Somewhere else", "at ") { typed -> null.also { task(parse.withPlace(typed)) } },
             empty = "None known yet: type where after “at”",
         )
         Shortcut.Tags -> {
@@ -372,10 +331,6 @@ internal fun shortcutContent(
                 groups = listOf(ChoiceGroup(null, (written + ui.tags).distinctBy { it.lowercase() }.map { t ->
                     Choice("#$t", AppIcons.Tag, has(t)) { if (has(t)) remove(t) else add(t) }
                 })),
-                free = FreeText("New tag", "#") { typed ->
-                    val t = tagWord(typed)
-                    if (t == null) "Letters and numbers only" else null.also { if (!has(t)) add(t) }
-                },
                 empty = "None yet: type one after #",
             )
         }
@@ -403,22 +358,6 @@ internal fun shortcutContent(
             )
         }
     }
-}
-
-/** The sheet [shortcut] opens from a tile, writing in what [state] holds (a task's text, a note's text, a list's title). */
-@Composable
-internal fun AddShortcutSheet(shortcut: Shortcut, mode: AddMode, parse: TaskParse, state: CaptureState, ui: CaptureUiState, onDismiss: () -> Unit) {
-    val cur = ui.space ?: return
-    // the date and time pickers a choice opens, over the sheet
-    var pickDay by remember { mutableStateOf<((LocalDate) -> Unit)?>(null) }
-    var pickTime by remember { mutableStateOf<Pair<LocalTime, (LocalTime) -> Unit>?>(null) }
-    val c = shortcutContent(
-        shortcut, mode, parse, state, ui, cur, LocalToday.current, LocalClock.current,
-        pickDay = { pickDay = it }, pickTime = { initial, pick -> pickTime = initial to pick }, close = onDismiss,
-    )
-    ShortcutSheet(c.title, cur, onDismiss, c.groups, c.free, c.onRemove, c.stayOpen)
-    pickDay?.let { pick -> DayPickerDialog(initial = null, onPick = pick, onDismiss = { pickDay = null }) }
-    pickTime?.let { (initial, pick) -> TimePickDialog(initial, onPick = pick, onDismiss = { pickTime = null }) }
 }
 
 /**
@@ -497,111 +436,11 @@ internal fun PanelChip(label: String, icon: ImageVector, selected: Boolean, cur:
     Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
 }
 
-/** One choice on a quick toggle's sheet; one that opens a picker ([closes] false) leaves the sheet open. */
+/** One choice of a shortcut; one that opens a picker ([closes] false) leaves the choices open. */
 internal class Choice(val label: String, val icon: ImageVector, val selected: Boolean = false, val closes: Boolean = true, val onPick: () -> Unit)
 
-/** Choices under a title (none: the sheet's own). */
+/** Choices under a title (none: the shortcut's own). */
 internal class ChoiceGroup(val title: String?, val choices: List<Choice>)
-
-/** What the choices don't have, typed after [prefix]; [onDone] says what is wrong with it, or null once it is written. */
-internal class FreeText(val placeholder: String, val prefix: String = "", val onDone: (String) -> String?)
-
-/**
- * A quick toggle's sheet, from the bottom like the others: its choices as chips, a field for anything else, and
- * Remove when something is written. A choice closes it, unless it [stayOpen]s for more (a day, then a time; tags).
- */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-internal fun ShortcutSheet(
-    title: String, cur: Space, onDismiss: () -> Unit, groups: List<ChoiceGroup>,
-    free: FreeText? = null, onRemove: (() -> Unit)? = null, stayOpen: Boolean = false,
-) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
-    fun close() {
-        scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
-    }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = Ink.Elevated) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Ink.Text, fontSize = 22.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                onRemove?.let { remove ->
-                    TextButton(onClick = { remove(); if (!stayOpen) close() }) { Text("Remove", color = Ink.Text) }
-                }
-            }
-            groups.filter { it.choices.isNotEmpty() }.forEach { g ->
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    g.title?.let { Text(it, color = Ink.Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        g.choices.forEach { c ->
-                            Pill(
-                                onClick = { c.onPick(); if (c.closes && !stayOpen) close() },
-                                background = if (c.selected) cur.main else Ink.Chip, height = 40.dp, startPad = 12.dp, endPad = 14.dp,
-                                modifier = Modifier.semantics { selected = c.selected },
-                            ) {
-                                val fg = if (c.selected) Color.White else Ink.Text
-                                Icon(if (c.selected) AppIcons.Check else c.icon, null, tint = fg, modifier = Modifier.size(18.dp))
-                                Text(c.label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
-            free?.let { FreeTextField(it, cur) { if (!stayOpen) close() } }
-            if (stayOpen) {
-                Pill(onClick = { close() }, background = Ink.Accent, height = 48.dp, modifier = Modifier.fillMaxWidth()) {
-                    Spacer(Modifier.weight(1f))
-                    Text("Done", color = Ink.OnAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FreeTextField(free: FreeText, cur: Space, onWritten: () -> Unit) {
-    var text by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    fun done() {
-        if (text.isBlank()) return
-        error = free.onDone(text.trim())
-        if (error == null) {
-            text = ""
-            onWritten()
-        }
-    }
-    val shownError = error
-    OutlinedTextField(
-        value = text,
-        onValueChange = {
-            text = it
-            error = null
-        },
-        singleLine = true,
-        placeholder = { Text(free.placeholder) },
-        prefix = if (free.prefix.isEmpty()) null else ({ Text(free.prefix, color = Ink.Muted) }),
-        trailingIcon = {
-            IconButton(onClick = { done() }, enabled = text.isNotBlank()) { Icon(AppIcons.Plus, "Write it", tint = if (text.isNotBlank()) Ink.Text else Ink.Faint) }
-        },
-        isError = error != null,
-        supportingText = shownError?.let { e -> @Composable { Text(e) } },
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { done() }),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = cur.main, cursorColor = cur.main, focusedTextColor = Ink.Text, unfocusedTextColor = Ink.Text,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
 
 /**
  * The calendar of a choice above a task's bar: over Add, as a dialog looks, but in Add's own window. A window of its
@@ -653,22 +492,4 @@ private fun PickerOverlay(title: String, onDismiss: () -> Unit, onSet: () -> Uni
             }
         }
     }
-}
-
-/** A time picked on the clock, starting at [initial]. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun TimePickDialog(initial: LocalTime, onPick: (LocalTime) -> Unit, onDismiss: () -> Unit) {
-    val state = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = {
-                onPick(LocalTime.of(state.hour, state.minute))
-                onDismiss()
-            }) { Text("Set") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-        text = { TimePicker(state = state) },
-    )
 }

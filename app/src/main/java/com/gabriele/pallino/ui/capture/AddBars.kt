@@ -11,8 +11,9 @@ import com.gabriele.pallino.ui.notes.ListDraft
 import com.gabriele.pallino.ui.theme.Header
 
 /*
- * Add's bars over the keyboard: the editor of notes' bar, with what fits what is written. A note has the formatting
- * (FormatBar), a task its shortcuts, a list its ticks and indent; Project is on each of them.
+ * Add's bars, at the bottom and over the keyboard: the editor of notes' bar, with what fits what is written. A note has
+ * the formatting (FormatBar), a task its shortcuts, a list its ticks and indent; Project, the tags and the date are on
+ * each of them.
  */
 
 /**
@@ -47,11 +48,11 @@ internal fun TaskBar(
 }
 
 /**
- * A list's bar: its ticks or dots and the indent of the item with the cursor, as on its page, then its [project] and
- * the shortcuts of its title ([tiles]: tags, the date), which open their choices above the bar.
+ * A list's bar: its ticks or dots and the indent of the item with the cursor, as on its page, then [tiles] (its
+ * Project, tags and the date of its title), which open their choices above the bar.
  */
 @Composable
-internal fun ListBar(list: ListDraft, project: Tile?, h: Header, modifier: Modifier = Modifier, tiles: List<Tile> = emptyList()) = EditorBar(h, "List", modifier) {
+internal fun ListBar(list: ListDraft, tiles: List<Tile>, h: Header, modifier: Modifier = Modifier) = EditorBar(h, "List", modifier) {
     Group {
         val checks = list.style == ListStyle.Checks
         BarButton(if (checks) AppIcons.Todo else AppIcons.Bullets, if (checks) "Checks: switch to bullets" else "Bullets: switch to checks", h) {
@@ -60,6 +61,5 @@ internal fun ListBar(list: ListDraft, project: Tile?, h: Header, modifier: Modif
         BarButton(AppIcons.Indent, "Indent", h, enabled = list.canIndent(list.focused)) { list.focused?.let(list::indent) }
         BarButton(AppIcons.Outdent, "Outdent", h, enabled = list.canOutdent(list.focused)) { list.focused?.let(list::outdent) }
     }
-    val more = listOfNotNull(project) + tiles
-    if (more.isNotEmpty()) Group { more.forEach { BarTile(it, h) } }
+    if (tiles.isNotEmpty()) Group { tiles.forEach { BarTile(it, h) } }
 }

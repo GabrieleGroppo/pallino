@@ -28,8 +28,9 @@ Tests, docs, refactors and CI get no line.
   its choices right above the bar, with no sheet and without the keyboard going down, and another shortcut switches
   them; Remove takes away what is written. While you write, Reminder, Duration, Person, Place and Tags start their `;`,
   `~`, `@`, `at` or `#` in the task, and the choices follow what you type after it, as when you type it yourself. The
-  calendar and the clock wait for the keyboard to be down. A list has the same bar, with its style, indent, tags and
-  date.
+  calendar and the clock wait for the keyboard to be down. Notes, lists and bookmarks have theirs the same way, so
+  Add has no tiles under the text any more: a note the formatting bar of its page with its tags, date and templates, a
+  list its style and indent with its tags and date, a bookmark its tags and date.
 - What Add reads in a task is coloured as you type it, as in the guide of Pallino on the web (a day blue, a priority
   red, a #tag purple…), so a task no longer has Preview; its text is a little smaller.
 - Profile no longer has Quick toggles and Quick toggle order, for now: what they were set to stays as it was.

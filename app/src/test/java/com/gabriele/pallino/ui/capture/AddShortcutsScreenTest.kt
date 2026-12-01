@@ -37,23 +37,17 @@ import org.robolectric.annotation.Config
 class AddShortcutsScreenTest {
     @get:Rule val rule = createComposeRule()
 
-    /** A task has tiles only with the bar above the keyboard off (Profile → Quick toggles); a note has them anyway. */
-    private fun withoutKeyboardBar() = TestData().apply { store.showKeyboardBar = false }
-
-    /** Add, once [first] (a tile of the first row) is there. */
-    private fun show(state: CaptureState = CaptureState(), data: TestData = withoutKeyboardBar(), first: String = "Date: None"): CaptureState {
+    /** Add, once [first] (a button of the bar) is there. */
+    private fun show(state: CaptureState = CaptureState(), data: TestData = TestData(), first: String = "Date: None"): CaptureState {
         rule.setContent { CaptureScreen(data, state, Toaster()) }
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(first).fetchSemanticsNodes().isNotEmpty() }
         return state
     }
 
-    /** The field of a sheet, by what it says while empty (the task's own field is there too). */
-    private fun field(placeholder: String) = rule.onNode(hasSetTextAction() and hasText(placeholder))
-
     private fun gone(description: String) = rule.onAllNodesWithContentDescription(description).assertCountEquals(0)
 
     @Test fun aTaskBarOpensItsChoicesAboveItAndAnotherSwitchesThem() {
-        val state = show(state = CaptureState().apply { text = TextFieldValue("Call Bob") }, data = TestData())
+        val state = show(state = CaptureState().apply { text = TextFieldValue("Call Bob") })
         // the bar it has over the keyboard, at the bottom with the keyboard down: no tiles
         rule.onNodeWithContentDescription("Task shortcuts").assertExists()
         gone("More quick toggles")
@@ -87,7 +81,7 @@ class AddShortcutsScreenTest {
     }
 
     @Test fun tagsStayOpenForMore() {
-        val state = show(state = CaptureState().apply { text = TextFieldValue("Call Bob #home #work") }, data = TestData(), first = "Task shortcuts")
+        val state = show(state = CaptureState().apply { text = TextFieldValue("Call Bob #home #work") }, first = "Task shortcuts")
         // a chip, not the tags shown under the text
         fun chip(label: String) = rule.onNode(hasText(label) and hasClickAction())
         rule.onNodeWithContentDescription("Tags:", substring = true).performScrollTo().performClick()
@@ -99,67 +93,29 @@ class AddShortcutsScreenTest {
         rule.onAllNodes(hasText("#work") and hasClickAction()).assertCountEquals(0)
     }
 
-    @Test fun theFirstRowShowsAndTheOthersComeUpWhenPulled() {
-        val state = show()
-        // the test space has no projects: Date and Priority are the first row
-        rule.onNodeWithContentDescription("Date: None").assertExists()
-        rule.onNodeWithContentDescription("Priority: None").assertExists()
-        gone("Reminder: None")
-        gone("Repeat: Never")
-
-        rule.onNodeWithContentDescription("More quick toggles").performTouchInput { swipeUp() }
-        rule.onNodeWithContentDescription("Reminder: None").assertExists()
-        rule.onNodeWithContentDescription("Repeat: Never").assertExists()
-        assertTrue(state.moreTiles)
-
-        rule.onNodeWithContentDescription("More quick toggles").performTouchInput { swipeDown() }
-        gone("Reminder: None")
-        assertFalse(state.moreTiles)
-
-        // the handle opens them with a tap too (TalkBack)
-        rule.onNodeWithContentDescription("More quick toggles").performClick()
-        rule.onNodeWithContentDescription("Repeat: Never").assertExists()
-    }
-
-    @Test fun aSheetWritesTheShortcutInTheTask() {
-        val state = show(state = CaptureState().apply { text = TextFieldValue("Call Bob") })
-        rule.onNodeWithContentDescription("Date: None").performClick()
-        rule.onNodeWithText("Tomorrow").performClick()
-        assertEquals("Call Bob tomorrow", state.text.text)
-        rule.onNodeWithText("Done").performClick()
-        rule.onNodeWithContentDescription("Date: Tomorrow").assertExists()
-
-        rule.onNodeWithContentDescription("Priority: None").performClick()
-        rule.onNodeWithText("!!! Urgent").performClick()
-        assertEquals("Call Bob tomorrow !!!", state.text.text)
-        rule.onNodeWithContentDescription("Priority: !!! Urgent").assertExists()
-
-        // typed where no choice fits; what can't be read is said, and nothing is written
-        rule.onNodeWithContentDescription("More quick toggles").performClick()
-        rule.onNodeWithContentDescription("Duration: None").performClick()
-        field("45m, 1h30…").performTextInput("soon")
-        field("soon").performImeAction()
-        rule.onNodeWithText("Not a duration").assertExists()
-        assertEquals("Call Bob tomorrow !!!", state.text.text)
-    }
-
-    @Test fun aNoteTakesATagAndAToDo() {
+    @Test fun aNoteHasTheBarOfItsPageWithItsShortcutsFirst() {
         val state = CaptureState().apply {
             isNote = true
             body = TextFieldValue("Ideas", TextRange(5))
         }
-        show(state = state, first = "Tags: None")
-        rule.onNodeWithContentDescription("Tags: None").performClick()
-        field("New tag").performTextInput("thesis work")
-        field("thesis work").performImeAction()
-        assertEquals("Ideas\n\n#thesis-work", state.body.text)
-        rule.onNodeWithText("Done").performClick()
+        val today = java.time.LocalDate.now().format(com.gabriele.pallino.logic.notes.NOTE_DATE)
+        show(state = state, first = "Date: $today")
+        // the formatting of a note's page, at the bottom with the keyboard down, and no tiles
+        rule.onNodeWithContentDescription("Formatting").assertExists()
+        gone("More quick toggles")
 
-        state.body = TextFieldValue("Ideas", TextRange(5))
-        rule.onNodeWithContentDescription("More quick toggles").performClick()
-        rule.onNodeWithContentDescription("To-do: - [ ]").performClick()
-        assertEquals("Ideas\n- [ ] ", state.body.text)
-        assertEquals(TextRange(12), state.body.selection)
+        rule.onNodeWithContentDescription("Date: $today").performClick()
+        rule.onNode(hasText(today) and hasClickAction()).performClick()
+        assertEquals("Ideas $today", state.body.text)
+        rule.onAllNodes(hasText(today) and hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test fun aBookmarkHasItsBarWithTheKeyboardDownToo() {
+        val today = java.time.LocalDate.now().format(com.gabriele.pallino.logic.notes.NOTE_DATE)
+        show(state = CaptureState().apply { isNote = true; isBookmark = true }, first = "Date: $today")
+        rule.onNodeWithContentDescription("Bookmark").assertExists()
+        rule.onNodeWithContentDescription("Tags: None").assertExists()
+        gone("More quick toggles")
     }
 
     @Test fun turnedOffInProfileOnlyProjectAndStyleStay() {
@@ -172,13 +128,12 @@ class AddShortcutsScreenTest {
         gone("More quick toggles")
     }
 
-    @Test fun theOrderSetInProfileSaysWhichComeFirst() {
-        val data = withoutKeyboardBar()
+    @Test fun theOrderSetInProfileSaysWhichComeFirstOnTheBar() {
+        val data = TestData()
         data.store.quickToggleOrder = QuickToggleOrder(listOf(QuickToggle.Repeat, QuickToggle.Place))
         show(data = data, first = "Repeat: Never")
-        rule.onNodeWithContentDescription("Place: None").assertExists()
-        gone("Date: None")
-        rule.onNodeWithContentDescription("More quick toggles").performClick()
-        rule.onNodeWithContentDescription("Date: None").assertExists()
+        fun left(description: String) = rule.onNodeWithContentDescription(description).fetchSemanticsNode().boundsInRoot.left
+        assertTrue(left("Repeat: Never") < left("Place: None"))
+        assertTrue(left("Place: None") < left("Date: None"))
     }
 }
