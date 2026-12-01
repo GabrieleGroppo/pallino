@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.capture
 
+import com.gabriele.pallino.logic.tagsIn
 import com.gabriele.pallino.logic.notes.ReadPhotoText
 import com.gabriele.pallino.logic.notes.imageLine
 import com.gabriele.pallino.data.attachments.AttachmentRepository
@@ -87,13 +88,6 @@ sealed interface CaptureAction {
     /** Tasks heard by voice, as written: each is parsed like a typed one. */
     data class TasksHeard(val texts: List<String>) : CaptureAction
 }
-
-/** The tags used in [space] by its tasks and notes (not templates), the most used first, as first written. */
-internal fun tagsIn(space: SpaceId, tasks: List<Task>, notes: List<Note>): List<String> =
-    (tasks.filter { it.space == space }.flatMap { it.tags } + notes.filter { it.space == space && !it.isTemplate }.flatMap { it.tags })
-        .groupBy { it.lowercase() }.values
-        .sortedByDescending { it.size }
-        .map { it.first() }
 
 /** How long after the last key what is written goes to disk: a moment, as the app can be closed at any time. */
 private const val DRAFT_PAUSE_MS = 300L

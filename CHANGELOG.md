@@ -18,15 +18,35 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+### Added
+
+- A list can be numbered (1. 2. 3., and again from 1 under an item), besides ticks and dots: its style is picked from
+  the bar on Add and from a menu on its page. Pallino on the web and older versions show it with dots until they have
+  it too; its items stay as they are.
+
 ### Changed
 
 - Pallino is under the GNU Affero General Public License v3.0 or later, instead of the GPL v3: whoever offers it as
   a service over a network has to publish their changes too. A section 7 permission lets the `play` build use
   Firebase, ML Kit and Google Play services, and the name and logo stay Pallino's own.
-- Writing a task, Priority and Repeat on the bar above the keyboard open their few choices as a menu above it, as
-  Project does, instead of a sheet from the bottom, and the keyboard stays up; No priority and Never take them away.
-  The others' sheets come up once the keyboard is down, instead of over it while it goes, and the tiles under the text
-  don't show while it is down for them. With the keyboard down, the tiles open their sheet as before.
+- A task on Add has one bar with its Project and shortcuts (date, priority, #tag…), as a note's page has: it stays at
+  the bottom and goes up and down with the keyboard, instead of giving way to tiles under the text. A shortcut opens
+  its choices right above the bar, with no sheet and without the keyboard going down, and another shortcut switches
+  them; Remove takes away what is written. While you write, Reminder, Duration, Person, Place and Tags start their `;`,
+  `~`, `@`, `at` or `#` in the task, and the choices follow what you type after it, as when you type it yourself. The
+  calendar and the clock wait for the keyboard to be down. Notes, lists and bookmarks have theirs the same way, so
+  Add has no tiles under the text any more: a note the formatting bar of its page with its tags, date and templates, a
+  list its style and indent with its tags and date, a bookmark its tags and date.
+- What Add reads in a task is coloured as you type it, as in the guide of Pallino on the web (a day blue, a priority
+  red, a #tag purple…), so a task no longer has Preview; its text is a little smaller.
+- Profile no longer has Quick toggles and Quick toggle order, for now: what they were set to stays as it was.
+- The space on Add, and on the sheet that saves a shared link, opens a menu of the spaces to pick from, each with its
+  colour, instead of going on to the next one at each tap.
+- The send button of Add is next to the bar, on its level, always in reach.
+- A note's bar is the same on Add and on its page: To-do is in the Lists menu with bulleted and numbered lists (Enter
+  goes on with a new to-do), Indent and Outdent are on the bar, the tags and the date are in More and the templates at
+  its end, and on the page too they open their choices right above the bar. A list's page has Add's bar for its style,
+  indent, tags and date, at the bottom instead of the row at the top.
 
 ## [0.21.0] - 2026-11-30
 

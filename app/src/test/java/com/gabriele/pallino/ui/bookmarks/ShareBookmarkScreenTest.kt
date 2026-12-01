@@ -2,6 +2,9 @@ package com.gabriele.pallino.ui.bookmarks
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.gabriele.pallino.data.Project
 import com.gabriele.pallino.data.ProjectId
@@ -34,8 +37,9 @@ class ShareBookmarkScreenTest {
                 }
             }, { cancelled = true })
         }
-        // the space's pill goes on to the next
+        // the space's pill opens the spaces to pick from
         rule.onNodeWithContentDescription("Switch space. Current: Personal").performClick()
+        rule.onNode(hasText("Work") and hasAnyAncestor(isPopup())).performClick()
         rule.onNodeWithText("Save to Work").assertIsEnabled().performClick()
         assertTrue(saved)
         rule.onNodeWithText("Saving…").assertIsNotEnabled()

@@ -23,11 +23,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -36,11 +41,16 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.gabriele.pallino.ui.WritingGutter
 import com.gabriele.pallino.ui.reachIntoMargin
@@ -71,6 +81,8 @@ internal fun NoteWritingField(
     /** The top, in the window, of what floats over the bottom of the room (none: nothing). */
     floatingTop: () -> Float = { Float.POSITIVE_INFINITY },
     keyboardOptions: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+    /** Stretches of the text shown in colour, as they are typed (a task's day, #tags…); the text itself stays plain. */
+    marks: List<TextMark> = emptyList(),
 ) {
     val scroll = rememberScrollState()
     var focused by remember { mutableStateOf(false) }
@@ -137,9 +149,22 @@ internal fun NoteWritingField(
             .pointerInput(Unit) { detectTapGestures { writeAtTheEnd() } }
             .verticalScroll(scroll),
     ) {
+        val coloured = remember(marks) {
+            if (marks.isEmpty()) VisualTransformation.None else VisualTransformation { text ->
+                TransformedText(
+                    buildAnnotatedString {
+                        append(text)
+                        marks.forEach { m -> if (m.range.last < text.length) addStyle(SpanStyle(color = m.colour), m.range.first, m.range.last + 1) }
+                    },
+                    OffsetMapping.Identity,
+                )
+            }
+        }
+        val markPad = with(LocalDensity.current) { 3.dp.toPx() }
         BasicTextField(
             value = value,
             onTextLayout = { layout = it },
+            visualTransformation = coloured,
             onValueChange = onValueChange,
             textStyle = textStyle,
             cursorBrush = SolidColor(cursor),
@@ -155,13 +180,39 @@ internal fun NoteWritingField(
             decorationBox = { inner ->
                 Box(Modifier.padding(start = WritingGutter)) {
                     if (value.text.isEmpty()) Text(placeholder, style = textStyle, color = placeholderColor)
-                    inner()
+                    // the marks' backgrounds, round, behind their words
+                    Box(Modifier.drawBehind { layout?.let { l -> marks.forEach { drawMark(l, it, markPad) } } }) { inner() }
                 }
             },
         )
         // room under the text, enough for its last line to go up where writing is comfortable (comfortableScroll)
         val under = with(LocalDensity.current) { (scroll.viewportSize * 0.45f).toDp() }
         Spacer(Modifier.fillMaxWidth().height(maxOf(TAP_ROOM, under)))
+    }
+}
+
+/** A stretch of a text shown in [colour], on [background] with round corners. */
+internal class TextMark(val range: IntRange, val colour: Color, val background: Color)
+
+/** [m]'s background, a round box on each line it is on, a little wider than its words. */
+private fun DrawScope.drawMark(l: TextLayoutResult, m: TextMark, pad: Float) {
+    val n = l.layoutInput.text.length
+    val start = m.range.first.coerceIn(0, n)
+    val end = (m.range.last + 1).coerceIn(0, n)
+    if (start >= end) return
+    val first = l.getLineForOffset(start)
+    val last = l.getLineForOffset(end - 1)
+    for (line in first..last) {
+        val left = if (line == first) l.getBoundingBox(start).left else l.getLineLeft(line)
+        val right = if (line == last) l.getBoundingBox(end - 1).right else l.getLineRight(line)
+        val top = l.getLineTop(line)
+        val bottom = l.getLineBottom(line)
+        // as tall as the letters, not the whole line's height
+        val inset = (bottom - top) * 0.12f
+        drawRoundRect(
+            m.background, topLeft = Offset(left - pad, top + inset), size = Size(right - left + 2 * pad, bottom - top - 2 * inset),
+            cornerRadius = CornerRadius(pad * 2.5f),
+        )
     }
 }
 

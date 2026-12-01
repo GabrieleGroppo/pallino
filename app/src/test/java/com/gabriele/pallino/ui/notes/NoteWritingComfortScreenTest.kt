@@ -202,7 +202,7 @@ class NoteWritingComfortScreenTest {
             val itemTop = node.positionInRoot.y
             val itemBottom = itemTop + node.size.height
             val roomTop = bottom("Back")
-            val bar = rule.onNodeWithText("Checks").fetchSemanticsNode().boundsInRoot.top
+            val bar = rule.onNodeWithContentDescription("Style: Checks").fetchSemanticsNode().boundsInRoot.top
             assertTrue("$what at $itemTop..$itemBottom, under $roomTop", itemTop >= roomTop)
             assertTrue("$what at $itemTop..$itemBottom, above the bar at $bar", itemBottom <= bar)
         }
