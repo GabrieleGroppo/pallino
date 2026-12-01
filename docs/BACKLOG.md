@@ -60,7 +60,7 @@ Preferences, space schedules and the trash stay on each phone.
      instead of Pallino's `Header`); math, if it comes, as `markino-math`, so its library's license binds only that.
    - *Tests:* the ones above move with the code, plus the CommonMark and GFM spec examples of what it supports; what
      it leaves out on purpose (Setext headings, indented code, HTML, lines joined in paragraphs) is listed.
-   - *License and name:* Pallino is GPL-3.0; for the library it is the user's choice (GPL-3.0 the same, Apache-2.0
+   - *License and name:* Pallino is AGPL-3.0; for the library it is the user's choice (GPL-3.0 the same, Apache-2.0
      or MIT for any app). Group `it.gabrielegroppo.markino`, its own GitHub repository.
    - *Steps:* the API and flavour in Pallino; the module in this repository (an included build); the repository of
      its own, Maven Central 0.1; Pallino on the published version.
