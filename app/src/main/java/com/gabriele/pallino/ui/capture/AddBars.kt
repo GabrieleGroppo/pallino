@@ -46,9 +46,12 @@ internal fun TaskBar(
     }
 }
 
-/** Writing a list: its ticks or dots and the indent of the item with the cursor, as on its page, then its [project]. */
+/**
+ * A list's bar: its ticks or dots and the indent of the item with the cursor, as on its page, then its [project] and
+ * the shortcuts of its title ([tiles]: tags, the date), which open their choices above the bar.
+ */
 @Composable
-internal fun ListBar(list: ListDraft, project: Tile?, h: Header, modifier: Modifier = Modifier) = EditorBar(h, "List", modifier) {
+internal fun ListBar(list: ListDraft, project: Tile?, h: Header, modifier: Modifier = Modifier, tiles: List<Tile> = emptyList()) = EditorBar(h, "List", modifier) {
     Group {
         val checks = list.style == ListStyle.Checks
         BarButton(if (checks) AppIcons.Todo else AppIcons.Bullets, if (checks) "Checks: switch to bullets" else "Bullets: switch to checks", h) {
@@ -57,5 +60,6 @@ internal fun ListBar(list: ListDraft, project: Tile?, h: Header, modifier: Modif
         BarButton(AppIcons.Indent, "Indent", h, enabled = list.canIndent(list.focused)) { list.focused?.let(list::indent) }
         BarButton(AppIcons.Outdent, "Outdent", h, enabled = list.canOutdent(list.focused)) { list.focused?.let(list::outdent) }
     }
-    project?.let { Group { BarTile(it, h) } }
+    val more = listOfNotNull(project) + tiles
+    if (more.isNotEmpty()) Group { more.forEach { BarTile(it, h) } }
 }

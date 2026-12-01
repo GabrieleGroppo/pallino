@@ -164,6 +164,27 @@ class TaskParse(
         (before?.range?.first ?: m.range.first)..m.range.last
     }
 
+    /**
+     * What is read in the text, and where: each stretch with what it is, without the spaces around it. Add colours
+     * them as they are typed, as the guide's legend does; where two overlap, the later one shows.
+     */
+    val marks: List<Pair<TaskMark, IntRange>> by lazy {
+        buildList {
+            repeatMatch?.let { add(TaskMark.Repeat to it.range) }
+            dateRange?.let { add(TaskMark.Day to it) }
+            partMatch?.let { add(TaskMark.Time to it.range) }
+            timeRange?.let { add(TaskMark.Time to it) }
+            deadlineMatch?.let { add(TaskMark.Deadline to it.range) }
+            reminderMatches.forEach { add(TaskMark.Reminder to it.range) }
+            prioMatch?.let { add(TaskMark.Priority to it.range) }
+            projectMatch?.let { add(TaskMark.Project to it.range) }
+            tagMatches.forEach { add(TaskMark.Tag to it.range) }
+            whoMatch?.let { add(TaskMark.Person to it.range) }
+            locMatch?.let { add(TaskMark.Place to it.range) }
+            durationRange?.let { add(TaskMark.Duration to it) }
+        }.map { (mark, range) -> mark to range.trimmedIn(src) }.filter { (_, range) -> !range.isEmpty() }
+    }
+
     private fun without(ranges: List<IntRange?>): String {
         val chars = src.toCharArray()
         ranges.filterNotNull().forEach { r -> for (i in r) if (i in chars.indices) chars[i] = ' ' }
@@ -404,6 +425,15 @@ fun dropEmptyToken(text: String, cursor: Int, prefix: String): TextEdit? {
 }
 
 fun String.cap(): String = replaceFirstChar { it.uppercase() }
+
+/** This range of [s] without the spaces at its ends, and inside it (a lowercase text can be a little longer). */
+private fun IntRange.trimmedIn(s: String): IntRange {
+    var a = first.coerceAtLeast(0)
+    var b = last.coerceAtMost(s.length - 1)
+    while (a <= b && s[a].isWhitespace()) a++
+    while (b >= a && s[b].isWhitespace()) b--
+    return a..b
+}
 
 /** "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov". */
 fun dateWordLabel(word: String): String =

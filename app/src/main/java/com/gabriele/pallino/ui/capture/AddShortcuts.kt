@@ -159,7 +159,7 @@ internal fun shortcutTiles(
     // a task's: it opens [s], on a sheet from a tile or above the bar
     fun shortcut(t: QuickToggle, s: Shortcut, set: Boolean, sub: String) =
         t to Tile(quickToggleLabel(t), quickToggleIcon(t), set, sub, open = s == opened) { open(s) }
-    val date = tile(QuickToggle.Date, false, today.format(NOTE_DATE)) { open(Shortcut.InsertDate) }
+    val date = shortcut(QuickToggle.Date, Shortcut.InsertDate, false, today.format(NOTE_DATE))
     return when (mode) {
         AddMode.Task -> {
             val who = ui.withPerson(parse.toTask(ui.space?.id ?: SpaceId(""))).who
@@ -176,7 +176,7 @@ internal fun shortcutTiles(
             )
         }
         AddMode.Note -> listOfNotNull(
-            tagsTile(noteTags(state.body.text), open),
+            tagsTile(noteTags(state.body.text), open, opened),
             date,
             tile(QuickToggle.Todo, false, TODO_MARKER.trim(), onClick = startTodo),
             tile(QuickToggle.Photo, readingPhoto, if (readingPhoto) "Reading…" else "Its text") { if (!readingPhoto) readPhoto() },
@@ -184,14 +184,15 @@ internal fun shortcutTiles(
                 tile(QuickToggle.Template, false, "${t.size} " + if (t.size == 1) "template" else "templates") { open(Shortcut.Template) }
             },
         ).toMap()
-        AddMode.Bookmark -> mapOf(tagsTile(noteTags(state.body.text), open), date)
-        AddMode.List -> mapOf(tagsTile(noteTags(state.title.text), open), date)
+        AddMode.Bookmark -> mapOf(tagsTile(noteTags(state.body.text), open, opened), date)
+        AddMode.List -> mapOf(tagsTile(noteTags(state.title.text), open, opened), date)
     }
 }
 
-private fun tagsTile(tags: List<String>, open: (Shortcut) -> Unit) = QuickToggle.Tags to Tile(
+private fun tagsTile(tags: List<String>, open: (Shortcut) -> Unit, opened: Shortcut?) = QuickToggle.Tags to Tile(
     quickToggleLabel(QuickToggle.Tags), quickToggleIcon(QuickToggle.Tags), tags.isNotEmpty(),
     if (tags.isEmpty()) "None" else "#" + tags[0] + if (tags.size > 1) " +${tags.size - 1}" else "",
+    open = opened == Shortcut.Tags,
 ) { open(Shortcut.Tags) }
 
 /** Writes [s] as the task, the cursor at its end: a step of Undo of its own. */

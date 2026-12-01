@@ -166,7 +166,8 @@ class AddShortcutsScreenTest {
         val data = TestData()
         data.store.showShortcutTiles = false
         rule.setContent { CaptureScreen(data, CaptureState().apply { isNote = true; isList = true }, Toaster()) }
-        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Style: Checks").fetchSemanticsNodes().isNotEmpty() }
+        // a list's bar: its style, and no tags
+        rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription("Checks: switch to bullets").fetchSemanticsNodes().isNotEmpty() }
         gone("Tags: None")
         gone("More quick toggles")
     }

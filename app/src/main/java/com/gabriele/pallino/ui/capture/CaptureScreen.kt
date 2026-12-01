@@ -156,15 +156,10 @@ import com.gabriele.pallino.ui.common.HoldPageGestures
 import com.gabriele.pallino.data.Space
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.gabriele.pallino.data.ProjectId
-import com.gabriele.pallino.logic.whenLabel
-import com.gabriele.pallino.logic.deadlineLabel
 import com.gabriele.pallino.data.ME
-import com.gabriele.pallino.data.whoLabel
-import com.gabriele.pallino.data.Task
 import com.gabriele.pallino.data.NoteType
 import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.logic.TaskParse
-import com.gabriele.pallino.logic.prioLabel
 import com.gabriele.pallino.logic.buildNote
 import com.gabriele.pallino.ui.notes.noteTextTyped
 import com.gabriele.pallino.ui.notes.NotePreview
@@ -840,9 +835,12 @@ fun CaptureScreen(
     // has its own, it stays at the bottom and goes up and down with the keyboard; a shortcut opens its choices right
     // above it, without the keyboard going down, and another switches them ----------
     val taskBar = mode == AddMode.Task && prefs.keyboardBar
+    // a list has its own, as tasks do: its style and indent, Project, its tags and the date
+    val listBar = mode == AddMode.List && prefs.keyboardBar
+    val bar = taskBar || listBar
     // another mode, or the bar turned off: no choices left open
-    LaunchedEffect(taskBar) {
-        if (!taskBar) {
+    LaunchedEffect(mode, bar) {
+        if (!bar) {
             barPanel = null
             prefixFor = null
         }
@@ -881,7 +879,8 @@ fun CaptureScreen(
     // the calendar or the clock of a choice above the bar: once the keyboard is down, if it is up
     fun openPicker(show: () -> Unit) {
         if (!showKb) return show()
-        keyboardBack = true
+        // a task's text takes the focus back once the picker closes
+        keyboardBack = taskFocused
         keyboard?.hide()
         pickerAfterKeyboard = show
     }
@@ -922,7 +921,7 @@ fun CaptureScreen(
     val shortcutMap = if (!prefs.shortcutTiles) emptyMap() else shortcutTiles(
         mode, parse, state, ui, today,
         // a task's bar opens the choices above it; a tile, its sheet
-        open = { if (taskBar) toggleBarPanel(it) else shortcut = it },
+        open = { if (bar) toggleBarPanel(it) else shortcut = it },
         opened = if (typingProject != null) null else typedShortcut ?: barPanel,
         startTodo = {
             val b = state.body
@@ -950,10 +949,7 @@ fun CaptureScreen(
     val taskBarTiles = (shortcutMap + listOfNotNull(projectPill?.let { QuickToggle.Project to it })).let { byToggle -> order.mapNotNull { byToggle[it] } }
 
     // ---------- feedback row ----------
-    val taskPreview = !isNote && state.preview
     val chips: List<String> = when {
-        // the task preview already shows what was understood
-        taskPreview -> emptyList()
         isNote -> buildList {
             if (isList) {
                 val n = listItems(noteText).size
@@ -968,7 +964,7 @@ fun CaptureScreen(
     }
 
     val suggest: Pair<String, () -> Unit>? = when {
-        listening || taskPreview -> null
+        listening -> null
         !isNote && (text.contains('\n') || text.length > 120) -> "Looks like a note · switch" to { setMode(AddMode.Note) }
         isNote && !isList && !isBookmark && parse.dateSet && !body.contains('\n') && body.length < 90 -> "Looks like a task · switch" to { setMode(AddMode.Task) }
         else -> null
@@ -1053,17 +1049,14 @@ fun CaptureScreen(
                     val endPad = 36.dp
                     when {
                         listening || state.transcribing -> ListeningView(locked, state.transcribing, state.heard, h)
-                        !isNote && state.preview -> TaskPreview(
-                            // who as the space knows them (@anna → Anna Maria), before the task is saved
-                            ui.withPerson(parse.toTask(idx)), projectNow?.name, h,
-                            Modifier.fillMaxSize().padding(top = 4.dp, end = endPad),
-                        ) { state.preview = false }
                         // the editor of notes, for a task too: big words, and the task's shortcuts on the bar over the keyboard
                         !isNote -> NoteWritingField(
                             value = state.text,
                             onValueChange = { state.type(it, note = false) },
-                            textStyle = TextStyle(color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp),
+                            textStyle = TextStyle(color = h.fg, fontSize = 24.sp, fontWeight = FontWeight.Medium, lineHeight = 31.sp, letterSpacing = (-0.3).sp),
                             cursor = h.fg,
+                            // what is read in it, each in its colour as it is typed: what Preview used to show
+                            marks = remember(parse, h.fg) { taskTextMarks(parse, h.fg) },
                             placeholder = "What needs doing?",
                             placeholderColor = h.fg.copy(alpha = 0.8f),
                             description = "Task",
@@ -1176,9 +1169,9 @@ fun CaptureScreen(
                         }
 
                         // Preview ↔ Edit floats above the send button, as on a note's page; a list has none (its
-                        // editor already shows it as it is)
+                        // editor already shows it as it is), nor has a task (what is read is coloured as it is typed)
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            if (!isList && !isBookmark && (hasText || state.preview) && !listening && !state.transcribing) {
+                            if (isNote && !isList && !isBookmark && (hasText || state.preview) && !listening && !state.transcribing) {
                                 val on = state.preview
                                 Pill(
                                     onClick = { togglePreview() },
@@ -1293,7 +1286,7 @@ fun CaptureScreen(
         // list's (rounded at the top, as the tiles' panel)
         @Composable
         fun SuggestionRow(title: String, content: @Composable RowScope.() -> Unit) =
-            if (taskBar) PanelSurface { ChipRow(title, content = content) }
+            if (bar) PanelSurface { ChipRow(title, content = content) }
             else ChipRow(title, Modifier.background(Ink.Surface, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)), height = 64.dp, content = content)
         val typedRow: (@Composable () -> Unit)? = when {
             // writing "&…": the space's projects that match, or a new one
@@ -1411,7 +1404,7 @@ fun CaptureScreen(
             }
             else -> null
         }
-        if (taskBar) {
+        if (bar) {
             Column(
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1430,13 +1423,13 @@ fun CaptureScreen(
                         cur, onClose = { closeBarPanel() },
                     )
                 }
-                TaskBar(
+                if (taskBar) TaskBar(
                     taskBarTiles, h,
                     canUndo = state.taskHistory.canUndo,
                     canRedo = state.taskHistory.canRedo,
                     onUndo = { state.undo(note = false, back = true) },
                     onRedo = { state.undo(note = false, back = false) },
-                )
+                ) else ListBar(list, projectPill, h, tiles = order.mapNotNull { shortcutMap[it] })
             }
         } else if (!showKb) {
             // the quick toggles' panel has round top corners
@@ -1469,11 +1462,6 @@ fun CaptureScreen(
                     readingPhoto = readingPhoto,
                     leading = projectPill?.takeIf { prefs.keyboardBar }?.let { t -> { BarTile(t, h) } },
                 )
-            }
-        } else if (mode == AddMode.List && prefs.keyboardBar) {
-            // writing a list: its ticks or dots and the items' indent, as on its page
-            Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                ListBar(list, projectPill, h)
             }
         } else if (prefs.keyboardBar && pills.isNotEmpty()) {
             Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -1602,49 +1590,6 @@ private fun Segment(label: String, icon: ImageVector, on: Boolean, h: Header, on
         Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
         // only the selected mode shows its name, so three modes fit next to the space switcher
         if (on) Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-/**
- * The task as it will be saved: the title without the shortcuts, and what they set. Tapping it goes back
- * to writing.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TaskPreview(task: Task, project: String?, h: Header, modifier: Modifier, onEdit: () -> Unit) {
-    Column(
-        modifier.clickable(onClickLabel = "Edit the task", onClick = onEdit),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        if (task.title.isBlank()) {
-            Text("Nothing to preview yet", color = h.fg.copy(alpha = 0.8f), fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp)
-            return@Column
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.padding(top = 6.dp).size(26.dp).border(2.5.dp, h.fg, CircleShape))
-            Text(task.title, color = h.fg, fontSize = 28.sp, fontWeight = FontWeight.Medium, lineHeight = 35.sp, letterSpacing = (-0.3).sp)
-        }
-        val today = LocalToday.current
-        val facts = buildList {
-            whenLabel(task, today)?.let { add(AppIcons.Cal to it) }
-            task.duration?.let { add(AppIcons.Hourglass to durationLabel(it)) }
-            task.recurrence?.let { add(AppIcons.Repeat to it.label) }
-            deadlineLabel(task)?.let { add(AppIcons.Deadline to "Deadline $it") }
-            if (task.prio < 4) add(AppIcons.FlagFilled to prioLabel(task.prio))
-            project?.let { add(AppIcons.Folder to it) }
-            task.tags.forEach { add(AppIcons.Tag to "#$it") }
-            if (task.who.isNotEmpty()) add(AppIcons.Person to whoLabel(task.who))
-            if (task.location.isNotEmpty()) add(AppIcons.Place to task.location)
-            task.reminders.forEach { add(AppIcons.Bell to reminderLabel(it, today)) }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            facts.forEach { (icon, label) ->
-                Pill(onClick = null, background = h.fill, height = 36.dp, startPad = 12.dp, endPad = 14.dp) {
-                    Icon(icon, null, tint = h.fg, modifier = Modifier.size(16.dp))
-                    Text(label, color = h.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-        }
     }
 }
 

@@ -27,8 +27,12 @@ Tests, docs, refactors and CI get no line.
   the bottom and goes up and down with the keyboard, instead of giving way to tiles under the text. A shortcut opens
   its choices right above the bar, with no sheet and without the keyboard going down, and another shortcut switches
   them; Remove takes away what is written. While you write, Reminder, Duration, Person, Place and Tags start their `;`,
-  `~`, `@`, `at` or `#` in the task, and the choices follow what you type after it, as when you type it yourself. With
-  that bar off in Profile → Quick toggles, the tiles and their sheets are back.
+  `~`, `@`, `at` or `#` in the task, and the choices follow what you type after it, as when you type it yourself. The
+  calendar and the clock wait for the keyboard to be down. A list has the same bar, with its style, indent, tags and
+  date.
+- What Add reads in a task is coloured as you type it, as in the guide of Pallino on the web (a day blue, a priority
+  red, a #tag purple…), so a task no longer has Preview; its text is a little smaller.
+- Profile no longer has Quick toggles and Quick toggle order, for now: what they were set to stays as it was.
 - The space on Add, and on the sheet that saves a shared link, opens a menu of the spaces to pick from, each with its
   colour, instead of going on to the next one at each tap.
 
