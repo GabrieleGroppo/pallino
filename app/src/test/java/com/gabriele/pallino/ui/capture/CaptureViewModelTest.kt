@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.capture
 
+import com.gabriele.pallino.logic.tagsIn
 import androidx.lifecycle.ViewModelStore
 import com.gabriele.pallino.data.*
 import com.gabriele.pallino.data.projects.MAX_PROJECTS

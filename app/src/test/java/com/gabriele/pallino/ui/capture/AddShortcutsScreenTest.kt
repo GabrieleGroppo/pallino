@@ -99,12 +99,13 @@ class AddShortcutsScreenTest {
             body = TextFieldValue("Ideas", TextRange(5))
         }
         val today = java.time.LocalDate.now().format(com.gabriele.pallino.logic.notes.NOTE_DATE)
-        show(state = state, first = "Date: $today")
+        show(state = state, first = "Formatting")
         // the formatting of a note's page, at the bottom with the keyboard down, and no tiles
-        rule.onNodeWithContentDescription("Formatting").assertExists()
         gone("More quick toggles")
 
-        rule.onNodeWithContentDescription("Date: $today").performClick()
+        // the date is in More, its choices above the bar
+        rule.onNodeWithContentDescription("More formatting").performScrollTo().performClick()
+        rule.onNodeWithText("Date").performClick()
         rule.onNode(hasText(today) and hasClickAction()).performClick()
         assertEquals("Ideas $today", state.body.text)
         rule.onAllNodes(hasText(today) and hasClickAction()).assertCountEquals(0)

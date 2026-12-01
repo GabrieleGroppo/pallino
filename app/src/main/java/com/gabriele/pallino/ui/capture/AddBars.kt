@@ -57,11 +57,19 @@ internal fun TaskBar(
 @Composable
 internal fun ListBar(
     list: ListDraft, tiles: List<Tile>, h: Header, styleOpen: Boolean, onStyle: () -> Unit, modifier: Modifier = Modifier,
+    /** An item moved in or out: a list's page saves it. */
+    onChanged: () -> Unit = {},
 ) = EditorBar(h, "List", modifier) {
     Group {
         BarButton(listStyleIcon(list.style), "Style: ${listStyleLabel(list.style)}", h, open = styleOpen, onClick = onStyle)
-        BarButton(AppIcons.Indent, "Indent", h, enabled = list.canIndent(list.focused)) { list.focused?.let(list::indent) }
-        BarButton(AppIcons.Outdent, "Outdent", h, enabled = list.canOutdent(list.focused)) { list.focused?.let(list::outdent) }
+        BarButton(AppIcons.Indent, "Indent", h, enabled = list.canIndent(list.focused)) {
+            list.focused?.let(list::indent)
+            onChanged()
+        }
+        BarButton(AppIcons.Outdent, "Outdent", h, enabled = list.canOutdent(list.focused)) {
+            list.focused?.let(list::outdent)
+            onChanged()
+        }
     }
     if (tiles.isNotEmpty()) Group { tiles.forEach { BarTile(it, h) } }
 }

@@ -307,3 +307,10 @@ fun listTitleFrom(body: String): String {
     val names = listItems(stripProjects(stripTags(body))).filter { it.level == 0 }.map { plainText(it.text) }.filter { it.isNotBlank() }
     return if (names.isEmpty()) "New list" else shortTitle(names.joinToString(", "))
 }
+
+/** The tags used in [space] by its tasks and notes (not templates), the most used first, as first written. */
+fun tagsIn(space: SpaceId, tasks: List<Task>, notes: List<Note>): List<String> =
+    (tasks.filter { it.space == space }.flatMap { it.tags } + notes.filter { it.space == space && !it.isTemplate }.flatMap { it.tags })
+        .groupBy { it.lowercase() }.values
+        .sortedByDescending { it.size }
+        .map { it.first() }

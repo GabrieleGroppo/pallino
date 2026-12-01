@@ -23,6 +23,7 @@ import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.data.tasks.Proposed
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
+import com.gabriele.pallino.logic.tagsIn
 import com.gabriele.pallino.logic.notes.ExtractNoteTasks
 import com.gabriele.pallino.logic.notes.ReadPhotoText
 import com.gabriele.pallino.data.ai.PhotoReading
@@ -92,6 +93,8 @@ data class NoteUiState(
     val similar: List<Pair<Note, Double>> = emptyList(),
     /** The templates "@" can insert while writing (every space's but this one). */
     val templates: List<Note> = emptyList(),
+    /** The tags of the space's tasks and notes, the most used first: what Tags offers while writing. */
+    val tags: List<String> = emptyList(),
     /** The tasks "Extract tasks" proposes, while its sheet is open. */
     val candidates: List<Proposed>? = null,
     val extracting: Boolean = false,
@@ -253,6 +256,7 @@ class NoteViewModel(
     private data class Around(
         val review: Review, val places: List<String>, val similar: List<Pair<Note, Double>>, val templates: List<Note>,
         val longText: FromText?, val pictures: Map<String, Picture> = emptyMap(), val cursor: NoteCursor? = null,
+        val tags: List<String> = emptyList(),
     )
 
     /**
@@ -275,11 +279,19 @@ class NoteViewModel(
         }
         .onStart { emit(emptyMap()) }
 
+    /** The tags of the note's space, for Tags while writing, as Add has them. */
+    private val spaceTags: Flow<List<String>> = combine(
+        theNote.map { it?.space }.distinctUntilChanged(), tasks.observeTasks(), notes.observeNotes(),
+    ) { space, taskItems, noteItems -> space?.let { tagsIn(it, taskItems, noteItems) }.orEmpty() }
+        .distinctUntilChanged()
+        .onStart { emit(emptyList()) }
+
     private val around = combine(
         combine(review, placeNames, similar, notes.observeTemplates().map { all -> all.filter { it.id != id } }, longText, ::Around),
         pictures,
         cursor,
-    ) { a, p, c -> a.copy(pictures = p, cursor = c) }
+        spaceTags,
+    ) { a, p, c, t -> a.copy(pictures = p, cursor = c, tags = t) }
 
     val uiState: StateFlow<NoteUiState> = combine(
         theNote, tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), around,
@@ -288,7 +300,7 @@ class NoteViewModel(
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
             projects = projectList.filter { it.space == note.space }, linkedTasks = taskItems.count { it.noteId == id },
-            similar = alike, templates = templates, candidates = proposed.proposals,
+            similar = alike, templates = templates, tags = a.tags, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces, pictures = a.pictures,
             cursor = a.cursor,

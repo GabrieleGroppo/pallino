@@ -154,6 +154,14 @@ import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.buildNote
 import com.gabriele.pallino.ui.notes.noteTextTyped
+import com.gabriele.pallino.ui.notes.BarPanel
+import com.gabriele.pallino.ui.notes.PanelSurface
+import com.gabriele.pallino.ui.notes.ChipRow
+import com.gabriele.pallino.ui.notes.PanelChip
+import com.gabriele.pallino.ui.notes.DayPickerOverlay
+import com.gabriele.pallino.ui.notes.TimePickerOverlay
+import com.gabriele.pallino.ui.notes.Pickers
+import com.gabriele.pallino.ui.notes.PickerLayer
 import com.gabriele.pallino.ui.notes.NotePreview
 import com.gabriele.pallino.ui.notes.NoteText
 import com.gabriele.pallino.logic.listItems
@@ -185,8 +193,6 @@ import com.gabriele.pallino.logic.notes.formatText
 private val LEADING_HEADING = Regex("^#\\s+(.+)")
 private val LINE_MARKS = Regex("^[\\s>#*-]*(\\[[ xX]]\\s*)?")
 
-/** How long the calendar or the clock, asked for while the keyboard is up, waits for it to be down, at most. */
-private const val KEYBOARD_DOWN_MS = 600L
 
 
 /**
@@ -387,13 +393,8 @@ fun CaptureScreen(
     // them, while nothing is typed after it
     var barPanel by remember { mutableStateOf<Shortcut?>(null) }
     var prefixFor by remember { mutableStateOf<Shortcut?>(null) }
-    // the calendar and the clock a choice above the bar opens, with what to do with the day or the time picked
-    var pickDay by remember { mutableStateOf<((LocalDate) -> Unit)?>(null) }
-    var pickTime by remember { mutableStateOf<Pair<LocalTime, (LocalTime) -> Unit>?>(null) }
-    // asked for while the keyboard is up: it goes down first and the picker comes up after, over Add, not under the
-    // keyboard; once the picker is closed, the keyboard is back for writing
-    var pickerAfterKeyboard by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var keyboardBack by remember { mutableStateOf(false) }
+    // the calendar and the clock a choice above the bar opens, over Add, as on a note's page
+    val pickers = remember { Pickers() }
     // a to-do started from its quick toggle: the note's text takes the focus, to write it
     var focusBody by remember { mutableStateOf(false) }
     // the text of a photo from the system's picker, written in the note where the cursor is; the photo isn't kept
@@ -856,14 +857,16 @@ fun CaptureScreen(
         dropPrefix()
         barPanel = null
     }
-    // the calendar or the clock of a choice above the bar: once the keyboard is down, if it is up
-    fun openPicker(show: () -> Unit) {
-        if (!showKb) return show()
-        // a task's text takes the focus back once the picker closes
-        keyboardBack = taskFocused
-        keyboard?.hide()
-        pickerAfterKeyboard = show
-    }
+    // the calendar or the clock of a choice above the bar: once the keyboard is down, if it is up; a task's text takes
+    // the focus back once the picker closes
+    fun openPicker(show: () -> Unit) = pickers.open(
+        showKb, hideKeyboard = { keyboard?.hide() },
+        back = if (taskFocused) ({
+            runCatching { taskFocus.requestFocus() }
+            keyboard?.show()
+        }) else null,
+        show = show,
+    )
     // a shortcut of the bar: its choices above it, or closed when they were open
     fun toggleBarPanel(s: Shortcut) {
         val was = barPanel
@@ -1298,8 +1301,8 @@ fun CaptureScreen(
                 open != null -> BarPanel(
                     shortcutContent(
                         open, mode, parse, state, ui, cur, today, clock,
-                        pickDay = { pick -> openPicker { pickDay = pick } },
-                        pickTime = { initial, pick -> openPicker { pickTime = initial to pick } },
+                        pickDay = { pick -> openPicker { pickers.day = pick } },
+                        pickTime = { initial, pick -> openPicker { pickers.time = initial to pick } },
                         close = { closeBarPanel() },
                     ),
                     cur, onClose = { closeBarPanel() },
@@ -1329,7 +1332,12 @@ fun CaptureScreen(
                                 onPicture = addPicture?.let { { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
                                 onPhotoText = { if (!readingPhoto) pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                                 readingPhoto = readingPhoto,
-                                leading = pageBarTiles.takeIf { it.isNotEmpty() }?.let { tiles -> { tiles.forEach { BarTile(it, h) } } },
+                                leading = projectPill?.let { t -> { BarTile(t, h) } },
+                                // the tags and the date in More, the templates at the end: their choices above the bar
+                                onTags = { toggleBarPanel(Shortcut.Tags) }.takeIf { prefs.shortcutTiles },
+                                onDate = { toggleBarPanel(Shortcut.InsertDate) }.takeIf { prefs.shortcutTiles },
+                                onTemplate = { toggleBarPanel(Shortcut.Template) }.takeIf { prefs.shortcutTiles && usableTemplates(ui).isNotEmpty() },
+                                templateOpen = barPanel == Shortcut.Template,
                             )
                         }
                         AddMode.Bookmark -> if (pageBarTiles.isNotEmpty()) EditorBar(h, "Bookmark") { Group { pageBarTiles.forEach { BarTile(it, h) } } }
@@ -1419,28 +1427,7 @@ fun CaptureScreen(
     }
 
 
-    val ime = WindowInsets.ime
-    val density = LocalDensity.current
-    LaunchedEffect(pickerAfterKeyboard) {
-        val show = pickerAfterKeyboard ?: return@LaunchedEffect
-        // the keyboard all the way down: the picker is heavy to make, and made sooner it would stop the keyboard
-        // halfway. One plugged in has none on screen to wait for, so not for long
-        withTimeoutOrNull(KEYBOARD_DOWN_MS) { snapshotFlow { ime.getBottom(density) }.first { it == 0 } }
-        // the task lets go of the focus, now that the keyboard is down: kept, it brings the keyboard back up for a
-        // moment as the picker comes; it gets it back when the picker closes
-        focusManager.clearFocus()
-        pickerAfterKeyboard = null
-        show()
-    }
-    // the picker closed: back to writing, if it was being written
-    fun pickerClosed() {
-        if (!keyboardBack) return
-        keyboardBack = false
-        runCatching { taskFocus.requestFocus() }
-        keyboard?.show()
-    }
-    pickDay?.let { pick -> DayPickerOverlay(onPick = pick, onDismiss = { pickDay = null; pickerClosed() }) }
-    pickTime?.let { (initial, pick) -> TimePickerOverlay(initial, onPick = pick, onDismiss = { pickTime = null; pickerClosed() }) }
+    PickerLayer(pickers)
 
     heardTasks?.let { tasks ->
         HeardTasksSheet(

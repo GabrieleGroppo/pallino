@@ -1,5 +1,15 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.logic.noteTags
+import com.gabriele.pallino.data.settings.QuickToggle
+import com.gabriele.pallino.ui.capture.quickToggleIcon
+import com.gabriele.pallino.ui.capture.quickToggleLabel
+import com.gabriele.pallino.ui.capture.Tile
+import com.gabriele.pallino.ui.capture.ListBar
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import com.gabriele.pallino.ui.LocalClock
 import com.gabriele.pallino.ui.menu.AddButton
 import com.gabriele.pallino.ui.menu.MenuActions
 import com.gabriele.pallino.ui.menu.MenuBar
@@ -655,6 +665,13 @@ fun NoteDetailScreen(
     var title by remember(noteId) { mutableStateOf(TextFieldValue(state.shownTitle)) }
     var body by remember(noteId) { mutableStateOf(TextFieldValue(note.body, TextRange(note.body.length))) }
     val bodyFocus = remember(noteId) { FocusRequester() }
+    // the choices of the tags, the date and a template above the bar, as on Add, and the calendar they open
+    var choice by remember(noteId) { mutableStateOf<TextChoice?>(null) }
+    // a list's style, from the choices above its bar
+    var listStyleOpen by remember(noteId) { mutableStateOf(false) }
+    val pickers = remember(noteId) { Pickers() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val clock = LocalClock.current
     // the top of Preview floating at the bottom while a list is written, in the window: its items keep clear of it (a
     // text's bar is under the room it is written in)
     var floatingTop by remember(noteId) { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
@@ -1065,61 +1082,98 @@ fun NoteDetailScreen(
                 // writing, the page is all for the text: no row under it, Preview (and a picture) float on the page. Only a
                 // list keeps the row of its ticks or dots and indent, which it is edited with; the floating Preview is at
                 // its end
-                if (listDraft != null) {
-                    val actionsScroll = rememberScrollState()
-                    Row(
-                        Modifier.padding(end = 64.dp).fadeScrollEdges(actionsScroll).horizontalScroll(actionsScroll),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        listDraft?.let { d ->
-                            // ticks, dots or numbers, from a menu
-                            var styles by remember { mutableStateOf(false) }
-                            Box {
-                                RowChip(listStyleIcon(d.style), listStyleLabel(d.style), h) { styles = true }
-                                DropdownMenu(expanded = styles, onDismissRequest = { styles = false }, shape = RoundedCornerShape(16.dp), containerColor = Ink.Elevated) {
-                                    ListStyle.entries.forEach { st ->
-                                        DropdownMenuItem(
-                                            text = { Text(listStyleLabel(st), color = Ink.Text, fontSize = 15.sp, fontWeight = if (st == d.style) FontWeight.Bold else null) },
-                                            onClick = {
-                                                styles = false
-                                                d.style = st
-                                                setBody(d.body())
-                                            },
-                                            leadingIcon = { Icon(listStyleIcon(st), null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
-                                            trailingIcon = if (st == d.style) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
-                                        )
-                                    }
-                                }
-                            }
-                            RowChip(AppIcons.Indent, "Indent", h) { d.focused?.let { d.indent(it); setBody(d.body()) } }
-                            RowChip(AppIcons.Outdent, "Outdent", h) { d.focused?.let { d.outdent(it); setBody(d.body()) } }
+                if (listDraft != null) listDraft?.let { d ->
+                    val keyboardUp = WindowInsets.isImeVisible
+                    // what changes the title: its tags and the date at its end, as on Add
+                    fun titleChoice(open: TextChoice) = textChoices(
+                        open, title, write = { v -> title = v; save(t = v.text) }, atEnd = true,
+                        spaceTags = state.tags, templates = emptyList(), spaces = state.spaces, clock = clock,
+                        pickDay = { pick -> pickers.open(keyboardUp, hideKeyboard = { keyboard?.hide() }, back = null) { pickers.day = pick } },
+                        close = { choice = null },
+                    )
+                    Column(Modifier.padding(end = 64.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        when {
+                            listStyleOpen -> BarPanel(listStyleChoices(d.style) { st -> d.style = st; setBody(d.body()) }, c, onClose = { listStyleOpen = false })
+                            choice != null -> choice?.let { open -> BarPanel(titleChoice(open), c, onClose = { choice = null }) }
                         }
+                        val titleTags = noteTags(title.text)
+                        // the same bar as on Add: its style, the indent of the item being written, then the title's tags and date
+                        ListBar(
+                            d,
+                            listOf(
+                                Tile(quickToggleLabel(QuickToggle.Tags), quickToggleIcon(QuickToggle.Tags), titleTags.isNotEmpty(),
+                                    if (titleTags.isEmpty()) "None" else "#" + titleTags.first(), open = choice == TextChoice.Tags) {
+                                    listStyleOpen = false
+                                    choice = if (choice == TextChoice.Tags) null else TextChoice.Tags
+                                },
+                                Tile(quickToggleLabel(QuickToggle.Date), quickToggleIcon(QuickToggle.Date), false, "", open = choice == TextChoice.Date) {
+                                    listStyleOpen = false
+                                    choice = if (choice == TextChoice.Date) null else TextChoice.Date
+                                },
+                            ),
+                            h, styleOpen = listStyleOpen,
+                            onStyle = {
+                                choice = null
+                                listStyleOpen = !listStyleOpen
+                            },
+                            onChanged = { setBody(d.body()) },
+                        )
                     }
                 }
 
-                // writing a text: the bar of what Markdown writes, over the keyboard, and Preview at its end
-                if (editing && listDraft == null && !isList) Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    val formatting = remember(body.text, body.selection) { formatState(body.text, body.selection.min, body.selection.max) }
-                    Box(Modifier.weight(1f)) {
-                        FormatBar(
-                            formatting, h, ::format,
-                            canUndo = history.canUndo,
-                            canRedo = history.canRedo,
-                            onUndo = { history.undo(body)?.let { body = it; save(b = it.text) } },
-                            onRedo = { history.redo(body)?.let { body = it; save(b = it.text) } },
-                            onPicture = { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                            onPhotoText = if (isBookmark) null else ({
-                                if (!readingPhoto) pickPhotoText.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                            }),
-                            readingPhoto = readingPhoto,
+                // writing a text: the bar of what Markdown writes, over the keyboard, and Preview at its end; the choices of
+                // the tags, the date and a template right above it, as on Add
+                if (!editing) choice = null
+                if (editing && listDraft == null && !isList) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val keyboardUp = WindowInsets.isImeVisible && bodyFocused
+                    choice?.let { open ->
+                        BarPanel(
+                            textChoices(
+                                open, body, write = { write(it, step = true) }, atEnd = false,
+                                spaceTags = state.tags, templates = state.templates, spaces = state.spaces, clock = clock,
+                                pickDay = { pick ->
+                                    pickers.open(
+                                        keyboardUp, hideKeyboard = { keyboard?.hide() },
+                                        back = {
+                                            runCatching { bodyFocus.requestFocus() }
+                                            keyboard?.show()
+                                        },
+                                    ) { pickers.day = pick }
+                                },
+                                close = { choice = null },
+                            ),
+                            c, onClose = { choice = null },
                         )
                     }
-                    RoundIconButton(AppIcons.Eye, "Preview", { finishEditing() }, size = 56.dp, background = h.strong, tint = h.onStrong)
+                    fun toggle(t: TextChoice) {
+                        choice = if (choice == t) null else t
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        val formatting = remember(body.text, body.selection) { formatState(body.text, body.selection.min, body.selection.max) }
+                        Box(Modifier.weight(1f)) {
+                            FormatBar(
+                                formatting, h, ::format,
+                                canUndo = history.canUndo,
+                                canRedo = history.canRedo,
+                                onUndo = { history.undo(body)?.let { body = it; save(b = it.text) } },
+                                onRedo = { history.redo(body)?.let { body = it; save(b = it.text) } },
+                                onPicture = { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                onPhotoText = if (isBookmark) null else ({
+                                    if (!readingPhoto) pickPhotoText.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                }),
+                                readingPhoto = readingPhoto,
+                                onTags = { toggle(TextChoice.Tags) },
+                                onDate = { toggle(TextChoice.Date) },
+                                onTemplate = { toggle(TextChoice.Template) }.takeIf { state.templates.isNotEmpty() },
+                                templateOpen = choice == TextChoice.Template,
+                            )
+                        }
+                        RoundIconButton(AppIcons.Eye, "Preview", { finishEditing() }, size = 56.dp, background = h.strong, tint = h.onStrong)
+                    }
                 }
 
                 // one row under the text, so the text keeps the room: its project and what to do with the note on the left,
@@ -1258,6 +1312,7 @@ fun NoteDetailScreen(
         if (state.extracting || state.extractionProblem != null || state.candidates != null) {
             ExtractSheet(state, c, onAction)
         }
+        PickerLayer(pickers)
     }
 }
 
