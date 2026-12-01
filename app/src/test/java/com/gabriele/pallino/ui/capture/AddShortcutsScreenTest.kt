@@ -40,8 +40,11 @@ import java.time.LocalDate
 class AddShortcutsScreenTest {
     @get:Rule val rule = createComposeRule()
 
+    /** A task has tiles only with the bar above the keyboard off (Profile → Quick toggles); a note has them anyway. */
+    private fun withoutKeyboardBar() = TestData().apply { store.showKeyboardBar = false }
+
     /** Add, once [first] (a tile of the first row) is there. */
-    private fun show(state: CaptureState = CaptureState(), data: TestData = TestData(), first: String = "Date: None"): CaptureState {
+    private fun show(state: CaptureState = CaptureState(), data: TestData = withoutKeyboardBar(), first: String = "Date: None"): CaptureState {
         rule.setContent { CaptureScreen(data, state, Toaster()) }
         rule.waitUntil(5_000) { rule.onAllNodesWithContentDescription(first).fetchSemanticsNodes().isNotEmpty() }
         return state
@@ -54,6 +57,22 @@ class AddShortcutsScreenTest {
 
     /** A row of the menu a tile opened (its tile may say the same). */
     private fun menuItem(label: String) = rule.onNode(hasText(label) and hasAnyAncestor(isPopup()))
+
+    @Test fun aTaskHasItsBarAtTheBottomWithTheKeyboardDown() {
+        val state = show(state = CaptureState().apply { text = TextFieldValue("Call Bob") }, data = TestData())
+        // the bar it has over the keyboard, not the tiles
+        rule.onNodeWithContentDescription("Task shortcuts").assertExists()
+        gone("More quick toggles")
+
+        rule.onNodeWithContentDescription("Priority: None").performClick()
+        menuItem("!! High").performClick()
+        assertEquals("Call Bob !!", state.text.text)
+
+        // with the keyboard down, its sheet comes up at once
+        rule.onNodeWithContentDescription("Date: None").performClick()
+        rule.onNodeWithText("Tomorrow").performClick()
+        assertEquals("Call Bob !! tomorrow", state.text.text)
+    }
 
     @Test fun theFirstRowShowsAndTheOthersComeUpWhenPulled() {
         val state = show()
@@ -167,7 +186,7 @@ class AddShortcutsScreenTest {
     }
 
     @Test fun theOrderSetInProfileSaysWhichComeFirst() {
-        val data = TestData()
+        val data = withoutKeyboardBar()
         data.store.quickToggleOrder = QuickToggleOrder(listOf(QuickToggle.Repeat, QuickToggle.Place))
         show(data = data, first = "Repeat: Never")
         rule.onNodeWithContentDescription("Place: None").assertExists()

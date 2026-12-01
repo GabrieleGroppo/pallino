@@ -23,10 +23,11 @@ Tests, docs, refactors and CI get no line.
 - Pallino is under the GNU Affero General Public License v3.0 or later, instead of the GPL v3: whoever offers it as
   a service over a network has to publish their changes too. A section 7 permission lets the `play` build use
   Firebase, ML Kit and Google Play services, and the name and logo stay Pallino's own.
-- Writing a task, Priority and Repeat on the bar above the keyboard open their few choices as a menu above it, as
-  Project does, instead of a sheet from the bottom, and the keyboard stays up; No priority and Never take them away.
-  The others' sheets come up once the keyboard is down, instead of over it while it goes, and the tiles under the text
-  don't show while it is down for them. With the keyboard down, the tiles open their sheet as before.
+- A task on Add has one bar with its Project and shortcuts (date, priority, #tag…), as a note's page has: it stays at
+  the bottom and goes up and down with the keyboard, instead of giving way to tiles under the text. Priority and
+  Repeat open their few choices as a menu above it, as Project does, and No priority and Never take them away; the
+  other sheets come up once the keyboard is down, not over it. With that bar off in Profile → Quick toggles, the tiles
+  are back.
 
 ## [0.21.0] - 2026-11-30
 

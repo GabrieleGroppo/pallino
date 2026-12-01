@@ -31,7 +31,8 @@ import androidx.compose.ui.unit.sp
 /**
  * Which quick toggles Add shows, from the bottom like the navigation bar's sheet: under the text (Project, a list's
  * style), the shortcuts next to them (date, priority, #tag…, the first row and the rest pulled up) and above the
- * keyboard. All are on until turned off here; Reset turns them on again.
+ * keyboard, where a task has a bar of all of them that stays at the bottom with the keyboard down. All are on until
+ * turned off here; Reset turns them on again.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,13 +50,17 @@ internal fun QuickTogglesSheet(
                 TextButton(onClick = { onChange(true, true, true) }) { Text("Reset", color = Ink.Text) }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToggleRow("Under the text", "Project, for tasks and notes, and a list's style.", underText) { onChange(it, shortcuts, aboveKeyboard) }
+                ToggleRow(
+                    "Under the text", "Project, for notes, and a list's style; for tasks too with the bar above the keyboard off.",
+                    underText,
+                ) { onChange(it, shortcuts, aboveKeyboard) }
                 ToggleRow(
                     "Shortcuts", "Date, priority, reminder, #tag… next to Project: they write what you would type. Pull the tiles up for the others.",
                     shortcuts,
                 ) { onChange(underText, it, aboveKeyboard) }
                 ToggleRow(
-                    "Above the keyboard", "Project in one row while you type, and a list's style and indent. Suggestions for & show up anyway.",
+                    "Above the keyboard",
+                    "A task's Project and shortcuts in one bar, at the bottom and up with the keyboard; a note's Project and a list's style and indent while you type. Suggestions for & show up anyway.",
                     aboveKeyboard,
                 ) { onChange(underText, shortcuts, it) }
             }
