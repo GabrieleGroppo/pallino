@@ -3,6 +3,8 @@
 	import { goto } from '$app/navigation';
 	import type { NoteId } from '$lib/data/ids';
 	import { bookmarkNotes, readBookmark } from '$lib/logic/notes/bookmarks';
+	import { LIST_STYLES, listStyle } from '$lib/logic/notes/NoteLanguage';
+	import { LIST_STYLE_ICON, LIST_STYLE_LABEL } from './listStyles';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { shell } from '$lib/ui/context';
 	import { download } from '$lib/ui/download';
@@ -342,6 +344,21 @@
 								><Icon name="archive" size={18} />{s.note.archived ? 'Unarchive' : 'Archive'}</button
 							>
 							<button role="menuitem" onclick={saveAsTemplate}><Icon name="copy" size={18} />Save as template</button>
+						{/if}
+						{#if s.note.type === 'list' && s.body.trim() !== ''}
+							{@const style = listStyle(s.body)}
+							<div class="styles" role="group" aria-label="List style">
+								{#each LIST_STYLES as st (st)}
+									<button
+										role="menuitemradio"
+										aria-checked={style === st}
+										onclick={() => {
+											menuOpen = false;
+											void vm.setListStyle(st);
+										}}><Icon name={LIST_STYLE_ICON[st]} size={18} />{LIST_STYLE_LABEL[st]}</button
+									>
+								{/each}
+							</div>
 						{/if}
 						<button role="menuitem" onclick={() => exportAs('md')}><Icon name="download" size={18} />Save as Markdown</button>
 						<button role="menuitem" onclick={() => exportAs('pallino')}><Icon name="download" size={18} />Save as .pallino</button>
@@ -751,6 +768,27 @@
 	}
 	.menu button:hover {
 		background: var(--chip);
+	}
+	/* a list's style: its three choices on one row, the one it has lit */
+	.styles {
+		display: flex;
+		gap: 4px;
+		padding: 2px 0 6px;
+		margin-bottom: 4px;
+		border-bottom: 1px solid var(--line);
+	}
+	.menu .styles button {
+		flex: 1;
+		flex-direction: column;
+		gap: 4px;
+		padding: 8px 6px;
+		font-size: 13px;
+		text-align: center;
+	}
+	.menu .styles button[aria-checked='true'] {
+		background: var(--chip);
+		color: var(--accent);
+		font-weight: 600;
 	}
 	.menu .danger {
 		color: var(--danger);

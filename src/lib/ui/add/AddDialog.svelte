@@ -17,6 +17,8 @@
 		type ModeWord
 	} from '$lib/logic/add/AddCommands';
 	import { bookmarkUrl, writeBookmark } from '$lib/logic/notes/bookmarks';
+	import { LIST_STYLES, listBody, listItems, type ListStyle } from '$lib/logic/notes/NoteLanguage';
+	import { LIST_STYLE_ICON, LIST_STYLE_LABEL } from '$lib/ui/notes/listStyles';
 	import { TaskParse, personTokenAtCursor, projectSlug, projectTokenAtCursor } from '$lib/logic/tasks/TaskLanguage';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { grow } from '$lib/ui/components/grow';
@@ -49,6 +51,8 @@
 	let title = $state('');
 	let body = $state('');
 	let url = $state('');
+	/** How a list's items are written: ticks, dots or numbers (ListDraft.style); ticks to start with, as on the phone. */
+	let listStyleChosen = $state<ListStyle>('Checks');
 	let places = $state<string[]>([]);
 	let values = $state<Record<string, string>>({});
 
@@ -86,6 +90,7 @@
 		title: string;
 		body: string;
 		url: string;
+		listStyle?: ListStyle;
 	}
 	const hasWords = (d: Pick<Draft, 'text' | 'title' | 'body' | 'url'>) => [d.text, d.title, d.body, d.url].some((x) => x.trim() !== '');
 	let restored = false;
@@ -107,7 +112,7 @@
 
 	// written as it changes; an empty form leaves nothing behind
 	$effect(() => {
-		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, title, body, url };
+		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, title, body, url, listStyle: listStyleChosen };
 		if (!restored || saving) return;
 		try {
 			if (hasWords(d)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -133,6 +138,7 @@
 					title = d.title;
 					body = d.body;
 					url = d.url;
+					if (d.listStyle && LIST_STYLES.includes(d.listStyle)) listStyleChosen = d.listStyle;
 					spaceId = d.space;
 					projectId = d.project ?? null;
 					from = d.from ?? shown;
@@ -446,16 +452,17 @@
 		let noteBody = body;
 		const type: NoteType = current === 'bookmark' ? 'bookmark' : current === 'list' ? 'list' : 'note';
 		if (current === 'list') {
-			// one item a line; one written further in is under the one above, as in the list's editor
-			noteBody = body
+			// one item a line; one written further in is under the one above, as in the list's editor; each in the style
+			// chosen, whatever mark it was written with ("- milk", "1. milk", "- [x] milk" keeps its tick as a tick)
+			const lines = body
 				.split('\n')
 				.filter((l) => l.trim() !== '')
 				.map((l) => {
-					const indent = /^[ \t]*/.exec(l)![0];
 					const item = l.trim();
-					return (indent === '' ? '' : '  ') + (/^[-*+] /.test(item) ? item : `- [ ] ${item}`);
-				})
-				.join('\n');
+					const marked = /^([-*+] |\d+[.)]\s)/.test(item) ? item : `- ${item}`;
+					return (/^[ \t]/.test(l) ? '  ' : '') + marked;
+				});
+			noteBody = listBody(listItems(lines.join('\n')), listStyleChosen);
 		}
 		if (current === 'bookmark') {
 			const link = bookmarkUrl(url);
@@ -628,6 +635,15 @@
 					aria-label={current === 'list' ? 'Items' : 'Text'}
 					placeholder={current === 'list' ? 'One item per line' : 'Write in Markdown: # heading, - list, - [ ] to-do, **bold**, #tag, &project'}
 				></textarea>
+				{#if current === 'list'}
+					<div class="list-style" role="radiogroup" aria-label="List style">
+						{#each LIST_STYLES as st (st)}
+							<button type="button" role="radio" aria-checked={listStyleChosen === st} onclick={() => (listStyleChosen = st)}
+								><Icon name={LIST_STYLE_ICON[st]} size={16} />{LIST_STYLE_LABEL[st]}</button
+							>
+						{/each}
+					</div>
+				{/if}
 			{/if}
 		</div>
 
@@ -796,6 +812,29 @@
 	.body input:focus,
 	.body textarea:focus {
 		box-shadow: inset 0 0 0 2px var(--main);
+	}
+	/* a list's style, under its items: ticks, dots or numbers */
+	.list-style {
+		display: flex;
+		gap: 6px;
+		flex-wrap: wrap;
+	}
+	.list-style button {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		border: 1px solid var(--line);
+		background: none;
+		color: var(--muted);
+		border-radius: 999px;
+		padding: 4px 12px 4px 9px;
+		font-size: 13px;
+		font-weight: 500;
+	}
+	.list-style button[aria-checked='true'] {
+		background: var(--tint);
+		border-color: transparent;
+		color: var(--ink);
 	}
 	.chips {
 		display: flex;

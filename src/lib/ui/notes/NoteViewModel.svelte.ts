@@ -6,7 +6,7 @@ import type { Space } from '$lib/data/spaces/Space';
 import type { Task } from '$lib/data/tasks/Task';
 import { noteExport, noteFileName } from '$lib/data/transfer/NoteFiles';
 import { createdLabel, editedLabel } from '$lib/logic/dates';
-import { hasAutoTitle, titleHeadingLine, autoTitle } from '$lib/logic/notes/NoteLanguage';
+import { hasAutoTitle, titleHeadingLine, autoTitle, listStyle, restyleList, type ListStyle } from '$lib/logic/notes/NoteLanguage';
 import { dropDraft, keepDraft, localDrafts, textHash } from './draftJournal';
 
 export interface NoteUiState {
@@ -207,6 +207,16 @@ export class NoteViewModel {
 		await this.flush();
 		const n = this.note;
 		if (n) await this.app.notes.toggleTodo({ ...n, body: this.draft.body ?? this.saving?.body ?? n.body }, line);
+	}
+
+	/** A list written again in [style], ticks, dots or numbers: the same items, in their order (ListDraft.style). */
+	async setListStyle(style: ListStyle) {
+		await this.flush();
+		const n = this.note;
+		if (!n || n.type !== 'list') return;
+		const body = this.draft.body ?? this.saving?.body ?? n.body;
+		if (body.trim() === '' || listStyle(body) === style) return;
+		await this.app.notes.update({ ...n, body: restyleList(body, style) }, n);
 	}
 
 	/** Puts the note in project [project] of its space, or in none. */

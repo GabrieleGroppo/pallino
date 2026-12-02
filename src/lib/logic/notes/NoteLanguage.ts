@@ -2,7 +2,7 @@ import { capTags } from '$lib/data/tasks/Task';
 import type { Note, NoteType } from '$lib/data/notes/Note';
 import { PROJECT_RE } from '$lib/logic/tasks/TaskLanguage';
 import { bookmarkNotes, readBookmark } from './bookmarks';
-import { parseBlocks, proseOnly, replaceInProse, todoLineRe, type Block, type BlockKind } from './markdownBlocks';
+import { parseBlocks, proseOnly, replaceInProse, numberedLineRe, todoLineRe, type Block, type BlockKind } from './markdownBlocks';
 import { inlinePlainText } from './markdownInline';
 
 /* Port of logic/NoteLanguage.kt and logic/notes/NoteTitle.kt (the parts the computer uses). */
@@ -188,7 +188,10 @@ export function noteTitleFrom(body: string): string {
 
 // ---------- lists ----------
 
-export type ListStyle = 'Checks' | 'Bullets';
+/** A list's items are all ticks ("- [ ] milk"), all dots ("- milk") or all numbered ("1. milk"). */
+export type ListStyle = 'Checks' | 'Bullets' | 'Numbers';
+
+export const LIST_STYLES: ListStyle[] = ['Checks', 'Bullets', 'Numbers'];
 
 export interface ListItem {
 	text: string;
@@ -196,9 +199,13 @@ export interface ListItem {
 	level: number;
 }
 
-/** A list's style, read from its text: ticks if any item has one, and for an empty list. */
+/** A list's style, read from its text: ticks if any item has one, and for an empty list; numbers if its first has one. */
 export function listStyle(body: string): ListStyle {
-	return body.trim() === '' || body.split('\n').some((l) => todoLineRe.test(l)) ? 'Checks' : 'Bullets';
+	if (body.trim() === '') return 'Checks';
+	const lines = body.split('\n');
+	if (lines.some((l) => todoLineRe.test(l))) return 'Checks';
+	const first = lines.find((l) => l.trim() !== '');
+	return first != null && numberedLineRe.test(first) ? 'Numbers' : 'Bullets';
 }
 
 /** A list's text as items: every line is one, without its Markdown mark; the first can't be indented. */
@@ -206,12 +213,39 @@ export function listItems(body: string): ListItem[] {
 	return parseBlocks(body, true).map((b, i) => ({ text: b.text.trim(), done: b.done ?? false, level: i === 0 ? 0 : (b.level ?? 0) }));
 }
 
-/** Items back to the list's text, in its [style]. */
+/**
+ * Items back to the list's text, in its [style]: "- [ ] milk", "- milk" or "1. milk", two spaces before an indented
+ * one (three under a number, as Markdown has it).
+ */
 export function listBody(items: ListItem[], style: ListStyle): string {
-	return items
-		.filter((it) => it.text.trim() !== '')
-		.map((it, i) => '  '.repeat(i === 0 ? 0 : Math.min(1, Math.max(0, it.level))) + (style === 'Checks' ? `- [${it.done ? 'x' : ' '}] ` : '- ') + it.text.trim())
+	const kept = items.filter((it) => it.text.trim() !== '');
+	const levels = kept.map((it, i) => (i === 0 ? 0 : Math.min(1, Math.max(0, it.level))));
+	const numbers = listNumbers(levels);
+	return kept
+		.map((it, i) => {
+			const mark =
+				style === 'Checks' ? '  '.repeat(levels[i]) + `- [${it.done ? 'x' : ' '}] ` : style === 'Bullets' ? '  '.repeat(levels[i]) + '- ' : '   '.repeat(levels[i]) + `${numbers[i]}. `;
+			return mark + it.text.trim();
+		})
 		.join('\n');
+}
+
+/** The number each item of a numbered list shows, by its level: 1, 2, 3… and again from 1 under each item. */
+export function listNumbers(levels: number[]): number[] {
+	let top = 0;
+	let under = 0;
+	return levels.map((level) => {
+		if (level === 0) {
+			under = 0;
+			return ++top;
+		}
+		return ++under;
+	});
+}
+
+/** [body] written again in [style]: the same items, with their ticks kept when the style has them. */
+export function restyleList(body: string, style: ListStyle): string {
+	return listBody(listItems(body), style);
 }
 
 function groups(items: ListItem[]): ListItem[][] {
