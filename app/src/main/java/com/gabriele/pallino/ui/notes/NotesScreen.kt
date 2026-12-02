@@ -85,12 +85,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.gabriele.pallino.data.notes.NoteCursor
+import com.gabriele.pallino.data.notes.NoteMode
+import com.gabriele.pallino.ui.common.LocalMessages
+import com.gabriele.pallino.logic.notes.removed
+import com.gabriele.pallino.logic.notes.rewritten
+import com.gabriele.pallino.logic.notes.formulaMarkdown
+import com.gabriele.pallino.logic.notes.formulaStarted
+import com.gabriele.pallino.logic.notes.LiveMarkdown
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -641,13 +646,16 @@ fun NoteDetailScreen(
         LaunchedEffect(Unit) { onBack() }
         return
     }
+    // how the note is shown: locked (its preview) or written, Live or as Markdown; read from the phone a moment after
+    val mode = state.mode ?: return
     val noteId = note.id
     val exporter = rememberExporter(toaster)
     val printer = rememberNotePrinter()
     val diagrams = LocalDiagrams.current
     val scope = rememberCoroutineScope()
-    // saved, as the page outlasts the screen when the phone turns: writing goes on after it
-    var editing by rememberSaveable(noteId) { mutableStateOf(initialEditing) }
+    // saved, as the page outlasts the screen when the phone turns: writing goes on after it. Unlocked, the note is
+    // written in, with or without the keyboard; locked, it is only read
+    var editing by rememberSaveable(noteId) { mutableStateOf(initialEditing || !mode.locked) }
     var moreMenu by remember(noteId) { mutableStateOf(false) }
     var projectMenu by remember(noteId) { mutableStateOf(false) }
     var aiMenu by remember(noteId) { mutableStateOf(false) }
@@ -672,9 +680,25 @@ fun NoteDetailScreen(
     val pickers = remember(noteId) { Pickers() }
     val keyboard = LocalSoftwareKeyboardController.current
     val clock = LocalClock.current
-    // the top of Preview floating at the bottom while a list is written, in the window: its items keep clear of it (a
-    // text's bar is under the room it is written in)
-    var floatingTop by remember(noteId) { mutableFloatStateOf(Float.POSITIVE_INFINITY) }
+    // a part drawn whole (code, a diagram, a formula, a table) open in its editor, coming down from the top
+    var panel by remember(noteId) { mutableStateOf<LiveMarkdown.Embed?>(null) }
+    // the panel is for a formula just started with "$$ ", which it writes in the place of those marks
+    var panelNew by remember(noteId) { mutableStateOf(false) }
+    // the text was being written when the panel opened: writing goes on there after it
+    var panelFromWriting by remember(noteId) { mutableStateOf(false) }
+    val copy = rememberCopier()
+    val messages = LocalMessages.current
+    // writing: the text has the focus, or a choice of its bar (tags, a date and its calendar) is open over it
+    val writingNow = bodyFocused || choice != null || pickers.day != null || pickers.time != null || pickers.waiting != null
+    // the keyboard put down with nothing open over it ends the writing: the note's chips come back, its text all rendered
+    val focusManager = LocalFocusManager.current
+    val imeUp = WindowInsets.isImeVisible
+    var imeWasUp by remember(noteId) { mutableStateOf(false) }
+    LaunchedEffect(imeUp) {
+        val nothingOpen = choice == null && pickers.waiting == null && pickers.day == null && pickers.time == null
+        if (imeWasUp && !imeUp && bodyFocused && nothingOpen) focusManager.clearFocus()
+        imeWasUp = imeUp
+    }
     // Edit puts the cursor back where it was left: the text takes the focus there, and scrolls to it
     var restoring by remember(noteId) { mutableStateOf(false) }
     // where the cursor was while writing this time; Preview starts from its line
@@ -700,6 +724,50 @@ fun NoteDetailScreen(
         history.changed(body, next, step)
         body = next
         save(b = next.text)
+    }
+
+    /** [next], what a part's editor made of the text: one step to undo; the cursor stays by the words it was by. */
+    fun fromPanel(e: LiveMarkdown.Embed, next: String) {
+        panel = null
+        if (panelFromWriting) runCatching { bodyFocus.requestFocus() }
+        if (next == body.text) return
+        val delta = next.length - body.text.length
+        fun moved(i: Int) = (if (i >= e.end) i + delta else i).coerceIn(0, next.length)
+        write(TextFieldValue(next, TextRange(moved(body.selection.start), moved(body.selection.end))), step = true)
+    }
+
+    /**
+     * The formula just started with "$$" ([e], those marks) as its editor left it: [latex] written in their place, the
+     * writing going on past it (on the line after one on lines of its own). Nothing written: the "$$" stay, as two
+     * dollars that open nothing; [latex] null (Delete): they go.
+     */
+    fun fromNewFormula(e: LiveMarkdown.Embed, latex: String?) {
+        panel = null
+        panelNew = false
+        if (panelFromWriting) runCatching { bodyFocus.requestFocus() }
+        val text = body.text
+        if (!text.regionMatches(e.start, "$$", 0, 2)) return
+        val (next, cursor) = when {
+            latex == null -> text.removeRange(e.start, e.end) to e.start
+            latex.isBlank() -> text.replaceRange(e.start, e.end, "\\$\\$") to e.start + 4
+            e.kind == LiveMarkdown.EmbedKind.Math -> {
+                val formula = formulaMarkdown(latex, block = true)
+                val rest = text.substring(e.end).trimStart(' ')
+                text.substring(0, e.start) + formula + (if (rest.startsWith('\n')) rest else "\n" + rest) to e.start + formula.length + 1
+            }
+            else -> {
+                val formula = formulaMarkdown(latex, block = false)
+                text.replaceRange(e.start, e.end, formula) to e.start + formula.length
+            }
+        }
+        write(TextFieldValue(next, TextRange(cursor)), step = true)
+    }
+
+    /** [e] taken away, with Undo; a formula just started, its "$$" only. */
+    fun deleteEmbed(e: LiveMarkdown.Embed) {
+        val before = body
+        if (panelNew) fromNewFormula(e, null) else fromPanel(e, e.removed(body.text))
+        messages?.show("Deleted", "Undo") { write(before, step = true) }
     }
 
     /** What the bar asks for, where the cursor is in the text, which has the focus then. */
@@ -736,7 +804,7 @@ fun NoteDetailScreen(
         save(b = b)
     }
 
-    fun startEditing() {
+    fun startEditing(focus: Boolean = false) {
         val kept = state.cursor
         val b = shown.body
         title = state.shownTitle.let { TextFieldValue(it, TextRange(it.length)) }
@@ -744,19 +812,32 @@ fun NoteDetailScreen(
         val at = kept?.takeIf { it.item == null }?.offset?.coerceIn(0, b.length)
         body = TextFieldValue(b, TextRange(at ?: b.length))
         listDraft = if (isList) ListDraft(b).also { d -> kept?.item?.let { d.placeCursor(it, kept.offset) } } else null
-        restoring = !isList && at != null
+        restoring = focus && !isList && at != null
         writtenAt = null
         history.clear()
         editing = true
     }
 
-    LaunchedEffect(noteId) { if (editing) startEditing() }
+    LaunchedEffect(noteId) { if (editing) startEditing(focus = initialEditing) }
+
+    /** What is written settled (its #tags, its &project), the page staying as it is: before a menu or an action. */
+    fun settle() {
+        writtenAt?.let { previewFrom = cursorLine(body.text, it) }
+        onAction(NoteAction.FinishedEditing)
+    }
 
     fun finishEditing() {
-        writtenAt?.let { previewFrom = cursorLine(body.text, it) }
+        settle()
         editing = false
         listDraft = null
-        onAction(NoteAction.FinishedEditing)
+    }
+
+    /** The note locked (its preview, only read) or opened for writing, in [writing]: kept for the next time. */
+    fun choose(locked: Boolean, writing: NoteMode.Writing = mode.writing) {
+        if (locked && editing) finishEditing()
+        // unlocked to write: back where the cursor was left, as the keyboard comes
+        if (!locked && !editing) startEditing(focus = true)
+        onAction(NoteAction.ModeChanged(NoteMode(locked, writing)))
     }
 
     // where the cursor is while writing, kept to go on from there next time
@@ -803,6 +884,14 @@ fun NoteDetailScreen(
                     Text(c.name + if (note.isTemplate) " · Template" else if (note.archived) " · Archived" else "", color = bar.title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.weight(1f))
+                // locked, the note is only read: nothing written by a tap that meant to scroll
+                RoundIconButton(
+                    if (editing) AppIcons.Unlock else AppIcons.Lock,
+                    if (editing) "Lock: read only" else "Unlock to write",
+                    { choose(locked = editing) },
+                    background = if (editing) bar.fill else bar.strong,
+                    tint = if (editing) bar.fg else bar.onStrong,
+                )
                 // an archived note isn't pinned while it is in the archive (its pin waits for it)
                 if (!note.archived && !note.isTemplate) {
                     RoundIconButton(
@@ -818,7 +907,7 @@ fun NoteDetailScreen(
                     AppIcons.Archive,
                     if (note.archived) "Unarchive" else "Archive",
                     {
-                        if (editing) finishEditing()
+                        if (editing) settle()
                         onAction(NoteAction.Archive(!note.archived))
                         // out of the way: back to where it was opened from, with Undo
                         if (!note.archived) onBack()
@@ -828,11 +917,42 @@ fun NoteDetailScreen(
                 )
                 Box {
                     RoundIconButton(AppIcons.More, "More: export, delete", {
-                        if (editing) finishEditing()
+                        if (editing) settle()
                         moreMenu = true
                     }, background = bar.fill, tint = bar.fg)
                     DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                         val current = { state.note }
+                        // how the note is shown: read (the lock), written rendered, written as Markdown
+                        if (!isList) {
+                            listOf(
+                                Triple("Preview", "Read only, locked", true to mode.writing),
+                                Triple("Live", "Markdown rendered as you write", false to NoteMode.Writing.Live),
+                                Triple("Markdown", "Written as it is", false to NoteMode.Writing.Markdown),
+                            ).forEach { (name, what, choice) ->
+                                val (locked, writing) = choice
+                                val on = if (locked) !editing else editing && mode.writing == writing
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(name, color = Ink.Text, fontWeight = if (on) FontWeight.Bold else null)
+                                            Text(what, color = Ink.Muted, fontSize = 12.sp)
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            when { locked -> AppIcons.Lock; writing == NoteMode.Writing.Live -> AppIcons.Eye; else -> AppIcons.Edit },
+                                            null, tint = Ink.Muted, modifier = Modifier.size(20.dp),
+                                        )
+                                    },
+                                    trailingIcon = if (on) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
+                                    onClick = {
+                                        moreMenu = false
+                                        choose(locked, writing)
+                                    },
+                                )
+                            }
+                            HorizontalDivider(color = Ink.Line)
+                        }
                         // its name: the file it is saved as, what Search and its tasks call it; never over its text. A
                         // list's is its title, over its items
                         if (!isList) DropdownMenuItem(
@@ -944,7 +1064,7 @@ fun NoteDetailScreen(
                     Text("Type @${templateShortcut(note.title)} in a note to insert this template's Markdown. Use <!-- comments --> for instructions hidden in preview.", color = h.fg, fontSize = 13.sp)
                     Pill(
                         onClick = {
-                            if (editing) finishEditing()
+                            if (editing) settle()
                             onUseTemplate(noteId)
                         },
                         background = h.strong, height = 44.dp,
@@ -964,11 +1084,22 @@ fun NoteDetailScreen(
                             title = it
                             save(t = it.text)
                         }
-                        ListEditor(draft, h, onChange = { setBody(it) }, modifier = Modifier.fillMaxWidth().weight(1f), floatingTop = { floatingTop })
+                        ListEditor(draft, h, onChange = { setBody(it) }, modifier = Modifier.fillMaxWidth().weight(1f))
                     } else {
                         NoteWritingField(
                             value = body,
-                            onValueChange = { write(noteTextTyped(body, it)) },
+                            onValueChange = { v ->
+                                val before = body.text
+                                val next = noteTextTyped(body, v)
+                                write(next)
+                                // "$$": a formula, written in its editor
+                                if (mode.writing == NoteMode.Writing.Live) formulaStarted(before, next.text, next.selection.start)?.let { (at, block) ->
+                                    val kind = if (block) LiveMarkdown.EmbedKind.Math else LiveMarkdown.EmbedKind.Formula
+                                    panelNew = true
+                                    panelFromWriting = true
+                                    panel = LiveMarkdown.Embed(kind, at, at + 2, at, at, "")
+                                }
+                            },
                             textStyle = NoteText.body.copy(color = h.fg),
                             cursor = h.fg,
                             placeholder = "Write freely. Markdown works here.",
@@ -977,7 +1108,17 @@ fun NoteDetailScreen(
                             modifier = Modifier.weight(1f),
                             focusRequester = bodyFocus,
                             onFocusChanged = { bodyFocused = it },
-                            floatingTop = { floatingTop },
+                            markdown = if (mode.writing == NoteMode.Writing.Live) MarkdownInk(h.fg, h.bg) else null,
+                            embeds = remember(h, copy) {
+                                EmbedActions(h, open = { e ->
+                                    panelNew = false
+                                    panelFromWriting = bodyFocused
+                                    // a table has no field to write in at once: the text's keyboard goes
+                                    if (e.kind == LiveMarkdown.EmbedKind.Table) focusManager.clearFocus()
+                                    panel = e
+                                }, copy = copy)
+                            },
+                            startAt = state.cursor?.takeIf { it.item == null }?.offset,
                         )
                         // the cursor put back: focused there, which takes the page to it
                         LaunchedEffect(restoring) {
@@ -1044,7 +1185,7 @@ fun NoteDetailScreen(
                                     leadingIcon = { Icon(AppIcons.ListCheck, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                                     onClick = {
                                         aiMenu = false
-                                        if (editing) finishEditing()
+                                        if (editing) settle()
                                         onAction(NoteAction.ExtractTasks)
                                     },
                                 )
@@ -1063,7 +1204,7 @@ fun NoteDetailScreen(
                                     leadingIcon = { Icon(AppIcons.Merge, null, tint = if (similar.isEmpty()) Ink.Faint else Ink.Muted, modifier = Modifier.size(20.dp)) },
                                     onClick = {
                                         aiMenu = false
-                                        if (editing) finishEditing()
+                                        if (editing) settle()
                                         pickingMerge = true
                                     },
                                     enabled = similar.isNotEmpty(),
@@ -1079,9 +1220,8 @@ fun NoteDetailScreen(
                     }
                 }
 
-                // writing, the page is all for the text: no row under it, Preview (and a picture) float on the page. Only a
-                // list keeps the row of its ticks or dots and indent, which it is edited with; the floating Preview is at
-                // its end
+                // writing, the page is all for the text: no row under it. A list keeps the row of its ticks or dots and
+                // indent, which it is edited with
                 if (listDraft != null) listDraft?.let { d ->
                     val keyboardUp = WindowInsets.isImeVisible
                     // what changes the title: its tags and the date at its end, as on Add
@@ -1091,7 +1231,7 @@ fun NoteDetailScreen(
                         pickDay = { pick -> pickers.open(keyboardUp, hideKeyboard = { keyboard?.hide() }, back = null) { pickers.day = pick } },
                         close = { choice = null },
                     )
-                    Column(Modifier.padding(end = 64.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         when {
                             listStyleOpen -> BarPanel(listStyleChoices(d.style) { st -> d.style = st; setBody(d.body()) }, c, onClose = { listStyleOpen = false })
                             choice != null -> choice?.let { open -> BarPanel(titleChoice(open), c, onClose = { choice = null }) }
@@ -1121,10 +1261,10 @@ fun NoteDetailScreen(
                     }
                 }
 
-                // writing a text: the bar of what Markdown writes, over the keyboard, and Preview at its end; the choices of
-                // the tags, the date and a template right above it, as on Add
+                // writing a text: the bar of what Markdown writes, over the keyboard; the choices of the tags, the date and
+                // a template right above it, as on Add. Locking the note (up top) leaves the writing
                 if (!editing) choice = null
-                if (editing && listDraft == null && !isList) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (editing && writingNow && listDraft == null && !isList) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val keyboardUp = WindowInsets.isImeVisible && bodyFocused
                     choice?.let { open ->
                         BarPanel(
@@ -1172,7 +1312,6 @@ fun NoteDetailScreen(
                                 templateOpen = choice == TextChoice.Template,
                             )
                         }
-                        RoundIconButton(AppIcons.Eye, "Preview", { finishEditing() }, size = 56.dp, background = h.strong, tint = h.onStrong)
                     }
                 }
 
@@ -1220,7 +1359,8 @@ fun NoteDetailScreen(
                         }
                     }
                 }
-                if (!editing) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // read, or a text open for writing with nothing being written: the note's chips
+                if (!editing || (!writingNow && panel == null && listDraft == null && !isList)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val chipsScroll = rememberScrollState()
                     Row(
                         Modifier.weight(1f).fadeScrollEdges(chipsScroll).horizontalScroll(chipsScroll),
@@ -1230,20 +1370,10 @@ fun NoteDetailScreen(
                         projectChip()
                         noteActions()
                     }
-                    // Edit: the icon alone, so the row keeps its room
-                    RoundIconButton(AppIcons.Edit, "Edit", { startEditing() }, size = 48.dp, background = h.strong, tint = h.onStrong)
                 }
             }
         }
 
-        // writing a list: Preview floats at the bottom of the page, over the room left under its items, which keep clear
-        // of it (a text has it at the end of its bar, under the room it is written in)
-        if (editing && (listDraft != null || isList)) RoundIconButton(
-            AppIcons.Eye, "Preview", { finishEditing() },
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().imePadding().padding(end = 20.dp, bottom = 20.dp)
-                .onGloballyPositioned { floatingTop = it.boundsInWindow().top },
-            size = 56.dp, background = h.strong, tint = h.onStrong,
-        )
 
         if (renaming) {
             RenameNoteDialog(
@@ -1313,6 +1443,19 @@ fun NoteDetailScreen(
             ExtractSheet(state, c, onAction)
         }
         PickerLayer(pickers)
+        EmbedPanel(
+            panel, h,
+            onDone = { e, source, info ->
+                when {
+                    panelNew -> fromNewFormula(e, source)
+                    // a formula left with nothing in it goes, as an empty one is text
+                    source.isBlank() && (e.kind == LiveMarkdown.EmbedKind.Math || e.kind == LiveMarkdown.EmbedKind.Formula) -> deleteEmbed(e)
+                    else -> fromPanel(e, e.rewritten(body.text, source, info))
+                }
+            },
+            onDelete = ::deleteEmbed,
+            onCopy = copy,
+        )
     }
 }
 

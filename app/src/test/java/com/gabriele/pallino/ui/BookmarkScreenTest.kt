@@ -53,7 +53,7 @@ class BookmarkScreenTest {
         rule.onNodeWithText("The description").assertExists()
         rule.onNodeWithContentDescription("Mark as done: Read it").performClick()
         rule.runOnIdle { assertTrue(data.store.note(note.id)!!.body.contains("- [x] Read it")) }
-        rule.onNodeWithContentDescription("Edit").performClick()
+        rule.startWriting()
         rule.onNodeWithContentDescription("Note Markdown").assertTextContains("\"bookmark\"", substring = true)
     }
 }

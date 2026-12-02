@@ -29,7 +29,7 @@ fun MacrobenchmarkScope.startApp() {
 /** Notes, with the cards of the heavy space on screen. */
 fun MacrobenchmarkScope.openNotes() {
     device.waitFor(By.text("Notes"), "the Notes tab").click()
-    device.waitFor(By.text(HEAVY_NOTE), "the heavy note's card")
+    device.waitFor(By.desc(HEAVY_NOTE), "the heavy note's card")
 }
 
 /** Down the grid of Notes and back up. */
@@ -54,7 +54,8 @@ private fun MacrobenchmarkScope.swipe(up: Boolean) {
 
 /** The heavy note's page, from Notes. */
 fun MacrobenchmarkScope.openHeavyNote() {
-    device.waitFor(By.text(HEAVY_NOTE), "the heavy note's card").click()
+    // a note's card is called by its name, which isn't shown over its text
+    device.waitFor(By.desc(HEAVY_NOTE), "the heavy note's card").click()
     device.waitFor(By.desc("More: export, delete"), "the note's page")
 }
 
@@ -66,13 +67,23 @@ fun MacrobenchmarkScope.scrollNote() {
     device.waitForIdle()
 }
 
-/** Edit on the open note, with the cursor in its text. */
+/**
+ * The cursor in the open note's text, which opens ready to be written in (Live): a tap on the first line in sight that
+ * a formula or a block doesn't take.
+ */
 fun MacrobenchmarkScope.startWriting() {
-    (device.findObject(By.text("Edit")) ?: device.waitFor(By.desc("Edit"), "the Edit button")).click()
     val fields = device.wait(Until.findObjects(By.clazz("android.widget.EditText")), 10_000).orEmpty()
-    check(fields.size >= 2) { "The note's text field isn't there" }
-    fields.last().click()
-    device.waitForIdle()
+    check(fields.isNotEmpty()) { "The note's text field isn't there" }
+    val shown = fields.last().visibleBounds
+    // a tap on a formula or a block opens its editor: closed, and a tap a little lower
+    for (lower in 0 until 4) {
+        device.click(shown.left + 24, shown.top + 24 + lower * 150)
+        device.waitForIdle()
+        val panel = device.wait(Until.findObject(By.desc("Done")), 1_000) ?: return
+        panel.click()
+        device.waitForIdle()
+    }
+    error("Every line tapped opened an editor")
 }
 
 /** Ten letters typed and taken away again, one key at a time: the note stays as it was. */

@@ -1,6 +1,9 @@
 package com.gabriele.pallino.ui.notes
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +25,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
@@ -33,6 +38,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -52,6 +58,13 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.gabriele.pallino.logic.notes.LiveMarkdown
+import com.gabriele.pallino.logic.notes.inPlainBlock
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.runtime.derivedStateOf
+import com.gabriele.pallino.logic.toggleTodoLine
 import com.gabriele.pallino.ui.WritingGutter
 import com.gabriele.pallino.ui.reachIntoMargin
 
@@ -83,6 +96,18 @@ internal fun NoteWritingField(
     keyboardOptions: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     /** Stretches of the text shown in colour, as they are typed (a task's day, #tags…); the text itself stays plain. */
     marks: List<TextMark> = emptyList(),
+    /**
+     * A note's Markdown rendered as it is typed, in these colours ([LiveMarkdown]): its marks out of sight but on the
+     * lines the cursor is on, a tap on a to-do's box ticks it. Null: the text as it is written.
+     */
+    markdown: MarkdownInk? = null,
+    /** Where the page starts while nothing is written yet: the line of this place of the text, at the top. */
+    startAt: Int? = null,
+    /**
+     * With [markdown], code, diagrams, formulas and tables drawn whole, opened by a tap in an editor of their own:
+     * what that does. Null: they stay as they are written.
+     */
+    embeds: EmbedActions? = null,
 ) {
     val scroll = rememberScrollState()
     var focused by remember { mutableStateOf(false) }
@@ -94,6 +119,47 @@ internal fun NoteWritingField(
     val guard = with(LocalDensity.current) { 24.dp.toPx() }
     val latest by rememberUpdatedState(value)
     val floating by rememberUpdatedState(floatingTop)
+    // the text rendered, the lines with the cursor as they are written
+    val revealed = if (markdown != null && focused) remember(value.text, value.selection) {
+        LiveMarkdown.lineOf(value.text, value.selection.min)..LiveMarkdown.lineOf(value.text, value.selection.max)
+    } else null
+    val density = LocalDensity.current
+    // the parts drawn whole: their formulas measured a few at a time, the room kept for each
+    val book = if (embeds != null && markdown != null) rememberFormulaBook(markdown.text, textStyle.fontSize) else null
+    val lineHeight = with(density) { textStyle.lineHeight.toPx() }
+    val sizes = if (book != null) remember(book, density, lineHeight) { EmbedSizes(book, density, lineHeight) } else null
+    val version = sizes?.version ?: 0
+    // the selection: a formula in a line it takes in is written out, the others stay drawn
+    val touching = if (revealed != null) value.selection.min..value.selection.max else null
+    val lastLive = remember { arrayOfNulls<LiveMarkdown>(1) }
+    // the formula touched, by the rendering of this same text: read again only when it changes, not at each move
+    val touched = remember(value.text, touching) {
+        lastLive[0]?.takeIf { it.text == value.text && touching != null }?.embeds
+            ?.firstOrNull { it.kind == LiveMarkdown.EmbedKind.Formula && touching!!.first < it.end && touching.last > it.start }?.start ?: -1
+    }
+    val live = if (markdown != null) remember(value.text, revealed, version, touched) {
+        LiveMarkdown.of(value.text, revealed, sizes?.let { it::room }, touching).also { lastLive[0] = it }
+    } else null
+    val liveNow by rememberUpdatedState(live)
+    // a formula's room: the figure space kept for it, as wide as the formula
+    val measurer = rememberTextMeasurer()
+    val keptWidth = remember(textStyle, measurer) { measurer.measure(LiveMarkdown.KEPT.toString(), textStyle).size.width.toFloat().coerceAtLeast(1f) }
+    // in code and formulas, a keyboard that corrects nothing
+    var plain by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        snapshotFlow { if (focused) latest.text to latest.selection.start else null }
+            .debounce(PLAIN_PAUSE_MS)
+            .collect { at -> plain = at != null && inPlainBlock(at.first, at.second) }
+    }
+    // the formulas not measured yet, the ones in sight first
+    if (sizes != null) LaunchedEffect(sizes) {
+        snapshotFlow { liveNow }.filterNotNull().collectLatest { l ->
+            val near = layout?.takeIf { it.layoutInput.text.text == l.shown }?.let { laid ->
+                l.toWritten(laid.getOffsetForPosition(Offset(0f, scroll.value - top + scroll.viewportSize / 2f)))
+            } ?: 0
+            sizes.measureSome(l, near)
+        }
+    }
     LaunchedEffect(scroll) {
         var room = -1
         var wasFocused = false
@@ -124,7 +190,8 @@ internal fun NoteWritingField(
                     val laid = layout ?: return
                     // words selected in the meantime (the frames waited below) are left alone too
                     if (!latest.selection.collapsed) return
-                    val line = laid.getCursorRect(latest.selection.end.coerceIn(0, laid.layoutInput.text.length))
+                    val at = liveNow?.toShown(latest.selection.end) ?: latest.selection.end
+                    val line = laid.getCursorRect(at.coerceIn(0, laid.layoutInput.text.length))
                     val covered = (roomBottom - floating()).coerceAtLeast(0f)
                     comfortableScroll(top + line.top, top + line.bottom, scroll.value, scroll.viewportSize, covered, guard, jump)
                         ?.let { scroll.scrollTo(it.coerceIn(0, scroll.maxValue)) }
@@ -138,6 +205,19 @@ internal fun NoteWritingField(
                 }
             }
     }
+    // the page opened where it was left, as the preview does, unless writing has started already
+    val start = remember { startAt }
+    LaunchedEffect(scroll) {
+        val at = start ?: return@LaunchedEffect
+        val laid = snapshotFlow { layout }.filterNotNull().first()
+        // the room the page has is known a frame after the text is laid out
+        withFrameNanos { }
+        if (focused) return@LaunchedEffect
+        val shown = (liveNow?.toShown(at) ?: at).coerceIn(0, laid.layoutInput.text.length)
+        val line = laid.getLineForOffset(shown)
+        val y = top + laid.getLineTop(line) - (laid.getLineBottom(line) - laid.getLineTop(line))
+        scroll.scrollTo(y.toInt().coerceIn(0, scroll.maxValue))
+    }
     val change by rememberUpdatedState(onValueChange)
     fun writeAtTheEnd() {
         change(latest.copy(selection = TextRange(latest.text.length)))
@@ -149,7 +229,10 @@ internal fun NoteWritingField(
             .pointerInput(Unit) { detectTapGestures { writeAtTheEnd() } }
             .verticalScroll(scroll),
     ) {
-        val coloured = remember(marks) {
+        val coloured = if (live != null && markdown != null) remember(live, markdown, keptWidth) {
+            LiveMarkdownLook(live, revealed, markdown, sizes?.let { s -> { e: LiveMarkdown.Embed -> s.formulaWidth(e)?.div(keptWidth) } })
+        }
+        else remember(marks) {
             if (marks.isEmpty()) VisualTransformation.None else VisualTransformation { text ->
                 TransformedText(
                     buildAnnotatedString {
@@ -161,11 +244,25 @@ internal fun NoteWritingField(
             }
         }
         val markPad = with(LocalDensity.current) { 3.dp.toPx() }
+        // the window of the text where the parts drawn whole are made: what is in sight, a screen above and below,
+        // moved by half screens so that scrolling doesn't make them again at each frame
+        val window by remember(scroll) {
+            derivedStateOf {
+                val step = maxOf(scroll.viewportSize / 2, 1)
+                val at = (scroll.value - top).toInt() / step * step
+                (at - scroll.viewportSize).toFloat() to (at + 2 * scroll.viewportSize + step).toFloat()
+            }
+        }
+        PlainKeyboard(plain) {
         BasicTextField(
             value = value,
             onTextLayout = { layout = it },
             visualTransformation = coloured,
-            onValueChange = onValueChange,
+            onValueChange = { v ->
+                // a key that would break a part drawn whole takes it all, or leaves it be
+                val kept = if (sizes != null) liveNow?.keptWhole(latest.text, v.text, v.selection.start) else null
+                onValueChange(if (kept == null) v else TextFieldValue(kept.first, TextRange(kept.second)))
+            },
             textStyle = textStyle,
             cursorBrush = SolidColor(cursor),
             keyboardOptions = keyboardOptions,
@@ -180,11 +277,61 @@ internal fun NoteWritingField(
             decorationBox = { inner ->
                 Box(Modifier.padding(start = WritingGutter)) {
                     if (value.text.isEmpty()) Text(placeholder, style = textStyle, color = placeholderColor)
-                    // the marks' backgrounds, round, behind their words
-                    Box(Modifier.drawBehind { layout?.let { l -> marks.forEach { drawMark(l, it, markPad) } } }) { inner() }
+                    // the marks' backgrounds, round, behind their words; what the Markdown draws under its text
+                    // the text's whole width, not only its longest line's: a block drawn across it takes its taps
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .drawBehind {
+                                layout?.let { l ->
+                                    marks.forEach { drawMark(l, it, markPad) }
+                                    if (live != null && markdown != null) drawLiveMarkdown(live, l, markdown)
+                                }
+                            }
+                            // a tap on a to-do's box ticks it, and leaves the cursor where it is; one on a part drawn
+                            // whole opens it (or copies the code, on its corner), where a scroll starting there is left
+                            // to the page
+                            .pointerInput(markdown != null, sizes) {
+                                if (markdown == null) return@pointerInput
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    val l = layout ?: return@awaitEachGesture
+                                    val shown = liveNow ?: return@awaitEachGesture
+                                    val todo = todoAt(shown, l, down.position, this)
+                                    if (todo != null) {
+                                        down.consume()
+                                        val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
+                                        up.consume()
+                                        change(latest.copy(text = toggleTodoLine(latest.text, todo.index)))
+                                        return@awaitEachGesture
+                                    }
+                                    val s = sizes ?: return@awaitEachGesture
+                                    val actions = embeds ?: return@awaitEachGesture
+                                    val (embed, copy) = embedAt(shown, l, down.position, s, this) ?: return@awaitEachGesture
+                                    down.consume()
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val c = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                                        if (!c.pressed) {
+                                            c.consume()
+                                            if (copy) actions.copy(embed.source) else actions.open(embed)
+                                            return@awaitEachGesture
+                                        }
+                                        if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
+                                    }
+                                }
+                            },
+                    ) {
+                        inner()
+                        val l = layout
+                        if (live != null && sizes != null && book != null && embeds != null && l != null) {
+                            EmbedLayer(live, l, window.first, window.second, sizes, book, embeds.h)
+                        }
+                    }
                 }
             },
         )
+        }
         // room under the text, enough for its last line to go up where writing is comfortable (comfortableScroll)
         val under = with(LocalDensity.current) { (scroll.viewportSize * 0.45f).toDp() }
         Spacer(Modifier.fillMaxWidth().height(maxOf(TAP_ROOM, under)))
@@ -215,6 +362,9 @@ private fun DrawScope.drawMark(l: TextLayoutResult, m: TextMark, pad: Float) {
         )
     }
 }
+
+/** How long the cursor stays before the keyboard is told whether it is in code. */
+private const val PLAIN_PAUSE_MS = 150L
 
 /** The least room left under the text being written. */
 private val TAP_ROOM = 48.dp

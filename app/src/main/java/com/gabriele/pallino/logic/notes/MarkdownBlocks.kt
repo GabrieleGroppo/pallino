@@ -44,7 +44,7 @@ internal val ruleLineRe = Regex("^ {0,3}([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$")
 /** ">" once or more (">>", "> >"): a quote, one step deeper for each. */
 internal val quoteLineRe = Regex("^ {0,3}((?:>[ \\t]?)+)(.*)$")
 
-private val headingEndRe = Regex("""(?:^|[ \t]+)#+[ \t]*$""")
+internal val headingEndRe = Regex("""(?:^|[ \t]+)#+[ \t]*$""")
 
 /** A heading's words, without the "#"s that can close it: "## Title ##". "# C#" and "# See #tag" keep theirs. */
 internal fun headingWords(words: String) = words.replace(headingEndRe, "")

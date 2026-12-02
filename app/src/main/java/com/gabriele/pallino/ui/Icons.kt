@@ -60,6 +60,8 @@ object AppIcons {
     val CheckBold = stroke("M5 12l5 5 9-10", 3.2f)
     val Key = stroke("M15.5 7.5l3 3L22 7l-3-3M21 2l-9.6 9.6" + circle(7.5f, 15.5f, 5.5f))
     val Lock = stroke("M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 8 0v4", 2.4f)
+    /** [Lock] open: a note written in, which the lock on its page makes only read. */
+    val Unlock = stroke("M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 7.75-1.4", 2.4f)
     val ChevronUp = stroke("M6 15l6-6 6 6", 2.4f)
     val ChevronDown = stroke("M6 9l6 6 6-6", 2.4f)
     val ChevronRight = stroke("M9 6l6 6-6 6", 2.4f)
@@ -125,6 +127,10 @@ object AppIcons {
     val Strike = stroke("M4 12h16M16.5 7.5C16 5.5 14.3 4.5 12 4.5c-2.6 0-4.5 1.3-4.5 3.5 0 1.2.6 2.1 1.7 2.7M7.5 16c.5 2.2 2.3 3.5 4.7 3.5 2.7 0 4.6-1.4 4.6-3.6 0-.7-.2-1.3-.5-1.9")
     val Highlighter = stroke("M14.5 4.5l5 5L11 18H6v-5zM11.5 7.5l5 5M4 21.5h16")
     val Code = stroke("M8 7l-5 5 5 5M16 7l5 5-5 5")
+    /** Two sheets, one over the other: a code block copied. */
+    val Copy = stroke("M10 9h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1zM5 15H4.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h9.5a1 1 0 0 1 1 1v1")
+    /** Boxes joined by lines: a diagram. */
+    val Diagram = stroke("M4 4h7v5H4zM13 15h7v5h-7zM7.5 9v4h9v2")
     val CodeBlock = stroke("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 9l-3 3 3 3M15 9l3 3-3 3")
     val Formula = stroke("M18 6V4H6l6 8-6 8h12v-2")
     val Table = stroke("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3 10h18M3 15h18M12 4v16")
