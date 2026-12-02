@@ -39,6 +39,21 @@ test.describe('Diagrams', () => {
 		expect(i.x + i.width).toBeLessThanOrEqual(p.x + p.width);
 	});
 
+	test('a code block has Copy, which takes it whole', async ({ page }) => {
+		await start(page);
+		const pane = await note(page, 'Snippet', 'Before\n\n```js\nconst a = 1\nconst b = 2\n```');
+		// what the clipboard is given, the same in every browser
+		await page.evaluate(() => {
+			const w = window as unknown as { copied: string[] };
+			w.copied = [];
+			navigator.clipboard.writeText = async (t: string) => void w.copied.push(t);
+		});
+		await pane.getByRole('button', { name: 'Copy code' }).click();
+		await expect(pane.getByRole('button', { name: 'Copied' })).toBeVisible();
+		expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual(['const a = 1\nconst b = 2']);
+		await expect(pane.getByRole('button', { name: 'Copy code' })).toBeVisible();
+	});
+
 	test('every kind of diagram is drawn', async ({ page }) => {
 		await start(page);
 		const kinds: Record<string, string> = {
