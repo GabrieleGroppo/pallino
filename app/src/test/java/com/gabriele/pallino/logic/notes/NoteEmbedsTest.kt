@@ -55,16 +55,21 @@ class NoteEmbedsTest {
         assertEquals(changed, code.removed(changed))
     }
 
-    @Test fun dollarsAndASpaceStartAFormula() {
+    @Test fun twoDollarsStartAFormula() {
         // alone on its line: a formula of its own lines; after words, one in the line
-        assertEquals(0 to true, formulaStarted("$$", "$$ ", 3))
-        assertEquals(5 to false, formulaStarted("Area $$", "Area $$ ", 8))
-        // not a space just typed after "$$", nor "$$$"
-        assertEquals(null, formulaStarted("$$", "\$\$x", 3))
-        assertEquals(null, formulaStarted("$$$", "$$$ ", 4))
+        assertEquals(0 to true, formulaStarted("$", "\$\$", 2))
+        assertEquals(5 to false, formulaStarted("Area $", "Area \$\$", 7))
+        // not "$$$", an escaped "$", one in `code`, or the second "$" not just typed
+        assertEquals(null, formulaStarted("\$\$", "\$\$\$", 3))
+        assertEquals(null, formulaStarted("a \\$", "a \\\$\$", 5))
+        assertEquals(null, formulaStarted("`a $", "`a \$\$", 5))
+        assertEquals(null, formulaStarted("$", "\$x", 2))
+        // after a formula on lines of its own, or in a closed code block
+        assertEquals(10 to false, formulaStarted("\$\$\nx\n\$\$\nA $", "\$\$\nx\n\$\$\nA \$\$", 12))
+        assertEquals(null, formulaStarted("```\n$\n```", "```\n\$\$\n```", 6))
         // closing a formula being written
-        assertEquals(null, formulaStarted("$$\nx\n$$", "$$\nx\n$$ ", 8))
-        assertEquals("$$\n\\frac{a}{b}\n$$", formulaMarkdown("\\frac{a}{b}", block = true))
+        assertEquals(null, formulaStarted("\$\$\nx\n$", "\$\$\nx\n\$\$", 7))
+        assertEquals("\$\$\n\\frac{a}{b}\n\$\$", formulaMarkdown("\\frac{a}{b}", block = true))
         assertEquals("\$x y\$", formulaMarkdown("x\ny", block = false))
     }
 }

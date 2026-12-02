@@ -730,19 +730,44 @@ fun NoteDetailScreen(
     fun fromPanel(e: LiveMarkdown.Embed, next: String) {
         panel = null
         if (panelFromWriting) runCatching { bodyFocus.requestFocus() }
-        if (panelNew) {
-            panelNew = false
-            // the "$$ " typed, still there, becomes the formula written (nothing written: it goes)
-            if (!body.text.regionMatches(e.start, "$$ ", 0, 3)) return
-            val formula = if (next.isBlank()) "" else formulaMarkdown(next, block = e.kind == LiveMarkdown.EmbedKind.Math)
-            val text = body.text.replaceRange(e.start, e.end, formula)
-            write(TextFieldValue(text, TextRange(e.start + formula.length)), step = true)
-            return
-        }
         if (next == body.text) return
         val delta = next.length - body.text.length
         fun moved(i: Int) = (if (i >= e.end) i + delta else i).coerceIn(0, next.length)
         write(TextFieldValue(next, TextRange(moved(body.selection.start), moved(body.selection.end))), step = true)
+    }
+
+    /**
+     * The formula just started with "$$" ([e], those marks) as its editor left it: [latex] written in their place, the
+     * writing going on past it (on the line after one on lines of its own). Nothing written: the "$$" stay, as two
+     * dollars that open nothing; [latex] null (Delete): they go.
+     */
+    fun fromNewFormula(e: LiveMarkdown.Embed, latex: String?) {
+        panel = null
+        panelNew = false
+        if (panelFromWriting) runCatching { bodyFocus.requestFocus() }
+        val text = body.text
+        if (!text.regionMatches(e.start, "$$", 0, 2)) return
+        val (next, cursor) = when {
+            latex == null -> text.removeRange(e.start, e.end) to e.start
+            latex.isBlank() -> text.replaceRange(e.start, e.end, "\\$\\$") to e.start + 4
+            e.kind == LiveMarkdown.EmbedKind.Math -> {
+                val formula = formulaMarkdown(latex, block = true)
+                val rest = text.substring(e.end).trimStart(' ')
+                text.substring(0, e.start) + formula + (if (rest.startsWith('\n')) rest else "\n" + rest) to e.start + formula.length + 1
+            }
+            else -> {
+                val formula = formulaMarkdown(latex, block = false)
+                text.replaceRange(e.start, e.end, formula) to e.start + formula.length
+            }
+        }
+        write(TextFieldValue(next, TextRange(cursor)), step = true)
+    }
+
+    /** [e] taken away, with Undo; a formula just started, its "$$" only. */
+    fun deleteEmbed(e: LiveMarkdown.Embed) {
+        val before = body
+        if (panelNew) fromNewFormula(e, null) else fromPanel(e, e.removed(body.text))
+        messages?.show("Deleted", "Undo") { write(before, step = true) }
     }
 
     /** What the bar asks for, where the cursor is in the text, which has the focus then. */
@@ -1067,12 +1092,12 @@ fun NoteDetailScreen(
                                 val before = body.text
                                 val next = noteTextTyped(body, v)
                                 write(next)
-                                // "$$ ": a formula, written in its editor
+                                // "$$": a formula, written in its editor
                                 if (mode.writing == NoteMode.Writing.Live) formulaStarted(before, next.text, next.selection.start)?.let { (at, block) ->
                                     val kind = if (block) LiveMarkdown.EmbedKind.Math else LiveMarkdown.EmbedKind.Formula
                                     panelNew = true
                                     panelFromWriting = true
-                                    panel = LiveMarkdown.Embed(kind, at, at + 3, at, at, "")
+                                    panel = LiveMarkdown.Embed(kind, at, at + 2, at, at, "")
                                 }
                             },
                             textStyle = NoteText.body.copy(color = h.fg),
@@ -1420,12 +1445,15 @@ fun NoteDetailScreen(
         PickerLayer(pickers)
         EmbedPanel(
             panel, h,
-            onDone = { e, source, info -> fromPanel(e, if (panelNew) source else e.rewritten(body.text, source, info)) },
-            onDelete = { e ->
-                val before = body
-                fromPanel(e, if (panelNew) "" else e.removed(body.text))
-                messages?.show("Deleted", "Undo") { write(before, step = true) }
+            onDone = { e, source, info ->
+                when {
+                    panelNew -> fromNewFormula(e, source)
+                    // a formula left with nothing in it goes, as an empty one is text
+                    source.isBlank() && (e.kind == LiveMarkdown.EmbedKind.Math || e.kind == LiveMarkdown.EmbedKind.Formula) -> deleteEmbed(e)
+                    else -> fromPanel(e, e.rewritten(body.text, source, info))
+                }
             },
+            onDelete = ::deleteEmbed,
             onCopy = copy,
         )
     }

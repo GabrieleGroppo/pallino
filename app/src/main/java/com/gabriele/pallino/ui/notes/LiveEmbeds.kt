@@ -130,7 +130,9 @@ internal fun embedRect(live: LiveMarkdown, layout: TextLayoutResult, e: Embed, s
     val first = layout.getLineForOffset(r.first)
     if (e.block) {
         val last = layout.getLineForOffset(r.last)
-        return Rect(0f, layout.getLineTop(first), layout.size.width.toFloat(), layout.getLineBottom(last))
+        // across the room the text has, not only its longest line: a short note's too
+        val width = layout.layoutInput.constraints.let { if (it.hasBoundedWidth) it.maxWidth else layout.size.width }
+        return Rect(0f, layout.getLineTop(first), width.toFloat(), layout.getLineBottom(last))
     }
     val left = layout.getHorizontalPosition(r.first, true)
     val width = sizes.formulaWidth(e) ?: return null

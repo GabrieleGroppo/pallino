@@ -124,10 +124,12 @@ class LiveMarkdown private constructor(
         /**
          * [text] rendered, with the lines [revealed] (their numbers, from 0) as they are written. [room] says how many
          * lines of the text's height to keep for a block drawn whole, any number above 0 for a formula in a line, 0 to
-         * leave it as it is written (what it is drawn with isn't ready yet). Without it, nothing is drawn whole.
+         * leave it as it is written (what it is drawn with isn't ready yet). Without it, nothing is drawn whole. A
+         * formula in a line is written out only where [touching] (the selection, places of [text]) takes in some of
+         * it: a cursor before or after one, on its line, leaves it drawn, whole, as a tap opens it in its editor.
          */
-        fun of(text: String, revealed: IntRange? = null, room: ((Embed) -> Int)? = null): LiveMarkdown =
-            Reader(text, revealed, room).read()
+        fun of(text: String, revealed: IntRange? = null, room: ((Embed) -> Int)? = null, touching: IntRange? = null): LiveMarkdown =
+            Reader(text, revealed, room, touching).read()
 
         /** What keeps a block's room: [lines] lines with a character each, which takes no more than a space. */
         private fun blockRoom(lines: Int) = buildString {
@@ -162,7 +164,7 @@ class LiveMarkdown private constructor(
     }
 
     /** Reads [text] line by line, as the preview's blocks do (MarkdownBlocks), into how it looks. */
-    private class Reader(val text: String, val revealed: IntRange?, val room: ((Embed) -> Int)?) {
+    private class Reader(val text: String, val revealed: IntRange?, val room: ((Embed) -> Int)?, val touching: IntRange?) {
         private val spans = ArrayList<Span>()
         private val lines = ArrayList<Line>()
         private val swaps = ArrayList<Swap>()
@@ -239,13 +241,11 @@ class LiveMarkdown private constructor(
         private fun revealedIn(from: Int, to: Int) = revealed != null && revealed.first <= to && revealed.last >= from
 
         /**
-         * [e] drawn whole if the UI keeps room for it and the cursor isn't on its lines (a block's [from] to [to]; a
-         * formula's, the line being read): out of sight,
-         * on as many lines as the UI keeps. Whether it is.
+         * [e] drawn whole if the UI keeps room for it and the cursor isn't on it (a block's lines [from] to [to]; a
+         * formula in a line, the formula itself): out of sight, on as many lines as the UI keeps. Whether it is.
          */
         private fun embed(e: Embed, from: Int, to: Int): Boolean {
-            // a formula in a line goes with its line, read now
-            val shownAsWritten = if (e.block) revealedIn(from, to) else open
+            val shownAsWritten = if (e.block) revealedIn(from, to) else touching != null && touching.first < e.end && touching.last > e.start
             val lines = if (room == null || shownAsWritten) 0 else room.invoke(e)
             if (lines <= 0) {
                 embeds += e

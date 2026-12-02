@@ -104,19 +104,23 @@ fun inPlainBlock(text: String, at: Int): Boolean {
 }
 
 /**
- * Whether "$$ " was just typed, [before] becoming [after] with the cursor at [cursor] after the space: a formula to write
- * in its editor. Its "$$ " is from the place given to the cursor; it is a formula on lines of its own when nothing else
- * is on its line, else one in the line. Null when it is not, or it would close a formula or a code block being written.
+ * Whether "$$" was just typed, [before] becoming [after] with the cursor at [cursor] after the second "$": a formula to
+ * write in its editor. Its "$$" is from the place given to the cursor; it is a formula on lines of its own when nothing
+ * else is on its line, else one in the line. Null when it is not: "$$$", "\$$", in `code`, or closing a formula or a
+ * code block being written.
  */
 fun formulaStarted(before: String, after: String, cursor: Int): Pair<Int, Boolean>? {
-    if (after.length != before.length + 1 || cursor < 3 || cursor > after.length) return null
-    if (!after.regionMatches(cursor - 3, "$$ ", 0, 3)) return null
+    if (after.length != before.length + 1 || cursor < 2 || cursor > after.length) return null
+    if (!after.regionMatches(cursor - 2, "$$", 0, 2)) return null
     if (!after.regionMatches(0, before, 0, cursor - 1) || !after.regionMatches(cursor, before, cursor - 1, before.length - cursor + 1)) return null
-    val at = cursor - 3
-    // a "$" before it: "$$$ " is no formula's start
-    if (at > 0 && after[at - 1] == '$') return null
+    val at = cursor - 2
+    if (at > 0 && (after[at - 1] == '$' || after[at - 1] == '\\')) return null
+    if (cursor < after.length && after[cursor] == '$') return null
     val lineStart = after.lastIndexOf('\n', at - 1) + 1
-    if (lineStart > 0 && inPlainBlock(after, lineStart - 1)) return null
+    // in `code` of its line
+    if (after.substring(lineStart, at).count { it == '`' } % 2 == 1) return null
+    // its line in a block, a closed one or one being written, as it was before the second "$"
+    if (inPlainBlock(before, at)) return null
     val lineEnd = after.indexOf('\n', cursor).let { if (it < 0) after.length else it }
     val alone = after.substring(lineStart, at).isBlank() && after.substring(cursor, lineEnd).isBlank()
     return at to alone

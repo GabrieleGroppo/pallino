@@ -100,11 +100,14 @@ class LiveMarkdownTest {
     @Test
     fun whatTheCursorIsOnOrHasNoRoomStaysAsWritten() {
         val text = "a \$x\$ b\n```mermaid\ngraph TD\n```\n```\nopen"
-        // the formula's line has the cursor; the open code block is being written
-        val live = LiveMarkdown.of(text, revealed = 0..0, room = all)
+        // the selection takes in the formula; the open code block is being written
+        val live = LiveMarkdown.of(text, revealed = 0..0, room = all, touching = 3..5)
         assertEquals(listOf(EmbedKind.Formula, EmbedKind.Diagram), live.embeds.map { it.kind })
         assertEquals(listOf(false, true), live.embeds.map { it.drawn })
         assertTrue(live.shown.startsWith("a \$x\$ b\n"))
+        // on its line, right after it or further: drawn, whole
+        assertTrue(LiveMarkdown.of(text, revealed = 0..0, room = all, touching = 5..5).embeds[0].drawn)
+        assertTrue(LiveMarkdown.of(text, revealed = 0..0, room = all, touching = 7..7).embeds[0].drawn)
         assertTrue(live.shown.endsWith("```\nopen"))
         // no room: as written
         assertTrue(LiveMarkdown.of(text, room = { 0 }).embeds.none { it.drawn })

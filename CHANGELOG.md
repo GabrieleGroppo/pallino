@@ -20,12 +20,24 @@ Tests, docs, refactors and CI get no line.
 
 ### Added
 
+- A note is drawn as it is written (Live): headings, styles, links, bullets, quotes, rules and to-dos with a box to
+  tick, their Markdown marks shown, faint, only on the line with the cursor. Each note can be written in Live or as
+  plain Markdown, picked from its menu, and kept that way on the phone.
+- In Live, code, Mermaid diagrams, formulas and tables are drawn whole, and a tap opens one in an editor that comes
+  down from the top: there a table's rows and columns are added, taken away and lined up, and code and formulas are
+  written with a keyboard that corrects nothing, a formula drawn as it is typed. Typing `$$` opens it for a new
+  formula: alone on its line it is a formula of its own lines, otherwise one in the line. Closed with nothing written,
+  the two dollars stay as they are; Delete takes them away.
+- Code blocks have a Copy button, in Live and in Preview.
 - A list can be numbered (1. 2. 3., and again from 1 under an item), besides ticks and dots: its style is picked from
   the bar on Add and from a menu on its page. Pallino on the web and older versions show it with dots until they have
   it too; its items stay as they are.
 
 ### Changed
 
+- A note opens drawn and ready to be written in, instead of in Preview with Edit at the bottom: a lock at the top of
+  its page leaves it only to read (Preview, where its to-dos can still be ticked), and the Edit and Preview buttons
+  are gone. Lists and bookmarks open locked, as before.
 - Pallino is under the GNU Affero General Public License v3.0 or later, instead of the GPL v3: whoever offers it as
   a service over a network has to publish their changes too. A section 7 permission lets the `play` build use
   Firebase, ML Kit and Google Play services, and the name and logo stay Pallino's own.

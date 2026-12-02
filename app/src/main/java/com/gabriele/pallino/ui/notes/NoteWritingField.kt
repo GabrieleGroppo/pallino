@@ -129,7 +129,17 @@ internal fun NoteWritingField(
     val lineHeight = with(density) { textStyle.lineHeight.toPx() }
     val sizes = if (book != null) remember(book, density, lineHeight) { EmbedSizes(book, density, lineHeight) } else null
     val version = sizes?.version ?: 0
-    val live = if (markdown != null) remember(value.text, revealed, version) { LiveMarkdown.of(value.text, revealed, sizes?.let { it::room }) } else null
+    // the selection: a formula in a line it takes in is written out, the others stay drawn
+    val touching = if (revealed != null) value.selection.min..value.selection.max else null
+    val lastLive = remember { arrayOfNulls<LiveMarkdown>(1) }
+    // the formula touched, by the rendering of this same text: read again only when it changes, not at each move
+    val touched = remember(value.text, touching) {
+        lastLive[0]?.takeIf { it.text == value.text && touching != null }?.embeds
+            ?.firstOrNull { it.kind == LiveMarkdown.EmbedKind.Formula && touching!!.first < it.end && touching.last > it.start }?.start ?: -1
+    }
+    val live = if (markdown != null) remember(value.text, revealed, version, touched) {
+        LiveMarkdown.of(value.text, revealed, sizes?.let { it::room }, touching).also { lastLive[0] = it }
+    } else null
     val liveNow by rememberUpdatedState(live)
     // a formula's room: the figure space kept for it, as wide as the formula
     val measurer = rememberTextMeasurer()
@@ -268,8 +278,10 @@ internal fun NoteWritingField(
                 Box(Modifier.padding(start = WritingGutter)) {
                     if (value.text.isEmpty()) Text(placeholder, style = textStyle, color = placeholderColor)
                     // the marks' backgrounds, round, behind their words; what the Markdown draws under its text
+                    // the text's whole width, not only its longest line's: a block drawn across it takes its taps
                     Box(
                         Modifier
+                            .fillMaxWidth()
                             .drawBehind {
                                 layout?.let { l ->
                                     marks.forEach { drawMark(l, it, markPad) }
