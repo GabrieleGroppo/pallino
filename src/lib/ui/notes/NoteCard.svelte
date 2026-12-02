@@ -313,21 +313,27 @@
 		margin-left: auto;
 		opacity: 0.8;
 	}
-	/* low colour: a neutral chip with the page's text; the space's name and dot keep its colour (Space.cardBg) */
-	:global(:root[data-colour='low']) .card {
+	/*
+	 * Low and high colour: a neutral chip with the page's text; the space's name and dot keep its colour (Space.cardBg).
+	 * Extra high: a soft gradient of the space's tint, with its ink (Space.cardBrush, Space.onCard).
+	 */
+	:global(:root:not([data-colour='extra'])) .card {
 		background: var(--chip);
 		color: var(--text);
 		--ground: var(--chip);
 		--diagram-fill: color-mix(in srgb, var(--text) 10%, var(--chip));
 	}
-	:global(:root[data-colour='low']) .rule {
+	:global(:root:not([data-colour='extra'])) .rule {
 		background: color-mix(in srgb, var(--text) 18%, transparent);
 	}
-	:global(:root[data-colour='low']) .where {
+	:global(:root:not([data-colour='extra'])) .where {
 		color: var(--ink);
 	}
-	:global(:root[data-colour='low']) .chip {
+	:global(:root:not([data-colour='extra'])) .chip {
 		color: var(--text);
+	}
+	:global(:root[data-colour='extra']) .card {
+		background: linear-gradient(135deg, var(--tint), color-mix(in srgb, var(--tint) 40%, var(--tint-faint)));
 	}
 	@media (max-width: 860px) {
 		.card {

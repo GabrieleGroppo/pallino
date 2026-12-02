@@ -779,12 +779,43 @@ test.describe('Colour', () => {
 		await expect(pane).toHaveCSS('background-color', backdrop);
 		await expect(pane.getByRole('button', { name: 'Edit', exact: true })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
 		await page.goto('/profile');
-		await page.getByLabel('High colour').check();
-		await expect(page.locator('html')).not.toHaveAttribute('data-colour', 'low');
+		const colour = page.getByRole('radiogroup', { name: 'Colour' });
+		await expect(colour.getByRole('radio', { name: 'Low' })).toHaveAttribute('aria-checked', 'true');
+		await colour.getByRole('radio', { name: 'High', exact: true }).click();
+		await expect(page.locator('html')).not.toHaveAttribute('data-colour', /./);
 		await page.reload();
-		await expect(page.locator('html')).not.toHaveAttribute('data-colour', 'low');
-		await page.getByLabel('High colour').uncheck();
+		await expect(page.locator('html')).not.toHaveAttribute('data-colour', /./);
+		await colour.getByRole('radio', { name: 'Low' }).click();
 		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
+	});
+
+	test('High colour keeps the notes on the grey; Extra high puts them on a shade of their space', async ({ page }) => {
+		await start(page);
+		await page.goto('/profile');
+		const colour = page.getByRole('radiogroup', { name: 'Colour' });
+		await colour.getByRole('radio', { name: 'High', exact: true }).click();
+		await page.goto('/notes');
+		const card = page.locator('[data-note]').filter({ hasText: 'Thesis ideas' });
+		const chip = await card.evaluate((el) => {
+			const probe = document.createElement('div');
+			probe.style.background = 'var(--chip)';
+			el.parentElement!.append(probe);
+			const c = getComputedStyle(probe).backgroundColor;
+			probe.remove();
+			return c;
+		});
+		await expect(card).toHaveCSS('background-color', chip);
+		await expect(card).toHaveCSS('background-image', 'none');
+
+		await page.goto('/profile');
+		await colour.getByRole('radio', { name: 'Extra high' }).click();
+		await expect(page.locator('html')).toHaveAttribute('data-colour', 'extra');
+		await page.reload();
+		await expect(colour.getByRole('radio', { name: 'Extra high' })).toHaveAttribute('aria-checked', 'true');
+		await page.goto('/notes');
+		await expect(card).toHaveCSS('background-image', /linear-gradient/);
+		await card.click();
+		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toHaveCSS('background-image', /linear-gradient/);
 	});
 });
 

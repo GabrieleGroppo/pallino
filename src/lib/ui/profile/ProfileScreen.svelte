@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import type { SpaceId } from '$lib/data/ids';
-	import { DAY_PART_ORDER, type DayPart, type ThemeMode } from '$lib/data/settings/AppSettings';
+	import { DAY_PART_ORDER, type ColourMode, type DayPart, type ThemeMode } from '$lib/data/settings/AppSettings';
 	import { isoTime, parseIsoTime } from '$lib/logic/time';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -95,19 +95,16 @@
 					<button role="radio" aria-checked={s.settings.theme === id} onclick={() => vm.update((x) => ({ ...x, theme: id as ThemeMode }))}>{label}</button>
 				{/each}
 			</div>
-			<label class="switch"
-				>High colour<input
-					class="toggle"
-					type="checkbox"
-					checked={!s.settings.lowColour}
-					onchange={(e) => {
-						// read now: the change is applied after a read of the settings, when the event is over
-						const on = e.currentTarget.checked;
-						void vm.update((x) => ({ ...x, lowColour: !on }));
-					}}
-				/></label
-			>
-			<p class="help">The frame and the headers in the space's colour, instead of grey. Its name, icon and main buttons have the colour either way.</p>
+			<span class="field" id="colour-label">Colour</span>
+			<div class="seg" role="radiogroup" aria-labelledby="colour-label">
+				{#each [['low', 'Low'], ['high', 'High'], ['extra', 'Extra high']] as [id, label] (id)}
+					<button role="radio" aria-checked={s.settings.colour === id} onclick={() => vm.update((x) => ({ ...x, colour: id as ColourMode }))}>{label}</button>
+				{/each}
+			</div>
+			<p class="help">
+				Low: grey frame and headers; the space's name, icon and main buttons have its colour. High: the frame and the headers in the space's
+				colour, the notes on the grey. Extra high: the notes too, their cards and an open note, on a soft shade of their space's colour.
+			</p>
 		</section>
 
 		<section>
@@ -384,6 +381,12 @@
 		gap: 6px;
 		font-size: 13px;
 		color: var(--faint);
+	}
+	/* the name of a choice that isn't one field: as a label's */
+	.field {
+		font-size: 13px;
+		color: var(--faint);
+		margin-bottom: -6px;
 	}
 	input:not(.toggle),
 	select {

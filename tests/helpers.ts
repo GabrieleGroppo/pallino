@@ -61,7 +61,7 @@ export async function restoreBackup(page: Page, file: string) {
 /** High colour on (Profile): the spaces' colours on the frame and the headers, which start grey. Leaves the page on Profile. */
 export async function highColour(page: Page) {
 	await page.goto('/profile');
-	await page.getByLabel('High colour').check();
+	await page.getByRole('radiogroup', { name: 'Colour' }).getByRole('radio', { name: 'High', exact: true }).click();
 	await expect(page.locator('html')).not.toHaveAttribute('data-colour', 'low');
 }
 

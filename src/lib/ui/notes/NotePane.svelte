@@ -1038,8 +1038,34 @@
 	 * High colour on the grey: the edge is the space's colour, to be seen at a glance; one of two side by side is chosen
 	 * with a white ring around it. On the whole page the edge is its area's (NoteScreen, NoteQuickView).
 	 */
-	:global(:root:not([data-colour='low'])) .pane[data-quiet]:not(.edge) {
+	:global(:root:not([data-colour])) .pane[data-quiet]:not(.edge) {
 		border: 3px solid var(--main);
+	}
+	/*
+	 * Extra high colour: the note on a soft gradient of its space's tint, from its top down (Space.noteBrush); what is on it
+	 * takes a shade of the space's colour instead of the grey.
+	 */
+	:global(:root[data-colour='extra']) .pane[data-quiet] {
+		--ground: var(--tint-faint);
+		--float: color-mix(in srgb, var(--main) 14%, var(--tint));
+		--diagram-fill: color-mix(in srgb, var(--main) 12%, var(--tint-faint));
+		background: linear-gradient(180deg, var(--tint), var(--tint-faint));
+	}
+	:global(:root[data-colour='extra']) [data-quiet] .round,
+	:global(:root[data-colour='extra']) [data-quiet] .pill,
+	:global(:root[data-colour='extra']) [data-quiet] .crumb,
+	:global(:root[data-colour='extra']) [data-quiet] .bookmark,
+	:global(:root[data-colour='extra']) [data-quiet] .seg {
+		background: color-mix(in srgb, var(--main) 14%, var(--tint));
+		color: var(--ink);
+	}
+	:global(:root[data-colour='extra']) [data-quiet] .seg button {
+		color: var(--ink);
+	}
+	:global(:root[data-colour='extra']) [data-quiet] .round:hover,
+	:global(:root[data-colour='extra']) [data-quiet] .pill:hover,
+	:global(:root[data-colour='extra']) [data-quiet] .seg button:not([aria-pressed='true']):hover {
+		background: color-mix(in srgb, var(--main) 24%, var(--tint));
 	}
 	:global(:root[data-colour='low']) .round,
 	:global(:root[data-colour='low']) .pill,

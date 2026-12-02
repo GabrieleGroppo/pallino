@@ -40,6 +40,23 @@ export function readDayParts(value: string | null | undefined): DayParts {
 export type ThemeMode = 'system' | 'light' | 'dark';
 
 /**
+ * How much of a space's colour the app shows (data/settings/ColourMode.kt): low, grey headers with the space's colour
+ * on its name, its dots and the main buttons; high, headers in the space's colour, the notes on the neutral grey;
+ * extra high, the notes too (their cards and an open note) on a soft gradient of their space's tint.
+ */
+export type ColourMode = 'low' | 'high' | 'extra';
+
+export const COLOUR_MODES: ColourMode[] = ['low', 'high', 'extra'];
+
+/**
+ * The mode saved under "colour"; without it, or with one of a newer version, the switch of the versions before
+ * ("lowColour", "false" for high colour), which is saved with it for them.
+ */
+export function readColourMode(key: string | undefined, lowColour: string | undefined): ColourMode {
+	return COLOUR_MODES.find((m) => m === key) ?? (lowColour === 'false' ? 'high' : 'low');
+}
+
+/**
  * Every preference the user sets in Profile, and who they are. The keys they are saved under are Android's
  * (`DataEditor.settingsSnapshot`), so a backup moves them between the two.
  */
@@ -47,8 +64,8 @@ export interface AppSettings {
 	firstName: string;
 	lastName: string;
 	theme: ThemeMode;
-	/** Grey headers, as the app looks; off (High colour, in Profile) brings the space's colour back to them (ui/theme/Theme.kt). */
-	lowColour: boolean;
+	/** Low colour (grey headers), as the app looks; High and Extra high, in Profile, bring the space's colour back (ui/theme/Theme.kt). */
+	colour: ColourMode;
 	/** Minutes before a task with a time it reminds of it (0 at its time), or null for none. */
 	reminderLead: number | null;
 	dayParts: DayParts;
@@ -67,7 +84,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	firstName: '',
 	lastName: '',
 	theme: 'system',
-	lowColour: true,
+	colour: 'low',
 	reminderLead: 0,
 	dayParts: DEFAULT_DAY_PARTS,
 	pomodoro: DEFAULT_POMODORO,
@@ -88,7 +105,8 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		user_first: s.firstName,
 		user_last: s.lastName,
 		theme: s.theme,
-		lowColour: String(s.lowColour),
+		colour: s.colour,
+		lowColour: String(s.colour === 'low'),
 		reminderLead: s.reminderLead == null ? 'off' : String(s.reminderLead),
 		dayParts: encodeDayParts(s.dayParts),
 		pomodoro: encodePomodoro(s.pomodoro),
@@ -106,7 +124,7 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		firstName: rows.user_first ?? '',
 		lastName: rows.user_last ?? '',
 		theme: theme === 'light' || theme === 'dark' ? theme : 'system',
-		lowColour: rows.lowColour !== 'false',
+		colour: readColourMode(rows.colour, rows.lowColour),
 		reminderLead: lead === 'off' ? null : lead != null && /^\d+$/.test(lead) ? Number(lead) : 0,
 		dayParts: readDayParts(rows.dayParts),
 		pomodoro: readPomodoro(rows.pomodoro),
