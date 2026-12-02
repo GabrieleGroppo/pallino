@@ -1,6 +1,7 @@
 package com.gabriele.pallino.ui.notes
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,6 +84,12 @@ internal fun FormatBar(
     readingPhoto: Boolean = false,
     /** Buttons of the page before the formatting ones (Add's Project), as a group of their own. */
     leading: (@Composable RowScope.() -> Unit)? = null,
+    /** The tags and the date, in More: they open their choices above the bar. */
+    onTags: (() -> Unit)? = null,
+    onDate: (() -> Unit)? = null,
+    /** The templates, at the end of the bar ([templateOpen] while their choices are). */
+    onTemplate: (() -> Unit)? = null,
+    templateOpen: Boolean = false,
 ) {
     var open by remember { mutableStateOf<FormatList?>(null) }
     // not focusable, the lists don't get Back: it closes them here, before it leaves the note
@@ -101,10 +108,9 @@ internal fun FormatBar(
             Choice("Text", AppIcons.NoteDoc, on = line == LineKind.Text, run = run(FormatCommand.Line(LineKind.Text))),
         )
         FormatList.Lists -> listOf(
+            Choice("To-do list", AppIcons.Checkbox, "- [ ]", line == LineKind.Todo, run = run(FormatCommand.Line(LineKind.Todo))),
             Choice("Bulleted list", AppIcons.Bullets, "-", line == LineKind.Bullet, run = run(FormatCommand.Line(LineKind.Bullet))),
             Choice("Numbered list", AppIcons.Numbers, "1.", line == LineKind.Number, run = run(FormatCommand.Line(LineKind.Number))),
-            Choice("Indent", AppIcons.Indent, divided = true, run = run(FormatCommand.Indent(more = true))),
-            Choice("Outdent", AppIcons.Outdent, run = run(FormatCommand.Indent(more = false))),
         )
         FormatList.Marks -> listOf(
             Choice("Highlight", AppIcons.Highlighter, "==", mark(FormatMark.Highlight), run = run(FormatCommand.Mark(FormatMark.Highlight))),
@@ -118,6 +124,10 @@ internal fun FormatBar(
             Choice("Code block", AppIcons.CodeBlock, "```", run = run(FormatCommand.Block(FormatBlock.Code))),
             Choice("Formula", AppIcons.Formula, "$$", run = run(FormatCommand.Block(FormatBlock.Formula))),
             Choice("Line", AppIcons.Rule, "---", run = run(FormatCommand.Block(FormatBlock.Rule))),
+        ) + listOfNotNull(
+            onTags?.let { tags -> Choice("Tags", AppIcons.Tag, divided = true) { open = null; tags() } },
+            onDate?.let { date -> Choice("Date", AppIcons.CalSmall, divided = onTags == null) { open = null; date() } },
+        ) + listOf(
             Choice("Undo", AppIcons.Undo, enabled = canUndo, divided = true) {
                 open = null
                 onUndo()
@@ -130,7 +140,7 @@ internal fun FormatBar(
     }
     val lit = mapOf(
         FormatList.Heading to (line == LineKind.H1 || line == LineKind.H2 || line == LineKind.H3),
-        FormatList.Lists to (line == LineKind.Bullet || line == LineKind.Number),
+        FormatList.Lists to (line == LineKind.Todo || line == LineKind.Bullet || line == LineKind.Number),
         FormatList.Marks to listOf(FormatMark.Highlight, FormatMark.Underline, FormatMark.Strike, FormatMark.Code).any(::mark),
         FormatList.More to (line == LineKind.Quote),
     )
@@ -160,8 +170,9 @@ internal fun FormatBar(
         leading?.let { Group(it) }
         Group {
             Many(FormatList.Heading, "Heading", AppIcons.Heading)
-            BarButton(AppIcons.Checkbox, "To-do", h, on = line == LineKind.Todo, onClick = run(FormatCommand.Line(LineKind.Todo)))
             Many(FormatList.Lists, "Lists", AppIcons.Bullets)
+            BarButton(AppIcons.Indent, "Indent", h, onClick = run(FormatCommand.Indent(more = true)))
+            BarButton(AppIcons.Outdent, "Outdent", h, onClick = run(FormatCommand.Indent(more = false)))
         }
         Group {
             BarButton(AppIcons.Bold, "Bold", h, on = mark(FormatMark.Bold), onClick = run(FormatCommand.Mark(FormatMark.Bold)))
@@ -183,6 +194,14 @@ internal fun FormatBar(
                 if (readingPhoto) CircularProgressIndicator(Modifier.size(24.dp), color = h.fg, strokeWidth = 2.dp)
             }
             Many(FormatList.More, "More formatting", AppIcons.More)
+        }
+        onTemplate?.let { template ->
+            Group {
+                BarButton(AppIcons.Template, "Template", h, open = templateOpen) {
+                    open = null
+                    template()
+                }
+            }
         }
     }
 }
@@ -215,7 +234,7 @@ internal fun Group(content: @Composable RowScope.() -> Unit) =
 
 /**
  * A button of the bar: lit ([on], as the space's strong colour) when the cursor is in what it writes; [open] while its
- * list is; with a [chevron] when it opens one.
+ * list is, ringed so it shows when it is lit too; with a [chevron] when it opens one.
  */
 @Composable
 internal fun BarButton(
@@ -237,10 +256,11 @@ internal fun BarButton(
             open -> h.fg.copy(alpha = 0.14f)
             else -> Color.Transparent
         },
+        border = if (open) BorderStroke(2.dp, h.fg.copy(alpha = 0.6f)) else null,
         contentColor = if (on) h.onStrong else h.fg.copy(alpha = if (enabled) 1f else 0.4f),
         modifier = Modifier.semantics {
             contentDescription = label
-            if (on) stateDescription = "On"
+            listOfNotNull("On".takeIf { on }, "Choices shown".takeIf { open }).takeIf { it.isNotEmpty() }?.let { stateDescription = it.joinToString(", ") }
         },
     ) {
         Row(

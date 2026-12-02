@@ -15,6 +15,8 @@ import com.gabriele.pallino.data.Space
 import com.gabriele.pallino.data.notes.NoteRepository
 import com.gabriele.pallino.data.notes.NoteCursor
 import com.gabriele.pallino.data.notes.NoteCursorRepository
+import com.gabriele.pallino.data.notes.NoteMode
+import com.gabriele.pallino.data.notes.NoteModeRepository
 import com.gabriele.pallino.data.places.PlaceRepository
 import com.gabriele.pallino.data.projects.ProjectRepository
 import com.gabriele.pallino.data.spaces.SpaceRepository
@@ -23,6 +25,7 @@ import com.gabriele.pallino.data.trash.TrashRepository
 import com.gabriele.pallino.data.tasks.Proposed
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
+import com.gabriele.pallino.logic.tagsIn
 import com.gabriele.pallino.logic.notes.ExtractNoteTasks
 import com.gabriele.pallino.logic.notes.ReadPhotoText
 import com.gabriele.pallino.data.ai.PhotoReading
@@ -92,6 +95,8 @@ data class NoteUiState(
     val similar: List<Pair<Note, Double>> = emptyList(),
     /** The templates "@" can insert while writing (every space's but this one). */
     val templates: List<Note> = emptyList(),
+    /** The tags of the space's tasks and notes, the most used first: what Tags offers while writing. */
+    val tags: List<String> = emptyList(),
     /** The tasks "Extract tasks" proposes, while its sheet is open. */
     val candidates: List<Proposed>? = null,
     val extracting: Boolean = false,
@@ -114,6 +119,8 @@ data class NoteUiState(
     val pictures: Map<String, Picture> = emptyMap(),
     /** Where the cursor was left in the note, on this phone: writing goes on from there. */
     val cursor: NoteCursor? = null,
+    /** How the page shows the note, chosen on this phone or its kind's; null until it is read. */
+    val mode: NoteMode? = null,
 )
 
 sealed interface NoteAction {
@@ -136,6 +143,8 @@ sealed interface NoteAction {
     data object FinishedEditing : NoteAction
     /** The cursor is at [cursor] while writing: kept, to go on from there next time. */
     data class CursorMoved(val cursor: NoteCursor) : NoteAction
+    /** The note is locked or opened for writing, or written in another way: kept, for the next time it opens. */
+    data class ModeChanged(val mode: NoteMode) : NoteAction
     data object TogglePin : NoteAction
     data class Archive(val archived: Boolean) : NoteAction
     data class ProjectPicked(val project: ProjectId?) : NoteAction
@@ -149,6 +158,12 @@ sealed interface NoteAction {
     data object CandidatesDismissed : NoteAction
     data class CreateTasks(val picked: List<Int>) : NoteAction
 }
+
+/**
+ * How a note opens when no mode was chosen for it: a text written in, rendered as it is typed; a list and a bookmark
+ * read, as their previews are what they are opened for (ticking items, the page a link goes to).
+ */
+fun modeOf(note: Note): NoteMode = NoteMode(locked = note.type == NoteType.List || note.type == NoteType.Bookmark)
 
 /** How long writing stops before what is written is saved. */
 const val SAVE_PAUSE_MS = 300L
@@ -182,6 +197,8 @@ class NoteViewModel(
     private val readPhotoText: ReadPhotoText? = null,
     /** Where the cursor was left in each note; none where a test doesn't need it. */
     private val cursors: NoteCursorRepository? = null,
+    /** How each note is shown; none where a test doesn't need it. */
+    private val modes: NoteModeRepository? = null,
 ) : ViewModel() {
     private data class Review(
         val source: Note? = null, val proposals: List<Proposed>? = null,
@@ -206,11 +223,16 @@ class NoteViewModel(
     /** Where it moved to and isn't kept yet. */
     private val cursorMoved = MutableStateFlow<NoteCursor?>(null)
 
+    /** The mode chosen for the note ([Chosen.mode] null: none, its kind's); null until it is read. */
+    private class Chosen(val mode: NoteMode?)
+    private val chosen = MutableStateFlow(if (modes == null) Chosen(null) else null)
+
     init {
         viewModelScope.launch { places.observePlaces().collect { list -> placeNames.value = list.map { it.name } } }
         // one save after a pause in writing, however many keys
         viewModelScope.launch { draft.filterNotNull().debounce(SAVE_PAUSE_MS).collect { saveDraft() } }
         viewModelScope.launch { cursors?.read(id)?.let { kept -> if (cursor.value == null && lastCursor == null) cursor.value = kept } }
+        viewModelScope.launch { modes?.read(id).let { kept -> if (chosen.value == null) chosen.value = Chosen(kept) } }
         // the cursor too, after a pause
         viewModelScope.launch { cursorMoved.filterNotNull().debounce(SAVE_PAUSE_MS).collect { keepCursor(it) } }
     }
@@ -253,6 +275,7 @@ class NoteViewModel(
     private data class Around(
         val review: Review, val places: List<String>, val similar: List<Pair<Note, Double>>, val templates: List<Note>,
         val longText: FromText?, val pictures: Map<String, Picture> = emptyMap(), val cursor: NoteCursor? = null,
+        val tags: List<String> = emptyList(), val chosen: Chosen? = null,
     )
 
     /**
@@ -275,11 +298,20 @@ class NoteViewModel(
         }
         .onStart { emit(emptyMap()) }
 
+    /** The tags of the note's space, for Tags while writing, as Add has them. */
+    private val spaceTags: Flow<List<String>> = combine(
+        theNote.map { it?.space }.distinctUntilChanged(), tasks.observeTasks(), notes.observeNotes(),
+    ) { space, taskItems, noteItems -> space?.let { tagsIn(it, taskItems, noteItems) }.orEmpty() }
+        .distinctUntilChanged()
+        .onStart { emit(emptyList()) }
+
     private val around = combine(
         combine(review, placeNames, similar, notes.observeTemplates().map { all -> all.filter { it.id != id } }, longText, ::Around),
         pictures,
         cursor,
-    ) { a, p, c -> a.copy(pictures = p, cursor = c) }
+        spaceTags,
+        chosen,
+    ) { a, p, c, t, m -> a.copy(pictures = p, cursor = c, tags = t, chosen = m) }
 
     val uiState: StateFlow<NoteUiState> = combine(
         theNote, tasks.observeTasks(), spaces.observeSpaces(), projects.observeProjects(), around,
@@ -288,10 +320,10 @@ class NoteViewModel(
         if (note == null) NoteUiState(isLoading = false) else NoteUiState(
             isLoading = false, note = note, space = spaceList.firstOrNull { it.id == note.space }, spaces = spaceList,
             projects = projectList.filter { it.space == note.space }, linkedTasks = taskItems.count { it.noteId == id },
-            similar = alike, templates = templates, candidates = proposed.proposals,
+            similar = alike, templates = templates, tags = a.tags, candidates = proposed.proposals,
             extracting = proposed.busy, extractingInCloud = proposed.busy && proposed.inCloud, extractionProblem = proposed.problem,
             extractionStale = proposed.source != null && proposed.source != note, placeNames = knownPlaces, pictures = a.pictures,
-            cursor = a.cursor,
+            cursor = a.cursor, mode = a.chosen?.let { it.mode ?: modeOf(note) },
         ).withText(note, long?.takeIf { it.note == note } ?: if (note.body.length <= READ_APART_CHARS) fromText(note) else null)
     }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NoteUiState())
 
@@ -369,6 +401,10 @@ class NoteViewModel(
                 lastCursor?.let { cursor.value = it }
                 cursorMoved.value?.let { at -> appScope.launch { keepCursor(at) } }
                 afterSaving { notes.commit(id) }
+            }
+            is NoteAction.ModeChanged -> {
+                chosen.value = Chosen(action.mode)
+                appScope.launch { modes?.write(id, action.mode) }
             }
             is NoteAction.CursorMoved -> {
                 lastCursor = action.cursor
@@ -538,7 +574,7 @@ class NoteViewModel(
                     id, container.notes, container.tasks, container.spaces, container.projects, container.places, container.settings,
                     container.trash,
                     container.messages, container.appScope, container.extractNoteTasks, compute, container.attachments, container.blobs,
-                    container.readPhotoText, container.noteCursors,
+                    container.readPhotoText, container.noteCursors, container.noteModes,
                 )
             }
         }

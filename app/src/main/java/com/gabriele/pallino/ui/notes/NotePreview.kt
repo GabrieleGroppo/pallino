@@ -219,7 +219,10 @@ private fun PreviewBlock(shown: Shown, h: Header, md: (String) -> AnnotatedStrin
     val b = shown.block
     when (b.kind) {
         BlockKind.Image -> NotePicture(b.marker, b.text, pictures[pictureName(b.marker)], h.fg)
-        BlockKind.Code -> if (b.isDiagram) DiagramBlock(b.text, h) else CodeBlock(b.text, h)
+        BlockKind.Code -> if (b.isDiagram) DiagramBlock(b.text, h) else {
+            val copy = rememberCopier()
+            CodeBlock(b.text, h, onCopy = { copy(b.text) })
+        }
         BlockKind.Math -> MathBlock(b.text, h)
         BlockKind.Rule -> TitleRule(h.fg.copy(alpha = 0.28f), Modifier.padding(vertical = 8.dp))
         BlockKind.Table -> b.table?.let { TableBlock(it, h, md) }
@@ -307,12 +310,13 @@ internal fun quoteLines(text: String): String = text.lines().joinToString("\n") 
 private val quoteItemRe = Regex("^(\\s*)[-*+] (?!\\[)")
 
 /**
- * A table: the header in bold on a band of its own, a thin line between the rows, each column as wide as its widest
+ * A table: the header in bold on a band of its own, a thin line between the rows and between the columns, each column
+ * as wide as its widest
  * cell (a long one wraps at a third of the screen, about), lined up as the line of dashes says. A narrow table takes
  * the width of the page, its columns sharing what is left; a wide one scrolls sideways.
  */
 @Composable
-private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> AnnotatedString) {
+internal fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> AnnotatedString) {
     val rows = listOf(table.header) + table.rows
     val texts = remember(table, md) { rows.map { cells -> cells.map(md) } }
     val columns = table.header.size
@@ -331,9 +335,11 @@ private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotate
     ) {
         Layout(
             content = {
-                // the header's band, then the lines between the rows (the one under the header a little stronger)
+                // the header's band, then the lines between the rows (the one under the header a little stronger),
+                // then those between the columns
                 Box(Modifier.background(h.fg.copy(alpha = 0.10f)))
                 repeat(lines) { Box(Modifier.background(h.fg.copy(alpha = if (it == 0) 0.22f else 0.12f))) }
+                repeat(columns - 1) { Box(Modifier.background(h.fg.copy(alpha = 0.12f))) }
                 rows.forEachIndexed { r, cells ->
                     cells.forEachIndexed { c, _ ->
                         NoteLine(
@@ -352,7 +358,7 @@ private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotate
             },
         ) { measurables, constraints ->
             val cellMax = 240.dp.roundToPx()
-            val cells = measurables.drop(1 + lines).map { it.measure(Constraints(maxWidth = cellMax)) }
+            val cells = measurables.drop(1 + lines + columns - 1).map { it.measure(Constraints(maxWidth = cellMax)) }
             val natural = IntArray(columns) { c -> rows.indices.maxOf { r -> cells[r * columns + c].width } }
             // narrower than the page: the room left goes to the columns, evenly
             val extra = (constraints.minWidth - natural.sum()).coerceAtLeast(0)
@@ -362,9 +368,18 @@ private fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotate
             val width = widths.sum()
             val band = measurables[0].measure(Constraints.fixed(width, heights[0]))
             val rules = (1..lines).map { measurables[it].measure(Constraints.fixed(width, line)) }
-            layout(width, heights.sum() + line * lines) {
+            val height = heights.sum() + line * lines
+            // the lines between the columns, from top to bottom, on the edge between two (the cells' padding is room
+            // enough): the columns stay as wide as they were
+            val sides = (1 until columns).map { measurables[lines + it].measure(Constraints.fixed(line, height)) }
+            layout(width, height) {
                 // drawn in the order placed: the band under the header's cells
                 band.place(0, 0)
+                var edge = 0
+                sides.forEachIndexed { c, side ->
+                    edge += widths[c]
+                    side.place(edge - line / 2, 0)
+                }
                 var y = 0
                 rows.indices.forEach { r ->
                     var x = 0
@@ -414,22 +429,43 @@ private fun MathBlock(latex: String, h: Header) {
  * press selects it, to copy.
  */
 @Composable
-internal fun CodeBlock(code: String, h: Header) {
+internal fun CodeBlock(
+    code: String, h: Header,
+    /** Copies the code: a button in its corner. */
+    onCopy: (() -> Unit)? = null,
+    /** The button shown, where something else takes its tap (the text being written). */
+    copyShown: Boolean = onCopy != null,
+) {
     val scroll = rememberScrollState()
-    SelectionContainer {
-        Box(
+    Box {
+        val block = @Composable {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(h.fill)
+                    .fadeScrollEdges(scroll)
+                    .horizontalScroll(scroll)
+                    .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = if (copyShown) 44.dp else 14.dp),
+            ) {
+                Text(
+                    code, color = h.fg, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = CodeFamily, softWrap = false,
+                    style = LocalTextStyle.current.copy(fontFeatureSettings = CODE_AS_WRITTEN),
+                )
+            }
+        }
+        // Copy takes it whole: a long press selects a part of it
+        if (copyShown) block() else SelectionContainer { block() }
+        if (copyShown) Box(
             Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(h.fill)
-                .fadeScrollEdges(scroll)
-                .horizontalScroll(scroll)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .align(Alignment.TopEnd)
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .then(if (onCopy != null) Modifier.clickable(onClickLabel = "Copy the code", onClick = onCopy) else Modifier)
+                .semantics { contentDescription = "Copy code" },
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                code, color = h.fg, fontSize = 14.sp, lineHeight = 20.sp, fontFamily = CodeFamily, softWrap = false,
-                style = LocalTextStyle.current.copy(fontFeatureSettings = CODE_AS_WRITTEN),
-            )
+            Icon(AppIcons.Copy, null, tint = h.fg.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
         }
     }
 }

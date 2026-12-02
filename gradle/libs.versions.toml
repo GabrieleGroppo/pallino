@@ -1,25 +1,25 @@
 # Versions in one place (Sonar S6624). app/build.gradle.kts and build.gradle.kts use them as libs.* and libs.plugins.*
 [versions]
-agp = "9.5.0"
+agp = "9.5.3"
 kotlin = "2.4.21"
-sonarqube = "7.5.0.8588"
-composeBom = "2025.10.01"
+sonarqube = "7.6.0.18749"
+composeBom = "2026.09.00"
 coreKtx = "1.16.0"
 activityCompose = "1.10.1"
 lifecycle = "2.8.7"
 junit = "4.13.2"
-robolectric = "4.17"
+robolectric = "4.18.1"
 testCore = "1.6.1"
 room = "2.8.5"
-ksp = "2.3.13"
+ksp = "2.3.14"
 # already in the app through its dependencies: the DTOs of Pallino Cloud use the same one
-serialization = "1.8.1"
+serialization = "1.13.0"
 work = "2.12.0"
-firebaseBom = "35.1.0"
-coil = "3.3.0"
-jsoup = "1.21.2"
+firebaseBom = "35.2.0"
+coil = "3.6.3"
+jsoup = "1.24.1"
 # the line for Compose 1.9: from 1.7 it wants Compose 1.12 and compileSdk 37
-latex = "1.6.3-kt2.1.0"
+latex = "1.8.1"
 # point 13 of docs/PERFORMANCE.md: Baseline Profile and Macrobenchmark (the :benchmark module)
 benchmark = "1.5.0"
 profileinstaller = "1.4.1"
@@ -39,7 +39,7 @@ firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "fir
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 # the text of photos on the phone, in Play builds: the model comes with Google Play services
 mlkit-text-recognition = { module = "com.google.android.gms:play-services-mlkit-text-recognition", version = "19.0.2" }
-litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version = "0.19.0" }
+litertlm = { module = "com.google.ai.edge.litertlm:litertlm-android", version = "0.20.0" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
@@ -59,7 +59,7 @@ room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version = "1.7.3" }
+coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version = "1.11.0" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 test-core = { module = "androidx.test:core", version.ref = "testCore" }

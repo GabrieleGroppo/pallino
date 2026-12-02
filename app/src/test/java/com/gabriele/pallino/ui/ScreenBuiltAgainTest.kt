@@ -36,7 +36,7 @@ class ScreenBuiltAgainTest {
             described("A note")
             rule.onNodeWithContentDescription("A note").performClick()
             // its page: the card shows its words too, as a note has no title over them
-            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Edit").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(10_000) { rule.notePageShown() }
             shows("Its words")
             test(scenario)
         }
@@ -61,16 +61,16 @@ class ScreenBuiltAgainTest {
     }
 
     @Test fun whatIsBeingEditedStaysBeingEdited() = onANote { scenario ->
-        rule.onNodeWithContentDescription("Edit").performClick()
-        rule.onNodeWithContentDescription("Preview").assertExists()
+        rule.startWriting()
+        rule.onNodeWithContentDescription(LOCK).assertExists()
         scenario.builtAgain()
-        rule.onNodeWithContentDescription("Preview").assertExists()
+        rule.onNodeWithContentDescription(LOCK).assertExists()
     }
 
     @Test fun whatWasLeftForThePreviewStaysThere() = onANote { scenario ->
-        rule.onNodeWithContentDescription("Edit").performClick()
-        rule.onNodeWithContentDescription("Preview").performClick()
+        rule.startWriting()
+        rule.lockNote()
         scenario.builtAgain()
-        rule.onNodeWithContentDescription("Edit").assertExists()
+        rule.onNodeWithContentDescription(UNLOCK).assertExists()
     }
 }

@@ -112,7 +112,7 @@ internal const val HIGHLIGHT = """(?<![\p{L}\p{N}=])==(?![\s=])[^=\n]+(?<![\s=])
 private val inlineRe = Regex(
     """$ESCAPE|$CODE|$MATH|$LINK|$AUTOLINK|$BARE_URL|$BOLD_ITALIC|$BOLD|$BOLD_UNDERLINE|$BOLD_UNDERSCORE|$STRIKE|$HIGHLIGHT|$TAG|$ITALIC|$UNDERLINE""",
 )
-private val linkRe = Regex(LINK)
+internal val linkRe = Regex(LINK)
 
 /**
  * What a found piece is, for [proseOnly]: a link's words and address, code, a formula and an escaped mark aren't the

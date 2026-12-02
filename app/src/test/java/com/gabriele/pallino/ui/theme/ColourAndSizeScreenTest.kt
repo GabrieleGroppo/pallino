@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.theme
 
+import com.gabriele.pallino.ui.notePageShown
 import com.gabriele.pallino.data.TASKS_FIRST
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -172,7 +173,7 @@ class ColourAndSizeScreenTest {
         until { Appearance.colour == ColourMode.High }
         shot("notes_list_high")
         rule.onNodeWithContentDescription("Thesis ideas").performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Edit").fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(10_000) { rule.notePageShown() }
         assertEquals(NotesLayout.List, app.store.notesLayout) // a note opened from the list leaves it a list
         rule.onNodeWithContentDescription("Back").performClick()
         described("Thesis ideas")
@@ -260,7 +261,7 @@ class ColourAndSizeScreenTest {
             described("Thesis ideas")
             shot("${name}_2_notes")
             rule.onNodeWithContentDescription("Thesis ideas").performClick()
-            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Edit").fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(10_000) { rule.notePageShown() }
             shot("${name}_3_note")
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             described("Thesis ideas")
