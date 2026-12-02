@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,11 +40,13 @@ internal class LiveMarkdownLook(
     private val live: LiveMarkdown,
     private val revealed: IntRange?,
     private val ink: MarkdownInk,
+    /** How much wider than the character kept for it a formula drawn whole is; none: nothing is drawn whole. */
+    private val formulaScale: ((LiveMarkdown.Embed) -> Float?)? = null,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val l = if (text.text == live.text) live else LiveMarkdown.of(text.text, revealed)
         return TransformedText(
-            styled(l, ink),
+            styled(l, ink, formulaScale),
             object : OffsetMapping {
                 override fun originalToTransformed(offset: Int) = l.toShown(offset)
                 override fun transformedToOriginal(offset: Int) = l.toWritten(offset)
@@ -53,7 +56,7 @@ internal class LiveMarkdownLook(
 }
 
 /** [live]'s text drawn with its styles: the lines' first (a heading's size), then the words'. */
-private fun styled(live: LiveMarkdown, ink: MarkdownInk): AnnotatedString {
+private fun styled(live: LiveMarkdown, ink: MarkdownInk, formulaScale: ((LiveMarkdown.Embed) -> Float?)?): AnnotatedString {
     val b = AnnotatedString.Builder(live.shown)
     fun add(style: SpanStyle, start: Int, end: Int) {
         val s = live.toShown(start)
@@ -85,6 +88,13 @@ private fun styled(live: LiveMarkdown, ink: MarkdownInk): AnnotatedString {
         }
     }
     live.spans.forEach { span -> add(lookOf(span.look, ink), span.start, span.end) }
+    // a formula drawn whole: the character kept for it as wide as the formula
+    if (formulaScale != null) live.embeds.forEach { e ->
+        if (!e.drawn || e.block) return@forEach
+        val scale = formulaScale(e) ?: return@forEach
+        val r = live.shownRange(e)
+        if (!r.isEmpty()) b.addStyle(SpanStyle(textGeometricTransform = TextGeometricTransform(scaleX = scale)), r.first, r.last + 1)
+    }
     return b.toAnnotatedString()
 }
 

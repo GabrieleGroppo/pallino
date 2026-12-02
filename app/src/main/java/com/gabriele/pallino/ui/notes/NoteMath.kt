@@ -4,6 +4,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.unit.Density
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
@@ -156,4 +158,62 @@ internal fun CardFormula(latex: String, color: Color, size: TextUnit, written: @
     Box(Modifier.fillMaxWidth().clipToBounds()) {
         Box(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) { formula.children(latex) }
     }
+}
+
+/**
+ * The formulas of a note being written, which draws them over its text: each measured once, when it is asked for
+ * (a few at a time, the ones in sight first), then kept. In [color], at [size] as the preview has them.
+ */
+internal class FormulaBook(
+    private val measurer: LatexMeasurerState,
+    private val config: LatexConfig,
+    private val dark: Boolean,
+    private val density: Density,
+) {
+    /** A formula's size and baseline, in pixels. */
+    class Size(val width: Float, val height: Float, val baseline: Float)
+
+    private val sizes = HashMap<String, Size?>()
+    private val drawn = HashMap<String, InlineTextContent?>()
+
+    private fun key(latex: String, inLine: Boolean) = (if (inLine) IN_A_LINE else "") + latex.trim()
+
+    /** Whether [latex] was measured already (it may not be drawable). */
+    fun measured(latex: String, inLine: Boolean): Boolean = key(latex, inLine) in sizes
+
+    /** [latex]'s size, measured now if it wasn't; null when it can't be drawn (too big, not LaTeX the library reads). */
+    fun size(latex: String, inLine: Boolean): Size? = sizes.getOrPut(key(latex, inLine)) {
+        if (!formulaFits(latex)) return@getOrPut null
+        runCatching { measurer.measure(key(latex, inLine), config, dark) }.orNullLogged("measuring a formula")
+            ?.takeIf { maxOf(it.widthPx, it.heightPx) in 0.5f..MAX_FORMULA_SIZE }
+            ?.let { Size(it.widthPx, it.heightPx, it.baselinePx) }
+    }
+
+    /** What draws [latex], once it was measured and can be drawn. */
+    fun content(latex: String, inLine: Boolean): InlineTextContent? {
+        val k = key(latex, inLine)
+        if (sizes[k] == null) return null
+        return drawn.getOrPut(k) { runCatching { measurer.inlineContent(k, config, dark) }.orNullLogged("drawing a formula") }
+    }
+
+    /** [latex] drawn, at the size it was measured at: what [content] gives draws itself in that room. */
+    @Composable
+    fun Draw(latex: String, inLine: Boolean) {
+        val c = content(latex, inLine) ?: return
+        val s = sizes[key(latex, inLine)] ?: return
+        Box(Modifier.size(with(density) { s.width.toDp() }, with(density) { s.height.toDp() })) { c.children(key(latex, inLine)) }
+    }
+}
+
+/** A [FormulaBook] for formulas in [color] at [size], the screen's measurer's if there is one. */
+@Composable
+internal fun rememberFormulaBook(color: Color, size: TextUnit): FormulaBook {
+    val config = remember(color, size) {
+        LatexConfig(fontSize = size * FORMULA_SCALE, theme = LatexTheme.light(color, Color.Transparent), accessibilityEnabled = true)
+    }
+    val shared = LocalFormulaMeasurer.current
+    val measurer = shared ?: rememberLatexMeasurer(config)
+    val dark = isSystemInDarkTheme()
+    val density = LocalDensity.current
+    return remember(measurer, config, dark, density) { FormulaBook(measurer, config, dark, density) }
 }

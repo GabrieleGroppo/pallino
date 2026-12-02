@@ -1,5 +1,6 @@
 package com.gabriele.pallino.logic.notes
 
+import com.gabriele.pallino.logic.notes.LiveMarkdown.EmbedKind
 import com.gabriele.pallino.logic.notes.LiveMarkdown.Kind
 import com.gabriele.pallino.logic.notes.LiveMarkdown.Look
 import org.junit.Assert.assertEquals
@@ -74,6 +75,53 @@ class LiveMarkdownTest {
         // a tap just before a bold word writes in it, one after it after its closing marks
         assertEquals(4, live.toWritten(2))
         assertEquals(7, live.toWritten(3))
+    }
+
+    private val all: (LiveMarkdown.Embed) -> Int = { if (it.block) 2 else 1 }
+
+    @Test
+    fun blocksAndFormulasAreDrawnWholeOnTheRoomKept() {
+        val text = "Area \$x^2\$ here.\n```kotlin\nval a = 1\n```\n| a | b |\n| - | - |\n| 1 | 2 |\n$$\n\\int f\n$$\nEnd"
+        val live = LiveMarkdown.of(text, room = all)
+        val k = LiveMarkdown.KEPT
+        assertEquals("Area $k here.\n$k\n$k\n$k\n$k\n$k\n$k\nEnd", live.shown)
+        assertEquals(
+            listOf(EmbedKind.Formula, EmbedKind.Code, EmbedKind.Table, EmbedKind.Math),
+            live.embeds.map { it.kind },
+        )
+        assertEquals(listOf("x^2", "val a = 1", "| a | b |\n| - | - |\n| 1 | 2 |", "\\int f"), live.embeds.map { it.source })
+        assertTrue(live.embeds.all { it.drawn })
+        // no place inside: before it or after it
+        val code = live.embeds[1]
+        assertEquals(code.end, live.toWritten(live.shownRange(code).first + 1))
+        assertEquals(code.start, live.toWritten(live.shownRange(code).first))
+    }
+
+    @Test
+    fun whatTheCursorIsOnOrHasNoRoomStaysAsWritten() {
+        val text = "a \$x\$ b\n```mermaid\ngraph TD\n```\n```\nopen"
+        // the formula's line has the cursor; the open code block is being written
+        val live = LiveMarkdown.of(text, revealed = 0..0, room = all)
+        assertEquals(listOf(EmbedKind.Formula, EmbedKind.Diagram), live.embeds.map { it.kind })
+        assertEquals(listOf(false, true), live.embeds.map { it.drawn })
+        assertTrue(live.shown.startsWith("a \$x\$ b\n"))
+        assertTrue(live.shown.endsWith("```\nopen"))
+        // no room: as written
+        assertTrue(LiveMarkdown.of(text, room = { 0 }).embeds.none { it.drawn })
+    }
+
+    @Test
+    fun aKeyTakingAwayACharacterKeepsWhatIsDrawnWhole() {
+        val text = "a \$x\$ b\n```\ncode\n```\nnext"
+        val live = LiveMarkdown.of(text, room = all)
+        // Backspace after the formula takes all of it
+        val f = live.embeds[0]
+        assertEquals("a  b\n```\ncode\n```\nnext" to 2, live.keptWhole(text, text.removeRange(f.end - 1, f.end), f.end - 1))
+        // Backspace at the start of the line after a block leaves the line break
+        val code = live.embeds[1]
+        assertEquals(text to code.end + 1, live.keptWhole(text, text.removeRange(code.end, code.end + 1), code.end))
+        // elsewhere, nothing to do
+        assertEquals(null, live.keptWhole(text, text.dropLast(1), text.length - 1))
     }
 
     @Test

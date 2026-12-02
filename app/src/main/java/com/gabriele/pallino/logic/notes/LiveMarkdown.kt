@@ -9,13 +9,16 @@ package com.gabriele.pallino.logic.notes
  *
  * [shown] is the text that is drawn; [toShown] and [toWritten] take a place in one to the same place in the other.
  * [spans] and [lines] say, in places of the written text, how stretches and lines look: the UI turns them into styles
- * and drawings. What the editor can't draw (tables, formulas, pictures) stays as it is written.
+ * and drawings. [embeds] are the parts drawn whole (code, diagrams, formulas, tables), each on the room the UI keeps for
+ * it ([of]'s room), and changed in an editor of their own; one the UI keeps no room for stays as it is written, and so
+ * do pictures.
  */
 class LiveMarkdown private constructor(
     val text: String,
     val shown: String,
     val spans: List<Span>,
     val lines: List<Line>,
+    val embeds: List<Embed>,
     private val swaps: List<Swap>,
 ) {
     enum class Look { Bold, Italic, Underline, Strike, Highlight, Code, Tag, Link, Quote, Done, Faint, Mark }
@@ -35,8 +38,27 @@ class LiveMarkdown private constructor(
         val at: List<Int> = emptyList(), val done: Boolean = false,
     )
 
-    /** From [start] to [end] (not included) the written text is drawn as [with]: "" puts it out of sight. */
-    private class Swap(val start: Int, val end: Int, val with: String)
+    enum class EmbedKind { Code, Diagram, Math, Table, Formula }
+
+    /**
+     * A part of the text drawn whole: a code block, a diagram (a code block in "mermaid"), a formula on lines of its own
+     * ([EmbedKind.Math]), a table, or a formula in a line. It is from [start] to [end] (not included) of the written text,
+     * what it holds ([source]: the code, the LaTeX, the table's lines) from [innerStart] to [innerEnd]; [info] is a code
+     * block's language. [drawn]: out of sight, on the room kept for it, which a place inside it can't be in.
+     */
+    data class Embed(
+        val kind: EmbedKind, val start: Int, val end: Int, val innerStart: Int, val innerEnd: Int, val source: String,
+        val info: String = "", val drawn: Boolean = false,
+    ) {
+        /** Whether it is a block, on lines of its own, and not a formula in a line. */
+        val block: Boolean get() = kind != EmbedKind.Formula
+    }
+
+    /**
+     * From [start] to [end] (not included) the written text is drawn as [with]: "" puts it out of sight. [whole]: a part
+     * drawn whole, which a place inside goes before or after.
+     */
+    private class Swap(val start: Int, val end: Int, val with: String, val whole: Boolean = false)
 
     private val starts = IntArray(swaps.size) { swaps[it].start }
     private val shownStarts = IntArray(swaps.size)
@@ -57,6 +79,7 @@ class LiveMarkdown private constructor(
         val k = lastAtMost(starts, written)
         if (k < 0) return written
         val s = swaps[k]
+        if (s.whole && written < s.end) return shownStarts[k] + if (written == s.start) 0 else s.with.length
         return if (written < s.end) shownStarts[k] + minOf(written - s.start, s.with.length)
         else shownStarts[k] + s.with.length + (written - s.end)
     }
@@ -72,14 +95,48 @@ class LiveMarkdown private constructor(
         val inside = shown - shownStarts[k]
         return when {
             inside == 0 && s.with.isNotEmpty() -> s.start
+            s.whole && inside < s.with.length -> s.end
             inside < s.with.length -> s.start + minOf(inside, s.end - s.start)
             else -> s.end + (inside - s.with.length)
         }
     }
 
+    /** Where [embed] is drawn: the room kept for it, from its first place to its last (not included). */
+    fun shownRange(embed: Embed): IntRange = toShown(embed.start) until toShown(embed.end)
+
+    /**
+     * What a key that took one character away, [before] becoming [after] with the cursor at [cursor], does to what is
+     * drawn whole: a formula in a line goes all of it, and the line break around a block stays, as the block would
+     * break. The text and the cursor then; null when it touched nothing drawn whole.
+     */
+    fun keptWhole(before: String, after: String, cursor: Int): Pair<String, Int>? {
+        if (before != text || before.length - after.length != 1 || cursor !in 0..after.length) return null
+        // the character at [cursor] of [before] went, by Backspace or Delete
+        if (!before.regionMatches(0, after, 0, cursor) || !before.regionMatches(cursor + 1, after, cursor, after.length - cursor)) return null
+        val e = embeds.firstOrNull { e ->
+            e.drawn && if (e.block) cursor in e.start - 1..e.end else cursor in e.start until e.end
+        } ?: return null
+        return if (e.block) before to (if (cursor == e.end) cursor + 1 else cursor)
+        else before.removeRange(e.start, e.end) to e.start
+    }
+
     companion object {
-        /** [text] rendered, with the lines [revealed] (their numbers, from 0) as they are written. */
-        fun of(text: String, revealed: IntRange? = null): LiveMarkdown = Reader(text, revealed).read()
+        /**
+         * [text] rendered, with the lines [revealed] (their numbers, from 0) as they are written. [room] says how many
+         * lines of the text's height to keep for a block drawn whole, any number above 0 for a formula in a line, 0 to
+         * leave it as it is written (what it is drawn with isn't ready yet). Without it, nothing is drawn whole.
+         */
+        fun of(text: String, revealed: IntRange? = null, room: ((Embed) -> Int)? = null): LiveMarkdown =
+            Reader(text, revealed, room).read()
+
+        /** What keeps a block's room: [lines] lines with a character each, which takes no more than a space. */
+        private fun blockRoom(lines: Int) = buildString {
+            append(KEPT)
+            repeat(lines - 1) { append('\n').append(KEPT) }
+        }
+
+        /** A figure space: as wide as a digit, and no line breaks there. */
+        const val KEPT = '\u2007'
 
         /** The number of the line that place [at] of [text] is on. */
         fun lineOf(text: String, at: Int): Int {
@@ -105,10 +162,11 @@ class LiveMarkdown private constructor(
     }
 
     /** Reads [text] line by line, as the preview's blocks do (MarkdownBlocks), into how it looks. */
-    private class Reader(val text: String, val revealed: IntRange?) {
+    private class Reader(val text: String, val revealed: IntRange?, val room: ((Embed) -> Int)?) {
         private val spans = ArrayList<Span>()
         private val lines = ArrayList<Line>()
         private val swaps = ArrayList<Swap>()
+        private val embeds = ArrayList<Embed>()
         private val md = MarkdownText.of(text)
         private val refs = md.references
 
@@ -117,10 +175,19 @@ class LiveMarkdown private constructor(
 
         fun read(): LiveMarkdown {
             val ls = md.lines
+            val at = IntArray(ls.size + 1)
+            for (i in ls.indices) at[i + 1] = at[i] + ls[i].length + 1
+            // the lines of the blocks drawn whole, left to them
+            val whole = BooleanArray(ls.size)
             // code blocks, one being written too: their lines as they are, in a typewriter font; formulas as they are
             val fenced = arrayOfNulls<Kind>(ls.size)
             val math = HashSet<Int>()
             md.fences(openEnded = true).forEach { f ->
+                // one being written (not closed yet) stays as it is written
+                if (f.close < ls.size && fence(f, ls, at)) {
+                    for (i in f.open..f.close) whole[i] = true
+                    return@forEach
+                }
                 if (f.math) {
                     for (i in f.open..minOf(f.close, ls.lastIndex)) math += i
                     return@forEach
@@ -129,17 +196,28 @@ class LiveMarkdown private constructor(
                     fenced[i] = if (f.open != f.close && (i == f.open || i == f.close)) Kind.Fence else Kind.Code
                 }
             }
-            var start = 0
-            ls.forEachIndexed { i, l ->
+            var i = 0
+            while (i < ls.size) {
+                val l = ls[i]
+                val start = at[i]
                 open = revealed != null && i in revealed
                 val kind = fenced[i]
-                if (kind == null && i in math) {
+                if (whole[i]) {
+                    // drawn whole
+                } else if (kind == null && i in math) {
                     // a formula's lines stay as they are written, like its inline ones
                 } else if (kind != null) {
                     lines += Line(i, start, start + l.length, kind, open)
                     if (kind == Kind.Fence) style(start, start + l.length, Look.Mark)
-                } else line(i, l, start)
-                start += l.length + 1
+                } else {
+                    val last = if ('|' in l) table(i, ls, at) else null
+                    if (last != null) {
+                        i = last + 1
+                        continue
+                    }
+                    line(i, l, start)
+                }
+                i++
             }
             // read in order, but a link's or a style's closing marks before what is inside them
             swaps.sortBy { it.start }
@@ -152,7 +230,59 @@ class LiveMarkdown private constructor(
                 last = s.end
             }
             shown.append(text, last, text.length)
-            return LiveMarkdown(text, shown.toString(), spans, lines, kept)
+            // in the order they are written: the code blocks and formulas were found first
+            embeds.sortBy { it.start }
+            return LiveMarkdown(text, shown.toString(), spans, lines, embeds, kept)
+        }
+
+        /** Whether one of [lines] [from] to [to] is revealed. */
+        private fun revealedIn(from: Int, to: Int) = revealed != null && revealed.first <= to && revealed.last >= from
+
+        /**
+         * [e] drawn whole if the UI keeps room for it and the cursor isn't on its lines (a block's [from] to [to]; a
+         * formula's, the line being read): out of sight,
+         * on as many lines as the UI keeps. Whether it is.
+         */
+        private fun embed(e: Embed, from: Int, to: Int): Boolean {
+            // a formula in a line goes with its line, read now
+            val shownAsWritten = if (e.block) revealedIn(from, to) else open
+            val lines = if (room == null || shownAsWritten) 0 else room.invoke(e)
+            if (lines <= 0) {
+                embeds += e
+                return false
+            }
+            embeds += e.copy(drawn = true)
+            swaps += Swap(e.start, e.end, if (e.block) blockRoom(lines) else KEPT.toString(), whole = true)
+            return true
+        }
+
+        /** The code block, diagram or formula of [f], closed; whether it is drawn whole. */
+        private fun fence(f: Fence, ls: List<String>, at: IntArray): Boolean {
+            val start = at[f.open]
+            val end = at[f.close] + ls[f.close].length
+            val kind = when {
+                f.math -> EmbedKind.Math
+                f.info.equals(DIAGRAM_LANGUAGE, ignoreCase = true) -> EmbedKind.Diagram
+                else -> EmbedKind.Code
+            }
+            val (a, b) = when {
+                // "$$ x $$", a formula of one line
+                f.open == f.close -> {
+                    val l = ls[f.open]
+                    start + l.indexOf("$$") + 2 to start + l.lastIndexOf("$$")
+                }
+                f.close == f.open + 1 -> at[f.close] to at[f.close]
+                else -> at[f.open + 1] to at[f.close] - 1
+            }
+            return embed(Embed(kind, start, end, a, b, text.substring(a, b), f.info), f.open, f.close)
+        }
+
+        /** The table starting at line [i], drawn whole: the number of its last line; else null. */
+        private fun table(i: Int, ls: List<String>, at: IntArray): Int? {
+            val (_, last) = tableAt(ls, i) ?: return null
+            val start = at[i]
+            val end = at[last] + ls[last].length
+            return if (embed(Embed(EmbedKind.Table, start, end, start, end, text.substring(start, end)), i, last)) last else null
         }
 
         private fun style(start: Int, end: Int, look: Look) {
@@ -274,9 +404,12 @@ class LiveMarkdown private constructor(
                         hide(b - ticks, b)
                         style(a + ticks, b - ticks, Look.Code)
                     }
-                    // a formula stays as it is written, without styles: thousands of them in a note would cost
-                    // seconds of layout at each key (a typewriter font on each one)
-                    Inline.Math -> {}
+                    // a formula drawn whole, or as it is written, without styles: thousands of them in a note would
+                    // cost seconds of layout at each key (a typewriter font on each one)
+                    Inline.Math -> {
+                        val marks = if (v.startsWith("$$")) 2 else 1
+                        embed(Embed(EmbedKind.Formula, a, b, a + marks, b - marks, v.substring(marks, v.length - marks)), 0, 0)
+                    }
                     Inline.Url, Inline.Reference -> style(a, b, Look.Link)
                     Inline.Link -> link(v, a, b)
                     Inline.Style -> if (p.marks == 0) style(a, b, Look.Tag) else {
