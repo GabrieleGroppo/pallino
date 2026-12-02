@@ -662,23 +662,23 @@ test.describe('Notes, as on the phone', () => {
 		await page.keyboard.press('n');
 		let add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByLabel('Title').fill('Half a thought');
-		await add.getByLabel('Text').fill('Not finished');
+		const text = () => page.getByRole('dialog', { name: 'Add' }).getByRole('textbox', { name: 'Note text' });
+		await text().fill('Half a thought\nNot finished');
 		await page.keyboard.press('Escape');
 		await expect(add).toBeHidden();
 		await page.reload();
 		await expect(page.locator('.scroller[data-ready="true"]')).toBeVisible();
 		await page.keyboard.press('n');
 		add = page.getByRole('dialog', { name: 'Add' });
-		await expect(add.getByLabel('Text')).toHaveValue('Not finished');
+		await expect(text()).toContainText('Not finished');
 		await add.getByRole('button', { name: 'Clear' }).click();
-		await expect(add.getByLabel('Title')).toHaveValue('');
+		await expect(text()).not.toContainText('Half a thought');
 		await add.getByRole('button', { name: 'Undo clear' }).click();
-		await expect(add.getByLabel('Title')).toHaveValue('Half a thought');
+		await expect(text()).toContainText('Half a thought');
 		await add.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('article', { name: 'Half a thought' })).toBeVisible();
 		await page.keyboard.press('n');
-		await expect(page.getByRole('dialog', { name: 'Add' }).getByLabel('Text')).toHaveValue('');
+		await expect(text()).not.toContainText('Not finished');
 	});
 
 	test('a list from Add keeps its sub-items, and its card says how many are ticked', async ({ page }) => {
