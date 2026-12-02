@@ -91,17 +91,21 @@
 					<span class="count">{counts[s.id]}</span>
 				</a>
 			{/each}
-		</div>
-
-		<div class="group">
-			<a class="row" href="/timeline" aria-current={page.url.pathname === '/timeline' ? 'true' : undefined}><Icon name="timeline" size={18} /><span class="name">Timeline</span></a>
-			<a class="row" href="/pomodoro" aria-current={page.url.pathname === '/pomodoro' ? 'true' : undefined}>
-				<Icon name="tomato" size={18} /><span class="name">Pomodoro</span>
-				{#if timer.phase}
-					<span class="left" class:held={!timer.running} title={`${timer.phase === 'focus' ? 'Focus' : 'Break'}${timer.running ? '' : ', paused'}`}>{countdownLabel(timer.left)}</span>
-				{/if}
+			<!-- under the two, as wide as both and lower: the tomato's red while a focus goes on, its leaves' green in a break -->
+			<a
+				class="pomodoro"
+				class:focus={timer.phase === 'focus'}
+				class:break={timer.phase === 'break'}
+				class:held={timer.phase != null && !timer.running}
+				href="/pomodoro"
+				title={timer.phase ? `${timer.phase === 'focus' ? 'Focus' : 'Break'}${timer.running ? '' : ', paused'}` : 'Pomodoro (G F)'}
+				aria-current={page.url.pathname === '/pomodoro' ? 'page' : undefined}
+			>
+				<Icon name="tomato" size={20} /><span class="label">Pomodoro</span>
+				{#if timer.phase}<span class="left">{countdownLabel(timer.left)}</span>{/if}
 			</a>
 		</div>
+
 	{/if}
 
 	<div class="scroll">
@@ -379,15 +383,54 @@
 		font-weight: 400;
 		color: var(--frame-faint);
 	}
-	.left {
-		font-size: 13.5px;
-		font-weight: 700;
-		color: var(--frame-title);
-		font-variant-numeric: tabular-nums;
+	/* as the two above, lower and as wide as both; in the phase's colour while it goes (PomodoroScreen's), a tint of it paused */
+	.pomodoro {
+		--phase: #e5483b;
+		grid-column: 1 / -1;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		height: 44px;
+		padding: 0 14px;
+		border-radius: 16px;
+		background: var(--frame-deep);
+		color: var(--frame-muted);
+		transition: background-color 0.2s ease;
 	}
-	.left.held {
-		font-weight: 400;
-		color: var(--frame-faint);
+	.pomodoro.break {
+		--phase: #34a853;
+	}
+	.pomodoro:hover {
+		background: var(--frame-raised);
+		color: var(--frame-title);
+	}
+	.pomodoro[aria-current] {
+		background: var(--frame-strong);
+		color: var(--frame-title);
+	}
+	.pomodoro.focus,
+	.pomodoro.break {
+		background: var(--phase);
+		color: #fff;
+	}
+	.pomodoro.focus:hover,
+	.pomodoro.break:hover {
+		background: color-mix(in srgb, var(--phase) 88%, black);
+	}
+	.pomodoro.held,
+	.pomodoro.held:hover {
+		background: color-mix(in srgb, var(--phase) 26%, var(--frame-deep));
+		color: var(--frame-title);
+	}
+	.pomodoro .label {
+		font-size: 15px;
+		font-weight: 700;
+	}
+	.left {
+		margin-left: auto;
+		font-size: 14px;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 	}
 	.profile {
 		display: flex;

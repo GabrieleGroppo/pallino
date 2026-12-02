@@ -23,8 +23,6 @@ export interface PrintableNote {
 	title: string;
 	body: string;
 	type: string;
-	/** The line of the "# heading" the title is taken from: it isn't written twice. */
-	skipLine: number | null;
 }
 
 /** The page's own look: the note's type, the callouts' tones (app.css) on white, links that stay links in the PDF. */
@@ -237,12 +235,12 @@ function blockNode(b: DrawnBlock, diagrams: Diagrams): HTMLElement | null {
 const hasMath = (b: DrawnBlock) =>
 	b.kind === 'Math' || [b.segs, ...(b.lines ?? []), ...(b.table ? [...b.table.header, ...b.table.rows.flat()] : [])].some((segs) => segs.some((s) => s.math));
 
-/** The note as an article: its title, the bookmark's site, then its blocks. */
+/** The note as an article: a list's title, the bookmark's site, then its blocks. */
 async function noteNodes(note: PrintableNote): Promise<HTMLElement> {
 	const bookmark = note.type === 'bookmark' ? readBookmark(note.body) : null;
 	const parsed = parseNote(bookmark ? bookmarkNotes(note.body) : note.body);
 	const refs = referencesOf(parsed);
-	const blocks = parsed.blocks.filter((b) => bookmark || b.line !== note.skipLine).map((b) => drawBlock(b, refs));
+	const blocks = parsed.blocks.map((b) => drawBlock(b, refs));
 	if (blocks.some(hasMath)) await formulasReady().catch(() => undefined);
 	const diagrams: Diagrams = new Map();
 	for (const source of diagramSources(blocks)) {
@@ -251,7 +249,8 @@ async function noteNodes(note: PrintableNote): Promise<HTMLElement> {
 	}
 
 	const article = el('article', 'note');
-	article.append(el('h1', 'title', note.title), el('hr', 'title-rule'));
+	// a note is its text, its first heading leading (since the phone's 0.20); a list has its title over its items
+	if (note.type === 'list') article.append(el('h1', 'title', note.title), el('hr', 'title-rule'));
 	if (bookmark) {
 		const box = el('div', 'bookmark');
 		if (bookmark.imageUrl) {

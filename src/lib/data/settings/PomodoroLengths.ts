@@ -9,6 +9,14 @@ export const FOCUS_STEP = 5;
 export const FOCUS_RANGE = [5, 180] as const;
 export const BREAK_RANGE = [1, 60] as const;
 
+/** Lengths chosen in one click, at the top of the page (only the web has them; set in the code, for now). */
+export const POMODORO_PRESETS: readonly PomodoroLengths[] = [
+	{ focusMinutes: 15, breakMinutes: 3 },
+	{ focusMinutes: 25, breakMinutes: 5 },
+	{ focusMinutes: 50, breakMinutes: 10 },
+	{ focusMinutes: 90, breakMinutes: 15 }
+];
+
 const within = (v: number, [min, max]: readonly [number, number]) => Math.min(Math.max(v, min), max);
 
 /** The focus [by] steps of [FOCUS_STEP] minutes longer (or shorter), within its range. */

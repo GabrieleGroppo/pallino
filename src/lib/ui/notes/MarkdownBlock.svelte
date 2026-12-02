@@ -25,9 +25,28 @@
 
 	const align = (a: string | undefined) => (a === 'Center' ? 'center' : a === 'End' ? 'right' : 'left');
 	const look = $derived(b.callout ? calloutLook(b.callout.kind) : null);
+
+	/* Copy takes a code block whole, as on the phone (NotePreview.CodeBlock); a selection still takes a part of it */
+	let copied = $state(false);
+	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+	async function copyCode() {
+		try {
+			await navigator.clipboard.writeText(b.raw ?? '');
+		} catch {
+			return;
+		}
+		copied = true;
+		clearTimeout(copiedTimer);
+		copiedTimer = setTimeout(() => (copied = false), 1500);
+	}
 </script>
 
-{#snippet code()}<pre class="code" data-lang={b.marker || undefined}><code>{b.raw}</code></pre>{/snippet}
+{#snippet code()}<div class="code-wrap">
+		<pre class="code" data-lang={b.marker || undefined}><code>{b.raw}</code></pre>
+		<button type="button" class="copy" class:done={copied} aria-label={copied ? 'Copied' : 'Copy code'} title={copied ? 'Copied' : 'Copy the code'} onclick={copyCode}
+			><Icon name={copied ? 'check' : 'copy'} size={16} /></button
+		>
+	</div>{/snippet}
 
 {#if b.kind === 'H1'}
 	<h2 class="h1"><Inline segs={b.segs} {ontag} /></h2>
@@ -243,6 +262,34 @@
 	}
 	.callout :global(.hl) {
 		color: #1b1b21;
+	}
+	.code-wrap {
+		position: relative;
+	}
+	/* in the corner of the code, out of the way of its first line */
+	.copy {
+		position: absolute;
+		top: 6px;
+		right: 6px;
+		width: 32px;
+		height: 32px;
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: 9px;
+		background: none;
+		color: inherit;
+		opacity: 0.6;
+		cursor: pointer;
+	}
+	.copy:hover,
+	.copy:focus-visible,
+	.copy.done {
+		opacity: 1;
+		background: color-mix(in srgb, currentColor 10%, transparent);
+	}
+	pre.code {
+		padding-right: 44px;
 	}
 	pre {
 		margin: 0;

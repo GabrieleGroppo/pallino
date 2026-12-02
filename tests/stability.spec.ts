@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DRAFTS_KEY, textHash } from '../src/lib/ui/notes/draftJournal';
-import { TODAY, start } from './helpers';
+import { TODAY, start, unlockNote } from './helpers';
 
 /* What must never be lost, however the page goes. */
 
@@ -8,10 +8,9 @@ test.describe('Nothing written is lost', () => {
 	test('the last keys typed in a note survive the tab closed at once', async ({ page, context }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await unlockNote(page);
 		const editor = page.locator('.cm-content');
-		await expect(editor).toBeVisible();
 		await editor.click();
 		await page.keyboard.press('Control+End');
 		await page.keyboard.type('\nTyped just before closing', { delay: 0 });
@@ -19,7 +18,7 @@ test.describe('Nothing written is lost', () => {
 		await page.close();
 		const again = await context.newPage();
 		await again.goto('/notes');
-		await again.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
+		await again.locator('[data-note][aria-label="Passport renewal"]').click();
 		await expect(again.locator('.pane')).toContainText('Typed just before closing');
 	});
 
@@ -28,14 +27,12 @@ test.describe('Nothing written is lost', () => {
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByLabel('Title').fill('Journal');
-		await add.getByLabel('Text').fill('First line');
+		await add.getByRole('textbox', { name: 'Note text' }).fill('Journal\nFirst line');
 		await add.getByRole('button', { name: 'Save' }).click();
-		await page.getByRole('article', { name: 'Journal' }).click();
-		await expect(page.locator('.pane h1')).toHaveText('Journal');
+		await expect(page.getByRole('article', { name: 'Journal' })).toBeVisible();
 		const id = page.url().split('/note/')[1].split('?')[0];
 		// what the page writes down when it goes, as if its save never reached the database
-		const draft = { title: 'Journal', body: 'First line\nThe keys of the last moment', baseTitle: 'Journal', baseBody: textHash('First line'), at: Date.now() };
+		const draft = { title: 'Journal', body: 'Journal\nFirst line\nThe keys of the last moment', baseTitle: 'Journal', baseBody: textHash('Journal\nFirst line'), at: Date.now() };
 		await page.evaluate(([key, value]) => localStorage.setItem(key, value), [DRAFTS_KEY, JSON.stringify({ [id]: draft })] as const);
 		await page.reload();
 		await expect(page.locator('.pane')).toContainText('The keys of the last moment');
@@ -50,8 +47,7 @@ test.describe('Nothing written is lost', () => {
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByLabel('Title').fill('Saved as the page went');
-		await add.getByLabel('Text').fill('Not to be lost');
+		await add.getByRole('textbox', { name: 'Note text' }).fill('Saved as the page went\nNot to be lost');
 		await add.getByRole('button', { name: 'Save' }).click();
 		// at once, while the note may still be on its way to the database (in Firefox it often is)
 		await page.goto(`/notes?today=${TODAY}`);
@@ -65,16 +61,16 @@ test.describe('Nothing written is lost', () => {
 		await expect.poll(where, { timeout: 15_000 }).not.toBe('nowhere yet');
 		if ((await where()) === 'in Add') {
 			await page.keyboard.press('n');
-			await expect(add.getByLabel('Title')).toHaveValue('Saved as the page went');
-			await expect(add.getByLabel('Text')).toHaveValue('Not to be lost');
+			await expect(add.getByRole('textbox', { name: 'Note text' })).toContainText('Saved as the page went');
+			await expect(add.getByRole('textbox', { name: 'Note text' })).toContainText('Not to be lost');
 		}
 	});
 
 	test('a draft older than its note is let go, and never takes the place of what is there', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
-		await expect(page.locator('.pane h1')).toBeVisible();
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await expect(page.getByRole('article', { name: 'Passport renewal' })).toBeVisible();
 		const id = page.url().split('/note/')[1].split('?')[0];
 		const draft = { title: 'Passport renewal', body: 'Something old', baseTitle: 'Passport renewal', baseBody: textHash('a text it no longer has'), at: 1 };
 		await page.evaluate(([key, value]) => localStorage.setItem(key, value), [DRAFTS_KEY, JSON.stringify({ [id]: draft })] as const);

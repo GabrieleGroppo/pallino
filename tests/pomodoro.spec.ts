@@ -38,6 +38,37 @@ test.describe('Pomodoro', () => {
 		await expect(row).toHaveText('Pomodoro');
 	});
 
+	test('a preset at the top sets both lengths, kept; not while one goes; the sidebar has the colour of the phase', async ({ page }) => {
+		const timer = page.getByRole('timer');
+		const presets = page.getByRole('group', { name: 'Views' });
+		await expect(presets.getByRole('button')).toHaveText(['15 / 3', '25 / 5', '50 / 10', '90 / 15']);
+		await expect(presets.getByRole('button', { name: '25 min focus, 5 min break' })).toHaveAttribute('aria-pressed', 'true');
+		await presets.getByRole('button', { name: '50 min focus, 10 min break' }).click();
+		await expect(timer).toContainText('50:00');
+		await expect(timer).toContainText('Then a 10 min break');
+		await expect(presets.getByRole('button', { name: '50 min focus, 10 min break' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(presets.getByRole('button', { name: '25 min focus, 5 min break' })).toHaveAttribute('aria-pressed', 'false');
+		// a length changed by hand is no preset
+		await page.getByRole('button', { name: 'Longer break' }).click();
+		await expect(presets.getByRole('button', { pressed: true })).toHaveCount(0);
+		await presets.getByRole('button', { name: '50 min focus, 10 min break' }).click();
+		await page.reload();
+		await expect(timer).toContainText('50:00');
+
+		const row = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Pomodoro/ });
+		await expect(row).not.toHaveClass(/focus/);
+		await page.getByRole('button', { name: 'Start' }).click();
+		await expect(presets.getByRole('button', { name: '15 min focus, 3 min break' })).toBeDisabled();
+		await expect(row).toHaveClass(/focus/);
+		await page.getByRole('button', { name: 'Skip to the break' }).click();
+		await expect(row).toHaveClass(/break/);
+		await page.getByRole('button', { name: 'Pause' }).click();
+		await expect(row).toHaveClass(/held/);
+		await page.getByRole('button', { name: 'Stop the pomodoro' }).click();
+		await expect(presets.getByRole('button', { name: '15 min focus, 3 min break' })).toBeEnabled();
+		await expect(row).not.toHaveClass(/focus|break/);
+	});
+
 	test('paused it holds, skipped it goes to the break without saying it, stopped it is over', async ({ page }) => {
 		const timer = page.getByRole('timer');
 		await page.getByRole('button', { name: 'Start' }).click();

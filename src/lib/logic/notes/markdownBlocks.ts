@@ -60,10 +60,10 @@ export const headingLineRe = /^ {0,3}(#{1,6})\s+(.*)$/u;
 export const bulletLineRe = /^\s*[-*+]\s+(.*)$/u;
 export const numberedLineRe = /^\s*(\d+)([.)])\s+(.*)$/u;
 /** ---, *** or ___ alone on a line (spaces between are fine). */
-const ruleLineRe = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/u;
+export const ruleLineRe = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/u;
 /** ">" once or more: a quote, one step deeper for each. */
 export const quoteLineRe = /^ {0,3}((?:>[ \t]?)+)(.*)$/u;
-const headingEndRe = /(?:^|[ \t]+)#+[ \t]*$/u;
+export const headingEndRe = /(?:^|[ \t]+)#+[ \t]*$/u;
 
 /** A heading's words, without the "#"s that can close it: "## Title ##". */
 export function headingWords(words: string): string {
@@ -77,7 +77,7 @@ export function listLevel(line: string): number {
 }
 
 /** A block between two fences: the lines of the fences, its language, the fence's indent; a formula too. */
-interface Fence {
+export interface Fence {
 	open: number;
 	close: number;
 	info: string;
@@ -109,7 +109,7 @@ function mathFenceAt(lines: string[], i: number, openEnded: boolean): Fence | nu
  * The code blocks and formulas of [lines]: from a fence to the next one of the same mark, at least as long. A fence
  * that isn't closed opens nothing (with [openEnded], it runs to the end: while the block is being written).
  */
-function fencesIn(lines: string[], openEnded = false): Fence[] {
+export function fencesIn(lines: string[], openEnded = false): Fence[] {
 	const out: Fence[] = [];
 	let i = 0;
 	while (i < lines.length) {

@@ -50,11 +50,21 @@ async function frames(page: Page, action: () => Promise<void>): Promise<number> 
 	});
 }
 
+/** Note [id] opens locked, its preview: what is measured here (a note opens written, Live, since the phone's 0.22). */
+export async function locked(page: Page, id: string) {
+	await page.evaluate((id) => {
+		const all = JSON.parse(localStorage.getItem('pallino.noteModes') ?? '{}');
+		all[id] = [1, 'l', Date.now()];
+		localStorage.setItem('pallino.noteModes', JSON.stringify(all));
+	}, id);
+}
+
 /** Opens a note from its card, as a click in the app (the list is loaded first): until its first blocks show. */
 async function openNote(page: Page, title: string, during?: (gap: number) => void) {
 	await page.goto(`/notes?today=${TODAY}`);
-	const card = page.locator('[data-note]').filter({ hasText: title }).first();
+	const card = page.locator(`[data-note][aria-label="${title}"]`).first();
 	await expect(card).toBeVisible();
+	await locked(page, (await card.getAttribute('data-note'))!);
 	await page.waitForTimeout(300);
 	const t0 = await now(page);
 	let firstMs = 0;
@@ -114,7 +124,7 @@ test('a heavy Markdown note opens, scrolls and ticks without blocking @perf', as
 		const el = document.querySelector('.preview') as HTMLElement;
 		el.scrollTop = 0;
 	});
-	// the note's "# The big note" is its title, shown above: the text starts with its first section
+	// the note's "# The big note" leads its text, its first section under it
 	await expect(page.locator('.preview').getByText('Section 1', { exact: true })).toBeVisible();
 	await page.evaluate(() => {
 		const el = document.querySelector('.preview') as HTMLElement;

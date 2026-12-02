@@ -12,6 +12,7 @@
 	import { dateLabel } from '$lib/logic/time';
 	import BackToTop from '$lib/ui/components/BackToTop.svelte';
 	import Chip from '$lib/ui/components/Chip.svelte';
+	import ChoiceMenu from '$lib/ui/components/ChoiceMenu.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
@@ -29,6 +30,8 @@
 	import TaskEditor from './TaskEditor.svelte';
 	import TaskFiltersDialog from './TaskFiltersDialog.svelte';
 	import TaskRow from './TaskRow.svelte';
+	import { nextTaskView, otherViews, setTaskView, taskView } from './taskView.svelte';
+	import TaskViews from './TaskViews.svelte';
 	import { TasksViewModel, type QuickFilter } from './TasksViewModel.svelte';
 
 	const { app, vm: shellVm, toast, openAdd } = shell();
@@ -40,19 +43,13 @@
 	const selectedId = $derived((page.url.searchParams.get('task') as TaskId | null) || null);
 	const noteFilter = $derived((page.url.searchParams.get('note') as NoteId | null) || null);
 
-	// ---- a list, or a board of columns (kept on this computer, as the side or the centre) ----
-	let view = $state<'list' | 'board'>(stored('pallino.taskView') === 'board' ? 'board' : 'list');
+	// ---- a list, or a board of columns (or the timeline, another screen: taskView) ----
 	let chosenGroup = $state<BoardGroup>(boardGroupOf(stored('pallino.taskBoard')));
-	const board = $derived(view === 'board');
+	const board = $derived(taskView.current === 'board');
 	/** What the board's columns are: with one space shown, a board of spaces would be one column, so it is by status. */
 	const group = $derived<BoardGroup>(chosenGroup === 'space' && scope.space ? 'status' : chosenGroup);
 	$effect(() => vm.showBoard(board ? group : null));
 	$effect(() => vm.show(scope, quick, selectedId, noteFilter));
-
-	function setView(v: 'list' | 'board') {
-		view = v;
-		keep('pallino.taskView', v);
-	}
 
 	function setGroup(g: BoardGroup) {
 		chosenGroup = g;
@@ -402,7 +399,7 @@
 				break;
 			case 'v':
 				e.preventDefault();
-				setView(board ? 'list' : 'board');
+				setTaskView(nextTaskView(taskView.current));
 				break;
 			case 'Escape':
 				if (t) open(null);
@@ -456,33 +453,25 @@
 		<Chip pressed={quick === 'today'} onclick={() => setQuick('today')}>Today</Chip>
 		<Chip pressed={quick === 'week'} onclick={() => setQuick('week')}>Next 7 days</Chip>
 		<Chip pressed={quick === 'mine'} onclick={() => setQuick('mine')}>Assigned to me</Chip>
+		{#if board}
+			<!-- in the same row: the board's header is as tall as the list's and the timeline's -->
+			<span class="sep" aria-hidden="true"></span>
+			<ChoiceMenu caption="Group by" options={BOARD_GROUPS.filter((g) => g.value !== 'space' || !scope.space)} value={group} onpick={(g) => setGroup(g as BoardGroup)} />
+		{/if}
 	{/snippet}
 	{#snippet actions()}
-		{#if !phone.current}
-			<div class="views" role="group" aria-label="Show tasks as">
-				<button aria-pressed={!board} title="As a list (V)" onclick={() => setView('list')}><Icon name="tasks" size={18} />List</button>
-				<button aria-pressed={board} title="As a board (V)" onclick={() => setView('board')}><Icon name="board" size={18} />Board</button>
-			</div>
-		{/if}
 		<Chip solid round={phone.current} icon="filters" label={phone.current ? (s.moreFilters ? 'Filters (active)' : 'Filters') : undefined} badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)}>Filters</Chip>
+		<!-- last, where it is in every view -->
+		{#if !phone.current}
+			<TaskViews view={taskView.current} />
+		{/if}
 		{#if phone.current}<MoreMenu
 				items={[
-					{ label: 'Timeline', icon: 'timeline', href: '/timeline' },
+					...otherViews(taskView.current),
 					{ label: 'Pomodoro', icon: 'tomato', href: '/pomodoro' },
-					{ label: 'Trash', icon: 'trash', href: '/trash' },
-					board ? { label: 'Show as a list', icon: 'tasks', onclick: () => setView('list') } : { label: 'Show as a board', icon: 'board', onclick: () => setView('board') }
+					{ label: 'Trash', icon: 'trash', href: '/trash' }
 				]}
 			/>{/if}
-	{/snippet}
-	{#snippet rows()}
-		{#if board}
-			<div class="groups scroll-row" role="group" aria-label="Group by">
-				<span class="by">Group by</span>
-				{#each BOARD_GROUPS.filter((g) => g.value !== 'space' || !scope.space) as g (g.value)}
-					<Chip small pressed={group === g.value} onclick={() => setGroup(g.value)}>{g.label}</Chip>
-				{/each}
-			</div>
-		{/if}
 	{/snippet}
 </PageHeader>
 
@@ -643,46 +632,13 @@
 
 <style>
 	/* List | Board, as the header's chips */
-	.views {
-		height: 36px;
-		padding: 2px;
-		border-radius: 999px;
-		border: 1px solid var(--frame-outline);
-		display: flex;
-		gap: 2px;
-	}
-	.views button {
-		height: 30px;
-		padding: 0 13px 0 10px;
-		border: 0;
-		border-radius: 999px;
-		background: transparent;
-		color: var(--frame-title);
-		font-size: 14px;
-		font-weight: 500;
-		display: flex;
-		align-items: center;
-		gap: 6px;
-	}
-	.views button:hover {
-		background: var(--frame-hover);
-	}
-	.views button[aria-pressed='true'] {
-		background: var(--frame-pill);
-		color: var(--frame-on-pill);
-		font-weight: 700;
-	}
-	.groups {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-width: 0;
-	}
-	.by {
-		font-size: 14px;
-		color: var(--frame-muted);
-		margin-right: 4px;
+	.sep {
+		width: 1px;
+		height: 22px;
+		margin: 0 4px;
+		align-self: center;
 		flex: none;
+		background: var(--frame-outline);
 	}
 	.board-col {
 		flex: 1 1 480px;
@@ -755,9 +711,6 @@
 		overflow-y: auto;
 	}
 	@media (max-width: 860px) {
-		.groups {
-			padding: 12px 20px 0;
-		}
 		.list-col {
 			padding: 0;
 		}

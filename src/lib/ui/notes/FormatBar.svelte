@@ -29,6 +29,7 @@
 			{ label: 'Text', icon: 'notes', command: { line: 'text' }, on: now.line === 'text' }
 		],
 		lists: [
+			{ label: 'To-do list', icon: 'checkbox', hint: '- [ ]', command: { line: 'todo' }, on: now.line === 'todo' },
 			{ label: 'Bulleted list', icon: 'lists', hint: '-', command: { line: 'bullet' }, on: now.line === 'bullet' },
 			{ label: 'Numbered list', icon: 'numbers', hint: '1.', command: { line: 'number' }, on: now.line === 'number' },
 			{ label: 'Further in', icon: 'indent', hint: 'Tab', command: { do: 'indent' } },
@@ -52,7 +53,7 @@
 	});
 	const lit = $derived({
 		heading: now.line === 'h1' || now.line === 'h2' || now.line === 'h3',
-		lists: now.line === 'bullet' || now.line === 'number',
+		lists: now.line === 'todo' || now.line === 'bullet' || now.line === 'number',
 		marks: mark('highlight') || mark('underline') || mark('strike') || mark('code'),
 		more: now.line === 'quote'
 	});
@@ -136,7 +137,6 @@
 	<div class="tools" bind:this={tools} onscroll={place}>
 		<div class="group">
 			{@render many('heading', 'Heading', 'heading')}
-			{@render one('To-do', 'checkbox', { line: 'todo' }, now.line === 'todo')}
 			{@render many('lists', 'Lists', 'lists')}
 		</div>
 		<div class="group">

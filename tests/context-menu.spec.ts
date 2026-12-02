@@ -117,7 +117,7 @@ test.describe('The right click on a task', () => {
 });
 
 test.describe('The right click on a note', () => {
-	const card = (page: Page) => page.locator('[data-note]').filter({ hasText: 'Passport renewal' });
+	const card = (page: Page) => page.locator('[data-note][aria-label="Passport renewal"]');
 
 	test('pins it, and asks before deleting it', async ({ page }) => {
 		await start(page);

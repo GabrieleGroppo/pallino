@@ -15,15 +15,18 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   days, Assigned to me e Filters (progetto, priorità, persona, stato, completate); pagina della task **di lato** o **al
   centro**, con sottotask, In progress, Tomorrow; editor con tutti i campi (giorno, ora, scadenza, promemoria,
   ripetizione, durata, persona, luogo, tag, nota, task genitore); completamento delle abitudini alla data seguente;
-  Undo.
-- **Board** (*List | Board* in alto, o `V`): le task in colonne, come una kanban, raggruppate (*Group by*) per stato
+  Undo. Una task completata lancia coriandoli dagli angoli in basso; una urgente o alta (`!!!`, `!!`) fa salire Pallino
+  dal basso, che abbatte con i suoi razzi i pensieri che gli scappano dalla testa (nessuno dei due con *riduci il
+  movimento*); la scadenza ha la sua icona, un bersaglio con un pallino.
+- **Board** (*List | Board | Timeline* in alto, o `V`; sul telefono nel ⋯): le task in colonne, come una kanban, raggruppate (il chip *Group by*, nella riga di All e Today) per stato
   (To do, In progress, Completed), data, priorità, progetto, persona o spazio. Una scheda trascinata in un'altra
   colonna ne prende il valore, con Undo (in Completed si completa, come col suo cerchio); le colonne che non possono
   prenderla si spengono mentre la si trascina, e il tasto destro ha *Move to*. Col dito: tenendo premuta una scheda si
   apre il suo menu, e muovendo il dito la si porta in un'altra colonna. Le frecce vanno su e giù per una colonna e da
   una colonna all'altra. Gli stessi filtri della lista; resta scelta sul computer. Una colonna disegna le prime schede
   e le altre man mano che la si scorre: 10.000 task restano rapide.
-- **Due sezioni**, Tasks e Notes. Le liste e i bookmark sono note, come sul telefono: le schede di Notes (*All*,
+- **Due sezioni**, Tasks e Notes. Le liste e i bookmark sono note, come sul telefono (una lista a caselle, a puntini o
+  numerata: si sceglie in Add e nel suo menu ⋯): le schede di Notes (*All*,
   *Notes*, *Lists*, *Bookmarks*, con i conteggi) le filtrano; `/lists` e `/bookmarks` portano lì.
 - **Selettore degli spazi** (`S`): in cima alla barra laterale. La vista (Today, Lists, l'archivio…) resta cambiando
   spazio; lo spazio scelto resta aprendo una nota o il Profilo, e al prossimo avvio. La cornice prende una sfumatura del
@@ -38,29 +41,48 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   scorrendo diventa piccolo nella barra in alto, un **+** piccolo sopra la lista (Add a pagina piena, nel colore dello
   spazio), fogli dal basso, task e note a pagina piena, schede su due colonne. Tiene conto di notch, tastiera e zoom dei
   campi di Safari.
-- **Timeline** (`G` poi `D`): la giornata dall'alto verso il basso, con tutti gli spazi insieme, come sul telefono: le task
+- **Timeline** (la terza vista di Tasks, *List | Board | Timeline*; `G` poi `D`, o `/timeline`): la giornata dall'alto
+  verso il basso, con tutti gli spazi insieme o con lo spazio o il progetto scelto, come la lista: le task
   senza ora, le scadute e le scadenze di oggi da una parte (*Anytime*), quelle con un'ora su una linea, lunghe quanto durano,
-  con il tempo libero fra loro, dov'è adesso e ciò che si sovrappone; sette giorni da oggi, con un cerchio per fare e Undo.
+  con il tempo libero fra loro, dov'è adesso e ciò che si sovrappone; un cerchio per fare e Undo. In alto la settimana, da
+  lunedì, con le frecce per le altre; la maniglia sotto apre il mese; anche i giorni passati, con ciò che era in programma;
+  sotto il titolo, nella riga dove la lista ha All e Today, *Today*, *Tomorrow* e le frecce per il giorno prima e dopo.
+  Le tre viste hanno l'intestazione della stessa altezza, e *List | Board | Timeline* resta al suo posto. Su una finestra larga (da 1180 px) la pagina è divisa a metà: a
+  sinistra il **mese** e sotto la task scelta con un clic, in piccolo (quando, durata, scadenza, priorità, promemoria,
+  tag, luogo, ripetizione, nota, quante subtask), con spunta, *In progress*, *Tomorrow*, modifica (`E`), elimina e
+  *Open in Tasks*; `Esc` la chiude; a destra la giornata. Il tutto sta in una schermata da portatile, senza scorrere. Le
+  task assegnate a un altro sono sue e non ci sono (Profilo → *Tasks assigned to others* le mostra negli spazi tuoi).
 - **Pomodoro** (`G` poi `F`): un focus, poi la pausa; le durate si cambiano (5-180 e 1-60 minuti) e vanno nei backup; Pausa,
-  Skip, Stop. Va avanti ad app chiusa ed è lo stesso in ogni scheda; mentre va, la barra laterale dice quanto manca. La fine
+  Skip, Stop; in alto, i preset 15/3, 25/5, 50/10 e 90/15. Va avanti ad app chiusa ed è lo stesso in ogni scheda. Sul
+  computer è la riga larga sotto Tasks e Notes, rossa col focus e verde in pausa (tenue se fermo), con quanto manca. La fine
   suona (notifica, e un messaggio nell'app) solo con Pallino aperto in una scheda.
 - **Filtri salvati** in Notes: **+** accanto alle schede sceglie tipo, pinned, checklist e tag e li tiene con un nome; un clic
   li applica o li toglie, ⋯ (o il tasto destro) li rinomina o li elimina, con Undo. Spazio e progetto non ne fanno parte; uno
   su un tag che lì non c'è non si vede. Vanno nei backup, con quelli del telefono.
-- **Notes**: schede (Pinned e Others), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina (*Quick view* o *Whole page* nella sua barra: le prossime si aprono così) o **due note affiancate** con la maniglia
-  per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
+- **Notes**: schede (Pinned e Others) o una nota per riga (*Grid | List*, sul telefono ⋯ → *Show as list*), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina (*Quick view* o *Whole page* nella sua barra: le prossime si aprono così) o **due note affiancate** con la maniglia
+  per ridimensionarle. Una nota è il suo testo, senza titolo sopra: il primo `# titolo` lo apre, nella scheda e nella
+  riga; il nome (del file, per Search e per le task) segue il testo finché ⋯ → *Rename* non gliene dà un altro. Una
+  lista ha il titolo sopra le voci. La nota si apre **già scritta come si vede** (*Live*): titoli, stili, link, punti,
+  citazioni, linee e to-do da spuntare; come in Obsidian, sulla riga del cursore si vedono deboli i segni che la
+  formattano (`**`, `-`, `$`, i recinti ```` ``` ````, `$$`), altrove la riga è disegnata. Codice, diagrammi e formule si
+  scrivono **lì dove sono**, coi loro segni (il clic mette il cursore dove si è cliccato, le frecce e Backspace ci
+  entrano; sotto un `$$` la formula disegnata mentre si scrive); solo una **tabella** si apre nel suo editor che scende
+  dall'alto (righe, colonne, celle). Il
+  **lucchetto** in alto la lascia solo da leggere (l'anteprima, dove i to-do si spuntano ancora); ⋯ sceglie *Preview*,
+  *Live* o *Markdown* (com'è scritto), e la nota resta così in questo browser. Liste e bookmark si aprono chiusi. `E`
+  la apre per scrivere. Anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
   scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; **diagrammi**
   [Mermaid](https://mermaid.js.org) (un blocco ```` ```mermaid ````: flowchart, sequence, class, state, ER, gantt, pie,
   mindmap e gli altri), nei colori della pagina e senza rete: un clic lo apre a schermo intero, dove si ingrandisce; nella
   scheda la miniatura, nel PDF nero su bianco; uno con un errore si vede come codice, con l'errore sotto; to-do
-  spuntabili; **callout** (`> [!TIP] Titolo`, `[!WARNING]-` chiuso) col colore e l'icona del loro tipo, come sul
+  spuntabili; i blocchi di codice hanno *Copy*; **callout** (`> [!TIP] Titolo`, `[!WARNING]-` chiuso) col colore e l'icona del loro tipo, come sul
   telefono; editor **CodeMirror 6** caricato a richiesta (senza titoli Setext, come l'app; con delle parole
   selezionate `*`, `_`, `=`, `~`, `` ` ``, `$`, `[`, `(` le mettono tra i loro segni: `**` per il grassetto, `=` fa
   `==evidenziato==`, anche nei campi di Add); archivio, cestino, esporta
   `.md` / `.pallino` e **PDF** (menu ⋯ o `Ctrl P`: la nota come pagina HTML a sé, poi la stampa del browser, "Salva
   come PDF" in Chrome).
-- **Barra dell'editor**: titoli, to-do, liste (e rientri), grassetto, corsivo, evidenziato, sottolineato, barrato, codice,
+- **Barra dell'editor**: titoli, liste (to-do, puntate, numerate, e rientri) in un solo menu, grassetto, corsivo, evidenziato, sottolineato, barrato, codice,
   link, tabella, citazione, callout, blocco di codice, formula, linea, annulla e ripeti, con un clic; acceso ciò in cui è
   il cursore. In basso sul computer, sopra la tastiera sul telefono. `Ctrl B`, `I`, `U`.
 - **Template** come sul telefono: Library → *Templates* (sul telefono nel menu di Notes), *New template*, *Use template* (con `@date` e `@datetime` scritti
@@ -69,15 +91,24 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   trascinandole nel testo, ridotte a 2048 px e senza ciò che la fotocamera ci ha scritto (luogo, ora); stanno in questo
   browser e vanno allo spazio della nota su Pallino Cloud. Quelle degli altri dispositivi si disegnano dalla cache o si
   scaricano da lì, controllate sull'impronta. Vanno e tornano con le note nello `.zip`; il backup `.json` non le ha.
-- **Una nota si riapre dov'era**: il cursore e il punto a cui si stava leggendo, in questo browser; *Edit* riparte dal
-  cursore se è in vista, altrimenti da ciò che si sta leggendo. Sul computer una nota lunga ha la **timeline**: un punto
+- **Una nota si riapre dov'era**: il cursore e il punto a cui si stava leggendo, in questo browser; aperta per scrivere
+  il testo è dove era, e `E` (o un clic) rimette il cursore lì; sbloccata dall'anteprima riparte dal cursore se è in
+  vista, altrimenti da ciò che si sta leggendo. Sul computer una nota lunga ha la **timeline**: un punto
   per titolo (o ogni tanto una riga, se non ne ha), la parte letta piena, un clic ci va, leggendo e scrivendo.
 - **Icona di ogni spazio**: la forma del suo colore, come sul telefono (gira quando è quello mostrato); *All spaces* è un
   pallino che passa per i colori di tutti.
 - **Spaces** (`/spaces`, dalla matita nella barra o da *Manage spaces* nel selettore): gli spazi uno sotto l'altro; aprendone
   uno, nome, colore, cosa conta, progetti, persone, condivisione, ordine, cancellazione.
-- **Add** (`N`): task, nota, lista o bookmark, nello spazio e nel progetto mostrati (si cambiano lì); quello che è scritto resta finché non lo salvi
-  (anche chiudendo Add o ricaricando), **Clear** lo svuota. Sotto il campo i chip di ciò che ha capito, e i suggerimenti
+- **Add** (`N`): task, nota, lista o bookmark, nello spazio e nel progetto mostrati; lo spazio si sceglie da un menu,
+  ognuno col suo colore. Quello che è scritto resta finché non lo salvi (anche chiudendo Add o ricaricando), **Clear**
+  lo svuota. Ciò che legge in una task è colorato mentre si scrive (un giorno blu, una priorità rossa, un `#tag`
+  viola…), e ciò che non sa leggere resta nel titolo, come sul telefono (`31/02`, `13pm`, `a@b.com`, `in the
+  morning`). In basso **una sola barra**, col pulsante di invio accanto: il progetto e, per una task, le scorciatoie
+  (giorno, priorità, promemoria, scadenza, durata, tag, persona, luogo, ripetizione), accese quando sono scritte, che
+  aprono le loro scelte sopra la barra (*Remove* toglie ciò che è scritto) e scrivono nella task ciò che si
+  scriverebbe; promemoria, durata, tag, persona e luogo vi iniziano il loro `;`, `~`, `#`, `@` o `at`, e le scelte
+  seguono ciò che si scrive dopo, come scrivendoli a mano; *Undo* e *Redo*. Una nota si scrive con l'editor della sua
+  pagina (Live, la sua barra), senza titolo; una lista col suo titolo e lo stile nella barra. Suggerimenti
   dopo `&` (progetti) e `@` (persone); `/` o `\` e il nome di uno spazio lo portano lì; `tt`, `nn`, `ll`, `bb` seguiti da
   uno spazio ne fanno una task, una nota, una lista, un bookmark, con ciò che era scritto (`Backspace` subito dopo
   rimette le lettere). La (i) in alto, o `Ctrl /`, apre la guida: la racconta Pallino, la mascotte. **Search** (`Ctrl K` o `/`): task e note, anche
@@ -87,10 +118,11 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   progress, il giorno e la priorità, Assign to, la sua nota, Delete; note: Open, Edit, Open in a new tab, Pin, Archive,
   Save as template, Delete. Il menu ha la tastiera; con `Shift` e su parole selezionate resta quello del browser. Sul
   telefono è la **pressione lunga**: lo stesso menu, sotto ciò che si tiene premuto.
-- **Profile**: nome, tema chiaro/scuro, **High colour** (di suo l'app ha cornice e intestazioni grigie, con il colore dello
-  spazio su nome, icona e pulsanti principali, come sul telefono; High colour lo riporta su cornice e intestazioni, e con
-  *All spaces* la cornice passa per i colori di tutti; una nota aperta resta sul grigio, sul computer con il bordo nel
-  colore del suo spazio, sul telefono con una fascia in alto),
+- **Profile**: nome, tema chiaro/scuro, **Colour** *Low*, *High* o *Extra high* (di suo l'app ha cornice e intestazioni
+  grigie, con il colore dello spazio su nome, icona e pulsanti principali, come sul telefono; High lo riporta su cornice e
+  intestazioni, e con *All spaces* la cornice passa per i colori di tutti; le note restano sul grigio, una nota aperta sul
+  computer con il bordo nel colore del suo spazio, sul telefono con una fascia in alto; Extra high mette anche le note,
+  le loro schede e la nota aperta, su una sfumatura del colore del loro spazio),
   mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
   con l'app aperta; solo delle task tue o di nessuno, come sul telefono: quelle di un altro le ricorda a lui), backup e
   ripristino nel formato del telefono, note in `.zip` (Markdown o `.pallino`), demo, cancella tutto,
@@ -190,7 +222,8 @@ npm run build && npm run check:size && npm run test:e2e && npm run test:perf
 - `check:schema`: lo schema web è quello generato da Room (`schema/room/<n>.json`).
 - `check:size`: JavaScript iniziale compresso sotto i 200 KB.
 - `test:e2e`: Playwright su Chromium e Firefox (Welcome, Add, filtri, editor, note affiancate, ricarica, due schede,
-  offline, template, la scheda chiusa subito dopo aver scritto, la board, la pressione lunga e il dito sulla board).
+  offline, template, la scheda chiusa subito dopo aver scritto, la board, la pressione lunga e il dito sulla board, le
+  liste numerate, Notes come elenco, la settimana e il mese della Timeline, i colori, i coriandoli).
 - `test:perf`: le soglie di `docs/WEB.md` §2 sul dataset di 10.000 task e 2.000 note (`npm run gen:dataset`), e
   Notes su un archivio realistico (le stesse task e 3.000 note da 0,5 a 30 KB, circa 14 MB di testo), e la board delle
   10.000 task.

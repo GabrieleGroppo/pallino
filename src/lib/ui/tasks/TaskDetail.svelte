@@ -64,7 +64,7 @@
 		const when = whenLabel(t, today);
 		if (when) f.push({ icon: 'calendar', label: 'When', value: when });
 		const deadline = deadlineLabel(t);
-		if (deadline) f.push({ icon: 'alarm', label: 'Deadline', value: deadline });
+		if (deadline) f.push({ icon: 'deadline', label: 'Deadline', value: deadline });
 		if (reminders.length > 0) f.push({ icon: 'bell', label: 'Reminders', value: reminders.join(', ') });
 		if (t.prio < 4) f.push({ icon: 'flag', label: 'Priority', value: prioLabel(t.prio) });
 		if (detail.project) f.push({ icon: 'folder', label: 'Project', value: detail.project.name });

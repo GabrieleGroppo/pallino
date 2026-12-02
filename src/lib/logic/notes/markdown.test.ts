@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseBlocks, proseOnly, withoutMarkdownComments } from './markdownBlocks';
 import { inlineSegments, inlinePlainText } from './markdownInline';
-import { autoTitle, listTitleFrom, noteStats, noteTags, noteTitleFrom, sinkDone, toggleTodoLine } from './NoteLanguage';
+import { autoTitle, listBody, listItems, listNumbers, listStyle, listTitleFrom, noteStats, noteTags, noteTitleFrom, restyleList, sinkDone, toggleTodoLine } from './NoteLanguage';
 import { readBookmark, writeBookmark } from './bookmarks';
 
 const styles = (s: string) =>
@@ -166,6 +166,34 @@ describe('notes', () => {
 		expect(noteStats('- [ ] a\n- [x] b\n```\n- [ ] c\n```')).toEqual({ todos: 2, todosOpen: 1, hasHeading: false });
 		expect(toggleTodoLine('- [ ] a\n- [x] b', 0)).toBe('- [x] a\n- [x] b');
 		expect(sinkDone('- [x] a\n- [ ] b\n  - [x] c\n  - [ ] d')).toBe('- [ ] b\n  - [ ] d\n  - [x] c\n- [x] a');
+	});
+
+	it('numbers a list, again from 1 under each item (NoteLanguageTest.aNumberedListCountsEachLevel)', () => {
+		const items = [
+			{ text: 'milk', done: false, level: 0 },
+			{ text: 'skimmed', done: false, level: 1 },
+			{ text: 'whole', done: false, level: 1 },
+			{ text: 'bread', done: false, level: 0 },
+			{ text: 'rye', done: false, level: 1 }
+		];
+		const body = listBody(items, 'Numbers');
+		// three spaces under a number, as Markdown has it
+		expect(body).toBe('1. milk\n   1. skimmed\n   2. whole\n2. bread\n   1. rye');
+		expect(listStyle(body)).toBe('Numbers');
+		expect(listItems(body)).toEqual(items);
+		expect(listNumbers([0, 1, 1, 0, 1])).toEqual([1, 1, 2, 2, 1]);
+	});
+
+	it("reads a list's style, and keeps it", () => {
+		expect(listStyle('')).toBe('Checks');
+		expect(listStyle('- milk\n- [ ] bread')).toBe('Checks');
+		expect(listStyle('- milk\n1. bread')).toBe('Bullets');
+		expect(listStyle('\n3) milk\n- bread')).toBe('Numbers');
+		// a numbered list stays numbered when it is sorted or written again
+		expect(sinkDone('1. milk\n   1. skimmed\n2. bread')).toBe('1. milk\n   1. skimmed\n2. bread');
+		expect(restyleList('- [x] milk\n  - [ ] skimmed\n- [ ] bread', 'Numbers')).toBe('1. milk\n   1. skimmed\n2. bread');
+		expect(restyleList('1. milk\n   1. skimmed', 'Bullets')).toBe('- milk\n  - skimmed');
+		expect(restyleList('1. milk\n2. bread', 'Checks')).toBe('- [ ] milk\n- [ ] bread');
 	});
 
 	it('writes and reads bookmarks', () => {

@@ -1,21 +1,21 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { highColour, start, TODAY } from './helpers';
+import { highColour, lockNote, start, TODAY } from './helpers';
 
 /* A note's diagrams (```mermaid), as the phone draws them: docs/DIAGRAMS.md of the Android app is the contract. */
 
 const FLOW = 'flowchart TD\n  A[Start] --> B{Ready?}\n  B -->|yes| C[Go]\n  B -->|no| A';
 const block = (source: string) => '```mermaid\n' + source + '\n```';
 
-/** A note made from Add, and its page. */
+/** A note made from Add, its first heading its name, and its page, locked: its preview. */
 async function note(page: Page, title: string, text: string): Promise<Locator> {
 	await page.keyboard.press('n');
 	const add = page.getByRole('dialog', { name: 'Add' });
 	await add.getByRole('radio', { name: 'Note' }).click();
-	await add.getByLabel('Title').fill(title);
-	await add.getByLabel('Text').fill(text);
+	await add.getByRole('textbox', { name: 'Note text' }).fill(`# ${title}\n\n${text}`);
 	await add.getByRole('button', { name: 'Save' }).click();
 	const pane = page.getByRole('article', { name: title });
 	await expect(pane).toBeVisible();
+	await lockNote(page);
 	return pane;
 }
 
@@ -37,6 +37,21 @@ test.describe('Diagrams', () => {
 		const [i, p] = [(await img.boundingBox())!, (await pane.boundingBox())!];
 		expect(i.x).toBeGreaterThanOrEqual(p.x);
 		expect(i.x + i.width).toBeLessThanOrEqual(p.x + p.width);
+	});
+
+	test('a code block has Copy, which takes it whole', async ({ page }) => {
+		await start(page);
+		const pane = await note(page, 'Snippet', 'Before\n\n```js\nconst a = 1\nconst b = 2\n```');
+		// what the clipboard is given, the same in every browser
+		await page.evaluate(() => {
+			const w = window as unknown as { copied: string[] };
+			w.copied = [];
+			navigator.clipboard.writeText = async (t: string) => void w.copied.push(t);
+		});
+		await pane.getByRole('button', { name: 'Copy code' }).click();
+		await expect(pane.getByRole('button', { name: 'Copied' })).toBeVisible();
+		expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual(['const a = 1\nconst b = 2']);
+		await expect(pane.getByRole('button', { name: 'Copy code' })).toBeVisible();
 	});
 
 	test('every kind of diagram is drawn', async ({ page }) => {
@@ -190,7 +205,7 @@ test.describe('Diagrams', () => {
 		});
 		await start(page);
 		const pane = await note(page, 'On paper', `${block(FLOW)}\n\n${block('flowchart TD\n  A --> --> B')}`);
-		await pane.getByRole('button', { name: 'More' }).click();
+		await pane.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: /Export as PDF/ }).click();
 		await expect.poll(() => page.evaluate(() => (window as Window & { printed?: unknown }).printed)).toBeTruthy();
 		const printed = await page.evaluate(() => (window as unknown as { printed: { diagrams: { alt: string; src: string; shown: boolean }[]; text: string } }).printed);

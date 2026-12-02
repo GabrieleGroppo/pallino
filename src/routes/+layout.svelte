@@ -139,18 +139,19 @@
 		return () => media.removeEventListener('change', apply);
 	});
 
-	// low colour, unless High colour is on in Profile: grey headers and frame, as on the phone; app.css and each header read
-	// the attribute, which app.html starts with
+	// low colour, unless High or Extra high colour is chosen in Profile: grey headers and frame, as on the phone; app.css and
+	// each header read the attribute, which app.html starts with
 	$effect(() => {
-		if (ui.settings.lowColour) document.documentElement.dataset.colour = 'low';
-		else delete document.documentElement.dataset.colour;
+		// high colour has none: what isn't low has the space's colour on the frame, extra high on the notes too
+		if (ui.settings.colour === 'high') delete document.documentElement.dataset.colour;
+		else document.documentElement.dataset.colour = ui.settings.colour;
 	});
 
 	// the browser's bar (the phone's status bar, installed) goes with the header
 	let frameEl = $state<HTMLDivElement>();
 	$effect(() => {
 		// what the frame's colour comes from
-		void [tint, spectrum, ui.settings.lowColour, ui.settings.theme, phone.current];
+		void [tint, spectrum, ui.settings.colour, ui.settings.theme, phone.current];
 		const el = frameEl;
 		if (!el) return;
 		const media = matchMedia('(prefers-color-scheme: dark)');
@@ -242,7 +243,7 @@
 		if (anyDialog || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (pendingG) {
 			pendingG = false;
-			const to = { t: '/tasks', n: '/notes', l: '/notes?kind=lists', b: '/notes?kind=bookmarks', d: '/timeline', f: '/pomodoro', p: '/profile' }[e.key];
+			const to = { t: '/tasks', n: '/notes', l: '/notes?kind=lists', b: '/notes?kind=bookmarks', d: '/tasks?view=timeline', f: '/pomodoro', p: '/profile' }[e.key];
 			if (to) {
 				e.preventDefault();
 				goto(to);

@@ -18,14 +18,14 @@ test.describe('As on the phone', () => {
 	test('deleting a note asks first', async ({ page }) => {
 		await start(page);
 		await page.goto(`/notes?today=${TODAY}`);
-		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).first().click();
-		await page.getByRole('button', { name: 'More' }).click();
+		await page.locator('[data-note][aria-label="Thesis ideas"]').first().click();
+		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Delete' }).click();
 		const ask = page.getByRole('dialog', { name: 'Delete “Thesis ideas”?' });
 		await expect(ask).toBeVisible();
 		await ask.getByRole('button', { name: 'Cancel' }).click();
 		await expect(ask).toBeHidden();
-		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Delete' }).click();
 		await ask.getByRole('button', { name: 'Delete' }).click();
 		await expect(page.getByText('Deleted “Thesis ideas”')).toBeVisible();
@@ -75,8 +75,7 @@ test.describe('As on the phone', () => {
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByLabel('Title').fill('Sources');
-		await add.getByLabel('Text').fill('A claim[^1]\n\n[^1]: the source');
+		await add.getByRole('textbox', { name: 'Note text' }).fill('A claim[^1]\n\n[^1]: the source');
 		await add.getByRole('button', { name: 'Save' }).click();
 		// saved: the app opens the note (a reload before that is stability.spec.ts's)
 		await expect(page).toHaveURL(/\/note\//);
@@ -107,13 +106,13 @@ test.describe('A note’s page', () => {
 	test('chooses the note’s project among those of its space, or none', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
 		const crumb = page.locator('.pane .crumb');
 		await expect(crumb).toHaveText(/Personal.*Paperwork/);
-		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByLabel('Project', { exact: true }).selectOption({ label: 'No project' });
 		await expect(crumb).toHaveText('Personal');
-		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByLabel('Project', { exact: true }).selectOption({ label: 'Paperwork' });
 		await expect(crumb).toHaveText(/Personal.*Paperwork/);
 		await page.reload();

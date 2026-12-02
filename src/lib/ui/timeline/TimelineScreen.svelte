@@ -1,44 +1,61 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import type { TaskId } from '$lib/data/ids';
 	import type { Task } from '$lib/data/tasks/Task';
 	import { dayLabel, deadlineLabel } from '$lib/logic/dates';
 	import { durationLabel } from '$lib/logic/tasks/durations';
 	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
 	import { statusAt } from '$lib/logic/tasks/tasks';
-	import { clockLabel, dateLabel, MINUTES_PER_DAY, timeOfMoment, weekdayName, partsOf, type LocalTime } from '$lib/logic/time';
+	import { clockLabel, dateLabel, MINUTES_PER_DAY, timeOfMoment, type LocalTime } from '$lib/logic/time';
 	import type { TimelineBlock } from '$lib/logic/timeline/dayPlan';
 	import Chip from '$lib/ui/components/Chip.svelte';
+	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
-	import { ALL, taskHref } from '$lib/ui/navigation';
-	import { titleGone } from '$lib/ui/phone.svelte';
+	import { scopeFrom, taskHref } from '$lib/ui/navigation';
+	import { phone, titleGone } from '$lib/ui/phone.svelte';
+	import TaskEditor from '$lib/ui/tasks/TaskEditor.svelte';
+	import { inList, nextTaskView, otherViews, setTaskView } from '$lib/ui/tasks/taskView.svelte';
+	import TaskViews from '$lib/ui/tasks/TaskViews.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import DayPicker from './DayPicker.svelte';
+	import TimelineTask from './TimelineTask.svelte';
 	import { TimelineViewModel } from './TimelineViewModel.svelte';
 
 	/**
-	 * A day from the top down, with every space together (TimelineScreen.kt): what is to be done at any time, then the tasks
-	 * with a time on a line, each as long as it takes, with the free time between them and where now is.
+	 * A day from the top down (TimelineScreen.kt), a view of Tasks beside its list and its board (taskView): what is to be
+	 * done at any time, then the tasks with a time on a line, each as long as it takes, with the free time between them
+	 * and where now is. Every space together, or the space or project picked, as Tasks. A wide window has two halves: the
+	 * month, with the task picked under it (TimelineTask), and the day's line.
 	 */
 	const { app, toast } = shell();
 	const vm = new TimelineViewModel(app);
 	onDestroy(() => vm.dispose());
+	const scope = $derived(scopeFrom(page.url));
+	$effect(() => vm.show(scope));
+	/** [id] opened whole, in Tasks' list. */
+	const listHref = (id: TaskId) => inList(taskHref(scope, id));
 	const s = $derived(vm.uiState);
 	const plan = $derived(s.plan);
 	const isToday = $derived(plan.day === s.today);
 	const nowTime = $derived(timeOfMoment(s.now));
-	const title = $derived(dayLabel(plan.day, s.today));
+	// a day gone by is its date, not "Overdue"
+	const title = $derived(plan.day < s.today ? dateLabel(plan.day) : dayLabel(plan.day, s.today));
 
 	/** "Wed 25 Nov · 5 to do, 2 done · 4 h 15 min planned". */
 	const summary = $derived.by(() => {
 		// the date, unless the title says it
-		const parts = plan.day <= s.today + 1 ? [dateLabel(plan.day)] : [];
+		const parts = plan.day === s.today || plan.day === s.today + 1 ? [dateLabel(plan.day)] : [];
 		parts.push(plan.isEmpty ? 'Nothing planned' : plan.done === 0 ? `${plan.open} to do` : plan.open === 0 ? `All ${plan.done} done` : `${plan.open} to do, ${plan.done} done`);
 		if (plan.plannedMinutes > 0) parts.push(`${durationLabel(plan.plannedMinutes)} planned`);
 		return parts.join(' · ');
 	});
 
-	const dayName = (day: number) => (day === s.today ? 'Today' : `${weekdayName(day)} ${partsOf(day).dayOfMonth}`);
 	/** A time of the day after, when a task goes on past midnight, is said as it is on the clock. */
 	const clock = (t: LocalTime) => clockLabel(t % MINUTES_PER_DAY);
 	/** "9:00" of "9:00 AM", for a line that has the whole time too. */
@@ -62,19 +79,121 @@
 	}
 
 	let collapsed = $state(false);
+
+	// ---- a wide window: the month and the task picked on one half, the day on the other ----
+	/** Narrower (and on a phone) the month opens under the title, and a task opens in Tasks. */
+	const wide = new MediaQuery('min-width: 1180px', false);
+	const selectedId = $derived(wide.current ? (page.url.searchParams.get('task') as TaskId | null) || null : null);
+	$effect(() => vm.select(selectedId));
+
+	/** Shows [id] beside the day, or nothing: kept in the address, as Tasks keeps its own. */
+	function select(id: TaskId | null) {
+		const u = new URL(page.url);
+		if (id) u.searchParams.set('task', id);
+		else u.searchParams.delete('task');
+		void goto(u.pathname + u.search, { replaceState: true, keepFocus: true, noScroll: true });
+	}
+
+	/** A task's words clicked: on a wide window it is shown beside the day (clicked again, no longer); else it opens in Tasks. */
+	function pick(e: MouseEvent, id: TaskId) {
+		if (!wide.current || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		select(selectedId === id ? null : id);
+	}
+
+	let editing = $state.raw<Task | null>(null);
+	let confirm = $state.raw<null | { title: string; message: string; choices: { label: string; danger?: boolean; action: () => void }[] }>(null);
+
+	/** Deletes [t], asking about its subtasks, with Undo. */
+	function remove(t: Task) {
+		const run = async (tree: boolean) => {
+			select(null);
+			const undo = await vm.delete(t.id, tree);
+			if (undo) toast(`Deleted “${t.title}”`, undo);
+		};
+		if (vm.hasSubtasks(t.id)) {
+			confirm = {
+				title: 'Delete its subtasks too?',
+				message: `“${t.title}” has subtasks.`,
+				choices: [
+					{ label: 'Delete all', danger: true, action: () => void run(true) },
+					{ label: 'Keep the subtasks', action: () => void run(false) }
+				]
+			};
+		} else void run(false);
+	}
+
+	/** V goes to the next view of Tasks; Esc closes the task picked, E edits it, as in Tasks. */
+	function onKeydown(e: KeyboardEvent) {
+		if (editing || confirm || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+		const el = e.target as HTMLElement | null;
+		if (el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable)) return;
+		if (document.querySelector('dialog[open]')) return;
+		if (e.key === 'v') {
+			e.preventDefault();
+			setTaskView(nextTaskView('timeline'));
+			return;
+		}
+		const t = s.selected?.task;
+		if (!t) return;
+		if (e.key === 'Escape') select(null);
+		else if (e.key === 'e') {
+			e.preventDefault();
+			editing = t;
+		}
+	}
 </script>
 
-<svelte:head><title>Timeline · Pallino</title></svelte:head>
+<svelte:window onkeydown={onKeydown} />
 
-<PageHeader {title} subtitle={s.loaded ? summary : ''} {collapsed}>
+<PageHeader {title} subtitle={s.loaded ? summary : ''} {collapsed} rows={wide.current ? undefined : days}>
+	<!-- the row of chips the list and the board have too, of the same height: here the days, a step at a time -->
 	{#snippet tabs()}
-		{#each s.days as d (d.day)}
-			<Chip pressed={d.day === plan.day} count={d.open || undefined} label={`${dateLabel(d.day)}, ${d.open} to do`} onclick={() => vm.pick(d.day)}>{dayName(d.day)}</Chip>
-		{/each}
+		<Chip icon="chevronLeft" label="Previous day" onclick={() => vm.pick(plan.day - 1)} />
+		<Chip pressed={isToday} onclick={() => vm.pick(s.today)}>Today</Chip>
+		<Chip pressed={plan.day === s.today + 1} onclick={() => vm.pick(s.today + 1)}>Tomorrow</Chip>
+		<Chip icon="chevronRight" label="Next day" onclick={() => vm.pick(plan.day + 1)} />
+	{/snippet}
+	{#snippet actions()}
+		{#if phone.current}
+			<MoreMenu
+				items={[...otherViews('timeline'), { label: 'Pomodoro', icon: 'tomato', href: '/pomodoro' }, { label: 'Trash', icon: 'trash', href: '/trash' }]}
+			/>
+		{:else}
+			<TaskViews view="timeline" />
+		{/if}
 	{/snippet}
 </PageHeader>
 
-<div class="panel">
+{#snippet days()}
+	<DayPicker shown={plan.day} today={s.today} openOn={s.openOn} onpick={(d) => vm.pick(d)} />
+{/snippet}
+
+<div class="panel" class:split={wide.current}>
+	{#if wide.current}
+		<aside class="side" aria-label="Calendar and task">
+			<section class="month" aria-label="Calendar">
+				<DayPicker calendar shown={plan.day} today={s.today} openOn={s.openOn} onpick={(d) => vm.pick(d)} />
+			</section>
+			{#if s.selected}
+				{@const d = s.selected}
+				<TimelineTask
+					detail={d}
+					today={s.today}
+					reminderLead={s.reminderLead}
+					onclose={() => select(null)}
+					onedit={() => (editing = d.task)}
+					ondelete={() => remove(d.task)}
+					ontoggle={() => toggle(d.task)}
+					onstart={() => void vm.setStarted(d.task.id, !d.task.started)}
+					ontomorrow={() => void vm.moveToTomorrow(d.task.id)}
+					listHref={listHref(d.task.id)}
+				/>
+			{:else if s.loaded}
+				<p class="pick"><Icon name="info" size={18} />Click a task of the day to see it here.</p>
+			{/if}
+		</aside>
+	{/if}
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, and has nothing else to hold the keyboard when the day is empty) -->
 	<div class="scroll" tabindex="0" role="region" aria-label={`Plan of ${dateLabel(plan.day)}`} data-ready={s.loaded ? 'true' : undefined} onscroll={(e) => (collapsed = titleGone(e.currentTarget, collapsed))}>
 		{#if s.loaded}
@@ -87,9 +206,9 @@
 							<h2>Anytime <span>{plan.anytime.length}</span></h2>
 							<ul>
 								{#each plan.anytime as t (t.id)}
-									<li class="any" class:done={t.done} style={spaceStyle(s.spaces.get(t.space))}>
+									<li class="any" class:done={t.done} class:selected={t.id === selectedId} style={spaceStyle(s.spaces.get(t.space))}>
 										{@render tick(t)}
-										<a class="words" href={taskHref(ALL, t.id)}>
+										<a class="words" href={listHref(t.id)} aria-current={t.id === selectedId ? 'true' : undefined} onclick={(e) => pick(e, t.id)}>
 											<span class="title">{t.title}</span>
 											<span class="meta">
 												{@render where(t)}
@@ -97,7 +216,7 @@
 													<span class="late"><Icon name="calendar" size={14} />Overdue · {dateLabel(t.day)}</span>
 												{:else if t.day == null && t.deadline != null}
 													<span class:late={t.deadline < plan.day}>
-														<Icon name="flag" size={14} />{t.deadline < plan.day ? `Deadline passed · ${deadlineLabel(t)}` : `Deadline today${t.deadlineTime ? `, ${t.deadlineTime}` : ''}`}
+														<Icon name="deadline" size={14} />{t.deadline < plan.day ? `Deadline passed · ${deadlineLabel(t)}` : `Deadline today${t.deadlineTime ? `, ${t.deadlineTime}` : ''}`}
 													</span>
 												{/if}
 												{#if t.durationMinutes}<span><Icon name="hourglass" size={14} />{durationLabel(t.durationMinutes)}</span>{/if}
@@ -116,7 +235,7 @@
 									{#if item.kind === 'block'}
 										{@const t = item.task}
 										{@const on = going(item)}
-										<li class="block" class:done={t.done} class:going={on} style={spaceStyle(s.spaces.get(t.space))} style:--tall={`${height(item)}px`}>
+										<li class="block" class:done={t.done} class:going={on} class:selected={t.id === selectedId} style={spaceStyle(s.spaces.get(t.space))} style:--tall={`${height(item)}px`}>
 											<div class="times">
 												<span>{short(item.start)}<small>{half(item.start)}</small></span>
 												{#if item.minutes != null && height(item) >= 72}<span class="end">{short(item.end)}<small>{half(item.end)}</small></span>{/if}
@@ -128,7 +247,7 @@
 													<span class="mark">{#if t.done}<Icon name="check" size={18} strokeWidth={3} />{:else}{[...(s.spaces.get(t.space)?.name ?? '')][0]?.toLocaleUpperCase() ?? ''}{/if}</span>
 												</span>
 											</div>
-											<a class="words" href={taskHref(ALL, t.id)}>
+											<a class="words" href={listHref(t.id)} aria-current={t.id === selectedId ? 'true' : undefined} onclick={(e) => pick(e, t.id)}>
 												<span class="title">{t.title}</span>
 												<span class="span">{item.minutes != null ? `${short(item.start)} – ${clock(item.end)} · ${durationLabel(item.minutes)}` : clock(item.start)}</span>
 												{#if on}<span class="now-left">Now · {durationLabel(item.end - nowTime)} left</span>{/if}
@@ -162,6 +281,29 @@
 		{/if}
 	</div>
 </div>
+
+{#if editing}
+	<TaskEditor
+		task={editing}
+		spaces={s.all.spaces}
+		projects={s.all.projects}
+		places={s.all.places}
+		notes={s.all.notes}
+		allTasks={s.all.tasks}
+		today={s.today}
+		onclose={() => (editing = null)}
+		onsave={async (t) => {
+			const before = editing;
+			editing = null;
+			if (before && t.parentId !== before.parentId) await vm.setParent(t.id, t.parentId);
+			await vm.update(t);
+		}}
+	/>
+{/if}
+
+{#if confirm}
+	<ConfirmDialog open title={confirm.title} message={confirm.message} choices={confirm.choices} onclose={() => (confirm = null)} />
+{/if}
 
 {#snippet tick(t: Task)}
 	<button
@@ -491,15 +633,54 @@
 	.none {
 		margin-top: 26px;
 	}
-	/* a wide window has both beside each other: the line is the day, what has no time waits at its side */
-	@media (min-width: 1180px) {
-		.columns.both {
-			max-width: 1080px;
-			display: grid;
-			grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-			gap: 48px;
-			align-items: start;
-		}
+	/* a task picked: its words on the colour of its space, faintly */
+	.selected > .words {
+		background: color-mix(in srgb, var(--main) 14%, transparent);
+		box-shadow: 0 0 0 6px color-mix(in srgb, var(--main) 14%, transparent);
+	}
+	.selected .title {
+		font-weight: 700;
+	}
+	/* a wide window: the month and the task picked on the left half, the day on the right one */
+	.split .side {
+		flex: 0 0 50%;
+		max-width: 50%;
+		min-width: 0;
+		box-sizing: border-box;
+		overflow-y: auto;
+		padding: 12px 20px 14px 24px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		border-right: 1px solid var(--line);
+		scrollbar-width: thin;
+	}
+	/* the half scrolls: what is in it keeps its height (a long task's detail goes on under the month) */
+	.side > :global(*) {
+		flex: none;
+	}
+	.month {
+		padding: 8px 14px 10px;
+		border-radius: 24px;
+		border: 1px solid color-mix(in srgb, var(--outline) 45%, transparent);
+	}
+	.pick {
+		margin: 0;
+		padding: 16px 18px;
+		border-radius: 20px;
+		border: 1.5px dashed var(--handle);
+		color: var(--muted);
+		font-size: 15px;
+		line-height: 1.45;
+		display: flex;
+		gap: 10px;
+		align-items: flex-start;
+	}
+	.split .scroll {
+		padding: 12px 24px 40px;
+	}
+	.split .columns {
+		max-width: 640px;
 	}
 	@media (max-width: 860px) {
 		.scroll {
