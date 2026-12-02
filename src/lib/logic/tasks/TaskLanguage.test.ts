@@ -259,3 +259,41 @@ describe('TaskParse leaves as written what it cannot read', () => {
 		expect(t.day).toBeNull();
 	});
 });
+
+describe('What Add reads, coloured, and written anew by its shortcuts (TaskParse.marks, with…)', () => {
+	it('marks each thing read, without the spaces around it', () => {
+		const text = 'Call Ada tomorrow at 5pm !!! #work &thesis @luca ~30m';
+		const marks = parse(text).marks.map((m) => [m.mark, text.slice(m.start, m.end)]);
+		expect(marks).toEqual([
+			['Day', 'tomorrow'],
+			['Time', 'at 5pm'],
+			['Priority', '!!!'],
+			['Project', '&thesis'],
+			['Tag', '#work'],
+			['Person', '@luca'],
+			['Duration', '~30m']
+		]);
+	});
+
+	it('writes a day, a time, a priority and a deadline anew, or takes them away', () => {
+		expect(parse('Call Ada tomorrow').withDate('friday')).toBe('Call Ada friday');
+		expect(parse('Call Ada tomorrow evening').withDate('friday')).toBe('Call Ada friday evening');
+		expect(parse('Call Ada tomorrow at 5pm').withoutDate()).toBe('Call Ada');
+		expect(parse('Call Ada').withTime('17:30')).toBe('Call Ada at 17:30');
+		expect(parse('Call Ada !').withPrio(1)).toBe('Call Ada !!!');
+		expect(parse('Call Ada !!').withPrio(null)).toBe('Call Ada');
+		expect(parse('Report by monday').withDeadline('fri', '12:00')).toBe('Report by fri 12:00');
+		expect(parse('Report by monday').withDeadline(null)).toBe('Report');
+	});
+
+	it('writes a reminder, a duration, a repeat, a person, a place and tags', () => {
+		expect(parse('Call Ada ;evening').withReminder('30m')).toBe('Call Ada ;30m');
+		expect(parse('Run ~1h').withDuration(90)).toBe('Run ~1h30');
+		expect(parse('Run every monday').withRepeat('every day')).toBe('Run every day');
+		expect(parse('Call @luca').withPerson('me')).toBe('Call @me');
+		expect(parse('Print at the library').withPlace('office')).toBe('Print at office');
+		expect(parse('Print #docs').withTag('docs')).toBe('Print #docs');
+		expect(parse('Print #docs').withTag('work')).toBe('Print #docs #work');
+		expect(parse('Print #docs #work').withoutTag('DOCS')).toBe('Print #work');
+	});
+});
