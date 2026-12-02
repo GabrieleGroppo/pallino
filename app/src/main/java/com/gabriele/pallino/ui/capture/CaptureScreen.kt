@@ -1082,6 +1082,7 @@ fun CaptureScreen(
                                     focusRequester = bodyFocus,
                                     onFocusChanged = { bodyFocused = it },
                                     markdown = MarkdownInk(h.fg, h.bg),
+                                    format = { format(it) },
                                 )
                                 if (bodyFocused) NoteShortcuts(state.body, ui.notes, ui.spaces) { state.body = it }
                                 LaunchedEffect(focusBody) {

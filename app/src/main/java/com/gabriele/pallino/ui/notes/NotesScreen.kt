@@ -1141,6 +1141,7 @@ fun NoteDetailScreen(
                                 }, copy = copy)
                             },
                             startAt = state.cursor?.takeIf { it.item == null }?.offset,
+                            format = { format(it) },
                         )
                         // the cursor put back: focused there, which takes the page to it
                         LaunchedEffect(restoring) {

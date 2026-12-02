@@ -29,6 +29,8 @@ Tests, docs, refactors and CI get no line.
   formula: alone on its line it is a formula of its own lines, otherwise one in the line. Closed with nothing written,
   the two dollars stay as they are; Delete takes them away.
 - Code blocks have a Copy button, in Live and in Preview.
+- Words selected in a note, on its page and on Add, have Bold, Italic, Strikethrough, Underline, Highlight and Code
+  in the phone's menu over them, besides Copy and Cut.
 - A list can be numbered (1. 2. 3., and again from 1 under an item), besides ticks and dots: its style is picked from
   the bar on Add and from a menu on its page. Pallino on the web and older versions show it with dots until they have
   it too; its items stay as they are.
@@ -59,6 +61,7 @@ Tests, docs, refactors and CI get no line.
   goes on with a new to-do), Indent and Outdent are on the bar, the tags and the date are in More and the templates at
   its end, and on the page too they open their choices right above the bar. A list's page has Add's bar for its style,
   indent, tags and date, at the bottom instead of the row at the top.
+- A table in a note has a thin line between its columns too, in Preview and in Live.
 
 ## [0.21.0] - 2026-11-30
 

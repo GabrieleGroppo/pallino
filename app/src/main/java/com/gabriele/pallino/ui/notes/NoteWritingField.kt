@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +60,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.gabriele.pallino.logic.notes.FormatCommand
+import com.gabriele.pallino.logic.notes.FormatMark
 import com.gabriele.pallino.logic.notes.LiveMarkdown
 import com.gabriele.pallino.logic.notes.inPlainBlock
 import kotlinx.coroutines.flow.debounce
@@ -108,6 +112,11 @@ internal fun NoteWritingField(
      * what that does. Null: they stay as they are written.
      */
     embeds: EmbedActions? = null,
+    /**
+     * What the bar over the keyboard does: with words selected, the phone's menu over them has its styles too (bold,
+     * italic, struck…), each one of its commands. Null: the menu has only the phone's own choices.
+     */
+    format: ((FormatCommand) -> Unit)? = null,
 ) {
     val scroll = rememberScrollState()
     var focused by remember { mutableStateOf(false) }
@@ -234,6 +243,21 @@ internal fun NoteWritingField(
         scroll.scrollTo(y.toInt().coerceIn(0, scroll.maxValue))
     }
     val change by rememberUpdatedState(onValueChange)
+    // the styles in the menu over words selected, read when the menu opens: none for a cursor alone
+    val formatNow by rememberUpdatedState(format)
+    val styleMenu = remember(format != null) {
+        if (format == null) Modifier else Modifier.appendTextContextMenuComponents {
+            val run = formatNow ?: return@appendTextContextMenuComponents
+            if (latest.selection.collapsed) return@appendTextContextMenuComponents
+            separator()
+            SelectionStyles.forEach { (mark, label) ->
+                item(key = mark, label = label) {
+                    run(FormatCommand.Mark(mark))
+                    close()
+                }
+            }
+        }
+    }
     fun writeAtTheEnd() {
         change(latest.copy(selection = TextRange(latest.text.length)))
         runCatching { focusRequester.requestFocus() }
@@ -284,6 +308,7 @@ internal fun NoteWritingField(
             // a tap in the margin puts the cursor at the start of the line (reachIntoMargin)
             modifier = Modifier.reachIntoMargin().fillMaxWidth().onPlaced { top = it.positionInParent().y }
                 .focusRequester(focusRequester)
+                .then(styleMenu)
                 .onFocusChanged {
                     focused = it.isFocused
                     onFocusChanged(it.isFocused)
@@ -376,6 +401,16 @@ private fun DrawScope.drawMark(l: TextLayoutResult, m: TextMark, pad: Float) {
         )
     }
 }
+
+/** The styles the menu over words selected puts around them, as the bar names them, the most used first. */
+internal val SelectionStyles = listOf(
+    FormatMark.Bold to "Bold",
+    FormatMark.Italic to "Italic",
+    FormatMark.Strike to "Strikethrough",
+    FormatMark.Underline to "Underline",
+    FormatMark.Highlight to "Highlight",
+    FormatMark.Code to "Code",
+)
 
 /** How long the cursor stays before the keyboard is told whether it is in code. */
 private const val PLAIN_PAUSE_MS = 150L

@@ -310,7 +310,8 @@ internal fun quoteLines(text: String): String = text.lines().joinToString("\n") 
 private val quoteItemRe = Regex("^(\\s*)[-*+] (?!\\[)")
 
 /**
- * A table: the header in bold on a band of its own, a thin line between the rows, each column as wide as its widest
+ * A table: the header in bold on a band of its own, a thin line between the rows and between the columns, each column
+ * as wide as its widest
  * cell (a long one wraps at a third of the screen, about), lined up as the line of dashes says. A narrow table takes
  * the width of the page, its columns sharing what is left; a wide one scrolls sideways.
  */
@@ -334,9 +335,11 @@ internal fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotat
     ) {
         Layout(
             content = {
-                // the header's band, then the lines between the rows (the one under the header a little stronger)
+                // the header's band, then the lines between the rows (the one under the header a little stronger),
+                // then those between the columns
                 Box(Modifier.background(h.fg.copy(alpha = 0.10f)))
                 repeat(lines) { Box(Modifier.background(h.fg.copy(alpha = if (it == 0) 0.22f else 0.12f))) }
+                repeat(columns - 1) { Box(Modifier.background(h.fg.copy(alpha = 0.12f))) }
                 rows.forEachIndexed { r, cells ->
                     cells.forEachIndexed { c, _ ->
                         NoteLine(
@@ -355,7 +358,7 @@ internal fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotat
             },
         ) { measurables, constraints ->
             val cellMax = 240.dp.roundToPx()
-            val cells = measurables.drop(1 + lines).map { it.measure(Constraints(maxWidth = cellMax)) }
+            val cells = measurables.drop(1 + lines + columns - 1).map { it.measure(Constraints(maxWidth = cellMax)) }
             val natural = IntArray(columns) { c -> rows.indices.maxOf { r -> cells[r * columns + c].width } }
             // narrower than the page: the room left goes to the columns, evenly
             val extra = (constraints.minWidth - natural.sum()).coerceAtLeast(0)
@@ -365,9 +368,18 @@ internal fun TableBlock(table: MarkdownTable, h: Header, md: (String) -> Annotat
             val width = widths.sum()
             val band = measurables[0].measure(Constraints.fixed(width, heights[0]))
             val rules = (1..lines).map { measurables[it].measure(Constraints.fixed(width, line)) }
-            layout(width, heights.sum() + line * lines) {
+            val height = heights.sum() + line * lines
+            // the lines between the columns, from top to bottom, on the edge between two (the cells' padding is room
+            // enough): the columns stay as wide as they were
+            val sides = (1 until columns).map { measurables[lines + it].measure(Constraints.fixed(line, height)) }
+            layout(width, height) {
                 // drawn in the order placed: the band under the header's cells
                 band.place(0, 0)
+                var edge = 0
+                sides.forEachIndexed { c, side ->
+                    edge += widths[c]
+                    side.place(edge - line / 2, 0)
+                }
                 var y = 0
                 rows.indices.forEach { r ->
                     var x = 0
