@@ -1,4 +1,4 @@
-# Versione web: stato (27 novembre 2026)
+# Versione web: stato (2 dicembre 2026)
 
 Il piano è quello del 7 novembre 2026 (PWA in Svelte, offline-first, sync e notifiche da pallino-cloud). Qui: cosa è
 fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il perché.
@@ -279,6 +279,66 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   poi li copia (`cloneNode`), invece di farli rileggere al browser da una stringa (`{@html}`) a ogni icona disegnata. Lo
   stesso DOM; nel profilo della board era la funzione più costosa.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
+
+## Allineamento con Android 0.17-0.22 (2 dicembre 2026)
+
+Dal 26 novembre al 2 dicembre l'app Android è passata dalla 0.16 alla 0.22. Confrontato il suo `CHANGELOG.md` con il web,
+voce per voce, è stato portato prima ciò che tocca i dati che i due si passano, poi ciò che si vede di più su un
+computer. Fatto:
+
+- **Liste numerate** (0.22, dati): una lista può essere a caselle, a puntini o numerata (`1.`, `2.`, e di nuovo da `1.`
+  sotto un elemento, tre spazi di rientro come in Markdown). `ListStyle` ha `Numbers`, `listBody` e `listNumbers` sono
+  quelli di `NoteLanguage.kt`, con i casi di `NoteLanguageTest`. Prima il web la leggeva come puntini, e spuntare una
+  casella o rimettere in fondo gli elementi fatti l'avrebbe riscritta così. In Add, sotto gli elementi, *Checks*,
+  *Bullets*, *Numbers* (resta scelto per la lista seguente; i segni scritti a mano cedono allo stile scelto, una `[x]`
+  resta spuntata); nel menu ⋯ della lista gli stessi tre la riscrivono (`restyleList`).
+- **Copy sui blocchi di codice** (0.22): nell'anteprima, nell'angolo del blocco; prende il codice intero, una selezione
+  ne prende ancora una parte.
+- **Timeline** (0.18, 0.19): in alto la settimana del giorno mostrato, da lunedì, con le frecce per le settimane prima e
+  dopo; la maniglia sotto apre il mese (sei settimane, con le frecce), che resta aperto finché la maniglia non lo
+  chiude. Un punto sotto i giorni con task aperte (`openByDay`). I giorni passati si possono aprire: c'è ciò che era in
+  programma; il titolo è la data, non *Overdue*. Lontano da oggi, in alto, il calendario con la data di oggi riporta a
+  oggi. Le frecce della tastiera vanno di un giorno (e di una settimana nel mese). Un giorno scelto vale per quel
+  giorno: il giorno dopo si riparte da oggi (`Picked(day, on)`).
+- **Le task degli altri** (0.18): la Timeline mostra ciò che è da fare per te; una task assegnata a qualcun altro è sua, né
+  nel piano né a occupare tempo sulla linea; restano le tue e quelle di nessuno (`logic/tasks/othersTasks.ts`, porto
+  di `OthersTasks.kt`). Profilo → Timeline → *Tasks assigned to others* le rimostra negli spazi tuoi; in uno spazio che
+  un altro account condivide con te restano fuori. Chiave `othersTasks`, come sul telefono, quindi nei backup.
+- **Colour: Low, High, Extra high** (0.18): al posto dell'interruttore *High colour*, tre scelte. Salvato in `colour`
+  (`low`, `high`, `extra`) con accanto `lowColour` per le versioni di prima, come `ColourMode.read`: un backup va e
+  torna fra telefono e web. High ora tiene sul grigio anche le schede delle note, come sul telefono (prima erano nel
+  colore dello spazio); Extra high (`data-colour="extra"`) mette schede, righe e nota aperta su una sfumatura del
+  colore del loro spazio.
+- **Notes come elenco** (0.18): una nota per riga, larga quanto la pagina: il tipo, il titolo, l'inizio del testo su due
+  righe al massimo, dove sta e i tag (`NoteRow.svelte`). Sul computer *Grid | List* nell'intestazione, come *List |
+  Board* di Tasks; sul telefono ⋯ → *Show as list*. Chiave `notesLayout`, come sul telefono; l'archivio e i template la
+  seguono. Resta virtualizzata come la griglia.
+- **Coriandoli** (0.18): una task completata (cerchio, `X`, la board, il menu, la Timeline) lancia coriandoli dagli
+  angoli in basso, su un canvas sopra la pagina che non prende clic e se ne va dopo 3 s (`ui/components/confetti.ts`,
+  la fisica di `CelebrationLayer.kt`). Niente con *riduci il movimento* del sistema, né togliendo la spunta o con Undo.
+- **Icona della scadenza** (0.19): un bersaglio con un pallino in mezzo, ovunque (righe, schede, dettaglio, Timeline,
+  guida di Add); prima erano una sveglia, un calendario o la bandierina, che è la priorità.
+
+Prove: `tests/lists.spec.ts` (liste numerate e Notes come elenco), `tests/celebrations.spec.ts`, in
+`tests/timeline.spec.ts` la settimana, il mese e le task degli altri, in `tests/app.spec.ts` i tre colori, in
+`tests/diagrams.spec.ts` Copy; in Vitest gli stili delle liste, `openByDay`, `mondayOf`, `OthersTasks` e la lettura di
+`colour`.
+
+Resta di 0.17-0.22, dal più utile:
+
+- **La nota senza titolo sopra il testo** (0.20) e **Live** (0.22): sul telefono una nota è il suo testo, con il primo
+  `# titolo` in testa; il nome (lo stesso campo `title`, che segue il testo finché non si rinomina) è in ⋯ → *Rename*.
+  E la nota si apre già scritta come si vede (Live: i segni Markdown deboli e solo sulla riga del cursore, tabelle,
+  codice, diagrammi e formule disegnati e modificati in un editor a parte), con un lucchetto per la sola lettura al posto
+  di Edit e Preview. È un ridisegno della pagina della nota (CodeMirror con le decorazioni), da fare insieme; i dati non
+  cambiano.
+- **Add** (0.20, 0.22): la sintassi della task colorata mentre si scrive (come la guida del web), una barra unica con il
+  progetto e le scorciatoie, lo spazio scelto da un menu.
+- **Pallino con i razzi** per una task urgente o alta (`!!!`, `!!`) al posto dei coriandoli.
+- **Size: Small** (0.18) per il telefono; **i calendari** sulla Timeline (0.18, del telefono); **il testo di una foto**
+  (0.16, ML Kit o Gemini); la scorciatoia **New task** dalla schermata home (0.17: per il web sarebbe `shortcuts` nel
+  manifest).
+- **Licenza**: Android è passato all'AGPL-3.0-or-later (0.22); il web è ancora GPL-3.0-or-later. Da decidere.
 
 ## Misure
 
@@ -612,6 +672,8 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
 
 - Fase 3, il resto: scegliere che cosa fare di due spazi con lo
   stesso nome; le fixture di contratto condivise quando il server le avrà.
+- Il resto di «Allineamento con Android 0.17-0.22»: per prima la pagina della nota del telefono (senza titolo sopra il
+  testo, Live, il lucchetto).
 - Il resto di «Cosa c'è sul telefono e non qui», dal più utile.
 - Fase 4: Web Push (il service worker ha già `push` e `notificationclick`).
 - Fase 1: la logica Kotlin in JavaScript al posto del port.

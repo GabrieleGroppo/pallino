@@ -15,7 +15,8 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   days, Assigned to me e Filters (progetto, priorità, persona, stato, completate); pagina della task **di lato** o **al
   centro**, con sottotask, In progress, Tomorrow; editor con tutti i campi (giorno, ora, scadenza, promemoria,
   ripetizione, durata, persona, luogo, tag, nota, task genitore); completamento delle abitudini alla data seguente;
-  Undo.
+  Undo. Una task completata lancia coriandoli dagli angoli in basso (non con *riduci il movimento*); la scadenza ha la
+  sua icona, un bersaglio con un pallino.
 - **Board** (*List | Board* in alto, o `V`): le task in colonne, come una kanban, raggruppate (*Group by*) per stato
   (To do, In progress, Completed), data, priorità, progetto, persona o spazio. Una scheda trascinata in un'altra
   colonna ne prende il valore, con Undo (in Completed si completa, come col suo cerchio); le colonne che non possono
@@ -23,7 +24,8 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   apre il suo menu, e muovendo il dito la si porta in un'altra colonna. Le frecce vanno su e giù per una colonna e da
   una colonna all'altra. Gli stessi filtri della lista; resta scelta sul computer. Una colonna disegna le prime schede
   e le altre man mano che la si scorre: 10.000 task restano rapide.
-- **Due sezioni**, Tasks e Notes. Le liste e i bookmark sono note, come sul telefono: le schede di Notes (*All*,
+- **Due sezioni**, Tasks e Notes. Le liste e i bookmark sono note, come sul telefono (una lista a caselle, a puntini o
+  numerata: si sceglie in Add e nel suo menu ⋯): le schede di Notes (*All*,
   *Notes*, *Lists*, *Bookmarks*, con i conteggi) le filtrano; `/lists` e `/bookmarks` portano lì.
 - **Selettore degli spazi** (`S`): in cima alla barra laterale. La vista (Today, Lists, l'archivio…) resta cambiando
   spazio; lo spazio scelto resta aprendo una nota o il Profilo, e al prossimo avvio. La cornice prende una sfumatura del
@@ -40,21 +42,24 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   campi di Safari.
 - **Timeline** (`G` poi `D`): la giornata dall'alto verso il basso, con tutti gli spazi insieme, come sul telefono: le task
   senza ora, le scadute e le scadenze di oggi da una parte (*Anytime*), quelle con un'ora su una linea, lunghe quanto durano,
-  con il tempo libero fra loro, dov'è adesso e ciò che si sovrappone; sette giorni da oggi, con un cerchio per fare e Undo.
+  con il tempo libero fra loro, dov'è adesso e ciò che si sovrappone; un cerchio per fare e Undo. In alto la settimana, da
+  lunedì, con le frecce per le altre; la maniglia sotto apre il mese; anche i giorni passati, con ciò che era in programma;
+  lontano da oggi, il calendario in alto torna a oggi. Le task assegnate a un altro sono sue e non ci sono (Profilo →
+  *Tasks assigned to others* le mostra negli spazi tuoi).
 - **Pomodoro** (`G` poi `F`): un focus, poi la pausa; le durate si cambiano (5-180 e 1-60 minuti) e vanno nei backup; Pausa,
   Skip, Stop. Va avanti ad app chiusa ed è lo stesso in ogni scheda; mentre va, la barra laterale dice quanto manca. La fine
   suona (notifica, e un messaggio nell'app) solo con Pallino aperto in una scheda.
 - **Filtri salvati** in Notes: **+** accanto alle schede sceglie tipo, pinned, checklist e tag e li tiene con un nome; un clic
   li applica o li toglie, ⋯ (o il tasto destro) li rinomina o li elimina, con Undo. Spazio e progetto non ne fanno parte; uno
   su un tag che lì non c'è non si vede. Vanno nei backup, con quelli del telefono.
-- **Notes**: schede (Pinned e Others), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina (*Quick view* o *Whole page* nella sua barra: le prossime si aprono così) o **due note affiancate** con la maniglia
+- **Notes**: schede (Pinned e Others) o una nota per riga (*Grid | List*, sul telefono ⋯ → *Show as list*), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina (*Quick view* o *Whole page* nella sua barra: le prossime si aprono così) o **due note affiancate** con la maniglia
   per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
   scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; **diagrammi**
   [Mermaid](https://mermaid.js.org) (un blocco ```` ```mermaid ````: flowchart, sequence, class, state, ER, gantt, pie,
   mindmap e gli altri), nei colori della pagina e senza rete: un clic lo apre a schermo intero, dove si ingrandisce; nella
   scheda la miniatura, nel PDF nero su bianco; uno con un errore si vede come codice, con l'errore sotto; to-do
-  spuntabili; **callout** (`> [!TIP] Titolo`, `[!WARNING]-` chiuso) col colore e l'icona del loro tipo, come sul
+  spuntabili; i blocchi di codice hanno *Copy*; **callout** (`> [!TIP] Titolo`, `[!WARNING]-` chiuso) col colore e l'icona del loro tipo, come sul
   telefono; editor **CodeMirror 6** caricato a richiesta (senza titoli Setext, come l'app; con delle parole
   selezionate `*`, `_`, `=`, `~`, `` ` ``, `$`, `[`, `(` le mettono tra i loro segni: `**` per il grassetto, `=` fa
   `==evidenziato==`, anche nei campi di Add); archivio, cestino, esporta
@@ -87,10 +92,11 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   progress, il giorno e la priorità, Assign to, la sua nota, Delete; note: Open, Edit, Open in a new tab, Pin, Archive,
   Save as template, Delete. Il menu ha la tastiera; con `Shift` e su parole selezionate resta quello del browser. Sul
   telefono è la **pressione lunga**: lo stesso menu, sotto ciò che si tiene premuto.
-- **Profile**: nome, tema chiaro/scuro, **High colour** (di suo l'app ha cornice e intestazioni grigie, con il colore dello
-  spazio su nome, icona e pulsanti principali, come sul telefono; High colour lo riporta su cornice e intestazioni, e con
-  *All spaces* la cornice passa per i colori di tutti; una nota aperta resta sul grigio, sul computer con il bordo nel
-  colore del suo spazio, sul telefono con una fascia in alto),
+- **Profile**: nome, tema chiaro/scuro, **Colour** *Low*, *High* o *Extra high* (di suo l'app ha cornice e intestazioni
+  grigie, con il colore dello spazio su nome, icona e pulsanti principali, come sul telefono; High lo riporta su cornice e
+  intestazioni, e con *All spaces* la cornice passa per i colori di tutti; le note restano sul grigio, una nota aperta sul
+  computer con il bordo nel colore del suo spazio, sul telefono con una fascia in alto; Extra high mette anche le note,
+  le loro schede e la nota aperta, su una sfumatura del colore del loro spazio),
   mattina-pomeriggio-sera, promemoria su questo computer (API Notification,
   con l'app aperta; solo delle task tue o di nessuno, come sul telefono: quelle di un altro le ricorda a lui), backup e
   ripristino nel formato del telefono, note in `.zip` (Markdown o `.pallino`), demo, cancella tutto,
@@ -190,7 +196,8 @@ npm run build && npm run check:size && npm run test:e2e && npm run test:perf
 - `check:schema`: lo schema web è quello generato da Room (`schema/room/<n>.json`).
 - `check:size`: JavaScript iniziale compresso sotto i 200 KB.
 - `test:e2e`: Playwright su Chromium e Firefox (Welcome, Add, filtri, editor, note affiancate, ricarica, due schede,
-  offline, template, la scheda chiusa subito dopo aver scritto, la board, la pressione lunga e il dito sulla board).
+  offline, template, la scheda chiusa subito dopo aver scritto, la board, la pressione lunga e il dito sulla board, le
+  liste numerate, Notes come elenco, la settimana e il mese della Timeline, i colori, i coriandoli).
 - `test:perf`: le soglie di `docs/WEB.md` §2 sul dataset di 10.000 task e 2.000 note (`npm run gen:dataset`), e
   Notes su un archivio realistico (le stesse task e 3.000 note da 0,5 a 30 KB, circa 14 MB di testo), e la board delle
   10.000 task.
