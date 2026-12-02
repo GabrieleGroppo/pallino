@@ -192,7 +192,7 @@ private fun PanelTop(embed: Embed, h: Header, edit: PanelEdit, onCopy: () -> Uni
         EmbedKind.Code -> AppIcons.CodeBlock to "Code"
         EmbedKind.Diagram -> AppIcons.Diagram to "Diagram"
         EmbedKind.Math -> AppIcons.Formula to "Formula"
-        EmbedKind.Formula -> AppIcons.Formula to "Formula in the line"
+        EmbedKind.Formula -> AppIcons.Formula to "Inline Formula"
         EmbedKind.Table -> AppIcons.Table to "Table"
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
