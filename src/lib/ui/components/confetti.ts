@@ -149,7 +149,7 @@ let rocketShow = false;
 
 /**
  * A task just done (not one unticked, nor an Undo): confetti, or with [rockets] (an urgent or high priority task,
- * Celebrations.ROCKETS_UP_TO) Pallino's rockets. One show of rockets at a time: another tick meanwhile has its confetti.
+ * celebrate.ts) Pallino's rockets. One show of rockets at a time: another tick meanwhile has its confetti.
  */
 export function celebrate(rockets = false): void {
 	if (typeof window === 'undefined' || playing >= MAX_PLAYING) return;
@@ -173,8 +173,6 @@ export function celebrate(rockets = false): void {
 	play(canvas, ctx, width, height, LENGTH, (t) => draw(ctx, flying, t, gravity), () => playing--);
 }
 
-/** Urgent (1) and high (2) priority tasks get the rockets. */
-export const ROCKETS_UP_TO = 2;
 
 // ---------------------------------------------------------------- rockets
 
