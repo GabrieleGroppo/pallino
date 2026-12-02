@@ -25,9 +25,8 @@
 	import { reminderLabel, reminderSuggestions } from '$lib/logic/tasks/reminders';
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
 	import { dateOf, dayOfMoment, timeOfMoment } from '$lib/logic/time';
-	import { newFormula, removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
+	import { removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
 	import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
-	import EmbedPanel from '$lib/ui/notes/EmbedPanel.svelte';
 	import FormatBar from '$lib/ui/notes/FormatBar.svelte';
 	import NoteEditor from '$lib/ui/notes/NoteEditor.svelte';
 	import type { FormatCommand, FormatState } from '$lib/ui/notes/codemirror';
@@ -950,24 +949,15 @@
 			adding = false;
 		}
 	}
-	/** A part drawn whole in Live, in its editor; [fresh], a formula just started with "$$". */
-	let panel = $state.raw<{ embed: Embed; fresh: { at: number; alone: boolean } | null } | null>(null);
+	/** A table drawn whole in Live, in its editor. */
+	let panel = $state.raw<{ embed: Embed } | null>(null);
 	const live: LiveHandlers = {
-		open: (embed) => (panel = { embed, fresh: null }),
-		formula: (at, alone) => {
-			panel = { embed: { kind: alone ? 'math' : 'formula', start: at, end: at + 2, innerStart: at + 2, innerEnd: at + 2, source: '', info: '' }, fresh: { at, alone } };
-		}
+		open: (embed) => (panel = { embed })
 	};
 	function fromPanel(source: string | null, info = '') {
 		const p = panel;
 		panel = null;
 		if (!p || !noteEditor) return;
-		if (p.fresh) {
-			const done = newFormula(body, p.fresh.at, p.fresh.alone, source);
-			if (done) noteEditor.edit(done.text, done.cursor);
-			else noteEditor.focus();
-			return;
-		}
 		const next = source == null ? removed(p.embed, body) : rewritten(p.embed, body, source, info);
 		if (next === body) noteEditor.focus();
 		else noteEditor.edit(next);
@@ -1207,9 +1197,12 @@
 <AddGuide open={guideOpen} {space} {spaces} onclose={() => (guideOpen = false)} />
 
 {#if panel}
-	{#key panel}
-		<EmbedPanel embed={panel.embed} ondone={(source, info) => fromPanel(source, info)} ondelete={() => fromPanel(null)} />
-	{/key}
+	<!-- a table's editor, loaded when one is opened -->
+	{#await import('$lib/ui/notes/EmbedPanel.svelte') then { default: EmbedPanel }}
+		{#key panel}
+			<EmbedPanel embed={panel.embed} ondone={(source, info) => fromPanel(source, info)} ondelete={() => fromPanel(null)} />
+		{/key}
+	{/await}
 {/if}
 
 {#snippet suggestionRow(list: Suggestions)}

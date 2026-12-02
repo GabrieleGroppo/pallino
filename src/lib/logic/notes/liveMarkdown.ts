@@ -23,8 +23,9 @@ import { inlinePieces, NO_REFERENCES, type References } from './markdownInline';
  * every mark is there, faint, so that what is being written can be seen and changed: the editor decides which lines
  * those are (ui/notes/live.ts), these functions say what each line holds.
  *
- * Code blocks, diagrams, formulas and tables are drawn whole, and changed in an editor of their own (EmbedPanel); the
- * functions at the end say what the note's text becomes when one is written anew or taken away (NoteEmbeds.kt).
+ * Code blocks, diagrams, formulas and tables are drawn whole: the first three are written out while the cursor is on
+ * them, a table is changed in an editor of its own (EmbedPanel); the functions at the end say what the note's text
+ * becomes when one is written anew or taken away (NoteEmbeds.kt).
  */
 
 export type Look = 'bold' | 'italic' | 'underline' | 'strike' | 'highlight' | 'code' | 'tag' | 'link' | 'quote' | 'done' | 'faint' | 'mark';
@@ -404,65 +405,4 @@ function cellMarkdown(cell: string): string {
 		else out += c;
 	}
 	return out;
-}
-
-/**
- * Whether place [at] of [text] is in a code block or a formula on lines of its own, one being written too: where a
- * keyboard shouldn't correct what is written. Reads the text only up to [at]'s line.
- */
-export function inPlainBlock(text: string, at: number): boolean {
-	const a = Math.max(0, Math.min(at, text.length));
-	const lineEnd = text.indexOf('\n', a) < 0 ? text.length : text.indexOf('\n', a);
-	const before = text.slice(0, lineEnd);
-	if (!before.includes('```') && !before.includes('~~~') && !before.includes('$$')) return false;
-	const lines = before.split('\n');
-	const line = lines.length - 1;
-	return fencesIn(lines, true).some((f) => line >= f.open && line <= f.close);
-}
-
-/**
- * Whether "$$" was just typed, [before] becoming [after] with the cursor at [cursor] after the second "$": a formula to
- * write in its editor. Its "$$" is from [at]; [alone], it is a formula on lines of its own (nothing else on its line),
- * else one in the line. Null when it is not: "$$$", "\$$", in `code`, or closing a formula or a code block being
- * written.
- */
-export function formulaStarted(before: string, after: string, cursor: number): { at: number; alone: boolean } | null {
-	if (after.length !== before.length + 1 || cursor < 2 || cursor > after.length) return null;
-	if (after.slice(cursor - 2, cursor) !== '$$') return null;
-	if (after.slice(0, cursor - 1) !== before.slice(0, cursor - 1) || after.slice(cursor) !== before.slice(cursor - 1)) return null;
-	const at = cursor - 2;
-	if (at > 0 && (after[at - 1] === '$' || after[at - 1] === '\\')) return null;
-	if (cursor < after.length && after[cursor] === '$') return null;
-	const lineStart = after.lastIndexOf('\n', at - 1) + 1;
-	// in `code` of its line
-	if ((after.slice(lineStart, at).match(/`/g)?.length ?? 0) % 2 === 1) return null;
-	// its line in a block, a closed one or one being written, as it was before the second "$"
-	if (inPlainBlock(before, at)) return null;
-	const lineEnd = after.indexOf('\n', cursor) < 0 ? after.length : after.indexOf('\n', cursor);
-	const alone = after.slice(lineStart, at).trim() === '' && after.slice(cursor, lineEnd).trim() === '';
-	return { at, alone };
-}
-
-/** [latex] written as a formula of its own lines ([block]) or in a line, as a note holds it. */
-export function formulaMarkdown(latex: string, block: boolean): string {
-	return block ? '$$\n' + latex.replace(/^\n+|\n+$/gu, '') + '\n$$' : '$' + latex.replace(/\n/g, ' ').trim() + '$';
-}
-
-/**
- * The formula just started with "$$" (from [at] to [at] + 2 of [text]) as its editor left it: [latex] written in their
- * place, writing going on past it (on the line after one on lines of its own). Nothing written: the "$$" stay, as two
- * dollars that open nothing ("\$\$"); [latex] null (Delete): they go. The text, and where the cursor goes; null when
- * the "$$" aren't there any more.
- */
-export function newFormula(text: string, at: number, block: boolean, latex: string | null): { text: string; cursor: number } | null {
-	if (text.slice(at, at + 2) !== '$$') return null;
-	if (latex == null) return { text: text.slice(0, at) + text.slice(at + 2), cursor: at };
-	if (latex.trim() === '') return { text: text.slice(0, at) + '\\$\\$' + text.slice(at + 2), cursor: at + 4 };
-	if (block) {
-		const formula = formulaMarkdown(latex, true);
-		const rest = text.slice(at + 2).replace(/^ +/u, '');
-		return { text: text.slice(0, at) + formula + (rest.startsWith('\n') ? rest : '\n' + rest), cursor: at + formula.length + 1 };
-	}
-	const formula = formulaMarkdown(latex, false);
-	return { text: text.slice(0, at) + formula + text.slice(at + 2), cursor: at + formula.length };
 }
