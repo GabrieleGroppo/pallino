@@ -172,6 +172,8 @@ test.describe('Pictures of a note', () => {
 		await expect(page.getByText(/Imported [1-9]\d* notes/)).toBeVisible();
 		await page.goto('/notes');
 		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		// erased, the browser forgot it was locked: it opens to write, and the picture is seen locked again
+		await lockNote(page);
 		await expect.poll(() => size(page)).toEqual([50, 50]);
 	});
 });

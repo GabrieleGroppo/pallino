@@ -124,6 +124,12 @@
 	// in the view the last note was left in, unless the history says which (its switch: NotePane)
 	const covered = $derived(over != null && (over.full ?? notesOpenFull()));
 	const overId = $derived(over?.id ?? null);
+	/**
+	 * The note of the quick view, kept while the view goes: its parts read it one last time on their way out, after a
+	 * window made as narrow as a phone has taken [over] away (Firefox: they did, and the page stopped).
+	 */
+	let lastOverId: NoteId | null = null;
+	const shownId = $derived.by(() => (overId ? (lastOverId = overId) : lastOverId));
 	// a window made as narrow as a phone: there a note is a page of its own
 	$effect(() => {
 		if (phone.current && page.state.note) void goto(noteHref(page.state.note.id), { replaceState: true });
@@ -548,13 +554,13 @@
 	/>
 {/if}
 
-{#if over && QuickView}
-	{#key over.id}
+{#if over && QuickView && shownId}
+	{#key shownId}
 		<QuickView
-			id={over.id}
+			id={shownId}
 			space={overNote ? (s.spaces.get(overNote.space) ?? null) : null}
 			full={covered}
-			startEditing={over.edit}
+			startEditing={over?.edit}
 			onfull={setFull}
 			onclose={closeNote}
 		/>

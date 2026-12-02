@@ -169,8 +169,9 @@ test.describe('On a phone', () => {
 		await expect(page.getByRole('heading', { name: 'Charity dinner', level: 1 })).toBeVisible();
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		const add = page.getByRole('dialog', { name: 'Add' });
-		await expect(add.getByLabel('Space', { exact: true }).locator('option:checked')).toHaveText('Rotaract');
-		await expect(add.getByLabel('Project', { exact: true }).locator('option:checked')).toHaveText('Charity dinner');
+		// the space's menu and the project's button of Add's bar say where it goes
+		await expect(add.getByRole('button', { name: 'Space: Rotaract' })).toBeVisible();
+		await expect(add.getByRole('button', { name: 'Project: Charity dinner' })).toBeVisible();
 		await add.getByRole('textbox', { name: 'Task' }).fill('Print the menus');
 		await page.keyboard.press('Enter');
 		await expect(add.getByRole('status')).toContainText('Added to Rotaract · Charity dinner');
