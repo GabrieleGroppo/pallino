@@ -11,8 +11,8 @@
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 
 	/**
-	 * A note as one row of Notes' list (⋯ → Show as list, NoteRow.kt): what kind it is, its title in bold, the start of
-	 * its text on two lines at most, and where it is with its tags. Drawn from the same start of the text as its card,
+	 * A note as one row of Notes' list (⋯ → Show as list, NoteRow.kt): what kind it is, the first line of its text in
+	 * bold (a list's title), what comes after it on two lines at most, and where it is with its tags. Drawn from the same start of the text as its card,
 	 * on the same colours.
 	 */
 	let {
@@ -67,7 +67,11 @@
 	}
 
 	const preview = $derived(cardPreview(note));
-	const words = $derived.by(() => {
+	/**
+	 * The row as two parts (NoteRow.kt, rowLines): the line in bold and what follows it. A note has no title over its
+	 * text: its first block leads; a list has its title, a bookmark its page's. Both empty when nothing is written.
+	 */
+	const parts = $derived.by((): [lead: string, words: string] => {
 		const b = preview.bookmark;
 		if (b) {
 			let site = '';
@@ -76,13 +80,14 @@
 			} catch {
 				// a link that isn't one: its words alone
 			}
-			return [site, b.description].filter((x) => x.trim() !== '').join(' · ');
+			return [b.title, [site, b.description].filter((x) => x.trim() !== '').join(' · ')];
 		}
-		return preview.blocks
-			.map(line)
-			.filter((x): x is string => x != null && x.trim() !== '')
-			.join('  ·  ');
+		const lines = preview.blocks.map(line).filter((x): x is string => x != null && x.trim() !== '');
+		if (note.type === 'list') return [note.title, lines.join('  ·  ')];
+		return [lines[0] ?? '', lines.slice(1).join('  ·  ')];
 	});
+	const lead = $derived(parts[0]);
+	const words = $derived(parts[1]);
 	const progress = $derived.by(() => {
 		if (note.type !== 'list' || listStyle(note.preview) !== 'Checks') return null;
 		const st = noteStats(note.preview);
@@ -90,11 +95,13 @@
 	});
 </script>
 
-<a class="row" class:armed href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id} {onclick}>
+<!-- a note's name, never over its text, is what the row is called; a list's title is in the row -->
+<a class="row" class:armed href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id} aria-label={note.type === 'list' ? undefined : note.title} {onclick}>
 	<span class="kind" aria-hidden="true"><Icon name={KIND_ICON[note.type]} size={18} /></span>
 	<span class="body">
 		<span class="head">
-			<span class="title">{preview.bookmark?.title || note.title}</span>
+			<!-- nothing written yet: its name, faint -->
+			<span class="title" class:unwritten={lead.trim() === ''}>{lead.trim() === '' ? note.title : lead}</span>
 			{#if note.archived}<Icon name="archive" size={14} label="Archived" />{:else if note.pinned}<Icon name="pin" size={14} label="Pinned" />{/if}
 		</span>
 		{#if words}<span class="words">{words}</span>{/if}
@@ -164,6 +171,9 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.title.unwritten {
+		opacity: 0.6;
 	}
 	.words {
 		font-size: 13px;

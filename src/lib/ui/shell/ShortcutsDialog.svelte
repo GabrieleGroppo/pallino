@@ -44,11 +44,12 @@
 		[
 			'Notes',
 			[
-				['E', 'Edit the note shown'],
+				['E', 'Write in the note shown, where the cursor was (unlocked)'],
 				['Ctrl P', 'Export the note as PDF (print)'],
 				['Ctrl B / I / U', 'Bold, italic, underlined'],
 				['Select, then * _ = ~ ` $ [ (', 'Put the mark around the words (twice * for bold)'],
-				['Esc', 'Back to the preview, or out of the quick view']
+				['$$', 'A new formula, in its editor (Live)'],
+				['Esc', 'Out of the text, then out of the quick view']
 			]
 		]
 	];

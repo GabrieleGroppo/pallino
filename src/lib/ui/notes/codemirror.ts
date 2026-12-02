@@ -1,11 +1,12 @@
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, isolateHistory, redo, undo } from '@codemirror/commands';
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { Annotation, EditorSelection, EditorState, Transaction } from '@codemirror/state';
+import { Annotation, Compartment, EditorSelection, EditorState, Transaction, type Extension } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, placeholder } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { blockEdit, insertBlock, lineKind, linkEdit, marksAt, toggleLines, toggleMark, type Block, type LineKind, type Mark, type TextEdit } from '$lib/logic/notes/format';
 import { WRAP_MARKS, wrapSelection } from '$lib/logic/notes/wrapMarks';
+import { live as liveLook, type LiveHandlers } from './live';
 
 /*
  * The note editor: CodeMirror 6 draws only the lines in view, so a note of 150 KB types like a short one
@@ -127,6 +128,21 @@ const formatKeys = [
 	{ key: 'Mod-u', run: (view: EditorView) => format(view, { mark: 'underline' }), preventDefault: true }
 ];
 
+/** How the text looks: Live, or its Markdown as it is written, highlighted. */
+const look = new Compartment();
+const lookOf = (live: LiveHandlers | null): Extension => (live ? liveLook(live) : syntaxHighlighting(highlight));
+
+/** The one change that makes [current] into [next]: what differs between their common start and end; null if none. */
+function difference(current: string, next: string): { from: number; to: number; insert: string } | null {
+	if (current === next) return null;
+	const most = Math.min(current.length, next.length);
+	let start = 0;
+	while (start < most && current.charCodeAt(start) === next.charCodeAt(start)) start++;
+	let end = 0;
+	while (end < most - start && current.charCodeAt(current.length - 1 - end) === next.charCodeAt(next.length - 1 - end)) end++;
+	return { from: start, to: current.length - end, insert: next.slice(start, next.length - end) };
+}
+
 /** A change that comes from elsewhere (another tab, the sync): it is not something written here, to be saved. */
 const fromElsewhere = Annotation.define<boolean>();
 
@@ -143,6 +159,13 @@ export interface NoteEditorHandle {
 	place(): EditorPlace;
 	/** What the bar asks for, done where the cursor is, the focus back in the editor. */
 	format(command: FormatCommand): void;
+	/**
+	 * The text becomes [next] in one step that Ctrl Z takes back (a part's editor wrote it), the cursor at [cursor] or
+	 * by the words it was by; the focus back in the editor if [focus].
+	 */
+	edit(next: string, cursor?: number, focus?: boolean): void;
+	/** Live, with what it asks the page for; or Markdown as it is written (null). */
+	setLive(handlers: LiveHandlers | null): void;
 }
 
 /** Where the editor is: the cursor's line (from 0) and column, the first and last lines in sight. */
@@ -173,7 +196,9 @@ export function createEditor(
 	/** What the cursor is in, told as it moves. */
 	onFormat?: (state: FormatState) => void,
 	/** Pictures pasted or dropped. */
-	onPictures?: (files: File[]) => void
+	onPictures?: (files: File[]) => void,
+	/** Live (the note drawn as it is written), with what it asks the page for; null: Markdown as it is written. */
+	live: LiveHandlers | null = null
 ): NoteEditorHandle {
 	/** What scrolls the text: the title is in it, over the text. */
 	const scroller = parent.closest<HTMLElement>('[data-scroller]');
@@ -197,7 +222,7 @@ export function createEditor(
 				// no Setext headings, as on the phone (docs/MARKDOWN.md): "Words" with "-" or "---" typed under it
 				// stays words, and "---" is a line
 				markdown({ base: markdownLanguage, extensions: [{ remove: ['SetextHeading'] }] }),
-				syntaxHighlighting(highlight),
+				look.of(lookOf(live)),
 				wrapOnType,
 				EditorView.domEventHandlers({
 					paste(e) {
@@ -309,6 +334,24 @@ export function createEditor(
 			view.focus();
 		},
 		getText: () => view.state.doc.toString(),
+		edit(next, cursor, focus = true) {
+			const change = difference(view.state.doc.toString(), next);
+			if (change) {
+				const sel = view.state.selection.main;
+				const moved = (i: number) => (i >= change.to ? i + change.insert.length - (change.to - change.from) : Math.min(i, change.from + change.insert.length));
+				view.dispatch({
+					changes: change,
+					selection: cursor != null ? { anchor: Math.min(cursor, next.length) } : { anchor: moved(sel.anchor), head: moved(sel.head) },
+					userEvent: 'input',
+					scrollIntoView: true,
+					annotations: isolateHistory.of('full')
+				});
+			} else if (cursor != null) view.dispatch({ selection: { anchor: Math.min(cursor, next.length) } });
+			if (focus) view.focus();
+		},
+		setLive(handlers) {
+			view.dispatch({ effects: look.reconfigure(lookOf(handlers)) });
+		},
 		replace(from, to, insert) {
 			const length = view.state.doc.length;
 			const f = Math.max(0, Math.min(from, length));
@@ -317,18 +360,10 @@ export function createEditor(
 			view.focus();
 		},
 		setText(next) {
-			const current = view.state.doc.toString();
-			if (current === next) return;
 			// only what differs is changed: the cursor, the selection and the scroll stay where the rest of the text is
-			const most = Math.min(current.length, next.length);
-			let start = 0;
-			while (start < most && current.charCodeAt(start) === next.charCodeAt(start)) start++;
-			let end = 0;
-			while (end < most - start && current.charCodeAt(current.length - 1 - end) === next.charCodeAt(next.length - 1 - end)) end++;
-			view.dispatch({
-				changes: { from: start, to: current.length - end, insert: next.slice(start, next.length - end) },
-				annotations: [fromElsewhere.of(true), Transaction.addToHistory.of(false)]
-			});
+			const change = difference(view.state.doc.toString(), next);
+			if (!change) return;
+			view.dispatch({ changes: change, annotations: [fromElsewhere.of(true), Transaction.addToHistory.of(false)] });
 		}
 	};
 }

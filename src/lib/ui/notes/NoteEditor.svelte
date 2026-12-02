@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import type { CursorListener, EditorPlace, FormatCommand, FormatState, NoteEditorHandle } from './codemirror';
+	import type { LiveHandlers } from './live';
 
 	/** The Markdown editor of a note; CodeMirror comes in its own chunk, the first time a note is edited. */
 	let {
@@ -11,7 +12,9 @@
 		start = null,
 		onplace = undefined,
 		onformat = undefined,
-		onpictures = undefined
+		onpictures = undefined,
+		live = null,
+		autofocus = true
 	}: {
 		text: string;
 		onchange: (t: string) => void;
@@ -24,6 +27,10 @@
 		onformat?: (s: FormatState) => void;
 		/** Pictures pasted or dropped in the text. */
 		onpictures?: (files: File[]) => void;
+		/** Live: the note drawn as it is written, with what it asks the page for; null, its Markdown as it is written. */
+		live?: LiveHandlers | null;
+		/** The cursor in the text as it opens, ready to write. */
+		autofocus?: boolean;
 	} = $props();
 
 	let host = $state<HTMLDivElement>();
@@ -50,9 +57,11 @@
 			start,
 			(p) => onplace?.(p),
 			(f) => onformat?.(f),
-			onpictures ? (files) => onpictures?.(files) : undefined
+			onpictures ? (files) => onpictures?.(files) : undefined,
+			live
 		);
-		editor.focus();
+		shownLive = live;
+		if (autofocus) editor.focus();
 		for (const command of asked) editor.format(command);
 		asked = [];
 	});
@@ -60,6 +69,16 @@
 	/** Puts [insert] in place of [from]..[to] (a shortcut picked), the cursor after it. */
 	export function replace(from: number, to: number, insert: string) {
 		editor?.replace(from, to, insert);
+	}
+
+	/** The text becomes [next] in one step that Ctrl Z takes back, the cursor at [cursor] or where it was. */
+	export function edit(next: string, cursor?: number, focus = true) {
+		editor?.edit(next, cursor, focus);
+	}
+
+	/** The cursor in the text, where it was. */
+	export function focus() {
+		editor?.focus();
 	}
 
 	/** Goes to [line] (from 0), the cursor at its start. */
@@ -72,6 +91,15 @@
 		if (editor) editor.format(command);
 		else asked.push(command);
 	}
+
+	// Live or Markdown, chosen while the editor is open
+	let shownLive: LiveHandlers | null = null;
+	$effect(() => {
+		const l = live;
+		if (!editor || l === shownLive) return;
+		shownLive = l;
+		editor.setLive(l);
+	});
 
 	// a change from elsewhere (another tab, a to-do ticked) comes into the editor; its own echo doesn't
 	$effect(() => {
