@@ -18,6 +18,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-02
+
 ### Added
 
 - A note is drawn as it is written (Live): headings, styles, links, bullets, quotes, rules and to-dos with a box to
