@@ -22,7 +22,7 @@ Tests, docs, refactors and CI get no line.
 
 - A note is drawn as it is written (Live): headings, styles, links, bullets, quotes, rules and to-dos with a box to
   tick, their Markdown marks shown, faint, only on the line with the cursor. Each note can be written in Live or as
-  plain Markdown, picked from its menu, and kept that way on the phone.
+  plain Markdown, picked from View in its menu, and kept that way on the phone.
 - In Live, code, Mermaid diagrams, formulas and tables are drawn whole, and a tap opens one in an editor that comes
   down from the top: there a table's rows and columns are added, taken away and lined up, and code and formulas are
   written with a keyboard that corrects nothing, a formula drawn as it is typed. Typing `$$` opens it for a new

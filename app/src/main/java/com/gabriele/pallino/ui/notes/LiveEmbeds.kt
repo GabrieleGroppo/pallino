@@ -1,7 +1,6 @@
 package com.gabriele.pallino.ui.notes
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -14,6 +13,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
@@ -157,44 +157,65 @@ internal fun embedAt(live: LiveMarkdown, layout: TextLayoutResult, position: Off
 }
 
 /**
- * The parts of [live] drawn whole between [from] and [to] (pixels of [layout]), over the text: in the room it keeps
- * for them, the block at its top, a formula on the line's baseline. They take no taps: the text's field hands them
- * on ([embedAt]).
+ * A text's [layout] with the [live] rendering it was laid out from: where the parts drawn whole are. The text is laid
+ * out a frame after it is rendered, so while a key is being taken in the parts stay on the one before.
+ */
+internal class Laid(val live: LiveMarkdown, val layout: TextLayoutResult) {
+    /** The parts of [live], each with what stays its own while the text around it changes. */
+    val keyed: List<Pair<EmbedKey, Embed>> by lazy(LazyThreadSafetyMode.NONE) { embedKeys(live.embeds) }
+    private val byKey by lazy(LazyThreadSafetyMode.NONE) { keyed.toMap() }
+
+    /** The part known by [key], if the text still has it. */
+    fun embed(key: EmbedKey): Embed? = byKey[key]
+}
+
+/**
+ * What a part drawn whole is known by while the text is written: what it is and holds, and which of the parts alike
+ * ([nth], from the top) it is; not where it starts, which every key typed before it moves. Known so, it stays drawn as
+ * it is instead of being made again at each key (a diagram's picture loaded again, a block measured again).
+ */
+internal data class EmbedKey(val kind: EmbedKind, val info: String, val source: String, val nth: Int)
+
+/** [embeds], each with its [EmbedKey]. */
+internal fun embedKeys(embeds: List<Embed>): List<Pair<EmbedKey, Embed>> {
+    val seen = HashMap<EmbedKey, Int>()
+    return embeds.map { e ->
+        val alike = EmbedKey(e.kind, e.info, e.source, 0)
+        val nth = seen[alike] ?: 0
+        seen[alike] = nth + 1
+        alike.copy(nth = nth) to e
+    }
+}
+
+/**
+ * The parts drawn whole between [from] and [to] (pixels of the text's layout), over the text: in the room it keeps
+ * for them, the block at its top, a formula on the line's baseline. [laid] is the text's last layout with the
+ * rendering it is of: the parts are made from it, and each is placed by it as it is then, in the same frame the
+ * text moves in. They take no taps: the text's field hands them on ([embedAt]).
  */
 @Composable
-internal fun EmbedLayer(
-    live: LiveMarkdown, layout: TextLayoutResult, from: Float, to: Float, sizes: EmbedSizes, book: FormulaBook, h: Header,
-) {
-    if (layout.layoutInput.text.text != live.shown) return
+internal fun EmbedLayer(laid: () -> Laid?, from: Float, to: Float, sizes: EmbedSizes, book: FormulaBook, h: Header) {
+    val now = laid() ?: return
     val density = LocalDensity.current
     val gap = with(density) { 5.dp.toPx() }
     val md = remember { { s: String -> markdownText(s) } }
-    live.embeds.forEach { e ->
+    now.keyed.forEach { (k, e) ->
         if (!e.drawn) return@forEach
-        val rect = embedRect(live, layout, e, sizes) ?: return@forEach
+        val rect = embedRect(now.live, now.layout, e, sizes) ?: return@forEach
         if (rect.bottom < from || rect.top > to) return@forEach
-        // where a formula goes: on the line's baseline, or in the middle of the room of one on lines of its own
-        val formulaAt: IntOffset? = when (e.kind) {
-            EmbedKind.Formula -> book.size(e.source, inLine = true)?.let { f ->
-                val baseline = layout.getLineBaseline(layout.getLineForOffset(live.shownRange(e).first))
-                IntOffset(rect.left.toInt(), (baseline - f.baseline).toInt())
+        val formula = e.kind == EmbedKind.Formula || e.kind == EmbedKind.Math
+        if (formula && book.size(e.source, inLine = e.kind == EmbedKind.Formula) == null) return@forEach
+        key(k) {
+            // out of sight while the text doesn't draw it whole (the cursor went in it, it was taken away)
+            val placed = Modifier.layout { measurable, constraints ->
+                val p = measurable.measure(constraints)
+                layout(p.width, p.height) { laid()?.let { placeOf(it, k, sizes, book, gap) }?.let { p.place(it) } }
             }
-            EmbedKind.Math -> book.size(e.source, inLine = false)?.let { f ->
-                IntOffset(((rect.width - f.width).coerceAtLeast(0f) / 2).toInt(), (rect.top + (rect.height - f.height) / 2).toInt())
-            }
-            else -> null
-        }
-        if (!e.block || e.kind == EmbedKind.Math) {
-            if (formulaAt != null) key(e.kind, e.start, e.source) {
-                Box(Modifier.offset { formulaAt }) { book.Draw(e.source, inLine = e.kind == EmbedKind.Formula) }
-            }
-            return@forEach
-        }
-        key(e.kind, e.start, e.source) {
-            when (e.kind) {
-                else -> Box(
-                    Modifier
-                        .offset { IntOffset(0, (rect.top + gap).toInt()) }
+            if (formula) {
+                Box(placed) { book.Draw(e.source, inLine = e.kind == EmbedKind.Formula) }
+            } else {
+                Box(
+                    placed
                         .width(with(density) { rect.width.toDp() })
                         .onSizeChanged { sizes.drawnAt(e, it.height) },
                 ) {
@@ -206,6 +227,25 @@ internal fun EmbedLayer(
                 }
             }
         }
+    }
+}
+
+/**
+ * Where the part known by [key] goes in [laid]: a block at the top of its room, [gap] under it; a formula on its line's
+ * baseline, or in the middle of the room of one on lines of its own. Null while it isn't drawn whole there.
+ */
+private fun placeOf(laid: Laid, key: EmbedKey, sizes: EmbedSizes, book: FormulaBook, gap: Float): IntOffset? {
+    val e = laid.embed(key)?.takeIf { it.drawn } ?: return null
+    val rect = embedRect(laid.live, laid.layout, e, sizes) ?: return null
+    return when (e.kind) {
+        EmbedKind.Formula -> book.size(e.source, inLine = true)?.let { f ->
+            val baseline = laid.layout.getLineBaseline(laid.layout.getLineForOffset(laid.live.shownRange(e).first))
+            IntOffset(rect.left.toInt(), (baseline - f.baseline).toInt())
+        }
+        EmbedKind.Math -> book.size(e.source, inLine = false)?.let { f ->
+            IntOffset(((rect.width - f.width).coerceAtLeast(0f) / 2).toInt(), (rect.top + (rect.height - f.height) / 2).toInt())
+        }
+        else -> IntOffset(0, (rect.top + gap).toInt())
     }
 }
 

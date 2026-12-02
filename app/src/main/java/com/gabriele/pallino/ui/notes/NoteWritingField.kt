@@ -141,6 +141,21 @@ internal fun NoteWritingField(
         LiveMarkdown.of(value.text, revealed, sizes?.let { it::room }, touching).also { lastLive[0] = it }
     } else null
     val liveNow by rememberUpdatedState(live)
+    // the text's layout with the rendering it is of. A key renders the text at once but lays it out a frame later:
+    // till then the parts drawn whole stay on the layout before, instead of going for that frame at each key
+    val laid = remember {
+        val last = arrayOfNulls<Laid>(1)
+        fun laid(): Laid? {
+            val l = layout
+            val v = liveNow
+            if (l != null && v != null && l.layoutInput.text.text == v.shown) {
+                val before = last[0]
+                if (before == null || before.layout !== l || before.live !== v) last[0] = Laid(v, l)
+            }
+            return last[0]
+        }
+        ::laid
+    }
     // a formula's room: the figure space kept for it, as wide as the formula
     val measurer = rememberTextMeasurer()
     val keptWidth = remember(textStyle, measurer) { measurer.measure(LiveMarkdown.KEPT.toString(), textStyle).size.width.toFloat().coerceAtLeast(1f) }
@@ -323,9 +338,8 @@ internal fun NoteWritingField(
                             },
                     ) {
                         inner()
-                        val l = layout
-                        if (live != null && sizes != null && book != null && embeds != null && l != null) {
-                            EmbedLayer(live, l, window.first, window.second, sizes, book, embeds.h)
+                        if (live != null && sizes != null && book != null && embeds != null) {
+                            EmbedLayer(laid, window.first, window.second, sizes, book, embeds.h)
                         }
                     }
                 }

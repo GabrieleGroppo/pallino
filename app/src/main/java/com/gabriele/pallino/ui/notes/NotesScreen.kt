@@ -657,6 +657,8 @@ fun NoteDetailScreen(
     // written in, with or without the keyboard; locked, it is only read
     var editing by rememberSaveable(noteId) { mutableStateOf(initialEditing || !mode.locked) }
     var moreMenu by remember(noteId) { mutableStateOf(false) }
+    // the menu showing, in its place, the ways the note is shown (Preview, Live, Markdown)
+    var viewsOpen by remember(noteId) { mutableStateOf(false) }
     var projectMenu by remember(noteId) { mutableStateOf(false) }
     var aiMenu by remember(noteId) { mutableStateOf(false) }
     // the sheet of the similar notes, to pick the one to merge with
@@ -918,39 +920,59 @@ fun NoteDetailScreen(
                 Box {
                     RoundIconButton(AppIcons.More, "More: export, delete", {
                         if (editing) settle()
+                        viewsOpen = false
                         moreMenu = true
                     }, background = bar.fill, tint = bar.fg)
                     DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }, containerColor = Ink.Elevated, shape = RoundedCornerShape(16.dp)) {
                         val current = { state.note }
-                        // how the note is shown: read (the lock), written rendered, written as Markdown
-                        if (!isList) {
-                            listOf(
-                                Triple("Preview", "Read only, locked", true to mode.writing),
-                                Triple("Live", "Markdown rendered as you write", false to NoteMode.Writing.Live),
-                                Triple("Markdown", "Written as it is", false to NoteMode.Writing.Markdown),
-                            ).forEach { (name, what, choice) ->
-                                val (locked, writing) = choice
-                                val on = if (locked) !editing else editing && mode.writing == writing
+                        // how the note is shown: read (the lock), written rendered, written as Markdown. One row with
+                        // the one in use, opening the three in the menu's place, which keeps the menu short
+                        val views = listOf(
+                            NoteView("Preview", "Read only, locked", AppIcons.Lock, locked = true, writing = mode.writing),
+                            NoteView("Live", "Markdown rendered as you write", AppIcons.Eye, locked = false, writing = NoteMode.Writing.Live),
+                            NoteView("Markdown", "Written as it is", AppIcons.Edit, locked = false, writing = NoteMode.Writing.Markdown),
+                        )
+                        fun NoteView.on() = if (locked) !editing else editing && mode.writing == writing
+                        if (!isList && viewsOpen) {
+                            DropdownMenuItem(
+                                text = { Text("View", color = Ink.Text, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Icon(AppIcons.ChevronLeft, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                onClick = { viewsOpen = false },
+                                modifier = Modifier.semantics { contentDescription = "Back to the menu" },
+                            )
+                            HorizontalDivider(color = Ink.Line)
+                            views.forEach { v ->
+                                val on = v.on()
                                 DropdownMenuItem(
                                     text = {
                                         Column {
-                                            Text(name, color = Ink.Text, fontWeight = if (on) FontWeight.Bold else null)
-                                            Text(what, color = Ink.Muted, fontSize = 12.sp)
+                                            Text(v.name, color = Ink.Text, fontWeight = if (on) FontWeight.Bold else null)
+                                            Text(v.what, color = Ink.Muted, fontSize = 12.sp)
                                         }
                                     },
-                                    leadingIcon = {
-                                        Icon(
-                                            when { locked -> AppIcons.Lock; writing == NoteMode.Writing.Live -> AppIcons.Eye; else -> AppIcons.Edit },
-                                            null, tint = Ink.Muted, modifier = Modifier.size(20.dp),
-                                        )
-                                    },
+                                    leadingIcon = { Icon(v.icon, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
                                     trailingIcon = if (on) ({ Icon(AppIcons.Check, null, tint = Ink.Text, modifier = Modifier.size(18.dp)) }) else null,
                                     onClick = {
                                         moreMenu = false
-                                        choose(locked, writing)
+                                        choose(v.locked, v.writing)
                                     },
                                 )
                             }
+                            return@DropdownMenu
+                        }
+                        if (!isList) {
+                            val now = views.firstOrNull { it.on() } ?: views.first()
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text("View", color = Ink.Text)
+                                        Text(now.name, color = Ink.Muted, fontSize = 12.sp)
+                                    }
+                                },
+                                leadingIcon = { Icon(now.icon, null, tint = Ink.Muted, modifier = Modifier.size(20.dp)) },
+                                trailingIcon = { Icon(AppIcons.ChevronRight, null, tint = Ink.Muted, modifier = Modifier.size(18.dp)) },
+                                onClick = { viewsOpen = true },
+                            )
                             HorizontalDivider(color = Ink.Line)
                         }
                         // its name: the file it is saved as, what Search and its tasks call it; never over its text. A
@@ -1458,6 +1480,15 @@ fun NoteDetailScreen(
         )
     }
 }
+
+/**
+ * A way a note's page shows it, in its menu's View: [locked], its preview, only read; else written in, as [writing]
+ * says. [what] says it under its [name].
+ */
+private class NoteView(
+    val name: String, val what: String, val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val locked: Boolean, val writing: NoteMode.Writing,
+)
 
 /** Choose which of two similar notes stays, see the result, merge. */
 /** The notes like this one, most similar first, scrolling when they are many: a tap picks one to merge with, Open reads it. */
