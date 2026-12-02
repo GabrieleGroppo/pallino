@@ -53,7 +53,8 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   *Open in Tasks*; `Esc` la chiude; a destra la giornata. Il tutto sta in una schermata da portatile, senza scorrere. Le
   task assegnate a un altro sono sue e non ci sono (Profilo → *Tasks assigned to others* le mostra negli spazi tuoi).
 - **Pomodoro** (`G` poi `F`): un focus, poi la pausa; le durate si cambiano (5-180 e 1-60 minuti) e vanno nei backup; Pausa,
-  Skip, Stop. Va avanti ad app chiusa ed è lo stesso in ogni scheda; mentre va, la barra laterale dice quanto manca. La fine
+  Skip, Stop; in alto, i preset 15/3, 25/5, 50/10 e 90/15. Va avanti ad app chiusa ed è lo stesso in ogni scheda. Sul
+  computer è la riga larga sotto Tasks e Notes, rossa col focus e verde in pausa (tenue se fermo), con quanto manca. La fine
   suona (notifica, e un messaggio nell'app) solo con Pallino aperto in una scheda.
 - **Filtri salvati** in Notes: **+** accanto alle schede sceglie tipo, pinned, checklist e tag e li tiene con un nome; un clic
   li applica o li toglie, ⋯ (o il tasto destro) li rinomina o li elimina, con Undo. Spazio e progetto non ne fanno parte; uno

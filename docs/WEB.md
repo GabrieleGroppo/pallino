@@ -167,7 +167,11 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
     `ui/spaces/SpaceIcon.svelte`, al posto dei pallini e delle iniziali nella barra, nel selettore e in Spaces.
   - **Filtri salvati**: `data/settings/SavedNoteFilters.ts`, sotto la chiave del telefono (`savedNoteFilters`), quindi nei
     backup; non si sincronizzano, come le altre preferenze. Una chiave che questo web non conosceva già restava nei backup.
-  - **Pomodoro** (`/pomodoro`): non c'è Focus, quindi ha la sua voce. Il timer sta in `localStorage` come istanti assoluti
+  - **Pomodoro** (`/pomodoro`): non c'è Focus, quindi ha la sua voce: dal 2 dicembre una riga larga sotto Tasks e Notes,
+    come loro ma più bassa, del colore della fase mentre va (il rosso del focus, il verde della pausa, come la pagina;
+    una sfumatura di questo se fermo) e con quanto manca. In alto nella pagina, nella riga dei chip, i preset
+    (`POMODORO_PRESETS`, per ora nel codice: 15/3, 25/5, 50/10, 90/15), che cambiano le due durate insieme; spenti
+    mentre va, come − e +. Solo sul web. Il timer sta in `localStorage` come istanti assoluti
     (`BrowserPomodoroRepository`), uguale in tutte le schede con l'evento `storage`; la fine la dice la scheda leader
     (`ui/notify/pomodoroEnds.ts`), una volta. Con Pallino chiuso non suona niente: servirebbe il Web Push (fase 4).
   - **Timeline** (`/timeline`): `logic/timeline/dayPlan.ts`. Non è la timeline di una nota (`NoteTimeline`, i suoi titoli).
@@ -296,7 +300,7 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **Il JavaScript iniziale sotto i 200 KB di nuovo** (2 dicembre): con l'allineamento a 0.17-0.22 era a 203 KB
   (`main` 178,7). L'editor di una tabella (`EmbedPanel.svelte`, ora solo tabelle: codice, diagrammi e formule non ci
   passano più, e non porta più con sé `math.ts` e `diagrams.ts`) si carica quando se ne apre una; i coriandoli e i razzi
-  (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`), la Timeline quando la si sceglie. 193,5 KB.
+  (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`), la Timeline quando la si sceglie. 194,2 KB.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Allineamento con Android 0.17-0.22 (2 dicembre 2026)
@@ -427,7 +431,7 @@ Playwright, Chromium headless con CPU rallentata 4× (CDP), dataset di 10.000 ta
 | Tasto nella lista (task seguente) | nessun long task > 50 ms | 0–76 ms ✗ (al limite) |
 | Digitazione in una nota da 150 KB: frame | ≤ 50 ms | 50 ms ✓ (al limite) |
 | Anteprima Markdown di 150 KB | nel worker, senza bloccare | analisi nel worker, disegno dei soli blocchi in vista: vedi sotto ✓ (al limite con CPU 4×) |
-| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 193,5 KB ✓ (2 dicembre, `npm run check:size`) |
+| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 194,2 KB ✓ (2 dicembre, `npm run check:size`) |
 | Worker del database | da misurare | 94,7 KB compressi |
 | WebAssembly di SQLite | da misurare | 398 KB compressi (in cache dopo la prima visita) |
 | KaTeX (alla prima formula) | fuori dal JavaScript iniziale | 85 KB compressi con mhchem + 3,5 KB di CSS; 20 font woff2, 254 KB, in cache |
