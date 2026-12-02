@@ -12,6 +12,7 @@
 	import { dateLabel } from '$lib/logic/time';
 	import BackToTop from '$lib/ui/components/BackToTop.svelte';
 	import Chip from '$lib/ui/components/Chip.svelte';
+	import ChoiceMenu from '$lib/ui/components/ChoiceMenu.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import ContextMenu, { menuTarget, type ContextMenuState } from '$lib/ui/components/ContextMenu.svelte';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
@@ -452,12 +453,18 @@
 		<Chip pressed={quick === 'today'} onclick={() => setQuick('today')}>Today</Chip>
 		<Chip pressed={quick === 'week'} onclick={() => setQuick('week')}>Next 7 days</Chip>
 		<Chip pressed={quick === 'mine'} onclick={() => setQuick('mine')}>Assigned to me</Chip>
+		{#if board}
+			<!-- in the same row: the board's header is as tall as the list's and the timeline's -->
+			<span class="sep" aria-hidden="true"></span>
+			<ChoiceMenu caption="Group by" options={BOARD_GROUPS.filter((g) => g.value !== 'space' || !scope.space)} value={group} onpick={(g) => setGroup(g as BoardGroup)} />
+		{/if}
 	{/snippet}
 	{#snippet actions()}
+		<Chip solid round={phone.current} icon="filters" label={phone.current ? (s.moreFilters ? 'Filters (active)' : 'Filters') : undefined} badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)}>Filters</Chip>
+		<!-- last, where it is in every view -->
 		{#if !phone.current}
 			<TaskViews view={taskView.current} />
 		{/if}
-		<Chip solid round={phone.current} icon="filters" label={phone.current ? (s.moreFilters ? 'Filters (active)' : 'Filters') : undefined} badge={s.moreFilters ? 1 : 0} onclick={() => (filtersOpen = true)}>Filters</Chip>
 		{#if phone.current}<MoreMenu
 				items={[
 					...otherViews(taskView.current),
@@ -465,16 +472,6 @@
 					{ label: 'Trash', icon: 'trash', href: '/trash' }
 				]}
 			/>{/if}
-	{/snippet}
-	{#snippet rows()}
-		{#if board}
-			<div class="groups scroll-row" role="group" aria-label="Group by">
-				<span class="by">Group by</span>
-				{#each BOARD_GROUPS.filter((g) => g.value !== 'space' || !scope.space) as g (g.value)}
-					<Chip small pressed={group === g.value} onclick={() => setGroup(g.value)}>{g.label}</Chip>
-				{/each}
-			</div>
-		{/if}
 	{/snippet}
 </PageHeader>
 
@@ -635,17 +632,13 @@
 
 <style>
 	/* List | Board, as the header's chips */
-	.groups {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		min-width: 0;
-	}
-	.by {
-		font-size: 14px;
-		color: var(--frame-muted);
-		margin-right: 4px;
+	.sep {
+		width: 1px;
+		height: 22px;
+		margin: 0 4px;
+		align-self: center;
 		flex: none;
+		background: var(--frame-outline);
 	}
 	.board-col {
 		flex: 1 1 480px;
@@ -718,9 +711,6 @@
 		overflow-y: auto;
 	}
 	@media (max-width: 860px) {
-		.groups {
-			padding: 12px 20px 0;
-		}
 		.list-col {
 			padding: 0;
 		}

@@ -13,6 +13,13 @@ async function showBoard(page: Page) {
 	await expect(page.locator('[data-column]').first()).toBeVisible();
 }
 
+/** The board's columns by [name]: the choice of the Group by chip. */
+async function groupBy(page: Page, name: string) {
+	await page.getByRole('button', { name: /^Group by:/ }).click();
+	await page.getByRole('menu', { name: 'Group by' }).getByRole('menuitemradio', { name }).click();
+	await expect(page.getByRole('button', { name: `Group by: ${name}` })).toBeVisible();
+}
+
 test.describe('The board of tasks', () => {
 	test('shows the tasks in columns by status, and stays a board after a reload', async ({ page }) => {
 		await start(page);
@@ -22,9 +29,10 @@ test.describe('The board of tasks', () => {
 		await expect(column(page, 'In progress')).toBeVisible();
 		await expect(column(page, 'Completed')).toBeVisible();
 		await expect(cards(column(page, 'To do')).first()).toBeVisible();
-		await expect(page.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Status' })).toHaveAttribute('aria-pressed', 'true');
+		// in the row of chips, as the list's: the header is as tall in every view
+		await expect(page.getByRole('button', { name: 'Group by: Status' })).toBeVisible();
 
-		await page.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Priority' }).click();
+		await groupBy(page, 'Priority');
 		await expect(page.locator('[data-column]')).toHaveCount(4);
 		await page.reload();
 		await expect(column(page, 'Urgent')).toBeVisible();
@@ -55,11 +63,14 @@ test.describe('The board of tasks', () => {
 	test('by priority: a card dropped on Urgent is urgent in the list too', async ({ page }) => {
 		await start(page);
 		await showBoard(page);
-		await page.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Priority' }).click();
+		await groupBy(page, 'Priority');
 		const none = column(page, 'No priority');
 		const title = await plainTitle(none);
 		await card(page, title).dragTo(column(page, 'Urgent'));
 		await expect(cards(column(page, 'Urgent')).filter({ hasText: title })).toHaveCount(1);
+		// V goes on to the timeline, then the list
+		await page.keyboard.press('v');
+		await expect(page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'Timeline' })).toHaveAttribute('aria-pressed', 'true');
 		await page.keyboard.press('v');
 		await expect(page.locator('[data-column]')).toHaveCount(0);
 		await expect(card(page, title).locator('.prio')).toHaveText('!!!');
@@ -68,7 +79,7 @@ test.describe('The board of tasks', () => {
 	test('the columns that cannot take a card fade while it is dragged; Move to has the others', async ({ page }) => {
 		await start(page);
 		await showBoard(page);
-		await page.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Date' }).click();
+		await groupBy(page, 'Date');
 		await expect(column(page, 'Today')).toBeVisible();
 		const today = column(page, 'Today');
 		const title = await plainTitle(today);

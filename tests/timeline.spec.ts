@@ -18,6 +18,17 @@ test.describe('Timeline', () => {
 		const nav = page.getByRole('navigation', { name: 'Main' });
 		const views = page.getByRole('group', { name: 'Show tasks as' });
 		await expect(views.getByRole('button')).toHaveText(['List', 'Board', 'Timeline']);
+		// the header is as tall in each, a row of chips under the title, and the switch stays where it is
+		const head = page.locator('header.head');
+		const measure = async () => ({ height: Math.round((await head.boundingBox())!.height), at: Math.round((await views.boundingBox())!.x) });
+		const list = await measure();
+		await views.getByRole('button', { name: 'Board' }).click();
+		await expect(page.getByRole('button', { name: /^Group by:/ })).toBeVisible();
+		expect(await measure()).toEqual(list);
+		await views.getByRole('button', { name: 'Timeline' }).click();
+		await expect(page.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Tomorrow' })).toBeVisible();
+		expect(await measure()).toEqual(list);
+		await views.getByRole('button', { name: 'List' }).click();
 		// a view of Tasks, not a page of its own
 		await expect(nav.getByRole('link', { name: 'Timeline' })).toHaveCount(0);
 		await views.getByRole('button', { name: 'Timeline' }).click();
@@ -83,9 +94,16 @@ test.describe('Timeline', () => {
 		await week.getByRole('button', { name: /^Mon 2 Nov/ }).click();
 		await expect(page.getByRole('heading', { name: 'Mon 2 Nov', level: 1 })).toBeVisible();
 		await expect(page.getByText('Nothing to do on this day.')).toBeVisible();
-		await page.getByRole('button', { name: 'Today, Wed 4 Nov' }).click();
+		// the chips under the title: Today, Tomorrow, and a day before or after the one shown
+		const days = page.getByRole('group', { name: 'Views' });
+		await days.getByRole('button', { name: 'Today', exact: true }).click();
 		await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Today, Wed 4 Nov' })).toBeHidden();
+		await expect(days.getByRole('button', { name: 'Today', exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await days.getByRole('button', { name: 'Next day' }).click();
+		await expect(page.getByRole('heading', { name: 'Tomorrow', level: 1 })).toBeVisible();
+		await expect(days.getByRole('button', { name: 'Tomorrow', exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await days.getByRole('button', { name: 'Previous day' }).click();
+		await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
 
 		await page.getByRole('button', { name: 'Next week' }).click();
 		await expect(page.getByRole('group', { name: 'Week of Mon 9 Nov' })).toBeVisible();

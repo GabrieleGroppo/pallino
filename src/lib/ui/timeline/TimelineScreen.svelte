@@ -9,8 +9,9 @@
 	import { durationLabel } from '$lib/logic/tasks/durations';
 	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
 	import { statusAt } from '$lib/logic/tasks/tasks';
-	import { clockLabel, dateLabel, MINUTES_PER_DAY, timeOfMoment, partsOf, type LocalTime } from '$lib/logic/time';
+	import { clockLabel, dateLabel, MINUTES_PER_DAY, timeOfMoment, type LocalTime } from '$lib/logic/time';
 	import type { TimelineBlock } from '$lib/logic/timeline/dayPlan';
+	import Chip from '$lib/ui/components/Chip.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
@@ -146,13 +147,14 @@
 <svelte:window onkeydown={onKeydown} />
 
 <PageHeader {title} subtitle={s.loaded ? summary : ''} {collapsed} rows={wide.current ? undefined : days}>
+	<!-- the row of chips the list and the board have too, of the same height: here the days, a step at a time -->
+	{#snippet tabs()}
+		<Chip icon="chevronLeft" label="Previous day" onclick={() => vm.pick(plan.day - 1)} />
+		<Chip pressed={isToday} onclick={() => vm.pick(s.today)}>Today</Chip>
+		<Chip pressed={plan.day === s.today + 1} onclick={() => vm.pick(s.today + 1)}>Tomorrow</Chip>
+		<Chip icon="chevronRight" label="Next day" onclick={() => vm.pick(plan.day + 1)} />
+	{/snippet}
 	{#snippet actions()}
-		{#if !isToday}
-			<!-- back to today, away from it: a calendar with today's date, as the phone's (TodayButton) -->
-			<button class="today" aria-label={`Today, ${dateLabel(s.today)}`} title="Go to today" onclick={() => vm.pick(s.today)}
-				><Icon name="calendar" size={24} /><span>{partsOf(s.today).dayOfMonth}</span></button
-			>
-		{/if}
 		{#if phone.current}
 			<MoreMenu
 				items={[...otherViews('timeline'), { label: 'Pomodoro', icon: 'tomato', href: '/pomodoro' }, { label: 'Trash', icon: 'trash', href: '/trash' }]}
@@ -324,26 +326,6 @@
 {/snippet}
 
 <style>
-	.today {
-		position: relative;
-		width: 44px;
-		height: 44px;
-		border: 0;
-		border-radius: 50%;
-		background: var(--frame-strong);
-		color: var(--frame-title);
-		display: grid;
-		place-items: center;
-	}
-	.today:hover {
-		background: var(--frame-strong-hover);
-	}
-	.today span {
-		position: absolute;
-		top: 17px;
-		font-size: 9px;
-		font-weight: 700;
-	}
 	.scroll {
 		flex: 1;
 		min-width: 0;
