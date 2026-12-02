@@ -130,7 +130,9 @@ test.describe('A long note', () => {
 		await rename.getByLabel('Name').fill('Another name');
 		await rename.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('article', { name: 'Another name' })).toBeVisible();
-		await expect(preview.getByRole('heading', { name: 'The long one' })).toHaveCount(1);
+		// the text is as it was, its heading first: the preview has scrolled past it (and draws only what is in sight),
+		// the timeline of the note has it
+		await expect(page.getByRole('navigation', { name: 'Timeline of the note' }).getByRole('button').first()).toHaveText('The long one');
 	});
 
 	test('its text goes to the bottom, under what floats there, and its end comes up over it', async ({ page }) => {

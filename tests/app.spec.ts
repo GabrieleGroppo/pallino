@@ -452,9 +452,17 @@ test.describe('Notes', () => {
 		await expect(page.getByRole('article', { name: 'Documents' })).toBeVisible();
 		await page.goto('/notes');
 		await expect(page.getByRole('link', { name: 'Documents' })).toBeVisible();
-		// a list keeps its title over its items, and opens locked
-		await page.locator('[data-note]').filter({ hasText: 'Film camera' }).click();
-		await expect(page.getByRole('heading', { name: 'Gift ideas for Marta' })).toBeVisible();
+		// a list keeps its title over its items, and opens locked (the demo's notes are all notes: one is made)
+		await page.getByRole('button', { name: /^Add/ }).first().click();
+		const add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('radio', { name: 'List' }).click();
+		await add.getByLabel('Title').fill('Packing list');
+		await add.getByLabel('Items').fill('Passport\nCharger');
+		await add.getByRole('button', { name: 'Save' }).click();
+		await expect(add).toBeHidden();
+		await page.goto('/notes');
+		await page.getByRole('link', { name: /^Packing list/ }).click();
+		await expect(page.getByRole('heading', { name: 'Packing list' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
 	});
 
