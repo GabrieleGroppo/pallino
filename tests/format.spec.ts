@@ -54,9 +54,12 @@ test.describe('The bar of a note', () => {
 		await write(page, 'one');
 		await choose(page, 'Heading', 'Heading 2');
 		expect(await lines(page)).toEqual(['## one']);
-		await button(page, 'To-do').click();
+		// a to-do is a list among the others
+		await choose(page, 'Lists', 'To-do list');
 		expect(await lines(page)).toEqual(['- [ ] one']);
-		await expect(button(page, 'To-do')).toHaveAttribute('aria-pressed', 'true');
+		await button(page, 'Lists').click();
+		await expect(bar(page).getByRole('menuitemcheckbox', { name: /^To-do list/ })).toHaveAttribute('aria-checked', 'true');
+		await button(page, 'Lists').click();
 		// Enter goes on with the list, as it does when it is written by hand
 		await page.keyboard.press('End');
 		await page.keyboard.press('Enter');
@@ -105,7 +108,7 @@ test.describe('The bar of a note', () => {
 		await expect(bar(page).getByRole('menu')).toHaveCount(0);
 		await button(page, 'Heading').focus();
 		await page.keyboard.press('ArrowRight');
-		await expect(button(page, 'To-do')).toBeFocused();
+		await expect(button(page, 'Lists')).toBeFocused();
 		await page.keyboard.press('ArrowLeft');
 		await page.keyboard.press('Enter');
 		await expect(bar(page).getByRole('menuitemcheckbox').first()).toBeFocused();
@@ -134,7 +137,7 @@ test.describe('The bar before its editor', () => {
 			await route.continue();
 		});
 		await page.getByRole('button', { name: 'Unlock to write' }).click();
-		await button(page, 'To-do').click();
+		await choose(page, 'Lists', 'To-do list');
 		const png = await page.evaluate(async () => {
 			const canvas = new OffscreenCanvas(20, 10);
 			canvas.getContext('2d')!.fillRect(0, 0, 20, 10);
