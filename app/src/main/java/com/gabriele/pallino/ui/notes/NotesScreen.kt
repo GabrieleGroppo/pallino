@@ -978,6 +978,7 @@ fun NoteDetailScreen(
                             focusRequester = bodyFocus,
                             onFocusChanged = { bodyFocused = it },
                             floatingTop = { floatingTop },
+                            markdown = MarkdownInk(h.fg, h.bg),
                         )
                         // the cursor put back: focused there, which takes the page to it
                         LaunchedEffect(restoring) {

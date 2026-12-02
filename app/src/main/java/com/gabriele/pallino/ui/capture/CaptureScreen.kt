@@ -154,6 +154,7 @@ import com.gabriele.pallino.logic.NoteStats
 import com.gabriele.pallino.logic.TaskParse
 import com.gabriele.pallino.logic.buildNote
 import com.gabriele.pallino.ui.notes.noteTextTyped
+import com.gabriele.pallino.ui.notes.MarkdownInk
 import com.gabriele.pallino.ui.notes.BarPanel
 import com.gabriele.pallino.ui.notes.PanelSurface
 import com.gabriele.pallino.ui.notes.ChipRow
@@ -1080,6 +1081,7 @@ fun CaptureScreen(
                                     modifier = Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp),
                                     focusRequester = bodyFocus,
                                     onFocusChanged = { bodyFocused = it },
+                                    markdown = MarkdownInk(h.fg, h.bg),
                                 )
                                 if (bodyFocused) NoteShortcuts(state.body, ui.notes, ui.spaces) { state.body = it }
                                 LaunchedEffect(focusBody) {

@@ -1,6 +1,9 @@
 package com.gabriele.pallino.ui.notes
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +36,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -52,6 +56,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.gabriele.pallino.logic.notes.LiveMarkdown
+import com.gabriele.pallino.logic.toggleTodoLine
 import com.gabriele.pallino.ui.WritingGutter
 import com.gabriele.pallino.ui.reachIntoMargin
 
@@ -83,6 +89,11 @@ internal fun NoteWritingField(
     keyboardOptions: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     /** Stretches of the text shown in colour, as they are typed (a task's day, #tags…); the text itself stays plain. */
     marks: List<TextMark> = emptyList(),
+    /**
+     * A note's Markdown rendered as it is typed, in these colours ([LiveMarkdown]): its marks out of sight but on the
+     * lines the cursor is on, a tap on a to-do's box ticks it. Null: the text as it is written.
+     */
+    markdown: MarkdownInk? = null,
 ) {
     val scroll = rememberScrollState()
     var focused by remember { mutableStateOf(false) }
@@ -94,6 +105,12 @@ internal fun NoteWritingField(
     val guard = with(LocalDensity.current) { 24.dp.toPx() }
     val latest by rememberUpdatedState(value)
     val floating by rememberUpdatedState(floatingTop)
+    // the text rendered, the lines with the cursor as they are written
+    val revealed = if (markdown != null && focused) remember(value.text, value.selection) {
+        LiveMarkdown.lineOf(value.text, value.selection.min)..LiveMarkdown.lineOf(value.text, value.selection.max)
+    } else null
+    val live = if (markdown != null) remember(value.text, revealed) { LiveMarkdown.of(value.text, revealed) } else null
+    val liveNow by rememberUpdatedState(live)
     LaunchedEffect(scroll) {
         var room = -1
         var wasFocused = false
@@ -124,7 +141,8 @@ internal fun NoteWritingField(
                     val laid = layout ?: return
                     // words selected in the meantime (the frames waited below) are left alone too
                     if (!latest.selection.collapsed) return
-                    val line = laid.getCursorRect(latest.selection.end.coerceIn(0, laid.layoutInput.text.length))
+                    val at = liveNow?.toShown(latest.selection.end) ?: latest.selection.end
+                    val line = laid.getCursorRect(at.coerceIn(0, laid.layoutInput.text.length))
                     val covered = (roomBottom - floating()).coerceAtLeast(0f)
                     comfortableScroll(top + line.top, top + line.bottom, scroll.value, scroll.viewportSize, covered, guard, jump)
                         ?.let { scroll.scrollTo(it.coerceIn(0, scroll.maxValue)) }
@@ -149,7 +167,8 @@ internal fun NoteWritingField(
             .pointerInput(Unit) { detectTapGestures { writeAtTheEnd() } }
             .verticalScroll(scroll),
     ) {
-        val coloured = remember(marks) {
+        val coloured = if (live != null && markdown != null) remember(live, markdown) { LiveMarkdownLook(live, revealed, markdown) }
+        else remember(marks) {
             if (marks.isEmpty()) VisualTransformation.None else VisualTransformation { text ->
                 TransformedText(
                     buildAnnotatedString {
@@ -180,8 +199,30 @@ internal fun NoteWritingField(
             decorationBox = { inner ->
                 Box(Modifier.padding(start = WritingGutter)) {
                     if (value.text.isEmpty()) Text(placeholder, style = textStyle, color = placeholderColor)
-                    // the marks' backgrounds, round, behind their words
-                    Box(Modifier.drawBehind { layout?.let { l -> marks.forEach { drawMark(l, it, markPad) } } }) { inner() }
+                    // the marks' backgrounds, round, behind their words; what the Markdown draws under its text
+                    Box(
+                        Modifier
+                            .drawBehind {
+                                layout?.let { l ->
+                                    marks.forEach { drawMark(l, it, markPad) }
+                                    if (live != null && markdown != null) drawLiveMarkdown(live, l, markdown)
+                                }
+                            }
+                            // a tap on a to-do's box ticks it, and leaves the cursor where it is
+                            .pointerInput(markdown != null) {
+                                if (markdown == null) return@pointerInput
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    val l = layout ?: return@awaitEachGesture
+                                    val shown = liveNow ?: return@awaitEachGesture
+                                    val todo = todoAt(shown, l, down.position, this) ?: return@awaitEachGesture
+                                    down.consume()
+                                    val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
+                                    up.consume()
+                                    change(latest.copy(text = toggleTodoLine(latest.text, todo.index)))
+                                }
+                            },
+                    ) { inner() }
                 }
             },
         )
