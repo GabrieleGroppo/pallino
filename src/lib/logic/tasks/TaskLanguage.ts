@@ -12,7 +12,7 @@ import {
 	type LocalTime
 } from '$lib/logic/time';
 import { durationLabel, findDuration } from './durations';
-import { DW, WB, WE, cap, dayOffset } from './words';
+import { DW, NUMERIC_DAY, WB, WE, cap, dayOffset, isDayWord } from './words';
 import { parseRecurrence, parsedFirst, recurrenceLabel } from './recurrence';
 import { REMINDER_RE, parseReminder, reminderLabel } from './reminders';
 
@@ -31,8 +31,8 @@ const IT_PART = 'mattina|pomeriggio|sera|notte';
 const PARTS = 'morning|afternoon|evening|mattina|pomeriggio|sera';
 const HOUR = '(?:[01]?\\d|2[0-3])';
 const MINUTES = '[0-5]\\d';
-/** A time in English: "5pm", "5:30 pm", "17:30". Only hours and minutes that exist. */
-const EN_TIME = `${HOUR}(?::${MINUTES})?\\s?(?:am|pm)|${HOUR}:${MINUTES}`;
+/** A time in English: "5pm", "5:30 pm", "17:30". Only hours and minutes that exist: with am or pm an hour from 1 to 12 ("13pm" stays text). */
+const EN_TIME = `(?:1[0-2]|0?[1-9])(?::${MINUTES})?\\s?(?:am|pm)|${HOUR}:${MINUTES}`;
 /** A deadline's time; four groups: the English time, the Italian hour, minutes and part. */
 const DEADLINE_TIME =
 	`(?:at\\s+)?(${EN_TIME})` +
@@ -46,17 +46,22 @@ export const PROJECT_RE = '(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*
 const re = (source: string, flags = '') => new RegExp(source, 'u' + flags);
 const DEADLINE_RE = re(
 	`${WB}(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+` +
-		`(?:(${DW}|\\d{1,2}/\\d{1,2})(?:\\s+(${PARTS}))?(?:\\s+(?:${DEADLINE_TIME}))?|${DEADLINE_TIME})${WE}`
+		`(?:(${DW}|${NUMERIC_DAY})(?:\\s+(${PARTS}))?(?:\\s+(?:${DEADLINE_TIME}))?|${DEADLINE_TIME})${WE}`
 );
-const DATE_RE = re(`${WB}(${DW}|\\d{1,2}/\\d{1,2})${WE}`);
+const DATE_RE = re(`${WB}(${DW}|${NUMERIC_DAY})${WE}`);
+/** What makes a day after it a deadline's: a second one ("by friday by monday") isn't taken as the task's day. */
+const DEADLINE_BEFORE_RE = re(`${WB}(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+$`);
 const PART_AFTER_RE = re(`\\s+(${PARTS})${WE}`, 'y');
 const PART_TODAY_RE = re(`${WB}(?:(?:this|questa|questo)\\s+(${PARTS})|(stamattina|stamani))${WE}`);
 const EN_TIME_RE = re(`\\b(?<!:)(${EN_TIME})\\b`);
 const IT_TIME_RE = re(`${WB}(?:alle(?:\\s+ore)?|ore)\\s+(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s+(?:di|del|della)\\s+(${IT_PART}))?${WE}`);
 const PRIO_RE = re('(?<!\\S)(!{1,3})(?!\\S)');
 const TAG_RE = re('#([\\w-]+)', 'g');
-const WHO_RE = re('@([\\p{L}\\p{N}_]+)');
-const LOC_RE = re("\\b(?:at|in)\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?([a-z][\\w'-]*)", 'i');
+// not inside a word: "a@b.com" is an address, not who the task is for
+const WHO_RE = re('(?<![\\p{L}\\p{N}_.])@([\\p{L}\\p{N}_]+)');
+// a place nobody saved only after "at" ("in homework", "in the morning" aren't places), and never a little word or a
+// number ("at the", "check in at 18"); known places also after "in" and the Italian words (TaskParse)
+const LOC_RE = re("\\bat\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?(?!(?:the|a|an|at|in|on|by|to)\\b)([a-z][\\w'-]*)", 'i');
 const STARTING_RE = re(`${WB}(?:starting|from|a partire da|da)\\s+$`);
 const AT_BEFORE_RE = re('\\bat\\s+$');
 
@@ -146,11 +151,14 @@ export class TaskParse {
 		this.recurrence = repeatMatch?.rule ?? null;
 		const lowNoRepeat = repeatMatch ? blank(low, repeatMatch.start, repeatMatch.end) : low;
 
-		const reminderMatches = findAll(re(REMINDER_RE, 'g'), lowNoRepeat);
+		// one that gives no reminder (";18:75") stays in the title, where it is seen, rather than going without a word
+		const reminderMatches = findAll(re(REMINDER_RE, 'g'), lowNoRepeat).filter((m) => parseReminder(m.g[1], now) != null);
 		const lowNoReminders = reminderMatches.reduce((acc, m) => blank(acc, m.start, m.end), lowNoRepeat);
-		const deadlineMatch = find(DEADLINE_RE, lowNoReminders);
+		const deadlineMatch = findAll(DEADLINE_RE, lowNoReminders).find((m) => m.g[1] === '' || isDayWord(m.g[1])) ?? null;
 		const lowNoDeadline = deadlineMatch ? blank(lowNoReminders, deadlineMatch.start, deadlineMatch.end) : lowNoReminders;
-		const dateMatch = find(DATE_RE, lowNoDeadline);
+		// a day that exists ("31/02" stays text), and not one after a second "by" ("by friday by monday": friday is the deadline)
+		const dateMatch =
+			findAll(DATE_RE, lowNoDeadline).find((m) => isDayWord(m.g[1]) && !DEADLINE_BEFORE_RE.test(lowNoDeadline.slice(0, m.start))) ?? null;
 
 		const partMatch: Found | null =
 			(dateMatch ? matchAt(PART_AFTER_RE, lowNoDeadline, dateMatch.end) : null) ??
@@ -398,9 +406,15 @@ export function personTokenAtCursor(text: string, cursor: number): string | null
 	return re('(?<![\\p{L}\\p{N}_@])@([\\p{L}\\p{N}_]*)$').exec(text.slice(0, Math.max(0, Math.min(cursor, text.length))))?.[1] ?? null;
 }
 
-/** "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov". */
+/**
+ * "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov"; a day in another year says it ("Mon 1 Nov 2027"), or it would look
+ * like this year's.
+ */
 export function dateWordLabel(word: string, today: LocalDate): string {
-	return /^\d{1,2}\/\d{1,2}$/u.test(word) ? dateLabel(today + dayOffset(word, today)) : cap(word);
+	if (!/^\d{1,2}\/\d{1,2}(?:\/\d{4})?$/u.test(word)) return cap(word);
+	const day = today + dayOffset(word, today);
+	const { year } = partsOf(day);
+	return dateLabel(day) + (year !== partsOf(today).year ? ` ${year}` : '');
 }
 
 /** The word to write for [day]: "today", "tomorrow", or "5/12", which [dayOffset] reads back. */

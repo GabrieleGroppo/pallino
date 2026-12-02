@@ -15,7 +15,7 @@ import {
 } from '$lib/logic/time';
 import { durationLabel } from './durations';
 import { isYours } from './people';
-import { DW, dayOffset } from './words';
+import { DW, NUMERIC_DAY, dayOffset, isDayWord } from './words';
 
 /* Port of logic/Reminders.kt (the summaries stay on Android in v1: docs/WEB.md, phase 4). */
 
@@ -37,7 +37,7 @@ export const DAY_PARTS: Record<string, LocalTime> = {
 const PART = 'morning|afternoon|evening|night|mattina|pomeriggio|sera|notte';
 const TIME = '\\d{1,2}(?:[:.]\\d{2})?\\s?(?:am|pm)?';
 const AT = '(?:at|alle(?:\\s+ore)?|ore)\\s+';
-const DATE = `${DW}|\\d{1,2}/\\d{1,2}`;
+const DATE = `${DW}|${NUMERIC_DAY}`;
 
 /**
  * ";" and what follows, in lower-case text: a duration before the task ("30m", "1h", "2d"), or a day, a part of
@@ -60,7 +60,9 @@ export function parseReminder(expr: string, now: LocalDateTime): Reminder | null
 		return { kind: 'before', minutes: Number(rel[1]) * unit };
 	}
 	const today = dayOfMoment(now);
-	const dateWord = new RegExp(`^(?:${DW}|\\d{1,2}/\\d{1,2})`, 'u').exec(e)?.[0] ?? null;
+	const dateWord = new RegExp(`^(?:${DW}|${NUMERIC_DAY})`, 'u').exec(e)?.[0] ?? null;
+	// a day in figures that doesn't exist ("31/02") is no reminder
+	if (dateWord != null && !isDayWord(dateWord)) return null;
 	const rest = dateWord ? e.slice(dateWord.length) : e;
 	const part = new RegExp(`\\b(${PART})\\b`, 'u').exec(rest)?.[0] ?? null;
 	const italian = /\b(alle|ore)\b/u.test(rest);
@@ -72,6 +74,8 @@ export function parseReminder(expr: string, now: LocalDateTime): Reminder | null
 		let h = Number(m[1]);
 		const min = m[2] ? Number(m[2]) : 0;
 		const ampm = m[3] ?? '';
+		// with am or pm, an hour from 1 to 12: "13pm" is no time
+		if (ampm !== '' && (h < 1 || h > 12)) return null;
 		if (ampm === 'pm') {
 			if (h < 12) h += 12;
 		} else if (ampm === 'am') {

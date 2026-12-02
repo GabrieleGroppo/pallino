@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SpaceId } from '$lib/data/ids';
 import { atTime, dateOf, timeOfDay } from '$lib/logic/time';
-import { TaskParse, dayOffset, formatTime, italianTime, prioLabel, projectKey, projectNameFrom, projectTokenAtCursor } from './TaskLanguage';
+import { TaskParse, dateWordLabel, dayOffset, formatTime, italianTime, prioLabel, projectKey, projectNameFrom, projectTokenAtCursor } from './TaskLanguage';
 import { nextOccurrence, parseRecurrence, recurrence } from './recurrence';
 import { findDuration, durationLabel } from './durations';
 import { parseReminder, reminderLabel, timeOf } from './reminders';
@@ -197,5 +197,65 @@ describe('durations and reminders', () => {
 		expect(parseReminder('domani alle 5', now)).toEqual({ kind: 'at', time: atTime(today + 1, timeOfDay(17)) });
 		expect(reminderLabel({ kind: 'before', minutes: 0 }, today)).toBe('At its time');
 		expect(reminderLabel({ kind: 'at', time: atTime(today + 1, timeOfDay(9)) }, today)).toBe('Tomorrow, 9:00 AM');
+	});
+});
+
+// what is left as written (BUGS.md of the app, D1–D14): a word Add can't read stays in the title, seen
+describe('TaskParse leaves as written what it cannot read', () => {
+	const task = (s: string, places: string[] = []) => new TaskParse(s, places, now).toTask(sid);
+
+	it('takes a day in figures that exists, with its year if written', () => {
+		// D1, D3: no such day, so not today either: it stays in the title
+		for (const s of ['Pay 31/02', 'Pay 32/13', 'Pay rent 12/31/2026']) {
+			const t = task(s);
+			expect(t.title).toBe(s);
+			expect(t.day).toBeNull();
+		}
+		// D2: its year is read, not left in the title
+		expect([task('Pay 31/12/2026').title, task('Pay 31/12/2026').day]).toEqual(['Pay', dateOf(2026, 12, 31)]);
+		expect(task('Pay 31/12/2025').day).toBe(dateOf(2025, 12, 31));
+		expect(task('Due by 29/02/2028').deadline).toBe(dateOf(2028, 2, 29));
+		expect(task('Due by 29/02/2027').deadline).toBeNull();
+		// D13: a day gone this year is next year's, and its label says so
+		expect(task('Overdue thing 01/11').day).toBe(dateOf(2027, 11, 1));
+		expect(dateWordLabel('01/11', today)).toBe('Mon 1 Nov 2027');
+		expect(dateWordLabel('6/11', today)).toBe('Fri 6 Nov');
+	});
+
+	it('leaves an hour that is not one as text', () => {
+		// D6: with am or pm an hour from 1 to 12
+		expect([task('Meet today at 13pm').title, task('Meet today at 13pm').time]).toEqual(['Meet at 13pm', '']);
+		expect(task('Meet today at 5pm').time).toBe('5:00 PM');
+		expect(task('Meet today at 12am').time).toBe('12:00 AM');
+		// D14: a reminder that isn't one isn't lost without a word
+		expect([task('BadRem ;18:75').title, task('BadRem ;18:75').reminders.length]).toEqual(['BadRem ;18:75', 0]);
+		expect(parseReminder('13pm', now)).toBeNull();
+		expect(parseReminder('31/02', now)).toBeNull();
+	});
+
+	it('takes an address for no person, and a little word for no place', () => {
+		// D7
+		expect([task('email a@b.com about invoice').title, task('email a@b.com about invoice').who]).toEqual(['Email a@b.com about invoice', '']);
+		expect(task('Call @luca at home').who).toBe('Luca');
+		// D8–D10: a place nobody saved only after "at", and never "the", a number or another little word
+		for (const s of ['Hand in homework', 'Scrivere in inglese', 'Check in at 18', 'Task at the', 'Walk in the morning']) {
+			const t = task(s);
+			expect(t.title).toBe(s);
+			expect(t.location).toBe('');
+		}
+		expect(task('Lunch at the office').location).toBe('Office');
+		// a saved place is found after "in" too, and in Italian
+		expect(task('Studiare in biblioteca', ['Biblioteca']).location).toBe('Biblioteca');
+	});
+
+	it('reads next monday, and only the first deadline', () => {
+		// D11: "next" goes with the day; on a Monday "next monday" is a week on, "monday" today
+		expect([task('Pay rent next monday').title, task('Pay rent next monday').day]).toEqual(['Pay rent', dateOf(2026, 11, 9)]);
+		expect(dayOffset('next monday', dateOf(2026, 11, 9))).toBe(7);
+		expect(dayOffset('monday', dateOf(2026, 11, 9))).toBe(0);
+		// D12: the first is the deadline; the second "by" stays text, and isn't the task's day
+		const t = task('Task by friday by monday');
+		expect([t.title, t.deadline]).toEqual(['Task by monday', dateOf(2026, 11, 6)]);
+		expect(t.day).toBeNull();
 	});
 });

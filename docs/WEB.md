@@ -318,11 +318,17 @@ computer. Fatto:
   la fisica di `CelebrationLayer.kt`). Niente con *riduci il movimento* del sistema, né togliendo la spunta o con Undo.
 - **Icona della scadenza** (0.19): un bersaglio con un pallino in mezzo, ovunque (righe, schede, dettaglio, Timeline,
   guida di Add); prima erano una sveglia, un calendario o la bandierina, che è la priorità.
+- **Add lascia nel titolo ciò che non sa leggere** (dopo la 0.22: `BUGS.md` dell'app, D1–D14, dal branch
+  `feature/bug-fixes` `bcf57cd`): un giorno in cifre che non esiste (`31/02`, `12/31/2026`) non è più oggi; `31/12/2026`
+  si legge con l'anno, e un giorno già passato quest'anno dice l'anno seguente (`Mon 1 Nov 2027`); `13pm` e `;18:75`
+  restano scritti; `a@b.com` non è una persona; un luogo non salvato solo dopo `at` e mai una parolina (`in homework`,
+  `in the morning`, `at the`); `next monday` è il lunedì dopo oggi; di due `by` il primo è la scadenza, il secondo
+  resta testo. `logic/tasks/words.ts` (`NUMERIC_DAY`, `isDayWord`), `TaskLanguage.ts`, `reminders.ts`.
 
 Prove: `tests/lists.spec.ts` (liste numerate e Notes come elenco), `tests/celebrations.spec.ts`, in
 `tests/timeline.spec.ts` la settimana, il mese e le task degli altri, in `tests/app.spec.ts` i tre colori, in
-`tests/diagrams.spec.ts` Copy; in Vitest gli stili delle liste, `openByDay`, `mondayOf`, `OthersTasks` e la lettura di
-`colour`.
+`tests/diagrams.spec.ts` Copy; in Vitest gli stili delle liste, `openByDay`, `mondayOf`, `OthersTasks`, la lettura di
+`colour` e, in `TaskLanguage.test.ts`, i casi D1–D14 di Add.
 
 Resta di 0.17-0.22, dal più utile:
 

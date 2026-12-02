@@ -82,7 +82,8 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Spaces** (`/spaces`, dalla matita nella barra o da *Manage spaces* nel selettore): gli spazi uno sotto l'altro; aprendone
   uno, nome, colore, cosa conta, progetti, persone, condivisione, ordine, cancellazione.
 - **Add** (`N`): task, nota, lista o bookmark, nello spazio e nel progetto mostrati (si cambiano lì); quello che è scritto resta finché non lo salvi
-  (anche chiudendo Add o ricaricando), **Clear** lo svuota. Sotto il campo i chip di ciò che ha capito, e i suggerimenti
+  (anche chiudendo Add o ricaricando), **Clear** lo svuota. Ciò che non sa leggere resta nel titolo, come sul telefono
+  (`31/02`, `13pm`, `a@b.com`, `in the morning`). Sotto il campo i chip di ciò che ha capito, e i suggerimenti
   dopo `&` (progetti) e `@` (persone); `/` o `\` e il nome di uno spazio lo portano lì; `tt`, `nn`, `ll`, `bb` seguiti da
   uno spazio ne fanno una task, una nota, una lista, un bookmark, con ciò che era scritto (`Backspace` subito dopo
   rimette le lettere). La (i) in alto, o `Ctrl /`, apre la guida: la racconta Pallino, la mascotte. **Search** (`Ctrl K` o `/`): task e note, anche
