@@ -41,6 +41,8 @@ test.describe('Timeline', () => {
 	});
 
 	test('the week from Monday, the weeks around it and the month; a day gone by; Today goes back', async ({ page }) => {
+		// narrower than a wide window: the days are under the title
+		await page.setViewportSize({ width: 1100, height: 900 });
 		await open(page);
 		const week = page.getByRole('group', { name: 'Week of Mon 2 Nov' });
 		await expect(week.getByRole('button')).toHaveCount(7);
@@ -87,7 +89,37 @@ test.describe('Timeline', () => {
 		await expect(page.getByText('Wed 4 Nov · 5 to do')).toBeVisible();
 	});
 
+	test('a wide window has the month, the task picked small under it, and the day beside them', async ({ page }) => {
+		await open(page);
+		const side = page.getByRole('complementary', { name: 'Calendar and task' });
+		await expect(side.getByRole('group', { name: 'November 2026' }).getByRole('button')).toHaveCount(42);
+		// the month is beside the day, not under the title
+		await expect(page.getByRole('button', { name: 'Show the month' })).toHaveCount(0);
+		await expect(side).toContainText('Click a task of the day');
+		await page.getByRole('link', { name: /^Thesis/ }).click();
+		await expect(page).toHaveURL(/\/timeline\?.*task=/);
+		const detail = side.getByRole('article', { name: 'Thesis' });
+		await expect(detail).toBeVisible();
+		await expect(page.getByRole('link', { name: /^Thesis/ })).toHaveAttribute('aria-current', 'true');
+		// another day: the task stays
+		await side.getByRole('button', { name: /^Thu 5 Nov/ }).click();
+		await expect(page.getByRole('heading', { name: 'Tomorrow', level: 1 })).toBeVisible();
+		await expect(detail).toBeVisible();
+		// small, the whole of it in Tasks: what it is, and what can be done to it at once
+		await expect(detail.getByTitle('Priority')).toContainText('Urgent');
+		await expect(detail.getByRole('link', { name: 'Open in Tasks' })).toHaveAttribute('href', /\/tasks\?.*task=/);
+		await detail.getByRole('button', { name: 'In progress' }).click();
+		await expect(detail.getByRole('button', { name: 'Back to to-do' })).toBeVisible();
+		// Esc lets it go
+		await page.getByRole('region', { name: /^Plan of/ }).focus();
+		await page.keyboard.press('Escape');
+		await expect(detail).toBeHidden();
+		await expect(page).not.toHaveURL(/task=/);
+	});
+
 	test('a task opens in Tasks, and a phone has the page too', async ({ page }) => {
+		// narrower than a wide window: no room for it beside the day
+		await page.setViewportSize({ width: 1100, height: 900 });
 		await open(page);
 		await page.getByRole('link', { name: /^Thesis/ }).click();
 		await expect(page).toHaveURL(/\/tasks\?.*task=/);

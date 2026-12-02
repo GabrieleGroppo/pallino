@@ -6,11 +6,19 @@
 	 * The days at the top of Timeline (DayPicker.kt): the week of the day [shown], from Monday, with arrows to the weeks
 	 * before and after; the handle under it opens the month, with its arrows. A day picked is shown, and the month stays
 	 * open to look at another one, until the handle closes it. A dot under a day: open tasks on it ([openOn]). The days
-	 * gone by are quieter; today has a ring.
+	 * gone by are quieter; today has a ring. As a [calendar] (beside the day, on a wide window) the month is always open,
+	 * on the page's white or black instead of the frame.
 	 */
-	let { shown, today, openOn, onpick }: { shown: LocalDate; today: LocalDate; openOn: Map<LocalDate, number>; onpick: (day: LocalDate) => void } = $props();
+	let {
+		shown,
+		today,
+		openOn,
+		onpick,
+		calendar = false
+	}: { shown: LocalDate; today: LocalDate; openOn: Map<LocalDate, number>; onpick: (day: LocalDate) => void; calendar?: boolean } = $props();
 
-	let monthly = $state(false);
+	// svelte-ignore state_referenced_locally (a picker is a calendar or not for as long as it is there)
+	let monthly = $state(calendar);
 	/** The Monday of the week in sight, and the first of the month in sight: they follow the day shown. */
 	let monday = $state(0);
 	let month = $state(0);
@@ -44,7 +52,7 @@
 	}
 </script>
 
-<div class="picker">
+<div class="picker" class:calendar>
 	{#if monthly}
 		<div class="month-head">
 			<button class="arrow" aria-label="Previous month" onclick={() => (month = plusMonths(month, -1))}><Icon name="chevronLeft" size={20} /></button>
@@ -96,18 +104,56 @@
 			<button class="arrow" aria-label="Next week" onclick={() => (monday += 7)}><Icon name="chevronRight" size={20} /></button>
 		</div>
 	{/if}
-	<button class="handle" aria-expanded={monthly} aria-label={monthly ? 'Show the week' : 'Show the month'} title={monthly ? 'Show the week' : 'Show the month'} onclick={() => (monthly = !monthly)}
-		><span></span></button
-	>
+	{#if !calendar}
+		<button class="handle" aria-expanded={monthly} aria-label={monthly ? 'Show the week' : 'Show the month'} title={monthly ? 'Show the week' : 'Show the month'} onclick={() => (monthly = !monthly)}
+			><span></span></button
+		>
+	{/if}
 </div>
 
 <style>
+	/* on the frame, under the title; as a calendar, on the page */
 	.picker {
+		--dp-ink: var(--frame-title);
+		--dp-hover: var(--frame-hover);
+		--dp-pill: var(--frame-pill);
+		--dp-on-pill: var(--frame-on-pill);
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
 		max-width: 620px;
-		color: var(--frame-title);
+		color: var(--dp-ink);
+	}
+	.picker.calendar {
+		--dp-ink: var(--text);
+		--dp-hover: var(--chip);
+		--dp-pill: var(--accent);
+		--dp-on-pill: var(--on-accent);
+		max-width: none;
+		gap: 6px;
+	}
+	.calendar .names,
+	.calendar .grid {
+		padding: 0;
+	}
+	.calendar .arrow {
+		width: 32px;
+		height: 32px;
+	}
+	.calendar .grid {
+		row-gap: 2px;
+	}
+	.calendar .cell {
+		width: min(100%, 52px);
+		height: 34px;
+		border-radius: 12px;
+	}
+	.calendar .cell .num {
+		font-size: 15px;
+	}
+	.calendar .cell .dot {
+		width: 5px;
+		height: 5px;
 	}
 	.week,
 	.month-head {
@@ -135,7 +181,7 @@
 	}
 	.arrow:hover,
 	.handle:hover {
-		background: var(--frame-hover);
+		background: var(--dp-hover);
 	}
 	.day,
 	.cell {
@@ -155,7 +201,7 @@
 	}
 	.day:hover,
 	.cell:hover {
-		background: var(--frame-hover);
+		background: var(--dp-hover);
 	}
 	.name {
 		font-size: 12px;
@@ -171,12 +217,12 @@
 		opacity: 0.6;
 	}
 	.today:not([aria-pressed='true']) {
-		box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--frame-title) 50%, transparent);
+		box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--dp-ink) 50%, transparent);
 	}
 	.day[aria-pressed='true'],
 	.cell[aria-pressed='true'] {
-		background: var(--frame-pill);
-		color: var(--frame-on-pill);
+		background: var(--dp-pill);
+		color: var(--dp-on-pill);
 	}
 	.dot {
 		width: 5px;
@@ -238,7 +284,7 @@
 		width: 36px;
 		height: 4px;
 		border-radius: 2px;
-		background: color-mix(in srgb, var(--frame-title) 35%, transparent);
+		background: color-mix(in srgb, var(--dp-ink) 35%, transparent);
 	}
 	@media (max-width: 860px) {
 		.picker {

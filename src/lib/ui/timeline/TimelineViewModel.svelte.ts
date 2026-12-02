@@ -1,11 +1,15 @@
 import type { AppContainer } from '$lib/app/AppContainer';
 import { celebrateDone } from '$lib/ui/components/celebrate';
 import type { ProjectId, SpaceId, TaskId } from '$lib/data/ids';
+import type { NoteHeader } from '$lib/data/notes/Note';
+import type { Place } from '$lib/data/places/Place';
 import type { Project } from '$lib/data/projects/Project';
+import { DEFAULT_SETTINGS, type AppSettings } from '$lib/data/settings/AppSettings';
 import type { Space } from '$lib/data/spaces/Space';
 import type { Task } from '$lib/data/tasks/Task';
 import { hidesTask, NO_OTHERS, type OthersTasks } from '$lib/logic/tasks/othersTasks';
-import { descendantsOf } from '$lib/logic/tasks/tasks';
+import { childrenOf, descendantsOf } from '$lib/logic/tasks/tasks';
+import type { TaskDetailState } from '$lib/ui/tasks/TasksViewModel.svelte';
 import { dayOfMoment, type LocalDate, type LocalDateTime } from '$lib/logic/time';
 import { openByDay, planDay, type DayPlan } from '$lib/logic/timeline/dayPlan';
 
@@ -22,6 +26,12 @@ export interface TimelineUiState {
 	projectNames: Map<ProjectId, string>;
 	/** The title of each task's parent, for a subtask on its own in the plan. */
 	parentTitles: Map<TaskId, string>;
+	/** The task picked on a wide window, shown beside the day (TaskDetail), or null. */
+	selected: TaskDetailState | null;
+	/** The reminder every task with a time has, minutes before it (the profile's). */
+	reminderLead: number | null;
+	/** What the editor of the task picked chooses from. */
+	all: { tasks: Task[]; spaces: Space[]; projects: Project[]; places: Place[]; notes: NoteHeader[] };
 }
 
 /**
@@ -34,8 +44,11 @@ export class TimelineViewModel {
 	private tasks: Task[] = [];
 	private spaces: Space[] = [];
 	private projects: Project[] = [];
+	private places: Place[] = [];
+	private notes: NoteHeader[] = [];
 	private others: OthersTasks = NO_OTHERS;
-	private showWhereOwner = false;
+	private settings: AppSettings = DEFAULT_SETTINGS;
+	private selectedId: TaskId | null = null;
 	private memberOf = new Set<SpaceId>();
 	private seen = 0;
 	/** The day picked, and the day it was picked on: a new day starts on today. Null follows today. */
@@ -46,7 +59,19 @@ export class TimelineViewModel {
 	constructor(private readonly app: AppContainer) {
 		const now = app.clock.now();
 		const today = dayOfMoment(now);
-		this.uiState = { loaded: false, today, now, plan: planDay([], today, now), openOn: new Map(), spaces: new Map(), projectNames: new Map(), parentTitles: new Map() };
+		this.uiState = {
+			loaded: false,
+			today,
+			now,
+			plan: planDay([], today, now),
+			openOn: new Map(),
+			spaces: new Map(),
+			projectNames: new Map(),
+			parentTitles: new Map(),
+			selected: null,
+			reminderLead: null,
+			all: { tasks: [], spaces: [], projects: [], places: [], notes: [] }
+		};
 		const got = (bit: number, assign: () => void) => {
 			assign();
 			this.seen |= 1 << bit;
@@ -56,7 +81,16 @@ export class TimelineViewModel {
 			app.tasks.observeTasks().subscribe((v) => got(0, () => (this.tasks = v))),
 			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
 			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
-			app.settings.observeSettings().subscribe((v) => got(3, () => (this.showWhereOwner = v.othersTasks))),
+			app.settings.observeSettings().subscribe((v) => got(3, () => (this.settings = v))),
+			// the places and the notes, for the task picked and its editor: the day doesn't wait for them
+			app.places.observePlaces().subscribe((v) => {
+				this.places = v;
+				this.compute();
+			}),
+			app.notes.observeNoteHeaders().subscribe((v) => {
+				this.notes = v;
+				this.compute();
+			}),
 			// the spaces another account shares with this one: there, someone else's tasks never show
 			app.cloud.observeSharing().subscribe((v) => {
 				this.memberOf = new Set(v.filter((x) => x.role === 'member').map((x) => x.spaceId as SpaceId));
@@ -87,6 +121,39 @@ export class TimelineViewModel {
 		this.compute();
 	}
 
+	/** Shows [id] beside the day, or nothing. */
+	select(id: TaskId | null) {
+		if (id === this.selectedId) return;
+		this.selectedId = id;
+		this.compute();
+	}
+
+	hasSubtasks(id: TaskId): boolean {
+		return childrenOf(this.tasks, id).length > 0;
+	}
+
+	update(task: Task) {
+		return this.app.tasks.update(task);
+	}
+
+	setParent(child: TaskId, parent: TaskId | null) {
+		return this.app.tasks.setParent(child, parent);
+	}
+
+	moveToTomorrow(id: TaskId) {
+		return this.app.tasks.moveToTomorrow(id);
+	}
+
+	setStarted(id: TaskId, started: boolean) {
+		return this.app.tasks.setStarted(id, started);
+	}
+
+	/** Moves a task (with its subtasks, or leaving them a level up) to the trash; returns how to put it back. */
+	async delete(id: TaskId, withSubtasks: boolean): Promise<(() => Promise<void>) | null> {
+		const entry = withSubtasks ? await this.app.tasks.deleteTree(id) : await this.app.tasks.deleteKeepingSubtasks(id);
+		return entry == null ? null : async () => void (await this.app.trash.restore(entry));
+	}
+
 	/** Ticks a task alone, or unticks it; returns the way back of a tick, with what was below it. */
 	async toggle(id: TaskId): Promise<(() => Promise<void>) | null> {
 		const t = this.tasks.find((x) => x.id === id);
@@ -103,8 +170,8 @@ export class TimelineViewModel {
 		const today = dayOfMoment(now);
 		// a day picked yesterday: today, now that it is another day
 		const shown = this.picked != null && this.picked.on === today ? this.picked.day : today;
-		if (this.others.showWhereOwner !== this.showWhereOwner || this.others.memberOf !== this.memberOf)
-			this.others = { showWhereOwner: this.showWhereOwner, memberOf: this.memberOf };
+		const showWhereOwner = this.settings.othersTasks;
+		if (this.others.showWhereOwner !== showWhereOwner || this.others.memberOf !== this.memberOf) this.others = { showWhereOwner, memberOf: this.memberOf };
 		const others = this.others;
 		const mine = this.tasks.filter((t) => !hidesTask(others, t));
 		const plan = planDay(mine, shown, now);
@@ -122,7 +189,25 @@ export class TimelineViewModel {
 			openOn: openByDay(mine, now),
 			spaces: new Map(this.spaces.map((s) => [s.id, s])),
 			projectNames: new Map(this.projects.map((p) => [p.id, p.name])),
-			parentTitles
+			parentTitles,
+			selected: this.detail(),
+			reminderLead: this.settings.reminderLead,
+			all: { tasks: this.tasks, spaces: this.spaces, projects: this.projects, places: this.places, notes: this.notes }
+		};
+	}
+
+	/** The task picked, with what its detail shows: none once it has gone (deleted, or someone else's). */
+	private detail(): TaskDetailState | null {
+		const t = this.selectedId ? this.tasks.find((x) => x.id === this.selectedId) : undefined;
+		const space = t ? this.spaces.find((x) => x.id === t.space) : undefined;
+		if (!t || !space || hidesTask(this.others, t)) return null;
+		return {
+			task: t,
+			space,
+			project: this.projects.find((p) => p.id === t.projectId) ?? null,
+			parent: t.parentId ? (this.tasks.find((x) => x.id === t.parentId) ?? null) : null,
+			subtasks: childrenOf(this.tasks, t.id),
+			note: t.noteId ? (this.notes.find((n) => n.id === t.noteId) ?? null) : null
 		};
 	}
 }
