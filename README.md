@@ -18,7 +18,7 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   Undo. Una task completata lancia coriandoli dagli angoli in basso; una urgente o alta (`!!!`, `!!`) fa salire Pallino
   dal basso, che abbatte con i suoi razzi i pensieri che gli scappano dalla testa (nessuno dei due con *riduci il
   movimento*); la scadenza ha la sua icona, un bersaglio con un pallino.
-- **Board** (*List | Board* in alto, o `V`): le task in colonne, come una kanban, raggruppate (*Group by*) per stato
+- **Board** (*List | Board | Timeline* in alto, o `V`; sul telefono nel ⋯): le task in colonne, come una kanban, raggruppate (*Group by*) per stato
   (To do, In progress, Completed), data, priorità, progetto, persona o spazio. Una scheda trascinata in un'altra
   colonna ne prende il valore, con Undo (in Completed si completa, come col suo cerchio); le colonne che non possono
   prenderla si spengono mentre la si trascina, e il tasto destro ha *Move to*. Col dito: tenendo premuta una scheda si
@@ -41,7 +41,8 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   scorrendo diventa piccolo nella barra in alto, un **+** piccolo sopra la lista (Add a pagina piena, nel colore dello
   spazio), fogli dal basso, task e note a pagina piena, schede su due colonne. Tiene conto di notch, tastiera e zoom dei
   campi di Safari.
-- **Timeline** (`G` poi `D`): la giornata dall'alto verso il basso, con tutti gli spazi insieme, come sul telefono: le task
+- **Timeline** (la terza vista di Tasks, *List | Board | Timeline*; `G` poi `D`, o `/timeline`): la giornata dall'alto
+  verso il basso, con tutti gli spazi insieme o con lo spazio o il progetto scelto, come la lista: le task
   senza ora, le scadute e le scadenze di oggi da una parte (*Anytime*), quelle con un'ora su una linea, lunghe quanto durano,
   con il tempo libero fra loro, dov'è adesso e ciò che si sovrappone; un cerchio per fare e Undo. In alto la settimana, da
   lunedì, con le frecce per le altre; la maniglia sotto apre il mese; anche i giorni passati, con ciò che era in programma;

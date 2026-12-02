@@ -286,10 +286,15 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   Marta* come una lista, ma nel demo è una nota (ora crea una lista da Add); `tests/places.spec.ts` cercava il titolo
   nell'anteprima, che dopo *Rename* è scorsa oltre e disegna solo ciò che è in vista (ora lo legge nella timeline della
   nota).
+- **La vista rapida su Firefox** (2 dicembre): con una nota nella vista rapida, la finestra stretta come un telefono
+  la apre come pagina sua; su Firefox una parte della vista la rileggeva uscendo, quando non c'era più, e la pagina si
+  fermava sulla lista (`NotesScreen.svelte`, `shownId`). Fallivano anche, dall'allineamento a 0.22, il test di Add sul
+  telefono (lo spazio e il progetto sono ora i pulsanti della barra) e quello delle immagini col .zip (dopo *Erase* la
+  nota si apre per scrivere: il test la chiude col lucchetto).
 - **Il JavaScript iniziale sotto i 200 KB di nuovo** (2 dicembre): con l'allineamento a 0.17-0.22 era a 203 KB
   (`main` 178,7). L'editor di una tabella (`EmbedPanel.svelte`, ora solo tabelle: codice, diagrammi e formule non ci
   passano più, e non porta più con sé `math.ts` e `diagrams.ts`) si carica quando se ne apre una; i coriandoli e i razzi
-  (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`). 191,9 KB.
+  (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`), la Timeline quando la si sceglie. 192,8 KB.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Allineamento con Android 0.17-0.22 (2 dicembre 2026)
@@ -311,7 +316,11 @@ computer. Fatto:
   chiude. Un punto sotto i giorni con task aperte (`openByDay`). I giorni passati si possono aprire: c'è ciò che era in
   programma; il titolo è la data, non *Overdue*. Lontano da oggi, in alto, il calendario con la data di oggi riporta a
   oggi. Le frecce della tastiera vanno di un giorno (e di una settimana nel mese). Un giorno scelto vale per quel
-  giorno: il giorno dopo si riparte da oggi (`Picked(day, on)`). **Solo web**, su una finestra larga (`min-width:
+  giorno: il giorno dopo si riparte da oggi (`Picked(day, on)`). **Solo web**, la Timeline è la terza vista di Tasks
+  (*List | Board | Timeline*, `V` le scorre, sul telefono nel ⋯), ricordata come la board (`ui/tasks/taskView.svelte.ts`,
+  chiave `pallino.taskView`): `/tasks` mostra `TimelineScreen` (caricato quando serve), `?view=` sceglie la vista e
+  `/timeline` (un segnalibro, `G D`) ci porta; non è più nella barra laterale. Mostra lo spazio o il progetto scelto, come
+  la lista (`TimelineViewModel.show`); aprire una task la apre nella lista. Su una finestra larga (`min-width:
   1180px`): metà pagina a sinistra col mese sempre aperto (`DayPicker calendar`) e sotto la task scelta
   (`TimelineTask.svelte`, `?task=` nell'indirizzo), metà a destra la giornata; sta in 1366×660 senza scorrere.
 - **Le task degli altri** (0.18): la Timeline mostra ciò che è da fare per te; una task assegnata a qualcun altro è sua, né
@@ -388,7 +397,8 @@ senza titolo, Live, il lucchetto, le tre viste, *Rename*, la casella in Live, la
 `tests/places.spec.ts` dove una nota è lasciata, in `tests/diagrams.spec.ts` Copy; in Vitest gli stili delle liste,
 `openByDay`, `mondayOf`, `OthersTasks`, la lettura di `colour`, in `TaskLanguage.test.ts` i casi D1–D14 di Add, i
 segni e le scorciatoie, in `liveMarkdown.test.ts` Live e i blocchi; in `tests/timeline.spec.ts` anche la finestra
-larga (il mese, la task scelta, `Esc`), in `tests/format.spec.ts` il to-do fra le liste.
+larga (il mese, la task scelta, `Esc`) e le tre viste di Tasks (lo spazio scelto, `V`, `/timeline`), in
+`tests/format.spec.ts` il to-do fra le liste.
 
 Resta di 0.17-0.22, dal più utile:
 
@@ -413,7 +423,7 @@ Playwright, Chromium headless con CPU rallentata 4× (CDP), dataset di 10.000 ta
 | Tasto nella lista (task seguente) | nessun long task > 50 ms | 0–76 ms ✗ (al limite) |
 | Digitazione in una nota da 150 KB: frame | ≤ 50 ms | 50 ms ✓ (al limite) |
 | Anteprima Markdown di 150 KB | nel worker, senza bloccare | analisi nel worker, disegno dei soli blocchi in vista: vedi sotto ✓ (al limite con CPU 4×) |
-| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 191,9 KB ✓ (2 dicembre, `npm run check:size`) |
+| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 192,8 KB ✓ (2 dicembre, `npm run check:size`) |
 | Worker del database | da misurare | 94,7 KB compressi |
 | WebAssembly di SQLite | da misurare | 398 KB compressi (in cache dopo la prima visita) |
 | KaTeX (alla prima formula) | fuori dal JavaScript iniziale | 85 KB compressi con mhchem + 3,5 KB di CSS; 20 font woff2, 254 KB, in cache |
@@ -546,6 +556,8 @@ prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, va
 - **Anteprime dei bookmark**: servono l'endpoint del server (fase 3); per ora il titolo si scrive a mano.
 - **Live**: sul telefono (0.22) codice, diagrammi e formule si aprono in un editor che scende dall'alto; qui, su
   richiesta, si scrivono nel testo come in Obsidian. Le tabelle restano nell'editor a parte, come sul telefono.
+- **Timeline**: sul telefono (0.18, 0.19) è una schermata sua, con tutti gli spazi; qui, su richiesta, è una vista di
+  Tasks accanto alla lista e alla board, e segue lo spazio o il progetto scelto.
 - **Firefox**: la configurazione di Playwright lo prova in CI; in questo contenitore c'è solo Chromium, quindi le
   misure sopra sono di Chromium.
 
