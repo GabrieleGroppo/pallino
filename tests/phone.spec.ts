@@ -37,7 +37,9 @@ test.describe('On a phone', () => {
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('textbox', { name: 'Task' }).fill('A mistake');
 		await page.keyboard.press('Enter');
-		await add.getByRole('button', { name: 'Undo' }).click();
+		// the Undo of the task added, beside what it says; the bar's own takes back what is typed
+		await expect(add.getByRole('status')).toContainText('Added to');
+		await add.locator('.status').getByRole('button', { name: 'Undo', exact: true }).click();
 		await add.getByRole('button', { name: 'Close' }).click();
 		await expect(page.getByText('16 open · all spaces')).toBeVisible();
 	});
