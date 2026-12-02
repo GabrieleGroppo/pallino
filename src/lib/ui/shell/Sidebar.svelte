@@ -94,7 +94,6 @@
 		</div>
 
 		<div class="group">
-			<a class="row" href="/timeline" aria-current={page.url.pathname === '/timeline' ? 'true' : undefined}><Icon name="timeline" size={18} /><span class="name">Timeline</span></a>
 			<a class="row" href="/pomodoro" aria-current={page.url.pathname === '/pomodoro' ? 'true' : undefined}>
 				<Icon name="tomato" size={18} /><span class="name">Pomodoro</span>
 				{#if timer.phase}

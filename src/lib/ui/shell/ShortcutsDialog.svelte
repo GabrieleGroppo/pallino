@@ -12,7 +12,7 @@
 				['S', 'Choose the space'],
 				['B', 'Collapse the sidebar, or keep it open'],
 				['G then T, N, L, B', 'Go to Tasks, Notes, Lists, Bookmarks'],
-				['G then D, F', 'Timeline (the day), Pomodoro (the focus)'],
+				['G then D, F', 'Tasks as the timeline (the day), Pomodoro (the focus)'],
 				['G then P', 'Profile & settings'],
 				['?', 'These shortcuts']
 			]
@@ -23,7 +23,7 @@
 				['A', 'Add a task'],
 				['J / K  or  ↓ / ↑', 'Next / previous task'],
 				['← / →', 'On the board: the next column'],
-				['V', 'Show as a list or as a board'],
+				['V', 'Show as a list, a board or the timeline'],
 				['X  or  Space', 'Complete or reopen'],
 				['E  or  Enter', 'Edit'],
 				['T', 'Move to tomorrow'],

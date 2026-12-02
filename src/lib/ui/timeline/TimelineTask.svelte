@@ -6,13 +6,13 @@
 	import { reminderLabel } from '$lib/logic/tasks/reminders';
 	import { prioLabel } from '$lib/logic/tasks/TaskLanguage';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { ALL, noteHref, taskHref } from '$lib/ui/navigation';
+	import { noteHref } from '$lib/ui/navigation';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import type { TaskDetailState } from '$lib/ui/tasks/TasksViewModel.svelte';
 
 	/**
 	 * The task picked on Timeline, under the month (a wide window): what Tasks' detail says of it, made small enough for
-	 * the month and the task to stay in sight together on a laptop. Its subtasks are a count; the whole of it is in Tasks.
+	 * the month and the task to stay in sight together on a laptop. Its subtasks are a count; the whole of it is in the list.
 	 */
 	let {
 		detail,
@@ -23,7 +23,8 @@
 		ondelete,
 		ontoggle,
 		onstart,
-		ontomorrow
+		ontomorrow,
+		listHref
 	}: {
 		detail: TaskDetailState;
 		today: number;
@@ -34,6 +35,8 @@
 		ontoggle: () => void;
 		onstart: () => void;
 		ontomorrow: () => void;
+		/** The task in Tasks' list, whole. */
+		listHref: string;
 	} = $props();
 
 	const t = $derived(detail.task);
@@ -62,7 +65,7 @@
 		if (detail.note) f.push({ icon: 'note', label: 'Note', value: detail.note.title, href: noteHref(detail.note.id) });
 		if (detail.subtasks.length > 0) {
 			const done = detail.subtasks.filter((s) => s.done).length;
-			f.push({ icon: 'subtask', label: 'Subtasks', value: `${done}/${detail.subtasks.length} subtasks`, href: taskHref(ALL, t.id) });
+			f.push({ icon: 'subtask', label: 'Subtasks', value: `${done}/${detail.subtasks.length} subtasks`, href: listHref });
 		}
 		return f;
 	});
@@ -101,7 +104,7 @@
 			<button onclick={onstart}><Icon name="play" size={15} />{t.started ? 'Back to to-do' : 'In progress'}</button>
 			<button onclick={ontomorrow}><Icon name="calendar" size={15} />Tomorrow</button>
 		{/if}
-		<a class="open" href={taskHref(ALL, t.id)}>Open in Tasks<Icon name="chevronRight" size={15} /></a>
+		<a class="open" href={listHref}>Show in the list<Icon name="chevronRight" size={15} /></a>
 	</div>
 </article>
 

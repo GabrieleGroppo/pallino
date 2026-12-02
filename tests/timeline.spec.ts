@@ -7,11 +7,43 @@ async function open(page: Page) {
 	await start(page, false);
 	await addTasks(page, 'Thesis today at 10am ~1h30 !!!', 'Lunch today at 1pm ~1h', 'Call Luca today at 1:30pm ~15m', 'Water the plants today', 'Exam tomorrow at 9am ~2h');
 	await expect(page.locator('[data-task]')).toHaveCount(5);
-	await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Timeline' }).click();
+	await page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'Timeline' }).click();
 	await expect(page.locator('[data-ready="true"]')).toBeVisible();
 }
 
 test.describe('Timeline', () => {
+	test('Tasks shows its tasks as a list, a board or the timeline; the timeline is of the space picked', async ({ page }) => {
+		await page.clock.install({ time: new Date(`${TODAY}T10:30:00`) });
+		await start(page);
+		const nav = page.getByRole('navigation', { name: 'Main' });
+		const views = page.getByRole('group', { name: 'Show tasks as' });
+		await expect(views.getByRole('button')).toHaveText(['List', 'Board', 'Timeline']);
+		// a view of Tasks, not a page of its own
+		await expect(nav.getByRole('link', { name: 'Timeline' })).toHaveCount(0);
+		await views.getByRole('button', { name: 'Timeline' }).click();
+		await expect(page).toHaveURL(/\/tasks/);
+		await expect(page).toHaveTitle('Timeline · Pallino');
+		const line = page.getByRole('region', { name: 'Timeline', exact: true });
+		await expect(line.getByText('Call the dentist')).toBeVisible();
+		await expect(line.getByText('Submit Machine Learning assignment')).toBeVisible();
+		// a space picked: its tasks only, still on the timeline
+		await nav.getByRole('link', { name: /^Personal \d/ }).click();
+		await expect(line.getByText('Call the dentist')).toBeVisible();
+		await expect(line.getByText('Submit Machine Learning assignment')).toHaveCount(0);
+		// kept after a reload; V goes on to the list
+		await page.reload();
+		await expect(views.getByRole('button', { name: 'Timeline' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(line.getByText('Call the dentist')).toBeVisible();
+		await page.keyboard.press('v');
+		await expect(views.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.locator('[data-task]').first()).toBeVisible();
+		await expect(page).toHaveTitle('Tasks · Pallino');
+		// /timeline (a bookmark, G D) is Tasks as the timeline
+		await page.goto(`/timeline?today=${TODAY}`);
+		await expect(page).toHaveURL(/\/tasks\?today=/);
+		await expect(views.getByRole('button', { name: 'Timeline' })).toHaveAttribute('aria-pressed', 'true');
+	});
+
 	test('the day from the top down: what goes on, the free time, what overlaps', async ({ page }) => {
 		await open(page);
 		await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
@@ -76,7 +108,6 @@ test.describe('Timeline', () => {
 		await open(page);
 		await page.goto(`/tasks?today=${TODAY}`);
 		await addTasks(page, 'Report today at 4pm @Anna');
-		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Timeline' }).click();
 		const line = page.getByRole('region', { name: 'Timeline', exact: true });
 		await expect(line.getByRole('listitem').filter({ hasText: 'Lunch' })).toBeVisible();
 		await expect(line.getByText('Report')).toHaveCount(0);
@@ -84,7 +115,8 @@ test.describe('Timeline', () => {
 
 		await page.goto('/profile');
 		await page.getByRole('checkbox', { name: 'Tasks assigned to others' }).check();
-		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Timeline' }).click();
+		// Tasks is still the timeline
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Tasks/ }).click();
 		await expect(line.getByRole('listitem').filter({ hasText: 'Report' })).toBeVisible();
 		await expect(page.getByText('Wed 4 Nov · 5 to do')).toBeVisible();
 	});
@@ -97,7 +129,7 @@ test.describe('Timeline', () => {
 		await expect(page.getByRole('button', { name: 'Show the month' })).toHaveCount(0);
 		await expect(side).toContainText('Click a task of the day');
 		await page.getByRole('link', { name: /^Thesis/ }).click();
-		await expect(page).toHaveURL(/\/timeline\?.*task=/);
+		await expect(page).toHaveURL(/\/tasks\?.*task=/);
 		const detail = side.getByRole('article', { name: 'Thesis' });
 		await expect(detail).toBeVisible();
 		await expect(page.getByRole('link', { name: /^Thesis/ })).toHaveAttribute('aria-current', 'true');
@@ -107,7 +139,7 @@ test.describe('Timeline', () => {
 		await expect(detail).toBeVisible();
 		// small, the whole of it in Tasks: what it is, and what can be done to it at once
 		await expect(detail.getByTitle('Priority')).toContainText('Urgent');
-		await expect(detail.getByRole('link', { name: 'Open in Tasks' })).toHaveAttribute('href', /\/tasks\?.*task=/);
+		await expect(detail.getByRole('link', { name: 'Show in the list' })).toHaveAttribute('href', /\/tasks\?.*task=.*view=list/);
 		await detail.getByRole('button', { name: 'In progress' }).click();
 		await expect(detail.getByRole('button', { name: 'Back to to-do' })).toBeVisible();
 		// Esc lets it go
@@ -117,16 +149,18 @@ test.describe('Timeline', () => {
 		await expect(page).not.toHaveURL(/task=/);
 	});
 
-	test('a task opens in Tasks, and a phone has the page too', async ({ page }) => {
+	test('a task opens in the list, and a phone has the timeline too', async ({ page }) => {
 		// narrower than a wide window: no room for it beside the day
 		await page.setViewportSize({ width: 1100, height: 900 });
 		await open(page);
 		await page.getByRole('link', { name: /^Thesis/ }).click();
 		await expect(page).toHaveURL(/\/tasks\?.*task=/);
+		await expect(page).not.toHaveURL(/view=/);
+		await expect(page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(`/tasks?today=${TODAY}`);
-		await page.getByRole('button', { name: /^More: timeline, pomodoro, trash/ }).click();
-		await page.getByRole('menuitem', { name: 'Timeline' }).click();
+		await page.getByRole('button', { name: /^More: show as a board, show as a timeline, pomodoro, trash/ }).click();
+		await page.getByRole('menuitem', { name: 'Show as a timeline' }).click();
 		await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
 		// nothing wider than the screen
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

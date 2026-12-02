@@ -243,7 +243,7 @@
 		if (anyDialog || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
 		if (pendingG) {
 			pendingG = false;
-			const to = { t: '/tasks', n: '/notes', l: '/notes?kind=lists', b: '/notes?kind=bookmarks', d: '/timeline', f: '/pomodoro', p: '/profile' }[e.key];
+			const to = { t: '/tasks', n: '/notes', l: '/notes?kind=lists', b: '/notes?kind=bookmarks', d: '/tasks?view=timeline', f: '/pomodoro', p: '/profile' }[e.key];
 			if (to) {
 				e.preventDefault();
 				goto(to);

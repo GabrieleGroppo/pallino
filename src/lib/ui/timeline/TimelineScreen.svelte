@@ -13,24 +13,32 @@
 	import type { TimelineBlock } from '$lib/logic/timeline/dayPlan';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
+	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
-	import { ALL, taskHref } from '$lib/ui/navigation';
-	import { titleGone } from '$lib/ui/phone.svelte';
+	import { scopeFrom, taskHref } from '$lib/ui/navigation';
+	import { phone, titleGone } from '$lib/ui/phone.svelte';
 	import TaskEditor from '$lib/ui/tasks/TaskEditor.svelte';
+	import { inList, nextTaskView, otherViews, setTaskView } from '$lib/ui/tasks/taskView.svelte';
+	import TaskViews from '$lib/ui/tasks/TaskViews.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
 	import DayPicker from './DayPicker.svelte';
 	import TimelineTask from './TimelineTask.svelte';
 	import { TimelineViewModel } from './TimelineViewModel.svelte';
 
 	/**
-	 * A day from the top down, with every space together (TimelineScreen.kt): what is to be done at any time, then the tasks
-	 * with a time on a line, each as long as it takes, with the free time between them and where now is. A wide window
-	 * has two halves: the month, with the task picked under it (TimelineTask), and the day's line.
+	 * A day from the top down (TimelineScreen.kt), a view of Tasks beside its list and its board (taskView): what is to be
+	 * done at any time, then the tasks with a time on a line, each as long as it takes, with the free time between them
+	 * and where now is. Every space together, or the space or project picked, as Tasks. A wide window has two halves: the
+	 * month, with the task picked under it (TimelineTask), and the day's line.
 	 */
 	const { app, toast } = shell();
 	const vm = new TimelineViewModel(app);
 	onDestroy(() => vm.dispose());
+	const scope = $derived(scopeFrom(page.url));
+	$effect(() => vm.show(scope));
+	/** [id] opened whole, in Tasks' list. */
+	const listHref = (id: TaskId) => inList(taskHref(scope, id));
 	const s = $derived(vm.uiState);
 	const plan = $derived(s.plan);
 	const isToday = $derived(plan.day === s.today);
@@ -114,13 +122,19 @@
 		} else void run(false);
 	}
 
-	/** Esc closes the task picked, E edits it, as in Tasks. */
+	/** V goes to the next view of Tasks; Esc closes the task picked, E edits it, as in Tasks. */
 	function onKeydown(e: KeyboardEvent) {
-		const t = s.selected?.task;
-		if (!t || editing || confirm || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (editing || confirm || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
 		const el = e.target as HTMLElement | null;
 		if (el && (['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.isContentEditable)) return;
 		if (document.querySelector('dialog[open]')) return;
+		if (e.key === 'v') {
+			e.preventDefault();
+			setTaskView(nextTaskView('timeline'));
+			return;
+		}
+		const t = s.selected?.task;
+		if (!t) return;
 		if (e.key === 'Escape') select(null);
 		else if (e.key === 'e') {
 			e.preventDefault();
@@ -131,8 +145,6 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<svelte:head><title>Timeline · Pallino</title></svelte:head>
-
 <PageHeader {title} subtitle={s.loaded ? summary : ''} {collapsed} rows={wide.current ? undefined : days}>
 	{#snippet actions()}
 		{#if !isToday}
@@ -140,6 +152,13 @@
 			<button class="today" aria-label={`Today, ${dateLabel(s.today)}`} title="Go to today" onclick={() => vm.pick(s.today)}
 				><Icon name="calendar" size={24} /><span>{partsOf(s.today).dayOfMonth}</span></button
 			>
+		{/if}
+		{#if phone.current}
+			<MoreMenu
+				items={[...otherViews('timeline'), { label: 'Pomodoro', icon: 'tomato', href: '/pomodoro' }, { label: 'Trash', icon: 'trash', href: '/trash' }]}
+			/>
+		{:else}
+			<TaskViews view="timeline" />
 		{/if}
 	{/snippet}
 </PageHeader>
@@ -166,6 +185,7 @@
 					ontoggle={() => toggle(d.task)}
 					onstart={() => void vm.setStarted(d.task.id, !d.task.started)}
 					ontomorrow={() => void vm.moveToTomorrow(d.task.id)}
+					listHref={listHref(d.task.id)}
 				/>
 			{:else if s.loaded}
 				<p class="pick"><Icon name="info" size={18} />Click a task of the day to see it here.</p>
@@ -186,7 +206,7 @@
 								{#each plan.anytime as t (t.id)}
 									<li class="any" class:done={t.done} class:selected={t.id === selectedId} style={spaceStyle(s.spaces.get(t.space))}>
 										{@render tick(t)}
-										<a class="words" href={taskHref(ALL, t.id)} aria-current={t.id === selectedId ? 'true' : undefined} onclick={(e) => pick(e, t.id)}>
+										<a class="words" href={listHref(t.id)} aria-current={t.id === selectedId ? 'true' : undefined} onclick={(e) => pick(e, t.id)}>
 											<span class="title">{t.title}</span>
 											<span class="meta">
 												{@render where(t)}
@@ -225,7 +245,7 @@
 													<span class="mark">{#if t.done}<Icon name="check" size={18} strokeWidth={3} />{:else}{[...(s.spaces.get(t.space)?.name ?? '')][0]?.toLocaleUpperCase() ?? ''}{/if}</span>
 												</span>
 											</div>
-											<a class="words" href={taskHref(ALL, t.id)} aria-current={t.id === selectedId ? 'true' : undefined} onclick={(e) => pick(e, t.id)}>
+											<a class="words" href={listHref(t.id)} aria-current={t.id === selectedId ? 'true' : undefined} onclick={(e) => pick(e, t.id)}>
 												<span class="title">{t.title}</span>
 												<span class="span">{item.minutes != null ? `${short(item.start)} – ${clock(item.end)} · ${durationLabel(item.minutes)}` : clock(item.start)}</span>
 												{#if on}<span class="now-left">Now · {durationLabel(item.end - nowTime)} left</span>{/if}

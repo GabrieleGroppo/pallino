@@ -9,6 +9,7 @@ import type { Space } from '$lib/data/spaces/Space';
 import type { Task } from '$lib/data/tasks/Task';
 import { hidesTask, NO_OTHERS, type OthersTasks } from '$lib/logic/tasks/othersTasks';
 import { childrenOf, descendantsOf } from '$lib/logic/tasks/tasks';
+import { ALL, type Scope } from '$lib/ui/navigation';
 import type { TaskDetailState } from '$lib/ui/tasks/TasksViewModel.svelte';
 import { dayOfMoment, type LocalDate, type LocalDateTime } from '$lib/logic/time';
 import { openByDay, planDay, type DayPlan } from '$lib/logic/timeline/dayPlan';
@@ -49,6 +50,8 @@ export class TimelineViewModel {
 	private others: OthersTasks = NO_OTHERS;
 	private settings: AppSettings = DEFAULT_SETTINGS;
 	private selectedId: TaskId | null = null;
+	/** Every space, or the space or project picked in Tasks. */
+	private scope: Scope = ALL;
 	private memberOf = new Set<SpaceId>();
 	private seen = 0;
 	/** The day picked, and the day it was picked on: a new day starts on today. Null follows today. */
@@ -121,6 +124,13 @@ export class TimelineViewModel {
 		this.compute();
 	}
 
+	/** The tasks of [scope] only, as Tasks shows them. */
+	show(scope: Scope) {
+		if (scope.space === this.scope.space && scope.project === this.scope.project && (scope.inbox ?? false) === (this.scope.inbox ?? false)) return;
+		this.scope = scope;
+		this.compute();
+	}
+
 	/** Shows [id] beside the day, or nothing. */
 	select(id: TaskId | null) {
 		if (id === this.selectedId) return;
@@ -173,7 +183,14 @@ export class TimelineViewModel {
 		const showWhereOwner = this.settings.othersTasks;
 		if (this.others.showWhereOwner !== showWhereOwner || this.others.memberOf !== this.memberOf) this.others = { showWhereOwner, memberOf: this.memberOf };
 		const others = this.others;
-		const mine = this.tasks.filter((t) => !hidesTask(others, t));
+		const { space, project, inbox } = this.scope;
+		const mine = this.tasks.filter(
+			(t) =>
+				!hidesTask(others, t) &&
+				(space == null || t.space === space) &&
+				(project == null || t.projectId === project) &&
+				(!inbox || t.projectId == null)
+		);
 		const plan = planDay(mine, shown, now);
 		const titles = new Map(this.tasks.map((t) => [t.id, t.title]));
 		const parentTitles = new Map<TaskId, string>();

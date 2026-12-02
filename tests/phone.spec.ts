@@ -130,11 +130,11 @@ test.describe('On a phone', () => {
 		await expect(menu).toBeHidden();
 		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Tasks' }).click();
 		// a touch outside the menu closes it, and opens nothing under it
-		await page.getByRole('button', { name: /^More: timeline, pomodoro, trash/ }).click();
+		await page.getByRole('button', { name: /^More: show as a board, show as a timeline, pomodoro, trash/ }).click();
 		await page.mouse.click(150, 500);
 		await expect(page.getByRole('menuitem', { name: 'Trash' })).toHaveCount(0);
 		await expect(page).not.toHaveURL(/task=/);
-		await page.getByRole('button', { name: /^More: timeline, pomodoro, trash/ }).click();
+		await page.getByRole('button', { name: /^More: show as a board, show as a timeline, pomodoro, trash/ }).click();
 		await page.getByRole('menuitem', { name: 'Trash' }).click();
 		await expect(page.getByRole('heading', { name: 'Trash', level: 1 })).toBeVisible();
 		// with the templates and the archive, in Notes: none of them is in the side menu
