@@ -278,6 +278,18 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **Le icone si copiano** (27 novembre): ogni icona (`ui/components/Icon.svelte`) legge i suoi tracciati una volta e
   poi li copia (`cloneNode`), invece di farli rileggere al browser da una stringa (`{@html}`) a ogni icona disegnata. Lo
   stesso DOM; nel profilo della board era la funzione più costosa.
+- **Live come Obsidian, la Timeline divisa, il to-do fra le liste** (2 dicembre): vedi *Live, il lucchetto e l'editor a
+  parte* e *Timeline* qui sotto. La barra dell'editor ha il to-do come prima voce del menu delle liste (*To-do list*,
+  `- [ ]`), con puntate e numerate, e il menu è acceso anche su un to-do. I pulsanti di `EmbedPanel` hanno un bordo e,
+  in tema scuro, il testo `--on-accent` sul pulsante pieno (era chiaro su chiaro).
+- **Due test della nota** (2 dicembre), che fallivano già su `851d97b`: *Rename* (`tests/app.spec.ts`) apriva *Gift ideas for
+  Marta* come una lista, ma nel demo è una nota (ora crea una lista da Add); `tests/places.spec.ts` cercava il titolo
+  nell'anteprima, che dopo *Rename* è scorsa oltre e disegna solo ciò che è in vista (ora lo legge nella timeline della
+  nota).
+- **Il JavaScript iniziale sotto i 200 KB di nuovo** (2 dicembre): con l'allineamento a 0.17-0.22 era a 203 KB
+  (`main` 178,7). L'editor di una tabella (`EmbedPanel.svelte`, ora solo tabelle: codice, diagrammi e formule non ci
+  passano più, e non porta più con sé `math.ts` e `diagrams.ts`) si carica quando se ne apre una; i coriandoli e i razzi
+  (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`). 191,9 KB.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Allineamento con Android 0.17-0.22 (2 dicembre 2026)
@@ -299,7 +311,9 @@ computer. Fatto:
   chiude. Un punto sotto i giorni con task aperte (`openByDay`). I giorni passati si possono aprire: c'è ciò che era in
   programma; il titolo è la data, non *Overdue*. Lontano da oggi, in alto, il calendario con la data di oggi riporta a
   oggi. Le frecce della tastiera vanno di un giorno (e di una settimana nel mese). Un giorno scelto vale per quel
-  giorno: il giorno dopo si riparte da oggi (`Picked(day, on)`).
+  giorno: il giorno dopo si riparte da oggi (`Picked(day, on)`). **Solo web**, su una finestra larga (`min-width:
+  1180px`): metà pagina a sinistra col mese sempre aperto (`DayPicker calendar`) e sotto la task scelta
+  (`TimelineTask.svelte`, `?task=` nell'indirizzo), metà a destra la giornata; sta in 1366×660 senza scorrere.
 - **Le task degli altri** (0.18): la Timeline mostra ciò che è da fare per te; una task assegnata a qualcun altro è sua, né
   nel piano né a occupare tempo sulla linea; restano le tue e quelle di nessuno (`logic/tasks/othersTasks.ts`, porto
   di `OthersTasks.kt`). Profilo → Timeline → *Tasks assigned to others* le rimostra negli spazi tuoi; in uno spazio che
@@ -336,11 +350,14 @@ computer. Fatto:
   riga sulle sole righe in vista; i segni deboli sulla riga del cursore (con il fuoco), altrove fuori vista; il punto
   di un elenco, la casella di un to-do (un clic la spunta; si chiama come le sue parole), la barra di una citazione, la
   linea. Codice (con *Copy*), diagrammi, formule `$$` e tabelle disegnati interi (decorazioni a blocco da uno
-  `StateField`, su cui il cursore passa sopra): un clic li apre in `EmbedPanel.svelte`, che scende dall'alto (tabella:
-  righe e colonne aggiunte e tolte, allineamento; codice e lingua; formula disegnata mentre si scrive; *Delete* con
-  Undo); uno appena chiuso resta scritto finché il cursore non lo lascia; `Backspace` e `Canc` accanto non lo rompono.
-  Una formula nella riga è disegnata intera, scritta se la selezione la tocca. `$$` apre l'editor per una nuova formula
-  (`formulaStarted`): da sola sulla riga è di righe sue, altrimenti nella riga; chiuso vuoto lascia `\$\$`. Il
+  `StateField`). Diverso dal telefono (vedi *Differenze dal piano*): codice, diagrammi e formule si scrivono **nel
+  testo**, come in Obsidian: col cursore dentro il blocco è scritto, coi recinti e i `$$` deboli (sotto una formula
+  `$$` il disegno, che tiene l'ultimo riuscito); un clic mette il cursore dove si è cliccato, le frecce e `Backspace`
+  accanto ci entrano. Una formula nella riga è disegnata, scritta coi `$` deboli sulla riga del cursore. Solo una
+  **tabella** si apre in `EmbedPanel.svelte`, che scende dall'alto (righe e colonne aggiunte e tolte, allineamento,
+  *Delete* con Undo); il cursore le passa sopra, e uno appena chiuso resta scritto finché il cursore non lo lascia. I
+  blocchi disegnati non hanno margini CSS, solo `padding`: CodeMirror misura un widget dal bordo, e un margine
+  spostava i clic sulla riga sotto. Il
   **lucchetto** in alto (`Lock: read only` / `Unlock to write`) mostra l'anteprima, dove i to-do si spuntano ancora;
   ⋯ ha *Preview*, *Live*, *Markdown*: la scelta resta per quella nota in questo browser (`ui/notes/noteModes.ts`,
   chiave `pallino.noteModes`, come `NoteModeRepository`: né nei backup né sul cloud). Liste e bookmark si aprono
@@ -370,7 +387,8 @@ Prove: `tests/lists.spec.ts` (liste numerate e Notes come elenco), `tests/celebr
 senza titolo, Live, il lucchetto, le tre viste, *Rename*, la casella in Live, la barra di Add e i suoi colori, in
 `tests/places.spec.ts` dove una nota è lasciata, in `tests/diagrams.spec.ts` Copy; in Vitest gli stili delle liste,
 `openByDay`, `mondayOf`, `OthersTasks`, la lettura di `colour`, in `TaskLanguage.test.ts` i casi D1–D14 di Add, i
-segni e le scorciatoie, in `liveMarkdown.test.ts` Live, i blocchi, l'editor a parte e `$$`.
+segni e le scorciatoie, in `liveMarkdown.test.ts` Live e i blocchi; in `tests/timeline.spec.ts` anche la finestra
+larga (il mese, la task scelta, `Esc`), in `tests/format.spec.ts` il to-do fra le liste.
 
 Resta di 0.17-0.22, dal più utile:
 
@@ -395,8 +413,8 @@ Playwright, Chromium headless con CPU rallentata 4× (CDP), dataset di 10.000 ta
 | Tasto nella lista (task seguente) | nessun long task > 50 ms | 0–76 ms ✗ (al limite) |
 | Digitazione in una nota da 150 KB: frame | ≤ 50 ms | 50 ms ✓ (al limite) |
 | Anteprima Markdown di 150 KB | nel worker, senza bloccare | analisi nel worker, disegno dei soli blocchi in vista: vedi sotto ✓ (al limite con CPU 4×) |
-| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 117 KB ✓ |
-| Worker del database | da misurare | 67 KB compressi |
+| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 191,9 KB ✓ (2 dicembre, `npm run check:size`) |
+| Worker del database | da misurare | 94,7 KB compressi |
 | WebAssembly di SQLite | da misurare | 398 KB compressi (in cache dopo la prima visita) |
 | KaTeX (alla prima formula) | fuori dal JavaScript iniziale | 85 KB compressi con mhchem + 3,5 KB di CSS; 20 font woff2, 254 KB, in cache |
 | Mermaid (al primo diagramma) | fuori dal JavaScript iniziale | 953 KB compressi, 3,6 MB in cache |
@@ -526,6 +544,8 @@ prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, va
 - **Backup vecchi**: si leggono i backup dalla versione 5 (spazi con id). Quelli precedenti si ripristinano sul
   telefono, che poi ne scrive uno nuovo.
 - **Anteprime dei bookmark**: servono l'endpoint del server (fase 3); per ora il titolo si scrive a mano.
+- **Live**: sul telefono (0.22) codice, diagrammi e formule si aprono in un editor che scende dall'alto; qui, su
+  richiesta, si scrivono nel testo come in Obsidian. Le tabelle restano nell'editor a parte, come sul telefono.
 - **Firefox**: la configurazione di Playwright lo prova in CI; in questo contenitore c'è solo Chromium, quindi le
   misure sopra sono di Chromium.
 

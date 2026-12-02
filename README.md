@@ -45,8 +45,11 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   senza ora, le scadute e le scadenze di oggi da una parte (*Anytime*), quelle con un'ora su una linea, lunghe quanto durano,
   con il tempo libero fra loro, dov'è adesso e ciò che si sovrappone; un cerchio per fare e Undo. In alto la settimana, da
   lunedì, con le frecce per le altre; la maniglia sotto apre il mese; anche i giorni passati, con ciò che era in programma;
-  lontano da oggi, il calendario in alto torna a oggi. Le task assegnate a un altro sono sue e non ci sono (Profilo →
-  *Tasks assigned to others* le mostra negli spazi tuoi).
+  lontano da oggi, il calendario in alto torna a oggi. Su una finestra larga (da 1180 px) la pagina è divisa a metà: a
+  sinistra il **mese** e sotto la task scelta con un clic, in piccolo (quando, durata, scadenza, priorità, promemoria,
+  tag, luogo, ripetizione, nota, quante subtask), con spunta, *In progress*, *Tomorrow*, modifica (`E`), elimina e
+  *Open in Tasks*; `Esc` la chiude; a destra la giornata. Il tutto sta in una schermata da portatile, senza scorrere. Le
+  task assegnate a un altro sono sue e non ci sono (Profilo → *Tasks assigned to others* le mostra negli spazi tuoi).
 - **Pomodoro** (`G` poi `F`): un focus, poi la pausa; le durate si cambiano (5-180 e 1-60 minuti) e vanno nei backup; Pausa,
   Skip, Stop. Va avanti ad app chiusa ed è lo stesso in ogni scheda; mentre va, la barra laterale dice quanto manca. La fine
   suona (notifica, e un messaggio nell'app) solo con Pallino aperto in una scheda.
@@ -57,9 +60,11 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   per ridimensionarle. Una nota è il suo testo, senza titolo sopra: il primo `# titolo` lo apre, nella scheda e nella
   riga; il nome (del file, per Search e per le task) segue il testo finché ⋯ → *Rename* non gliene dà un altro. Una
   lista ha il titolo sopra le voci. La nota si apre **già scritta come si vede** (*Live*): titoli, stili, link, punti,
-  citazioni, linee e to-do da spuntare, con i segni Markdown deboli solo sulla riga del cursore; codice, diagrammi,
-  formule e tabelle disegnati interi, e un clic li apre in un **editor a parte** che scende dall'alto (le righe e le
-  colonne di una tabella, il codice e la sua lingua, la formula disegnata mentre si scrive; `$$` ne apre una nuova). Il
+  citazioni, linee e to-do da spuntare; come in Obsidian, sulla riga del cursore si vedono deboli i segni che la
+  formattano (`**`, `-`, `$`, i recinti ```` ``` ````, `$$`), altrove la riga è disegnata. Codice, diagrammi e formule si
+  scrivono **lì dove sono**, coi loro segni (il clic mette il cursore dove si è cliccato, le frecce e Backspace ci
+  entrano; sotto un `$$` la formula disegnata mentre si scrive); solo una **tabella** si apre nel suo editor che scende
+  dall'alto (righe, colonne, celle). Il
   **lucchetto** in alto la lascia solo da leggere (l'anteprima, dove i to-do si spuntano ancora); ⋯ sceglie *Preview*,
   *Live* o *Markdown* (com'è scritto), e la nota resta così in questo browser. Liste e bookmark si aprono chiusi. `E`
   la apre per scrivere. Anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
@@ -74,7 +79,7 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   `==evidenziato==`, anche nei campi di Add); archivio, cestino, esporta
   `.md` / `.pallino` e **PDF** (menu ⋯ o `Ctrl P`: la nota come pagina HTML a sé, poi la stampa del browser, "Salva
   come PDF" in Chrome).
-- **Barra dell'editor**: titoli, to-do, liste (e rientri), grassetto, corsivo, evidenziato, sottolineato, barrato, codice,
+- **Barra dell'editor**: titoli, liste (to-do, puntate, numerate, e rientri) in un solo menu, grassetto, corsivo, evidenziato, sottolineato, barrato, codice,
   link, tabella, citazione, callout, blocco di codice, formula, linea, annulla e ripeti, con un clic; acceso ciò in cui è
   il cursore. In basso sul computer, sopra la tastiera sul telefono. `Ctrl B`, `I`, `U`.
 - **Template** come sul telefono: Library → *Templates* (sul telefono nel menu di Notes), *New template*, *Use template* (con `@date` e `@datetime` scritti
