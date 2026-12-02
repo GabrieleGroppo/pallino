@@ -5,15 +5,32 @@ import { dateOf, dayOfWeek, isValidDate, partsOf, plusYears, type LocalDate } fr
  * reminders and TaskParse can all use them without importing one another.
  */
 
-/** The day words: English and Italian, weekdays in full or short. */
+/** The day words: English and Italian, weekdays in full or short, an English one with "next" ("next monday"). */
 export const DW =
-	'today|tonight|tomorrow|next week|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?' +
+	'today|tonight|tomorrow|next week|(?:next\\s+)?(?:mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)' +
 	'|oggi|stasera|stanotte|dopodomani|domani|(?:la\\s+)?prossima\\s+settimana|settimana\\s+prossima' +
 	'|luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica';
 
 /** Word edges that know accented letters ("venerdì"): \b only knows a-z. */
 export const WB = '(?<![\\p{L}\\p{N}])';
 export const WE = '(?![\\p{L}\\p{N}])';
+
+/**
+ * A day written in figures, day first: "3/11", "31/12/2026". Not inside a longer one ("12/31/2026" isn't "31/20");
+ * [isDayWord] says whether it exists.
+ */
+export const NUMERIC_DAY = '(?<![\\p{N}/])\\d{1,2}/\\d{1,2}(?:/\\d{4})?(?![\\p{N}/])';
+
+const DAY_MONTH = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/u;
+const SPACES = /\s+/gu;
+
+/** Whether a day word is a day: one written in figures must exist ("31/02", "12/31/2026" don't); the others always do. */
+export function isDayWord(word: string): boolean {
+	const m = DAY_MONTH.exec(word.trim());
+	if (!m) return true;
+	// without its year, a leap year: 29/2 is a day
+	return isValidDate(m[3] ? Number(m[3]) : 2024, Number(m[2]), Number(m[1]));
+}
 
 export function cap(s: string): string {
 	return s.charAt(0).toUpperCase() + s.slice(1);
@@ -23,23 +40,31 @@ const DOWS: Record<string, number> = {
 	mon: 1, lun: 1, tue: 2, mar: 2, wed: 3, mer: 3, thu: 4, gio: 4, fri: 5, ven: 5, sat: 6, sab: 6, sun: 7, dom: 7
 };
 
-/** Days from [today] for a date word ("tomorrow", "fri", "3/11", "domani", "venerdì"). */
+/**
+ * Days from [today] for a date word ("tomorrow", "fri", "3/11", "31/12/2026", "domani", "venerdì"). A day and month
+ * already gone this year is next year's; one with its year is that day, gone or not. A weekday is the next one to
+ * come, today included; "next friday" is the next one after today.
+ */
 export function dayOffset(word: string, today: LocalDate): number {
-	const w = word.toLowerCase().trim();
+	const w = word.toLowerCase().trim().replace(SPACES, ' ');
 	if (['today', 'tonight', 'oggi', 'stasera', 'stanotte'].includes(w)) return 0;
 	if (w === 'tomorrow' || w === 'domani') return 1;
 	if (w === 'dopodomani') return 2;
 	if (w === 'next week' || w.endsWith('settimana')) return 7;
-	const dm = /^(\d{1,2})\/(\d{1,2})$/u.exec(w);
+	const dm = DAY_MONTH.exec(w);
 	if (dm) {
 		const d = Number(dm[1]);
 		const mo = Number(dm[2]);
-		const { year } = partsOf(today);
+		const year = dm[3] ? Number(dm[3]) : null;
 		// a day that doesn't exist ("31/2") is none: today, as java.time's refusal reads there
-		if (!isValidDate(year, mo, d)) return 0;
-		let date = dateOf(year, mo, d);
-		if (date < today) date = plusYears(date, 1);
+		if (!isValidDate(year ?? partsOf(today).year, mo, d)) return 0;
+		let date = dateOf(year ?? partsOf(today).year, mo, d);
+		if (year == null && date < today) date = plusYears(date, 1);
 		return date - today;
+	}
+	if (w.startsWith('next ')) {
+		const off = dayOffset(w.slice('next '.length), today);
+		return off === 0 ? 7 : off;
 	}
 	const dow = DOWS[w.slice(0, 3)];
 	if (dow == null) return 0;

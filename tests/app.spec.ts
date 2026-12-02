@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addTasks, openSpace, start, TODAY } from './helpers';
+import { addTasks, lockNote, markdownMode, openSpace, start, TODAY, unlockNote } from './helpers';
 
 test.describe('Welcome', () => {
 	test('signing in asks only for the account, not for a name', async ({ page }) => {
@@ -44,10 +44,14 @@ test.describe('Tasks', () => {
 		const add = page.getByRole('dialog', { name: 'Add' });
 		const field = add.getByRole('textbox', { name: 'Task' });
 		await field.fill('Call the notary tomorrow at 5pm !!! #docs');
-		const reads = add.getByLabel('What Pallino reads');
-		await expect(reads).toContainText('Tomorrow · 5pm');
-		await expect(reads).toContainText('!!! Urgent');
-		await expect(reads.locator('.soft')).toHaveText('You');
+		// what it reads, in its colours as it is typed, and lit on the bar (no Preview, as on the phone since 0.22)
+		await expect(add.locator('.mk[data-mark="Day"]')).toHaveText('tomorrow');
+		await expect(add.locator('.mk[data-mark="Priority"]')).toHaveText('!!!');
+		await expect(add.locator('.mk[data-mark="Tag"]')).toHaveText('#docs');
+		const shortcuts = add.getByRole('toolbar', { name: 'Task shortcuts' });
+		await expect(shortcuts.getByRole('button', { name: 'Date: Tomorrow · 5pm' })).toHaveClass(/set/);
+		await expect(shortcuts.getByRole('button', { name: 'Priority: !!! Urgent' })).toHaveClass(/set/);
+		await expect(shortcuts.getByRole('button', { name: 'Person: None' })).not.toHaveClass(/set/);
 		await field.press('Enter');
 		await add.getByRole('button', { name: 'Close' }).click();
 		const row = page.locator('[data-task]').filter({ hasText: 'Call the notary' });
@@ -187,22 +191,30 @@ test.describe('Tasks', () => {
 		await start(page);
 		const main = page.getByRole('navigation', { name: 'Main' });
 		const add = page.getByRole('dialog', { name: 'Add' });
-		const space = add.getByLabel('Space', { exact: true });
-		const project = add.getByLabel('Project', { exact: true });
 		const says = async (s: string, p: string) => {
-			await expect(space.locator('option:checked')).toHaveText(s);
-			await expect(project.locator('option:checked')).toHaveText(p);
+			await expect(add.getByRole('button', { name: `Space: ${s}` })).toBeVisible();
+			await expect(add.getByRole('button', { name: `Project: ${p}` })).toBeVisible();
+		};
+		/** Another space, from its menu, each with its colour. */
+		const space = async (name: string) => {
+			await add.getByRole('button', { name: /^Space:/ }).click();
+			await add.getByRole('menu', { name: 'Spaces' }).getByRole('menuitemradio', { name }).click();
+		};
+		/** Another project, from the choices above the bar. */
+		const project = async (name: string) => {
+			await add.getByRole('button', { name: /^Project:/ }).click();
+			await add.getByRole('group', { name: 'Project' }).getByRole('button', { name, exact: true }).click();
 		};
 		await main.getByRole('link', { name: /^Exams/ }).click();
 		await expect(page.getByRole('heading', { name: 'Exams', level: 1 })).toBeVisible();
 		await page.keyboard.press('n');
 		await says('University', 'Exams');
 		// another project, and another space, whose inbox it goes to
-		await project.selectOption({ label: 'Thesis' });
+		await project('Thesis');
 		await add.getByRole('textbox', { name: 'Task' }).fill('Write the abstract');
 		await page.keyboard.press('Enter');
 		await expect(add.getByRole('status')).toContainText('Added to University · Thesis');
-		await space.selectOption({ label: 'Rotaract' });
+		await space('Rotaract');
 		await says('Rotaract', 'Inbox');
 		await add.getByRole('button', { name: 'Close' }).click();
 
@@ -210,10 +222,10 @@ test.describe('Tasks', () => {
 		await page.keyboard.press('n');
 		await says('University', 'Exams');
 		await add.getByRole('textbox', { name: 'Task' }).fill('Read chapter 5 &thesis');
-		await expect(add.locator('.project')).toContainText('Thesis');
+		await expect(add.getByRole('button', { name: 'Project: Thesis' })).toBeVisible();
 
 		// what is left there stays as it was chosen, opened again here; over another project, it is that one's
-		await project.selectOption({ label: 'Inbox' });
+		await project('Inbox');
 		await add.getByRole('textbox', { name: 'Task' }).fill('Left here');
 		await add.getByRole('button', { name: 'Close' }).click();
 		await page.keyboard.press('n');
@@ -224,9 +236,9 @@ test.describe('Tasks', () => {
 		await page.keyboard.press('n');
 		await says('Rotaract', 'Charity dinner');
 		await expect(add.getByRole('textbox', { name: 'Task' })).toHaveValue('Left here');
-		// a note too
+		// a note too: its text, its name taken from it
 		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByLabel('Title').fill('Tables');
+		await add.getByRole('textbox', { name: 'Note text' }).fill('# Tables');
 		await add.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('article', { name: 'Tables' })).toBeVisible();
 		await main.getByRole('link', { name: /^Notes/ }).click();
@@ -238,12 +250,12 @@ test.describe('Tasks', () => {
 		await start(page);
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
-		const space = add.getByLabel('Space', { exact: true });
+		const space = (name: string) => add.getByRole('button', { name: `Space: ${name}` });
 		const field = add.getByRole('textbox', { name: 'Task' });
 		await add.getByRole('radio', { name: 'Task' }).click();
 		await field.fill('');
 
-		// the spaces come up under the field; Tab takes the one chosen, and the command goes from the text
+		// the spaces come up over the bar; Tab takes the one chosen, and the command goes from the text
 		await field.pressSequentially('Book the hall /');
 		const offered = add.getByRole('listbox', { name: 'Spaces' });
 		await expect(offered.getByRole('option')).toHaveText(['University', 'Personal', 'Rotaract']);
@@ -251,19 +263,19 @@ test.describe('Tasks', () => {
 		await expect(offered.getByRole('option')).toHaveText(['Rotaract']);
 		await expect(offered.getByRole('option', { name: 'Rotaract' })).toHaveAttribute('aria-selected', 'true');
 		await field.press('Tab');
-		await expect(space.locator('option:checked')).toHaveText('Rotaract');
+		await expect(space('Rotaract')).toBeVisible();
 		await expect(field).toHaveValue('Book the hall ');
 		await expect(field).toBeFocused();
 
 		// a backslash too, and a space after a name only one space has does it by itself
 		await field.pressSequentially('\\uni tomorrow');
-		await expect(space.locator('option:checked')).toHaveText('University');
+		await expect(space('University')).toBeVisible();
 		await expect(field).toHaveValue('Book the hall tomorrow');
 		// ↓ and Enter choose another; Esc hides the list and leaves Add open
 		await field.pressSequentially(' /');
 		await field.press('ArrowDown');
 		await field.press('Enter');
-		await expect(space.locator('option:checked')).toHaveText('Personal');
+		await expect(space('Personal')).toBeVisible();
 		await field.pressSequentially('/');
 		await expect(offered).toBeVisible();
 		await field.press('Escape');
@@ -271,14 +283,14 @@ test.describe('Tasks', () => {
 		await expect(add).toBeVisible();
 		await field.press('Backspace');
 
-		// "nn ": a note, with what was written as its title; Backspace right after gives the letters back
+		// "nn ": a note, with what was written as its text, in its editor; Backspace right after gives the letters back
 		await field.pressSequentially('nn ');
 		await expect(add.getByRole('radio', { name: 'Note' })).toHaveAttribute('aria-checked', 'true');
-		const title = add.getByLabel('Title');
-		await expect(title).toHaveValue('Book the hall tomorrow');
-		await expect(title).toBeFocused();
+		const text = add.getByRole('textbox', { name: 'Note text' });
+		await expect(text).toHaveText('Book the hall tomorrow');
+		await expect(text).toBeFocused();
 		await expect(add.getByRole('status')).toHaveText('Now a note');
-		await title.press('Backspace');
+		await text.press('Backspace');
 		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
 		await expect(field).toHaveValue('Book the hall tomorrow nn');
 		// given back, the word stays a word
@@ -290,6 +302,7 @@ test.describe('Tasks', () => {
 		await field.press('End');
 		await field.pressSequentially(' ll ');
 		await expect(add.getByRole('radio', { name: 'List' })).toHaveAttribute('aria-checked', 'true');
+		const title = add.getByLabel('Title');
 		await expect(title).toHaveValue('Book the hall tomorrow');
 		await title.pressSequentially(' tt ');
 		await expect(add.getByRole('radio', { name: 'Task' })).toHaveAttribute('aria-checked', 'true');
@@ -376,7 +389,7 @@ test.describe('Tasks', () => {
 		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
 		// a note's page says no space: the one chosen stays
 		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Notes/ }).click();
-		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).click();
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
 		await expect(page.getByRole('button', { name: 'Space: University' })).toBeVisible();
 		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: /^Tasks/ }).click();
 		await expect(page.getByRole('heading', { name: 'University', level: 1 })).toBeVisible();
@@ -398,33 +411,94 @@ test.describe('Notes', () => {
 		await start(page);
 		await page.getByRole('link', { name: /^Notes/ }).click();
 		await expect(page.getByRole('heading', { name: 'Pinned' })).toBeVisible();
-		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).click();
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		// no title over its text (since the phone's 0.20): it opens written, Live, its marks out of sight
 		const note = page.getByRole('article', { name: 'Thesis ideas' });
-		await expect(note.getByRole('heading', { name: 'Thesis ideas' })).toBeVisible();
+		await expect(note.getByRole('heading', { name: 'Thesis ideas' })).toHaveCount(0);
+		await expect(note.locator('.cm-live-highlight')).toHaveText('trade-offs');
+		await expect(note.getByRole('button', { name: 'Lock: read only' })).toBeVisible();
+		// locked, only read: its preview
+		await lockNote(page);
 		await expect(note.locator('.hl')).toHaveText('trade-offs');
+	});
+
+	test('a note opens as it was left, locked or written, Live or as Markdown; Rename gives it another name', async ({ page }) => {
+		await start(page);
+		await page.goto('/notes');
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await lockNote(page);
+		await page.reload();
+		await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
+		await expect(page.locator('.cm-content')).toHaveCount(0);
+		// E unlocks it, where the cursor was
+		await page.keyboard.press('e');
+		await expect(page.locator('.cm-content')).toBeFocused();
+		await markdownMode(page);
+		await page.reload();
+		await expect(page.locator('.cm-line').first()).toContainText('==two photos==');
+		await page.getByRole('button', { name: 'More', exact: true }).click();
+		await page.getByRole('menuitemradio', { name: /^Live/ }).click();
+		await expect(page.locator('.cm-live-highlight')).toHaveText('two photos');
+		// out of the text, the marks are out of sight
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.cm-line').first()).not.toContainText('==');
+
+		await page.getByRole('button', { name: 'More', exact: true }).click();
+		await page.getByRole('menuitem', { name: 'Rename' }).click();
+		const rename = page.getByRole('dialog', { name: 'Rename note' });
+		await expect(rename).toContainText('Left empty, it follows the text');
+		await rename.getByLabel('Name').fill('Documents');
+		await rename.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByRole('article', { name: 'Documents' })).toBeVisible();
+		await page.goto('/notes');
+		await expect(page.getByRole('link', { name: 'Documents' })).toBeVisible();
+		// a list keeps its title over its items, and opens locked (the demo's notes are all notes: one is made)
+		await page.getByRole('button', { name: /^Add/ }).first().click();
+		const add = page.getByRole('dialog', { name: 'Add' });
+		await add.getByRole('radio', { name: 'List' }).click();
+		await add.getByLabel('Title').fill('Packing list');
+		await add.getByLabel('Items').fill('Passport\nCharger');
+		await add.getByRole('button', { name: 'Save' }).click();
+		await expect(add).toBeHidden();
+		await page.goto('/notes');
+		await page.getByRole('link', { name: /^Packing list/ }).click();
+		await expect(page.getByRole('heading', { name: 'Packing list' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
 	});
 
 	test('ticks a to-do in the preview', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).click();
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		await lockNote(page);
 		const box = page.getByRole('checkbox', { name: 'Ask Prof. Rossi about datasets' });
 		await box.check();
 		await page.reload();
 		await expect(page.getByRole('checkbox', { name: 'Ask Prof. Rossi about datasets' })).toBeChecked();
 	});
 
+	test('ticks a to-do in Live, its box over its marks', async ({ page }) => {
+		await start(page);
+		await page.goto('/notes');
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
+		const box = page.getByRole('checkbox', { name: 'Ask Prof. Rossi about datasets' });
+		await expect(box).toHaveAttribute('aria-checked', 'false');
+		await box.click();
+		await expect(page.getByRole('checkbox', { name: 'Ask Prof. Rossi about datasets' })).toHaveAttribute('aria-checked', 'true');
+		await lockNote(page);
+		await expect(page.getByRole('checkbox', { name: 'Ask Prof. Rossi about datasets' })).toBeChecked();
+	});
+
 	test('edits a note in CodeMirror and saves it', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await unlockNote(page);
 		const editor = page.locator('.cm-content');
-		await expect(editor).toBeVisible();
 		await editor.click();
 		await page.keyboard.press('Control+End');
 		await page.keyboard.type('\n- [ ] Pay the fee **online**');
-		await page.getByRole('button', { name: 'Done' }).click();
+		await lockNote(page);
 		await expect(page.getByRole('checkbox', { name: 'Pay the fee online' })).toBeVisible();
 		await page.reload();
 		await expect(page.getByRole('checkbox', { name: 'Pay the fee online' })).toBeVisible();
@@ -433,7 +507,7 @@ test.describe('Notes', () => {
 	test('two notes side by side', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).click();
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
 		await page.getByRole('button', { name: 'Side by side' }).click();
 		await page.getByRole('dialog', { name: 'Open a note side by side' }).getByRole('button', { name: /Algorithms – midterm topics/ }).click();
 		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toBeVisible();
@@ -446,8 +520,8 @@ test.describe('Notes', () => {
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByLabel('Title').fill('Reading list');
-		await add.getByLabel('Text').fill('- Dune\n- [ ] The Left Hand of Darkness #books');
+		// its text alone, in the editor of its page: its first heading leads, and names it
+		await add.getByRole('textbox', { name: 'Note text' }).fill('# Reading list\n- Dune\n- [ ] The Left Hand of Darkness #books');
 		await add.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('article', { name: 'Reading list' })).toBeVisible();
 	});
@@ -457,12 +531,14 @@ test.describe('Notes', () => {
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByLabel('Title').fill('Formulas');
 		await add
-			.getByLabel('Text')
-			.fill('Loss $x^2$, from $5 to $10\n\n$$\n\\frac{a}{b}\n$$\n\nBroken $\\frac{1}{$, $\\ce{H2O}$, $\\badcommand{x}$, $E = mc^2 \\tag{1}$');
+			.getByRole('textbox', { name: 'Note text' })
+			.fill('# Formulas\nLoss $x^2$, from $5 to $10\n\n$$\n\\frac{a}{b}\n$$\n\nBroken $\\frac{1}{$, $\\ce{H2O}$, $\\badcommand{x}$, $E = mc^2 \\tag{1}$');
 		await add.getByRole('button', { name: 'Save' }).click();
 		const note = page.getByRole('article', { name: 'Formulas' });
+		// drawn in Live as in the preview, which is looked at here
+		await expect(note.locator('.cm-live-math .katex-display')).toHaveCount(1);
+		await lockNote(page);
 		// five in the line, one on lines of its own: none left as written, none in KaTeX's error red
 		await expect(note.locator('.katex')).toHaveCount(6);
 		await expect(note.locator('.katex-display')).toHaveCount(1);
@@ -477,8 +553,8 @@ test.describe('Notes, as on the phone', () => {
 	test('"-" or "---" under a line leaves it a line, not a heading (no Setext)', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await markdownMode(page);
 		await page.locator('.cm-content').click();
 		await page.keyboard.press('Control+End');
 		await page.keyboard.type('\nWords\n-');
@@ -492,8 +568,8 @@ test.describe('Notes, as on the phone', () => {
 	test('a mark typed over selected words goes around them, in the editor and in Add', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await markdownMode(page);
 		await page.locator('.cm-content').click();
 		await page.keyboard.press('Control+End');
 		await page.keyboard.type('\nmake this bold');
@@ -514,12 +590,12 @@ test.describe('Notes, as on the phone', () => {
 		await page.keyboard.type('_');
 		await expect(page.locator('.cm-line').nth(-2)).toHaveText('- _milk_');
 		await expect(page.locator('.cm-line').last()).toHaveText('- _eggs_');
-		await page.getByRole('button', { name: 'Done' }).click();
+		await lockNote(page);
 
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
-		await add.getByRole('radio', { name: 'Note' }).click();
-		const text = add.getByLabel('Text');
+		await add.getByRole('radio', { name: 'List' }).click();
+		const text = add.getByLabel('Items');
 		await text.fill('a formula x^2 here');
 		await text.evaluate((t: HTMLTextAreaElement) => t.setSelectionRange(10, 13));
 		await page.keyboard.type('$');
@@ -533,10 +609,12 @@ test.describe('Notes, as on the phone', () => {
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByLabel('Title').fill('Callouts');
-		await add.getByLabel('Text').fill('> [!TIP] Bring water\n> - a bottle\n\n> [!WARNING]- Careful\n> hidden at first\n\n> [!whatever]');
+		await add
+			.getByRole('textbox', { name: 'Note text' })
+			.fill('# Callouts\n> [!TIP] Bring water\n> - a bottle\n\n> [!WARNING]- Careful\n> hidden at first\n\n> [!whatever]');
 		await add.getByRole('button', { name: 'Save' }).click();
 		const note = page.getByRole('article', { name: 'Callouts' });
+		await lockNote(page);
 		await expect(note.locator('[data-callout="tip"]')).toHaveClass(/tone-green/);
 		await expect(note.locator('[data-callout="tip"]')).toContainText('Bring water');
 		await expect(note.locator('[data-callout="tip"]')).toContainText('• a bottle');
@@ -568,10 +646,9 @@ test.describe('Notes, as on the phone', () => {
 		await page.keyboard.press('n');
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByLabel('Title').fill('Printable');
-		await add.getByLabel('Text').fill('Text with $x^2$ and **bold**\n\n> [!TIP]- Folded\n> shown on paper');
+		await add.getByRole('textbox', { name: 'Note text' }).fill('# Printable\nText with $x^2$ and **bold**\n\n> [!TIP]- Folded\n> shown on paper');
 		await add.getByRole('button', { name: 'Save' }).click();
-		await page.getByRole('article', { name: 'Printable' }).getByRole('button', { name: 'More' }).click();
+		await page.getByRole('article', { name: 'Printable' }).getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: /Export as PDF/ }).click();
 		await expect.poll(() => page.evaluate(() => (window as Window & { printed?: unknown }).printed)).toBeTruthy();
 		const printed = await page.evaluate(() => (window as Window & { printed?: { title: string; text: string; formulas: number; callouts: number } }).printed!);
@@ -593,23 +670,23 @@ test.describe('Notes, as on the phone', () => {
 		await page.keyboard.press('n');
 		let add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('radio', { name: 'Note' }).click();
-		await add.getByLabel('Title').fill('Half a thought');
-		await add.getByLabel('Text').fill('Not finished');
+		const text = () => page.getByRole('dialog', { name: 'Add' }).getByRole('textbox', { name: 'Note text' });
+		await text().fill('Half a thought\nNot finished');
 		await page.keyboard.press('Escape');
 		await expect(add).toBeHidden();
 		await page.reload();
 		await expect(page.locator('.scroller[data-ready="true"]')).toBeVisible();
 		await page.keyboard.press('n');
 		add = page.getByRole('dialog', { name: 'Add' });
-		await expect(add.getByLabel('Text')).toHaveValue('Not finished');
+		await expect(text()).toContainText('Not finished');
 		await add.getByRole('button', { name: 'Clear' }).click();
-		await expect(add.getByLabel('Title')).toHaveValue('');
+		await expect(text()).not.toContainText('Half a thought');
 		await add.getByRole('button', { name: 'Undo clear' }).click();
-		await expect(add.getByLabel('Title')).toHaveValue('Half a thought');
+		await expect(text()).toContainText('Half a thought');
 		await add.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('article', { name: 'Half a thought' })).toBeVisible();
 		await page.keyboard.press('n');
-		await expect(page.getByRole('dialog', { name: 'Add' }).getByLabel('Text')).toHaveValue('');
+		await expect(text()).not.toContainText('Not finished');
 	});
 
 	test('a list from Add keeps its sub-items, and its card says how many are ticked', async ({ page }) => {
@@ -766,7 +843,7 @@ test.describe('Colour', () => {
 		await start(page);
 		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).click();
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
 		const pane = page.getByRole('article', { name: 'Thesis ideas' });
 		const backdrop = await page.evaluate(() => {
 			const probe = document.createElement('div');
@@ -777,14 +854,45 @@ test.describe('Colour', () => {
 			return c;
 		});
 		await expect(pane).toHaveCSS('background-color', backdrop);
-		await expect(pane.getByRole('button', { name: 'Edit', exact: true })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
+		await expect(pane.getByRole('button', { name: 'Unpin' })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
 		await page.goto('/profile');
-		await page.getByLabel('High colour').check();
-		await expect(page.locator('html')).not.toHaveAttribute('data-colour', 'low');
+		const colour = page.getByRole('radiogroup', { name: 'Colour' });
+		await expect(colour.getByRole('radio', { name: 'Low' })).toHaveAttribute('aria-checked', 'true');
+		await colour.getByRole('radio', { name: 'High', exact: true }).click();
+		await expect(page.locator('html')).not.toHaveAttribute('data-colour', /./);
 		await page.reload();
-		await expect(page.locator('html')).not.toHaveAttribute('data-colour', 'low');
-		await page.getByLabel('High colour').uncheck();
+		await expect(page.locator('html')).not.toHaveAttribute('data-colour', /./);
+		await colour.getByRole('radio', { name: 'Low' }).click();
 		await expect(page.locator('html')).toHaveAttribute('data-colour', 'low');
+	});
+
+	test('High colour keeps the notes on the grey; Extra high puts them on a shade of their space', async ({ page }) => {
+		await start(page);
+		await page.goto('/profile');
+		const colour = page.getByRole('radiogroup', { name: 'Colour' });
+		await colour.getByRole('radio', { name: 'High', exact: true }).click();
+		await page.goto('/notes');
+		const card = page.locator('[data-note][aria-label="Thesis ideas"]');
+		const chip = await card.evaluate((el) => {
+			const probe = document.createElement('div');
+			probe.style.background = 'var(--chip)';
+			el.parentElement!.append(probe);
+			const c = getComputedStyle(probe).backgroundColor;
+			probe.remove();
+			return c;
+		});
+		await expect(card).toHaveCSS('background-color', chip);
+		await expect(card).toHaveCSS('background-image', 'none');
+
+		await page.goto('/profile');
+		await colour.getByRole('radio', { name: 'Extra high' }).click();
+		await expect(page.locator('html')).toHaveAttribute('data-colour', 'extra');
+		await page.reload();
+		await expect(colour.getByRole('radio', { name: 'Extra high' })).toHaveAttribute('aria-checked', 'true');
+		await page.goto('/notes');
+		await expect(card).toHaveCSS('background-image', /linear-gradient/);
+		await card.click();
+		await expect(page.getByRole('article', { name: 'Thesis ideas' })).toHaveCSS('background-image', /linear-gradient/);
 	});
 });
 

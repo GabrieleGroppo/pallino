@@ -1,4 +1,4 @@
-# Versione web: stato (27 novembre 2026)
+# Versione web: stato (2 dicembre 2026)
 
 Il piano è quello del 7 novembre 2026 (PWA in Svelte, offline-first, sync e notifiche da pallino-cloud). Qui: cosa è
 fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il perché.
@@ -167,7 +167,11 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
     `ui/spaces/SpaceIcon.svelte`, al posto dei pallini e delle iniziali nella barra, nel selettore e in Spaces.
   - **Filtri salvati**: `data/settings/SavedNoteFilters.ts`, sotto la chiave del telefono (`savedNoteFilters`), quindi nei
     backup; non si sincronizzano, come le altre preferenze. Una chiave che questo web non conosceva già restava nei backup.
-  - **Pomodoro** (`/pomodoro`): non c'è Focus, quindi ha la sua voce. Il timer sta in `localStorage` come istanti assoluti
+  - **Pomodoro** (`/pomodoro`): non c'è Focus, quindi ha la sua voce: dal 2 dicembre una riga larga sotto Tasks e Notes,
+    come loro ma più bassa, del colore della fase mentre va (il rosso del focus, il verde della pausa, come la pagina;
+    una sfumatura di questo se fermo) e con quanto manca. In alto nella pagina, nella riga dei chip, i preset
+    (`POMODORO_PRESETS`, per ora nel codice: 15/3, 25/5, 50/10, 90/15), che cambiano le due durate insieme; spenti
+    mentre va, come − e +. Solo sul web. Il timer sta in `localStorage` come istanti assoluti
     (`BrowserPomodoroRepository`), uguale in tutte le schede con l'evento `storage`; la fine la dice la scheda leader
     (`ui/notify/pomodoroEnds.ts`), una volta. Con Pallino chiuso non suona niente: servirebbe il Web Push (fase 4).
   - **Timeline** (`/timeline`): `logic/timeline/dayPlan.ts`. Non è la timeline di una nota (`NoteTimeline`, i suoi titoli).
@@ -228,7 +232,9 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   fissa alla finestra (`--frame-paint` in `app.css`), così la nota a pagina intera sopra la lista e la barra laterale
   sopra la pagina la continuano; ciò che vi sta sopra è più chiaro, perché la sfumatura si veda.
 - **La board delle task** (27 novembre, sul computer e sul telefono): *List | Board* nella testata di Tasks (`V`; sul
-  telefono in ⋯) mostra le task in colonne, come una kanban; *Group by* sceglie le colonne. La scelta resta sul computer
+  telefono in ⋯) mostra le task in colonne, come una kanban; *Group by* sceglie le colonne (dal 2 dicembre un chip con la
+  sua lista, `ui/components/ChoiceMenu.svelte`, nella riga dei chip: non più una riga sua, che rendeva l'intestazione
+  più alta di quella della lista). La scelta resta sul computer
   (`pallino.taskView`, `pallino.taskBoard` in `localStorage`, come *di lato* e *al centro*). La logica è in
   `ui/tasks/taskBoard.ts`, con i suoi test; le colonne in `TaskBoard.svelte`, le schede in `TaskCard.svelte`.
   - **Colonne**: per *stato* To do, In progress (iniziata a mano, o la sua ora è venuta) e Completed; per *data* No
@@ -278,7 +284,139 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **Le icone si copiano** (27 novembre): ogni icona (`ui/components/Icon.svelte`) legge i suoi tracciati una volta e
   poi li copia (`cloneNode`), invece di farli rileggere al browser da una stringa (`{@html}`) a ogni icona disegnata. Lo
   stesso DOM; nel profilo della board era la funzione più costosa.
+- **Live come Obsidian, la Timeline divisa, il to-do fra le liste** (2 dicembre): vedi *Live, il lucchetto e l'editor a
+  parte* e *Timeline* qui sotto. La barra dell'editor ha il to-do come prima voce del menu delle liste (*To-do list*,
+  `- [ ]`), con puntate e numerate, e il menu è acceso anche su un to-do. I pulsanti di `EmbedPanel` hanno un bordo e,
+  in tema scuro, il testo `--on-accent` sul pulsante pieno (era chiaro su chiaro).
+- **Due test della nota** (2 dicembre), che fallivano già su `851d97b`: *Rename* (`tests/app.spec.ts`) apriva *Gift ideas for
+  Marta* come una lista, ma nel demo è una nota (ora crea una lista da Add); `tests/places.spec.ts` cercava il titolo
+  nell'anteprima, che dopo *Rename* è scorsa oltre e disegna solo ciò che è in vista (ora lo legge nella timeline della
+  nota).
+- **La vista rapida su Firefox** (2 dicembre): con una nota nella vista rapida, la finestra stretta come un telefono
+  la apre come pagina sua; su Firefox una parte della vista la rileggeva uscendo, quando non c'era più, e la pagina si
+  fermava sulla lista (`NotesScreen.svelte`, `shownId`). Fallivano anche, dall'allineamento a 0.22, il test di Add sul
+  telefono (lo spazio e il progetto sono ora i pulsanti della barra) e quello delle immagini col .zip (dopo *Erase* la
+  nota si apre per scrivere: il test la chiude col lucchetto).
+- **Il JavaScript iniziale sotto i 200 KB di nuovo** (2 dicembre): con l'allineamento a 0.17-0.22 era a 203 KB
+  (`main` 178,7). L'editor di una tabella (`EmbedPanel.svelte`, ora solo tabelle: codice, diagrammi e formule non ci
+  passano più, e non porta più con sé `math.ts` e `diagrams.ts`) si carica quando se ne apre una; i coriandoli e i razzi
+  (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`), la Timeline quando la si sceglie. 194,2 KB.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
+
+## Allineamento con Android 0.17-0.22 (2 dicembre 2026)
+
+Dal 26 novembre al 2 dicembre l'app Android è passata dalla 0.16 alla 0.22. Confrontato il suo `CHANGELOG.md` con il web,
+voce per voce, è stato portato prima ciò che tocca i dati che i due si passano, poi ciò che si vede di più su un
+computer. Fatto:
+
+- **Liste numerate** (0.22, dati): una lista può essere a caselle, a puntini o numerata (`1.`, `2.`, e di nuovo da `1.`
+  sotto un elemento, tre spazi di rientro come in Markdown). `ListStyle` ha `Numbers`, `listBody` e `listNumbers` sono
+  quelli di `NoteLanguage.kt`, con i casi di `NoteLanguageTest`. Prima il web la leggeva come puntini, e spuntare una
+  casella o rimettere in fondo gli elementi fatti l'avrebbe riscritta così. In Add, sotto gli elementi, *Checks*,
+  *Bullets*, *Numbers* (resta scelto per la lista seguente; i segni scritti a mano cedono allo stile scelto, una `[x]`
+  resta spuntata); nel menu ⋯ della lista gli stessi tre la riscrivono (`restyleList`).
+- **Copy sui blocchi di codice** (0.22): nell'anteprima, nell'angolo del blocco; prende il codice intero, una selezione
+  ne prende ancora una parte.
+- **Timeline** (0.18, 0.19): in alto la settimana del giorno mostrato, da lunedì, con le frecce per le settimane prima e
+  dopo; la maniglia sotto apre il mese (sei settimane, con le frecce), che resta aperto finché la maniglia non lo
+  chiude. Un punto sotto i giorni con task aperte (`openByDay`). I giorni passati si possono aprire: c'è ciò che era in
+  programma; il titolo è la data, non *Overdue*. Lontano da oggi, in alto, il calendario con la data di oggi riporta a
+  oggi. Le frecce della tastiera vanno di un giorno (e di una settimana nel mese). Un giorno scelto vale per quel
+  giorno: il giorno dopo si riparte da oggi (`Picked(day, on)`). **Solo web**, la Timeline è la terza vista di Tasks
+  (*List | Board | Timeline*, `V` le scorre, sul telefono nel ⋯), ricordata come la board (`ui/tasks/taskView.svelte.ts`,
+  chiave `pallino.taskView`): `/tasks` mostra `TimelineScreen` (caricato quando serve), `?view=` sceglie la vista e
+  `/timeline` (un segnalibro, `G D`) ci porta; non è più nella barra laterale. Mostra lo spazio o il progetto scelto, come
+  la lista (`TimelineViewModel.show`); aprire una task la apre nella lista. Sotto il titolo, dove la lista ha i suoi
+  chip, *Today*, *Tomorrow* e le frecce di un giorno (al posto del calendario con la data di oggi del telefono): le tre
+  viste hanno l'intestazione alta uguale e il selettore delle viste, ultimo, non si sposta. Su una finestra larga (`min-width:
+  1180px`): metà pagina a sinistra col mese sempre aperto (`DayPicker calendar`) e sotto la task scelta
+  (`TimelineTask.svelte`, `?task=` nell'indirizzo), metà a destra la giornata; sta in 1366×660 senza scorrere.
+- **Le task degli altri** (0.18): la Timeline mostra ciò che è da fare per te; una task assegnata a qualcun altro è sua, né
+  nel piano né a occupare tempo sulla linea; restano le tue e quelle di nessuno (`logic/tasks/othersTasks.ts`, porto
+  di `OthersTasks.kt`). Profilo → Timeline → *Tasks assigned to others* le rimostra negli spazi tuoi; in uno spazio che
+  un altro account condivide con te restano fuori. Chiave `othersTasks`, come sul telefono, quindi nei backup.
+- **Colour: Low, High, Extra high** (0.18): al posto dell'interruttore *High colour*, tre scelte. Salvato in `colour`
+  (`low`, `high`, `extra`) con accanto `lowColour` per le versioni di prima, come `ColourMode.read`: un backup va e
+  torna fra telefono e web. High ora tiene sul grigio anche le schede delle note, come sul telefono (prima erano nel
+  colore dello spazio); Extra high (`data-colour="extra"`) mette schede, righe e nota aperta su una sfumatura del
+  colore del loro spazio.
+- **Notes come elenco** (0.18): una nota per riga, larga quanto la pagina: il tipo, il titolo, l'inizio del testo su due
+  righe al massimo, dove sta e i tag (`NoteRow.svelte`). Sul computer *Grid | List* nell'intestazione, come *List |
+  Board* di Tasks; sul telefono ⋯ → *Show as list*. Chiave `notesLayout`, come sul telefono; l'archivio e i template la
+  seguono. Resta virtualizzata come la griglia.
+- **Coriandoli** (0.18): una task completata (cerchio, `X`, la board, il menu, la Timeline) lancia coriandoli dagli
+  angoli in basso, su un canvas sopra la pagina che non prende clic e se ne va dopo 3 s (`ui/components/confetti.ts`,
+  la fisica di `CelebrationLayer.kt`). Niente con *riduci il movimento* del sistema, né togliendo la spunta o con Undo.
+- **Icona della scadenza** (0.19): un bersaglio con un pallino in mezzo, ovunque (righe, schede, dettaglio, Timeline,
+  guida di Add); prima erano una sveglia, un calendario o la bandierina, che è la priorità.
+- **Add lascia nel titolo ciò che non sa leggere** (dopo la 0.22: `BUGS.md` dell'app, D1–D14, dal branch
+  `feature/bug-fixes` `bcf57cd`): un giorno in cifre che non esiste (`31/02`, `12/31/2026`) non è più oggi; `31/12/2026`
+  si legge con l'anno, e un giorno già passato quest'anno dice l'anno seguente (`Mon 1 Nov 2027`); `13pm` e `;18:75`
+  restano scritti; `a@b.com` non è una persona; un luogo non salvato solo dopo `at` e mai una parolina (`in homework`,
+  `in the morning`, `at the`); `next monday` è il lunedì dopo oggi; di due `by` il primo è la scadenza, il secondo
+  resta testo. `logic/tasks/words.ts` (`NUMERIC_DAY`, `isDayWord`), `TaskLanguage.ts`, `reminders.ts`.
+
+- **La nota senza titolo sopra il testo** (0.20): una nota, un bookmark e un template sono il loro testo, sulla loro
+  pagina, nella scheda, nella riga e nel PDF; il primo `# titolo` apre la scheda, un po' più grande, e la riga in
+  grassetto. Il nome è lo stesso campo `title`, che segue il testo finché ⋯ → *Rename* non gliene dà un altro (vuoto,
+  torna a seguirlo): è il nome del file, ciò che Search e le task chiamano, e per un template ciò che si scrive dopo
+  `@`. La riga del titolo non si salta più (`titleHeadingLine` non serve all'anteprima né alla scheda). Una lista tiene
+  il titolo sopra le voci. *Template* e *Archived* sono nella pillola dello spazio, *Edited…* piccolo sopra il testo.
+- **Live, il lucchetto e l'editor a parte** (0.22): la nota si apre scritta come si vede, in CodeMirror con le
+  decorazioni (`ui/notes/live.ts`): ciò che dice `logic/notes/liveMarkdown.ts`, porto di `LiveMarkdown.kt`, riga per
+  riga sulle sole righe in vista; i segni deboli sulla riga del cursore (con il fuoco), altrove fuori vista; il punto
+  di un elenco, la casella di un to-do (un clic la spunta; si chiama come le sue parole), la barra di una citazione, la
+  linea. Codice (con *Copy*), diagrammi, formule `$$` e tabelle disegnati interi (decorazioni a blocco da uno
+  `StateField`). Diverso dal telefono (vedi *Differenze dal piano*): codice, diagrammi e formule si scrivono **nel
+  testo**, come in Obsidian: col cursore dentro il blocco è scritto, coi recinti e i `$$` deboli (sotto una formula
+  `$$` il disegno, che tiene l'ultimo riuscito); un clic mette il cursore dove si è cliccato, le frecce e `Backspace`
+  accanto ci entrano. Una formula nella riga è disegnata, scritta coi `$` deboli sulla riga del cursore. Solo una
+  **tabella** si apre in `EmbedPanel.svelte`, che scende dall'alto (righe e colonne aggiunte e tolte, allineamento,
+  *Delete* con Undo); il cursore le passa sopra, e uno appena chiuso resta scritto finché il cursore non lo lascia. I
+  blocchi disegnati non hanno margini CSS, solo `padding`: CodeMirror misura un widget dal bordo, e un margine
+  spostava i clic sulla riga sotto. Il
+  **lucchetto** in alto (`Lock: read only` / `Unlock to write`) mostra l'anteprima, dove i to-do si spuntano ancora;
+  ⋯ ha *Preview*, *Live*, *Markdown*: la scelta resta per quella nota in questo browser (`ui/notes/noteModes.ts`,
+  chiave `pallino.noteModes`, come `NoteModeRepository`: né nei backup né sul cloud). Liste e bookmark si aprono
+  chiusi. Spariti *Edit* e *Done*: `E` sblocca (o mette il cursore nel testo), `Esc` esce dal testo, che si assesta
+  (`#tag`, `&progetto`) quando lo si lascia.
+- **Il cursore che riprende dov'era** (0.19): c'era dal 23 novembre (`notePlace.ts`); ora che la nota si apre scritta,
+  l'editor parte dal cursore e dalla riga in cima lasciati, `E` rimette il cursore lì; sbloccata dall'anteprima parte
+  dal cursore se è in vista, altrimenti da ciò che si leggeva.
+- **Add** (0.20, 0.22): **una sola barra** in basso con il pulsante di invio accanto: il progetto (non più un selettore
+  in alto) e, per una task, le scorciatoie Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat,
+  accese quando scritte, *Undo* e *Redo*. Ognuna apre le sue scelte sopra la barra (come `AddShortcuts.kt`: giorni,
+  parti del giorno, *Pick a date…* e *Pick a time…* col calendario e l'orologio del browser, *Remove*) e scrive nella
+  task ciò che si scriverebbe (`TaskParse.withDate` e gli altri, portati); Reminder, Duration, Tags, Person e Place non
+  scritti vi iniziano `;`, `~`, `#`, `@`, `at`, e le scelte seguono ciò che si scrive dopo: i suggerimenti dopo `;`,
+  `~`, `#` e `at` ora ci sono anche scrivendoli a mano. La **sintassi colorata** mentre si scrive (`TaskParse.marks`,
+  i colori di `TaskMarks.kt`, disegnati sotto il campo): niente più chip di ciò che legge. Lo **spazio da un menu**,
+  ognuno col suo colore. Una **nota** si scrive con l'editor della sua pagina (CodeMirror, Live, la barra di
+  formattazione, `@` per date e template, l'editor a parte), senza titolo; una lista ha titolo, voci e il suo stile
+  nella barra; un bookmark link, titolo e note. `nn ` porta ciò che è scritto nel testo della nota.
+- **Pallino con i razzi** (0.18): una task urgente o alta (`!!!`, `!!`) completata fa salire Pallino nel suo quadrato,
+  che abbatte con un razzo ciascuno i tre pensieri che gli scappano dalla testa; il bianco finisce in coriandoli (la
+  fisica e i tempi di `RocketShow`, su un canvas come i coriandoli). Uno spettacolo alla volta: un'altra spunta intanto
+  ha i coriandoli.
+
+Prove: `tests/lists.spec.ts` (liste numerate e Notes come elenco), `tests/celebrations.spec.ts` (coriandoli e razzi), in
+`tests/timeline.spec.ts` la settimana, il mese e le task degli altri, in `tests/app.spec.ts` i tre colori, la nota
+senza titolo, Live, il lucchetto, le tre viste, *Rename*, la casella in Live, la barra di Add e i suoi colori, in
+`tests/places.spec.ts` dove una nota è lasciata, in `tests/diagrams.spec.ts` Copy; in Vitest gli stili delle liste,
+`openByDay`, `mondayOf`, `OthersTasks`, la lettura di `colour`, in `TaskLanguage.test.ts` i casi D1–D14 di Add, i
+segni e le scorciatoie, in `liveMarkdown.test.ts` Live e i blocchi; in `tests/timeline.spec.ts` anche la finestra
+larga (il mese, la task scelta, `Esc`) e le tre viste di Tasks (lo spazio scelto, `V`, `/timeline`), in
+`tests/format.spec.ts` il to-do fra le liste.
+
+Resta di 0.17-0.22, dal più utile:
+
+- **Size: Small** (0.18) per il telefono; **i calendari** sulla Timeline (0.18, del telefono: per il web servirebbe
+  un'altra fonte); **il testo di una foto** (0.16, ML Kit o Gemini); la scorciatoia **New task** dalla schermata home
+  (0.17: per il web sarebbe `shortcuts` nel manifest).
+- In Add, sul telefono la barra di una lista ha anche *Indent* e *Outdent*, e i tag e la data di note e liste stanno in
+  *More*: qui una lista si scrive come testo (Tab rientra), e i tag si scrivono.
+- **Licenza**: Android è passato all'AGPL-3.0-or-later (0.22); il web è ancora GPL-3.0-or-later. Da decidere.
+- Da verificare: dentro uno spazio la scheda di una nota dovrebbe dire il progetto invece del nome dello spazio (0.18).
 
 ## Misure
 
@@ -293,8 +431,8 @@ Playwright, Chromium headless con CPU rallentata 4× (CDP), dataset di 10.000 ta
 | Tasto nella lista (task seguente) | nessun long task > 50 ms | 0–76 ms ✗ (al limite) |
 | Digitazione in una nota da 150 KB: frame | ≤ 50 ms | 50 ms ✓ (al limite) |
 | Anteprima Markdown di 150 KB | nel worker, senza bloccare | analisi nel worker, disegno dei soli blocchi in vista: vedi sotto ✓ (al limite con CPU 4×) |
-| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 117 KB ✓ |
-| Worker del database | da misurare | 67 KB compressi |
+| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 194,2 KB ✓ (2 dicembre, `npm run check:size`) |
+| Worker del database | da misurare | 94,7 KB compressi |
 | WebAssembly di SQLite | da misurare | 398 KB compressi (in cache dopo la prima visita) |
 | KaTeX (alla prima formula) | fuori dal JavaScript iniziale | 85 KB compressi con mhchem + 3,5 KB di CSS; 20 font woff2, 254 KB, in cache |
 | Mermaid (al primo diagramma) | fuori dal JavaScript iniziale | 953 KB compressi, 3,6 MB in cache |
@@ -424,6 +562,10 @@ prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, va
 - **Backup vecchi**: si leggono i backup dalla versione 5 (spazi con id). Quelli precedenti si ripristinano sul
   telefono, che poi ne scrive uno nuovo.
 - **Anteprime dei bookmark**: servono l'endpoint del server (fase 3); per ora il titolo si scrive a mano.
+- **Live**: sul telefono (0.22) codice, diagrammi e formule si aprono in un editor che scende dall'alto; qui, su
+  richiesta, si scrivono nel testo come in Obsidian. Le tabelle restano nell'editor a parte, come sul telefono.
+- **Timeline**: sul telefono (0.18, 0.19) è una schermata sua, con tutti gli spazi; qui, su richiesta, è una vista di
+  Tasks accanto alla lista e alla board, e segue lo spazio o il progetto scelto.
 - **Firefox**: la configurazione di Playwright lo prova in CI; in questo contenitore c'è solo Chromium, quindi le
   misure sopra sono di Chromium.
 
@@ -478,9 +620,8 @@ pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di elimin
   (stile caselle/puntini, *Indent*/*Outdent*, riordino trascinando, *Clear done*).
 - **Selezione multipla** in Notes e nell'archivio (archivia ed elimina più note).
 - **Extract tasks** con le regole (to-do aperte, righe con data o priorità) e *Merge* delle note simili.
-- **Add**: niente tile e fogli delle scorciatoie, niente *Preview* della task, niente ricerca in cima; ci sono i
-  suggerimenti dopo `&`, `@` e `/` (gli spazi), mancano quelli dopo `at `, `;` e `~`. `tt`/`nn`/`ll`/`bb` e `/spazio`
-  sono solo del web, per ora.
+- **Add**: niente ricerca in cima; la barra delle scorciatoie e i suggerimenti dopo `&`, `@`, `/`, `;`, `~`, `#` e
+  `at` ci sono (sopra). `tt`/`nn`/`ll`/`bb` e `/spazio` sono solo del web, per ora.
 - **Backup automatici** (uno al giorno, gli ultimi 7).
 - **Spazi con lo stesso nome**: lo spazio che prende un numero lo dice in Profilo; sul telefono si sceglie se unirli.
 - **Azioni rapide sulle task**: su un computer niente swipe; ci sono `X`, `T` (domani) e `Canc`, e *In progress* e
@@ -612,6 +753,8 @@ con `WEB_DIR` (branch `ccr-70a9ec08-i5pknj` di pallino-cloud), anche per le imma
 
 - Fase 3, il resto: scegliere che cosa fare di due spazi con lo
   stesso nome; le fixture di contratto condivise quando il server le avrà.
+- Il resto di «Allineamento con Android 0.17-0.22»: per prima la pagina della nota del telefono (senza titolo sopra il
+  testo, Live, il lucchetto).
 - Il resto di «Cosa c'è sul telefono e non qui», dal più utile.
 - Fase 4: Web Push (il service worker ha già `push` e `notificationclick`).
 - Fase 1: la logica Kotlin in JavaScript al posto del port.

@@ -1,4 +1,5 @@
 import { forgetPlaces } from '$lib/ui/notes/notePlace';
+import { forgetModes } from '$lib/ui/notes/noteModes';
 import type { AppContainer } from '$lib/app/AppContainer';
 import { DEFAULT_SETTINGS, type AppSettings } from '$lib/data/settings/AppSettings';
 import type { ImportSummary } from '$lib/data/transfer/TransferRepository';
@@ -97,8 +98,9 @@ export class ProfileViewModel {
 			queueMicrotask(stop);
 		});
 		if (signedIn) await this.app.cloud.signOut();
-		// where its notes were left goes with them
+		// where its notes were left, and how they were shown, go with them
 		forgetPlaces();
+		forgetModes();
 		await this.app.transfer.eraseAll();
 		await this.app.attachments.forgetAll();
 	}

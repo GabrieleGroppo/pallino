@@ -11,8 +11,8 @@ import {
 	type LocalDateTime,
 	type LocalTime
 } from '$lib/logic/time';
-import { durationLabel, findDuration } from './durations';
-import { DW, WB, WE, cap, dayOffset } from './words';
+import { durationLabel, durationToken, findDuration } from './durations';
+import { DW, NUMERIC_DAY, WB, WE, cap, dayOffset, isDayWord } from './words';
 import { parseRecurrence, parsedFirst, recurrenceLabel } from './recurrence';
 import { REMINDER_RE, parseReminder, reminderLabel } from './reminders';
 
@@ -31,8 +31,8 @@ const IT_PART = 'mattina|pomeriggio|sera|notte';
 const PARTS = 'morning|afternoon|evening|mattina|pomeriggio|sera';
 const HOUR = '(?:[01]?\\d|2[0-3])';
 const MINUTES = '[0-5]\\d';
-/** A time in English: "5pm", "5:30 pm", "17:30". Only hours and minutes that exist. */
-const EN_TIME = `${HOUR}(?::${MINUTES})?\\s?(?:am|pm)|${HOUR}:${MINUTES}`;
+/** A time in English: "5pm", "5:30 pm", "17:30". Only hours and minutes that exist: with am or pm an hour from 1 to 12 ("13pm" stays text). */
+const EN_TIME = `(?:1[0-2]|0?[1-9])(?::${MINUTES})?\\s?(?:am|pm)|${HOUR}:${MINUTES}`;
 /** A deadline's time; four groups: the English time, the Italian hour, minutes and part. */
 const DEADLINE_TIME =
 	`(?:at\\s+)?(${EN_TIME})` +
@@ -46,17 +46,22 @@ export const PROJECT_RE = '(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}][\\p{L}\\p{N}_-]*
 const re = (source: string, flags = '') => new RegExp(source, 'u' + flags);
 const DEADLINE_RE = re(
 	`${WB}(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+` +
-		`(?:(${DW}|\\d{1,2}/\\d{1,2})(?:\\s+(${PARTS}))?(?:\\s+(?:${DEADLINE_TIME}))?|${DEADLINE_TIME})${WE}`
+		`(?:(${DW}|${NUMERIC_DAY})(?:\\s+(${PARTS}))?(?:\\s+(?:${DEADLINE_TIME}))?|${DEADLINE_TIME})${WE}`
 );
-const DATE_RE = re(`${WB}(${DW}|\\d{1,2}/\\d{1,2})${WE}`);
+const DATE_RE = re(`${WB}(${DW}|${NUMERIC_DAY})${WE}`);
+/** What makes a day after it a deadline's: a second one ("by friday by monday") isn't taken as the task's day. */
+const DEADLINE_BEFORE_RE = re(`${WB}(?:by|due|deadline|entro(?:\\s+(?:il|la|lo))?|scadenza)\\s+$`);
 const PART_AFTER_RE = re(`\\s+(${PARTS})${WE}`, 'y');
 const PART_TODAY_RE = re(`${WB}(?:(?:this|questa|questo)\\s+(${PARTS})|(stamattina|stamani))${WE}`);
 const EN_TIME_RE = re(`\\b(?<!:)(${EN_TIME})\\b`);
 const IT_TIME_RE = re(`${WB}(?:alle(?:\\s+ore)?|ore)\\s+(\\d{1,2})(?:[:.](\\d{2}))?(?:\\s+(?:di|del|della)\\s+(${IT_PART}))?${WE}`);
 const PRIO_RE = re('(?<!\\S)(!{1,3})(?!\\S)');
 const TAG_RE = re('#([\\w-]+)', 'g');
-const WHO_RE = re('@([\\p{L}\\p{N}_]+)');
-const LOC_RE = re("\\b(?:at|in)\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?([a-z][\\w'-]*)", 'i');
+// not inside a word: "a@b.com" is an address, not who the task is for
+const WHO_RE = re('(?<![\\p{L}\\p{N}_.])@([\\p{L}\\p{N}_]+)');
+// a place nobody saved only after "at" ("in homework", "in the morning" aren't places), and never a little word or a
+// number ("at the", "check in at 18"); known places also after "in" and the Italian words (TaskParse)
+const LOC_RE = re("\\bat\\s+(?!\\d|today|tomorrow|tonight)(?:the\\s+)?(?!(?:the|a|an|at|in|on|by|to)\\b)([a-z][\\w'-]*)", 'i');
 const STARTING_RE = re(`${WB}(?:starting|from|a partire da|da)\\s+$`);
 const AT_BEFORE_RE = re('\\bat\\s+$');
 
@@ -96,6 +101,9 @@ function blank(s: string, start: number, end: number): string {
 
 type Range = [number, number] | null;
 
+/** What a stretch of a task's text is read as (TaskMark.kt): Add shows each in its colour as it is typed. */
+export type TaskMark = 'Day' | 'Time' | 'Priority' | 'Tag' | 'Project' | 'Person' | 'Duration' | 'Deadline' | 'Reminder' | 'Repeat' | 'Place';
+
 export { DW, WB, WE, cap, dayOffset };
 
 export class TaskParse {
@@ -124,8 +132,34 @@ export class TaskParse {
 	/** Feedback chips shown under the field, in the design's order. */
 	readonly chips: string[];
 
+	/** The tags as they are written, each once, more than three too. */
+	readonly tagsWritten: string[];
+	/**
+	 * What is read in the text, and where: each stretch with what it is, without the spaces around it (TaskParse.marks).
+	 * Add colours them as they are typed, as the guide's legend does; where two overlap, the later one shows.
+	 */
+	readonly marks: { mark: TaskMark; start: number; end: number }[];
+
 	private readonly today: LocalDate;
 	private readonly deadlineTimeRaw: string | null;
+	/** Where each thing read is, for the shortcuts to write it anew ([withDate] and the others). */
+	private readonly at: {
+		repeat: Range;
+		repeatPart: Range;
+		date: Range;
+		part: Range;
+		time: Range;
+		deadline: Range;
+		reminders: Range[];
+		prio: Range;
+		project: Range;
+		tags: { word: string; range: Range }[];
+		who: Range;
+		loc: Range;
+		duration: Range;
+	};
+	/** The word of the part of the day, without "this" ("morning", "mattina" for "stamattina"), or null. */
+	private readonly partWord: string | null;
 	private readonly deadlineDay: LocalDate | null;
 	private readonly cleanTitle: string;
 
@@ -146,11 +180,14 @@ export class TaskParse {
 		this.recurrence = repeatMatch?.rule ?? null;
 		const lowNoRepeat = repeatMatch ? blank(low, repeatMatch.start, repeatMatch.end) : low;
 
-		const reminderMatches = findAll(re(REMINDER_RE, 'g'), lowNoRepeat);
+		// one that gives no reminder (";18:75") stays in the title, where it is seen, rather than going without a word
+		const reminderMatches = findAll(re(REMINDER_RE, 'g'), lowNoRepeat).filter((m) => parseReminder(m.g[1], now) != null);
 		const lowNoReminders = reminderMatches.reduce((acc, m) => blank(acc, m.start, m.end), lowNoRepeat);
-		const deadlineMatch = find(DEADLINE_RE, lowNoReminders);
+		const deadlineMatch = findAll(DEADLINE_RE, lowNoReminders).find((m) => m.g[1] === '' || isDayWord(m.g[1])) ?? null;
 		const lowNoDeadline = deadlineMatch ? blank(lowNoReminders, deadlineMatch.start, deadlineMatch.end) : lowNoReminders;
-		const dateMatch = find(DATE_RE, lowNoDeadline);
+		// a day that exists ("31/02" stays text), and not one after a second "by" ("by friday by monday": friday is the deadline)
+		const dateMatch =
+			findAll(DATE_RE, lowNoDeadline).find((m) => isDayWord(m.g[1]) && !DEADLINE_BEFORE_RE.test(lowNoDeadline.slice(0, m.start))) ?? null;
 
 		const partMatch: Found | null =
 			(dateMatch ? matchAt(PART_AFTER_RE, lowNoDeadline, dateMatch.end) : null) ??
@@ -254,6 +291,49 @@ export class TaskParse {
 			timeRange = [before ? before.start : timeMatch.start, timeMatch.end];
 		}
 		const r = (m: Found | null): Range => (m ? [m.start, m.end] : null);
+		const repeatRange: Range = repeatMatch ? [repeatMatch.start, repeatMatch.end] : null;
+		this.at = {
+			repeat: repeatRange,
+			// the part of the day written right after the repeat ("every monday evening") goes with it
+			repeatPart: partMatch && repeatMatch && partMatch.start === repeatMatch.end ? r(partMatch) : null,
+			date: dateRange,
+			part: r(partMatch),
+			time: timeRange,
+			deadline: r(deadlineMatch),
+			reminders: reminderMatches.map(r),
+			prio: r(prioMatch),
+			project: r(projectMatch),
+			tags: tagMatches.map((m) => ({ word: m.g[1], range: r(m) })),
+			who: r(whoMatch),
+			loc: r(locMatch),
+			duration: durationRange
+		};
+		this.partWord = partMatch ? partMatch.g[1] || 'mattina' : null;
+		this.tagsWritten = tagMatches
+			.map((m) => m.g[1])
+			.filter((t, i, all) => t !== '' && all.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i);
+		const marks: [TaskMark, Range][] = [
+			['Repeat', repeatRange],
+			['Day', dateRange],
+			['Time', r(partMatch)],
+			['Time', timeRange],
+			['Deadline', r(deadlineMatch)],
+			...reminderMatches.map((m): [TaskMark, Range] => ['Reminder', r(m)]),
+			['Priority', r(prioMatch)],
+			['Project', r(projectMatch)],
+			...tagMatches.map((m): [TaskMark, Range] => ['Tag', r(m)]),
+			['Person', r(whoMatch)],
+			['Place', r(locMatch)],
+			['Duration', durationRange]
+		];
+		this.marks = marks.flatMap(([mark, range]) => {
+			if (!range) return [];
+			let a = Math.max(0, range[0]);
+			let b = Math.min(src.length, range[1]);
+			while (a < b && /\s/u.test(src[a])) a++;
+			while (b > a && /\s/u.test(src[b - 1])) b--;
+			return a < b ? [{ mark, start: a, end: b }] : [];
+		});
 		this.cleanTitle = cap(
 			this.without([
 				repeatMatch ? [repeatMatch.start, repeatMatch.end] : null,
@@ -280,6 +360,80 @@ export class TaskParse {
 	/** The title once every recognised token is out. */
 	get title(): string {
 		return this.cleanTitle || 'Untitled task';
+	}
+
+	// ---- the text with one thing written anew (TaskParse.withDate and the others): what the shortcuts on Add write ----
+
+	private append(base: string, token: string | null | undefined): string {
+		return token == null ? base : base === '' ? token : `${base} ${token}`;
+	}
+
+	/** The text with the day replaced ("tomorrow", "5/12"; null takes it away); a part of the day goes with the new day. */
+	withDate(word: string | null): string {
+		return this.append(this.without([this.at.date, this.at.part]), word == null ? null : [word, this.partWord].filter(Boolean).join(' '));
+	}
+
+	/** The text with the time replaced ("17:30"; null takes it away); a part of the day, which gave a time, goes too. */
+	withTime(t: string | null): string {
+		return this.append(this.without([this.at.time, this.at.part]), t == null ? null : `at ${t}`);
+	}
+
+	/** The text with the day and time both taken away. */
+	withoutDate(): string {
+		return this.without([this.at.date, this.at.time, this.at.part]);
+	}
+
+	/** The text with the priority replaced (1 to 3; null takes it away). */
+	withPrio(p: number | null): string {
+		return this.append(this.without([this.at.prio]), p != null && p >= 1 && p <= 3 ? prioMarks(p) : null);
+	}
+
+	/** The text with the duration replaced (in minutes; null takes it away): "~1h30". */
+	withDuration(minutes: number | null): string {
+		return this.append(this.without([this.at.duration]), minutes == null ? null : '~' + durationToken(minutes));
+	}
+
+	/** The text with the &project replaced (null takes it away). */
+	withProject(slug: string | null): string {
+		return this.append(this.without([this.at.project]), slug == null ? null : `&${slug}`);
+	}
+
+	/** The text with the deadline replaced (both null take it away): "by fri", "by tomorrow 17:00", "by 17:00". */
+	withDeadline(day: string | null, time: string | null = null): string {
+		return this.append(this.without([this.at.deadline]), day == null && time == null ? null : ['by', day, time].filter(Boolean).join(' '));
+	}
+
+	/** The text with its reminders replaced by one (";tomorrow morning", ";30m"; null takes them away). */
+	withReminder(token: string | null): string {
+		return this.append(this.without(this.at.reminders), token == null ? null : `;${token}`);
+	}
+
+	/** The text with the repeat replaced ("every week"; null takes it away). */
+	withRepeat(phrase: string | null): string {
+		const part = this.at.repeatPart ? this.partWord : null;
+		return this.append(this.without([this.at.repeat, this.at.repeatPart]), phrase == null ? null : [phrase, part].filter(Boolean).join(' '));
+	}
+
+	/** The text with #[tag] at its end, unless it is written already. */
+	withTag(tag: string): string {
+		const has = this.at.tags.some((t) => t.word.toLowerCase() === tag.toLowerCase());
+		return this.append(this.without([]), has ? null : `#${tag}`);
+	}
+
+	/** The text without #[tag]. */
+	withoutTag(tag: string): string {
+		return this.without(this.at.tags.filter((t) => t.word.toLowerCase() === tag.toLowerCase()).map((t) => t.range));
+	}
+
+	/** The text with "@[mention]" as who it is for (null takes it away). */
+	withPerson(mention: string | null): string {
+		return this.append(this.without([this.at.who]), mention == null ? null : `@${mention}`);
+	}
+
+	/** The text with "at [place]" as where (null takes it away). */
+	withPlace(place: string | null): string {
+		const p = place?.trim();
+		return this.append(this.without([this.at.loc]), p ? `at ${p}` : null);
 	}
 
 	private without(ranges: Range[]): string {
@@ -398,9 +552,15 @@ export function personTokenAtCursor(text: string, cursor: number): string | null
 	return re('(?<![\\p{L}\\p{N}_@])@([\\p{L}\\p{N}_]*)$').exec(text.slice(0, Math.max(0, Math.min(cursor, text.length))))?.[1] ?? null;
 }
 
-/** "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov". */
+/**
+ * "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov"; a day in another year says it ("Mon 1 Nov 2027"), or it would look
+ * like this year's.
+ */
 export function dateWordLabel(word: string, today: LocalDate): string {
-	return /^\d{1,2}\/\d{1,2}$/u.test(word) ? dateLabel(today + dayOffset(word, today)) : cap(word);
+	if (!/^\d{1,2}\/\d{1,2}(?:\/\d{4})?$/u.test(word)) return cap(word);
+	const day = today + dayOffset(word, today);
+	const { year } = partsOf(day);
+	return dateLabel(day) + (year !== partsOf(today).year ? ` ${year}` : '');
 }
 
 /** The word to write for [day]: "today", "tomorrow", or "5/12", which [dayOffset] reads back. */

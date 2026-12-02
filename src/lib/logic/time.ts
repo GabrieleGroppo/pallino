@@ -20,6 +20,7 @@ const MS_PER_DAY = 86_400_000;
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_NAMES_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_NAMES_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** The epoch day of a calendar date; [month] from 1 to 12. */
 export function dateOf(year: number, month: number, day: number): LocalDate {
@@ -40,6 +41,11 @@ export function partsOf(day: LocalDate): { year: number; month: number; dayOfMon
 /** 1 Monday … 7 Sunday, as java.time's DayOfWeek.value. 1970-01-01 was a Thursday. */
 export function dayOfWeek(day: LocalDate): number {
 	return ((((day + 3) % 7) + 7) % 7) + 1;
+}
+
+/** The Monday of [day]'s week: the week goes from Monday to Sunday (Dates.kt mondayOf). */
+export function mondayOf(day: LocalDate): LocalDate {
+	return day - (dayOfWeek(day) - 1);
 }
 
 export function lengthOfMonth(year: number, month: number): number {
@@ -143,8 +149,9 @@ export function weekdayName(day: LocalDate, full = false): string {
 	return (full ? DAY_NAMES_FULL : DAY_NAMES)[dayOfWeek(day) - 1];
 }
 
-export function monthName(month: number): string {
-	return MONTH_NAMES[month - 1];
+/** "Nov", "November". */
+export function monthName(month: number, full = false): string {
+	return (full ? MONTH_NAMES_FULL : MONTH_NAMES)[month - 1];
 }
 
 /** "Wed 4 Nov". */

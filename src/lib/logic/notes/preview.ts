@@ -3,7 +3,7 @@ import { bookmarkNotes, readBookmark, type BookmarkPreview } from './bookmarks';
 import { calloutTitle, quoteLine } from './callouts';
 import { closingFence, parseBlocks, type Block, type BlockKind, type ColumnAlign } from './markdownBlocks';
 import { inlineSegments, type References, type Seg } from './markdownInline';
-import { isTagLine, titleHeadingLine } from './NoteLanguage';
+import { isTagLine } from './NoteLanguage';
 import { noteReferences } from './markdownBlocks';
 
 /** A block ready to draw: its line's pieces already read (in the worker, for a long note). */
@@ -128,14 +128,14 @@ function readCard(note: NoteHeader): CardPreview {
 	const text = bookmark ? bookmarkNotes(note.preview) : note.preview;
 	let head = text.length > CARD_CHARS ? text.slice(0, CARD_CHARS) : text;
 	if (head.length < text.length && head.includes('\n')) head = head.slice(0, head.lastIndexOf('\n'));
-	const skip = bookmark ? null : titleHeadingLine({ ...note, body: head });
 	const lines = head.split('\n');
 	// a code block the cut goes through is code here too; half a diagram isn't one to draw, and says no language
 	const fence = head.length < text.length ? closingFence(head) : null;
 	const read = parseBlocks(fence ? `${head}\n${fence}` : head);
 	if (fence) read[read.length - 1].marker = '';
 	const blocks = read
-		.filter((b) => b.line !== skip && !(b.kind === 'Paragraph' && isTagLine(lines[b.line] ?? '')))
+		// no title over the text (since the phone's 0.20): its first heading leads, as it is written
+		.filter((b) => !(b.kind === 'Paragraph' && isTagLine(lines[b.line] ?? '')))
 		.slice(0, CARD_BLOCKS)
 		.map((b) => draw(b, { links: new Map(), footnotes: new Map() }));
 	return { blocks, bookmark, tags: note.tags };

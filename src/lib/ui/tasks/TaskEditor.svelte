@@ -125,7 +125,7 @@
 	}
 </script>
 
-<Dialog open label="Edit task" {onclose} width={720} tone={shellVm.uiState.settings.lowColour ? undefined : paletteOf(spaceObj).main}>
+<Dialog open label="Edit task" {onclose} width={720} tone={shellVm.uiState.settings.colour === 'low' ? undefined : paletteOf(spaceObj).main}>
 	<form class="editor" onsubmit={save} style={spaceStyle(spaceObj)}>
 		<header>
 			<h2>Edit task</h2>

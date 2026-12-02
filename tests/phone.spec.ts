@@ -37,7 +37,9 @@ test.describe('On a phone', () => {
 		const add = page.getByRole('dialog', { name: 'Add' });
 		await add.getByRole('textbox', { name: 'Task' }).fill('A mistake');
 		await page.keyboard.press('Enter');
-		await add.getByRole('button', { name: 'Undo' }).click();
+		// the Undo of the task added, beside what it says; the bar's own takes back what is typed
+		await expect(add.getByRole('status')).toContainText('Added to');
+		await add.locator('.status').getByRole('button', { name: 'Undo', exact: true }).click();
 		await add.getByRole('button', { name: 'Close' }).click();
 		await expect(page.getByText('16 open · all spaces')).toBeVisible();
 	});
@@ -128,11 +130,11 @@ test.describe('On a phone', () => {
 		await expect(menu).toBeHidden();
 		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Tasks' }).click();
 		// a touch outside the menu closes it, and opens nothing under it
-		await page.getByRole('button', { name: /^More: timeline, pomodoro, trash/ }).click();
+		await page.getByRole('button', { name: /^More: show as a board, show as a timeline, pomodoro, trash/ }).click();
 		await page.mouse.click(150, 500);
 		await expect(page.getByRole('menuitem', { name: 'Trash' })).toHaveCount(0);
 		await expect(page).not.toHaveURL(/task=/);
-		await page.getByRole('button', { name: /^More: timeline, pomodoro, trash/ }).click();
+		await page.getByRole('button', { name: /^More: show as a board, show as a timeline, pomodoro, trash/ }).click();
 		await page.getByRole('menuitem', { name: 'Trash' }).click();
 		await expect(page.getByRole('heading', { name: 'Trash', level: 1 })).toBeVisible();
 		// with the templates and the archive, in Notes: none of them is in the side menu
@@ -167,8 +169,9 @@ test.describe('On a phone', () => {
 		await expect(page.getByRole('heading', { name: 'Charity dinner', level: 1 })).toBeVisible();
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		const add = page.getByRole('dialog', { name: 'Add' });
-		await expect(add.getByLabel('Space', { exact: true }).locator('option:checked')).toHaveText('Rotaract');
-		await expect(add.getByLabel('Project', { exact: true }).locator('option:checked')).toHaveText('Charity dinner');
+		// the space's menu and the project's button of Add's bar say where it goes
+		await expect(add.getByRole('button', { name: 'Space: Rotaract' })).toBeVisible();
+		await expect(add.getByRole('button', { name: 'Project: Charity dinner' })).toBeVisible();
 		await add.getByRole('textbox', { name: 'Task' }).fill('Print the menus');
 		await page.keyboard.press('Enter');
 		await expect(add.getByRole('status')).toContainText('Added to Rotaract · Charity dinner');
@@ -208,7 +211,7 @@ test.describe('On a phone', () => {
 			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(412);
 		}
 		await page.goto('/notes');
-		await page.getByRole('button', { name: 'More: import, templates, archive, trash' }).click();
+		await page.getByRole('button', { name: 'More: import, show as list, templates, archive, trash' }).click();
 		await page.getByRole('menuitem', { name: 'Templates' }).click();
 		await expect(page.getByRole('heading', { name: 'Templates', level: 1 })).toBeVisible();
 		await page.getByRole('button', { name: 'Close templates' }).click();
@@ -218,7 +221,7 @@ test.describe('On a phone', () => {
 	test('a note takes the whole screen, and Back goes to its list', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).click();
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
 		const note = page.getByRole('article', { name: 'Thesis ideas' });
 		await expect(note).toBeVisible();
 		await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();

@@ -26,6 +26,7 @@
 	import { importNoteFiles, NOTE_FILES } from './importNotes';
 	import FilterNameDialog from './FilterNameDialog.svelte';
 	import NoteCard from './NoteCard.svelte';
+	import NoteRow from './NoteRow.svelte';
 	import type { NoteQuick } from './NotesViewModel.svelte';
 	import SavedFilters from './SavedFilters.svelte';
 
@@ -123,6 +124,12 @@
 	// in the view the last note was left in, unless the history says which (its switch: NotePane)
 	const covered = $derived(over != null && (over.full ?? notesOpenFull()));
 	const overId = $derived(over?.id ?? null);
+	/**
+	 * The note of the quick view, kept while the view goes: its parts read it one last time on their way out, after a
+	 * window made as narrow as a phone has taken [over] away (Firefox: they did, and the page stopped).
+	 */
+	let lastOverId: NoteId | null = null;
+	const shownId = $derived.by(() => (overId ? (lastOverId = overId) : lastOverId));
 	// a window made as narrow as a phone: there a note is a page of its own
 	$effect(() => {
 		if (phone.current && page.state.note) void goto(noteHref(page.state.note.id), { replaceState: true });
@@ -184,8 +191,15 @@
 	// ---- a grid of cards, drawn a row at a time where it is seen ----
 	let scrollEl = $state<HTMLDivElement | null>(null);
 	let width = $state(1000);
+	/** One note per row (⋯ → Show as list, kept in the settings as on the phone): for the archive and the templates too. */
+	const asList = $derived(shellVm.uiState.settings.notesLayout === 'list');
+	function setLayout(list: boolean) {
+		void app.settings.update((x) => ({ ...x, notesLayout: list ? 'list' : 'grid' }));
+	}
 	// the scroller's width less its padding, 236 px a card at least, 14 between; on a phone two, as on Android
-	const columns = $derived(phone.current ? Math.max(2, Math.floor((width - 32 + 10) / (220 + 10))) : Math.max(1, Math.floor((width - 56 + 14) / (236 + 14))));
+	const columns = $derived(
+		asList ? 1 : phone.current ? Math.max(2, Math.floor((width - 32 + 10) / (220 + 10))) : Math.max(1, Math.floor((width - 56 + 14) / (236 + 14)))
+	);
 	type GridRow = { kind: 'header'; key: string; label: string; first: boolean } | { kind: 'cards'; key: string; notes: NoteHeader[] };
 	const rows = $derived.by<GridRow[]>(() => {
 		const out: GridRow[] = [];
@@ -361,6 +375,7 @@
 	}
 	const more = $derived([
 		{ label: 'Import', icon: 'upload', onclick: () => importInput?.click() },
+		...(phone.current ? [{ label: asList ? 'Show as grid' : 'Show as list', icon: asList ? 'grid' : 'rows', onclick: () => setLayout(!asList) }] : []),
 		...(phone.current
 			? [
 					{ label: 'Templates', icon: 'template', href: sectionHref('notes', scope, { templates: '1' }) },
@@ -435,6 +450,10 @@
 					<Chip icon="pin" pressed={quick.pinned} onclick={() => flip('pinned', quick.pinned)}>Pinned</Chip>
 					{#if kind !== 'bookmarks'}<Chip icon="listCheck" pressed={quick.open} onclick={() => flip('open', quick.open)}>With unchecked items</Chip>{/if}
 				{/if}
+				<div class="views" role="group" aria-label="Show notes as">
+					<button aria-pressed={!asList} title="As cards" onclick={() => setLayout(false)}><Icon name="grid" size={18} />Grid</button>
+					<button aria-pressed={asList} title="One note per row" onclick={() => setLayout(true)}><Icon name="rows" size={18} />List</button>
+				</div>
 				<Chip solid icon="filters" badge={filterCount} onclick={() => openFilters(false)}>Filters</Chip>
 				<!-- a note over the list has a menu of its own, More -->
 				{#if keeps}<MoreMenu label="Notes menu" items={more} />{/if}
@@ -475,10 +494,23 @@
 				{#each $virtualizer.getVirtualItems() as item (item.key)}
 					{@const row = rows[item.index]}
 					{#if row}
-						<div class="item" data-index={item.index} use:measure style:transform={`translateY(${item.start}px)`}>
+						<div class="item" class:tight={asList && row.kind === 'cards'} class:listed={asList} data-index={item.index} use:measure style:transform={`translateY(${item.start}px)`}>
 							{#if row.kind === 'header'}
 								<h2 class:first={row.first}>{row.label}</h2>
 							{:else}
+								{#if asList}
+									{@const n = row.notes[0]}
+									<div class="rows">
+										<NoteRow
+											note={n}
+											space={s.spaces.get(n.space)}
+											project={n.projectId ? s.projects.get(n.projectId) : undefined}
+											showSpace={scope.space == null}
+											armed={n.id === armed}
+											onopen={phone.current ? undefined : openNote}
+										/>
+									</div>
+								{:else}
 								<div class="grid" style:grid-template-columns={`repeat(${columns}, minmax(0, 1fr))`}>
 									{#each row.notes as n (n.id)}
 										<NoteCard
@@ -491,6 +523,7 @@
 										/>
 									{/each}
 								</div>
+								{/if}
 							{/if}
 						</div>
 					{/if}
@@ -521,13 +554,13 @@
 	/>
 {/if}
 
-{#if over && QuickView}
-	{#key over.id}
+{#if over && QuickView && shownId}
+	{#key shownId}
 		<QuickView
-			id={over.id}
+			id={shownId}
 			space={overNote ? (s.spaces.get(overNote.space) ?? null) : null}
 			full={covered}
-			startEditing={over.edit}
+			startEditing={over?.edit}
 			onfull={setFull}
 			onclose={closeNote}
 		/>
@@ -639,6 +672,53 @@
 		left: 0;
 		width: 100%;
 		padding-bottom: 14px;
+	}
+	/* one note per row: across the page, not wider than reads well */
+	.rows {
+		display: flex;
+		flex-direction: column;
+		max-width: 920px;
+		margin: 0 auto;
+	}
+	.item.tight {
+		padding-bottom: 8px;
+	}
+	/* Pinned and Others over the rows, where they start */
+	.listed h2 {
+		max-width: 920px;
+		margin-left: auto;
+		margin-right: auto;
+		padding-left: 4px;
+	}
+	/* the views of the header (Grid, List), as Tasks' List and Board */
+	.views {
+		height: 36px;
+		padding: 2px;
+		border-radius: 999px;
+		border: 1px solid var(--frame-outline);
+		display: flex;
+		gap: 2px;
+	}
+	.views button {
+		height: 30px;
+		padding: 0 13px 0 10px;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--frame-title);
+		font-size: 14px;
+		font-weight: 500;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.views button:hover {
+		background: var(--frame-hover);
+	}
+	.views button[aria-pressed='true'] {
+		background: var(--frame-pill);
+		color: var(--frame-on-pill);
+		font-weight: 700;
 	}
 	/* the cards of a row are as tall as its tallest: no holes between one row and the next */
 	.grid {

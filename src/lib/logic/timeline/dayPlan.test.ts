@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { SpaceId, TaskId } from '$lib/data/ids';
 import { NO_HABIT, type Task } from '$lib/data/tasks/Task';
-import { atTime, dateOf, isoTime, timeOfDay, type LocalDate } from '$lib/logic/time';
-import { planDay, type DayPlan } from './dayPlan';
+import { atTime, dateOf, isoTime, mondayOf, timeOfDay, type LocalDate } from '$lib/logic/time';
+import { hidesTask } from '$lib/logic/tasks/othersTasks';
+import { openByDay, planDay, type DayPlan } from './dayPlan';
 
 // the cases of DayPlanTest.kt
 const today = dateOf(2026, 11, 25);
@@ -145,5 +146,35 @@ describe('the plan of a day', () => {
 		const plan = planDay([task('Party', today, '11:00 PM', 180)], today, at(8));
 		expect(lines(plan)).toEqual(['now 08:00', 'free 08:00-23:00', '23:00 Party 180m']);
 		expect(plan.blocks[0].end).toBe(timeOfDay(23) + 180);
+	});
+});
+
+describe('What is shown', () => {
+	it("leaves out someone else's tasks, unless shown in a space of one's own (OthersTasksTest)", () => {
+		const mine = task('Mine', today, '', null, { who: 'me' });
+		const nobodys = task('Nobody’s', today, '', null, { who: '' });
+		const luca = task('Luca’s', today, '', null, { who: 'Luca' });
+		const shared = task('Anna’s, shared', today, '', null, { who: 'Anna', space: 's1' as SpaceId });
+		const memberOf = new Set(['s1' as SpaceId]);
+		const shown = (showWhereOwner: boolean) => [mine, nobodys, luca, shared].filter((t) => !hidesTask({ memberOf, showWhereOwner }, t)).map((t) => t.title);
+		expect(shown(false)).toEqual(['Mine', 'Nobody’s']);
+		expect(shown(true)).toEqual(['Mine', 'Nobody’s', 'Luca’s']);
+	});
+
+	it('counts the open tasks of each day, today with what is late', () => {
+		const tasks = [task('a'), task('b', today + 1), task('c', today + 1), task('late', today - 2), task('done', today + 1, '', null, { done: true })];
+		const open = openByDay(tasks, at(9));
+		expect(open.get(today)).toBe(2);
+		expect(open.get(today + 1)).toBe(2);
+		// late: counted on today, and still on its own day
+		expect(open.get(today - 2)).toBe(1);
+		expect(openByDay([], at(9)).size).toBe(0);
+	});
+
+	it('weeks start on Monday', () => {
+		// Wednesday 25 November 2026
+		expect(mondayOf(today)).toBe(dateOf(2026, 11, 23));
+		expect(mondayOf(dateOf(2026, 11, 23))).toBe(dateOf(2026, 11, 23));
+		expect(mondayOf(dateOf(2026, 11, 29))).toBe(dateOf(2026, 11, 23));
 	});
 });

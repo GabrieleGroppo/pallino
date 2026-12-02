@@ -113,7 +113,9 @@ test('the board of 10,000 tasks @perf', async ({ page, browserName }, info) => {
 	for (const [name, first] of groups) {
 		await page.waitForTimeout(400);
 		watched = await during(page, async () => {
-			// the first column of the new ones, drawn
+			// the first column of the new ones, drawn (the Group by chip's list opened before)
+			await page.getByRole('button', { name: /^Group by:/ }).click();
+			await expect(page.getByRole('menu', { name: 'Group by' })).toBeVisible();
 			ms = await clickUntil(page, 'Group by', name, `[data-column="${first}"]:first-child`);
 		});
 		measures[`group${name.replace(/ /g, '')}Ms`] = ms;
@@ -124,7 +126,8 @@ test('the board of 10,000 tasks @perf', async ({ page, browserName }, info) => {
 	Object.assign(measures, { groupWorstMs: worstGroup, groupFrameMs: worstGroupFrame, groupLongTaskMs: worstGroupLong });
 
 	// 3. a card dropped in another column: from the drop to the card there
-	await page.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Priority' }).click();
+	await page.getByRole('button', { name: /^Group by:/ }).click();
+	await page.getByRole('menu', { name: 'Group by' }).getByRole('menuitemradio', { name: 'Priority' }).click();
 	await expect(page.locator('[data-column="p4"] [data-task]').first()).toBeVisible();
 	await page.waitForTimeout(400);
 	const id = await page.locator('[data-column="p4"] [data-task]').first().getAttribute('data-task');

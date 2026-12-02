@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { start } from './helpers';
+import { lockNote, start, unlockNote } from './helpers';
 
 /* A long note: it opens where it was left, its timeline moves through it, and what is typed stays as it was typed. */
 
@@ -11,10 +11,11 @@ async function longNote(page: Page, title = 'The long one', body = LONG) {
 	await page.keyboard.press('n');
 	const add = page.getByRole('dialog', { name: 'Add' });
 	await add.getByRole('radio', { name: 'Note' }).click();
-	await add.getByLabel('Title').fill(title);
-	await add.getByLabel('Text').fill(body);
+	// a note is its text: its first heading leads, and names it
+	await add.getByRole('textbox', { name: 'Note text' }).fill(`# ${title}\n\n${body}`);
 	await add.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('article', { name: title })).toBeVisible();
+	await expect(page.locator('.cm-content')).toBeVisible();
 }
 
 const editorLine = (page: Page) => page.evaluate(() => {
@@ -24,11 +25,10 @@ const editorLine = (page: Page) => page.evaluate(() => {
 });
 
 test.describe('A long note', () => {
-	test('opens where it was left, to read and to write', async ({ page }) => {
+	test('opens where it was left, to read and to write (the phone’s 0.19)', async ({ page }) => {
 		await start(page);
 		await longNote(page);
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
-		await page.locator('.cm-content').waitFor();
+		await page.locator('.cm-content').click();
 		// the cursor goes into the middle of the note, and writes there
 		await page.keyboard.press('Control+End');
 		for (let i = 0; i < 12; i++) await page.keyboard.press('PageUp');
@@ -38,40 +38,41 @@ test.describe('A long note', () => {
 		expect(line).toContain('Left here.');
 		await page.waitForTimeout(900);
 
+		// opened again, written, it is there: E puts the cursor back where it was
 		await page.reload();
-		const left = page.locator('.preview').getByText('Left here.');
-		await expect(left).toBeInViewport();
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
 		await expect(page.locator('.cm-line').filter({ hasText: 'Left here.' })).toBeInViewport();
+		await page.keyboard.press('e');
+		await expect(page.locator('.cm-content')).toBeFocused();
 		expect(await editorLine(page)).toBe(line);
 		await page.keyboard.type(' And on.');
 		await expect(page.locator('.cm-line').filter({ hasText: 'Left here. And on.' })).toHaveCount(1);
 
-		// read elsewhere, Edit starts at what is being read
-		await page.getByRole('button', { name: 'Done' }).click();
+		// locked, it is read from there; read elsewhere, unlocking starts at what is being read
+		await lockNote(page);
+		await expect(page.locator('.preview').getByText('And on.')).toBeInViewport();
+		await page.waitForTimeout(600);
+		await page.reload();
 		await expect(page.locator('.preview').getByText('And on.')).toBeInViewport();
 		await page.locator('.preview').evaluate((el) => (el.scrollTop = 0));
 		await page.waitForTimeout(300);
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
-		await page.locator('.cm-content').waitFor();
-		await expect.poll(() => editorLine(page)).toContain('Part 1');
+		await page.getByRole('button', { name: 'Unlock to write' }).click();
+		await expect(page.locator('.cm-content')).toBeFocused();
+		await expect.poll(() => editorLine(page)).toContain('The long one');
 	});
 
 	test('a short note’s cursor is where it was', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Algorithms' }).click();
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.locator('[data-note][aria-label^="Algorithms"]').click();
 		await page.locator('.cm-content').waitFor();
 		await page.locator('.cm-line').nth(1).click();
 		await page.keyboard.press('End');
 		const line = await editorLine(page);
 		await page.waitForTimeout(700);
-		await page.getByRole('button', { name: 'Done' }).click();
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Algorithms' }).click();
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.locator('[data-note][aria-label^="Algorithms"]').click();
 		await page.locator('.cm-content').waitFor();
+		await page.keyboard.press('e');
 		expect(await editorLine(page)).toBe(line);
 		await page.keyboard.type('!');
 		expect(await editorLine(page)).toBe(`${line}!`);
@@ -81,51 +82,32 @@ test.describe('A long note', () => {
 		await start(page);
 		await longNote(page);
 		const timeline = page.getByRole('navigation', { name: 'Timeline of the note' });
-		await expect(timeline.getByRole('button')).toHaveCount(PARTS);
-		await timeline.getByRole('button', { name: 'Part 9' }).click();
-		await expect(page.locator('.preview').getByRole('heading', { name: 'Part 9' })).toBeInViewport();
-		await expect(timeline.getByRole('button', { name: 'Part 9' })).toHaveAttribute('aria-current', 'location');
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
-		await page.locator('.cm-content').waitFor();
+		await expect(timeline.getByRole('button')).toHaveCount(PARTS + 1);
 		await timeline.getByRole('button', { name: 'Part 3' }).click();
 		await expect(page.locator('.cm-line').filter({ hasText: /^## Part 3$/ })).toBeInViewport();
 		expect(await editorLine(page)).toBe('## Part 3');
+		await lockNote(page);
+		await timeline.getByRole('button', { name: 'Part 9' }).click();
+		await expect(page.locator('.preview').getByRole('heading', { name: 'Part 9' })).toBeInViewport();
+		await expect(timeline.getByRole('button', { name: 'Part 9' })).toHaveAttribute('aria-current', 'location');
 		// a short note has none
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
-		await expect(page.locator('.pane h1')).toBeVisible();
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await expect(page.getByRole('article', { name: 'Passport renewal' })).toBeVisible();
 		await page.waitForTimeout(400);
 		await expect(timeline).toHaveCount(0);
 	});
 
-	test('its title goes with the text, reading and writing, and comes back at the top', async ({ page }) => {
+	test('no title over its text: its first heading leads, its name is in Rename', async ({ page }) => {
 		await start(page);
 		await longNote(page);
-		const title = page.locator('.pane h1');
-		const preview = page.locator('.preview');
-		await expect(title).toBeInViewport();
-		// the text starts under it
-		const first = preview.getByRole('heading', { name: 'Part 1', exact: true });
-		expect((await first.boundingBox())!.y).toBeGreaterThan((await title.boundingBox())!.y + 30);
-		await preview.evaluate((el) => (el.scrollTop = 1500));
-		await expect(title).not.toBeInViewport();
-		await preview.evaluate((el) => (el.scrollTop = 0));
-		await expect(title).toBeInViewport();
-		// one point of the timeline puts its heading at the top, not under the title
-		await page.getByRole('navigation', { name: 'Timeline of the note' }).getByRole('button', { name: 'Part 9' }).click();
-		await expect(title).not.toBeInViewport();
-		const top = async () => (await preview.getByRole('heading', { name: 'Part 9', exact: true }).boundingBox())!.y - (await preview.boundingBox())!.y;
-		await expect.poll(async () => Math.abs(await top())).toBeLessThan(60);
-
-		await preview.evaluate((el) => (el.scrollTop = 0));
-		await page.waitForTimeout(300);
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
-		await page.locator('.cm-content').waitFor();
-		const field = page.getByLabel('Title');
-		await expect(field).toBeInViewport();
+		await expect(page.locator('.pane h1')).toHaveCount(0);
+		await expect(page.getByLabel('Title')).toHaveCount(0);
+		const lead = page.locator('.cm-line.cm-live-h1').filter({ hasText: 'The long one' });
+		await expect(lead).toBeInViewport();
 		const write = page.locator('.write');
 		await write.evaluate((el) => (el.scrollTop = 1500));
-		await expect(field).not.toBeInViewport();
+		await expect(lead).not.toBeInViewport();
 		// only the lines in view are drawn, however long the note
 		expect(await page.locator('.cm-line').count()).toBeLessThan(200);
 		// what is written at the end stays in sight
@@ -133,11 +115,24 @@ test.describe('A long note', () => {
 		await page.keyboard.press('Control+End');
 		await page.keyboard.type(' The very end.');
 		await expect(page.locator('.cm-line').filter({ hasText: 'The very end.' })).toBeInViewport();
-		await write.evaluate((el) => (el.scrollTop = 0));
-		await expect(field).toBeInViewport();
-		await field.fill('Another name');
-		await page.getByRole('button', { name: 'Done' }).click();
-		await expect(page.locator('.pane h1')).toHaveText('Another name');
+		// one point of the timeline puts its heading at the top
+		await lockNote(page);
+		const preview = page.locator('.preview');
+		await page.getByRole('navigation', { name: 'Timeline of the note' }).getByRole('button', { name: 'Part 9' }).click();
+		const top = async () => (await preview.getByRole('heading', { name: 'Part 9', exact: true }).boundingBox())!.y - (await preview.boundingBox())!.y;
+		await expect.poll(async () => Math.abs(await top())).toBeLessThan(60);
+		// its name: it followed the text, and another one is given in Rename
+		await page.getByRole('button', { name: 'More', exact: true }).click();
+		await page.getByRole('menuitem', { name: 'Rename' }).click();
+		const rename = page.getByRole('dialog', { name: 'Rename note' });
+		await expect(rename.getByLabel('Name')).toHaveValue('');
+		await expect(rename).toContainText('“The long one”');
+		await rename.getByLabel('Name').fill('Another name');
+		await rename.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByRole('article', { name: 'Another name' })).toBeVisible();
+		// the text is as it was, its heading first: the preview has scrolled past it (and draws only what is in sight),
+		// the timeline of the note has it
+		await expect(page.getByRole('navigation', { name: 'Timeline of the note' }).getByRole('button').first()).toHaveText('The long one');
 	});
 
 	test('its text goes to the bottom, under what floats there, and its end comes up over it', async ({ page }) => {
@@ -148,15 +143,6 @@ test.describe('A long note', () => {
 			const box = (await page.locator(what).boundingBox())!;
 			return box.y + box.height;
 		};
-		expect(Math.abs((await bottom('.preview')) - (pane.y + pane.height))).toBeLessThan(2);
-		const edit = page.getByRole('button', { name: 'Edit', exact: true });
-		await page.locator('.preview').evaluate((el) => (el.scrollTop = el.scrollHeight));
-		const last = page.locator('.preview').getByText(`Part ${PARTS}, line ${LINES}: some words to read.`);
-		await expect(last).toBeInViewport();
-		await expect.poll(async () => (await last.boundingBox())!.y + (await last.boundingBox())!.height < (await edit.boundingBox())!.y).toBe(true);
-
-		await edit.click();
-		await page.locator('.cm-content').waitFor();
 		expect(Math.abs((await bottom('.write')) - (pane.y + pane.height))).toBeLessThan(2);
 		// a line written at the bottom isn't under the bar
 		await page.locator('.cm-content').click();
@@ -165,16 +151,21 @@ test.describe('A long note', () => {
 		const bar = (await page.getByRole('toolbar', { name: 'Formatting' }).boundingBox())!;
 		const cursor = (await page.locator('.cm-cursor').first().boundingBox())!;
 		expect(cursor.y + cursor.height).toBeLessThanOrEqual(bar.y);
-		// and the bar is in the middle, with Done at the end
+		// and the bar is in the middle
 		expect(Math.abs(bar.x + bar.width / 2 - (pane.x + pane.width / 2))).toBeLessThan(4);
+		// locked, the preview goes to the bottom too, its end in sight
+		await lockNote(page);
+		expect(Math.abs((await bottom('.preview')) - (pane.y + pane.height))).toBeLessThan(2);
+		await page.locator('.preview').evaluate((el) => (el.scrollTop = el.scrollHeight));
+		await expect(page.locator('.preview').getByText(`Part ${PARTS}, line ${LINES}: some words to read.`)).toBeInViewport();
 	});
 
 	test('a deleted note leaves no place behind', async ({ page }) => {
 		await start(page);
 		await longNote(page);
-		await page.locator('.preview').evaluate((el) => (el.scrollTop = 3000));
+		await page.locator('.write').evaluate((el) => (el.scrollTop = 3000));
 		await expect.poll(() => page.evaluate(() => localStorage.getItem('pallino.notePlaces') ?? '{}')).not.toBe('{}');
-		await page.getByRole('button', { name: 'More' }).click();
+		await page.getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Delete' }).click();
 		await page.getByRole('dialog', { name: /^Delete/ }).getByRole('button', { name: 'Delete' }).click();
 		await expect(page.getByText('Deleted “The long one”')).toBeVisible();
@@ -186,8 +177,8 @@ test.describe('What is typed', () => {
 	test('stays as it was typed while it is saved, with one cursor', async ({ page, browserName }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		await unlockNote(page);
 		await page.locator('.cm-content').click();
 		await page.keyboard.press('Control+End');
 		if (browserName === 'chromium') await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });

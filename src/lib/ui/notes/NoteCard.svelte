@@ -46,20 +46,42 @@
 		const st = noteStats(note.preview);
 		return st.todos > 0 ? `${st.todos - st.todosOpen}/${st.todos}` : null;
 	});
+	/** A title over the text: a list's, and a bookmark's page. */
+	const titled = $derived(note.type === 'list' || preview.bookmark != null);
 	let host = $derived(preview.bookmark ? new URL(preview.bookmark.url).hostname.replace(/^www\./, '') : '');
 </script>
 
 {#snippet code(b: DrawnBlock)}<code>{b.raw?.split('\n').slice(0, 3).join('\n')}</code>{/snippet}
 
-<a class="card" class:armed href={noteHref(note.id)} style={spaceStyle(space)} data-note={note.id} {onclick}>
-	<div class="head">
-		<span class="title">
-			{#if note.type === 'bookmark'}<Icon name="bookmark" size={18} />{:else if note.type === 'list'}<Icon name="lists" size={18} />{/if}
-			{note.title}
-		</span>
-		{#if note.pinned}<Icon name="pin" size={18} label="Pinned" />{/if}
-	</div>
-	<div class="rule"></div>
+<!--
+	No title over a note's text (NoteViews.kt, since the phone's 0.20): its first heading leads, a little bigger; its name
+	is what the card is called. A list has its title over its items, which alone don't say what it is; a bookmark its
+	page's.
+-->
+<a
+	class="card"
+	class:armed
+	class:pinned={note.pinned}
+	href={noteHref(note.id)}
+	style={spaceStyle(space)}
+	data-note={note.id}
+	aria-label={titled ? undefined : note.title}
+	{onclick}
+>
+	{#if titled}
+		<div class="head">
+			<span class="title">
+				{#if note.type === 'bookmark'}<Icon name="bookmark" size={18} />{:else}<Icon name="lists" size={18} />{/if}
+				{preview.bookmark?.title || note.title}
+			</span>
+		</div>
+		{#if note.type === 'list'}<div class="rule"></div>{/if}
+	{/if}
+	{#if note.pinned}<span class="pin"><Icon name="pin" size={18} label="Pinned" /></span>{/if}
+	{#if !titled && preview.blocks.length === 0}
+		<!-- nothing written yet: its name, faint, so the card isn't blank -->
+		<div class="text unwritten">{note.title}</div>
+	{/if}
 	{#if preview.bookmark}
 		{#if preview.bookmark.imageUrl}
 			<img src={preview.bookmark.imageUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />
@@ -70,7 +92,14 @@
 	{#if preview.blocks.length > 0}
 		<div class="text">
 			{#each preview.blocks as b (b.line)}
-				<div class="line" class:todo={b.kind === 'Todo'} class:done={b.done} class:heading={b.kind === 'H1' || b.kind === 'H2' || b.kind === 'H3'} style:padding-left={`${b.level * 14}px`}>
+				<div
+					class="line"
+					class:todo={b.kind === 'Todo'}
+					class:done={b.done}
+					class:heading={b.kind === 'H1' || b.kind === 'H2' || b.kind === 'H3'}
+					class:lead={b.kind === 'H1'}
+					style:padding-left={`${b.level * 14}px`}
+				>
 					{#if b.kind === 'Bullet'}•&nbsp;{:else if b.kind === 'Todo'}<span class="box" class:ticked={b.done}></span>{:else if b.kind === 'Numbered'}{b.marker}&nbsp;{/if}
 					{#if isDiagram(b)}<NoteDiagram card source={b.raw ?? ''}>{@render code(b)}</NoteDiagram>
 					{:else if b.kind === 'Code'}{@render code(b)}
@@ -111,6 +140,7 @@
 		opacity: 0.8;
 	}
 	.card {
+		position: relative;
 		text-decoration: none;
 		background: var(--tint);
 		color: var(--ink);
@@ -205,6 +235,26 @@
 	}
 	.line.heading {
 		font-weight: 700;
+	}
+	/* a first-level heading as big as a list's title: it is what leads a note */
+	.line.lead {
+		font-size: 16px;
+		line-height: 1.35;
+	}
+	.unwritten {
+		opacity: 0.6;
+	}
+	.pin {
+		position: absolute;
+		top: 15px;
+		right: 14px;
+		display: flex;
+	}
+	/* the pin's room, on the first line */
+	.pinned > .head,
+	.pinned > .unwritten,
+	.pinned > .text > .line:first-child {
+		padding-right: 22px;
 	}
 	/* a quote's bar; a callout's in its kind's colour, with its title (NoteViews.kt) */
 	.quote {
@@ -313,21 +363,27 @@
 		margin-left: auto;
 		opacity: 0.8;
 	}
-	/* low colour: a neutral chip with the page's text; the space's name and dot keep its colour (Space.cardBg) */
-	:global(:root[data-colour='low']) .card {
+	/*
+	 * Low and high colour: a neutral chip with the page's text; the space's name and dot keep its colour (Space.cardBg).
+	 * Extra high: a soft gradient of the space's tint, with its ink (Space.cardBrush, Space.onCard).
+	 */
+	:global(:root:not([data-colour='extra'])) .card {
 		background: var(--chip);
 		color: var(--text);
 		--ground: var(--chip);
 		--diagram-fill: color-mix(in srgb, var(--text) 10%, var(--chip));
 	}
-	:global(:root[data-colour='low']) .rule {
+	:global(:root:not([data-colour='extra'])) .rule {
 		background: color-mix(in srgb, var(--text) 18%, transparent);
 	}
-	:global(:root[data-colour='low']) .where {
+	:global(:root:not([data-colour='extra'])) .where {
 		color: var(--ink);
 	}
-	:global(:root[data-colour='low']) .chip {
+	:global(:root:not([data-colour='extra'])) .chip {
 		color: var(--text);
+	}
+	:global(:root[data-colour='extra']) .card {
+		background: linear-gradient(135deg, var(--tint), color-mix(in srgb, var(--tint) 40%, var(--tint-faint)));
 	}
 	@media (max-width: 860px) {
 		.card {
@@ -341,7 +397,8 @@
 		.card:active {
 			transform: scale(0.985);
 		}
-		.title {
+		.title,
+		.line.lead {
 			font-size: 15px;
 		}
 		.text {

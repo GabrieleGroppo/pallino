@@ -61,7 +61,7 @@ export async function restoreBackup(page: Page, file: string) {
 /** High colour on (Profile): the spaces' colours on the frame and the headers, which start grey. Leaves the page on Profile. */
 export async function highColour(page: Page) {
 	await page.goto('/profile');
-	await page.getByLabel('High colour').check();
+	await page.getByRole('radiogroup', { name: 'Colour' }).getByRole('radio', { name: 'High', exact: true }).click();
 	await expect(page.locator('html')).not.toHaveAttribute('data-colour', 'low');
 }
 
@@ -74,4 +74,33 @@ export async function openSpace(page: Page, name: string) {
 	if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
 	await expect(card.getByLabel('Space name')).toBeVisible();
 	return card;
+}
+
+/** The note open on the page, shown: unlocked or locked. */
+const noteLock = (page: Page) => page.getByRole('button', { name: /^(Unlock to write|Lock: read only)$/ });
+
+/**
+ * The open note to be written in (since the phone's 0.22 a note opens written, Live; a list or a bookmark opens locked):
+ * unlocked, its text there.
+ */
+export async function unlockNote(page: Page) {
+	await expect(noteLock(page)).toBeVisible();
+	const unlock = page.getByRole('button', { name: 'Unlock to write' });
+	if (await unlock.isVisible()) await unlock.click();
+	await expect(page.locator('.cm-content')).toBeVisible();
+}
+
+/** The open note locked: only read, its preview. */
+export async function lockNote(page: Page) {
+	await page.getByRole('button', { name: 'Lock: read only' }).click();
+	await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
+	await expect(page.locator('.cm-content')).toHaveCount(0);
+}
+
+/** The open note written as Markdown, its marks as they are written (⋯ → Markdown): kept for it in this browser. */
+export async function markdownMode(page: Page) {
+	await expect(noteLock(page)).toBeVisible();
+	await page.getByRole('button', { name: 'More', exact: true }).click();
+	await page.getByRole('menuitemradio', { name: /^Markdown/ }).click();
+	await expect(page.locator('.cm-content')).toBeVisible();
 }

@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
-	import type { ProjectId, SpaceId } from '$lib/data/ids';
+	import type { NoteId, ProjectId, SpaceId } from '$lib/data/ids';
 	import type { NoteType } from '$lib/data/notes/Note';
-	import { settingsFromRows } from '$lib/data/settings/AppSettings';
+	import { first } from '$lib/data/Flow';
+	import { DAY_PART_ORDER, dayPartAt, settingsFromRows } from '$lib/data/settings/AppSettings';
 	import type { Space } from '$lib/data/spaces/Space';
 	import {
 		MODE_WORDS,
@@ -17,7 +18,19 @@
 		type ModeWord
 	} from '$lib/logic/add/AddCommands';
 	import { bookmarkUrl, writeBookmark } from '$lib/logic/notes/bookmarks';
-	import { TaskParse, personTokenAtCursor, projectSlug, projectTokenAtCursor } from '$lib/logic/tasks/TaskLanguage';
+	import { LIST_STYLES, listBody, listItems, type ListStyle } from '$lib/logic/notes/NoteLanguage';
+	import { LIST_STYLE_ICON, LIST_STYLE_LABEL } from '$lib/ui/notes/listStyles';
+	import { TaskParse, dateWordFor, personTokenAtCursor, prioLabel, projectSlug, projectTokenAtCursor, type TaskMark } from '$lib/logic/tasks/TaskLanguage';
+	import { durationLabel, durationSuggestions, durationToken } from '$lib/logic/tasks/durations';
+	import { reminderLabel, reminderSuggestions } from '$lib/logic/tasks/reminders';
+	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
+	import { dateOf, dayOfMoment, timeOfMoment } from '$lib/logic/time';
+	import { removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
+	import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
+	import FormatBar from '$lib/ui/notes/FormatBar.svelte';
+	import NoteEditor from '$lib/ui/notes/NoteEditor.svelte';
+	import type { FormatCommand, FormatState } from '$lib/ui/notes/codemirror';
+	import type { LiveHandlers } from '$lib/ui/notes/live';
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import { grow } from '$lib/ui/components/grow';
 	import Icon from '$lib/ui/components/Icon.svelte';
@@ -49,6 +62,8 @@
 	let title = $state('');
 	let body = $state('');
 	let url = $state('');
+	/** How a list's items are written: ticks, dots or numbers (ListDraft.style); ticks to start with, as on the phone. */
+	let listStyleChosen = $state<ListStyle>('Checks');
 	let places = $state<string[]>([]);
 	let values = $state<Record<string, string>>({});
 
@@ -68,7 +83,10 @@
 	function chooseSpace(id: SpaceId) {
 		spaceId = id;
 		projectId = scope.space === id ? scope.project : null;
+		spaceMenu = false;
 	}
+	/** The spaces' menu, under the space (CaptureScreen.kt since 0.22): each with its colour. */
+	let spaceMenu = $state(false);
 
 	/*
 	 * What is written stays until it is saved, as on the phone: closing Add (Esc, a click outside) or reloading the
@@ -86,6 +104,7 @@
 		title: string;
 		body: string;
 		url: string;
+		listStyle?: ListStyle;
 	}
 	const hasWords = (d: Pick<Draft, 'text' | 'title' | 'body' | 'url'>) => [d.text, d.title, d.body, d.url].some((x) => x.trim() !== '');
 	let restored = false;
@@ -107,7 +126,7 @@
 
 	// written as it changes; an empty form leaves nothing behind
 	$effect(() => {
-		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, title, body, url };
+		const d: Draft = { mode: current, space: spaceId, project: projectId, from, text, title, body, url, listStyle: listStyleChosen };
 		if (!restored || saving) return;
 		try {
 			if (hasWords(d)) localStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -133,6 +152,7 @@
 					title = d.title;
 					body = d.body;
 					url = d.url;
+					if (d.listStyle && LIST_STYLES.includes(d.listStyle)) listStyleChosen = d.listStyle;
 					spaceId = d.space;
 					projectId = d.project ?? null;
 					from = d.from ?? shown;
@@ -214,17 +234,25 @@
 	 * The kind changed by a word ("nn "): what it was, to give it back with Backspace right after, or with Undo
 	 * before anything else is written.
 	 */
-	let switched = $state.raw<{ mode: Mode; word: string; field: Field; at: number; text: string; title: string; url: string } | null>(null);
+	let switched = $state.raw<{ mode: Mode; word: string; field: Field; at: number; text: string; title: string; url: string; body: string } | null>(null);
 	/** A word given back: while it is there, it is a word, not a command. */
 	let keptWord: { field: Field; at: number; word: string } | null = null;
 
 	function switchKind(f: Field, w: ModeWord) {
-		const before = { mode: current, word: w.word, field: f, at: w.cursor + w.word.length, text, title, url };
+		const before = { mode: current, word: w.word, field: f, at: w.cursor + w.word.length, text, title, url, body };
 		// the field as it was before the space: the word back in its place
 		const value = valueOf(f);
 		before[f] = value.slice(0, w.cursor) + w.word + value.slice(w.cursor + w.word.length + 1);
-		const to = firstField(w.mode, w.text);
 		current = w.mode;
+		if (w.mode === 'note') {
+			// a note is its text (since the phone's 0.20): what was written goes on in it, in its editor
+			setValue(f, '');
+			body = carried(body, w.text);
+			void tick().then(() => noteEditor?.focus());
+			switched = before;
+			return;
+		}
+		const to = firstField(w.mode, w.text);
 		if (to === f) {
 			setValue(f, w.text);
 			place(f, w.cursor);
@@ -242,7 +270,7 @@
 		if (!s) return;
 		switched = null;
 		current = s.mode;
-		({ text, title, url } = s);
+		({ text, title, url, body } = s);
 		keptWord = { field: s.field, at: s.at - s.word.length, word: s.word };
 		place(s.field, s.at);
 	}
@@ -278,7 +306,7 @@
 		insert?: string;
 	}
 	interface Suggestions {
-		kind: 'space' | 'project' | 'person';
+		kind: 'space' | 'project' | 'person' | 'reminder' | 'duration' | 'tag' | 'place';
 		/** Where what they take the place of starts (its / & or @), up to the cursor. */
 		start: number;
 		items: Suggestion[];
@@ -313,8 +341,64 @@
 				.map((p) => ({ key: p.label, label: p.label, insert: `@${p.name} ` }));
 			return items.length === 0 ? null : { kind: 'person', start: at - person.length - 1, items, id: `person:${at}:${person}` };
 		}
+		// what follows ; ~ # and "at", as Add's shortcuts start them (CaptureScreen.kt since 0.22): the choices follow
+		// what is typed after them
+		const before = value.slice(0, at);
+		const reminder = /(?:^|\s);([^;\n]{0,24})$/u.exec(before);
+		if (reminder) {
+			// one written whole already is not offered again
+			const items = reminderSuggestions(reminder[1], parse?.dateSet ?? false, timeOfMoment(app.clock.now()))
+				.filter((r) => r.token !== reminder[1].trim().toLowerCase())
+				.map((r) => ({ key: r.token, label: r.label, insert: `;${r.token} ` }));
+			return items.length === 0 ? null : { kind: 'reminder', start: at - reminder[1].length - 1, items, id: `reminder:${at}:${reminder[1]}` };
+		}
+		const duration = /(?:^|\s)~(\S{0,6})$/u.exec(before);
+		if (duration) {
+			const items = durationSuggestions(duration[1])
+				.filter((m) => durationToken(m).toLowerCase() !== duration[1].toLowerCase())
+				.map((m) => ({ key: String(m), label: durationLabel(m), insert: `~${durationToken(m)} ` }));
+			return items.length === 0 ? null : { kind: 'duration', start: at - duration[1].length - 1, items, id: `duration:${at}:${duration[1]}` };
+		}
+		const tag = /(?:^|\s)#([\p{L}\p{N}_-]{0,30})$/u.exec(before);
+		if (tag) {
+			void loadTags();
+			const typed = tag[1].toLowerCase();
+			const items = knownTags
+				.filter((t) => t.toLowerCase().startsWith(typed) && t.toLowerCase() !== typed)
+				.slice(0, 8)
+				.map((t) => ({ key: t, label: `#${t}`, insert: `#${t} ` }));
+			return items.length === 0 ? null : { kind: 'tag', start: at - tag[1].length - 1, items, id: `tag:${at}:${tag[1]}` };
+		}
+		const where = /(?:^|\s)(at\s+)([^\s\d][^\s]*)?$/iu.exec(before);
+		if (where && places.length > 0) {
+			const typed = (where[2] ?? '').toLowerCase();
+			const items = places
+				.filter((p) => p.toLowerCase().startsWith(typed) && p.toLowerCase() !== typed)
+				.slice(0, 8)
+				.map((p) => ({ key: p, label: p, insert: `at ${p} ` }));
+			const start = at - where[1].length - (where[2] ?? '').length;
+			return items.length === 0 ? null : { kind: 'place', start, items, id: `place:${at}:${typed}` };
+		}
 		return null;
 	});
+
+	// ---- the tags of the space, the most used first: what Tags offers (read when it is needed, not watched) ----
+	let knownTags = $state.raw<string[]>([]);
+	let tagsOf: SpaceId | null = null;
+	async function loadTags() {
+		const sp = space?.id ?? null;
+		if (!sp || tagsOf === sp) return;
+		tagsOf = sp;
+		const [tasks, notes] = await Promise.all([first(app.tasks.observeTasks()), first(app.notes.observeNoteHeaders())]);
+		const count = new Map<string, { tag: string; n: number }>();
+		for (const t of [...tasks.filter((x) => x.space === sp).map((x) => x.tags), ...notes.filter((x) => x.space === sp).map((x) => x.tags)].flat()) {
+			const k = t.toLowerCase();
+			const c = count.get(k) ?? { tag: t, n: 0 };
+			c.n++;
+			count.set(k, c);
+		}
+		if (tagsOf === sp) knownTags = [...count.values()].sort((a, b) => b.n - a.n).map((c) => c.tag);
+	}
 	/** Hidden with Esc, until something else is typed. */
 	let dismissed = $state<string | null>(null);
 	const suggestions = $derived(offered && offered.id !== dismissed ? offered : null);
@@ -397,7 +481,10 @@
 	/** The fields' own events: where the cursor is, what was typed, the keys of the commands. */
 	function field(f: Field) {
 		return {
-			oninput: (e: Event) => typed(f, e),
+			oninput: (e: Event) => {
+				if (f === 'text') rememberTyping((e.currentTarget as HTMLTextAreaElement).value);
+				typed(f, e);
+			},
 			onkeyup: (e: KeyboardEvent) => {
 				if (e.key.startsWith('Arrow') && suggestions) return;
 				follow(f, e);
@@ -437,6 +524,7 @@
 			const made = await app.tasks.add(t, parse.projectToken);
 			const undo = async () => void (await app.tasks.deleteTree(made.id));
 			text = '';
+			forgetHistory();
 			// emptying the field forgets the one before; this one comes after
 			await tick();
 			if (open) added = { where, undo };
@@ -446,16 +534,17 @@
 		let noteBody = body;
 		const type: NoteType = current === 'bookmark' ? 'bookmark' : current === 'list' ? 'list' : 'note';
 		if (current === 'list') {
-			// one item a line; one written further in is under the one above, as in the list's editor
-			noteBody = body
+			// one item a line; one written further in is under the one above, as in the list's editor; each in the style
+			// chosen, whatever mark it was written with ("- milk", "1. milk", "- [x] milk" keeps its tick as a tick)
+			const lines = body
 				.split('\n')
 				.filter((l) => l.trim() !== '')
 				.map((l) => {
-					const indent = /^[ \t]*/.exec(l)![0];
 					const item = l.trim();
-					return (indent === '' ? '' : '  ') + (/^[-*+] /.test(item) ? item : `- [ ] ${item}`);
-				})
-				.join('\n');
+					const marked = /^([-*+] |\d+[.)]\s)/.test(item) ? item : `- ${item}`;
+					return (/^[ \t]/.test(l) ? '  ' : '') + marked;
+				});
+			noteBody = listBody(listItems(lines.join('\n')), listStyleChosen);
 		}
 		if (current === 'bookmark') {
 			const link = bookmarkUrl(url);
@@ -471,7 +560,8 @@
 		const n = await app.notes
 			.add({
 				space: space.id,
-				title: current === 'bookmark' ? '' : kept.title,
+				// a note is its text: its name is taken from it (since the phone's 0.20); a list has its title
+				title: current === 'list' ? kept.title : '',
 				body: noteBody,
 				pinned: false,
 				projectId: project?.id ?? null,
@@ -496,14 +586,388 @@
 	});
 
 	const canSave = $derived(
-		current === 'task' ? !!parse : current === 'bookmark' ? bookmarkUrl(url) != null : title.trim() !== '' || body.trim() !== ''
+		current === 'task' ? !!parse : current === 'bookmark' ? bookmarkUrl(url) != null : current === 'note' ? body.trim() !== '' : title.trim() !== '' || body.trim() !== ''
 	);
-</script>
 
+	// ---- a task's bar (CaptureScreen.kt, AddShortcuts.kt since 0.22): its project and shortcuts, each opening its
+	// choices right above the bar, writing in the task what would be typed ----
+
+	type Shortcut = 'project' | 'date' | 'priority' | 'reminder' | 'deadline' | 'duration' | 'tags' | 'person' | 'place' | 'repeat';
+	/** The choices open above the bar. */
+	let opened = $state<Shortcut | null>(null);
+	$effect(() => {
+		// another kind, or Add closed or opened: they go
+		void current;
+		void open;
+		untrack(() => {
+			opened = null;
+			spaceMenu = false;
+		});
+	});
+
+	// what the task was, for Undo and Redo on its bar: each choice is a step of its own, typing a step a pause long
+	let past: string[] = [];
+	let future: string[] = [];
+	let steps = $state(0);
+	let lastTyped = 0;
+	/** The task's text as it was before the last key: kept with the step it was. */
+	let before = '';
+	function forgetHistory() {
+		past = [];
+		future = [];
+		before = text;
+		steps++;
+	}
+	/** A key typed in the task, which is now [value]: what it was is a step back, unless the last key was a moment ago. */
+	function rememberTyping(value: string) {
+		const now = Date.now();
+		if (now - lastTyped > 800 || past.length === 0) past.push(before);
+		if (past.length > 100) past.shift();
+		lastTyped = now;
+		future = [];
+		before = value;
+		steps++;
+	}
+	/** Writes [next] as the task, a step of Undo of its own, the cursor at its end. */
+	function writeTask(next: string) {
+		if (next === text) return;
+		past.push(text);
+		future = [];
+		lastTyped = 0;
+		text = next;
+		before = next;
+		steps++;
+		place('text', next.length);
+	}
+	function undo() {
+		const last = past.pop();
+		if (last == null) return;
+		future.push(text);
+		text = before = last;
+		steps++;
+		place('text', last.length);
+	}
+	function redo() {
+		const next = future.pop();
+		if (next == null) return;
+		past.push(text);
+		text = before = next;
+		steps++;
+		place('text', next.length);
+	}
+	const canUndo = $derived(steps >= 0 && past.length > 0);
+	const canRedo = $derived(steps >= 0 && future.length > 0);
+
+	/** A shortcut of the bar: what it is, its icon, what it shows when written. */
+	interface BarShortcut {
+		id: Shortcut;
+		label: string;
+		icon: string;
+		set: boolean;
+		value: string;
+		/** What it starts in the task while it is written: its choices follow what is typed after it. */
+		starts?: string;
+	}
+	const today = $derived(dayOfMoment(app.clock.now()));
+	const shortcuts = $derived.by((): BarShortcut[] => {
+		const p = parse;
+		const reminder = p?.reminders[0];
+		return [
+			{ id: 'date', label: 'Date', icon: 'calendar', set: p?.dateSet ?? false, value: p?.dateVal ?? '' },
+			{ id: 'priority', label: 'Priority', icon: 'flag', set: p?.prio != null, value: p?.prioVal ?? '' },
+			{ id: 'reminder', label: 'Reminder', icon: 'bell', set: reminder != null, value: reminder ? reminderLabel(reminder, today) : '', starts: ';' },
+			{ id: 'deadline', label: 'Deadline', icon: 'deadline', set: p?.deadlineSet ?? false, value: p?.deadlineVal ?? '' },
+			{ id: 'duration', label: 'Duration', icon: 'hourglass', set: p?.durationMinutes != null, value: p?.durationMinutes != null ? durationLabel(p.durationMinutes) : '', starts: '~' },
+			{ id: 'tags', label: 'Tags', icon: 'tag', set: (p?.tags.length ?? 0) > 0, value: p?.tagVal ?? '', starts: '#' },
+			{ id: 'person', label: 'Person', icon: 'person', set: p?.who != null, value: p?.whoVal ?? '', starts: '@' },
+			{ id: 'place', label: 'Place', icon: 'place', set: p?.location != null, value: p?.locVal ?? '', starts: 'at ' },
+			{ id: 'repeat', label: 'Repeat', icon: 'repeat', set: p?.recurrence != null, value: p?.recurrence ? recurrenceLabel(p.recurrence) : '' }
+		];
+	});
+
+	/**
+	 * A shortcut tapped: its choices above the bar, or closed if they were. Reminder, Duration, Tags, Person and Place
+	 * not written yet start their ; ~ # @ or "at" in the task, and the choices follow what is typed after it.
+	 */
+	function tapShortcut(s: BarShortcut) {
+		if (opened === s.id) {
+			opened = null;
+			return;
+		}
+		if (s.starts && (!s.set || s.id === 'tags')) {
+			opened = null;
+			const at = caret?.field === 'text' ? caret.at : text.length;
+			const lead = at > 0 && !/\s$/u.test(text.slice(0, at)) ? ' ' : '';
+			const next = text.slice(0, at) + lead + s.starts + text.slice(at);
+			past.push(text);
+			future = [];
+			text = before = next;
+			steps++;
+			dismissed = null;
+			place('text', at + lead.length + s.starts.length);
+			if (s.id === 'tags') void loadTags();
+			return;
+		}
+		if (s.id === 'tags') void loadTags();
+		opened = s.id;
+	}
+
+	interface Choice {
+		label: string;
+		icon: string;
+		on?: boolean;
+		/** What it writes; a day or a time to pick first, from the browser's calendar or clock. */
+		act?: () => void;
+		pick?: { kind: 'date' | 'time'; then: (value: string) => void };
+	}
+	interface Choices {
+		title: string;
+		groups: { name: string | null; items: Choice[] }[];
+		/** Takes away what is written. */
+		remove?: () => void;
+		empty?: string;
+		/** Open after a choice, to choose a time after the day. */
+		stay?: boolean;
+	}
+	/** A day picked in the calendar, as a word the task reads ("5/12", "tomorrow"). */
+	const dayWord = (iso: string) => {
+		const [y, m, d] = iso.split('-').map(Number);
+		return dateWordFor(dateOf(y, m, d), today);
+	};
+	/** "17:30" from the clock, as the task reads it. */
+	const timeWord = (hhmm: string) => hhmm.replace(/^0(\d)/u, '$1');
+	const clockWord = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+	const REPEATS = ['every day', 'every weekday', 'every week', 'every month', 'every year'];
+
+	const choices = $derived.by((): Choices | null => {
+		const p = parse ?? new TaskParse(text, places, app.clock.now(), settingsFromRows(values).dayParts);
+		const write = (next: string) => writeTask(next);
+		switch (opened) {
+			case 'project':
+				return {
+					title: 'Project',
+					groups: [
+						{
+							name: null,
+							items: [
+								{ label: 'Inbox', icon: 'inbox', on: !written && project == null, act: () => setProject(null) },
+								...projects.map((x) => ({ label: x.name, icon: 'folder', on: written == null && project?.id === x.id, act: () => setProject(x.id) }))
+							]
+						}
+					]
+				};
+			case 'date': {
+				const days: [string, string][] = [['Today', 'today'], ['Tomorrow', 'tomorrow'], ['This weekend', 'sat'], ['Next week', 'next week']];
+				const parts = settingsFromRows(values).dayParts;
+				return {
+					title: 'Date',
+					stay: true,
+					remove: p.dateSet ? () => write(p.withoutDate()) : undefined,
+					groups: [
+						{
+							name: 'Day',
+							items: [
+								...days.map(([label, word]) => ({ label, icon: 'calendar', on: p.dateWord === word, act: () => write(p.withDate(word)) })),
+								{ label: 'Pick a date…', icon: 'calendar', pick: { kind: 'date' as const, then: (v: string) => write(p.withDate(dayWord(v))) } }
+							]
+						},
+						{
+							name: 'Time',
+							items: [
+								...DAY_PART_ORDER.map((part) => {
+									const at = clockWord(dayPartAt(parts, part));
+									return { label: `${part} · ${at}`, icon: 'clock', on: p.time === at, act: () => write(p.withTime(at)) };
+								}),
+								{ label: 'Pick a time…', icon: 'clock', pick: { kind: 'time' as const, then: (v: string) => write(p.withTime(timeWord(v))) } }
+							]
+						}
+					]
+				};
+			}
+			case 'deadline': {
+				const days: [string, string][] = [['Today', 'today'], ['Tomorrow', 'tomorrow'], ['Friday', 'fri'], ['Next week', 'next week']];
+				return {
+					title: 'Deadline',
+					stay: true,
+					remove: p.deadlineSet ? () => write(p.withDeadline(null)) : undefined,
+					groups: [
+						{
+							name: 'By',
+							items: [
+								...days.map(([label, word]) => ({ label, icon: 'deadline', on: p.deadlineWord === word, act: () => write(p.withDeadline(word, p.deadlineAt)) })),
+								{ label: 'Pick a date…', icon: 'calendar', pick: { kind: 'date' as const, then: (v: string) => write(p.withDeadline(dayWord(v), p.deadlineAt)) } }
+							]
+						},
+						{
+							name: 'Time',
+							items: [
+								...['12:00', '18:00', '23:59'].map((t) => ({ label: t, icon: 'clock', on: p.deadlineAt === t, act: () => write(p.withDeadline(p.deadlineWord, t)) })),
+								{ label: 'Pick a time…', icon: 'clock', pick: { kind: 'time' as const, then: (v: string) => write(p.withDeadline(p.deadlineWord, timeWord(v))) } }
+							]
+						}
+					]
+				};
+			}
+			case 'priority':
+				return {
+					title: 'Priority',
+					remove: p.prio != null ? () => write(p.withPrio(null)) : undefined,
+					groups: [{ name: null, items: [1, 2, 3].map((n) => ({ label: prioLabel(n), icon: 'flag', on: p.prio === n, act: () => write(p.withPrio(n)) })) }]
+				};
+			case 'reminder':
+				return {
+					title: 'Reminder',
+					remove: p.reminders.length > 0 ? () => write(p.withReminder(null)) : undefined,
+					groups: [
+						{
+							name: null,
+							items: reminderSuggestions('', p.dateSet, timeOfMoment(app.clock.now())).map((r) => ({ label: r.label, icon: 'bell', act: () => write(p.withReminder(r.token)) }))
+						}
+					]
+				};
+			case 'duration':
+				return {
+					title: 'Duration',
+					remove: p.durationMinutes != null ? () => write(p.withDuration(null)) : undefined,
+					groups: [{ name: null, items: durationSuggestions('').map((m) => ({ label: durationLabel(m), icon: 'hourglass', on: p.durationMinutes === m, act: () => write(p.withDuration(m)) })) }]
+				};
+			case 'repeat':
+				return {
+					title: 'Repeat',
+					remove: p.recurrence ? () => write(p.withRepeat(null)) : undefined,
+					groups: [{ name: null, items: REPEATS.map((r) => ({ label: r.charAt(0).toUpperCase() + r.slice(1), icon: 'repeat', act: () => write(p.withRepeat(r)) })) }]
+				};
+			case 'person': {
+				const people = space?.people ?? [];
+				const who = p.who?.toLowerCase() ?? null;
+				return {
+					title: 'Person',
+					remove: p.who != null ? () => write(p.withPerson(null)) : undefined,
+					groups: [
+						{
+							name: null,
+							items: [
+								{ label: 'You', icon: 'person', on: who === 'me', act: () => write(p.withPerson('me')) },
+								...people.map((x) => {
+									const first = x.name.split(' ')[0];
+									return { label: x.name, icon: 'person', on: who === first.toLowerCase(), act: () => write(p.withPerson(first)) };
+								})
+							]
+						}
+					]
+				};
+			}
+			case 'place':
+				return {
+					title: 'Place',
+					remove: p.location != null ? () => write(p.withPlace(null)) : undefined,
+					empty: 'None known yet: type where after “at”',
+					groups: [{ name: null, items: places.map((x) => ({ label: x, icon: 'place', on: p.locVal.toLowerCase() === x.toLowerCase(), act: () => write(p.withPlace(x)) })) }]
+				};
+			case 'tags': {
+				const has = (t: string) => p.tagsWritten.some((x) => x.toLowerCase() === t.toLowerCase());
+				const all = [...p.tagsWritten, ...knownTags].filter((t, i, a) => a.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i);
+				return {
+					title: 'Tags',
+					stay: true,
+					empty: 'None yet: type one after #',
+					groups: [{ name: null, items: all.map((t) => ({ label: `#${t}`, icon: 'tag', on: has(t), act: () => write(has(t) ? p.withoutTag(t) : p.withTag(t)) })) }]
+				};
+			}
+			default:
+				return null;
+		}
+	});
+
+	function choose(c: Choice, stay: boolean) {
+		c.act?.();
+		if (!stay) opened = null;
+	}
+
+	/** The project it goes in: an &project written in a task gives way to the one chosen. */
+	function setProject(id: ProjectId | null) {
+		projectId = id;
+		if (current === 'task' && parse?.projectToken != null) writeTask(parse.withProject(null));
+		opened = null;
+	}
+
+	// ---- what a task reads, in its colours as it is typed (TaskMarks.kt), drawn under the field ----
+	const painted = $derived.by((): { text: string; mark: TaskMark | null }[] => {
+		if (current !== 'task' || !parse) return [{ text, mark: null }];
+		const at: (TaskMark | null)[] = Array(text.length).fill(null);
+		// where two overlap, the later one shows
+		for (const m of parse.marks) for (let i = m.start; i < m.end && i < at.length; i++) at[i] = m.mark;
+		const out: { text: string; mark: TaskMark | null }[] = [];
+		for (let i = 0; i < text.length; i++) {
+			const last = out[out.length - 1];
+			if (last && last.mark === at[i]) last.text += text[i];
+			else out.push({ text: text[i], mark: at[i] });
+		}
+		return out;
+	});
+
+	// ---- a note: written in the editor of its page (since the phone's 0.20), Live, with its bar ----
+	let noteEditor = $state<{ focus(): void; replace(from: number, to: number, insert: string): void; format(c: FormatCommand): void; edit(next: string, cursor?: number, focus?: boolean): void }>();
+	let formatting = $state.raw<FormatState>({ line: 'text', marks: [] });
+	let templates = $state.raw<TemplateChoice[]>([]);
+	$effect(() => {
+		if (!open || current !== 'note') return;
+		return app.notes.observeNoteHeaders().subscribe((all) => {
+			templates = all.filter((n) => n.type === 'template').map((n) => ({ id: n.id, title: n.title, space: n.space, hasText: n.preview.trim() !== '' }));
+		});
+	});
+	/** The shortcuts after "@" in a note: the dates and the templates (ui/NoteShortcuts.kt). */
+	let noteShortcutsAt = $state.raw<{ from: number; to: number; choices: ShortcutChoice[] } | null>(null);
+	function onNoteCursor(lineBefore: string | null, head: number) {
+		const found = lineBefore == null ? null : noteShortcuts(lineBefore, templates, (id) => spaces.find((sp) => sp.id === id)?.name);
+		noteShortcutsAt = found ? { from: head - lineBefore!.length + found.start, to: head, choices: found.choices } : null;
+	}
+	async function pickNoteShortcut(c: ShortcutChoice) {
+		const at = noteShortcutsAt;
+		if (!at) return;
+		const now = app.clock.now();
+		let insert: string;
+		if ('date' in c) insert = noteDate(c.date, now);
+		else {
+			const template = await first(app.notes.observeNote(c.template as NoteId));
+			if (!template) return;
+			insert = fillTemplateDates(template.body, now);
+		}
+		noteShortcutsAt = null;
+		noteEditor?.replace(at.from, at.to, insert);
+	}
+	let adding = $state(false);
+	async function addPictures(files: File[]) {
+		if (adding) return;
+		adding = true;
+		try {
+			for (const f of files) {
+				const picture = await app.attachments.addImage(f);
+				if (picture) noteEditor?.format({ insert: `![](${picture.file})` });
+			}
+		} finally {
+			adding = false;
+		}
+	}
+	/** A table drawn whole in Live, in its editor. */
+	let panel = $state.raw<{ embed: Embed } | null>(null);
+	const live: LiveHandlers = {
+		open: (embed) => (panel = { embed })
+	};
+	function fromPanel(source: string | null, info = '') {
+		const p = panel;
+		panel = null;
+		if (!p || !noteEditor) return;
+		const next = source == null ? removed(p.embed, body) : rewritten(p.embed, body, source, info);
+		if (next === body) noteEditor.focus();
+		else noteEditor.edit(next);
+	}
+</script>
 <Dialog {open} label="Add" {onclose} width={780} full>
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Ctrl Enter saves from any field) -->
 	<form
 		class="add"
+		class:note={current === 'note'}
 		style={spaceStyle(space)}
 		onsubmit={(e) => {
 			e.preventDefault();
@@ -516,6 +980,12 @@
 			} else if ((e.ctrlKey || e.metaKey) && e.key === '/') {
 				e.preventDefault();
 				guideOpen = true;
+			} else if (e.key === 'Escape' && (opened || spaceMenu)) {
+				// the choices go, Add stays
+				e.preventDefault();
+				e.stopPropagation();
+				opened = null;
+				spaceMenu = false;
 			}
 		}}
 	>
@@ -528,21 +998,21 @@
 			</div>
 		{/if}
 		<div class="top">
-			<label class="space">
-				<span class="dot"></span><span class="space-name">{space?.name ?? ''}</span><Icon name="unfold" size={18} />
-				<select aria-label="Space" value={space?.id} onchange={(e) => chooseSpace(e.currentTarget.value as SpaceId)}>
-					{#each spaces as sp (sp.id)}<option value={sp.id}>{sp.name}</option>{/each}
-				</select>
-			</label>
-			{#if projects.length > 0 || written}
-				<label class="space project">
-					<Icon name={project || written ? 'folder' : 'inbox'} size={18} /><span class="space-name">{written ?? project?.name ?? 'Inbox'}</span><Icon name="unfold" size={18} />
-					<select aria-label="Project" value={project?.id ?? ''} onchange={(e) => (projectId = (e.currentTarget.value || null) as ProjectId | null)}>
-						<option value="">Inbox</option>
-						{#each projects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-					</select>
-				</label>
-			{/if}
+			<!-- the space opens a menu of the spaces, each with its colour (CaptureScreen.kt since 0.22) -->
+			<div class="space-wrap">
+				<button type="button" class="space" aria-label={`Space: ${space?.name ?? ''}`} aria-haspopup="menu" aria-expanded={spaceMenu} title="Space" onclick={() => (spaceMenu = !spaceMenu)}>
+					<span class="dot"></span><span class="space-name">{space?.name ?? ''}</span><Icon name="unfold" size={18} />
+				</button>
+				{#if spaceMenu}
+					<div class="space-menu" role="menu" aria-label="Spaces">
+						{#each spaces as sp (sp.id)}
+							<button type="button" role="menuitemradio" aria-checked={sp.id === space?.id} style={spaceStyle(sp)} onclick={() => chooseSpace(sp.id)}
+								><SpaceIcon space={sp} size={18} /><span class="space-item">{sp.name}</span>{#if sp.id === space?.id}<Icon name="check" size={16} />{/if}</button
+							>
+						{/each}
+					</div>
+				{/if}
+			</div>
 			<div class="modes" role="radiogroup" aria-label="What to add">
 				{#each MODES as m (m.id)}
 					<button
@@ -564,74 +1034,93 @@
 				<button type="button" class="info" aria-label="How to write here" title="How to write here (Ctrl /)" aria-keyshortcuts="Control+/" onclick={() => (guideOpen = true)}
 					><Icon name="info" size={20} /></button
 				>
+				<button type="button" class="info" aria-label="Close" title="Close (Esc)" onclick={onclose}><Icon name="close" size={20} /></button>
 			{/if}
 		</div>
 
 		<div class="body">
 			{#if current === 'task'}
-				<!-- svelte-ignore a11y_autofocus -->
-				<textarea
-					class="big"
-					rows="1"
-					bind:this={taskField}
-					bind:value={text}
-					use:grow={text}
-					autofocus
-					aria-label="Task"
-					enterkeyhint="send"
-					placeholder={phone.current ? 'What needs doing?' : 'Call the notary tomorrow at 5pm !!! #docs &paperwork'}
-					autocomplete="off"
-					{...field('text')}
-					onkeydown={(e) => {
-						if (commandKey(e)) return;
-						if (e.key === 'Enter' && !e.isComposing && !e.ctrlKey && !e.metaKey) {
-							e.preventDefault();
-							void save();
-						}
-					}}
-				></textarea>
-				{#if suggestions && caret?.field === 'text'}
-					{@render suggestionRow(suggestions)}
-				{:else}
-					<div class="chips" aria-label="What Pallino reads">
-						{#each parse?.chips ?? [] as c, i (i)}<span><Icon name="check" size={15} />{c}</span>{:else}<span class="help"
-								>Dates, times, <b>!!!</b> priority, <b>#tags</b>, <b>&amp;project</b>, <b>@person</b>, <b>~1h</b> duration, <b>;tomorrow</b> reminder, <b>every monday</b> · <b>/</b>space,
-								<b>nn</b> note</span
-							>{/each}
-						{#if parse && parse.chips.length > 0 && parse.who == null}<span class="soft" title="Nobody written: it is yours"><Icon name="person" size={15} />You</span>{/if}
+				<!-- what is read in the task, in its colours, drawn under what is typed (TaskMarks.kt): no Preview needed -->
+				<div class="task-field">
+					<div class="paint big" aria-hidden="true">
+						{#each painted as seg, i (i)}{#if seg.mark}<span class="mk" data-mark={seg.mark}>{seg.text}</span>{:else}{seg.text}{/if}{/each}{' '}
 					</div>
-				{/if}
+					<!-- svelte-ignore a11y_autofocus -->
+					<textarea
+						class="big"
+						rows="1"
+						bind:this={taskField}
+						bind:value={text}
+						use:grow={text}
+						autofocus
+						aria-label="Task"
+						enterkeyhint="send"
+						spellcheck="false"
+						placeholder={phone.current ? 'What needs doing?' : 'Call the notary tomorrow at 5pm !!! #docs &paperwork'}
+						autocomplete="off"
+						{...field('text')}
+						onkeydown={(e) => {
+							if (commandKey(e)) return;
+							if (e.key === 'Enter' && !e.isComposing && !e.ctrlKey && !e.metaKey) {
+								e.preventDefault();
+								void save();
+							}
+						}}
+					></textarea>
+				</div>
 			{:else if current === 'bookmark'}
 				<!-- svelte-ignore a11y_autofocus -->
 				<input class="big" bind:this={urlField} bind:value={url} autofocus aria-label="Link" placeholder="https://…" inputmode="url" {...field('url')} onkeydown={commandKey} />
 				<input class="line" bind:this={titleField} bind:value={title} aria-label="Title" placeholder="Title (the page's, if you leave it empty)" {...field('title')} onkeydown={commandKey} />
-				{#if suggestions && caret?.field === 'title'}{@render suggestionRow(suggestions)}{/if}
 				<textarea class="text" use:wrapMarks bind:value={body} rows="5" aria-label="Notes" placeholder="Your notes"></textarea>
-			{:else}
+			{:else if current === 'list'}
+				<!-- a list keeps its title over its items, which alone don't say what it is -->
 				<!-- svelte-ignore a11y_autofocus -->
-				<input
-					class="big"
-					bind:this={titleField}
-					bind:value={title}
-					autofocus
-					aria-label="Title"
-					placeholder={current === 'list' ? 'List title' : 'Title'}
-					{...field('title')}
-					onkeydown={commandKey}
-				/>
-				{#if suggestions && caret?.field === 'title'}{@render suggestionRow(suggestions)}{/if}
-				<textarea
-					class="text"
-					use:wrapMarks
-					bind:value={body}
-					rows="9"
-					aria-label={current === 'list' ? 'Items' : 'Text'}
-					placeholder={current === 'list' ? 'One item per line' : 'Write in Markdown: # heading, - list, - [ ] to-do, **bold**, #tag, &project'}
-				></textarea>
+				<input class="big" bind:this={titleField} bind:value={title} autofocus aria-label="Title" placeholder="List title" {...field('title')} onkeydown={commandKey} />
+				<textarea class="text" use:wrapMarks bind:value={body} rows="9" aria-label="Items" placeholder="One item per line"></textarea>
+			{:else}
+				<!-- a note is its text, written in the editor of its page (since the phone's 0.20), Live -->
+				<!-- Backspace right after "nn " gives the letters back to the task -->
+				<div
+					class="note-text"
+					data-scroller
+					onkeydowncapture={(e) => {
+						if (!switched) return;
+						if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+							e.preventDefault();
+							e.stopPropagation();
+							undoSwitch();
+						} else if (!['Shift', 'Control', 'Meta', 'Alt', 'CapsLock'].includes(e.key)) switched = null;
+					}}
+				>
+					<NoteEditor
+						bind:this={noteEditor}
+						text={body}
+						onchange={(t) => (body = t)}
+						placeholder="Write in Markdown: # heading, - list, - [ ] to-do, **bold**, #tag, &project"
+						oncursor={onNoteCursor}
+						onformat={(f) => (formatting = f)}
+						onpictures={addPictures}
+						{live}
+					/>
+				</div>
 			{/if}
 		</div>
 
-		<footer>
+		<!-- above the bar: a shortcut's choices, or what can follow what is typed -->
+		{#if choices}
+			{@render choicesRow(choices)}
+		{:else if suggestions && caret && caret.field !== 'url'}
+			{@render suggestionRow(suggestions)}
+		{:else if current === 'note' && noteShortcutsAt}
+			<div class="suggest" role="toolbar" aria-label="Shortcuts">
+				{#each noteShortcutsAt.choices as c (c.label)}
+					<button type="button" onmousedown={(e) => e.preventDefault()} onclick={() => void pickNoteShortcut(c)}>{c.label}</button>
+				{/each}
+			</div>
+		{/if}
+
+		<div class="status">
 			{#if switched}
 				<span class="added" role="status"><Icon name={MODES.find((m) => m.id === current)?.icon ?? 'check'} size={18} />Now a {current}</span>
 				<button type="button" class="ghost" onclick={undoSwitch}><Icon name="undo" size={16} />Undo</button>
@@ -648,20 +1137,76 @@
 			{:else}
 				<span class="hint">{current === 'task' ? 'Enter adds it' : 'Ctrl Enter saves'}</span>
 			{/if}
-			{#if hasWords({ text, title, body, url })}<button type="button" class="ghost" onclick={clear}><Icon name="trash" size={18} />Clear</button>
+			{#if hasWords({ text, title, body, url })}<button type="button" class="ghost" onclick={clear}><Icon name="trash" size={16} />Clear</button>
 			{:else if cleared}<button type="button" class="ghost" onclick={undoClear}><Icon name="undo" size={16} />Undo clear</button>{/if}
-			{#if !phone.current}<button type="button" class="ghost" onclick={onclose}>Close</button>{/if}
-			<button type="submit" class="primary" disabled={!canSave} aria-label={current === 'task' ? 'Add task' : 'Save'}>
-				{#if phone.current}<Icon name="send" size={24} />{:else}{current === 'task' ? 'Add task' : 'Save'}{/if}
+		</div>
+
+		<!-- one bar, with the project and what fits what is written, and the send button beside it -->
+		<div class="barrow">
+			<div class="bar" role="toolbar" aria-label={current === 'task' ? 'Task shortcuts' : current === 'list' ? 'List' : current === 'note' ? 'Note' : 'Bookmark'}>
+				{#if projects.length > 0 || written}
+					<button
+						type="button"
+						class="tool project"
+						class:set={project != null || written != null}
+						class:open={opened === 'project'}
+						aria-label={`Project: ${written ?? project?.name ?? 'Inbox'}`}
+						aria-expanded={opened === 'project'}
+						title="Project"
+						onmousedown={(e) => e.preventDefault()}
+						onclick={() => (opened = opened === 'project' ? null : 'project')}
+						><Icon name={project || written ? 'folder' : 'inbox'} size={18} /><span class="value">{written ?? project?.name ?? 'Inbox'}</span></button
+					>
+				{/if}
+				{#if current === 'task'}
+					{#each shortcuts as sc (sc.id)}
+						<button
+							type="button"
+							class="tool"
+							class:set={sc.set}
+							class:open={opened === sc.id}
+							aria-label={`${sc.label}: ${sc.set ? sc.value : 'None'}`}
+							aria-expanded={opened === sc.id}
+							title={sc.set ? `${sc.label}: ${sc.value}` : sc.label}
+							onmousedown={(e) => e.preventDefault()}
+							onclick={() => tapShortcut(sc)}><Icon name={sc.icon} size={18} /></button
+						>
+					{/each}
+					<span class="gap"></span>
+					<button type="button" class="tool" aria-label="Undo" title="Undo" disabled={!canUndo} onmousedown={(e) => e.preventDefault()} onclick={undo}><Icon name="undo" size={18} /></button>
+					<button type="button" class="tool" aria-label="Redo" title="Redo" disabled={!canRedo} onmousedown={(e) => e.preventDefault()} onclick={redo}><Icon name="redo" size={18} /></button>
+				{:else if current === 'list'}
+					<div class="list-style" role="radiogroup" aria-label="List style">
+						{#each LIST_STYLES as st (st)}
+							<button type="button" class="tool" class:set={listStyleChosen === st} role="radio" aria-checked={listStyleChosen === st} onclick={() => (listStyleChosen = st)}
+								><Icon name={LIST_STYLE_ICON[st]} size={18} /><span class="value">{LIST_STYLE_LABEL[st]}</span></button
+							>
+						{/each}
+					</div>
+				{:else if current === 'note'}
+					<div class="format"><FormatBar state={formatting} busy={adding} oncommand={(c) => noteEditor?.format(c)} onpictures={addPictures} /></div>
+				{/if}
+			</div>
+			<button type="submit" class="send" disabled={!canSave} aria-label={current === 'task' ? 'Add task' : 'Save'} title={current === 'task' ? 'Add task (Enter)' : 'Save (Ctrl Enter)'}>
+				<Icon name="send" size={22} />{#if !phone.current}<span>{current === 'task' ? 'Add task' : 'Save'}</span>{/if}
 			</button>
-		</footer>
+		</div>
 	</form>
 </Dialog>
 
 <AddGuide open={guideOpen} {space} {spaces} onclose={() => (guideOpen = false)} />
 
+{#if panel}
+	<!-- a table's editor, loaded when one is opened -->
+	{#await import('$lib/ui/notes/EmbedPanel.svelte') then { default: EmbedPanel }}
+		{#key panel}
+			<EmbedPanel embed={panel.embed} ondone={(source, info) => fromPanel(source, info)} ondelete={() => fromPanel(null)} />
+		{/key}
+	{/await}
+{/if}
+
 {#snippet suggestionRow(list: Suggestions)}
-	<div class="suggest" role="listbox" aria-label={list.kind === 'space' ? 'Spaces' : list.kind === 'project' ? 'Projects' : 'People'}>
+	<div class="suggest" role="listbox" aria-label={{ space: 'Spaces', project: 'Projects', person: 'People', reminder: 'Reminders', duration: 'Durations', tag: 'Tags', place: 'Places' }[list.kind]}>
 		{#each list.items as item, i (item.key)}
 			<button
 				type="button"
@@ -673,10 +1218,64 @@
 				onclick={() => pick(i)}
 				onmouseenter={() => (chosen = i)}
 			>
-				{#if item.space}<SpaceIcon space={item.space} size={16} />{:else}<Icon name={list.kind === 'project' ? 'folder' : 'person'} size={15} />{/if}{item.label}
+				{#if item.space}<SpaceIcon space={item.space} size={16} />{:else}<Icon
+						name={{ project: 'folder', person: 'person', reminder: 'bell', duration: 'hourglass', tag: 'tag', place: 'place', space: 'folder' }[list.kind]}
+						size={15}
+					/>{/if}{item.label}
 			</button>
 		{/each}
 		<span class="keys"><span class="kbd">Tab</span>{list.kind === 'space' ? 'moves it there' : 'writes it'}</span>
+	</div>
+{/snippet}
+
+{#snippet choicesRow(c: Choices)}
+	<div class="choices" role="group" aria-label={c.title}>
+		<div class="choices-head">
+			<span class="choices-title">{c.title}</span>
+			{#if c.remove}
+				<button
+					type="button"
+					class="remove"
+					onmousedown={(e) => e.preventDefault()}
+					onclick={() => {
+						c.remove?.();
+						opened = null;
+					}}><Icon name="trash" size={15} />Remove</button
+				>
+			{/if}
+			<button type="button" class="remove" aria-label="Close the choices" onmousedown={(e) => e.preventDefault()} onclick={() => (opened = null)}><Icon name="close" size={15} /></button>
+		</div>
+		{#each c.groups as g, gi (gi)}
+			<div class="choice-group">
+				{#if g.name}<span class="group-name">{g.name}</span>{/if}
+				{#each g.items as item (item.label)}
+					{#if item.pick}
+						{@const pick = item.pick}
+						<label class="choice"
+							><Icon name={item.icon} size={15} />{item.label}<input
+								type={pick.kind}
+								tabindex="-1"
+								onclick={(e) => {
+									try {
+										e.currentTarget.showPicker();
+									} catch {
+										// the browser opens its own
+									}
+								}}
+								onchange={(e) => {
+									if (e.currentTarget.value) pick.then(e.currentTarget.value);
+								}}
+							/></label
+						>
+					{:else}
+						<button type="button" class="choice" class:on={item.on} aria-pressed={item.on ?? false} onmousedown={(e) => e.preventDefault()} onclick={() => choose(item, c.stay ?? false)}
+							><Icon name={item.icon} size={15} />{item.label}</button
+						>
+					{/if}
+				{/each}
+			</div>
+		{:else}{/each}
+		{#if c.empty && c.groups.every((g) => g.items.length === 0)}<span class="empty">{c.empty}</span>{/if}
 	</div>
 {/snippet}
 
@@ -720,11 +1319,15 @@
 		background: #fff;
 		color: var(--dark);
 	}
-	.space {
+	.space-wrap {
 		position: relative;
+		min-width: 0;
+	}
+	.space {
 		height: 42px;
-		max-width: 168px;
+		max-width: 200px;
 		padding: 0 12px 0 16px;
+		border: 0;
 		border-radius: 999px;
 		background: rgba(0, 0, 0, 0.18);
 		color: #fff;
@@ -735,7 +1338,7 @@
 		font-weight: 500;
 		cursor: pointer;
 	}
-	.space:focus-within {
+	.space:focus-visible {
 		outline: 2px solid #fff;
 		outline-offset: 1px;
 	}
@@ -744,18 +1347,42 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	/* the whole pill opens the browser's own list */
-	.space select {
+	/* the spaces, each in its colour, the one Add is in ticked */
+	.space-menu {
 		position: absolute;
-		inset: 0;
-		width: 100%;
-		opacity: 0;
-		cursor: pointer;
-		font-size: 16px;
+		top: 48px;
+		left: 0;
+		z-index: 20;
+		min-width: 220px;
+		max-height: 340px;
+		overflow-y: auto;
+		background: var(--elevated);
+		color: var(--text);
+		border-radius: 18px;
+		box-shadow: 0 12px 36px rgba(0, 0, 0, 0.3);
+		padding: 8px;
+		display: flex;
+		flex-direction: column;
 	}
-	.space option {
-		color: #1b1b21;
-		background: #fff;
+	.space-menu button {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		border: 0;
+		background: none;
+		color: var(--text);
+		padding: 10px 12px;
+		border-radius: 12px;
+		text-align: left;
+		font-size: 15px;
+	}
+	.space-menu button:hover,
+	.space-menu button[aria-checked='true'] {
+		background: var(--tint);
+		color: var(--ink);
+	}
+	.space-item {
+		flex: 1;
 	}
 	.dot {
 		width: 8px;
@@ -797,46 +1424,83 @@
 	.body textarea:focus {
 		box-shadow: inset 0 0 0 2px var(--main);
 	}
-	.chips {
+	/* the task over its colours: the field's words transparent, the same words coloured under them */
+	.task-field {
+		display: grid;
+		border-radius: 16px;
+		background: var(--chip);
+	}
+	.task-field > * {
+		grid-area: 1 / 1;
+		min-width: 0;
+		margin: 0;
+		font-family: inherit;
+		font-weight: inherit;
+		letter-spacing: inherit;
+		word-break: normal;
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
+	}
+	.body .task-field textarea {
+		background: transparent;
+		color: transparent;
+		caret-color: var(--text);
+	}
+	.body .task-field textarea::selection {
+		background: color-mix(in srgb, var(--main) 30%, transparent);
+	}
+	.paint {
+		padding: 14px 16px;
+		color: var(--text);
+		pointer-events: none;
+	}
+	/* each thing read in its colour, mixed with the text's so it reads on any ground, on a faint one of its own */
+	.mk {
+		color: color-mix(in srgb, var(--hue) 62%, currentColor);
+		background: color-mix(in srgb, var(--hue) 18%, transparent);
+		border-radius: 4px;
+	}
+	.mk[data-mark='Day'] { --hue: #3b82f6; }
+	.mk[data-mark='Time'] { --hue: #0ea5e9; }
+	.mk[data-mark='Priority'] { --hue: #ef4444; }
+	.mk[data-mark='Tag'] { --hue: #8b5cf6; }
+	.mk[data-mark='Project'] { --hue: #f59e0b; }
+	.mk[data-mark='Person'] { --hue: #10b981; }
+	.mk[data-mark='Duration'] { --hue: #14b8a6; }
+	.mk[data-mark='Deadline'] { --hue: #f97316; }
+	.mk[data-mark='Reminder'] { --hue: #ec4899; }
+	.mk[data-mark='Repeat'] { --hue: #6366f1; }
+	.mk[data-mark='Place'] { --hue: #84cc16; }
+	/* a note's editor, as on its page, on the field's grey */
+	.note-text {
+		min-height: 240px;
+		max-height: min(52vh, 520px);
+		overflow-y: auto;
+		background: var(--chip);
+		border-radius: 16px;
+		padding: 12px 18px;
+		display: flex;
+		flex-direction: column;
+		--md-size: 17px;
+		scrollbar-width: thin;
+	}
+	.note-text :global(.cm-content) {
+		padding-bottom: 24px;
+		min-height: 200px;
+	}
+	/* above the bar: what can follow what is typed; the one Tab takes is filled */
+	.suggest,
+	.choices {
+		margin: 0 24px;
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 6px;
 		min-height: 28px;
 	}
-	.chips span {
-		background: var(--tint);
-		color: var(--ink);
-		border-radius: 999px;
-		padding: 4px 12px 4px 9px;
-		font-size: 13px;
-		font-weight: 500;
-		display: flex;
-		align-items: center;
-		gap: 6px;
-	}
-	.chips .help {
-		display: block;
-		background: none;
-		color: var(--faint);
-		padding: 4px 0;
-		font-weight: 400;
-		line-height: 1.6;
-	}
-	/* who it is for when nobody is written: you, said softly */
-	.chips .soft {
-		background: none;
-		box-shadow: inset 0 0 0 1px var(--line);
-		color: var(--faint);
-	}
-	/* what can follow a / & or @, under the field; the one Tab takes is filled */
-	.suggest {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px;
-		min-height: 28px;
-	}
-	.suggest button {
+	.suggest button,
+	.choice {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: 7px;
@@ -849,9 +1513,11 @@
 		font-size: 14px;
 		font-weight: 500;
 		animation: offer 0.16s ease-out both;
+		cursor: pointer;
 	}
 	/* a space is chosen in its own colour, its shape white on it */
-	.suggest button[aria-selected='true'] {
+	.suggest button[aria-selected='true'],
+	.choice.on {
 		background: var(--main);
 		border-color: var(--main);
 		color: #fff;
@@ -873,7 +1539,68 @@
 		font-size: 13px;
 		color: var(--faint);
 	}
-	/* how to write here: beside the kinds */
+	/* a shortcut's choices: its name, its groups, Remove */
+	.choices {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 8px;
+		padding: 12px 14px;
+		border-radius: 18px;
+		background: var(--chip);
+	}
+	.choices-head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.choices-title {
+		flex: 1;
+		font-weight: 600;
+		font-size: 14px;
+	}
+	.remove {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		font-size: 13px;
+		height: 28px;
+		padding: 0 8px;
+		border-radius: 999px;
+	}
+	.remove:hover {
+		background: var(--surface);
+		color: var(--text);
+	}
+	.choice-group {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+	}
+	.group-name {
+		width: 56px;
+		font-size: 12.5px;
+		color: var(--muted);
+	}
+	/* the browser's calendar or clock, opened by the choice it is in */
+	.choice input {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		width: 100%;
+		height: 100%;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+	}
+	.empty {
+		font-size: 13.5px;
+		color: var(--muted);
+	}
+	/* how to write here, and Close: beside the kinds */
 	.top .info {
 		flex: none;
 		width: 42px;
@@ -893,11 +1620,12 @@
 		background: var(--neutral-container);
 		color: var(--text);
 	}
-	footer {
+	.status {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 12px 24px 22px;
+		gap: 8px;
+		min-height: 32px;
+		padding: 6px 24px 0;
 	}
 	.hint,
 	.added {
@@ -912,26 +1640,104 @@
 		color: var(--ink);
 		font-weight: 500;
 	}
-	footer button {
+	.status .ghost {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		height: 32px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 999px;
+		background: var(--chip);
+		font-size: 13.5px;
+		font-weight: 500;
+	}
+	/* the bar, and the send button on its level, always in reach */
+	.barrow {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 10px 24px 22px;
+	}
+	.bar {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding: 4px;
+		border-radius: 16px;
+		background: var(--chip);
+		overflow-x: auto;
+		scrollbar-width: thin;
+	}
+	.bar .gap {
+		flex: 1;
+	}
+	.tool {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		height: 38px;
+		min-width: 38px;
+		justify-content: center;
+		padding: 0 9px;
+		border: 0;
+		border-radius: 12px;
+		background: none;
+		color: var(--text);
+		font-size: 13.5px;
+		font-weight: 500;
+		white-space: nowrap;
+	}
+	.tool:not(.set):hover:not(:disabled) {
+		background: var(--surface);
+	}
+	.tool:disabled {
+		opacity: 0.35;
+	}
+	/* written: lit in the space's colour; its choices open: ringed */
+	.tool.set {
+		background: var(--tint);
+		color: var(--ink);
+	}
+	.tool.open {
+		box-shadow: inset 0 0 0 2px var(--main);
+	}
+	.value {
+		max-width: 160px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.list-style {
+		display: flex;
+		gap: 4px;
+	}
+	.format {
+		min-width: 0;
+		display: flex;
+	}
+	.format :global(.bar) {
+		background: none;
+		box-shadow: none;
+	}
+	.send {
+		flex: none;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		gap: 8px;
-		height: 44px;
-		padding: 0 20px;
-		border-radius: 999px;
+		height: 46px;
+		padding: 0 20px 0 16px;
 		border: 0;
+		border-radius: 999px;
+		background: var(--main);
+		color: #fff;
 		font-weight: 500;
 		font-size: 15px;
 	}
-	.ghost {
-		background: var(--chip);
-	}
-	.primary {
-		background: var(--main);
-		color: #fff;
-	}
-	.primary:disabled {
+	.send:disabled {
 		opacity: 0.45;
 	}
 	/* low colour: the header on the page's grey (Space.header); the chosen kind and the space's dot in its colour */
@@ -999,18 +1805,11 @@
 		}
 		.top,
 		:global(:root[data-colour='low']) .top {
-			display: grid;
-			grid-template: 'space modes' auto 'project project' auto / minmax(0, 1fr) auto;
-			justify-items: start;
+			display: flex;
+			flex-wrap: nowrap;
 			padding: 0;
 			background: none;
 			gap: 8px;
-		}
-		.modes {
-			grid-area: modes;
-		}
-		.project {
-			grid-area: project;
 		}
 		.space {
 			min-width: 0;
@@ -1045,12 +1844,25 @@
 			gap: 14px;
 		}
 		.body input,
-		.body textarea {
+		.body textarea,
+		.task-field,
+		.note-text {
 			padding: 0;
 			border-radius: 0;
 			background: none;
 			color: var(--on);
 			caret-color: var(--on);
+		}
+		.paint {
+			padding: 0;
+			color: var(--on);
+		}
+		.body .task-field textarea {
+			caret-color: var(--on);
+		}
+		.note-text {
+			flex: 1;
+			max-height: none;
 		}
 		.body input:focus,
 		.body textarea:focus {
@@ -1075,80 +1887,78 @@
 			font-size: 18px;
 			resize: none;
 		}
-		.chips {
-			margin-top: auto;
-			gap: 8px;
+		.suggest,
+		.choices {
+			margin: 0;
 		}
-		.chips span {
-			min-height: 34px;
-			padding: 0 14px 0 11px;
-			background: var(--fill);
-			color: var(--on);
-			font-size: 14px;
-		}
-		.chips .help {
-			color: var(--on-faint);
-			background: none;
-			padding: 0;
-			font-size: 14px;
-		}
-		.chips .help b {
-			color: var(--on);
-			font-weight: 500;
-		}
-		.chips .soft {
-			background: none;
-			box-shadow: inset 0 0 0 1.5px var(--fill);
-			color: var(--on-faint);
-		}
-		.suggest {
-			margin-top: auto;
-			gap: 8px;
-		}
-		.suggest button {
+		.suggest button,
+		.choice {
 			height: 36px;
 			border: 0;
 			background: var(--fill);
 			color: var(--on);
 		}
-		.suggest button[aria-selected='true'] {
+		.suggest button[aria-selected='true'],
+		.choice.on {
 			background: var(--strong);
 			color: var(--on-strong);
 		}
 		.suggest .keys {
 			display: none;
 		}
-		footer {
-			padding: 0;
-			min-height: 60px;
+		.choices {
+			background: var(--fill);
+		}
+		.remove,
+		.group-name,
+		.empty {
+			color: var(--on-faint);
+		}
+		.status {
+			padding: 6px 0 0;
 		}
 		.hint {
 			visibility: hidden;
-			flex: 1;
-			margin: 0;
-			order: 1;
 		}
 		.added {
 			color: var(--on);
 			font-size: 15px;
 		}
-		footer .ghost {
+		.status .ghost {
 			background: var(--fill);
 			color: var(--on);
 		}
-		footer .primary {
-			order: 2;
-			width: 56px;
-			height: 56px;
+		.barrow {
+			padding: 10px 0 0;
+		}
+		.bar {
+			background: var(--fill);
+		}
+		.tool {
+			color: var(--on);
+		}
+		.tool.set {
+			background: var(--strong);
+			color: var(--on-strong);
+		}
+		.tool.open {
+			box-shadow: inset 0 0 0 2px var(--on);
+		}
+		.send {
+			width: 52px;
+			height: 52px;
 			padding: 0;
-			flex: none;
 			background: var(--strong);
 			color: var(--on-strong);
 			box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
 		}
-		footer .primary:disabled {
+		.send:disabled {
 			opacity: 0.5;
 			box-shadow: none;
+		}
+		.mk {
+			color: inherit;
+			background: color-mix(in srgb, var(--hue) 40%, transparent);
 		}
 	}
 </style>

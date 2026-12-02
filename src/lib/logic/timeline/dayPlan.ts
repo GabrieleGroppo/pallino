@@ -91,6 +91,20 @@ export function planDay(tasks: Task[], day: LocalDate, now: LocalDateTime): DayP
 	};
 }
 
+/**
+ * How many open tasks each day has that has some, as [planDay] counts them: a day's own, and today's also what was
+ * left behind and what is due by today. The dots of the days to pick from (DayPlan.kt openByDay).
+ */
+export function openByDay(tasks: Task[], now: LocalDateTime): Map<LocalDate, number> {
+	const open = new Map<LocalDate, number>();
+	for (const t of tasks) if (!t.done && t.day != null) open.set(t.day, (open.get(t.day) ?? 0) + 1);
+	const today = dayOfMoment(now);
+	const todays = planDay(tasks, today, now).open;
+	if (todays > 0) open.set(today, todays);
+	else open.delete(today);
+	return open;
+}
+
 /** [blocks] (by start) with the free time between them, overlaps marked, and [now] where it falls. */
 function timelineOf(blocks: TimelineBlock[], now: LocalTime | null): TimelineItem[] {
 	const items: TimelineItem[] = [];

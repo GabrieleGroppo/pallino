@@ -6,7 +6,7 @@ import type { Space } from '$lib/data/spaces/Space';
 import type { Task } from '$lib/data/tasks/Task';
 import { noteExport, noteFileName } from '$lib/data/transfer/NoteFiles';
 import { createdLabel, editedLabel } from '$lib/logic/dates';
-import { hasAutoTitle, titleHeadingLine, autoTitle } from '$lib/logic/notes/NoteLanguage';
+import { hasAutoTitle, autoTitle, listStyle, restyleList, type ListStyle } from '$lib/logic/notes/NoteLanguage';
 import { dropDraft, keepDraft, localDrafts, textHash } from './draftJournal';
 
 export interface NoteUiState {
@@ -21,7 +21,8 @@ export interface NoteUiState {
 	project: Project | null;
 	edited: string;
 	linkedTasks: number;
-	skipLine: number | null;
+	/** What its name would be, taken from its text: what Rename left empty gives it. */
+	textTitle: string;
 	spaces: Space[];
 	/** The projects of the note's space, for its project to be chosen. */
 	projects: Project[];
@@ -42,7 +43,7 @@ export class NoteViewModel {
 		project: null,
 		edited: '',
 		linkedTasks: 0,
-		skipLine: null,
+		textTitle: '',
 		spaces: [],
 		projects: []
 	});
@@ -145,6 +146,16 @@ export class NoteViewModel {
 		this.schedule();
 	}
 
+	/**
+	 * Its name (Rename, in its menu): never shown over a note's text, it is the file's when the note is saved, and how
+	 * Search, its tasks and templates call it. Left empty, it is taken from the text again and follows it.
+	 */
+	async rename(name: string) {
+		this.setTitle(name);
+		this.typedTitle = null;
+		await this.flush();
+	}
+
 	/** Leaving the editor: what was written is saved, and its #tags and &project settle. */
 	async finishEditing() {
 		this.typedTitle = null;
@@ -209,6 +220,16 @@ export class NoteViewModel {
 		if (n) await this.app.notes.toggleTodo({ ...n, body: this.draft.body ?? this.saving?.body ?? n.body }, line);
 	}
 
+	/** A list written again in [style], ticks, dots or numbers: the same items, in their order (ListDraft.style). */
+	async setListStyle(style: ListStyle) {
+		await this.flush();
+		const n = this.note;
+		if (!n || n.type !== 'list') return;
+		const body = this.draft.body ?? this.saving?.body ?? n.body;
+		if (body.trim() === '' || listStyle(body) === style) return;
+		await this.app.notes.update({ ...n, body: restyleList(body, style) }, n);
+	}
+
 	/** Puts the note in project [project] of its space, or in none. */
 	setProject(project: ProjectId | null) {
 		const n = this.note;
@@ -254,8 +275,6 @@ export class NoteViewModel {
 		const written = this.draft.title ?? this.saving?.title ?? (this.typedTitle != null && this.typedTitle.trim() === n.title ? this.typedTitle : null);
 		const title = written ?? (hasAutoTitle(n) ? '' : n.title);
 		const auto = written == null ? hasAutoTitle(n) : written.trim() === '';
-		// the title the note has as it is being written: its text's, or the one written
-		const shownTitle = auto ? autoTitle(n.type, body) : title.trim();
 		const today = this.app.clock.today();
 		const edited = editedLabel(this.edits.get(n.id) ?? null, this.app.clock.nowMs(), today) ?? (n.createdAt ? createdLabel(n.createdAt, today) : null) ?? '';
 		this.uiState = {
@@ -269,7 +288,7 @@ export class NoteViewModel {
 			project: this.projects.find((p) => p.id === n.projectId) ?? null,
 			edited,
 			linkedTasks: this.tasks.length,
-			skipLine: titleHeadingLine({ ...n, body, title: shownTitle }),
+			textTitle: autoTitle(n.type, body),
 			spaces: this.spaces,
 			projects: this.projects.filter((p) => p.space === n.space)
 		};
