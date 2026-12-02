@@ -59,6 +59,8 @@ export interface AppSettings {
 	currentSpace: SpaceId | null;
 	/** Whether this computer shows reminders (asked once, here: the phone keeps its own). */
 	webReminders: boolean;
+	/** Timeline shows the tasks assigned to someone else in the spaces you own (logic/tasks/othersTasks.ts). */
+	othersTasks: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -71,7 +73,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	pomodoro: DEFAULT_POMODORO,
 	autoBackup: true,
 	currentSpace: null,
-	webReminders: false
+	webReminders: false,
+	othersTasks: false
 };
 
 /** "GG" for Gabriele Groppo: the avatar in the sidebar and in Profile. */
@@ -91,7 +94,8 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		pomodoro: encodePomodoro(s.pomodoro),
 		autoBackup: String(s.autoBackup),
 		space: s.currentSpace ?? '',
-		webReminders: String(s.webReminders)
+		webReminders: String(s.webReminders),
+		othersTasks: String(s.othersTasks)
 	};
 }
 
@@ -108,6 +112,7 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		pomodoro: readPomodoro(rows.pomodoro),
 		autoBackup: rows.autoBackup !== 'false',
 		currentSpace: rows.space ? (rows.space as SpaceId) : null,
-		webReminders: rows.webReminders === 'true'
+		webReminders: rows.webReminders === 'true',
+		othersTasks: rows.othersTasks === 'true'
 	};
 }

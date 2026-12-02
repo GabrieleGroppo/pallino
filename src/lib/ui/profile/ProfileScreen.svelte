@@ -130,6 +130,22 @@
 		</section>
 
 		<section>
+			<h2>Timeline</h2>
+			<label class="switch"
+				>Tasks assigned to others<input
+					class="toggle"
+					type="checkbox"
+					checked={s.settings.othersTasks}
+					onchange={(e) => {
+						const on = e.currentTarget.checked;
+						void vm.update((x) => ({ ...x, othersTasks: on }));
+					}}
+				/></label
+			>
+			<p class="help">In the spaces you own, Timeline shows the tasks assigned to someone else too. In a space someone else shares with you, it shows only yours and those of nobody.</p>
+		</section>
+
+		<section>
 			<h2>Reminders</h2>
 			<label class="switch"
 				><span>Show reminders on this {phone.current ? 'phone' : 'computer'} while Pallino is open</span><input

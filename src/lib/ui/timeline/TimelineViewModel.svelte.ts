@@ -3,12 +3,10 @@ import type { ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 import type { Project } from '$lib/data/projects/Project';
 import type { Space } from '$lib/data/spaces/Space';
 import type { Task } from '$lib/data/tasks/Task';
+import { hidesTask, NO_OTHERS, type OthersTasks } from '$lib/logic/tasks/othersTasks';
 import { descendantsOf } from '$lib/logic/tasks/tasks';
 import { dayOfMoment, type LocalDate, type LocalDateTime } from '$lib/logic/time';
-import { planDay, type DayPlan } from '$lib/logic/timeline/dayPlan';
-
-/** How many days the strip at the top offers, today first. */
-export const TIMELINE_DAYS = 7;
+import { openByDay, planDay, type DayPlan } from '$lib/logic/timeline/dayPlan';
 
 export interface TimelineUiState {
 	loaded: boolean;
@@ -17,31 +15,37 @@ export interface TimelineUiState {
 	now: LocalDateTime;
 	/** The day shown and its plan, every space together. */
 	plan: DayPlan;
-	/** Today and the days after it, to pick one, and how many open tasks each has. */
-	days: { day: LocalDate; open: number }[];
+	/** How many open tasks each day has, for the days that have some: the dots of the days to pick from. */
+	openOn: Map<LocalDate, number>;
 	spaces: Map<SpaceId, Space>;
 	projectNames: Map<ProjectId, string>;
 	/** The title of each task's parent, for a subtask on its own in the plan. */
 	parentTitles: Map<TaskId, string>;
 }
 
-/** Timeline: what there is to do on a day, every space together, from the top of the day down (ui/timeline/TimelineViewModel.kt). */
+/**
+ * Timeline: what there is to do on a day, every space together, from the top of the day down (ui/timeline/TimelineViewModel.kt).
+ * Someone else's tasks are theirs: neither in the plan nor taking time on the line ([OthersTasks]).
+ */
 export class TimelineViewModel {
 	uiState = $state.raw<TimelineUiState>(undefined as never);
 
 	private tasks: Task[] = [];
 	private spaces: Space[] = [];
 	private projects: Project[] = [];
+	private others: OthersTasks = NO_OTHERS;
+	private showWhereOwner = false;
+	private memberOf = new Set<SpaceId>();
 	private seen = 0;
-	/** The day picked; null follows today, also once it becomes tomorrow. */
-	private picked: LocalDate | null = null;
+	/** The day picked, and the day it was picked on: a new day starts on today. Null follows today. */
+	private picked: { day: LocalDate; on: LocalDate } | null = null;
 	private minute: ReturnType<typeof setTimeout> | undefined;
 	private readonly stops: (() => void)[] = [];
 
 	constructor(private readonly app: AppContainer) {
 		const now = app.clock.now();
 		const today = dayOfMoment(now);
-		this.uiState = { loaded: false, today, now, plan: planDay([], today, now), days: [], spaces: new Map(), projectNames: new Map(), parentTitles: new Map() };
+		this.uiState = { loaded: false, today, now, plan: planDay([], today, now), openOn: new Map(), spaces: new Map(), projectNames: new Map(), parentTitles: new Map() };
 		const got = (bit: number, assign: () => void) => {
 			assign();
 			this.seen |= 1 << bit;
@@ -50,7 +54,13 @@ export class TimelineViewModel {
 		this.stops.push(
 			app.tasks.observeTasks().subscribe((v) => got(0, () => (this.tasks = v))),
 			app.spaces.observeSpaces().subscribe((v) => got(1, () => (this.spaces = v))),
-			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v)))
+			app.projects.observeProjects().subscribe((v) => got(2, () => (this.projects = v))),
+			app.settings.observeSettings().subscribe((v) => got(3, () => (this.showWhereOwner = v.othersTasks))),
+			// the spaces another account shares with this one: there, someone else's tasks never show
+			app.cloud.observeSharing().subscribe((v) => {
+				this.memberOf = new Set(v.filter((x) => x.role === 'member').map((x) => x.spaceId as SpaceId));
+				this.compute();
+			})
 		);
 		const visible = () => this.compute();
 		document.addEventListener('visibilitychange', visible);
@@ -69,9 +79,10 @@ export class TimelineViewModel {
 		this.stops.forEach((s) => s());
 	}
 
-	/** Shows [day]'s plan (today's again with today). */
+	/** Shows [day]'s plan, a day gone by too (today's again with today). */
 	pick(day: LocalDate) {
-		this.picked = day === this.uiState.today ? null : day;
+		const today = this.uiState.today;
+		this.picked = day === today ? null : { day, on: today };
 		this.compute();
 	}
 
@@ -85,12 +96,16 @@ export class TimelineViewModel {
 	}
 
 	private compute() {
-		if (this.seen !== 0b111) return;
+		if (this.seen !== 0b1111) return;
 		const now = this.app.clock.now();
 		const today = dayOfMoment(now);
-		// a day picked that has passed: today
-		const shown = this.picked != null && this.picked >= today ? this.picked : today;
-		const plan = planDay(this.tasks, shown, now);
+		// a day picked yesterday: today, now that it is another day
+		const shown = this.picked != null && this.picked.on === today ? this.picked.day : today;
+		if (this.others.showWhereOwner !== this.showWhereOwner || this.others.memberOf !== this.memberOf)
+			this.others = { showWhereOwner: this.showWhereOwner, memberOf: this.memberOf };
+		const others = this.others;
+		const mine = this.tasks.filter((t) => !hidesTask(others, t));
+		const plan = planDay(mine, shown, now);
 		const titles = new Map(this.tasks.map((t) => [t.id, t.title]));
 		const parentTitles = new Map<TaskId, string>();
 		for (const t of [...plan.anytime, ...plan.blocks.map((b) => b.task)]) {
@@ -102,7 +117,7 @@ export class TimelineViewModel {
 			today,
 			now,
 			plan,
-			days: Array.from({ length: TIMELINE_DAYS }, (_, i) => today + i).map((day) => ({ day, open: day === shown ? plan.open : planDay(this.tasks, day, now).open })),
+			openOn: openByDay(mine, now),
 			spaces: new Map(this.spaces.map((s) => [s.id, s])),
 			projectNames: new Map(this.projects.map((p) => [p.id, p.name])),
 			parentTitles

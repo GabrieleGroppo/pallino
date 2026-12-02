@@ -18,6 +18,7 @@
 		folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
 		chevronDown: '<path d="M6 9l6 6 6-6"/>',
 		chevronRight: '<path d="M9 6l6 6-6 6"/>',
+		chevronLeft: '<path d="M15 6l-6 6 6 6"/>',
 		chevronUp: '<path d="M6 15l6-6 6 6"/>',
 		unfold: '<path d="M8 9l4-4 4 4M8 15l4 4 4-4"/>',
 		send: '<path d="M12 20V5M6 11l6-6 6 6"/>',

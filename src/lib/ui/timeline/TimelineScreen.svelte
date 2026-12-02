@@ -5,15 +5,15 @@
 	import { durationLabel } from '$lib/logic/tasks/durations';
 	import { prioMarks } from '$lib/logic/tasks/TaskLanguage';
 	import { statusAt } from '$lib/logic/tasks/tasks';
-	import { clockLabel, dateLabel, MINUTES_PER_DAY, timeOfMoment, weekdayName, partsOf, type LocalTime } from '$lib/logic/time';
+	import { clockLabel, dateLabel, MINUTES_PER_DAY, timeOfMoment, partsOf, type LocalTime } from '$lib/logic/time';
 	import type { TimelineBlock } from '$lib/logic/timeline/dayPlan';
-	import Chip from '$lib/ui/components/Chip.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
 	import { ALL, taskHref } from '$lib/ui/navigation';
 	import { titleGone } from '$lib/ui/phone.svelte';
 	import { spaceStyle } from '$lib/ui/theme/palettes';
+	import DayPicker from './DayPicker.svelte';
 	import { TimelineViewModel } from './TimelineViewModel.svelte';
 
 	/**
@@ -27,18 +27,18 @@
 	const plan = $derived(s.plan);
 	const isToday = $derived(plan.day === s.today);
 	const nowTime = $derived(timeOfMoment(s.now));
-	const title = $derived(dayLabel(plan.day, s.today));
+	// a day gone by is its date, not "Overdue"
+	const title = $derived(plan.day < s.today ? dateLabel(plan.day) : dayLabel(plan.day, s.today));
 
 	/** "Wed 25 Nov · 5 to do, 2 done · 4 h 15 min planned". */
 	const summary = $derived.by(() => {
 		// the date, unless the title says it
-		const parts = plan.day <= s.today + 1 ? [dateLabel(plan.day)] : [];
+		const parts = plan.day === s.today || plan.day === s.today + 1 ? [dateLabel(plan.day)] : [];
 		parts.push(plan.isEmpty ? 'Nothing planned' : plan.done === 0 ? `${plan.open} to do` : plan.open === 0 ? `All ${plan.done} done` : `${plan.open} to do, ${plan.done} done`);
 		if (plan.plannedMinutes > 0) parts.push(`${durationLabel(plan.plannedMinutes)} planned`);
 		return parts.join(' · ');
 	});
 
-	const dayName = (day: number) => (day === s.today ? 'Today' : `${weekdayName(day)} ${partsOf(day).dayOfMonth}`);
 	/** A time of the day after, when a task goes on past midnight, is said as it is on the clock. */
 	const clock = (t: LocalTime) => clockLabel(t % MINUTES_PER_DAY);
 	/** "9:00" of "9:00 AM", for a line that has the whole time too. */
@@ -67,10 +67,16 @@
 <svelte:head><title>Timeline · Pallino</title></svelte:head>
 
 <PageHeader {title} subtitle={s.loaded ? summary : ''} {collapsed}>
-	{#snippet tabs()}
-		{#each s.days as d (d.day)}
-			<Chip pressed={d.day === plan.day} count={d.open || undefined} label={`${dateLabel(d.day)}, ${d.open} to do`} onclick={() => vm.pick(d.day)}>{dayName(d.day)}</Chip>
-		{/each}
+	{#snippet actions()}
+		{#if !isToday}
+			<!-- back to today, away from it: a calendar with today's date, as the phone's (TodayButton) -->
+			<button class="today" aria-label={`Today, ${dateLabel(s.today)}`} title="Go to today" onclick={() => vm.pick(s.today)}
+				><Icon name="calendar" size={24} /><span>{partsOf(s.today).dayOfMonth}</span></button
+			>
+		{/if}
+	{/snippet}
+	{#snippet rows()}
+		<DayPicker shown={plan.day} today={s.today} openOn={s.openOn} onpick={(d) => vm.pick(d)} />
 	{/snippet}
 </PageHeader>
 
@@ -184,6 +190,26 @@
 {/snippet}
 
 <style>
+	.today {
+		position: relative;
+		width: 44px;
+		height: 44px;
+		border: 0;
+		border-radius: 50%;
+		background: var(--frame-strong);
+		color: var(--frame-title);
+		display: grid;
+		place-items: center;
+	}
+	.today:hover {
+		background: var(--frame-strong-hover);
+	}
+	.today span {
+		position: absolute;
+		top: 17px;
+		font-size: 9px;
+		font-weight: 700;
+	}
 	.scroll {
 		flex: 1;
 		min-width: 0;

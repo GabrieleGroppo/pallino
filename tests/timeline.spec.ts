@@ -40,6 +40,53 @@ test.describe('Timeline', () => {
 		await expect(page.getByText('Nothing to do on this day.')).toBeVisible();
 	});
 
+	test('the week from Monday, the weeks around it and the month; a day gone by; Today goes back', async ({ page }) => {
+		await open(page);
+		const week = page.getByRole('group', { name: 'Week of Mon 2 Nov' });
+		await expect(week.getByRole('button')).toHaveCount(7);
+		await expect(week.getByRole('button', { name: 'Wed 4 Nov, 4 to do' })).toHaveAttribute('aria-pressed', 'true');
+		// a day gone by: what was planned on it
+		await week.getByRole('button', { name: /^Mon 2 Nov/ }).click();
+		await expect(page.getByRole('heading', { name: 'Mon 2 Nov', level: 1 })).toBeVisible();
+		await expect(page.getByText('Nothing to do on this day.')).toBeVisible();
+		await page.getByRole('button', { name: 'Today, Wed 4 Nov' }).click();
+		await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Today, Wed 4 Nov' })).toBeHidden();
+
+		await page.getByRole('button', { name: 'Next week' }).click();
+		await expect(page.getByRole('group', { name: 'Week of Mon 9 Nov' })).toBeVisible();
+		await page.getByRole('button', { name: 'Previous week' }).click();
+		await expect(week).toBeVisible();
+
+		// the month stays open to look at another day, until the handle closes it
+		await page.getByRole('button', { name: 'Show the month' }).click();
+		const month = page.getByRole('group', { name: 'November 2026' });
+		await expect(month.getByRole('button')).toHaveCount(42);
+		await month.getByRole('button', { name: 'Thu 5 Nov, 1 to do' }).click();
+		await expect(page.getByRole('heading', { name: 'Tomorrow', level: 1 })).toBeVisible();
+		await page.getByRole('button', { name: 'Next month' }).click();
+		await expect(page.getByRole('group', { name: 'December 2026' })).toBeVisible();
+		await page.getByRole('button', { name: 'Show the week' }).click();
+		await expect(page.getByRole('group', { name: 'Week of Mon 2 Nov' })).toBeVisible();
+	});
+
+	test("someone else's task is theirs: Timeline leaves it out, unless Profile shows it", async ({ page }) => {
+		await open(page);
+		await page.goto(`/tasks?today=${TODAY}`);
+		await addTasks(page, 'Report today at 4pm @Anna');
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Timeline' }).click();
+		const line = page.getByRole('region', { name: 'Timeline', exact: true });
+		await expect(line.getByRole('listitem').filter({ hasText: 'Lunch' })).toBeVisible();
+		await expect(line.getByText('Report')).toHaveCount(0);
+		await expect(page.getByText('Wed 4 Nov · 4 to do')).toBeVisible();
+
+		await page.goto('/profile');
+		await page.getByRole('checkbox', { name: 'Tasks assigned to others' }).check();
+		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Timeline' }).click();
+		await expect(line.getByRole('listitem').filter({ hasText: 'Report' })).toBeVisible();
+		await expect(page.getByText('Wed 4 Nov · 5 to do')).toBeVisible();
+	});
+
 	test('a task opens in Tasks, and a phone has the page too', async ({ page }) => {
 		await open(page);
 		await page.getByRole('link', { name: /^Thesis/ }).click();
