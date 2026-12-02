@@ -7,7 +7,8 @@ async function notes(page: Page) {
 	await page.goto('/notes');
 	await expect(page.locator('[data-note]').first()).toBeVisible();
 }
-const card = (page: Page, title: string) => page.locator('[data-note]').filter({ hasText: title });
+/** A note's card, by its name: a note's text has no title over it. */
+const card = (page: Page, title: string) => page.locator(`[data-note][aria-label="${title}"]`);
 const quick = (page: Page) => page.getByRole('dialog', { name: 'Quick view' });
 
 test.describe('A note chosen in the list', () => {
@@ -69,7 +70,6 @@ test.describe('A note chosen in the list', () => {
 	test('takes the whole page and goes back, and what is being written goes on', async ({ page }) => {
 		await notes(page);
 		await card(page, 'Passport renewal').click();
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
 		await page.locator('.cm-content').click();
 		await page.keyboard.press('Control+End');
 		await page.keyboard.type(' Written in the quick view');
@@ -85,10 +85,11 @@ test.describe('A note chosen in the list', () => {
 		await page.keyboard.type(', and on the whole page.');
 		await page.getByRole('button', { name: 'Quick view' }).click();
 		await expect(quick(page).locator('.cm-content')).toContainText('Written in the quick view, and on the whole page.');
-		// Esc: the editor, then the note
+		// Esc: out of the text, then the note
 		await page.locator('.cm-content').focus();
 		await page.keyboard.press('Escape');
-		await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+		await expect(page.locator('.cm-content')).not.toBeFocused();
+		await expect(quick(page)).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(quick(page)).toHaveCount(0);
 		await expect(card(page, 'Passport renewal')).toContainText('on the whole page');
@@ -99,9 +100,8 @@ test.describe('A note chosen in the list', () => {
 		await card(page, 'Passport renewal').click();
 		await expect(quick(page)).toBeVisible();
 		await page.reload();
-		await expect(page.locator('.pane h1')).toHaveText('Passport renewal');
+		await expect(page.getByRole('article', { name: 'Passport renewal' })).toBeVisible();
 		await expect(page.locator('[data-note]')).toHaveCount(0);
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
 		await page.locator('.cm-content').click();
 		await page.keyboard.press('Control+End');
 		await page.keyboard.type(' Going on.');
@@ -132,7 +132,7 @@ test.describe('A note chosen in the list', () => {
 	test('deleted there, its card goes, and Undo brings it back', async ({ page }) => {
 		await notes(page);
 		await card(page, 'Passport renewal').click();
-		await quick(page).getByRole('button', { name: 'More' }).click();
+		await quick(page).getByRole('button', { name: 'More', exact: true }).click();
 		await page.getByRole('menuitem', { name: 'Delete' }).click();
 		await page.getByRole('dialog', { name: /^Delete/ }).getByRole('button', { name: 'Delete' }).click();
 		await expect(quick(page)).toHaveCount(0);
@@ -151,7 +151,7 @@ test.describe('A note chosen in the list', () => {
 		await card(page, 'Passport renewal').click();
 		await expect(quick(page)).toBeVisible();
 		await page.setViewportSize({ width: 700, height: 900 });
-		await expect(page.locator('.pane h1')).toHaveText('Passport renewal');
+		await expect(page.locator('article.pane[aria-label="Passport renewal"]')).toBeVisible();
 		await expect(quick(page)).toHaveCount(0);
 		await expect(page.locator('[data-note]')).toHaveCount(0);
 	});
@@ -169,7 +169,7 @@ test.describe('A note chosen in the list', () => {
 		// the next one, after a reload too, takes the whole page
 		await page.reload();
 		await card(page, 'Passport renewal').click();
-		await expect(page.locator('.pane h1')).toHaveText('Passport renewal');
+		await expect(page.locator('article.pane[aria-label="Passport renewal"]')).toBeVisible();
 		await expect(quick(page)).toHaveCount(0);
 		await expect(card(page, 'Thesis ideas')).toBeHidden();
 		await expect(page.getByRole('button', { name: 'Whole page' })).toHaveAttribute('aria-pressed', 'true');
@@ -184,7 +184,7 @@ test.describe('A note chosen in the list', () => {
 		await notes(page);
 		const other = page.context().waitForEvent('page');
 		await card(page, 'Thesis ideas').click({ modifiers: ['ControlOrMeta'] });
-		await expect((await other).locator('.pane h1')).toHaveText('Thesis ideas');
+		await expect((await other).locator('article.pane[aria-label="Thesis ideas"]')).toBeVisible();
 		await expect(quick(page)).toHaveCount(0);
 	});
 });

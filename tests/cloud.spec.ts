@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { addTasks, openSpace } from './helpers';
+import { addTasks, lockNote, openSpace, unlockNote } from './helpers';
 
 /*
  * The web app signed in to Pallino Cloud, in a real browser, as the server serves it (playwright.cloud.config.ts):
@@ -83,8 +83,7 @@ test('a task written on one computer shows on another of the same account, and b
 	await a.keyboard.press('n');
 	const add = a.getByRole('dialog', { name: 'Add' });
 	await add.getByRole('radio', { name: 'Note' }).click();
-	await add.getByLabel('Title').fill('Shopping');
-	await add.getByLabel('Text').fill('- bread\n- milk');
+	await add.getByRole('textbox', { name: 'Note text' }).fill('# Shopping\n- bread\n- milk');
 	await add.getByRole('button', { name: 'Save' }).click();
 	await expect(a.getByRole('article', { name: 'Shopping' })).toBeVisible();
 	// the text rests 15 s after the last change before it goes
@@ -175,10 +174,11 @@ test('a picture of a note comes from the account: drawn once its bytes are the o
 	await a.keyboard.press('n');
 	const add = a.getByRole('dialog', { name: 'Add' });
 	await add.getByRole('radio', { name: 'Note' }).click();
-	await add.getByLabel('Title').fill('Pictures');
-	await add.getByLabel('Text').fill(`Before\n\n![A pixel](img/${hash}.png)\n\n![Not there yet](img/${missing}.webp)`);
+	await add.getByRole('textbox', { name: 'Note text' }).fill(`# Pictures\n\nBefore\n\n![A pixel](img/${hash}.png)\n\n![Not there yet](img/${missing}.webp)`);
 	await add.getByRole('button', { name: 'Save' }).click();
-	await a.getByRole('article', { name: 'Pictures' }).click();
+	await expect(a.getByRole('article', { name: 'Pictures' })).toBeVisible();
+	// locked: its preview, where pictures are drawn
+	await lockNote(a);
 	const picture = a.getByRole('img', { name: 'A pixel', exact: true });
 	await expect(picture).toBeVisible();
 	await expect.poll(() => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(1);
@@ -202,10 +202,9 @@ test('a picture added on one computer is drawn on another of the account', async
 	await a.keyboard.press('n');
 	const add = a.getByRole('dialog', { name: 'Add' });
 	await add.getByRole('radio', { name: 'Note' }).click();
-	await add.getByLabel('Title').fill('Holiday');
-	await add.getByLabel('Text').fill('At the sea');
+	await add.getByRole('textbox', { name: 'Note text' }).fill('Holiday\nAt the sea');
 	await add.getByRole('button', { name: 'Save' }).click();
-	await a.getByRole('button', { name: 'Edit', exact: true }).click();
+	await unlockNote(a);
 	await a.locator('.cm-content').click();
 	await a.keyboard.press('Control+End');
 	const png = await a.evaluate(async () => {
@@ -222,7 +221,7 @@ test('a picture added on one computer is drawn on another of the account', async
 	};
 	await pick(a, png);
 	await expect(a.locator('.cm-line').filter({ hasText: '![](img/' })).toHaveCount(1);
-	await a.getByRole('button', { name: 'Done' }).click();
+	await lockNote(a);
 	await expect(a.locator('.preview figure img')).toBeVisible();
 	await register(a, who, 'Ida');
 
@@ -239,12 +238,15 @@ test('a picture added on one computer is drawn on another of the account', async
 	await expect(async () => {
 		await b.goto(`/notes?today=${TODAY}`);
 		await card.click();
+		const lock = b.getByRole('button', { name: 'Lock: read only' });
+		await expect(lock.or(b.getByRole('button', { name: 'Unlock to write' }))).toBeVisible();
+		if (await lock.isVisible()) await lock.click();
 		await expect(b.locator('.preview figure img')).toBeVisible({ timeout: 8_000 });
 	}).toPass({ timeout: 60_000 });
 	await expect.poll(() => b.locator('.preview figure img').evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBe(60);
 
 	// one added to a note already there, from the other side: the account has it before the note says so
-	await b.getByRole('button', { name: 'Edit', exact: true }).click();
+	await unlockNote(b);
 	await b.locator('.cm-content').click();
 	await b.keyboard.press('Control+End');
 	const sent = b.waitForResponse((r) => r.request().method() === 'PUT' && /\/v1\/spaces\/[^/]+\/blobs\/[0-9a-f]{64}$/.test(r.url()));
@@ -255,7 +257,7 @@ test('a picture added on one computer is drawn on another of the account', async
 	});
 	await pick(b, other);
 	expect((await sent).status()).toBe(204);
-	await b.getByRole('button', { name: 'Done' }).click();
+	await lockNote(b);
 	await expect(async () => {
 		await a.goto(`/notes?today=${TODAY}`);
 		await a.locator('[data-note]').filter({ hasText: 'Holiday' }).click();

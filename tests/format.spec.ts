@@ -1,13 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
-import { start } from './helpers';
+import { lockNote, markdownMode, start } from './helpers';
 
-/* The bar of the note's editor (FormatBar.svelte): what Markdown would be written by hand, by a click. */
+/*
+ * The bar of the note's editor (FormatBar.svelte): what Markdown would be written by hand, by a click. The note is
+ * written as Markdown (⋯ → Markdown), so its lines read as they are written.
+ */
 
 async function write(page: Page, text: string) {
 	await start(page);
 	await page.goto('/notes');
-	await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
-	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await page.locator('[data-note][aria-label="Passport renewal"]').click();
+	await markdownMode(page);
 	await page.locator('.cm-content').click();
 	await page.keyboard.press('Control+a');
 	await page.keyboard.type(text);
@@ -82,7 +85,7 @@ test.describe('The bar of a note', () => {
 		await page.keyboard.press('Control+Shift+ArrowLeft');
 		await button(page, 'Link').click();
 		await page.keyboard.type('https://example.com/a');
-		await page.getByRole('button', { name: 'Done' }).click();
+		await lockNote(page);
 		const preview = page.locator('.preview');
 		await expect(preview.getByRole('columnheader', { name: 'City' }).or(preview.locator('th').filter({ hasText: 'City' })).first()).toBeVisible();
 		await expect(preview.getByText('Mind the date')).toBeVisible();
@@ -119,14 +122,18 @@ test.describe('The bar before its editor', () => {
 	test('what is pressed while the editor comes is done as it comes, a picture too', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
-		await expect(page.locator('.pane h1')).toBeVisible();
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
+		// locked, as Markdown, and opened again: its editor isn't there until it is unlocked
+		await markdownMode(page);
+		await lockNote(page);
+		await page.reload();
+		await expect(page.getByRole('button', { name: 'Unlock to write' })).toBeVisible();
 		await page.waitForTimeout(400);
 		await page.route('**/_app/immutable/chunks/*.js', async (route) => {
 			await new Promise((go) => setTimeout(go, 1500));
 			await route.continue();
 		});
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.getByRole('button', { name: 'Unlock to write' }).click();
 		await button(page, 'To-do').click();
 		const png = await page.evaluate(async () => {
 			const canvas = new OffscreenCanvas(20, 10);
@@ -144,12 +151,12 @@ test.describe('The bar before its editor', () => {
 
 test.describe('On a phone', () => {
 	test.use({ viewport: { width: 360, height: 640 } });
-	test('the bar is one row with Done, and scrolls', async ({ page }) => {
+	test('the bar is one row on the screen, and scrolls', async ({ page }) => {
 		await write(page, 'one');
-		const done = (await page.getByRole('button', { name: 'Done' }).boundingBox())!;
 		const box = (await bar(page).boundingBox())!;
-		expect(box.x + box.width).toBeLessThanOrEqual(done.x);
-		expect(Math.abs(box.y + box.height / 2 - (done.y + done.height / 2))).toBeLessThan(4);
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(360);
+		expect(box.height).toBeLessThan(60);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 		await button(page, 'Table').click();
 		expect((await lines(page)).join('\n')).toContain('| Column | Column |');

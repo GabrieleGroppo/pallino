@@ -63,7 +63,7 @@ test.describe('A long press on a phone', () => {
 	test('opens the menu of a note; Open and Edit lead to its page', async ({ page }) => {
 		await start(page);
 		await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Notes' }).click();
-		const card = page.locator('[data-note]').filter({ hasText: 'Thesis ideas' });
+		const card = page.locator('[data-note][aria-label="Thesis ideas"]');
 		const at = await hold(page, card);
 		const menu = page.getByRole('menu', { name: 'Thesis ideas' });
 		await expect(menu).toBeVisible();
@@ -78,7 +78,7 @@ test.describe('A long press on a phone', () => {
 		await start(page);
 		await highColour(page);
 		await page.goto(`/notes?today=${TODAY}`);
-		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).click();
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
 		const pane = page.getByRole('article', { name: 'Thesis ideas' });
 		const backdrop = await page.evaluate(() => {
 			const probe = document.createElement('div');
@@ -90,7 +90,7 @@ test.describe('A long press on a phone', () => {
 		});
 		await expect(pane).toHaveCSS('background-color', backdrop);
 		await expect(pane).toHaveCSS('box-shadow', /rgb\(47, 95, 208\) 0px 4px 0px 0px inset|inset 0px 4px 0px 0px rgb\(47, 95, 208\)/);
-		await expect(pane.getByRole('button', { name: 'Edit', exact: true })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
+		await expect(pane.getByRole('button', { name: 'Unpin' })).toHaveCSS('background-color', 'rgb(47, 95, 208)');
 	});
 });
 

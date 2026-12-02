@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { start } from './helpers';
+import { lockNote, start, unlockNote } from './helpers';
 
 /* Pictures added to a note: chosen, pasted, dropped; kept in this browser, drawn, and exported with the notes. */
 
@@ -22,8 +22,8 @@ async function png(page: Page, width: number, height: number, colour = '#c03'): 
 async function edit(page: Page) {
 	await start(page);
 	await page.goto('/notes');
-	await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
-	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	await page.locator('[data-note][aria-label="Passport renewal"]').click();
+	await unlockNote(page);
 	await page.locator('.cm-content').click();
 	await page.keyboard.press('Control+End');
 }
@@ -44,7 +44,7 @@ test.describe('Pictures of a note', () => {
 		// writing goes on under it
 		await expect(page.locator('.cm-content')).toBeFocused();
 		await page.keyboard.type('After it');
-		await page.getByRole('button', { name: 'Done' }).click();
+		await lockNote(page);
 		await expect(shown(page)).toBeVisible();
 		await expect.poll(() => size(page)).toEqual([2048, 1024]);
 		await expect(page.locator('.preview')).toContainText('After it');
@@ -73,7 +73,7 @@ test.describe('Pictures of a note', () => {
 		]);
 		await expect(page.getByText('Couldn’t add that picture')).toBeVisible();
 		await expect(page.locator('.cm-line').filter({ hasText: '![](img/' })).toHaveCount(2);
-		await page.getByRole('button', { name: 'Done' }).click();
+		await lockNote(page);
 		await expect(shown(page)).toHaveCount(2);
 		await expect.poll(() => size(page, 0)).toEqual([40, 30]);
 		await expect.poll(() => size(page, 1)).toEqual([30, 40]);
@@ -107,7 +107,7 @@ test.describe('Pictures of a note', () => {
 		const lines = page.locator('.cm-line').filter({ hasText: '![](img/' });
 		await expect(lines).toHaveCount(2);
 		expect((await lines.allTextContents()).map((l) => l.replace(/[0-9a-f]{64}/, ''))).toEqual(['![](img/.png)', '![](img/.jpg)']);
-		await page.getByRole('button', { name: 'Done' }).click();
+		await lockNote(page);
 		await expect.poll(() => size(page, 0)).toEqual([40, 20]);
 		await expect.poll(() => size(page, 1)).toEqual([60, 20]);
 	});
@@ -149,7 +149,7 @@ test.describe('Pictures of a note', () => {
 		await bar(page).getByRole('button', { name: 'Picture' }).click();
 		await (await chooser).setFiles({ name: 'p.png', mimeType: 'image/png', buffer: picture });
 		await expect(page.locator('.cm-line').filter({ hasText: '![](img/' })).toHaveCount(1);
-		await page.getByRole('button', { name: 'Done' }).click();
+		await lockNote(page);
 		await expect(shown(page)).toBeVisible();
 		await page.goto('/profile');
 		const down = page.waitForEvent('download');
@@ -171,7 +171,7 @@ test.describe('Pictures of a note', () => {
 		await (await back).setFiles({ name: 'notes.zip', mimeType: 'application/zip', buffer: zip });
 		await expect(page.getByText(/Imported [1-9]\d* notes/)).toBeVisible();
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Passport renewal' }).click();
+		await page.locator('[data-note][aria-label="Passport renewal"]').click();
 		await expect.poll(() => size(page)).toEqual([50, 50]);
 	});
 });

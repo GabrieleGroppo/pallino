@@ -218,7 +218,7 @@ test.describe('On a phone', () => {
 	test('a note takes the whole screen, and Back goes to its list', async ({ page }) => {
 		await start(page);
 		await page.goto('/notes');
-		await page.locator('[data-note]').filter({ hasText: 'Thesis ideas' }).click();
+		await page.locator('[data-note][aria-label="Thesis ideas"]').click();
 		const note = page.getByRole('article', { name: 'Thesis ideas' });
 		await expect(note).toBeVisible();
 		await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();

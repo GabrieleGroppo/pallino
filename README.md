@@ -15,8 +15,9 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   days, Assigned to me e Filters (progetto, priorità, persona, stato, completate); pagina della task **di lato** o **al
   centro**, con sottotask, In progress, Tomorrow; editor con tutti i campi (giorno, ora, scadenza, promemoria,
   ripetizione, durata, persona, luogo, tag, nota, task genitore); completamento delle abitudini alla data seguente;
-  Undo. Una task completata lancia coriandoli dagli angoli in basso (non con *riduci il movimento*); la scadenza ha la
-  sua icona, un bersaglio con un pallino.
+  Undo. Una task completata lancia coriandoli dagli angoli in basso; una urgente o alta (`!!!`, `!!`) fa salire Pallino
+  dal basso, che abbatte con i suoi razzi i pensieri che gli scappano dalla testa (nessuno dei due con *riduci il
+  movimento*); la scadenza ha la sua icona, un bersaglio con un pallino.
 - **Board** (*List | Board* in alto, o `V`): le task in colonne, come una kanban, raggruppate (*Group by*) per stato
   (To do, In progress, Completed), data, priorità, progetto, persona o spazio. Una scheda trascinata in un'altra
   colonna ne prende il valore, con Undo (in Completed si completa, come col suo cerchio); le colonne che non possono
@@ -53,7 +54,15 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   li applica o li toglie, ⋯ (o il tasto destro) li rinomina o li elimina, con Undo. Spazio e progetto non ne fanno parte; uno
   su un tag che lì non c'è non si vede. Vanno nei backup, con quelli del telefono.
 - **Notes**: schede (Pinned e Others) o una nota per riga (*Grid | List*, sul telefono ⋯ → *Show as list*), filtri Pinned, With unchecked items, tag e checklist; la **nota** in una vista veloce sopra la lista (sul computer), a tutta pagina (*Quick view* o *Whole page* nella sua barra: le prossime si aprono così) o **due note affiancate** con la maniglia
-  per ridimensionarle; anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
+  per ridimensionarle. Una nota è il suo testo, senza titolo sopra: il primo `# titolo` lo apre, nella scheda e nella
+  riga; il nome (del file, per Search e per le task) segue il testo finché ⋯ → *Rename* non gliene dà un altro. Una
+  lista ha il titolo sopra le voci. La nota si apre **già scritta come si vede** (*Live*): titoli, stili, link, punti,
+  citazioni, linee e to-do da spuntare, con i segni Markdown deboli solo sulla riga del cursore; codice, diagrammi,
+  formule e tabelle disegnati interi, e un clic li apre in un **editor a parte** che scende dall'alto (le righe e le
+  colonne di una tabella, il codice e la sua lingua, la formula disegnata mentre si scrive; `$$` ne apre una nuova). Il
+  **lucchetto** in alto la lascia solo da leggere (l'anteprima, dove i to-do si spuntano ancora); ⋯ sceglie *Preview*,
+  *Live* o *Markdown* (com'è scritto), e la nota resta così in questo browser. Liste e bookmark si aprono chiusi. `E`
+  la apre per scrivere. Anteprima Markdown costruita come nodi DOM (mai HTML dal testo); **formule** `$…$` e `$$…$$`
   disegnate con KaTeX come sul telefono (caricato alla prima formula): come la libreria dell'app, anche una formula
   scritta a metà o con un comando sconosciuto si disegna, mai come errore; chimica con `\ce`; **diagrammi**
   [Mermaid](https://mermaid.js.org) (un blocco ```` ```mermaid ````: flowchart, sequence, class, state, ER, gantt, pie,
@@ -74,16 +83,24 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   trascinandole nel testo, ridotte a 2048 px e senza ciò che la fotocamera ci ha scritto (luogo, ora); stanno in questo
   browser e vanno allo spazio della nota su Pallino Cloud. Quelle degli altri dispositivi si disegnano dalla cache o si
   scaricano da lì, controllate sull'impronta. Vanno e tornano con le note nello `.zip`; il backup `.json` non le ha.
-- **Una nota si riapre dov'era**: il cursore e il punto a cui si stava leggendo, in questo browser; *Edit* riparte dal
-  cursore se è in vista, altrimenti da ciò che si sta leggendo. Sul computer una nota lunga ha la **timeline**: un punto
+- **Una nota si riapre dov'era**: il cursore e il punto a cui si stava leggendo, in questo browser; aperta per scrivere
+  il testo è dove era, e `E` (o un clic) rimette il cursore lì; sbloccata dall'anteprima riparte dal cursore se è in
+  vista, altrimenti da ciò che si sta leggendo. Sul computer una nota lunga ha la **timeline**: un punto
   per titolo (o ogni tanto una riga, se non ne ha), la parte letta piena, un clic ci va, leggendo e scrivendo.
 - **Icona di ogni spazio**: la forma del suo colore, come sul telefono (gira quando è quello mostrato); *All spaces* è un
   pallino che passa per i colori di tutti.
 - **Spaces** (`/spaces`, dalla matita nella barra o da *Manage spaces* nel selettore): gli spazi uno sotto l'altro; aprendone
   uno, nome, colore, cosa conta, progetti, persone, condivisione, ordine, cancellazione.
-- **Add** (`N`): task, nota, lista o bookmark, nello spazio e nel progetto mostrati (si cambiano lì); quello che è scritto resta finché non lo salvi
-  (anche chiudendo Add o ricaricando), **Clear** lo svuota. Ciò che non sa leggere resta nel titolo, come sul telefono
-  (`31/02`, `13pm`, `a@b.com`, `in the morning`). Sotto il campo i chip di ciò che ha capito, e i suggerimenti
+- **Add** (`N`): task, nota, lista o bookmark, nello spazio e nel progetto mostrati; lo spazio si sceglie da un menu,
+  ognuno col suo colore. Quello che è scritto resta finché non lo salvi (anche chiudendo Add o ricaricando), **Clear**
+  lo svuota. Ciò che legge in una task è colorato mentre si scrive (un giorno blu, una priorità rossa, un `#tag`
+  viola…), e ciò che non sa leggere resta nel titolo, come sul telefono (`31/02`, `13pm`, `a@b.com`, `in the
+  morning`). In basso **una sola barra**, col pulsante di invio accanto: il progetto e, per una task, le scorciatoie
+  (giorno, priorità, promemoria, scadenza, durata, tag, persona, luogo, ripetizione), accese quando sono scritte, che
+  aprono le loro scelte sopra la barra (*Remove* toglie ciò che è scritto) e scrivono nella task ciò che si
+  scriverebbe; promemoria, durata, tag, persona e luogo vi iniziano il loro `;`, `~`, `#`, `@` o `at`, e le scelte
+  seguono ciò che si scrive dopo, come scrivendoli a mano; *Undo* e *Redo*. Una nota si scrive con l'editor della sua
+  pagina (Live, la sua barra), senza titolo; una lista col suo titolo e lo stile nella barra. Suggerimenti
   dopo `&` (progetti) e `@` (persone); `/` o `\` e il nome di uno spazio lo portano lì; `tt`, `nn`, `ll`, `bb` seguiti da
   uno spazio ne fanno una task, una nota, una lista, un bookmark, con ciò che era scritto (`Backspace` subito dopo
   rimette le lettere). La (i) in alto, o `Ctrl /`, apre la guida: la racconta Pallino, la mascotte. **Search** (`Ctrl K` o `/`): task e note, anche

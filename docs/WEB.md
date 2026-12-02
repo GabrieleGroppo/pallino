@@ -325,26 +325,62 @@ computer. Fatto:
   `in the morning`, `at the`); `next monday` è il lunedì dopo oggi; di due `by` il primo è la scadenza, il secondo
   resta testo. `logic/tasks/words.ts` (`NUMERIC_DAY`, `isDayWord`), `TaskLanguage.ts`, `reminders.ts`.
 
-Prove: `tests/lists.spec.ts` (liste numerate e Notes come elenco), `tests/celebrations.spec.ts`, in
-`tests/timeline.spec.ts` la settimana, il mese e le task degli altri, in `tests/app.spec.ts` i tre colori, in
-`tests/diagrams.spec.ts` Copy; in Vitest gli stili delle liste, `openByDay`, `mondayOf`, `OthersTasks`, la lettura di
-`colour` e, in `TaskLanguage.test.ts`, i casi D1–D14 di Add.
+- **La nota senza titolo sopra il testo** (0.20): una nota, un bookmark e un template sono il loro testo, sulla loro
+  pagina, nella scheda, nella riga e nel PDF; il primo `# titolo` apre la scheda, un po' più grande, e la riga in
+  grassetto. Il nome è lo stesso campo `title`, che segue il testo finché ⋯ → *Rename* non gliene dà un altro (vuoto,
+  torna a seguirlo): è il nome del file, ciò che Search e le task chiamano, e per un template ciò che si scrive dopo
+  `@`. La riga del titolo non si salta più (`titleHeadingLine` non serve all'anteprima né alla scheda). Una lista tiene
+  il titolo sopra le voci. *Template* e *Archived* sono nella pillola dello spazio, *Edited…* piccolo sopra il testo.
+- **Live, il lucchetto e l'editor a parte** (0.22): la nota si apre scritta come si vede, in CodeMirror con le
+  decorazioni (`ui/notes/live.ts`): ciò che dice `logic/notes/liveMarkdown.ts`, porto di `LiveMarkdown.kt`, riga per
+  riga sulle sole righe in vista; i segni deboli sulla riga del cursore (con il fuoco), altrove fuori vista; il punto
+  di un elenco, la casella di un to-do (un clic la spunta; si chiama come le sue parole), la barra di una citazione, la
+  linea. Codice (con *Copy*), diagrammi, formule `$$` e tabelle disegnati interi (decorazioni a blocco da uno
+  `StateField`, su cui il cursore passa sopra): un clic li apre in `EmbedPanel.svelte`, che scende dall'alto (tabella:
+  righe e colonne aggiunte e tolte, allineamento; codice e lingua; formula disegnata mentre si scrive; *Delete* con
+  Undo); uno appena chiuso resta scritto finché il cursore non lo lascia; `Backspace` e `Canc` accanto non lo rompono.
+  Una formula nella riga è disegnata intera, scritta se la selezione la tocca. `$$` apre l'editor per una nuova formula
+  (`formulaStarted`): da sola sulla riga è di righe sue, altrimenti nella riga; chiuso vuoto lascia `\$\$`. Il
+  **lucchetto** in alto (`Lock: read only` / `Unlock to write`) mostra l'anteprima, dove i to-do si spuntano ancora;
+  ⋯ ha *Preview*, *Live*, *Markdown*: la scelta resta per quella nota in questo browser (`ui/notes/noteModes.ts`,
+  chiave `pallino.noteModes`, come `NoteModeRepository`: né nei backup né sul cloud). Liste e bookmark si aprono
+  chiusi. Spariti *Edit* e *Done*: `E` sblocca (o mette il cursore nel testo), `Esc` esce dal testo, che si assesta
+  (`#tag`, `&progetto`) quando lo si lascia.
+- **Il cursore che riprende dov'era** (0.19): c'era dal 23 novembre (`notePlace.ts`); ora che la nota si apre scritta,
+  l'editor parte dal cursore e dalla riga in cima lasciati, `E` rimette il cursore lì; sbloccata dall'anteprima parte
+  dal cursore se è in vista, altrimenti da ciò che si leggeva.
+- **Add** (0.20, 0.22): **una sola barra** in basso con il pulsante di invio accanto: il progetto (non più un selettore
+  in alto) e, per una task, le scorciatoie Date, Priority, Reminder, Deadline, Duration, Tags, Person, Place, Repeat,
+  accese quando scritte, *Undo* e *Redo*. Ognuna apre le sue scelte sopra la barra (come `AddShortcuts.kt`: giorni,
+  parti del giorno, *Pick a date…* e *Pick a time…* col calendario e l'orologio del browser, *Remove*) e scrive nella
+  task ciò che si scriverebbe (`TaskParse.withDate` e gli altri, portati); Reminder, Duration, Tags, Person e Place non
+  scritti vi iniziano `;`, `~`, `#`, `@`, `at`, e le scelte seguono ciò che si scrive dopo: i suggerimenti dopo `;`,
+  `~`, `#` e `at` ora ci sono anche scrivendoli a mano. La **sintassi colorata** mentre si scrive (`TaskParse.marks`,
+  i colori di `TaskMarks.kt`, disegnati sotto il campo): niente più chip di ciò che legge. Lo **spazio da un menu**,
+  ognuno col suo colore. Una **nota** si scrive con l'editor della sua pagina (CodeMirror, Live, la barra di
+  formattazione, `@` per date e template, l'editor a parte), senza titolo; una lista ha titolo, voci e il suo stile
+  nella barra; un bookmark link, titolo e note. `nn ` porta ciò che è scritto nel testo della nota.
+- **Pallino con i razzi** (0.18): una task urgente o alta (`!!!`, `!!`) completata fa salire Pallino nel suo quadrato,
+  che abbatte con un razzo ciascuno i tre pensieri che gli scappano dalla testa; il bianco finisce in coriandoli (la
+  fisica e i tempi di `RocketShow`, su un canvas come i coriandoli). Uno spettacolo alla volta: un'altra spunta intanto
+  ha i coriandoli.
+
+Prove: `tests/lists.spec.ts` (liste numerate e Notes come elenco), `tests/celebrations.spec.ts` (coriandoli e razzi), in
+`tests/timeline.spec.ts` la settimana, il mese e le task degli altri, in `tests/app.spec.ts` i tre colori, la nota
+senza titolo, Live, il lucchetto, le tre viste, *Rename*, la casella in Live, la barra di Add e i suoi colori, in
+`tests/places.spec.ts` dove una nota è lasciata, in `tests/diagrams.spec.ts` Copy; in Vitest gli stili delle liste,
+`openByDay`, `mondayOf`, `OthersTasks`, la lettura di `colour`, in `TaskLanguage.test.ts` i casi D1–D14 di Add, i
+segni e le scorciatoie, in `liveMarkdown.test.ts` Live, i blocchi, l'editor a parte e `$$`.
 
 Resta di 0.17-0.22, dal più utile:
 
-- **La nota senza titolo sopra il testo** (0.20) e **Live** (0.22): sul telefono una nota è il suo testo, con il primo
-  `# titolo` in testa; il nome (lo stesso campo `title`, che segue il testo finché non si rinomina) è in ⋯ → *Rename*.
-  E la nota si apre già scritta come si vede (Live: i segni Markdown deboli e solo sulla riga del cursore, tabelle,
-  codice, diagrammi e formule disegnati e modificati in un editor a parte), con un lucchetto per la sola lettura al posto
-  di Edit e Preview. È un ridisegno della pagina della nota (CodeMirror con le decorazioni), da fare insieme; i dati non
-  cambiano.
-- **Add** (0.20, 0.22): la sintassi della task colorata mentre si scrive (come la guida del web), una barra unica con il
-  progetto e le scorciatoie, lo spazio scelto da un menu.
-- **Pallino con i razzi** per una task urgente o alta (`!!!`, `!!`) al posto dei coriandoli.
-- **Size: Small** (0.18) per il telefono; **i calendari** sulla Timeline (0.18, del telefono); **il testo di una foto**
-  (0.16, ML Kit o Gemini); la scorciatoia **New task** dalla schermata home (0.17: per il web sarebbe `shortcuts` nel
-  manifest).
+- **Size: Small** (0.18) per il telefono; **i calendari** sulla Timeline (0.18, del telefono: per il web servirebbe
+  un'altra fonte); **il testo di una foto** (0.16, ML Kit o Gemini); la scorciatoia **New task** dalla schermata home
+  (0.17: per il web sarebbe `shortcuts` nel manifest).
+- In Add, sul telefono la barra di una lista ha anche *Indent* e *Outdent*, e i tag e la data di note e liste stanno in
+  *More*: qui una lista si scrive come testo (Tab rientra), e i tag si scrivono.
 - **Licenza**: Android è passato all'AGPL-3.0-or-later (0.22); il web è ancora GPL-3.0-or-later. Da decidere.
+- Da verificare: dentro uno spazio la scheda di una nota dovrebbe dire il progetto invece del nome dello spazio (0.18).
 
 ## Misure
 
@@ -544,9 +580,8 @@ pagina, misure dei titoli e dello spazio fra i blocchi, conferma prima di elimin
   (stile caselle/puntini, *Indent*/*Outdent*, riordino trascinando, *Clear done*).
 - **Selezione multipla** in Notes e nell'archivio (archivia ed elimina più note).
 - **Extract tasks** con le regole (to-do aperte, righe con data o priorità) e *Merge* delle note simili.
-- **Add**: niente tile e fogli delle scorciatoie, niente *Preview* della task, niente ricerca in cima; ci sono i
-  suggerimenti dopo `&`, `@` e `/` (gli spazi), mancano quelli dopo `at `, `;` e `~`. `tt`/`nn`/`ll`/`bb` e `/spazio`
-  sono solo del web, per ora.
+- **Add**: niente ricerca in cima; la barra delle scorciatoie e i suggerimenti dopo `&`, `@`, `/`, `;`, `~`, `#` e
+  `at` ci sono (sopra). `tt`/`nn`/`ll`/`bb` e `/spazio` sono solo del web, per ora.
 - **Backup automatici** (uno al giorno, gli ultimi 7).
 - **Spazi con lo stesso nome**: lo spazio che prende un numero lo dice in Profilo; sul telefono si sceglie se unirli.
 - **Azioni rapide sulle task**: su un computer niente swipe; ci sono `X`, `T` (domani) e `Canc`, e *In progress* e

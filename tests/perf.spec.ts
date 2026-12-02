@@ -111,6 +111,8 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 	// 4. the preview of a note of 150 KB: read in the worker, drawn a slice at a time
 	await page.goto(`/notes?today=${TODAY}`);
 	await expect(page.locator('[data-note]').first()).toBeVisible();
+	// locked: its preview (a note opens written, Live, since the phone's 0.22)
+	await page.evaluate((id) => localStorage.setItem('pallino.noteModes', JSON.stringify({ [id]: [1, 'l', Date.now()] })), BIG_NOTE);
 	const previewStart = await page.evaluate(() => performance.now());
 	measures.previewFrameMs = await framesDuring(page, async () => {
 		// from its card, as a click in the app; straight to its address if the card isn't drawn
@@ -120,15 +122,15 @@ test('performance thresholds @perf', async ({ page, browserName }, info) => {
 			return a != null;
 		}, BIG_NOTE);
 		if (!clicked) await page.goto(`/note/${BIG_NOTE}`);
-		await expect(page.getByRole('heading', { name: 'The big note', level: 1 })).toBeVisible({ timeout: 20_000 });
+		await expect(page.getByRole('article', { name: 'The big note' })).toBeVisible({ timeout: 20_000 });
 		await expect(page.locator('.preview[aria-busy="false"]')).toBeVisible({ timeout: 20_000 });
 		await page.waitForTimeout(2500);
 	});
 	measures.previewLongTaskMs = await worstSince(page, previewStart);
 	measures.previewBlocks = await page.locator('.preview .item, .preview .flow > *').count();
 
-	// 5. typing in that note (preview aside): no frame over 50 ms
-	await page.getByRole('button', { name: 'Edit', exact: true }).click();
+	// 5. typing in that note, unlocked, Live: no frame over 50 ms
+	await page.getByRole('button', { name: 'Unlock to write' }).click();
 	await expect(page.locator('.cm-content')).toBeVisible();
 	await page.locator('.cm-content').click();
 	await page.keyboard.press('Control+End');
