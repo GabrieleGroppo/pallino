@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.ui.startWriting
+import com.gabriele.pallino.ui.lockNote
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -41,12 +43,12 @@ class NoteCursorScreenTest {
         val data = TestData()
         val note = data.note(long)
         rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = {}) }
-        rule.onNodeWithContentDescription("Edit").performClick()
+        rule.startWriting()
         rule.onNodeWithContentDescription("Note Markdown").performClick().performTextInputSelection(TextRange(nearTheEnd))
-        rule.onNodeWithContentDescription("Preview").performClick()
+        rule.lockNote()
         rule.waitUntil(5_000) { data.cursors.kept[note.id] == NoteCursor(nearTheEnd) }
         // Edit again: focused where it was, the text scrolled to it
-        rule.onNodeWithContentDescription("Edit").performClick()
+        rule.startWriting()
         rule.onNodeWithContentDescription("Note Markdown").assertIsFocused()
         assertEquals(TextRange(nearTheEnd), selection("Note Markdown"))
         rule.waitUntil(5_000) { rule.onNodeWithContentDescription("Note Markdown").fetchSemanticsNode().positionInRoot.y < 0f }
@@ -58,7 +60,7 @@ class NoteCursorScreenTest {
         // left there before the app was closed
         data.cursors.kept[note.id] = NoteCursor(nearTheEnd)
         rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = {}) }
-        rule.onNodeWithContentDescription("Edit").performClick()
+        rule.startWriting()
         rule.onNodeWithContentDescription("Note Markdown").assertIsFocused()
         assertEquals(TextRange(nearTheEnd), selection("Note Markdown"))
         rule.waitUntil(5_000) { rule.onNodeWithContentDescription("Note Markdown").fetchSemanticsNode().positionInRoot.y < 0f }
@@ -68,9 +70,9 @@ class NoteCursorScreenTest {
         val data = TestData()
         val list = data.note((1..40).joinToString("\n") { "- [ ] Item $it" }, NoteType.List)
         rule.setContent { NoteDetailScreen(data, list.id, Toaster(), onBack = {}) }
-        rule.onNodeWithContentDescription("Edit").performClick()
+        rule.startWriting()
         rule.onNodeWithText("Item 3").performClick().performTextInputSelection(TextRange(1))
-        rule.onNodeWithContentDescription("Preview").performClick()
+        rule.lockNote()
         rule.waitUntil(5_000) { data.cursors.kept[list.id] == NoteCursor(1, item = 2) }
     }
 
@@ -79,7 +81,7 @@ class NoteCursorScreenTest {
         val list = data.note((1..40).joinToString("\n") { "- [ ] Item $it" }, NoteType.List)
         data.cursors.kept[list.id] = NoteCursor(2, item = 34)
         rule.setContent { NoteDetailScreen(data, list.id, Toaster(), onBack = {}) }
-        rule.onNodeWithContentDescription("Edit").performClick()
+        rule.startWriting()
         rule.waitUntil(5_000) { runCatching { rule.onNodeWithText("Item 35").assertIsFocused() }.isSuccess }
         assertEquals(TextRange(2), rule.onNodeWithText("Item 35").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
         // on screen: the first items have gone up

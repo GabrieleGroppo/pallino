@@ -58,6 +58,16 @@ class FakeNoteCursorRepository : com.gabriele.pallino.data.notes.NoteCursorRepos
     }
 }
 
+class FakeNoteModeRepository : com.gabriele.pallino.data.notes.NoteModeRepository {
+    val kept = mutableMapOf<NoteId, com.gabriele.pallino.data.notes.NoteMode>()
+
+    override suspend fun read(note: NoteId) = kept[note]
+
+    override suspend fun write(note: NoteId, mode: com.gabriele.pallino.data.notes.NoteMode) {
+        kept[note] = mode
+    }
+}
+
 class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     val tasks = MutableStateFlow(tasks)
     override fun observeTasks() = tasks

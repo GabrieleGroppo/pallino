@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.ui.startWriting
+import com.gabriele.pallino.ui.lockNote
+import com.gabriele.pallino.ui.LOCK
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -35,7 +38,7 @@ class NoteFormatBarScreenTest {
         val data = TestData()
         val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Shopping", "Buy milk"))
         rule.setContent { NoteDetailScreen(data, note.id, Toaster(), onBack = {}) }
-        rule.onNodeWithContentDescription("Edit").performClick()
+        rule.startWriting()
         rule.onNodeWithContentDescription("Note Markdown").performClick().performTextInputSelection(TextRange(4, 8))
 
         rule.onNodeWithContentDescription("Bold").performClick()
@@ -51,7 +54,7 @@ class NoteFormatBarScreenTest {
         rule.onNodeWithText("Undo").performClick()
         assertEquals("Buy **milk**", written())
         // and it is saved
-        rule.onNodeWithContentDescription("Preview").performClick()
+        rule.lockNote()
         rule.waitUntil(5_000) { data.body(note.id) == "Buy **milk**" }
     }
 
@@ -59,8 +62,8 @@ class NoteFormatBarScreenTest {
         val data = TestData()
         val list = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Shopping", "- [ ] Milk", type = NoteType.List))
         rule.setContent { NoteDetailScreen(data, list.id, Toaster(), onBack = {}) }
-        rule.onNodeWithContentDescription("Edit").performClick()
+        rule.startWriting()
         rule.onNodeWithContentDescription("Formatting").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Preview").assertExists()
+        rule.onNodeWithContentDescription(LOCK).assertExists()
     }
 }

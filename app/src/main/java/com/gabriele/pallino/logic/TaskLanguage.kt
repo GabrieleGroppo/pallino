@@ -8,6 +8,7 @@ import com.gabriele.pallino.data.TaskId
 import com.gabriele.pallino.data.capTags
 import com.gabriele.pallino.data.settings.DayPart
 import com.gabriele.pallino.data.settings.DayParts
+import com.gabriele.pallino.logic.notes.TextEdit
 import com.gabriele.pallino.logic.tasks.durationLabel
 import com.gabriele.pallino.logic.tasks.durationToken
 import com.gabriele.pallino.logic.tasks.findDuration
@@ -161,6 +162,27 @@ class TaskParse(
     private val timeRange: IntRange? = if (italianFirst) itTime?.range else timeMatch?.let { m ->
         val before = AT_BEFORE.find(low.substring(0, m.range.first))
         (before?.range?.first ?: m.range.first)..m.range.last
+    }
+
+    /**
+     * What is read in the text, and where: each stretch with what it is, without the spaces around it. Add colours
+     * them as they are typed, as the guide's legend does; where two overlap, the later one shows.
+     */
+    val marks: List<Pair<TaskMark, IntRange>> by lazy {
+        buildList {
+            repeatMatch?.let { add(TaskMark.Repeat to it.range) }
+            dateRange?.let { add(TaskMark.Day to it) }
+            partMatch?.let { add(TaskMark.Time to it.range) }
+            timeRange?.let { add(TaskMark.Time to it) }
+            deadlineMatch?.let { add(TaskMark.Deadline to it.range) }
+            reminderMatches.forEach { add(TaskMark.Reminder to it.range) }
+            prioMatch?.let { add(TaskMark.Priority to it.range) }
+            projectMatch?.let { add(TaskMark.Project to it.range) }
+            tagMatches.forEach { add(TaskMark.Tag to it.range) }
+            whoMatch?.let { add(TaskMark.Person to it.range) }
+            locMatch?.let { add(TaskMark.Place to it.range) }
+            durationRange?.let { add(TaskMark.Duration to it) }
+        }.map { (mark, range) -> mark to range.trimmedIn(src) }.filter { (_, range) -> !range.isEmpty() }
     }
 
     private fun without(ranges: List<IntRange?>): String {
@@ -374,7 +396,44 @@ fun projectTokenAtCursor(text: String, cursor: Int): String? =
 fun personTokenAtCursor(text: String, cursor: Int): String? =
     PERSON_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
 
+/** A # word being typed right before the cursor: what follows # so far (a tag), or null. */
+fun tagTokenAtCursor(text: String, cursor: Int): String? =
+    TAG_AT_CURSOR.find(text.substring(0, cursor.coerceIn(0, text.length)))?.groupValues?.get(1)
+
+/**
+ * [text] with [prefix] (";", "~", "@", "at ", "#") written at [cursor], set apart from the words around it: what
+ * follows it is typed next, so the cursor is right after it.
+ */
+fun startToken(text: String, cursor: Int, prefix: String): TextEdit {
+    val cut = cursor.coerceIn(0, text.length)
+    val before = text.substring(0, cut).let { if (it.isEmpty() || it.last().isWhitespace()) it else "$it " }
+    val after = text.substring(cut).let { if (it.isEmpty() || it.first().isWhitespace()) it else " $it" }
+    return TextEdit(before + prefix + after, before.length + prefix.length)
+}
+
+/**
+ * [text] without the [prefix] [startToken] wrote right before [cursor], when nothing was typed after it, and without
+ * the space it was set apart with; null when it isn't there.
+ */
+fun dropEmptyToken(text: String, cursor: Int, prefix: String): TextEdit? {
+    val cut = cursor.coerceIn(0, text.length)
+    val before = text.substring(0, cut)
+    if (!before.endsWith(prefix)) return null
+    val after = text.substring(cut)
+    val kept = before.dropLast(prefix.length).let { if (it.endsWith(" ") && (after.isEmpty() || after.first().isWhitespace())) it.dropLast(1) else it }
+    return TextEdit(kept + after, kept.length)
+}
+
 fun String.cap(): String = replaceFirstChar { it.uppercase() }
+
+/** This range of [s] without the spaces at its ends, and inside it (a lowercase text can be a little longer). */
+private fun IntRange.trimmedIn(s: String): IntRange {
+    var a = first.coerceAtLeast(0)
+    var b = last.coerceAtMost(s.length - 1)
+    while (a <= b && s[a].isWhitespace()) a++
+    while (b >= a && s[b].isWhitespace()) b--
+    return a..b
+}
 
 /** "tomorrow" → "Tomorrow", "3/11" → "Tue 3 Nov". */
 fun dateWordLabel(word: String): String =
@@ -398,6 +457,7 @@ private val PLACE_AT_CURSOR = Regex("(?i)\\b(?:at|in)\\s+(?:the\\s+)?((?:[\\p{L}
 private val REMINDER_AT_CURSOR = Regex("(?<!\\S);\\S*(?:\\s+\\S+){0,2}\\s+(?:at\\s+\\S*)?$")
 private val PROJECT_AT_CURSOR = Regex("(?<![\\p{L}\\p{N}&])&([\\p{L}\\p{N}_-]*)$")
 private val PERSON_AT_CURSOR = Regex("(?<![\\p{L}\\p{N}_@])@([\\p{L}\\p{N}_]*)$")
+private val TAG_AT_CURSOR = Regex("(?<![\\w#-])#([\\w-]*)$")
 
 /**
  * Which of [words] (the days a menu offers: "tomorrow", "fri") is the one [written]: the same word, or the same

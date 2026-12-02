@@ -1,6 +1,11 @@
 package com.gabriele.pallino.ui
 
 import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,6 +35,25 @@ import com.gabriele.pallino.ui.tasks.TaskRoute
 import com.gabriele.pallino.ui.tasks.TaskViewModel
 import com.gabriele.pallino.ui.tasks.TasksRoute
 import com.gabriele.pallino.ui.tasks.TasksViewModel
+
+/** The lock of a note's page, as TalkBack calls it: locked (read only), and open (written in). */
+const val LOCK = "Lock: read only"
+const val UNLOCK = "Unlock to write"
+
+/** Writing a note from where the cursor was left: locked first if it is open, then unlocked. */
+fun ComposeTestRule.startWriting() {
+    if (onAllNodesWithContentDescription(LOCK).fetchSemanticsNodes().isNotEmpty()) onNodeWithContentDescription(LOCK).performClick()
+    onNodeWithContentDescription(UNLOCK).performClick()
+}
+
+/** The note locked: only read, its preview. */
+fun ComposeTestRule.lockNote() {
+    onNodeWithContentDescription(LOCK).performClick()
+}
+
+/** A note's page is shown, locked or open. */
+fun ComposeTestRule.notePageShown() =
+    onAllNodes(hasContentDescription(LOCK) or hasContentDescription(UNLOCK)).fetchSemanticsNodes().isNotEmpty()
 
 /* The notes screens as the app shows them, with their ViewModels on a store's repositories, for screen tests. */
 

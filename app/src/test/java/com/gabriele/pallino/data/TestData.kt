@@ -20,7 +20,11 @@ class TestData(context: Context = ApplicationProvider.getApplicationContext()) {
     val account = FakeAccountRepository()
     /** Where the cursor was left in each note, as the phone keeps it. */
     val cursors = FakeNoteCursorRepository()
-    val container = AppContainer(RoomStore(database, io = Dispatchers.Unconfined).also { it.prepare() }, account, noteCursors = cursors)
+    /** The mode chosen for each note (locked, Live or Markdown), as the phone keeps it. */
+    val modes = FakeNoteModeRepository()
+    val container = AppContainer(
+        RoomStore(database, io = Dispatchers.Unconfined).also { it.prepare() }, account, noteCursors = cursors, noteModes = modes,
+    )
     val store: DataEditor get() = editor(RoomPersistence(database))
 }
 

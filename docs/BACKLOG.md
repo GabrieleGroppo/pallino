@@ -60,10 +60,20 @@ Preferences, space schedules and the trash stay on each phone.
      instead of Pallino's `Header`); math, if it comes, as `markino-math`, so its library's license binds only that.
    - *Tests:* the ones above move with the code, plus the CommonMark and GFM spec examples of what it supports; what
      it leaves out on purpose (Setext headings, indented code, HTML, lines joined in paragraphs) is listed.
-   - *License and name:* Pallino is GPL-3.0; for the library it is the user's choice (GPL-3.0 the same, Apache-2.0
+   - *License and name:* Pallino is AGPL-3.0; for the library it is the user's choice (GPL-3.0 the same, Apache-2.0
      or MIT for any app). Group `it.gabrielegroppo.markino`, its own GitHub repository.
    - *Steps:* the API and flavour in Pallino; the module in this repository (an included build); the repository of
      its own, Maven Central 0.1; Pallino on the published version.
+6. **The parts of a note drawn whole as a sealed type** (to evaluate; requested 2026-12-02, with Live notes). Today
+   `LiveMarkdown.Embed` is one data class with an `EmbedKind`, and each kind's look, room and editor are picked by a
+   `when` on it (`ui/notes/LiveEmbeds.kt`, `EmbedPanel.kt`, `logic/notes/NoteEmbeds.kt`). Instead: a
+   `sealed interface Embed` in `logic/notes` with one class per kind (`Code` with its language, `Diagram`,
+   `MathBlock`, `Formula`, `Table` with the table read), so that every `when` has to cover each kind and a new one
+   (pictures next) is pointed out by the compiler wherever it is missing. What the text does with one (written anew,
+   taken away, its source) can be its members; drawing, room and editor stay in `ui/notes`, as logic has no Compose:
+   one exhaustive `when` each, or a small renderer per kind. No measurable cost (the same objects: the time goes to
+   the text's layout and the formulas' measuring), no format or data change, about 4–5 files and their tests. Best
+   before pictures are drawn in Live.
 
 ## Product, order to choose
 

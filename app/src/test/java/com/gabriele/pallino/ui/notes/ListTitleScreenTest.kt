@@ -1,5 +1,7 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.ui.startWriting
+import com.gabriele.pallino.ui.lockNote
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -37,9 +39,9 @@ class ListTitleScreenTest {
         val list = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Shopping", "- [ ] Milk", type = NoteType.List))
         rule.setContent { NoteDetailScreen(data, list.id, Toaster(), onBack = {}) }
         rule.onNodeWithText("Shopping").assertExists()
-        rule.onNodeWithContentDescription("Edit").performClick()
+        rule.startWriting()
         rule.onNodeWithContentDescription("List title").performTextReplacement("Groceries #home")
-        rule.onNodeWithContentDescription("Preview").performClick()
+        rule.lockNote()
         rule.waitUntil(5_000) { data.store.note(list.id)?.title == "Groceries #home" }
         assertEquals(listOf("home"), data.store.note(list.id)!!.tags)
         rule.onNodeWithText("Groceries #home").assertExists()

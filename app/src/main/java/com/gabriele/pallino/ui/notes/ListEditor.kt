@@ -1,5 +1,8 @@
 package com.gabriele.pallino.ui.notes
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import com.gabriele.pallino.logic.listNumbers
 import com.gabriele.pallino.ui.theme.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -133,6 +136,12 @@ class ListDraft(body: String = "", style: ListStyle = listStyle(body)) {
 
     /** The list as note text. */
     fun body(): String = listBody(items.map { ListItem(it.text.text, it.done, it.level) }, style)
+
+    /** The number [e] shows in a numbered list: 1, 2, 3… and again from 1 under each item. */
+    fun numberOf(e: Entry): Int {
+        val upTo = items.indexOf(e)
+        return listNumbers(items.take(upTo + 1).mapIndexed { i, it -> if (i == 0) 0 else it.level }).lastOrNull() ?: 1
+    }
 
     /** Puts the cursor in the empty item at the end. */
     fun focusEnd() {
@@ -382,6 +391,7 @@ private fun ItemRow(draft: ListDraft, e: ListDraft.Entry, h: Header, style: Text
                 ) {
                     if (e.done) Icon(AppIcons.CheckBold, null, tint = h.bg, modifier = Modifier.size(14.dp))
                 }
+                draft.style == ListStyle.Numbers -> Text("${draft.numberOf(e)}.", color = h.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 else -> ListDot(e.level, h.fg)
             }
         }
@@ -469,4 +479,17 @@ fun ListDot(level: Int, color: Color, modifier: Modifier = Modifier) {
             .size(if (level >= 1) 7.dp else 6.dp)
             .then(if (level >= 1) Modifier.border(1.5.dp, color, CircleShape) else Modifier.background(color, CircleShape)),
     )
+}
+
+/** What a list's style is called, on Add's bar and on the list's page. */
+internal fun listStyleLabel(st: ListStyle): String = when (st) {
+    ListStyle.Checks -> "Checks"
+    ListStyle.Bullets -> "Bullets"
+    ListStyle.Numbers -> "Numbers"
+}
+
+internal fun listStyleIcon(st: ListStyle): ImageVector = when (st) {
+    ListStyle.Checks -> AppIcons.Todo
+    ListStyle.Bullets -> AppIcons.Bullets
+    ListStyle.Numbers -> AppIcons.Numbers
 }

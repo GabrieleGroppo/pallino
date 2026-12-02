@@ -1015,3 +1015,12 @@ La variante `play` include push FCM opzionali: per una build con il progetto Fir
 client deve riferire it.gabrielegroppo.pallino. La variante `foss` non include Firebase. Il controllo periodico (ogni
 30 minuti) vale per entrambe, anche con le push.
 Il backend rimane utilizzabile su un proprio server. Dettagli e limiti: docs/SYNC.md.
+
+## Licenza
+
+Pallino è software libero sotto **GNU Affero General Public License v3.0 o successiva** (`AGPL-3.0-or-later`, file
+`LICENSE`). Il flavor `play` usa Firebase Cloud Messaging, ML Kit e Google Play services, che non sono liberi: il
+permesso aggiuntivo della sezione 7 in `LICENSE-EXCEPTION.md` consente di distribuirlo comunque; il flavor `foss` non li
+usa. Il nome "Pallino" e il logo non sono coperti dalla licenza: una versione modificata va distribuita con un altro
+nome e un'altra icona. Le librerie e i font inclusi hanno le loro licenze (MIT, Apache 2.0, SIL OFL), compatibili.
+

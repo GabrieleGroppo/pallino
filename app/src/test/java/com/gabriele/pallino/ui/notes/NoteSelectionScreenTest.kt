@@ -1,5 +1,6 @@
 package com.gabriele.pallino.ui.notes
 
+import com.gabriele.pallino.ui.startWriting
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,7 +57,7 @@ class NoteSelectionScreenTest {
         val data = TestData()
         val note = data.store.addNote(Note(NoteId.new(), data.store.spaces.first().id, "Thesis", long))
         rule.setContent { Box(Modifier.fillMaxWidth().height(height)) { NoteDetailScreen(data, note.id, Toaster(), onBack = {}) } }
-        rule.onNodeWithContentDescription("Edit").performClick()
+        rule.startWriting()
         height = 520.dp
         rule.waitForIdle()
         // a tap on the first lines starts writing there
@@ -123,7 +124,7 @@ class NoteSelectionScreenTest {
     @Test fun aTapWhileWritingLeavesThePageStillAndWritingBringsTheLineUp() {
         writing()
         val top = fieldTop()
-        val room = rule.onNodeWithContentDescription("Preview").fetchSemanticsNode().boundsInRoot.top
+        val room = rule.onNodeWithContentDescription("Formatting").fetchSemanticsNode().boundsInRoot.top
         // a line low down, just above the buttons
         field().performTouchInput { click(Offset(width / 2f, room - 40f - top)) }
         rule.waitForIdle()

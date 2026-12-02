@@ -67,8 +67,8 @@ fun ShareBookmarkScreen(state: ShareBookmarkUiState, onAction: (ShareBookmarkAct
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val index = state.spaces.indexOfFirst { it.id == state.spaceId }
-                if (state.spaces.isNotEmpty()) SpacePill(space?.name ?: "Choose a space", index, h) {
-                    if (!state.saving) onAction(ShareBookmarkAction.SpacePicked(state.spaces[(index + 1) % state.spaces.size].id))
+                if (state.spaces.isNotEmpty()) SpacePill(space?.name ?: "Choose a space", index, h, state.spaces, enabled = !state.saving) { s ->
+                    onAction(ShareBookmarkAction.SpacePicked(s.id))
                 }
                 // the space's projects, as on Add: only when it has some
                 if (space != null && state.spaceProjects.isNotEmpty()) ProjectPill(state, h, onAction, Modifier.weight(1f, fill = false))
