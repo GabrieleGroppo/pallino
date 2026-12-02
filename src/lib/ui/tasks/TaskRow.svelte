@@ -73,7 +73,7 @@
 			{#if row.showDay && t.day != null}<span><Icon name="calendar" size={15} />{dayLabel(t.day, today)}</span>{/if}
 			{#if t.time}<span><Icon name="clock" size={15} />{t.time}{t.durationMinutes ? ` · ${durationLabel(t.durationMinutes)}` : ''}</span
 				>{:else if t.durationMinutes}<span><Icon name="hourglass" size={15} />{durationLabel(t.durationMinutes)}</span>{/if}
-			{#if t.deadline != null}<span class:late={!t.done && t.deadline < today}><Icon name="calendar" size={15} />Deadline {deadlineLabel(t)}</span>{/if}
+			{#if t.deadline != null}<span class:late={!t.done && t.deadline < today}><Icon name="deadline" size={15} />Deadline {deadlineLabel(t)}</span>{/if}
 			{#if t.prio < 4}<span class="prio"><Icon name="flag" size={15} />{prioMarks(t.prio)}</span>{/if}
 			{#if t.recurrence}<span><Icon name="repeat" size={15} />{recurrenceLabel(t.recurrence)}</span>{/if}
 			{#if t.location}<span><Icon name="place" size={15} />{t.location}</span>{/if}

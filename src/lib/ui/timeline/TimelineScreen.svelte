@@ -103,7 +103,7 @@
 													<span class="late"><Icon name="calendar" size={14} />Overdue · {dateLabel(t.day)}</span>
 												{:else if t.day == null && t.deadline != null}
 													<span class:late={t.deadline < plan.day}>
-														<Icon name="flag" size={14} />{t.deadline < plan.day ? `Deadline passed · ${deadlineLabel(t)}` : `Deadline today${t.deadlineTime ? `, ${t.deadlineTime}` : ''}`}
+														<Icon name="deadline" size={14} />{t.deadline < plan.day ? `Deadline passed · ${deadlineLabel(t)}` : `Deadline today${t.deadlineTime ? `, ${t.deadlineTime}` : ''}`}
 													</span>
 												{/if}
 												{#if t.durationMinutes}<span><Icon name="hourglass" size={14} />{durationLabel(t.durationMinutes)}</span>{/if}

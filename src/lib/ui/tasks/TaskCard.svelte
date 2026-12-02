@@ -88,7 +88,7 @@
 		{#if card.projectName}<span class="space"><Icon name="folder" size={14} />{card.projectName}</span>{/if}
 		{#if when}<span class:late={!t.done && t.day != null && t.day < today}><Icon name={t.time ? 'clock' : 'calendar'} size={14} />{when}</span>{/if}
 		{#if t.durationMinutes}<span><Icon name="hourglass" size={14} />{durationLabel(t.durationMinutes)}</span>{/if}
-		{#if t.deadline != null}<span class:late={!t.done && t.deadline < today}><Icon name="alarm" size={14} />{deadlineLabel(t)}</span>{/if}
+		{#if t.deadline != null}<span class:late={!t.done && t.deadline < today}><Icon name="deadline" size={14} />{deadlineLabel(t)}</span>{/if}
 		{#if t.prio < 4 && group !== 'priority'}<span class="prio"><Icon name="flag" size={14} />{prioMarks(t.prio)}</span>{/if}
 		{#if t.recurrence}<span><Icon name="repeat" size={14} />{recurrenceLabel(t.recurrence)}</span>{/if}
 		{#each t.tags as tag (tag)}<span class="tag">#{tag}</span>{/each}

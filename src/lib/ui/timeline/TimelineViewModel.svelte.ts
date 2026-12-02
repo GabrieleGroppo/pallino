@@ -1,4 +1,5 @@
 import type { AppContainer } from '$lib/app/AppContainer';
+import { celebrate } from '$lib/ui/components/confetti';
 import type { ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 import type { Project } from '$lib/data/projects/Project';
 import type { Space } from '$lib/data/spaces/Space';
@@ -92,6 +93,7 @@ export class TimelineViewModel {
 		if (!t) return null;
 		const before = [t, ...descendantsOf(this.tasks, id)];
 		await this.app.tasks.toggle(id);
+		if (!t.done) celebrate();
 		return t.done ? null : () => this.app.tasks.restore(before);
 	}
 

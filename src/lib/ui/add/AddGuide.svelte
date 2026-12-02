@@ -46,7 +46,7 @@
 		{ kind: 'project', icon: 'folder', what: 'Project', words: ['&thesis'], note: 'A new one is made in the space.' },
 		{ kind: 'person', icon: 'person', what: 'Person', words: ['@luca', '@me'], note: 'Nobody written? It is yours.' },
 		{ kind: 'duration', icon: 'hourglass', what: 'Duration', words: ['~30m', '~1h30'] },
-		{ kind: 'deadline', icon: 'flag', what: 'Deadline', words: ['by friday'], it: ['entro venerdì'], note: 'By when, not when.' },
+		{ kind: 'deadline', icon: 'deadline', what: 'Deadline', words: ['by friday'], it: ['entro venerdì'], note: 'By when, not when.' },
 		{ kind: 'reminder', icon: 'bell', what: 'Reminder', words: [';evening', ';tomorrow 9am'], it: [';stasera'] },
 		{ kind: 'repeat', icon: 'repeat', what: 'Repeat', words: ['every monday', 'every day'], it: ['ogni lunedì'] },
 		{ kind: 'place', icon: 'place', what: 'Place', words: ['at the office'] }

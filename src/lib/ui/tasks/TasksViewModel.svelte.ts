@@ -1,4 +1,5 @@
 import type { AppContainer } from '$lib/app/AppContainer';
+import { celebrate } from '$lib/ui/components/confetti';
 import type { NoteId, ProjectId, SpaceId, TaskId } from '$lib/data/ids';
 import type { NoteHeader } from '$lib/data/notes/Note';
 import type { Place } from '$lib/data/places/Place';
@@ -188,6 +189,7 @@ export class TasksViewModel {
 		if (!t) return null;
 		if (withSubtasks) await this.app.tasks.completeTree(id);
 		else await this.app.tasks.toggle(id);
+		if (!t.done) celebrate();
 		return t.done ? null : () => this.app.tasks.restore(before);
 	}
 
