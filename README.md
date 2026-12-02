@@ -18,7 +18,7 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   Undo. Una task completata lancia coriandoli dagli angoli in basso; una urgente o alta (`!!!`, `!!`) fa salire Pallino
   dal basso, che abbatte con i suoi razzi i pensieri che gli scappano dalla testa (nessuno dei due con *riduci il
   movimento*); la scadenza ha la sua icona, un bersaglio con un pallino.
-- **Board** (*List | Board | Timeline* in alto, o `V`; sul telefono nel ⋯): le task in colonne, come una kanban, raggruppate (*Group by*) per stato
+- **Board** (*List | Board | Timeline* in alto, o `V`; sul telefono nel ⋯): le task in colonne, come una kanban, raggruppate (il chip *Group by*, nella riga di All e Today) per stato
   (To do, In progress, Completed), data, priorità, progetto, persona o spazio. Una scheda trascinata in un'altra
   colonna ne prende il valore, con Undo (in Completed si completa, come col suo cerchio); le colonne che non possono
   prenderla si spengono mentre la si trascina, e il tasto destro ha *Move to*. Col dito: tenendo premuta una scheda si
@@ -46,7 +46,8 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   senza ora, le scadute e le scadenze di oggi da una parte (*Anytime*), quelle con un'ora su una linea, lunghe quanto durano,
   con il tempo libero fra loro, dov'è adesso e ciò che si sovrappone; un cerchio per fare e Undo. In alto la settimana, da
   lunedì, con le frecce per le altre; la maniglia sotto apre il mese; anche i giorni passati, con ciò che era in programma;
-  lontano da oggi, il calendario in alto torna a oggi. Su una finestra larga (da 1180 px) la pagina è divisa a metà: a
+  sotto il titolo, nella riga dove la lista ha All e Today, *Today*, *Tomorrow* e le frecce per il giorno prima e dopo.
+  Le tre viste hanno l'intestazione della stessa altezza, e *List | Board | Timeline* resta al suo posto. Su una finestra larga (da 1180 px) la pagina è divisa a metà: a
   sinistra il **mese** e sotto la task scelta con un clic, in piccolo (quando, durata, scadenza, priorità, promemoria,
   tag, luogo, ripetizione, nota, quante subtask), con spunta, *In progress*, *Tomorrow*, modifica (`E`), elimina e
   *Open in Tasks*; `Esc` la chiude; a destra la giornata. Il tutto sta in una schermata da portatile, senza scorrere. Le

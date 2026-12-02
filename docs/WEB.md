@@ -228,7 +228,9 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   fissa alla finestra (`--frame-paint` in `app.css`), così la nota a pagina intera sopra la lista e la barra laterale
   sopra la pagina la continuano; ciò che vi sta sopra è più chiaro, perché la sfumatura si veda.
 - **La board delle task** (27 novembre, sul computer e sul telefono): *List | Board* nella testata di Tasks (`V`; sul
-  telefono in ⋯) mostra le task in colonne, come una kanban; *Group by* sceglie le colonne. La scelta resta sul computer
+  telefono in ⋯) mostra le task in colonne, come una kanban; *Group by* sceglie le colonne (dal 2 dicembre un chip con la
+  sua lista, `ui/components/ChoiceMenu.svelte`, nella riga dei chip: non più una riga sua, che rendeva l'intestazione
+  più alta di quella della lista). La scelta resta sul computer
   (`pallino.taskView`, `pallino.taskBoard` in `localStorage`, come *di lato* e *al centro*). La logica è in
   `ui/tasks/taskBoard.ts`, con i suoi test; le colonne in `TaskBoard.svelte`, le schede in `TaskCard.svelte`.
   - **Colonne**: per *stato* To do, In progress (iniziata a mano, o la sua ora è venuta) e Completed; per *data* No
@@ -294,7 +296,7 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
 - **Il JavaScript iniziale sotto i 200 KB di nuovo** (2 dicembre): con l'allineamento a 0.17-0.22 era a 203 KB
   (`main` 178,7). L'editor di una tabella (`EmbedPanel.svelte`, ora solo tabelle: codice, diagrammi e formule non ci
   passano più, e non porta più con sé `math.ts` e `diagrams.ts`) si carica quando se ne apre una; i coriandoli e i razzi
-  (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`), la Timeline quando la si sceglie. 192,8 KB.
+  (`confetti.ts`) alla prima task fatta (`ui/components/celebrate.ts`), la Timeline quando la si sceglie. 193,5 KB.
 - Esclusi su richiesta: la pagina **Focus** e le funzioni **AI** (sul dispositivo e nel cloud).
 
 ## Allineamento con Android 0.17-0.22 (2 dicembre 2026)
@@ -320,7 +322,9 @@ computer. Fatto:
   (*List | Board | Timeline*, `V` le scorre, sul telefono nel ⋯), ricordata come la board (`ui/tasks/taskView.svelte.ts`,
   chiave `pallino.taskView`): `/tasks` mostra `TimelineScreen` (caricato quando serve), `?view=` sceglie la vista e
   `/timeline` (un segnalibro, `G D`) ci porta; non è più nella barra laterale. Mostra lo spazio o il progetto scelto, come
-  la lista (`TimelineViewModel.show`); aprire una task la apre nella lista. Su una finestra larga (`min-width:
+  la lista (`TimelineViewModel.show`); aprire una task la apre nella lista. Sotto il titolo, dove la lista ha i suoi
+  chip, *Today*, *Tomorrow* e le frecce di un giorno (al posto del calendario con la data di oggi del telefono): le tre
+  viste hanno l'intestazione alta uguale e il selettore delle viste, ultimo, non si sposta. Su una finestra larga (`min-width:
   1180px`): metà pagina a sinistra col mese sempre aperto (`DayPicker calendar`) e sotto la task scelta
   (`TimelineTask.svelte`, `?task=` nell'indirizzo), metà a destra la giornata; sta in 1366×660 senza scorrere.
 - **Le task degli altri** (0.18): la Timeline mostra ciò che è da fare per te; una task assegnata a qualcun altro è sua, né
@@ -423,7 +427,7 @@ Playwright, Chromium headless con CPU rallentata 4× (CDP), dataset di 10.000 ta
 | Tasto nella lista (task seguente) | nessun long task > 50 ms | 0–76 ms ✗ (al limite) |
 | Digitazione in una nota da 150 KB: frame | ≤ 50 ms | 50 ms ✓ (al limite) |
 | Anteprima Markdown di 150 KB | nel worker, senza bloccare | analisi nel worker, disegno dei soli blocchi in vista: vedi sotto ✓ (al limite con CPU 4×) |
-| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 192,8 KB ✓ (2 dicembre, `npm run check:size`) |
+| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 193,5 KB ✓ (2 dicembre, `npm run check:size`) |
 | Worker del database | da misurare | 94,7 KB compressi |
 | WebAssembly di SQLite | da misurare | 398 KB compressi (in cache dopo la prima visita) |
 | KaTeX (alla prima formula) | fuori dal JavaScript iniziale | 85 KB compressi con mhchem + 3,5 KB di CSS; 20 font woff2, 254 KB, in cache |
