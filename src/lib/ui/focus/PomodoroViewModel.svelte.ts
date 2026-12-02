@@ -93,6 +93,11 @@ export class PomodoroViewModel {
 		return this.app.settings.update((s) => ({ ...s, pomodoro: focusBy(s.pomodoro, by) }));
 	}
 
+	/** Lengths of a preset, both at once. */
+	setLengths(l: PomodoroLengths) {
+		return this.app.settings.update((s) => ({ ...s, pomodoro: { focusMinutes: l.focusMinutes, breakMinutes: l.breakMinutes } }));
+	}
+
 	/** The break [by] minutes longer (negative: shorter). */
 	changeBreak(by: number) {
 		return this.app.settings.update((s) => ({ ...s, pomodoro: breakBy(s.pomodoro, by) }));

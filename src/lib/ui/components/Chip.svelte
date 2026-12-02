@@ -13,6 +13,7 @@
 		round = false,
 		small = false,
 		label = undefined,
+		disabled = false,
 		badge = 0,
 		count = undefined,
 		onclick,
@@ -24,6 +25,8 @@
 		round?: boolean;
 		small?: boolean;
 		label?: string;
+		/** Not to be chosen now (a pomodoro going on, for its presets). */
+		disabled?: boolean;
 		badge?: number;
 		count?: number;
 		onclick: () => void;
@@ -31,7 +34,7 @@
 	} = $props();
 </script>
 
-<button class="chip" class:solid class:round class:small aria-pressed={pressed} aria-label={label} title={round ? label : undefined} {onclick}>
+<button class="chip" class:solid class:round class:small aria-pressed={pressed} aria-label={label} title={round ? label : undefined} {disabled} {onclick}>
 	{#if icon}<Icon name={icon} size={round ? 22 : 18} />{/if}
 	{#if !round}{@render children?.()}{/if}
 	{#if count != null}<span class="count" aria-hidden="true">{count}</span>{/if}
@@ -64,6 +67,14 @@
 		border-color: var(--frame-pill);
 		color: var(--frame-on-pill);
 		font-weight: 700;
+	}
+	/* (after the pressed one, as specific: a disabled chip under the mouse keeps its own background) */
+	.chip:disabled {
+		opacity: 0.45;
+		cursor: default;
+	}
+	.chip:disabled:not([aria-pressed='true']) {
+		background: transparent;
 	}
 	.count {
 		font-size: 13px;

@@ -20,14 +20,16 @@ test.describe('Timeline', () => {
 		await expect(views.getByRole('button')).toHaveText(['List', 'Board', 'Timeline']);
 		// the header is as tall in each, a row of chips under the title, and the switch stays where it is
 		const head = page.locator('header.head');
-		const measure = async () => ({ height: Math.round((await head.boundingBox())!.height), at: Math.round((await views.boundingBox())!.x) });
+		// (to a pixel: a browser rounds them its own way)
+		const measure = async () => [(await head.boundingBox())!.height, (await views.boundingBox())!.x];
+		const same = async () => (await measure()).forEach((v, i) => expect(Math.abs(v - list[i])).toBeLessThanOrEqual(1));
 		const list = await measure();
 		await views.getByRole('button', { name: 'Board' }).click();
 		await expect(page.getByRole('button', { name: /^Group by:/ })).toBeVisible();
-		expect(await measure()).toEqual(list);
+		await same();
 		await views.getByRole('button', { name: 'Timeline' }).click();
 		await expect(page.getByRole('group', { name: 'Views' }).getByRole('button', { name: 'Tomorrow' })).toBeVisible();
-		expect(await measure()).toEqual(list);
+		await same();
 		await views.getByRole('button', { name: 'List' }).click();
 		// a view of Tasks, not a page of its own
 		await expect(nav.getByRole('link', { name: 'Timeline' })).toHaveCount(0);

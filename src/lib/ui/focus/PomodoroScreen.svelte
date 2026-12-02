@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { BREAK_RANGE, FOCUS_RANGE } from '$lib/data/settings/PomodoroLengths';
+	import { BREAK_RANGE, FOCUS_RANGE, POMODORO_PRESETS } from '$lib/data/settings/PomodoroLengths';
 	import { countdownLabel } from '$lib/logic/focus/pomodoro';
 	import { clockLabel, localDateTimeOf, timeOfMoment } from '$lib/logic/time';
+	import Chip from '$lib/ui/components/Chip.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
@@ -51,7 +52,19 @@
 
 <svelte:head><title>{going ? `${countdownLabel(s.left)} · ` : ''}Pomodoro · Pallino</title></svelte:head>
 
-<PageHeader title="Pomodoro" subtitle="A focus, then a break" />
+<PageHeader title="Pomodoro" subtitle="A focus, then a break">
+	<!-- lengths in one click, in the row other pages have their chips in; not while one goes, as the − and + under it -->
+	{#snippet tabs()}
+		{#each POMODORO_PRESETS as p (p.focusMinutes)}
+			<Chip
+				pressed={s.loaded && s.lengths.focusMinutes === p.focusMinutes && s.lengths.breakMinutes === p.breakMinutes}
+				label={`${p.focusMinutes} min focus, ${p.breakMinutes} min break`}
+				disabled={going}
+				onclick={() => void vm.setLengths(p)}>{p.focusMinutes} / {p.breakMinutes}</Chip
+			>
+		{/each}
+	{/snippet}
+</PageHeader>
 
 <div class="panel">
 	{#if s.loaded}
