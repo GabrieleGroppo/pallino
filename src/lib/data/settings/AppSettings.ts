@@ -49,6 +49,12 @@ export type ColourMode = 'low' | 'high' | 'extra';
 export const COLOUR_MODES: ColourMode[] = ['low', 'high', 'extra'];
 
 /**
+ * How Notes, its archive and the templates lay their notes out (data/settings/NotesLayout.kt): cards in a grid, or one
+ * note per row. One not known (from a newer version) reads as the grid.
+ */
+export type NotesLayout = 'grid' | 'list';
+
+/**
  * The mode saved under "colour"; without it, or with one of a newer version, the switch of the versions before
  * ("lowColour", "false" for high colour), which is saved with it for them.
  */
@@ -78,6 +84,7 @@ export interface AppSettings {
 	webReminders: boolean;
 	/** Timeline shows the tasks assigned to someone else in the spaces you own (logic/tasks/othersTasks.ts). */
 	othersTasks: boolean;
+	notesLayout: NotesLayout;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -91,7 +98,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	autoBackup: true,
 	currentSpace: null,
 	webReminders: false,
-	othersTasks: false
+	othersTasks: false,
+	notesLayout: 'grid'
 };
 
 /** "GG" for Gabriele Groppo: the avatar in the sidebar and in Profile. */
@@ -113,7 +121,8 @@ export function settingsToRows(s: AppSettings): Record<string, string> {
 		autoBackup: String(s.autoBackup),
 		space: s.currentSpace ?? '',
 		webReminders: String(s.webReminders),
-		othersTasks: String(s.othersTasks)
+		othersTasks: String(s.othersTasks),
+		notesLayout: s.notesLayout
 	};
 }
 
@@ -131,6 +140,7 @@ export function settingsFromRows(rows: Record<string, string>): AppSettings {
 		autoBackup: rows.autoBackup !== 'false',
 		currentSpace: rows.space ? (rows.space as SpaceId) : null,
 		webReminders: rows.webReminders === 'true',
-		othersTasks: rows.othersTasks === 'true'
+		othersTasks: rows.othersTasks === 'true',
+		notesLayout: rows.notesLayout === 'list' ? 'list' : 'grid'
 	};
 }
