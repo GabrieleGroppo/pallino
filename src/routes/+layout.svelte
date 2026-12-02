@@ -47,6 +47,8 @@
 	let nextToast = 1;
 	let addOpen = $state(false);
 	let addMode = $state<'task' | 'note' | 'list' | 'bookmark' | null>(null);
+	/** The day (and time) Add writes in a task, from the calendar; null for none. */
+	let addWhen = $state.raw<{ day: number; time?: number | null } | null>(null);
 	let searchOpen = $state(false);
 	let searchText = $state('');
 	let newSpaceOpen = $state(false);
@@ -66,8 +68,9 @@
 		app: container,
 		vm,
 		notesList: () => (notesList ??= new NotesViewModel(container)),
-		openAdd(mode) {
+		openAdd(mode, when) {
 			addMode = mode ?? null;
+			addWhen = when ?? null;
 			addOpen = true;
 		},
 		openSearch(text = '') {
@@ -221,6 +224,7 @@
 	/** Add in what is shown: a task in Tasks, and in Notes what its tab has. */
 	function addHere() {
 		const kind = kindFrom(page.url);
+		addWhen = null;
 		addMode = section === 'tasks' ? 'task' : kind === 'lists' ? 'list' : kind === 'bookmarks' ? 'bookmark' : 'note';
 		addOpen = true;
 	}
@@ -255,6 +259,7 @@
 			case 'N':
 				e.preventDefault();
 				addMode = null;
+				addWhen = null;
 				addOpen = true;
 				break;
 			case '/':
@@ -335,7 +340,7 @@
 		<Sidebar {ui} {section} {scope} onclose={closeMenu} />
 	</SideMenu>
 {/if}
-<AddDialog open={addOpen} mode={addMode} {scope} onclose={() => (addOpen = false)} />
+<AddDialog open={addOpen} mode={addMode} when={addWhen} {scope} onclose={() => (addOpen = false)} />
 <SearchDialog open={searchOpen} text={searchText} onclose={() => (searchOpen = false)} />
 <NewSpaceDialog open={newSpaceOpen} onclose={() => (newSpaceOpen = false)} />
 <ShortcutsDialog open={shortcutsOpen} onclose={() => (shortcutsOpen = false)} />

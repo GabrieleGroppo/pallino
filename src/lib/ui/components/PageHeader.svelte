@@ -4,11 +4,14 @@
 	import { shell } from '$lib/ui/context';
 	import { phone } from '$lib/ui/phone.svelte';
 	import Icon from './Icon.svelte';
+	import MoreMenu from './MoreMenu.svelte';
 
 	/**
 	 * The top of a page, on the frame: its title, its [actions], the [tabs] of its views, and [rows] of more chips. On a
-	 * phone a bar over it has the side menu's button, Search and the [actions]; the big title under it goes out of the way
-	 * as the list scrolls ([collapsed]), and the bar has it then, small.
+	 * phone a bar over it has the side menu's button, the [actions], Search and the ⋯, in the same places on every page:
+	 * the ⋯ has what the page has [more], then the places a phone has no other way to (the bar at the bottom has Tasks and
+	 * Notes, the side menu the spaces). The big title under it goes out of the way as the list scrolls ([collapsed]), and
+	 * the bar has it then, small.
 	 */
 	let {
 		title,
@@ -17,10 +20,30 @@
 		lead,
 		tabs,
 		actions,
-		rows
-	}: { title: string; subtitle?: string; collapsed?: boolean; lead?: Snippet; tabs?: Snippet; actions?: Snippet; rows?: Snippet } = $props();
+		rows,
+		more = []
+	}: {
+		title: string;
+		subtitle?: string;
+		collapsed?: boolean;
+		lead?: Snippet;
+		tabs?: Snippet;
+		actions?: Snippet;
+		rows?: Snippet;
+		/** What the page has in a phone's ⋯, before the places. */
+		more?: MenuItem[];
+	} = $props();
+
+	type MenuItem = { label: string; icon: string; href?: string; onclick?: () => void };
 
 	const { menu, openSearch } = shell();
+
+	const PLACES: MenuItem[] = [
+		{ label: 'Pomodoro', icon: 'tomato', href: '/pomodoro' },
+		{ label: 'Trash', icon: 'trash', href: '/trash' }
+	];
+	/** A phone's ⋯: the page's, then the places but the one it is. */
+	const overflow = $derived([...more, ...PLACES.filter((p) => p.href !== page.url.pathname && !more.some((m) => m.label === p.label))]);
 
 	// on a phone the tabs scroll: the one chosen comes into sight
 	let tabsEl = $state<HTMLDivElement>();
@@ -47,8 +70,9 @@
 		<div class="appbar">
 			<button class="round" aria-label="Menu" aria-haspopup="dialog" aria-expanded={menu.open} onclick={() => (menu.open = !menu.open)}><Icon name="menu" size={22} /></button>
 			<span class="small" aria-hidden={!collapsed}>{title}</span>
-			<button class="round" aria-label="Search" onclick={() => openSearch()}><Icon name="search" size={22} /></button>
 			{@render pageActions()}
+			<button class="round" aria-label="Search" onclick={() => openSearch()}><Icon name="search" size={22} /></button>
+			{#if overflow.length > 0}<MoreMenu items={overflow} />{/if}
 		</div>
 	{/if}
 	<div class="fold">
@@ -114,6 +138,10 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
+	}
+	/* a page with nothing of its own there (on a phone, where its views are in the ⋯) */
+	.actions:empty {
+		display: none;
 	}
 	.bar {
 		display: flex;

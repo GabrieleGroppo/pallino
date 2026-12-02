@@ -13,9 +13,11 @@
 	/**
 	 * The task picked on Timeline, under the month (a wide window): what Tasks' detail says of it, made small enough for
 	 * the month and the task to stay in sight together on a laptop. Its subtasks are a count; the whole of it is in the list.
+	 * Narrower it is [front], in a dialog over the day, as Tasks' detail in the centre.
 	 */
 	let {
 		detail,
+		front = false,
 		today,
 		reminderLead,
 		onclose,
@@ -27,6 +29,8 @@
 		listHref
 	}: {
 		detail: TaskDetailState;
+		/** In a dialog in front of the day, not under the month. */
+		front?: boolean;
 		today: number;
 		reminderLead: number | null;
 		onclose: () => void;
@@ -71,7 +75,7 @@
 	});
 </script>
 
-<article class="task" style={spaceStyle(detail.space)} aria-label={t.title}>
+<article class="task" class:front style={spaceStyle(detail.space)} aria-label={t.title}>
 	<div class="bar">
 		<span class="where"><span class="dot"></span>{detail.space.name}{detail.project ? ` · ${detail.project.name}` : ''}</span>
 		<button class="round" aria-label="Edit task" title="Edit (E)" onclick={onedit}><Icon name="edit" size={18} /></button>
@@ -119,6 +123,31 @@
 		flex-direction: column;
 		gap: 8px;
 		color: var(--text);
+	}
+	/* in front of the day, over the dimmed page: its own ground, and an edge as Tasks' detail in the centre has */
+	.front {
+		background: var(--surface);
+		border: 2px solid color-mix(in srgb, var(--outline) 75%, transparent);
+		border-left: 5px solid var(--main);
+		border-radius: 28px;
+		box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+		padding: 16px 18px 18px 20px;
+		gap: 10px;
+	}
+	:global(:root:not([data-colour='low'])) .front {
+		border: 3px solid var(--main);
+		border-left-width: 5px;
+	}
+	/* on a phone a sheet from the bottom: the sheet is its ground and its edge */
+	@media (max-width: 860px) {
+		.front,
+		:global(:root:not([data-colour='low'])) .front {
+			background: none;
+			border: 0;
+			border-radius: 0;
+			box-shadow: none;
+			padding: 0 20px 24px;
+		}
 	}
 	.bar {
 		display: flex;

@@ -211,7 +211,7 @@ test.describe('On a phone', () => {
 			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(412);
 		}
 		await page.goto('/notes');
-		await page.getByRole('button', { name: 'More: import, show as list, templates, archive, trash' }).click();
+		await page.getByRole('button', { name: 'More: import, show as list, templates, archive, pomodoro, trash' }).click();
 		await page.getByRole('menuitem', { name: 'Templates' }).click();
 		await expect(page.getByRole('heading', { name: 'Templates', level: 1 })).toBeVisible();
 		await page.getByRole('button', { name: 'Close templates' }).click();
