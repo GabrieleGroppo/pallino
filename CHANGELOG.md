@@ -19,6 +19,35 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-03
+
+### Added
+
+- The release stack serves pallino-web 6a25e16. In the web app on a computer the tasks can be seen as a calendar:
+  *List | Board | Calendar* in Tasks, a month or a week by the hour, with each task on its day, the days it repeats on
+  and the day it is due by. A task dragged to another day or hour moves there, with Undo, and a click on an empty day or
+  hour writes a task there in Add. On a phone the third view is the Timeline, which is no longer a page of its own.
+  Nothing changes in the deploy.
+- The web app has what the phone has had since 0.17-0.22: numbered lists; Copy on a code block; the notes as a list
+  (*Grid | List*); colour Low, High or Extra high; confetti when a task is done, and Pallino with its rockets for an
+  urgent or high one; Add as one bar with the project and the task's shortcuts, colouring what the task reads as it is
+  typed; a note's page with no title over its text, opening written. The Timeline has the week from Monday, the month
+  under its handle and the days gone by, and leaves out the tasks assigned to someone else.
+- The web app's Pomodoro has presets (15/3, 25/5, 50/10, 90/15), and its tile in the sidebar is in the colour of its
+  phase while it goes.
+
+### Changed
+
+- The web app's Live editor works as in Obsidian: the marks that format a line are seen faint on the cursor's line, and
+  code, diagrams and formulas are written where they are. Only a table still opens its editor.
+- In the web app the header of Tasks is as tall in each view, with *Group by* a chip. On a phone every page has its ⋮ in
+  the same place, with Pomodoro and Trash. Add leaves in the title what it can't read (a day that doesn't exist, 13pm),
+  and a deadline has one icon everywhere.
+
+### Fixed
+
+- The web app: a quick view becomes the note's page on Firefox too when the window is made as narrow as a phone.
+
 ## [0.12.0] - 2026-11-27
 
 ### Added
