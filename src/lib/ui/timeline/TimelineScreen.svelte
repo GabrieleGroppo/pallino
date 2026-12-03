@@ -13,8 +13,8 @@
 	import type { TimelineBlock } from '$lib/logic/timeline/dayPlan';
 	import Chip from '$lib/ui/components/Chip.svelte';
 	import ConfirmDialog from '$lib/ui/components/ConfirmDialog.svelte';
+	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
 	import { scopeFrom, taskHref } from '$lib/ui/navigation';
@@ -31,7 +31,8 @@
 	 * A day from the top down (TimelineScreen.kt), a view of Tasks beside its list and its board (taskView): what is to be
 	 * done at any time, then the tasks with a time on a line, each as long as it takes, with the free time between them
 	 * and where now is. Every space together, or the space or project picked, as Tasks. A wide window has two halves: the
-	 * month, with the task picked under it (TimelineTask), and the day's line.
+	 * month, with the task picked under it (TimelineTask), and the day's line; narrower, the task picked comes in front,
+	 * as Tasks' does.
 	 */
 	const { app, toast } = shell();
 	const vm = new TimelineViewModel(app);
@@ -81,9 +82,9 @@
 	let collapsed = $state(false);
 
 	// ---- a wide window: the month and the task picked on one half, the day on the other ----
-	/** Narrower (and on a phone) the month opens under the title, and a task opens in Tasks. */
-	const wide = new MediaQuery('min-width: 1180px', false);
-	const selectedId = $derived(wide.current ? (page.url.searchParams.get('task') as TaskId | null) || null : null);
+	/** Narrower (and on a phone) the month opens under the title, and the task picked comes in front: where Tasks has its own in the centre. */
+	const wide = new MediaQuery('min-width: 1181px', false);
+	const selectedId = $derived((page.url.searchParams.get('task') as TaskId | null) || null);
 	$effect(() => vm.select(selectedId));
 
 	/** Shows [id] beside the day, or nothing: kept in the address, as Tasks keeps its own. */
@@ -94,9 +95,9 @@
 		void goto(u.pathname + u.search, { replaceState: true, keepFocus: true, noScroll: true });
 	}
 
-	/** A task's words clicked: on a wide window it is shown beside the day (clicked again, no longer); else it opens in Tasks. */
+	/** A task's words clicked: shown beside the day, or in front of it (clicked again, no longer); with a key held, its link to Tasks. */
 	function pick(e: MouseEvent, id: TaskId) {
-		if (!wide.current || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+		if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
 		e.preventDefault();
 		select(selectedId === id ? null : id);
 	}
@@ -146,7 +147,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<PageHeader {title} subtitle={s.loaded ? summary : ''} {collapsed} rows={wide.current ? undefined : days}>
+<PageHeader {title} subtitle={s.loaded ? summary : ''} {collapsed} rows={wide.current ? undefined : days} more={phone.current ? otherViews('timeline') : []}>
 	<!-- the row of chips the list and the board have too, of the same height: here the days, a step at a time -->
 	{#snippet tabs()}
 		<Chip icon="chevronLeft" label="Previous day" onclick={() => vm.pick(plan.day - 1)} />
@@ -155,13 +156,8 @@
 		<Chip icon="chevronRight" label="Next day" onclick={() => vm.pick(plan.day + 1)} />
 	{/snippet}
 	{#snippet actions()}
-		{#if phone.current}
-			<MoreMenu
-				items={[...otherViews('timeline'), { label: 'Pomodoro', icon: 'tomato', href: '/pomodoro' }, { label: 'Trash', icon: 'trash', href: '/trash' }]}
-			/>
-		{:else}
-			<TaskViews view="timeline" />
-		{/if}
+		<!-- on a phone the views are in the ⋯ (PageHeader) -->
+		{#if !phone.current}<TaskViews view="timeline" />{/if}
 	{/snippet}
 </PageHeader>
 
@@ -176,19 +172,7 @@
 				<DayPicker calendar shown={plan.day} today={s.today} openOn={s.openOn} onpick={(d) => vm.pick(d)} />
 			</section>
 			{#if s.selected}
-				{@const d = s.selected}
-				<TimelineTask
-					detail={d}
-					today={s.today}
-					reminderLead={s.reminderLead}
-					onclose={() => select(null)}
-					onedit={() => (editing = d.task)}
-					ondelete={() => remove(d.task)}
-					ontoggle={() => toggle(d.task)}
-					onstart={() => void vm.setStarted(d.task.id, !d.task.started)}
-					ontomorrow={() => void vm.moveToTomorrow(d.task.id)}
-					listHref={listHref(d.task.id)}
-				/>
+				{@render picked(false)}
 			{:else if s.loaded}
 				<p class="pick"><Icon name="info" size={18} />Click a task of the day to see it here.</p>
 			{/if}
@@ -282,6 +266,30 @@
 	</div>
 </div>
 
+{#snippet picked(front: boolean)}
+	{@const d = s.selected!}
+	<TimelineTask
+		detail={d}
+		{front}
+		today={s.today}
+		reminderLead={s.reminderLead}
+		onclose={() => select(null)}
+		onedit={() => (editing = d.task)}
+		ondelete={() => remove(d.task)}
+		ontoggle={() => toggle(d.task)}
+		onstart={() => void vm.setStarted(d.task.id, !d.task.started)}
+		ontomorrow={() => void vm.moveToTomorrow(d.task.id)}
+		listHref={listHref(d.task.id)}
+	/>
+{/snippet}
+
+<!-- no room beside the day: the task picked in front of it, as Tasks' in the centre (on a phone a sheet from the bottom) -->
+{#if !wide.current && s.selected}
+	<Dialog open label={s.selected.task.title} onclose={() => select(null)} plain={!phone.current}>
+		{@render picked(true)}
+	</Dialog>
+{/if}
+
 {#if editing}
 	<TaskEditor
 		task={editing}
@@ -368,7 +376,7 @@
 		border-bottom: 1px solid var(--line);
 	}
 	.any .tick {
-		margin-top: 11px;
+		margin-top: 8px;
 	}
 	.words {
 		flex: 1;
@@ -376,20 +384,24 @@
 		display: flex;
 		flex-direction: column;
 		gap: 3px;
-		border-radius: 10px;
+		border-radius: 14px;
+	}
+	/* a task is a box with room around its words: the pointer on it fills it faintly */
+	a.words {
+		transition: background-color 0.12s ease;
+	}
+	a.words:hover {
+		background: var(--chip);
 	}
 	.any .words {
-		padding: 9px 0 11px;
+		margin-left: -6px;
+		padding: 9px 12px 11px;
 	}
 	.title {
 		font-size: 16px;
 		line-height: 22px;
 		font-weight: 500;
 		overflow-wrap: anywhere;
-	}
-	a:hover .title {
-		text-decoration: underline;
-		text-underline-offset: 3px;
 	}
 	.done .title {
 		color: var(--faint);
@@ -477,7 +489,8 @@
 		flex-direction: column;
 		justify-content: space-between;
 		align-items: flex-end;
-		padding: 1px 0 12px;
+		/* the start, the space's initial and the title on one line */
+		padding: 12px 0 12px;
 		font-size: 14px;
 		line-height: 16px;
 		font-weight: 700;
@@ -561,10 +574,11 @@
 		text-shadow: 0 0 3px var(--dark);
 	}
 	.block .words {
-		padding-bottom: 16px;
+		padding: 9px 12px 11px;
+		margin-bottom: 8px;
 	}
 	.block .tick {
-		margin: 2px 2px 0 12px;
+		margin: 8px 2px 0 8px;
 	}
 	.span {
 		font-size: 13px;
@@ -592,6 +606,8 @@
 		flex-direction: row;
 		align-items: center;
 		gap: 6px;
+		/* under the titles, inside their boxes */
+		padding-left: 12px;
 	}
 	.now {
 		height: 32px;
@@ -633,10 +649,9 @@
 	.none {
 		margin-top: 26px;
 	}
-	/* a task picked: its words on the colour of its space, faintly */
+	/* a task picked: an edge of its space's colour round its words, as a card of the board */
 	.selected > .words {
-		background: color-mix(in srgb, var(--main) 14%, transparent);
-		box-shadow: 0 0 0 6px color-mix(in srgb, var(--main) 14%, transparent);
+		box-shadow: inset 0 0 0 2px var(--main);
 	}
 	.selected .title {
 		font-weight: 700;
@@ -652,12 +667,17 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+		/* on a very wide window the month keeps the size of a calendar, in the middle of its half */
+		align-items: center;
 		border-right: 1px solid var(--line);
 		scrollbar-width: thin;
 	}
 	/* the half scrolls: what is in it keeps its height (a long task's detail goes on under the month) */
 	.side > :global(*) {
 		flex: none;
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 500px;
 	}
 	.month {
 		padding: 8px 14px 10px;

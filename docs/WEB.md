@@ -101,7 +101,10 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
   860 px gli spazi e i progetti stanno in `ui/shell/SpaceTree.svelte`, dentro `SideMenu.svelte` (un `<dialog>` nativo:
   Esc e Indietro del telefono lo chiudono, come un tocco fuori, un dito verso sinistra o un collegamento scelto), con il
   Profilo in fondo; i progetti non sono più anche sotto la testata. In basso restano solo Tasks e Notes; nella testata
-  (`PageHeader`) ci sono il pulsante del menù, la ricerca e ⋯ (`MoreMenu`), con il cestino. Sul computer il selettore in
+  (`PageHeader`) ci sono il pulsante del menù, i pulsanti della pagina (i filtri), la ricerca e ⋯ (`MoreMenu`), negli
+  stessi posti in ogni pagina (dal 3 dicembre: prima ⋯ c'era solo in Tasks e Notes, e da Pomodoro, Trash, Spaces e
+  Profilo non si arrivava agli altri due). ⋯ ha ciò che la pagina dà in più (`more`: le altre viste di Tasks, Import,
+  Templates e Archive di Notes), poi Pomodoro e Trash, tranne quella in cui si è. Sul computer il selettore in
   cima alla barra (`SpaceSelector`) resta, ed è solo suo; con tutti gli spazi la barra ha lo stesso albero, con uno
   spazio i suoi progetti. Lo spazio del selettore (`selector.space`) è altra cosa da ciò che la pagina mostra: con tutti
   gli spazi resta così mentre l'albero sceglie (e così si riapre), con uno spazio segue quello mostrato
@@ -175,6 +178,7 @@ fatto, le misure delle soglie, e dove il codice si discosta dal piano, con il pe
     (`BrowserPomodoroRepository`), uguale in tutte le schede con l'evento `storage`; la fine la dice la scheda leader
     (`ui/notify/pomodoroEnds.ts`), una volta. Con Pallino chiuso non suona niente: servirebbe il Web Push (fase 4).
   - **Timeline** (`/timeline`): `logic/timeline/dayPlan.ts`. Non è la timeline di una nota (`NoteTimeline`, i suoi titoli).
+  - **Calendar** (vista di Tasks sul computer): `logic/calendar/calendar.ts`, `ui/calendar/`.
     Su Android è ancora in un branch, sperimentale.
   - **QR degli inviti**: `logic/sharing/qrCode.ts`, senza librerie, come il telefono; sempre nero su bianco.
   - **Import da Notes** (⋯): nello spazio mostrato; con tutti gli spazi, in quello di Add.
@@ -322,15 +326,40 @@ computer. Fatto:
   chiude. Un punto sotto i giorni con task aperte (`openByDay`). I giorni passati si possono aprire: c'è ciò che era in
   programma; il titolo è la data, non *Overdue*. Lontano da oggi, in alto, il calendario con la data di oggi riporta a
   oggi. Le frecce della tastiera vanno di un giorno (e di una settimana nel mese). Un giorno scelto vale per quel
-  giorno: il giorno dopo si riparte da oggi (`Picked(day, on)`). **Solo web**, la Timeline è la terza vista di Tasks
-  (*List | Board | Timeline*, `V` le scorre, sul telefono nel ⋯), ricordata come la board (`ui/tasks/taskView.svelte.ts`,
-  chiave `pallino.taskView`): `/tasks` mostra `TimelineScreen` (caricato quando serve), `?view=` sceglie la vista e
-  `/timeline` (un segnalibro, `G D`) ci porta; non è più nella barra laterale. Mostra lo spazio o il progetto scelto, come
-  la lista (`TimelineViewModel.show`); aprire una task la apre nella lista. Sotto il titolo, dove la lista ha i suoi
+  giorno: il giorno dopo si riparte da oggi (`Picked(day, on)`). **Solo web**, la Timeline è la terza vista di Tasks sul
+  telefono (nel ⋯), ricordata come la board (`ui/tasks/taskView.svelte.ts`, chiave `pallino.taskView`): `/tasks` mostra
+  `TimelineScreen` (caricato quando serve), `?view=` sceglie la vista e `/timeline` (un segnalibro, `G D`) ci porta; non
+  è più nella barra laterale. **Dal 3 dicembre sul computer non c'è, per ora**: al suo posto il calendario (sotto);
+  `timeline` e `calendar` stanno l'una per l'altra dove c'è una sola delle due (`shownView`), così la chiave e
+  `/timeline` valgono su entrambi. Il codice della finestra larga (sotto) resta, e il suo test è saltato. Mostra lo spazio o il progetto scelto, come
+  la lista (`TimelineViewModel.show`). Sotto il titolo, dove la lista ha i suoi
   chip, *Today*, *Tomorrow* e le frecce di un giorno (al posto del calendario con la data di oggi del telefono): le tre
   viste hanno l'intestazione alta uguale e il selettore delle viste, ultimo, non si sposta. Su una finestra larga (`min-width:
-  1180px`): metà pagina a sinistra col mese sempre aperto (`DayPicker calendar`) e sotto la task scelta
-  (`TimelineTask.svelte`, `?task=` nell'indirizzo), metà a destra la giornata; sta in 1366×660 senza scorrere.
+  1181px`, dove Tasks ha il dettaglio di lato): metà pagina a sinistra col mese sempre aperto (`DayPicker calendar`) e
+  sotto la task scelta (`TimelineTask.svelte`, `?task=` nell'indirizzo), metà a destra la giornata; sta in 1366×660
+  senza scorrere. Mese e task sono larghi al più 500 px, al centro della loro metà: su uno schermo molto largo non si
+  stirano. Più stretta, la task scelta viene davanti (`TimelineTask front` in un `Dialog`, come il dettaglio di Tasks al
+  centro; sul telefono un foglio dal basso): prima apriva la lista. Così cambiare vista tiene la task scelta solo dove
+  sta di lato; davanti, il dialogo va chiuso prima. Nella giornata una task è un riquadro con spazio attorno alle parole
+  (l'ora d'inizio, l'iniziale dello spazio e il titolo su una riga); il puntatore lo riempie appena, la task scelta ha un
+  bordo nel colore del suo spazio. Sul telefono la settimana sta 10 px sotto i chip della testata.
+- **Calendar** (3 dicembre, **solo web**, sul computer): la terza vista di Tasks, *List | Board | Calendar*
+  (`ui/calendar/CalendarScreen.svelte`, caricato quando serve), al posto della Timeline. Sotto il titolo, nella riga dei
+  chip delle altre viste (l'intestazione resta alta uguale), solo *Month | Week* (chiave `pallino.calendarMode`); le
+  frecce del mese o della settimana sono accanto al titolo (`lead` di `PageHeader`), `←` `→` le stesse, `T` torna a oggi.
+  `logic/calendar/calendar.ts` mette le task nei giorni (`calendarEntries`): la task nel suo giorno, i giorni in cui si
+  ripeterà dopo (dalla regola con `nextOccurrence`, il giorno del mese tenuto; non per una ripetizione dal completamento,
+  che dipende da quando si fa; al più 60) e il giorno della scadenza quando non è il suo; prima ciò che non ha ora, poi
+  per ora. Nel **mese** (`MonthGrid`) le settimane che servono (4-6), in ogni giorno quante voci ci stanno (misurate) e
+  *+N more* che apre il giorno intero sopra di esso; nella **settimana** (`WeekGrid`) 48 px l'ora, le task con un'ora
+  lunghe quanto durano (almeno mezz'ora) e affiancate dove si incontrano (`layoutDay`), quelle senza in alto, la riga di
+  adesso. Si **trascina** (drag and drop HTML, come la board) una task nel suo giorno: su un altro giorno (l'ora resta),
+  su un'altra ora a quarti d'ora (presa dove la si è afferrata), in alto per toglierle l'ora; con Undo
+  (`CalendarViewModel.move`, le subtask com'erano). Un clic su un giorno vuoto (o sul suo +) o su un'ora vuota apre Add
+  con il giorno e l'ora scritti nel testo (`openAdd('task', { day, time })`, `TaskParse.withDate/withTime`: le parole di
+  una bozza restano; con l'anno per un giorno passato o di un altro anno). Una task cliccata si apre come in Tasks: di
+  lato o al centro, con la stessa scelta (`pallino.taskPanel`), al centro sempre fino a 1180 px; ha un bordo nel colore
+  del suo spazio. Come la Timeline, lascia fuori le task degli altri.
 - **Le task degli altri** (0.18): la Timeline mostra ciò che è da fare per te; una task assegnata a qualcun altro è sua, né
   nel piano né a occupare tempo sulla linea; restano le tue e quelle di nessuno (`logic/tasks/othersTasks.ts`, porto
   di `OthersTasks.kt`). Profilo → Timeline → *Tasks assigned to others* le rimostra negli spazi tuoi; in uno spazio che
@@ -431,7 +460,7 @@ Playwright, Chromium headless con CPU rallentata 4× (CDP), dataset di 10.000 ta
 | Tasto nella lista (task seguente) | nessun long task > 50 ms | 0–76 ms ✗ (al limite) |
 | Digitazione in una nota da 150 KB: frame | ≤ 50 ms | 50 ms ✓ (al limite) |
 | Anteprima Markdown di 150 KB | nel worker, senza bloccare | analisi nel worker, disegno dei soli blocchi in vista: vedi sotto ✓ (al limite con CPU 4×) |
-| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 194,2 KB ✓ (2 dicembre, `npm run check:size`) |
+| JavaScript iniziale (senza WebAssembly e worker) | < 200 KB compressi | 194,0 KB ✓ (3 dicembre, `npm run check:size`; il calendario si carica quando lo si sceglie) |
 | Worker del database | da misurare | 94,7 KB compressi |
 | WebAssembly di SQLite | da misurare | 398 KB compressi (in cache dopo la prima visita) |
 | KaTeX (alla prima formula) | fuori dal JavaScript iniziale | 85 KB compressi con mhchem + 3,5 KB di CSS; 20 font woff2, 254 KB, in cache |
@@ -565,7 +594,8 @@ prima e dopo il lavoro sulle note senza testo; tre esecuzioni per condizione, va
 - **Live**: sul telefono (0.22) codice, diagrammi e formule si aprono in un editor che scende dall'alto; qui, su
   richiesta, si scrivono nel testo come in Obsidian. Le tabelle restano nell'editor a parte, come sul telefono.
 - **Timeline**: sul telefono (0.18, 0.19) è una schermata sua, con tutti gli spazi; qui, su richiesta, è una vista di
-  Tasks accanto alla lista e alla board, e segue lo spazio o il progetto scelto.
+  Tasks accanto alla lista e alla board, e segue lo spazio o il progetto scelto. Sul computer, per ora, al suo posto c'è
+  il **calendario** (mese e settimana), che sul telefono non c'è.
 - **Firefox**: la configurazione di Playwright lo prova in CI; in questo contenitore c'è solo Chromium, quindi le
   misure sopra sono di Chromium.
 

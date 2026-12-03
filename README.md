@@ -18,7 +18,7 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   Undo. Una task completata lancia coriandoli dagli angoli in basso; una urgente o alta (`!!!`, `!!`) fa salire Pallino
   dal basso, che abbatte con i suoi razzi i pensieri che gli scappano dalla testa (nessuno dei due con *riduci il
   movimento*); la scadenza ha la sua icona, un bersaglio con un pallino.
-- **Board** (*List | Board | Timeline* in alto, o `V`; sul telefono nel ⋯): le task in colonne, come una kanban, raggruppate (il chip *Group by*, nella riga di All e Today) per stato
+- **Board** (*List | Board | Calendar* in alto, o `V`; sul telefono nel ⋯): le task in colonne, come una kanban, raggruppate (il chip *Group by*, nella riga di All e Today) per stato
   (To do, In progress, Completed), data, priorità, progetto, persona o spazio. Una scheda trascinata in un'altra
   colonna ne prende il valore, con Undo (in Completed si completa, come col suo cerchio); le colonne che non possono
   prenderla si spengono mentre la si trascina, e il tasto destro ha *Move to*. Col dito: tenendo premuta una scheda si
@@ -37,20 +37,29 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
 - **Sul telefono** (finestra fino a 860 px) l'aspetto è quello dell'app Android, la navigazione è sua: un **menù
   laterale** che si apre e si chiude, con gli spazi e i loro progetti in gerarchia (quanti elementi hanno nella sezione
   mostrata; uno spazio si chiude con la sua freccia e resta chiuso) e in fondo le impostazioni; in alto il pulsante del
-  menù, la ricerca, i filtri e ⋯ (il cestino, e in Notes anche Templates e Archive); in basso Tasks e Notes. Testata nel colore dello spazio, con il titolo che
+  menù, i filtri, la ricerca e ⋯, negli stessi posti in ogni pagina (⋯ ha ciò che la pagina ha in più, poi Pomodoro e
+  il cestino); in basso Tasks e Notes. Testata nel colore dello spazio, con il titolo che
   scorrendo diventa piccolo nella barra in alto, un **+** piccolo sopra la lista (Add a pagina piena, nel colore dello
   spazio), fogli dal basso, task e note a pagina piena, schede su due colonne. Tiene conto di notch, tastiera e zoom dei
   campi di Safari.
-- **Timeline** (la terza vista di Tasks, *List | Board | Timeline*; `G` poi `D`, o `/timeline`): la giornata dall'alto
+- **Calendar** (sul computer la terza vista di Tasks, *List | Board | Calendar*; `G` poi `D`, o `/timeline`): il **mese**
+  o la **settimana** a ore (*Month | Week* sotto il titolo, ricordato; le frecce accanto al titolo vanno avanti e
+  indietro, `←` `→` anche, `T` torna a oggi), con le task dello spazio o del progetto scelto nei loro giorni, quelle che
+  si ripetono anche nei giorni in cui si ripeteranno e le scadenze nel loro giorno. Nel mese ciò che non ci sta in un
+  giorno è in *+N more*; nella settimana le task con un'ora sono lunghe quanto durano, affiancate se si sovrappongono,
+  con la riga di adesso, e quelle senza ora in alto. Una task si **trascina** su un altro giorno (o un'altra ora, o in
+  alto per toglierle l'ora), con Undo; un clic su un giorno vuoto (o un'ora vuota) apre Add con quel giorno (e
+  quell'ora) già scritti; una task cliccata si apre di lato o al centro, come in Tasks, con un bordo nel colore del suo
+  spazio. Per ora la Timeline sul computer non c'è: la sostituisce il calendario.
+- **Timeline** (sul telefono la terza vista di Tasks, nel ⋯; `/timeline`): la giornata dall'alto
   verso il basso, con tutti gli spazi insieme o con lo spazio o il progetto scelto, come la lista: le task
   senza ora, le scadute e le scadenze di oggi da una parte (*Anytime*), quelle con un'ora su una linea, lunghe quanto durano,
   con il tempo libero fra loro, dov'è adesso e ciò che si sovrappone; un cerchio per fare e Undo. In alto la settimana, da
   lunedì, con le frecce per le altre; la maniglia sotto apre il mese; anche i giorni passati, con ciò che era in programma;
   sotto il titolo, nella riga dove la lista ha All e Today, *Today*, *Tomorrow* e le frecce per il giorno prima e dopo.
-  Le tre viste hanno l'intestazione della stessa altezza, e *List | Board | Timeline* resta al suo posto. Su una finestra larga (da 1180 px) la pagina è divisa a metà: a
-  sinistra il **mese** e sotto la task scelta con un clic, in piccolo (quando, durata, scadenza, priorità, promemoria,
-  tag, luogo, ripetizione, nota, quante subtask), con spunta, *In progress*, *Tomorrow*, modifica (`E`), elimina e
-  *Open in Tasks*; `Esc` la chiude; a destra la giornata. Il tutto sta in una schermata da portatile, senza scorrere. Le
+  La task scelta con un tocco viene davanti alla giornata, in un foglio dal basso (quando, durata, scadenza, priorità,
+  promemoria, tag, luogo, ripetizione, nota, quante subtask), con spunta, *In progress*, *Tomorrow*, modifica, elimina e
+  *Show in the list*; nella giornata ha un bordo nel colore del suo spazio. Le
   task assegnate a un altro sono sue e non ci sono (Profilo → *Tasks assigned to others* le mostra negli spazi tuoi).
 - **Pomodoro** (`G` poi `F`): un focus, poi la pausa; le durate si cambiano (5-180 e 1-60 minuti) e vanno nei backup; Pausa,
   Skip, Stop; in alto, i preset 15/3, 25/5, 50/10 e 90/15. Va avanti ad app chiusa ed è lo stesso in ogni scheda. Sul

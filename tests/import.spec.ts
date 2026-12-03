@@ -21,7 +21,7 @@ test.describe('Import from Notes', () => {
 		await start(page);
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(`/notes?today=${TODAY}`);
-		await page.getByRole('button', { name: 'More: import, show as list, templates, archive, trash' }).click();
+		await page.getByRole('button', { name: 'More: import, show as list, templates, archive, pomodoro, trash' }).click();
 		const chooser = page.waitForEvent('filechooser');
 		await page.getByRole('menuitem', { name: 'Import' }).click();
 		await (await chooser).setFiles(NOTE);

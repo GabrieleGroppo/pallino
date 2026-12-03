@@ -379,8 +379,7 @@
 		...(phone.current
 			? [
 					{ label: 'Templates', icon: 'template', href: sectionHref('notes', scope, { templates: '1' }) },
-					{ label: 'Archive', icon: 'archive', href: sectionHref('notes', scope, { archived: '1' }) },
-					{ label: 'Trash', icon: 'trash', href: '/trash' }
+					{ label: 'Archive', icon: 'archive', href: sectionHref('notes', scope, { archived: '1' }) }
 				]
 			: [])
 	]);
@@ -421,7 +420,7 @@
 />
 
 <div class="list" class:covered inert={over != null}>
-	<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} {collapsed}>
+	<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} {collapsed} more={phone.current && !quick.templates && !quick.archived ? more : []}>
 		{#snippet tabs()}
 			{#if quick.templates}
 				<Chip icon="plus" onclick={newTemplate}>New template</Chip>
@@ -442,8 +441,6 @@
 				<Chip round icon="filters" label={filterCount > 0 ? 'Filters (active)' : 'Filters'} badge={filterCount} onclick={() => openFilters(false)} />
 				{#if quick.templates || quick.archived}
 					<Chip round icon="close" label={quick.templates ? 'Close templates' : 'Close the archive'} onclick={() => goto(sectionHref('notes', scope))} />
-				{:else}
-					<MoreMenu items={more} />
 				{/if}
 			{:else}
 				{#if !quick.templates}
