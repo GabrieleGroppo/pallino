@@ -24,7 +24,7 @@
 	import { durationLabel, durationSuggestions, durationToken } from '$lib/logic/tasks/durations';
 	import { reminderLabel, reminderSuggestions } from '$lib/logic/tasks/reminders';
 	import { recurrenceLabel } from '$lib/logic/tasks/recurrence';
-	import { dateOf, dayOfMoment, timeOfMoment } from '$lib/logic/time';
+	import { dateOf, dayOfMoment, partsOf, timeOfMoment } from '$lib/logic/time';
 	import { removed, rewritten, type Embed } from '$lib/logic/notes/liveMarkdown';
 	import { fillTemplateDates, noteDate, noteShortcuts, type ShortcutChoice, type TemplateChoice } from '$lib/logic/notes/templates';
 	import FormatBar from '$lib/ui/notes/FormatBar.svelte';
@@ -44,8 +44,17 @@
 	import AddGuide from './AddGuide.svelte';
 
 	type Mode = AddMode;
-	/** [mode] null: Add opens as it was left (N, the Add button); a mode: in that one ("Add one" in Lists). */
-	let { open, mode, scope, onclose }: { open: boolean; mode: Mode | null; scope: Scope; onclose: () => void } = $props();
+	/**
+	 * [mode] null: Add opens as it was left (N, the Add button); a mode: in that one ("Add one" in Lists). [when]: a task
+	 * on that day, at that time (a day of the calendar clicked), written in what is there.
+	 */
+	let {
+		open,
+		mode,
+		when = null,
+		scope,
+		onclose
+	}: { open: boolean; mode: Mode | null; when?: { day: number; time?: number | null } | null; scope: Scope; onclose: () => void } = $props();
 
 	const { app, vm, toast } = shell();
 	const MODES: { id: Mode; label: string; icon: string }[] = [
@@ -141,6 +150,7 @@
 	$effect(() => {
 		if (!open) return;
 		const wanted = mode;
+		const seed = when;
 		// only opening sets the form: what changes meanwhile (counts, another tab) doesn't
 		untrack(() => {
 			if (!restored) {
@@ -167,8 +177,23 @@
 				projectId = scope.project;
 			}
 			from = shown;
+			if (seed) {
+				// the day (and time) clicked in the calendar, in place of those written: the words written stay
+				current = 'task';
+				const read = (t: string) => new TaskParse(t, places, app.clock.now(), settingsFromRows(values).dayParts);
+				let next = read(text).withDate(seedDay(seed.day));
+				if (seed.time != null) next = read(next).withTime(clockWord(seed.time));
+				text = `${next.trim()} `;
+			}
 		});
 	});
+
+	/** A day as the task reads it: with its year when it is gone by, or in another year (else "5/12" is the next one). */
+	function seedDay(day: number): string {
+		const today = dayOfMoment(app.clock.now());
+		const { year, month, dayOfMonth } = partsOf(day);
+		return day >= today && year === partsOf(today).year ? dateWordFor(day, today) : `${dayOfMonth}/${month}/${year}`;
+	}
 
 	/**
 	 * Clear: everything written goes, mode and space stay. Its Undo is in Add itself (a toast would be under the

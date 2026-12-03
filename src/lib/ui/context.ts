@@ -2,6 +2,7 @@ import { getContext, setContext } from 'svelte';
 import type { AppContainer } from '$lib/app/AppContainer';
 import type { SpaceId } from '$lib/data/ids';
 import type { Space } from '$lib/data/spaces/Space';
+import type { LocalDate, LocalTime } from '$lib/logic/time';
 import type { NotesViewModel } from './notes/NotesViewModel.svelte';
 import type { ShellViewModel } from './shell/ShellViewModel.svelte';
 
@@ -11,7 +12,8 @@ export interface Shell {
 	vm: ShellViewModel;
 	/** The model of Notes (lists and bookmarks too): one for the app's life, made the first time a list is shown. */
 	notesList(): NotesViewModel;
-	openAdd(mode?: 'task' | 'note' | 'list' | 'bookmark'): void;
+	/** Add, in [mode]; with [when] a task on that day (at that time), as a day of the calendar clicked. */
+	openAdd(mode?: 'task' | 'note' | 'list' | 'bookmark', when?: { day: LocalDate; time?: LocalTime | null }): void;
 	openSearch(text?: string): void;
 	openNewSpace(): void;
 	/** A message at the bottom, with an action ([undo], called [label], Undo unless told) when given. */

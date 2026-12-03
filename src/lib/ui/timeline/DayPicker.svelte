@@ -287,8 +287,9 @@
 		background: color-mix(in srgb, var(--dp-ink) 35%, transparent);
 	}
 	@media (max-width: 860px) {
+		/* under the chips of the header, with room between, as Notes' row under its own */
 		.picker {
-			padding: 0 12px;
+			padding: 10px 12px 0;
 			max-width: none;
 		}
 		.arrow {

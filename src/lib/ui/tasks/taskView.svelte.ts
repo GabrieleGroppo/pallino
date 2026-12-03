@@ -1,20 +1,37 @@
-/**
- * How Tasks shows its tasks: a list, a board of columns, or the day's timeline (TimelineScreen). Kept on this computer,
- * as the side or the centre of the task panel; `?view=` in an address (from /timeline, `G D`, Timeline's "Show in the
- * list") chooses it, and keeps it.
- */
-export type TaskView = 'list' | 'board' | 'timeline';
+import { phone } from '$lib/ui/phone.svelte';
 
-export const TASK_VIEWS: { value: TaskView; label: string; icon: string }[] = [
+/**
+ * How Tasks shows its tasks: a list, a board of columns, and a third view: on a phone the day's timeline
+ * (TimelineScreen), on a computer a calendar (CalendarScreen; the timeline isn't on a computer for now). Kept on this
+ * computer, as the side or the centre of the task panel; `?view=` in an address (from /timeline, `G D`, Timeline's
+ * "Show in the list") chooses it, and keeps it. The timeline and the calendar stand for each other where only one is.
+ */
+export type TaskView = 'list' | 'board' | 'timeline' | 'calendar';
+
+const ALL_VIEWS: { value: TaskView; label: string; icon: string }[] = [
 	{ value: 'list', label: 'List', icon: 'tasks' },
 	{ value: 'board', label: 'Board', icon: 'board' },
-	{ value: 'timeline', label: 'Timeline', icon: 'timeline' }
+	{ value: 'timeline', label: 'Timeline', icon: 'timeline' },
+	{ value: 'calendar', label: 'Calendar', icon: 'calendar' }
 ];
+
+/** The views of this screen: a phone has the timeline, a computer the calendar. */
+export function taskViews(): { value: TaskView; label: string; icon: string }[] {
+	const away = phone.current ? 'calendar' : 'timeline';
+	return ALL_VIEWS.filter((v) => v.value !== away);
+}
+
+/** The view shown for [v] on this screen: the timeline on a computer is the calendar, the calendar on a phone the timeline. */
+export function shownView(v: TaskView): TaskView {
+	if (phone.current && v === 'calendar') return 'timeline';
+	if (!phone.current && v === 'timeline') return 'calendar';
+	return v;
+}
 
 const KEY = 'pallino.taskView';
 
 export function taskViewOf(v: string | null | undefined): TaskView | null {
-	return v === 'list' || v === 'board' || v === 'timeline' ? v : null;
+	return v === 'list' || v === 'board' || v === 'timeline' || v === 'calendar' ? v : null;
 }
 
 function read(): TaskView {
@@ -41,15 +58,18 @@ export function setTaskView(v: TaskView): void {
 	}
 }
 
-/** The view after [v], as V goes through them. */
+/** The view after [v], as V goes through those of this screen. */
 export function nextTaskView(v: TaskView): TaskView {
-	const i = TASK_VIEWS.findIndex((x) => x.value === v);
-	return TASK_VIEWS[(i + 1) % TASK_VIEWS.length].value;
+	const views = taskViews();
+	const i = views.findIndex((x) => x.value === shownView(v));
+	return views[(i + 1) % views.length].value;
 }
 
 /** The items of a phone's ⋯ for the views it doesn't show. */
 export function otherViews(v: TaskView): { label: string; icon: string; onclick: () => void }[] {
-	return TASK_VIEWS.filter((x) => x.value !== v).map((x) => ({ label: `Show as ${x.value === 'list' ? 'a list' : x.value === 'board' ? 'a board' : 'a timeline'}`, icon: x.icon, onclick: () => setTaskView(x.value) }));
+	return taskViews()
+		.filter((x) => x.value !== shownView(v))
+		.map((x) => ({ label: `Show as ${x.value === 'list' ? 'a list' : x.value === 'board' ? 'a board' : `a ${x.label.toLowerCase()}`}`, icon: x.icon, onclick: () => setTaskView(x.value) }));
 }
 
 /** [href] (of Tasks) shown as a list: where a task of the timeline is opened whole. */

@@ -1,14 +1,14 @@
 <script lang="ts">
 	import Icon from '$lib/ui/components/Icon.svelte';
-	import { setTaskView, TASK_VIEWS, type TaskView } from './taskView.svelte';
+	import { setTaskView, shownView, taskViews, type TaskView } from './taskView.svelte';
 
-	/** Tasks as a list, a board or the day's timeline, in the header (V goes through them). */
+	/** Tasks as a list, a board or a calendar (the day's timeline on a phone), in the header (V goes through them). */
 	let { view }: { view: TaskView } = $props();
 </script>
 
 <div class="views" role="group" aria-label="Show tasks as">
-	{#each TASK_VIEWS as v (v.value)}
-		<button aria-pressed={view === v.value} title={`As a ${v.label.toLowerCase()} (V)`} onclick={() => setTaskView(v.value)}><Icon name={v.icon} size={18} />{v.label}</button>
+	{#each taskViews() as v (v.value)}
+		<button aria-pressed={shownView(view) === v.value} title={`As a ${v.label.toLowerCase()} (V)`} onclick={() => setTaskView(v.value)}><Icon name={v.icon} size={18} />{v.label}</button>
 	{/each}
 </div>
 

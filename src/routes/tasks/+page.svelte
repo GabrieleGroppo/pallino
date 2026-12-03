@@ -1,13 +1,22 @@
 <script lang="ts">
 	import TasksScreen from '$lib/ui/tasks/TasksScreen.svelte';
-	import { taskView } from '$lib/ui/tasks/taskView.svelte';
+	import { shownView, taskView } from '$lib/ui/tasks/taskView.svelte';
+
+	const view = $derived(shownView(taskView.current));
 </script>
 
-<!-- the tasks as a list or a board, or the day's timeline (Show tasks as, V): the timeline loaded when it is shown -->
-<svelte:head><title>{taskView.current === 'timeline' ? 'Timeline' : 'Tasks'} · Pallino</title></svelte:head>
-{#if taskView.current === 'timeline'}
+<!--
+	the tasks as a list or a board, or the third view (Show tasks as, V): the day's timeline on a phone, a calendar on a
+	computer, each loaded when it is shown
+-->
+<svelte:head><title>{view === 'timeline' ? 'Timeline' : view === 'calendar' ? 'Calendar' : 'Tasks'} · Pallino</title></svelte:head>
+{#if view === 'timeline'}
 	{#await import('$lib/ui/timeline/TimelineScreen.svelte') then { default: TimelineScreen }}
 		<TimelineScreen />
+	{/await}
+{:else if view === 'calendar'}
+	{#await import('$lib/ui/calendar/CalendarScreen.svelte') then { default: CalendarScreen }}
+		<CalendarScreen />
 	{/await}
 {:else}
 	<TasksScreen />

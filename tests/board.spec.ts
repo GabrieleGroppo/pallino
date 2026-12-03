@@ -68,9 +68,9 @@ test.describe('The board of tasks', () => {
 		const title = await plainTitle(none);
 		await card(page, title).dragTo(column(page, 'Urgent'));
 		await expect(cards(column(page, 'Urgent')).filter({ hasText: title })).toHaveCount(1);
-		// V goes on to the timeline, then the list
+		// V goes on to the calendar, then the list
 		await page.keyboard.press('v');
-		await expect(page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'Timeline' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByRole('group', { name: 'Show tasks as' }).getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-pressed', 'true');
 		await page.keyboard.press('v');
 		await expect(page.locator('[data-column]')).toHaveCount(0);
 		await expect(card(page, title).locator('.prio')).toHaveText('!!!');

@@ -18,7 +18,6 @@
 	import Dialog from '$lib/ui/components/Dialog.svelte';
 	import Icon from '$lib/ui/components/Icon.svelte';
 	import { longPress, underHeld, type Hold } from '$lib/ui/components/longPress';
-	import MoreMenu from '$lib/ui/components/MoreMenu.svelte';
 	import PageHeader from '$lib/ui/components/PageHeader.svelte';
 	import { shell } from '$lib/ui/context';
 	import { noteHref, scopeFrom, taskHref } from '$lib/ui/navigation';
@@ -447,7 +446,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} {collapsed}>
+<PageHeader title={s.title} subtitle={s.loaded ? s.subtitle : ''} {collapsed} more={phone.current ? otherViews(taskView.current) : []}>
 	{#snippet tabs()}
 		<Chip pressed={quick == null} onclick={() => setQuick(null)}>All</Chip>
 		<Chip pressed={quick === 'today'} onclick={() => setQuick('today')}>Today</Chip>
@@ -465,13 +464,6 @@
 		{#if !phone.current}
 			<TaskViews view={taskView.current} />
 		{/if}
-		{#if phone.current}<MoreMenu
-				items={[
-					...otherViews(taskView.current),
-					{ label: 'Pomodoro', icon: 'tomato', href: '/pomodoro' },
-					{ label: 'Trash', icon: 'trash', href: '/trash' }
-				]}
-			/>{/if}
 	{/snippet}
 </PageHeader>
 
