@@ -19,6 +19,8 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-03
+
 ### Added
 
 - The release stack serves pallino-web 6a25e16. In the web app on a computer the tasks can be seen as a calendar:
