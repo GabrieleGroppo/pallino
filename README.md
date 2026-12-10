@@ -303,13 +303,14 @@ L'AI locale usa LiteRT-LM direttamente sul dispositivo: il testo della nota non 
 sia ciò che le regole di Add vi hanno letto (titolo, giorno, ora, scadenza, priorità, luogo); risponde con il titolo
 come azione nella lingua della task (*devo ritirare il pane domani alle 7* → *Ritira il pane*) e con la propria
 lettura degli stessi campi. Mentre lavora c'è Pallino che pensa (*On this phone* o *In the cloud*), con *Cancel*;
-poi una scheda mostra cosa salva Send. Dove AI e regole leggono uguale cambia solo il titolo; dove leggono diverso
-(per esempio *per lunedì*: le regole lo prendono come giorno, l'AI come scadenza) la scheda mostra le due letture e
-la task ne prende una sola, intera: quella scelta in **Profile → Prettify → When AI and rules disagree** (*Rules*,
-predefinita, la lascia com'è scritta; *AI*), o quella scelta sulla scheda per quella task. Con la × la task resta
-com'è scritta. Tag, persone, progetti, durate, promemoria e ripetizioni restano sempre quelli letti dalle regole.
-Con **Profile → Prettify → Prettify as tasks are saved** ogni task scritta o dettata su Add viene riordinata dopo il
-salvataggio, in background: un toast dice cosa è diventata, con *Undo*; una task cambiata nel frattempo resta com'è.
+poi una scheda mostra solo la task come la salva Send, titolo e quando, nella lettura dell'AI, con due scelte: *AI*
+(la prima) e *As written*, la task come la leggono le regole. Dove AI e regole leggono uguale cambia solo il titolo;
+dove leggono diverso (per esempio *per lunedì*: le regole lo prendono come giorno, l'AI come scadenza) la task prende
+una lettura sola, intera, mai metà dell'una e metà dell'altra. Tag, persone, progetti, durate, promemoria e
+ripetizioni restano sempre quelli letti dalle regole. Con **Profile → Prettify → Prettify as tasks are saved** ogni
+task scritta o dettata su Add viene riordinata dopo il salvataggio, in background: un toast dice cosa è diventata, con
+*Undo*; una task cambiata nel frattempo resta com'è. Dove AI e regole non concordano, vale la lettura scelta lì sotto
+in **When AI and rules disagree** (*Rules*, predefinita, la lascia com'è scritta; *AI*).
 Ciò che era scritto resta nella pagina della task, in *Written as*. La risposta è controllata come quella di
 Extract: un oggetto JSON con esattamente i suoi campi, date e ore reali, un titolo fatto delle parole scritte (non
 quello di un esempio del prompt), un luogo scritto o noto.

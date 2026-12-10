@@ -463,9 +463,10 @@ fun ProfileScreen(
                 "AI tidies each task written on Add once it is saved: “devo ritirare il pane domani alle 7” becomes “Ritira il pane”, tomorrow at 7. What you wrote stays on its page; Undo on the toast puts it back.",
                 settings.prettifyOnSave, icon = AppIcons.Sparkle,
             ) { change { s -> s.copy(prettifyOnSave = it) } }
-            OptionsCard(
+            // only for the tasks tidied as they are saved: Prettify on Add shows the AI's reading first, the rules' a tap away
+            if (settings.prettifyOnSave) OptionsCard(
                 "When AI and rules disagree",
-                "The rules read the day, time, deadline, priority and place in what you write. When the AI reads them otherwise, the task gets the reading picked here; with Rules it stays as you wrote it. On Add's card you can pick for each task.",
+                "The reading a task gets as it is saved. With Rules it stays as you wrote it.",
                 listOf(false to "Rules", true to "AI"), settings.prettifyAiWins,
             ) { change { s -> s.copy(prettifyAiWins = it) } }
 

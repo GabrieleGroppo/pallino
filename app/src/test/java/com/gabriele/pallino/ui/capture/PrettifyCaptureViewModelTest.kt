@@ -98,15 +98,19 @@ class PrettifyCaptureViewModelTest {
         val (model, _) = model(Ai(AiPrettify.Success(tidy.copy(time = LocalTime.of(19, 0)))))
         model.onAction(CaptureAction.Prettify(written, rules))
         runCurrent()
-        // Profile says the rules win
-        assertFalse(model.uiState.value.prettifyAiWins)
-        model.onAction(CaptureAction.PrettifyChoice(aiWins = true))
-        runCurrent()
+        // the AI's reading first, whatever Profile says for the tasks tidied as they are saved
+        assertFalse(settings.settings.value.prettifyAiWins)
         assertTrue(model.uiState.value.prettifyAiWins)
+        model.onAction(CaptureAction.PrettifyChoice(aiWins = false))
+        runCurrent()
+        assertFalse(model.uiState.value.prettifyAiWins)
         model.onAction(CaptureAction.PrettifyDismissed)
         runCurrent()
         assertNull(model.uiState.value.prettified)
-        assertFalse(model.uiState.value.prettifyAiWins)
+        // the next task starts from the AI's again
+        model.onAction(CaptureAction.Prettify(written, rules))
+        runCurrent()
+        assertTrue(model.uiState.value.prettifyAiWins)
     }
 
     @Test fun cancellingTheWaitLeavesNothing() = runTest {

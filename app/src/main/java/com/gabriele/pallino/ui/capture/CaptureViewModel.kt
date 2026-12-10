@@ -56,7 +56,6 @@ import com.gabriele.pallino.logic.tasks.PrettifyTask
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted.Companion.Eagerly
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 
 data class CaptureUiState(
@@ -85,8 +84,8 @@ data class CaptureUiState(
     val prettifyInCloud: Boolean = false,
     /** The AI's reading of a task, for the words it was written with ([Prettified.written]); stale once they change. */
     val prettified: Prettified? = null,
-    /** Where the AI and the rules disagree on [prettified], the AI's reading is the one saved. */
-    val prettifyAiWins: Boolean = false,
+    /** [prettified] is saved as the AI read it, as Prettify shows it first; false once its card is switched to the rules'. */
+    val prettifyAiWins: Boolean = true,
 ) {
     /** [task] with its person as the space knows them ("@anna" for Anna Maria, "@ada" for you), you when it says nobody. */
     fun withPerson(task: Task): Task = space?.let { task.copy(who = personFor(it, preferences.firstName, task.who).ifEmpty { ME }) } ?: task
@@ -103,7 +102,7 @@ sealed interface CaptureAction {
     data class TaskWritten(val task: Task, val projectToken: String?, val written: String? = null, val tidied: Boolean = false) : CaptureAction
     /** Prettify, on what is [written], read by the rules as [rules]: the AI's reading comes in [CaptureUiState.prettified]. */
     data class Prettify(val written: String, val rules: Task) : CaptureAction
-    /** Which reading the task tidied gets where the two disagree, for this task only: the AI's, or the rules'. */
+    /** Which reading the task tidied gets, for this task only: the AI's (the first shown), or the rules' (as written). */
     data class PrettifyChoice(val aiWins: Boolean) : CaptureAction
     /** The AI's reading put away, or the wait for it given up: the task is saved as the rules read it. */
     data object PrettifyDismissed : CaptureAction
@@ -157,26 +156,24 @@ class CaptureViewModel(
     private data class Lists(val tasks: List<Task>, val notes: List<Note>, val spaces: List<Space>, val projects: List<Project>, val places: List<String>)
 
     /** Prettify: the task being tidied ([busy], as written), or the AI's reading, and which reading this task gets. */
-    private data class Tidying(val busy: String? = null, val inCloud: Boolean = false, val done: Prettified? = null, val aiWins: Boolean? = null)
+    private data class Tidying(val busy: String? = null, val inCloud: Boolean = false, val done: Prettified? = null, val aiWins: Boolean = true)
     private val tidying = MutableStateFlow(Tidying())
     private var tidyJob: Job? = null
 
     /** False at first, so Add doesn't wait for the models on the phone to be looked at. */
     private val prettifyReady = (prettify?.observeReady() ?: flowOf(false)).stateIn(viewModelScope, Eagerly, false)
 
-    private val prettifyState = combine(tidying, prettifyReady, settings.observeSettings().map { it.prettifyAiWins }) { t, ready, aiWins ->
-        Triple(t, ready, t.aiWins ?: aiWins)
-    }
+    private val prettifyState = combine(tidying, prettifyReady) { t, ready -> t to ready }
 
     val uiState: StateFlow<CaptureUiState> = combine(lists, settings.observeCapturePreferences(), webPreview, prettifyState) { l, prefs, web, tidy ->
         val space = l.spaces.firstOrNull { it.id == prefs.currentSpace } ?: l.spaces.firstOrNull()
-        val (t, ready, aiWins) = tidy
+        val (t, ready) = tidy
         CaptureUiState(
             isLoading = false, spaces = l.spaces, space = space, projects = l.projects.filter { it.space == space?.id },
             placeNames = l.places, notes = l.notes, preferences = prefs,
             tags = space?.let { tagsIn(it.id, l.tasks, l.notes) }.orEmpty(),
             bookmarkUrl = web.url, bookmarkPreview = web.page, bookmarkLoading = web.busy, bookmarkFailed = web.failed,
-            prettifyReady = ready, prettifying = t.busy, prettifyInCloud = t.inCloud, prettified = t.done, prettifyAiWins = aiWins,
+            prettifyReady = ready, prettifying = t.busy, prettifyInCloud = t.inCloud, prettified = t.done, prettifyAiWins = t.aiWins,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CaptureUiState())
 

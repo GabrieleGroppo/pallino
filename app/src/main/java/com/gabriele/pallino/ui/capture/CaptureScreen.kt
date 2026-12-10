@@ -1121,9 +1121,8 @@ fun CaptureScreen(
                             if (tidying) PrettifyWaiting(h, ui.prettifyInCloud, onCancel = { onAction(CaptureAction.PrettifyDismissed) })
                             tidy?.let { p ->
                                 PrettifyCard(
-                                    p, p.applyTo(parse.toTask(idx), ui.prettifyAiWins), ui.prettifyAiWins, h, today,
+                                    p.applyTo(parse.toTask(idx), ui.prettifyAiWins), ui.prettifyAiWins, h, today,
                                     onChoice = { onAction(CaptureAction.PrettifyChoice(it)) },
-                                    onDismiss = { onAction(CaptureAction.PrettifyDismissed) },
                                 )
                             }
                             suggest?.let { (label, action) ->
