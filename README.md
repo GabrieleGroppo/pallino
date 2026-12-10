@@ -97,7 +97,7 @@ Room (SQLite) sul telefono. La rete serve alle anteprime web dei bookmark, all'A
   che scorre di lato e si copia tenendo premuto; nella scheda le prime tre righe. Quello che c'è dentro non conta come
   tag, to-do, titolo o task, e Invio non continua le liste. Un blocco non ancora chiuso resta testo.
 - **Liste in una nota**: scrivendo in Live, accanto a ogni elenco con almeno due elementi o un to-do c'è una piccola
-  pillola a destra, su una sua riga che le lascia spazio (non quella in cui si scrive): per i to-do dice quanti sono
+  pillola a destra, sempre sulla prima riga della lista, così scrivendo non si sposta: per i to-do dice quanti sono
   spuntati ("2/5", piena quando lo sono tutti), altrimenti è una maniglia. Un tocco apre la lista nel pannello che scende
   dall'alto, come una tabella: un elemento per riga, da spuntare e da spostare con la sua maniglia (con TalkBack *Move
   up* / *Move down*) insieme ai suoi sotto-elementi, che restano sotto di lui; i numeri si riscrivono nel nuovo ordine.

@@ -150,8 +150,10 @@ internal fun NoteWritingField(
     val liveNow by rememberUpdatedState(live)
     // the lists of the text, and their buttons where the text is laid out
     val written = if (live != null && lists != null) remember(value.text) { noteLists(value.text) } else emptyList()
-    val buttons = if (live != null && lists != null) remember(live, layout, written, revealed, measurer, density) {
-        layout?.let { listButtons(live, it, written, revealed, measurer, density) } ?: emptyList()
+    // the buttons drawn last stay while a key typed has not been laid out yet: they don't blink at each key
+    val lastButtons = remember { arrayOf<List<ListButton>>(emptyList()) }
+    val buttons = if (live != null && lists != null) remember(live, layout, written, measurer, density) {
+        (layout?.let { listButtons(live, it, written, measurer, density) } ?: lastButtons[0]).also { lastButtons[0] = it }
     } else emptyList()
     val buttonsNow by rememberUpdatedState(buttons)
     val listsNow by rememberUpdatedState(lists)

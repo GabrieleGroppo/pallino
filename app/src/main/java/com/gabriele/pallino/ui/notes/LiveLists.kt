@@ -49,33 +49,23 @@ private val ButtonIcon = 14.dp
 private val ButtonGap = 4.dp
 
 /**
- * The buttons of [lists] in [layout] of [live]: at the end of the room the text has, on the first of the list's lines
- * that leaves room for it, the ones being written ([revealed]) left alone; on its first line not being written when
- * none does. A list being written in all of it has none until the cursor leaves it.
+ * The buttons of [lists] in [layout] of [live]: at the end of the room the text has, on the list's first line, always
+ * there, so that writing doesn't move them. Null when [layout] is not of [live] yet (a key typed, the text not laid out
+ * again): the buttons drawn last stay until it is.
  */
 internal fun listButtons(
-    live: LiveMarkdown, layout: TextLayoutResult, lists: List<NoteList>, revealed: IntRange?, measurer: TextMeasurer, density: Density,
-): List<ListButton> {
-    if (layout.layoutInput.text.text != live.shown) return emptyList()
+    live: LiveMarkdown, layout: TextLayoutResult, lists: List<NoteList>, measurer: TextMeasurer, density: Density,
+): List<ListButton>? {
+    if (layout.layoutInput.text.text != live.shown) return null
     val width = layout.layoutInput.constraints.let { if (it.hasBoundedWidth) it.maxWidth else layout.size.width }.toFloat()
     val n = layout.layoutInput.text.length
     return with(density) {
         val height = ButtonHeight.toPx()
-        val gap = 8.dp.toPx()
-        lists.filter(::hasButton).mapNotNull { list ->
+        lists.filter(::hasButton).map { list ->
             val count = if (list.todos > 0) "${list.done}/${list.todos}" else null
             val w = (ButtonPad * 2 + ButtonIcon).toPx() + (count?.let { ButtonGap.toPx() + measurer.measure(it, CountStyle).size.width } ?: 0f)
-            val first = layout.getLineForOffset(live.toShown(list.start).coerceIn(0, n))
-            val last = layout.getLineForOffset(live.toShown(list.end).coerceIn(0, n))
-            // the lines of the text each line drawn is on
-            val lines = (first..last).map { v ->
-                val at = live.toWritten(layout.getLineStart(v))
-                v to list.firstLine + live.text.substring(list.start, at.coerceIn(list.start, list.end)).count { it == '\n' }
-            }.filter { (_, line) -> revealed == null || line !in revealed }
-            val line = lines.firstOrNull { (v, _) -> layout.getLineRight(v) + gap <= width - w }?.first
-                ?: lines.firstOrNull()?.first ?: return@mapNotNull null
-            val top = layout.getLineTop(line)
-            val middle = (top + layout.getLineBottom(line)) / 2
+            val line = layout.getLineForOffset(live.toShown(list.start).coerceIn(0, n))
+            val middle = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2
             ListButton(list, Rect(width - w, middle - height / 2, width, middle + height / 2), count)
         }
     }
@@ -94,8 +84,8 @@ internal fun listButtonAt(buttons: List<ListButton>, position: androidx.compose.
 @Composable
 internal fun ListButtonLayer(buttons: List<ListButton>, h: Header, onOpen: (NoteList) -> Unit) {
     val density = LocalDensity.current
-    buttons.forEach { b ->
-        key(b.list.start, b.list.firstLine) {
+    buttons.forEachIndexed { i, b ->
+        key(i) {
             val all = b.list.todos > 0 && b.list.done == b.list.todos
             Row(
                 Modifier
