@@ -32,6 +32,30 @@ class RoutingAiProviderTest {
         assertEquals(listOf<AiEngine>(AiEngine.Cloud), cloud.asked)
     }
 
+    /** Tidies tasks as [name] would; counts where it was asked. */
+    private class Tidier(val name: String) : AiProvider {
+        val asked = mutableListOf<AiEngine>()
+        override suspend fun extractTasks(engine: AiEngine, request: TaskExtractionRequest) = AiExtraction.Unavailable
+        override suspend fun prettifyTask(engine: AiEngine, request: TaskPrettifyRequest): AiPrettify =
+            AiPrettify.Success(TaskReading(name)).also { asked += engine }
+    }
+
+    @Test fun aTaskToTidyGoesOnlyToTheEngineAskedForAndNeverToThePhotoReader() = runTest {
+        val local = Tidier("phone")
+        val cloud = Tidier("cloud")
+        val photos = Tidier("photos")
+        val ai = RoutingAiProvider(local, cloud, photosOnDevice = photos)
+        val task = TaskPrettifyRequest("ritira il pane", TaskReading("Ritira il pane"), note.now, note.zone)
+        assertEquals(AiPrettify.Success(TaskReading("phone")), ai.prettifyTask(onPhone, task))
+        assertEquals(AiPrettify.Success(TaskReading("cloud")), ai.prettifyTask(AiEngine.Cloud, task))
+        assertEquals(listOf<AiEngine>(onPhone), local.asked)
+        assertEquals(listOf<AiEngine>(AiEngine.Cloud), cloud.asked)
+        assertTrue(photos.asked.isEmpty())
+        assertEquals(AiPrettify.Unavailable, RoutingAiProvider(local, cloud = null).prettifyTask(AiEngine.Cloud, task))
+        // an engine with nothing for it says so
+        assertEquals(AiPrettify.Unavailable, RoutingAiProvider(Engine(AiExtraction.Failed), cloud = null).prettifyTask(onPhone, task))
+    }
+
     @Test fun aMissingEngineIsUnavailable() = runTest {
         val local = Engine(AiExtraction.Failed)
         assertEquals(AiExtraction.Unavailable, RoutingAiProvider(local, cloud = null).extractTasks(AiEngine.Cloud, note))

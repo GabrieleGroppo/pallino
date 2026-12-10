@@ -65,6 +65,7 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
 
     private fun DataEditor.current() = AppSettings(
         extractionMode = extractionMode, localModel = localModel, cloudAiSteps = cloudAiSteps,
+        prettifyOnSave = prettifyOnSave, prettifyAiWins = prettifyAiWins,
         firstName = firstName, lastName = lastName, theme = theme, colour = colour, size = size, materialYou = materialYou, noteFont = noteFont,
         swipeLeft = swipeLeft, reminderLead = reminderLead, summaryAt = summaryAt,
         eveningAt = eveningAt, speechLanguage = speechLanguage, keyboardBar = showKeyboardBar,
@@ -86,6 +87,8 @@ class RoomSettingsRepository(private val data: RoomStore) : SettingsRepository {
         if (after.extractionMode != before.extractionMode) extractionMode = after.extractionMode
         if (after.localModel != before.localModel) localModel = after.localModel
         if (after.cloudAiSteps != before.cloudAiSteps) cloudAiSteps = after.cloudAiSteps
+        if (after.prettifyOnSave != before.prettifyOnSave) prettifyOnSave = after.prettifyOnSave
+        if (after.prettifyAiWins != before.prettifyAiWins) prettifyAiWins = after.prettifyAiWins
         if (after.firstName != before.firstName) firstName = after.firstName
         if (after.lastName != before.lastName) lastName = after.lastName
         if (after.theme != before.theme) theme = after.theme

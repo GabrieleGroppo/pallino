@@ -298,6 +298,22 @@ che il modello diventi utilizzabile. I modelli sono esclusi dai backup dei dati 
 
 L'AI locale usa LiteRT-LM direttamente sul dispositivo: il testo della nota non viene inviato a servizi remoti.
 
+**Prettify (task riordinate dall'AI).** Su Add, dove l'AI c'è (il modello scelto è sul telefono, oppure il passo
+**Prettify in the cloud** ha una chiave), la barra della task ha ✦ **Prettify**. All'AI vanno sia ciò che è scritto
+sia ciò che le regole di Add vi hanno letto (titolo, giorno, ora, scadenza, priorità, luogo); risponde con il titolo
+come azione nella lingua della task (*devo ritirare il pane domani alle 7* → *Ritira il pane*) e con la propria
+lettura degli stessi campi. Mentre lavora c'è Pallino che pensa (*On this phone* o *In the cloud*), con *Cancel*;
+poi una scheda mostra cosa salva Send. Dove AI e regole leggono uguale cambia solo il titolo; dove leggono diverso
+(per esempio *per lunedì*: le regole lo prendono come giorno, l'AI come scadenza) la scheda mostra le due letture e
+la task ne prende una sola, intera: quella scelta in **Profile → Prettify → When AI and rules disagree** (*Rules*,
+predefinita, la lascia com'è scritta; *AI*), o quella scelta sulla scheda per quella task. Con la × la task resta
+com'è scritta. Tag, persone, progetti, durate, promemoria e ripetizioni restano sempre quelli letti dalle regole.
+Con **Profile → Prettify → Prettify as tasks are saved** ogni task scritta o dettata su Add viene riordinata dopo il
+salvataggio, in background: un toast dice cosa è diventata, con *Undo*; una task cambiata nel frattempo resta com'è.
+Ciò che era scritto resta nella pagina della task, in *Written as*. La risposta è controllata come quella di
+Extract: un oggetto JSON con esattamente i suoi campi, date e ore reali, un titolo fatto delle parole scritte (non
+quello di un esempio del prompt), un luogo scritto o noto.
+
 **AI nel cloud (Google AI Studio).** Con l'estrazione delegata al cloud, *Extract tasks* invia titolo e testo
 della nota a **Gemini 3.5 Flash-Lite** (`gemini-3.5-flash-lite`) con la chiave dell'utente; l'attesa lo dice
 (*Extracting in the cloud…*, con la nuvola). Il cloud riceve l'elenco di tutti i campi che Pallino salva per una

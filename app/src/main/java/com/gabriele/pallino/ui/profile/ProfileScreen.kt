@@ -456,6 +456,20 @@ fun ProfileScreen(
             ) { change { s -> s.copy(extractionMode = it) } }
 
             Spacer(Modifier.height(8.dp))
+            Section("Prettify")
+            // Prettify on Add's bar is always there where AI is; this tidies every task as it is saved
+            SettingSwitch(
+                "Prettify as tasks are saved",
+                "AI tidies each task written on Add once it is saved: “devo ritirare il pane domani alle 7” becomes “Ritira il pane”, tomorrow at 7. What you wrote stays on its page; Undo on the toast puts it back.",
+                settings.prettifyOnSave, icon = AppIcons.Sparkle,
+            ) { change { s -> s.copy(prettifyOnSave = it) } }
+            OptionsCard(
+                "When AI and rules disagree",
+                "The rules read the day, time, deadline, priority and place in what you write. When the AI reads them otherwise, the task gets the reading picked here; with Rules it stays as you wrote it. On Add's card you can pick for each task.",
+                listOf(false to "Rules", true to "AI"), settings.prettifyAiWins,
+            ) { change { s -> s.copy(prettifyAiWins = it) } }
+
+            Spacer(Modifier.height(8.dp))
             Section("AI")
             // each step of AI processing runs on this phone unless its switch sends it to the cloud
             AiStep.entries.forEach { step ->

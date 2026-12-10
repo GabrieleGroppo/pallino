@@ -4,9 +4,13 @@ import android.os.Build
 
 import com.gabriele.pallino.data.ai.AiEngine
 import com.gabriele.pallino.data.ai.AiExtraction
+import com.gabriele.pallino.data.ai.AiPrettify
 import com.gabriele.pallino.data.ai.AiProvider
+import com.gabriele.pallino.data.ai.LocalModel
 import com.gabriele.pallino.data.ai.TaskExtractionProtocol
 import com.gabriele.pallino.data.ai.TaskExtractionRequest
+import com.gabriele.pallino.data.ai.TaskPrettifyProtocol
+import com.gabriele.pallino.data.ai.TaskPrettifyRequest
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.ConversationConfig
@@ -24,7 +28,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * [AiEngine.OnDevice]: one short-lived engine at a time; the lease also prevents removal during inference. Small
- * models get the short protocol (version 1: title, dates, subtasks).
+ * models get the short protocols (extraction version 1: title, dates, subtasks; one task to tidy).
  */
 class LiteRtAiProvider(
     private val models: FileLocalModelRepository,
@@ -40,12 +44,47 @@ class LiteRtAiProvider(
             return@withContext AiExtraction.InputTooLong(TaskExtractionProtocol.MAX_INPUT_BYTES)
         }
         val input = TaskExtractionProtocol.input(text, request.now.toLocalDate(), request.zone)
+        when (val answer = generate(model, TaskExtractionProtocol.SYSTEM, input, 2048, TaskExtractionProtocol.MAX_RESPONSE_CHARS)) {
+            is Answer.Text -> try { AiExtraction.Success(TaskExtractionProtocol.parse(answer.text, text)) } catch (_: Exception) { AiExtraction.InvalidResponse }
+            Answer.ModelMissing -> AiExtraction.ModelMissing
+            Answer.Unavailable -> AiExtraction.Unavailable
+            Answer.Failed -> AiExtraction.Failed
+        }
+    }
+
+    override suspend fun prettifyTask(engine: AiEngine, request: TaskPrettifyRequest): AiPrettify = withContext(worker) {
+        val model = (engine as? AiEngine.OnDevice)?.model ?: return@withContext AiPrettify.Unavailable
+        if (request.written.toByteArray(Charsets.UTF_8).size > TaskPrettifyProtocol.MAX_INPUT_BYTES) {
+            return@withContext AiPrettify.InputTooLong(TaskPrettifyProtocol.MAX_INPUT_BYTES)
+        }
+        val input = TaskPrettifyProtocol.input(request)
+        when (val answer = generate(model, TaskPrettifyProtocol.SYSTEM, input, TaskPrettifyProtocol.MAX_OUTPUT_TOKENS, TaskPrettifyProtocol.MAX_RESPONSE_CHARS)) {
+            is Answer.Text -> try { AiPrettify.Success(TaskPrettifyProtocol.parse(answer.text, request)) } catch (_: Exception) { AiPrettify.InvalidResponse }
+            Answer.ModelMissing -> AiPrettify.ModelMissing
+            Answer.Unavailable -> AiPrettify.Unavailable
+            Answer.Failed -> AiPrettify.Failed
+        }
+    }
+
+    /** What the model wrote, or why it wrote nothing. */
+    private sealed interface Answer {
+        data class Text(val text: String) : Answer
+        data object ModelMissing : Answer
+        data object Unavailable : Answer
+        data object Failed : Answer
+    }
+
+    /**
+     * What [model] answers to [input] under [system], in at most [maxOutputTokens] and [maxChars]: greedy, without
+     * thinking, on an engine made for this answer alone and closed after it.
+     */
+    private suspend fun generate(model: LocalModel, system: String, input: String, maxOutputTokens: Int, maxChars: Int): Answer {
         // A UTF-8 byte upper bound covers byte fallback tokenization without allocating the entire
         // supported context for a short note. Reserve output and chat-template tokens explicitly.
-        val contextTokens = input.toByteArray(Charsets.UTF_8).size + TaskExtractionProtocol.SYSTEM.toByteArray(Charsets.UTF_8).size + 2048 + 512
-        models.lease.withLock {
+        val contextTokens = input.toByteArray(Charsets.UTF_8).size + system.toByteArray(Charsets.UTF_8).size + maxOutputTokens + 512
+        return models.lease.withLock {
             val file = models.file(model)
-            if (!file.isFile || file.length() != model.artifact().bytes) return@withLock AiExtraction.ModelMissing
+            if (!file.isFile || file.length() != model.artifact().bytes) return@withLock Answer.ModelMissing
             try {
                 val engine = if (!preferGpu) initialize(file.path, Backend.CPU(), contextTokens) else try { initialize(file.path, Backend.GPU(), contextTokens) } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -56,34 +95,33 @@ class LiteRtAiProvider(
                 engine.use {
                     currentCoroutineContext().ensureActive()
                     it.createConversation(ConversationConfig(
-                        systemInstruction = Contents.of(TaskExtractionProtocol.SYSTEM),
+                        systemInstruction = Contents.of(system),
                         thinkingConfig = ThinkingConfig(enableThinking = false),
                         samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
                     )).use { conversation ->
                         val response = StringBuilder()
                         try {
                             conversation.sendMessageAsync(
-                                input, maxOutputToken = 2048,
+                                input, maxOutputToken = maxOutputTokens,
                                 extraContext = mapOf("enable_thinking" to false),
                             ).collect { chunk ->
                                 response.append(chunk.toString())
-                                check(response.length <= TaskExtractionProtocol.MAX_RESPONSE_CHARS)
+                                check(response.length <= maxChars)
                             }
                         } finally {
                             conversation.cancelProcess()
                         }
-                        try { AiExtraction.Success(TaskExtractionProtocol.parse(response.toString(), text)) }
-                        catch (_: Exception) { AiExtraction.InvalidResponse }
+                        Answer.Text(response.toString())
                     }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: OutOfMemoryError) {
-                AiExtraction.Unavailable
+                Answer.Unavailable
             } catch (_: LinkageError) {
-                AiExtraction.Unavailable
+                Answer.Unavailable
             } catch (_: Exception) {
-                AiExtraction.Failed
+                Answer.Failed
             }
         }
     }

@@ -115,6 +115,9 @@ class AppContainer(
     val extractNoteTasks = ExtractNoteTasks(settings, tasks, ai, clock, spaces)
     val readPhotoText = ReadPhotoText(settings, ai)
 
+    /** Tidies the tasks written on Add with AI (Prettify), on the phone or in the cloud as the user chose. */
+    val prettifyTask = com.gabriele.pallino.logic.tasks.PrettifyTask(settings, ai, clock, localModels, aiKey)
+
     val observeSearchData = ObserveSearchData(tasks, notes, spaces, settings, today)
 
     /** Which tasks of others Focus and Timeline leave out. */

@@ -256,6 +256,8 @@ fun TaskScreen(
             if (t.tags.isNotEmpty()) Detail(AppIcons.Tag, "Tags", t.tags.joinToString("  ") { "#$it" })
             if (t.who.isNotEmpty()) Detail(AppIcons.Person, "Assigned to", listOfNotNull(whoLabel(t.who), c.people.firstOrNull { it.name == t.who }?.role?.ifBlank { null }).joinToString(" · "))
             if (t.location.isNotEmpty()) Detail(AppIcons.Place, "Location", t.location)
+            // what was written on Add, before Prettify tidied it (a task from a note keeps its words for Extract)
+            if (t.noteId == null && t.source.isNotBlank() && t.source != t.title) Detail(AppIcons.Sparkle, "Written as", "“${t.source}”")
             if (reasons.isNotEmpty()) Detail(AppIcons.Sparkle, "Why it ranks where it does", reasons.joinToString(" · "))
 
             if (tasks.canHaveSubtasks(t.id)) {

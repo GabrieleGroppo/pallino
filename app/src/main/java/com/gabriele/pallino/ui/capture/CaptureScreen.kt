@@ -618,6 +618,17 @@ fun CaptureScreen(
 
     val canAdd = if (isBookmark) bookmark != null else if (isNote) listTitle.isNotBlank() || noteText.isNotBlank() else text.isNotBlank()
 
+    // Prettify: the AI's reading of the task as it is written now (any change to the words puts it away), or the wait
+    // for it
+    val tidy = ui.prettified?.takeIf { !isNote && it.written == text }
+    val tidying = !isNote && !listening && ui.prettifying != null && ui.prettifying == text
+    fun prettifyNow() {
+        if (text.isBlank() || tidying) return
+        // the result shows over the bar, as the calendar waits for the keyboard to be down
+        clearFocus()
+        onAction(CaptureAction.Prettify(text, parse.toTask(idx)))
+    }
+
     fun add() {
         if (!canAdd) return
         if (isBookmark && bookmark != null) {
@@ -630,8 +641,11 @@ fun CaptureScreen(
             onAction(CaptureAction.NoteWritten(buildNote(idx, listTitle, noteText, if (isList) NoteType.List else NoteType.Note).copy(projectId = chosenProject?.id)))
         } else {
             // an &project written in the task wins over the tile's
-            val task = parse.toTask(idx).let { t -> if (parse.projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
-            onAction(CaptureAction.TaskWritten(task, parse.projectToken))
+            val rules = parse.toTask(idx).let { t -> if (parse.projectToken == null && chosenProject != null) t.copy(projectId = chosenProject.id) else t }
+            // tidied with Prettify: as its card shows it; otherwise as the rules read it, and tidied once saved if
+            // Profile says so
+            val task = tidy?.applyTo(rules, ui.prettifyAiWins) ?: rules
+            onAction(CaptureAction.TaskWritten(task, parse.projectToken, written = text, tidied = tidy != null))
         }
         // the project stays for the next one, as the web app's Add keeps it
         val keep = state.projectId
@@ -1104,6 +1118,14 @@ fun CaptureScreen(
                 Box(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (tidying) PrettifyWaiting(h, ui.prettifyInCloud, onCancel = { onAction(CaptureAction.PrettifyDismissed) })
+                            tidy?.let { p ->
+                                PrettifyCard(
+                                    p, p.applyTo(parse.toTask(idx), ui.prettifyAiWins), ui.prettifyAiWins, h, today,
+                                    onChoice = { onAction(CaptureAction.PrettifyChoice(it)) },
+                                    onDismiss = { onAction(CaptureAction.PrettifyDismissed) },
+                                )
+                            }
                             suggest?.let { (label, action) ->
                                 Pill(onClick = action, background = Ink.Elevated, height = 36.dp, startPad = 10.dp, endPad = 14.dp,
                                     modifier = Modifier.shadow(4.dp, RoundedCornerShape(18.dp))) {
@@ -1111,7 +1133,7 @@ fun CaptureScreen(
                                     Text(label, color = Ink.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
-                            if (!listening && !showKb && chips.isNotEmpty()) {
+                            if (!listening && !showKb && chips.isNotEmpty() && tidy == null) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     chips.forEach { c ->
                                         Pill(onClick = null, background = h.fill, height = 32.dp, startPad = 10.dp, endPad = 12.dp) {
@@ -1319,6 +1341,10 @@ fun CaptureScreen(
                             canRedo = state.taskHistory.canRedo,
                             onUndo = { state.undo(note = false, back = true) },
                             onRedo = { state.undo(note = false, back = false) },
+                            // only where AI can do it: the model on the phone, or a key for the cloud
+                            onPrettify = { prettifyNow() }.takeIf { ui.prettifyReady },
+                            prettifyOn = tidy != null || tidying,
+                            canPrettify = text.isNotBlank() && !tidying,
                         )
                         // its ticks or dots and the indent of the item being written, as on its page
                         AddMode.List -> ListBar(list, pageBarTiles, h, styleOpen = barPanel == Shortcut.ListStyle, onStyle = { toggleBarPanel(Shortcut.ListStyle) })

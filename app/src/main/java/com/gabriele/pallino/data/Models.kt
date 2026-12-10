@@ -112,8 +112,9 @@ data class Task(
     val recurrence: Recurrence? = null,
     val habit: HabitProgress = HabitProgress(),
     /**
-     * The words of its note it was extracted from, as they were then; empty when it wasn't extracted (or was before
-     * Pallino kept them). Extracting the note again leaves the task as it is while those words are still there.
+     * The words it was made from, as they were then: of its note, when it was extracted (extracting the note again
+     * leaves the task as it is while those words are still there); as written on Add, when Prettify tidied it (shown on
+     * its page). Empty otherwise, or for one extracted before Pallino kept them.
      */
     val source: String = "",
 )

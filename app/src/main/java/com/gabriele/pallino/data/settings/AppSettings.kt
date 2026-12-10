@@ -66,6 +66,13 @@ data class AppSettings(
     val localModel: LocalModel = LocalModel.Gemma4E2B,
     /** The AI steps the user delegates to Google AI Studio with their key; the others run on the phone. */
     val cloudAiSteps: Set<AiStep> = emptySet(),
+    /** Every task written on Add is tidied by AI once it is saved ([AiStep.TaskPrettify]), not only with Prettify. */
+    val prettifyOnSave: Boolean = false,
+    /**
+     * When the AI reads a task's day, time, deadline, priority or place unlike the rules of Add, its reading is the one
+     * kept; off, the task stays as the rules read it, and its title as written.
+     */
+    val prettifyAiWins: Boolean = false,
 ) {
     /** Where [step] runs: in the cloud if the user delegated it, else on the phone with the model picked. */
     fun aiEngine(step: AiStep): AiEngine = if (step in cloudAiSteps) AiEngine.Cloud else AiEngine.OnDevice(localModel)

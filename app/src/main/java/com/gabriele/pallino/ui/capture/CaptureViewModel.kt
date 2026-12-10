@@ -48,6 +48,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import com.gabriele.pallino.data.bookmarks.BookmarkPreview
 import com.gabriele.pallino.data.bookmarks.BookmarkPreviewRepository
 import com.gabriele.pallino.logic.bookmarks.BookmarkMarkdown
+import com.gabriele.pallino.data.ai.AiEngine
+import com.gabriele.pallino.data.ai.AiPrettify
+import com.gabriele.pallino.logic.tasks.Prettified
+import com.gabriele.pallino.logic.tasks.PrettifyResult
+import com.gabriele.pallino.logic.tasks.PrettifyTask
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted.Companion.Eagerly
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 data class CaptureUiState(
     val isLoading: Boolean = true,
@@ -67,6 +77,16 @@ data class CaptureUiState(
     val bookmarkLoading: Boolean = false,
     /** The preview of [bookmarkUrl] couldn't be had (offline, no such site): the link can be saved all the same. */
     val bookmarkFailed: Boolean = false,
+    /** AI can tidy a task now (Prettify on the bar): the model picked is on the phone, or the cloud has a key. */
+    val prettifyReady: Boolean = false,
+    /** The task being tidied, as it was written when Prettify was tapped; null when none is. */
+    val prettifying: String? = null,
+    /** [prettifying] went to the cloud (Google AI Studio), not to the model on the phone. */
+    val prettifyInCloud: Boolean = false,
+    /** The AI's reading of a task, for the words it was written with ([Prettified.written]); stale once they change. */
+    val prettified: Prettified? = null,
+    /** Where the AI and the rules disagree on [prettified], the AI's reading is the one saved. */
+    val prettifyAiWins: Boolean = false,
 ) {
     /** [task] with its person as the space knows them ("@anna" for Anna Maria, "@ada" for you), you when it says nobody. */
     fun withPerson(task: Task): Task = space?.let { task.copy(who = personFor(it, preferences.firstName, task.who).ifEmpty { ME }) } ?: task
@@ -76,8 +96,17 @@ sealed interface CaptureAction {
     data class SpacePicked(val space: SpaceId) : CaptureAction
     /** The next space ([step] 1) or the previous one (-1), going round. */
     data class SpaceStepped(val step: Int) : CaptureAction
-    /** A task written on Add; an "&project" in it is the project, made if the space doesn't have it. */
-    data class TaskWritten(val task: Task, val projectToken: String?) : CaptureAction
+    /**
+     * A task written on Add; an "&project" in it is the project, made if the space doesn't have it. [written] is what
+     * was typed; [tidied], that [task] is already what Prettify made of it, so it isn't tidied again as it is saved.
+     */
+    data class TaskWritten(val task: Task, val projectToken: String?, val written: String? = null, val tidied: Boolean = false) : CaptureAction
+    /** Prettify, on what is [written], read by the rules as [rules]: the AI's reading comes in [CaptureUiState.prettified]. */
+    data class Prettify(val written: String, val rules: Task) : CaptureAction
+    /** Which reading the task tidied gets where the two disagree, for this task only: the AI's, or the rules'. */
+    data class PrettifyChoice(val aiWins: Boolean) : CaptureAction
+    /** The AI's reading put away, or the wait for it given up: the task is saved as the rules read it. */
+    data object PrettifyDismissed : CaptureAction
     data class NoteWritten(val note: Note) : CaptureAction
     /**
      * The site's preview for [url]: [asked] with a tap, or not when a link was pasted or the address left, and then
@@ -107,6 +136,13 @@ class CaptureViewModel(
     private val readPhotoText: ReadPhotoText? = null,
     /** Keeps the pictures put in a note; none in tests that don't need it. */
     private val attachments: AttachmentRepository? = null,
+    /** Tidies tasks with AI; none where there is no AI. */
+    private val prettify: PrettifyTask? = null,
+    /**
+     * Where a task saved is tidied when Profile says so: the app's, as Add may be closed by then (the toast with Undo
+     * comes all the same). The ViewModel's own when none is given.
+     */
+    private val background: CoroutineScope? = null,
 ) : ViewModel() {
     /** What is being written: here it outlasts the screen, which is built again when the phone turns. */
     val draft = CaptureState()
@@ -120,13 +156,27 @@ class CaptureViewModel(
 
     private data class Lists(val tasks: List<Task>, val notes: List<Note>, val spaces: List<Space>, val projects: List<Project>, val places: List<String>)
 
-    val uiState: StateFlow<CaptureUiState> = combine(lists, settings.observeCapturePreferences(), webPreview) { l, prefs, web ->
+    /** Prettify: the task being tidied ([busy], as written), or the AI's reading, and which reading this task gets. */
+    private data class Tidying(val busy: String? = null, val inCloud: Boolean = false, val done: Prettified? = null, val aiWins: Boolean? = null)
+    private val tidying = MutableStateFlow(Tidying())
+    private var tidyJob: Job? = null
+
+    /** False at first, so Add doesn't wait for the models on the phone to be looked at. */
+    private val prettifyReady = (prettify?.observeReady() ?: flowOf(false)).stateIn(viewModelScope, Eagerly, false)
+
+    private val prettifyState = combine(tidying, prettifyReady, settings.observeSettings().map { it.prettifyAiWins }) { t, ready, aiWins ->
+        Triple(t, ready, t.aiWins ?: aiWins)
+    }
+
+    val uiState: StateFlow<CaptureUiState> = combine(lists, settings.observeCapturePreferences(), webPreview, prettifyState) { l, prefs, web, tidy ->
         val space = l.spaces.firstOrNull { it.id == prefs.currentSpace } ?: l.spaces.firstOrNull()
+        val (t, ready, aiWins) = tidy
         CaptureUiState(
             isLoading = false, spaces = l.spaces, space = space, projects = l.projects.filter { it.space == space?.id },
             placeNames = l.places, notes = l.notes, preferences = prefs,
             tags = space?.let { tagsIn(it.id, l.tasks, l.notes) }.orEmpty(),
             bookmarkUrl = web.url, bookmarkPreview = web.page, bookmarkLoading = web.busy, bookmarkFailed = web.failed,
+            prettifyReady = ready, prettifying = t.busy, prettifyInCloud = t.inCloud, prettified = t.done, prettifyAiWins = aiWins,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CaptureUiState())
 
@@ -164,6 +214,16 @@ class CaptureViewModel(
             webPreview.value = WebPreview()
             return
         }
+        when (action) {
+            is CaptureAction.Prettify -> return prettifyNow(action)
+            is CaptureAction.PrettifyChoice -> return tidying.update { it.copy(aiWins = action.aiWins) }
+            CaptureAction.PrettifyDismissed -> {
+                tidyJob?.cancel()
+                tidying.value = Tidying()
+                return
+            }
+            else -> Unit
+        }
         val s = uiState.value
         viewModelScope.launch {
             when (action) {
@@ -172,23 +232,81 @@ class CaptureViewModel(
                     val i = s.spaces.indexOfFirst { it.id == s.space?.id }
                     if (s.spaces.isNotEmpty()) settings.setCurrentSpace(s.spaces[(i + action.step + s.spaces.size) % s.spaces.size].id)
                 }
-                is CaptureAction.TaskWritten -> saving.withLock { save(withProject(action.task, action.projectToken)) }
+                is CaptureAction.TaskWritten -> {
+                    // what was tidied went with the task, and anything still being tidied is for words now gone
+                    tidyJob?.cancel()
+                    tidying.value = Tidying()
+                    val saved = saving.withLock { save(withProject(action.task, action.projectToken)) }
+                    if (!action.tidied && action.written != null) prettifyOnSave(saved, action.written, s.placeNames)
+                }
                 is CaptureAction.NoteWritten -> saving.withLock { notes.add(action.note) }
                 is CaptureAction.TasksHeard -> s.space?.let { space ->
                     action.texts.forEach { text ->
                         val parse = TaskParse(text, s.placeNames, dayParts = s.preferences.dayParts)
-                        save(withProject(parse.toTask(space.id), parse.projectToken))
+                        prettifyOnSave(save(withProject(parse.toTask(space.id), parse.projectToken)), text, s.placeNames)
                     }
                 }
-                is CaptureAction.PreviewBookmark, CaptureAction.ClearBookmarkPreview -> Unit
+                is CaptureAction.PreviewBookmark, CaptureAction.ClearBookmarkPreview, is CaptureAction.Prettify,
+                is CaptureAction.PrettifyChoice, CaptureAction.PrettifyDismissed -> Unit
             }
         }
     }
 
-    /** A task for someone new, in a space with no room for them, is saved for nobody; the user is told. */
-    private suspend fun save(task: Task) {
+    /** A task for someone new, in a space with no room for them, is saved for nobody; the user is told. Returns it as saved. */
+    private suspend fun save(task: Task): Task {
         val saved = tasks.add(task)
         if (task.who.isNotEmpty() && saved.who.isEmpty()) messages.show("$PEOPLE_FULL. Saved for nobody")
+        return saved
+    }
+
+    /** Prettify: the AI's reading of what is written, while Add waits for it with Pallino thinking. */
+    private fun prettifyNow(action: CaptureAction.Prettify) {
+        val use = prettify ?: return
+        tidyJob?.cancel()
+        tidying.value = Tidying(busy = action.written)
+        tidyJob = viewModelScope.launch {
+            val inCloud = use.engine() == AiEngine.Cloud
+            tidying.update { if (it.busy == action.written) it.copy(inCloud = inCloud) else it }
+            val result = use(action.written, action.rules, uiState.value.placeNames)
+            ensureActive()
+            tidying.value = when (result) {
+                is PrettifyResult.Done -> if (result.prettified.disagreements.isEmpty() && !result.prettified.retitled) {
+                    messages.show("Already tidy: the AI reads it as written")
+                    Tidying()
+                } else Tidying(done = result.prettified)
+                is PrettifyResult.Problem -> {
+                    messages.show(prettifyProblem(result.reason))
+                    Tidying()
+                }
+            }
+        }
+    }
+
+    /**
+     * Profile → Prettify as tasks are saved: [saved] tidied in the background, once the AI has read [written]; a toast
+     * says what it became, with Undo. A task changed meanwhile is left as it is: the change is the user's. Only the
+     * problems the user can do something about are told (a key, a model); the others leave the task as written.
+     */
+    private fun prettifyOnSave(saved: Task, written: String, places: List<String>) {
+        val use = prettify ?: return
+        (background ?: viewModelScope).launch {
+            if (!use.onSave()) return@launch
+            val done = when (val result = use(written, saved, places)) {
+                is PrettifyResult.Done -> result.prettified
+                is PrettifyResult.Problem -> {
+                    if (result.reason in TOLD_ON_SAVE) messages.show("Not prettified. " + prettifyProblem(result.reason))
+                    return@launch
+                }
+            }
+            val tidied = done.applyTo(saved, use.aiWins())
+            if (tidied == saved || tasks.getTask(saved.id) != saved) return@launch
+            tasks.update(tidied)
+            // as it was kept (a repeat moved to another day starts again from it), for Undo to know it untouched
+            val kept = tasks.getTask(saved.id) ?: return@launch
+            messages.show("Prettified: ${kept.title}", "Undo") {
+                if (tasks.getTask(saved.id) == kept) tasks.update(saved)
+            }
+        }
     }
 
     /** The task goes in its project; with no room for a new one it is saved all the same, and the user is told. */
@@ -233,13 +351,30 @@ class CaptureViewModel(
     }
 
     companion object {
+        /** What, failing as a task is saved, is worth a toast: what the user can set right in Profile. */
+        private val TOLD_ON_SAVE = setOf(AiPrettify.ModelMissing, AiPrettify.KeyMissing, AiPrettify.KeyRejected, AiPrettify.RateLimited)
+
         fun factory(container: AppContainer) = viewModelFactory {
             initializer {
                 CaptureViewModel(
                     container.tasks, container.notes, container.spaces, container.projects, container.places, container.settings,
                     container.messages, container.bookmarkPreviews, container.drafts, container.readPhotoText, container.attachments,
+                    container.prettifyTask, container.appScope,
                 )
             }
         }
     }
+}
+
+/** Why a task couldn't be tidied, as the toast says it. */
+internal fun prettifyProblem(reason: AiPrettify): String = when (reason) {
+    AiPrettify.ModelMissing -> "The selected model is not downloaded. Download it in Profile → AI."
+    AiPrettify.Unavailable -> "AI is unavailable on this device."
+    is AiPrettify.InputTooLong -> "Too long to prettify: AI takes up to ${reason.maxUtf8Bytes} UTF-8 bytes."
+    AiPrettify.InvalidResponse -> "The AI's answer didn't fit the task. It stays as written; try again."
+    AiPrettify.KeyMissing -> "Prettify runs in the cloud: add your Google AI Studio key in Profile → AI."
+    AiPrettify.KeyRejected -> "Google AI Studio didn't accept your key. Change it in Profile → AI."
+    AiPrettify.RateLimited -> "Your Google AI Studio key is over its quota for now. Try again later."
+    AiPrettify.Offline -> "Couldn't reach Google AI Studio. Check the connection and try again."
+    is AiPrettify.Success, AiPrettify.Failed -> "Couldn't prettify the task. It stays as written."
 }

@@ -31,19 +31,25 @@ import com.gabriele.pallino.ui.AppIcons
  */
 @Composable
 internal fun ExtractionWaitingMascot(colour: Color, inCloud: Boolean = false) {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     Column(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        AndroidView(
-            modifier = Modifier.size(140.dp).semantics { contentDescription = "Pallino thinking" },
-            factory = { MascotView(it, lifecycle, colour.toArgb()) },
-            update = { it.setColour(colour.toArgb()) },
-            onRelease = { it.release() },
-        )
+        PallinoThinking(colour, Modifier.size(140.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (inCloud) Icon(AppIcons.Cloud, null, modifier = Modifier.size(20.dp))
             Text(if (inCloud) "Extracting in the cloud…" else "Extracting on this device…", style = MaterialTheme.typography.bodyLarge)
         }
     }
+}
+
+/** Pallino with its dots going round, in [colour]: while AI works (Extract, Prettify). Its size is [modifier]'s. */
+@Composable
+internal fun PallinoThinking(colour: Color, modifier: Modifier = Modifier) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    AndroidView(
+        modifier = modifier.semantics { contentDescription = "Pallino thinking" },
+        factory = { MascotView(it, lifecycle, colour.toArgb()) },
+        update = { it.setColour(colour.toArgb()) },
+        onRelease = { it.release() },
+    )
 }
 
 /** Start only after ImageView owns the fully mutated/tinted drawable and is attached to a window. */
