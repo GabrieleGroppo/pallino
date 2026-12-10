@@ -24,7 +24,7 @@ Tests, docs, refactors and CI get no line.
   the cloud), the bar of a task has Prettify. The AI gets what is written and what Add read in it, and gives the task
   its title as an action ("devo ritirare il pane domani alle 7" becomes "Ritira il pane"), with its own reading of the
   day, time, deadline, priority and place. Pallino thinks while it works, then the AI's reading becomes the task on
-  Add: the field says it in Add's words ("Ritira il pane domani alle 7", "Compra il regalo by 14/12"), so its chips
+  Add: the field says it in Add's words ("Ritira il pane domani alle 7", "Compra il regalo by mon"), so its chips
   and the bar's shortcuts show it and change it as any task, and Undo is a step back. The toast and Prettify on the
   bar, lit, say As written, which puts the task back as it was written. The task gets one reading whole, never half of
   each ("per lunedì" is a day for the rules and may be a deadline for the AI).

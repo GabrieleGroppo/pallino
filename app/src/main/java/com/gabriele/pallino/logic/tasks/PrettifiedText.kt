@@ -8,13 +8,15 @@ import com.gabriele.pallino.logic.dateWordFor
 import com.gabriele.pallino.logic.prioMarks
 import com.gabriele.pallino.logic.projectKey
 import com.gabriele.pallino.logic.timeWordFor
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.TextStyle
 import java.util.Locale
 
 /**
  * The AI's reading of [Prettified.written] written back in Add's words, to go in its field: the AI's title, the marks
  * the rules read where the AI agrees, as they were written ("domani alle 7"), and Add's own for what it reads otherwise,
- * as the bar's shortcuts write them ("tomorrow", "at 19:00", "by 14/12 17:00", "!!", "at Banca"). Then the task is
+ * as the bar's shortcuts write them ("tomorrow", "at 19:00", "by mon 17:00", "!!", "at Banca"). Then the task is
  * the AI's and stays editable like any other: the chips and the bar read it. Tags, people, durations, reminders and
  * repeats stay as they were written. Where the AI puts the task in another space or project ([movesProject]), the
  * "&project" written goes: Add moves to the AI's space and project itself.
@@ -50,14 +52,14 @@ fun Prettified.textOnAdd(places: List<String> = emptyList(), now: LocalDateTime 
     }
 
     fun fresh(redate: Boolean): List<String> = buildList {
-        if (TaskField.Day in d || (redate && dateChanged)) ai.day?.let { add(dateWordFor(it, today)) }
+        if (TaskField.Day in d || (redate && dateChanged)) ai.day?.let { add(dayWord(it, today)) }
         if (TaskField.Time in d || (redate && dateChanged)) ai.time?.let { add("at " + timeWordFor(it)) }
         if (TaskField.Priority in d) ai.priority?.takeIf { it in 1..3 }?.let { add(prioMarks(it)) }
         if (TaskField.Location in d) ai.location?.let { add("at $it") }
     }
     // a deadline last: a time after it would be its own
     val deadline = if (!deadlineChanged) null else ai.deadline?.let { day ->
-        listOfNotNull("by", dateWordFor(day, today), ai.deadlineTime?.let(::timeWordFor)).joinToString(" ")
+        listOfNotNull("by", dayWord(day, today), ai.deadlineTime?.let(::timeWordFor)).joinToString(" ")
     }
 
     val ways = listOf(false, true).flatMap { redate ->
@@ -82,6 +84,11 @@ private fun Prettified.readsAsAi(text: String, before: TaskParse, places: List<S
         task.tags == was.tags && task.who == was.who && task.duration == was.duration && task.reminders == was.reminders &&
         task.recurrence == was.recurrence
 }
+
+/** "today", "tomorrow", within the week its day ("mon"), as the bar's Date menu offers them; further on, "14/1". */
+private fun dayWord(day: LocalDate, today: LocalDate): String =
+    if (day.toEpochDay() - today.toEpochDay() in 2..6) day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).lowercase(Locale.ROOT)
+    else dateWordFor(day, today)
 
 private fun place(name: String?) = name?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
 

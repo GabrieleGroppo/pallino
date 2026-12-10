@@ -54,8 +54,17 @@ class PrettifiedTextTest {
         assertEquals(TaskReading("Versa l'assegno", priority = 1, location = "Banca"), read(cheque, listOf("Banca")))
         // a time and a deadline with its own
         val bill = text("pagare la bolletta", { it.copy(title = "Paga la bolletta", day = tomorrow, time = LocalTime.of(19, 30), deadline = monday, deadlineTime = LocalTime.of(17, 0)) })
-        assertEquals("Paga la bolletta tomorrow at 19:30 by 14/12 17:00", bill)
+        assertEquals("Paga la bolletta tomorrow at 19:30 by mon 17:00", bill)
         assertEquals(TaskReading("Paga la bolletta", tomorrow, LocalTime.of(19, 30), monday, LocalTime.of(17, 0)), read(bill))
+    }
+
+    @Test fun aDayIsWrittenAsTheDateMenuWritesIt() {
+        // within the week its day, further on its date
+        val inAWeek = today.plusDays(7)
+        assertEquals("Prenota la visita sat", text("prenotare la visita", { it.copy(title = "Prenota la visita", day = today.plusDays(2)) }))
+        val later = text("prenotare la visita", { it.copy(title = "Prenota la visita", day = inAWeek) })
+        assertEquals("Prenota la visita 17/12", later)
+        assertEquals(inAWeek, read(later).day)
     }
 
     @Test fun aTimeAfterADeadlineWouldBeItsOwnSoItGoesBefore() {

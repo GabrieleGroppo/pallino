@@ -305,7 +305,7 @@ come azione nella lingua della task (*devo ritirare il pane domani alle 7* → *
 lettura degli stessi campi. Mentre lavora c'è Pallino che pensa (*On this phone* o *In the cloud*), con *Cancel*;
 poi la lettura dell'AI **diventa la task su Add**: il campo la riscrive con le parole di Add (il titolo dell'AI, poi
 i segni scritti dove AI e regole concordano, così com'erano, *domani alle 7*, e quelli della barra per ciò che l'AI
-legge diversamente: *tomorrow*, *at 19:00*, *by 14/12 17:00*, *!!*, *at Banca*), così chip e scorciatoie la mostrano
+legge diversamente: *tomorrow*, *at 19:00*, *by mon 17:00*, *!!*, *at Banca*), così chip e scorciatoie la mostrano
 e la si cambia come ogni task, con Undo che torna indietro di un passo. Le parole sono rilette con le regole, come le
 leggerà Add: tra i modi di metterle si sceglie il primo che dà la lettura dell'AI (un'ora dopo una scadenza sarebbe
 della scadenza, quindi va prima). Il toast dice *Prettified*, con *As written*; anche ✦ sulla barra, ora acceso, dice
