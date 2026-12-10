@@ -250,9 +250,12 @@ class NotesViewModel(
             }
             NotesAction.PinSelected -> {
                 val pinned = !uiState.value.selectionPinned
+                val wasPinned = uiState.value.pinned.map { it.id }.toSet()
                 onSelected { ids ->
-                    notes.pin(ids, pinned)
-                    messages.show(noteCount(ids.size) + if (pinned) " pinned" else " unpinned", "Undo") { notes.pin(ids, !pinned) }
+                    // only the notes that change: Undo leaves one already pinned as it was
+                    val changing = ids.filter { (it in wasPinned) != pinned }
+                    notes.pin(changing, pinned)
+                    messages.show(noteCount(changing.size) + if (pinned) " pinned" else " unpinned", "Undo") { notes.pin(changing, !pinned) }
                 }
             }
             NotesAction.DeleteSelected -> onSelected { ids ->

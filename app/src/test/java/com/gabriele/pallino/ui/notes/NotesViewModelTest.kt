@@ -134,6 +134,19 @@ class NotesViewModelTest {
         assertEquals("1 note unpinned", messages.current.value?.text)
     }
 
+    @Test fun pinningSomePinnedAndSomeNotPinsTheOthersAndUndoLeavesThePinnedAsTheyWere() = runTest {
+        fun pinned(id: NoteId) = notes.notes.value.first { it.id == id }.pinned
+        val model = model()
+        act(model, NotesAction.SelectionToggled(a), NotesAction.PinSelected)
+        assertTrue(pinned(a))
+        act(model, NotesAction.SelectionToggled(a), NotesAction.SelectionToggled(b), NotesAction.PinSelected)
+        assertTrue(pinned(a) && pinned(b))
+        assertEquals("1 note pinned", messages.current.value?.text)
+        undo()
+        assertTrue(pinned(a))
+        assertFalse(pinned(b))
+    }
+
     @Test fun inTheArchiveTheSelectedComeBackAndCanBeUndone() = runTest {
         val model = model(NotesMode.Archive)
         act(model, NotesAction.SelectionToggled(c), NotesAction.ArchiveSelected)
