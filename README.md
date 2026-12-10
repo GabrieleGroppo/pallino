@@ -18,6 +18,16 @@ Stato, misure, differenze dal piano e dall'app Android (sessione di test dell'8 
   Undo. Una task completata lancia coriandoli dagli angoli in basso; una urgente o alta (`!!!`, `!!`) fa salire Pallino
   dal basso, che abbatte con i suoi razzi i pensieri che gli scappano dalla testa (nessuno dei due con *riduci il
   movimento*); la scadenza ha la sua icona, un bersaglio con un pallino.
+- **Tidy** (✦ accanto a *Add task*, o `Ctrl J`; come sul branch Android che lo porta): l'AI riordina la task scritta in
+  Add. Le vanno ciò che è scritto, ciò che le regole di Add vi hanno letto e gli spazi (nome, prompt, progetti);
+  risponde con il titolo come azione (*devo ritirare il pane domani alle 7* → *Ritira il pane*) e la sua lettura di
+  giorno, ora, scadenza, priorità, luogo, spazio e progetto, controllata come sul telefono. La sua lettura **diventa la
+  task su Add**, nelle parole di Add (*tomorrow*, *at 19:00*, *by mon*, *!!*), in quello spazio e progetto; *As written*
+  (sul pulsante, ora acceso, e nella riga sotto il campo) la rimette com'era scritta. Ciò che era scritto resta nella
+  pagina della task, in *Written as*. Gira su Gemini (`gemini-3.5-flash-lite`) con la chiave Google AI Studio
+  dell'utente, messa in **Profilo → Tidy** e tenuta solo in questo browser (mai nel database, nei backup o in Pallino
+  Cloud); il browser chiama Google direttamente. Lì anche *Tidy as tasks are saved* (ogni task riordinata dopo il
+  salvataggio, con Undo) e *When AI and rules disagree* (Rules o AI).
 - **Board** (*List | Board | Calendar* in alto, o `V`; sul telefono nel ⋯): le task in colonne, come una kanban, raggruppate (il chip *Group by*, nella riga di All e Today) per stato
   (To do, In progress, Completed), data, priorità, progetto, persona o spazio. Una scheda trascinata in un'altra
   colonna ne prende il valore, con Undo (in Completed si completa, come col suo cerchio); le colonne che non possono
@@ -176,7 +186,7 @@ npm run serve
 `?today=2026-11-04` nell'indirizzo fissa il giorno (per la demo e i test). In sviluppo `/v1` va al server Go locale
 (`localhost:8080`), così l'origine resta una sola.
 
-Con Pallino Cloud l'app parla solo con la propria origine (CSP `connect-src 'self'`): è pallino-cloud a servirla, accanto
+Con Pallino Cloud l'app parla solo con la propria origine (CSP `connect-src 'self'`, più Google AI Studio per Tidy): è pallino-cloud a servirla, accanto
 all'API, con `WEB_DIR` puntato alla build (vedi il README di pallino-cloud, «App web»):
 
 ```bash
