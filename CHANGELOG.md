@@ -19,6 +19,20 @@ Tests, docs, refactors and CI get no line.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-11
+
+### Added
+
+- The release stack serves pallino-web 17637d4. In the web app, Tidy, which the phone already has: a button by Add task
+  (or Ctrl J) has AI put the task written in order and in its place. Its title becomes an action, with its own reading
+  of when, how urgent and where, in the space and project it belongs in, written back in Add's words; *As written* puts
+  it back, and the task's page keeps what was written. It runs on Gemini with the user's own Google AI Studio key, kept
+  in that browser only, never on this server (Profile → Tidy, with Tidy as tasks are saved and who wins when AI and
+  rules disagree). The web app's CSP lets it reach `generativelanguage.googleapis.com` for that. Nothing changes in the
+  deploy.
+- In the web app a note's text is in the middle of the window, not of the pane beside the sidebar, and the table's
+  editor writes its Markdown too and adds rows and columns where they are wanted.
+
 ## [0.13.0] - 2026-12-03
 
 ### Added
